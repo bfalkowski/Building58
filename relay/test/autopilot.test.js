@@ -17,7 +17,7 @@ const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }]
 // The Dev's push: GitHub gets the commit as the PR's head, and the checkout has a remote branch that holds
 // it, as a real push does, so nothing in it is unpushed (relay/merge-hold.js).
 const markOf = (wt) => { try { return JSON.parse(fs.readFileSync(path.join(pushHold.gitDirOf(wt), pushHold.MARK), 'utf8')); } catch (e) { return null; } };
-const pushPr = (wt, origin) => { sh(wt, 'push', '-qf', origin, 'HEAD:refs/pull/7/head'); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD'); };
+const pushPr = (wt, origin) => { sh(wt, 'push', '-qf', '--no-verify', origin, 'HEAD:refs/pull/7/head'); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD'); };
 
 test('Autopilot runs a ticket from Ready to merged', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));

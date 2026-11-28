@@ -48,7 +48,7 @@ test('a posted review stays linked to its verdict, whatever comes after it', asy
   const push = async () => {
     fs.writeFileSync(path.join(wt, 'a.txt'), 'hello ' + (++n) + '\n');
     sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello ' + n);
-    sh(wt, 'push', '-qf', origin, 'HEAD:refs/pull/7/head'); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
+    sh(wt, 'push', '-qf', '--no-verify', origin, 'HEAD:refs/pull/7/head'); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
     head = sh(wt, 'rev-parse', 'HEAD');
     answers();
   };
