@@ -47,7 +47,8 @@ test.describe('the elevator, with WebGL, in software', () => {
     // The buttons on the wall do the same: one click on each, as it shows on the screen.
     await main.click();
     await p.page.click('.navpad button[data-dir="home"]');
-    const wall = (floor) => p.page.evaluate((f) => window.run.level().buttons.find((b) => b.floor === f), floor);
+    const settled = () => until(p, () => { const l = window.run.level(), k = JSON.stringify([l.camera, l.target, l.buttons]), same = window.settledView === k; window.settledView = k; return same; });
+    const wall = async (floor) => { await settled(); return p.page.evaluate((f) => window.run.level().buttons.find((b) => b.floor === f), floor); };
     const upButton = await wall('exec');
     assert.ok(upButton, 'the wall has a button for the executive floor');
     await p.page.mouse.click(upButton.x, upButton.y);
