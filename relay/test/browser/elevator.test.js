@@ -51,6 +51,8 @@ test.describe('the elevator, with WebGL, in software', () => {
     const wall = async (floor) => { await settled(); return p.page.evaluate((f) => window.run.level().buttons.find((b) => b.floor === f), floor); };
     const upButton = await wall('exec');
     assert.ok(upButton, 'the wall has a button for the executive floor');
+    const covered = (b) => p.page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e && e.id !== 'world' && e.tagName !== 'CANVAS' ? e.tagName + '#' + e.id + '.' + e.className : null; }, [b.x, b.y]);
+    assert.strictEqual(await covered(upButton), null, 'nothing covers the wall button at ' + JSON.stringify(upButton));
     await p.page.mouse.click(upButton.x, upButton.y);
     await until(p, () => window.run.level().floor === 'exec');
     const downButton = await wall('main');
