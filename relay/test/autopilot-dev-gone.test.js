@@ -65,7 +65,7 @@ test('a Dev that keeps ending with no PR is not brought back forever: the task g
 
 test('a Dev that ends when its checkout is gone: the task goes to the person at once, with the reason', async (t) => {
   const o = await office(t);
-  fs.rmSync(o.task.worktree, { recursive: true, force: true });
+  removeDir(o.task.worktree);
   await o.stopIt();
   const handed = await until(async () => { const y = (await o.tasks())[0]; return y.state === 'waiting_on_you' && y; }, 'the task to go to the person');
   assert.match(handed.history.filter((h) => h.type === 'moved').pop().note, /could not bring it back: Its checkout is gone/);
