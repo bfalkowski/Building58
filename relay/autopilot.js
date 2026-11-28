@@ -666,6 +666,7 @@ function stalled(channel) {
 }
 const stuckSince = new Map();
 const MAX_REVIVES = 2;
+const REVIVE_EXPIRES_MS = 12 * 60 * 60 * 1000;
 const REVIVE_KEY = (task) => 'autopilot-revive ' + task.id;
 const REVIVE_TEXT = 'Your session ended before you opened a PR, and Autopilot brought you back. Go on with your task from where you stopped. If the work is already on main, do not open a PR: run ticket.js not-needed with the commit that did it.';
 function reviveDev(channel, task, dev) {
@@ -686,7 +687,7 @@ function reviveDev(channel, task, dev) {
   if (status < 400) {
     revived[task.id] = (revived[task.id] || 0) + 1; save();
     const w = task.owner && terminal.find(channel, task.owner.terminal);
-    if (w) delivery.save(channel, { key: REVIVE_KEY(task), terminal: w.id, sessionId: w.sessionId, text: REVIVE_TEXT, beforeTurn: true, untilTurn: true, expiresAt: Date.now() + 12 * 60 * 60 * 1000 });
+    if (w) delivery.save(channel, { key: REVIVE_KEY(task), terminal: w.id, sessionId: w.sessionId, text: REVIVE_TEXT, beforeTurn: true, untilTurn: true, expiresAt: Date.now() + REVIVE_EXPIRES_MS });
     note(channel, name + ': its Dev ended with no PR, so Autopilot brought it back.');
     return true;
   }

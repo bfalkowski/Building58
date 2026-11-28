@@ -46,6 +46,10 @@ test('a Dev that ends with no PR is brought back at once, and its task stays in 
   const back = await until(async () => { const y = (await o.tasks())[0]; return y.worker && y.worker.terminal !== first.id && (await o.workerOf()) && y; }, 'the Dev back');
   assert.strictEqual(back.state, 'building');
   assert.ok(back.history.some((h) => h.type === 'resumed' && h.by === 'Autopilot'), JSON.stringify(back.history));
+  const notes = (await o.R.call('GET', '/autopilot')).body.notes.map((n) => n.text);
+  assert.ok(notes.some((n) => /its Dev ended with no PR, so Autopilot brought it back/.test(n)), JSON.stringify(notes));
+  const saved = () => { try { return JSON.stringify(JSON.parse(fs.readFileSync(path.join(o.R.home, '.office-world', 'deliveries.json'), 'utf8'))); } catch (e) { return ''; } };
+  await until(async () => saved().includes('autopilot-revive ' + back.id) || /GOT\[Your session ended before you opened a PR, and Autopilot brought you back/.test(await o.R.screen(back.worker.terminal)), 'the saved message');
 });
 
 test('a Dev that keeps ending with no PR is not brought back forever: the task goes to the person, and the slot is free', async (t) => {
@@ -57,4 +61,12 @@ test('a Dev that keeps ending with no PR is not brought back forever: the task g
   await o.R.call('POST', '/terminals/' + third.id + '/stop', {});
   const handed = await until(async () => { const y = (await o.tasks())[0]; return y.state === 'waiting_on_you' && y; }, 'the task to go to the person');
   assert.ok(handed.history.some((h) => h.type === 'moved' && h.to === 'waiting_on_you' && /Dev/.test(h.note || '')), JSON.stringify(handed.history));
+});
+
+test('a Dev that ends when its checkout is gone: the task goes to the person at once, with the reason', async (t) => {
+  const o = await office(t);
+  fs.rmSync(o.task.worktree, { recursive: true, force: true });
+  await o.stopIt();
+  const handed = await until(async () => { const y = (await o.tasks())[0]; return y.state === 'waiting_on_you' && y; }, 'the task to go to the person');
+  assert.match(handed.history.filter((h) => h.type === 'moved').pop().note, /could not bring it back: Its checkout is gone/);
 });
