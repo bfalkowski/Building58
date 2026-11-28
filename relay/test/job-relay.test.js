@@ -176,12 +176,13 @@ test('a Dev that takes a turn after the nudge and stops again with no PR is park
   assert.strictEqual(await nudges(), 1, 'one nudge per stall');
 });
 
-test('a Dev whose session ended is parked as session ended, and is not nudged', async (t) => {
+test('a Dev whose session ended with no PR is brought back at once, not parked', async (t) => {
   const { dev, taskOf, notes, say, keys } = await autopilotRig(t);
   await say(dev.sessionId, 'Stop');
   await keys(dev.terminal, '/exit\r');
-  const parked = await until(async () => { const x = await taskOf(); return x.state === 'waiting_on_you' && x; }, 'the task to wait on you');
-  assert.match(parked.history.filter((h) => h.type === 'moved').pop().note, /its Dev's session ended, and there is no PR\.$/);
+  const back = await until(async () => { const x = await taskOf(); return x.history.some((h) => ['resumed', 'restarted'].includes(h.type) && h.by === 'Autopilot') && x; }, 'the Dev to come back');
+  assert.strictEqual(back.state, 'building');
+  assert.ok((await notes()).some((n) => /its Dev ended with no PR, so Autopilot brought it back/.test(n)), 'the note says so');
   assert.ok(!(await notes()).some((n) => /nudged/.test(n)), 'nobody to nudge');
 });
 
