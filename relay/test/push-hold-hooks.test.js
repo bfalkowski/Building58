@@ -96,3 +96,17 @@ test('syncing again changes nothing', (t) => {
   assert.strictEqual(s.say('merge', reviewed), true);
   assert.strictEqual(s.say('merge', reviewed), false);
 });
+
+test('a hook file that was edited is written back at the next sync', (t) => {
+  const s = setup(null);
+  t.after(s.done);
+  const reviewed = s.commit(s.wt);
+  s.say('merge', reviewed);
+  const file = path.join(hold.gitDirOf(s.wt), 'office-hooks', 'pre-push');
+  const text = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, '#!/bin/sh\nexit 0\n');
+  assert.strictEqual(s.say('merge', reviewed), true);
+  assert.strictEqual(fs.readFileSync(file, 'utf8'), text);
+  s.commit(s.wt);
+  assert.strictEqual(s.push().ok, false);
+});
