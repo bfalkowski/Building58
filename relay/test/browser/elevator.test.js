@@ -105,7 +105,9 @@ test.describe('the elevator, without WebGL', () => {
     const seen = await watch(p, ([who, d]) => {
       const bad = who.map(([id]) => window.run.debug(id)).filter((x) => x && x.pos[0] > d.x0 - 0.05 && x.pos[0] < d.x1 + 0.05 && x.pos[1] < d.wall + 0.05);
       if (bad.length) return { bad: 'someone is in the elevator wall: ' + JSON.stringify(bad.map((x) => x.pos)) };
-      return { done: who.every(([id, prefix]) => { const x = window.run.debug(id); return x && x.step && x.step.t === 'act' && x.spot && x.spot.startsWith(prefix); }) };
+      const got = window.arrivedAt || (window.arrivedAt = new Set());
+      for (const [id, prefix] of who) { const x = window.run.debug(id); if (x && x.step && x.step.t === 'act' && x.spot && x.spot.startsWith(prefix)) got.add(id); }
+      return { done: who.every(([id]) => got.has(id)) };
     }, [sent, doors], 90000);
     assert.ok(!seen.bad, seen.bad);
     assert.deepStrictEqual(p.errors, []);
