@@ -47,10 +47,12 @@
   let introCam = !reduce && !!controls, follow = null;
   const EXEC_Y = 14;
   const FLOORS = {
-    main: { y: 0, view: 'home', label: 'Main floor' },
-    exec: { y: EXEC_Y, view: 'exec', label: 'Executive floor' }
+    main: { y: 0, view: 'home', views: ['home'], label: 'Main floor' },
+    exec: { y: EXEC_Y, view: 'exec', views: ['exec', 'office'], label: 'Executive floor' }
   };
+  const OZ = 4.6;
   const floorKeys = Object.keys(FLOORS);
+  const floorOfWorker = (w) => w.floor || 'main';
   const floorParts = {};
   const viewOf = (floor) => new THREE.Vector3(0, FLOORS[floor].y, 0);
   const VIEWS = {
@@ -61,7 +63,7 @@
     coffee: [new THREE.Vector3(5.6, 2.4, 0.6), new THREE.Vector3(5.0, 1.0, -3.6)],
     lounge: [new THREE.Vector3(6.0, 2.5, 5.9), new THREE.Vector3(5.2, 0.7, 1.5)],
     board: [new THREE.Vector3(0.6, 2.4, -0.6), new THREE.Vector3(-0.95, 1.8, -4.9)],
-    office: [new THREE.Vector3(2.04, 1.95, -9.42), new THREE.Vector3(2.04, 1.2, -7.6)]
+    office: [new THREE.Vector3(2.04, EXEC_Y + 1.95, -9.42 + OZ), new THREE.Vector3(2.04, EXEC_Y + 1.2, -7.6 + OZ)]
   };
   const LIMITS = {
     room: { fov: 34, minDistance: 3, maxDistance: 26, minPolarAngle: 0.3, maxPolarAngle: 1.4, minAzimuthAngle: -0.15, maxAzimuthAngle: 1.6, enablePan: true },
@@ -74,10 +76,9 @@
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   }
   limits('room');
-  function highFor(t) { return t.z < MO.z0 && t.y < EXEC_Y / 2 ? 0.9 : 1.4; }
   const officeBtn = $('view-office'), floorBox = $('floor-btns'), floorBtns = {};
   let floorY = 0;
-  const floorOf = (view) => floorKeys.find((k) => FLOORS[k].view === view) || 'main';
+  const floorOf = (view) => floorKeys.find((k) => FLOORS[k].views.includes(view)) || 'main';
   const floorNow = () => floorKeys.find((k) => FLOORS[k].y === floorY) || 'main';
   if (floorBox) for (const k of [...floorKeys].reverse()) {
     const b = document.createElement('button');
@@ -90,13 +91,13 @@
     if (floorParts.exec) floorParts.exec.visible = floorOf(name) === 'exec';
     limits(name === 'office' ? 'desk' : 'room');
     if (controls) { controls.enableDamping = false; controls.update(); controls.enableDamping = true; }
-    camera.position.copy(v[0]); if (controls) { controls.target.copy(v[1]); if (lookFrom === 'room') controls.maxPolarAngle = highFor(v[1]); controls.update(); } else camera.lookAt(v[1]);
+    camera.position.copy(v[0]); if (controls) { controls.target.copy(v[1]); if (lookFrom === 'room') controls.maxPolarAngle = 1.4; controls.update(); } else camera.lookAt(v[1]);
     const shown = name in VIEWS ? name : 'home';
     if (officeBtn) { const inOffice = shown === 'office'; officeBtn.textContent = inOffice ? 'Back to the room' : "Manager's office"; officeBtn.setAttribute('aria-pressed', String(inOffice)); }
     for (const k in floorBtns) floorBtns[k].setAttribute('aria-pressed', String(k === floorOf(shown)));
     return shown;
   }
-  if (controls && officeBtn) { officeBtn.hidden = false; officeBtn.addEventListener('click', () => setView(officeBtn.getAttribute('aria-pressed') === 'true' ? 'home' : 'office')); }
+  if (controls && officeBtn) { officeBtn.hidden = false; officeBtn.addEventListener('click', () => { const to = officeBtn.getAttribute('aria-pressed') === 'true' ? 'home' : 'office'; if (floorOf(to) !== floorNow()) elev.openUntil = performance.now() + ELEV.openMs; setView(to); }); }
   if (controls) for (const k in floorBtns) { floorBtns[k].hidden = false; floorBtns[k].addEventListener('click', () => ride(k)); }
   if (controls) controls.addEventListener('start', () => { introCam = false; follow = null; });
   if (controls && window.NavPad) window.NavPad.attach({ stage, canvas, controls, camera, home: () => setView(FLOORS[floorNow()].view) });
@@ -232,22 +233,14 @@
     b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.scale.set(x1 - x0, y1 - y0, z1 - z0); return b;
   }
   const BOARD_EDGE = -0.95 + 3.3 / 2, COUNTER_EDGE = 3.38;
-  const MO = { mid: (BOARD_EDGE + COUNTER_EDGE) / 2, half: 1.09, top: 2.25, x0: -1.0, x1: 5.0, z0: -5.3, z1: -9.6 };
+  const MO = { mid: (BOARD_EDGE + COUNTER_EDGE) / 2, half: 1.09, top: 2.25, x0: -1.0, x1: 5.0, z0: -5.0, z1: -9.6 };
   MO.open0 = MO.mid - MO.half; MO.open1 = MO.mid + MO.half;
-  wallBox(-7.3, MO.open0, 0, ROOM.h, -5.3, -5.0, MO.open0 + 7.3, ROOM.h);
-  wallBox(MO.open1, 7.0, 0, ROOM.h, -5.3, -5.0, 7.0 - MO.open1, ROOM.h);
-  wallBox(MO.open0, MO.open1, MO.top, ROOM.h, -5.3, -5.0, MO.open1 - MO.open0, ROOM.h - MO.top);
-  const moD = MO.z0 - MO.z1;
-  wallBox(MO.x0 - 0.3, MO.x0, 0, ROOM.h, MO.z1 - 0.3, MO.z0, moD, ROOM.h);
-  wallBox(MO.x1, MO.x1 + 0.3, 0, ROOM.h, MO.z1 - 0.3, MO.z0, moD, ROOM.h);
-  wallBox(MO.x0 - 0.3, MO.x1 + 0.3, 0, ROOM.h, MO.z1 - 0.3, MO.z1, MO.x1 - MO.x0 + 0.6, ROOM.h);
-  { const f = mesh(new THREE.PlaneGeometry(MO.x1 - MO.x0, moD), std(0x5a5148, { roughness: 0.95 }), scene, false); f.rotation.x = -Math.PI / 2; f.position.set((MO.x0 + MO.x1) / 2, 0.002, (MO.z0 + MO.z1) / 2);
-    const sl = block(scene, std(0x1d1a18, { roughness: 0.95 }), [(MO.x0 + MO.x1) / 2, -0.165, (MO.z0 + MO.z1) / 2 - 0.15], [MO.x1 - MO.x0 + 0.6, 0.3, moD + 0.3]); sl.castShadow = false; }
+  wallBox(-7.3, 7.0, 0, ROOM.h, -5.3, -5.0, 14.3, ROOM.h);
   const WIN = [[-4.1, -1.9], [-1.1, 1.1], [1.9, 4.1]], WY0 = 0.9, WY1 = 3.9;
   wallBox(-7.3, -7.0, 0, WY0, -5.3, 5.0, 10.3, WY0);
   wallBox(-7.3, -7.0, WY1, ROOM.h, -5.3, 5.0, 10.3, ROOM.h - WY1);
   [[-5.3, -4.1], [-1.9, -1.1], [1.1, 1.9], [4.1, 5.0]].forEach(([a, b]) => wallBox(-7.3, -7.0, WY0, WY1, a, b, b - a, WY1 - WY0));
-  block(scene, std(0x2b2724), [(-6.95 + MO.open0) / 2, 0.06, -4.985], [MO.open0 + 6.95, 0.12, 0.03]); block(scene, std(0x2b2724), [(MO.open1 + 6.95) / 2, 0.06, -4.985], [6.95 - MO.open1, 0.12, 0.03]);
+  block(scene, std(0x2b2724), [0, 0.06, -4.985], [13.9, 0.12, 0.03]);
 
   const steel = std(0x15181b, { roughness: 0.5, metalness: 0.5 });
   const glass = new THREE.MeshStandardMaterial({ color: C(0xbfd8ea), transparent: true, opacity: 0.1, roughness: 0.05, metalness: 0.1, depthWrite: false });
@@ -384,7 +377,7 @@
     for (let x = -2.2; x < 6.8; x += 0.85) ball(upper, std(0x4f7a4a, { roughness: 0.8 }), [x, 0.8, -9.32], 0.36);
     for (const [x, z] of [[2.6, -8.8], [5.9, -8.8], [2.6, -6.0], [5.9, -6.0]]) block(upper, iron, [x, 1.3, z], [0.1, 2.6, 0.1]);
     for (let x = 2.6; x <= 5.95; x += 0.4) block(upper, iron, [x, 2.6, -7.4], [0.05, 0.08, 3.0]);
-    const PODS = [[-4.0, -1.4], [-1.4, 1.2], [1.2, 3.8]], PX0 = 4.7, PX1 = 6.9, PH = 2.6;
+    const PODS = [[-0.2, 2.2], [2.2, 4.6]], PX0 = 4.7, PX1 = 6.9, PH = 2.6;
     const pane = (w, h, x, y, z, ry) => { const g = mesh(new THREE.PlaneGeometry(w, h), glass, upper, false); g.position.set(x, y, z); g.rotation.y = ry; };
     PODS.forEach(([z0, z1], i) => {
       const zc = (z0 + z1) / 2;
@@ -461,12 +454,12 @@
   const bulbs = [];
   const bulbMat = new THREE.MeshStandardMaterial({ color: C(0xffd59a), emissive: C(0xffb35c), emissiveIntensity: 1.5, roughness: 0.3 });
   const globeMat = new THREE.MeshStandardMaterial({ color: C(0xffffff), transparent: true, opacity: 0.22, roughness: 0.05, depthWrite: false });
-  function pendant(x, z, low) {
-    const y = low || 2.55;
-    rod(scene, std(0x111111), [x, ROOM.h, z], [x, y + 0.13, z], 0.006);
-    cyl(scene, std(0x1a1a1a, { metalness: 0.6, roughness: 0.4 }), [x, y + 0.14, z], 0.035, 0.05);
-    const b = ball(scene, bulbMat, [x, y, z], 0.045, [1, 1.45, 1]); b.castShadow = false;
-    const g = ball(scene, globeMat, [x, y, z], 0.12); g.castShadow = false;
+  function pendant(x, z, low, at) {
+    const host = at || scene, y = low || 2.55;
+    rod(host, std(0x111111), [x, ROOM.h, z], [x, y + 0.13, z], 0.006);
+    cyl(host, std(0x1a1a1a, { metalness: 0.6, roughness: 0.4 }), [x, y + 0.14, z], 0.035, 0.05);
+    const b = ball(host, bulbMat, [x, y, z], 0.045, [1, 1.45, 1]); b.castShadow = false;
+    const g = ball(host, globeMat, [x, y, z], 0.12); g.castShadow = false;
     bulbs.push(b);
   }
   [-3.0, -1.4, 0.2, 1.8].forEach((x) => { pendant(x, -2.4); pendant(x, 0.6); });
@@ -531,8 +524,7 @@
   const OBST = { rects: [], circles: [] };
   const solid = (x0, x1, z0, z1) => OBST.rects.push([x0, x1, z0, z1]);
   const solidC = (x, z, r) => OBST.circles.push([x, z, r]);
-  solid(-7.3, -6.7, -5.3, 5); solid(-7.3, MO.mid - 0.5, -5.3, -4.95); solid(MO.mid + 0.5, 7, -5.3, -4.95);
-  solid(-7.3, MO.x0, -9.95, -5.3); solid(MO.x1, 7.3, -9.95, -5.3); solid(-7.3, 7.3, -9.95, MO.z1);
+  solid(-7.3, -6.7, -5.3, 5); solid(-7.3, 7, -5.3, -4.95);
   COLUMNS.forEach(([x, z]) => solidC(x, z, 0.2));
 
   function bench(cx, cz, len) {
@@ -549,8 +541,8 @@
   for (const sx of [-0.36, 0.36]) for (const sz of [-0.8, 0.8]) block(leadDesk, blackMetal, [sx, 0.36, sz], [0.04, 0.72, 0.04]);
   solid(-6.51, -5.69, -1.45, 0.25);
 
-  function chair(x, z, yaw, color) {
-    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = yaw; scene.add(g);
+  function chair(x, z, yaw, color, at) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = yaw; (at || scene).add(g);
     const seat = std(color || 0x2a2d33, { roughness: 0.8 });
     for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; block(g, blackMetal, [Math.sin(a) * 0.15, 0.06, -0.05 + Math.cos(a) * 0.15], [0.04, 0.03, 0.3], [0, a, 0]); }
     cyl(g, metal(0x888888), [0, 0.24, -0.05], 0.025, 0.36);
@@ -576,8 +568,8 @@
     const coffee = mesh(new THREE.CircleGeometry(0.034, 16), std(0x3b2414, { roughness: 0.2 }), g, false); coffee.rotation.x = -Math.PI / 2; coffee.position.y = 0.084;
     return g;
   }
-  function plant(x, z, s, potColor) {
-    const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s || 1); scene.add(g);
+  function plant(x, z, s, potColor, at) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s || 1); (at || scene).add(g);
     cyl(g, std(potColor || 0xe9e4da, { roughness: 0.6 }), [0, 0.2, 0], 0.17, 0.4, 0.21);
     cyl(g, std(0x3b2a1e), [0, 0.39, 0], 0.19, 0.02);
     const leaf = std(0x3f7a3a, { roughness: 0.65 }), leaf2 = std(0x5a9a48, { roughness: 0.65 }), r = rnd(Math.floor(x * 100 + z * 7));
@@ -587,7 +579,7 @@
       rod(g, std(0x4c6b34), [0, 0.38, 0], tip, 0.008);
       const l = ball(g, r() < 0.5 ? leaf : leaf2, tip, 0.11 + r() * 0.06, [1, 0.22, 1.6]); l.rotation.set(r() - 0.5, a, (r() - 0.5) * 0.8);
     }
-    solidC(x, z, 0.3 * (s || 1));
+    (at ? osolidC : solidC)(x, z, 0.3 * (s || 1));
     return g;
   }
   function smallPlant(parent, p) {
@@ -713,19 +705,23 @@
 
   plant(-6.45, -4.45, 1.25, 0xe9e4da); plant(-6.45, 4.45, 1.1, 0xb8735a); plant(6.6, 4.55, 1.2, 0x2b2b2b); plant(-3.8, 4.5, 0.9);
 
+  const moG = new THREE.Group(); moG.position.z = OZ; upper.add(moG);
+  const EXEC = { rects: [], circles: [] };
+  const osolid = (x0, x1, z0, z1) => EXEC.rects.push([x0, x1, z0 + OZ, z1 + OZ]);
+  const osolidC = (x, z, r) => EXEC.circles.push([x, z + OZ, r]);
   const MD = { x: MO.mid, z: -8.0 };
-  block(scene, darkWood, [MD.x, 0.74, MD.z], [1.6, 0.05, 0.75]);
-  for (const sx of [-0.75, 0.75]) for (const sz of [-0.32, 0.32]) block(scene, blackMetal, [MD.x + sx, 0.36, MD.z + sz], [0.04, 0.72, 0.04]);
-  block(scene, darkWood, [MD.x, 0.42, MD.z + 0.36], [1.5, 0.6, 0.03]);
-  monitor(scene, [MD.x - 0.5, 0.765, MD.z], Math.PI - 0.5);
-  { const lp = [MD.x + 0.6, 0.765, MD.z + 0.15]; cyl(scene, blackMetal, lp, 0.06, 0.02); rod(scene, blackMetal, lp, [lp[0], lp[1] + 0.38, lp[2]], 0.01); const sh = cyl(scene, std(0x7a2a24), [lp[0], lp[1] + 0.4, lp[2]], 0.09, 0.1, 0.04); sh.rotation.x = -0.3; }
-  block(scene, std(0xe9e2cf, { roughness: 0.8 }), [MD.x + 0.2, 0.775, MD.z - 0.05], [0.3, 0.02, 0.22]);
-  block(scene, std(0x2b2e33, { roughness: 0.5 }), [MD.x - 0.16, 0.774, MD.z - 0.2], [0.4, 0.018, 0.13]);
-  ball(scene, std(0x2b2e33, { roughness: 0.4 }), [MD.x + 0.14, 0.778, MD.z - 0.25], 0.03, [0.7, 0.35, 1]);
-  const moMug = mugMesh('#7a2a24'); moMug.position.set(MD.x + 0.35, 0.765, MD.z + 0.2); scene.add(moMug);
-  chair(MD.x, MD.z - 0.72, 0, 0x3a2a24);
-  for (const dx of [-0.5, 0.5]) chair(MD.x + dx, MD.z + 0.85, Math.PI, 0x2a2d33);
-  solid(MD.x - 0.8, MD.x + 0.8, MD.z - 0.38, MD.z + 0.38);
+  block(moG, darkWood, [MD.x, 0.74, MD.z], [1.6, 0.05, 0.75]);
+  for (const sx of [-0.75, 0.75]) for (const sz of [-0.32, 0.32]) block(moG, blackMetal, [MD.x + sx, 0.36, MD.z + sz], [0.04, 0.72, 0.04]);
+  block(moG, darkWood, [MD.x, 0.42, MD.z + 0.36], [1.5, 0.6, 0.03]);
+  monitor(moG, [MD.x - 0.5, 0.765, MD.z], Math.PI - 0.5);
+  { const lp = [MD.x + 0.6, 0.765, MD.z + 0.15]; cyl(moG, blackMetal, lp, 0.06, 0.02); rod(moG, blackMetal, lp, [lp[0], lp[1] + 0.38, lp[2]], 0.01); const sh = cyl(moG, std(0x7a2a24), [lp[0], lp[1] + 0.4, lp[2]], 0.09, 0.1, 0.04); sh.rotation.x = -0.3; }
+  block(moG, std(0xe9e2cf, { roughness: 0.8 }), [MD.x + 0.2, 0.775, MD.z - 0.05], [0.3, 0.02, 0.22]);
+  block(moG, std(0x2b2e33, { roughness: 0.5 }), [MD.x - 0.16, 0.774, MD.z - 0.2], [0.4, 0.018, 0.13]);
+  ball(moG, std(0x2b2e33, { roughness: 0.4 }), [MD.x + 0.14, 0.778, MD.z - 0.25], 0.03, [0.7, 0.35, 1]);
+  const moMug = mugMesh('#7a2a24'); moMug.position.set(MD.x + 0.35, 0.765, MD.z + 0.2); moG.add(moMug);
+  chair(MD.x, MD.z - 0.72, 0, 0x3a2a24, moG);
+  for (const dx of [-0.5, 0.5]) chair(MD.x + dx, MD.z + 0.85, Math.PI, 0x2a2d33, moG);
+  osolid(MD.x - 0.8, MD.x + 0.8, MD.z - 0.38, MD.z + 0.38);
   { const c = makeCanvas(512, 288), x = c.getContext('2d'), r = rnd(58);
     x.fillStyle = '#b8936a'; x.fillRect(0, 0, 512, 288);
     for (let i = 0; i < 2600; i++) { x.fillStyle = 'rgba(' + (r() < 0.5 ? '90,60,35' : '230,200,160') + ',' + (0.1 + r() * 0.15) + ')'; x.fillRect(r() * 512, r() * 288, 2, 2); }
@@ -735,21 +731,21 @@
       x.fillStyle = 'rgba(70,70,80,0.45)'; for (let l = 0; l < 4; l++) x.fillRect(-34, -22 + l * 14, 50 + r() * 18, 3);
       x.fillStyle = '#8a3b30'; x.beginPath(); x.arc(0, -36, 5, 0, Math.PI * 2); x.fill(); x.restore();
     }
-    block(scene, darkWood, [MD.x, 1.7, MO.z1 + 0.03], [2.1, 1.22, 0.05]);
-    const face = mesh(new THREE.PlaneGeometry(2.0, 1.12), new THREE.MeshStandardMaterial({ map: tex(c), roughness: 0.9 }), scene, false); face.position.set(MD.x, 1.7, MO.z1 + 0.06); }
-  const moSofa = new THREE.Group(); moSofa.position.set(MO.x0 + 0.5, 0, -7.4); moSofa.rotation.y = Math.PI / 2; scene.add(moSofa);
+    block(moG, darkWood, [MD.x, 1.7, MO.z1 + 0.03], [2.1, 1.22, 0.05]);
+    const face = mesh(new THREE.PlaneGeometry(2.0, 1.12), new THREE.MeshStandardMaterial({ map: tex(c), roughness: 0.9 }), moG, false); face.position.set(MD.x, 1.7, MO.z1 + 0.06); }
+  const moSofa = new THREE.Group(); moSofa.position.set(MO.x0 + 0.5, 0, -7.4); moSofa.rotation.y = Math.PI / 2; moG.add(moSofa);
   const sofaLeather = std(0x5a3a2a, { roughness: 0.6 });
   block(moSofa, sofaLeather, [0, 0.23, 0], [1.6, 0.3, 0.9]); block(moSofa, sofaLeather, [0, 0.62, -0.33], [1.6, 0.55, 0.24]);
   for (const sx of [-0.75, 0.75]) block(moSofa, sofaLeather, [sx, 0.5, 0], [0.18, 0.36, 0.9]);
   for (const sx of [-0.35, 0.35]) block(moSofa, std(0x684534, { roughness: 0.6 }), [sx, 0.42, 0.06], [0.66, 0.1, 0.72]);
-  solid(MO.x0, MO.x0 + 0.95, -8.2, -6.6);
-  block(scene, wood, [MO.x0 + 1.55, 0.36, -7.4], [0.5, 0.04, 0.9]); for (const sz of [-0.38, 0.38]) block(scene, blackMetal, [MO.x0 + 1.55, 0.18, -7.4 + sz], [0.4, 0.34, 0.03]);
-  solid(MO.x0 + 1.3, MO.x0 + 1.8, -7.85, -6.95);
-  for (const dz of [-0.55, 0]) block(scene, std(0x3c4148, { roughness: 0.5, metalness: 0.3 }), [MO.x1 - 0.28, 0.6, -8.0 + dz], [0.5, 1.2, 0.5]);
-  solid(MO.x1 - 0.55, MO.x1, -8.3, -7.75);
-  block(scene, darkWood, [MO.x0 + 0.02, 1.75, -7.4], [0.03, 0.7, 1.0]); block(scene, std(0x3d6f8f, { roughness: 0.6 }), [MO.x0 + 0.04, 1.75, -7.4], [0.01, 0.58, 0.88]);
-  plant(MO.x0 + 0.35, MO.z1 + 0.35, 1.1, 0xb8735a); plant(MO.x1 - 0.35, MO.z0 - 0.35, 0.95, 0xb8735a); plant(MO.x1 - 0.35, MO.z1 + 0.35, 1.0, 0x2b2b2b);
-  pendant(MD.x, MD.z + 0.6, 2.45);
+  osolid(MO.x0, MO.x0 + 0.95, -8.2, -6.6);
+  block(moG, wood, [MO.x0 + 1.55, 0.36, -7.4], [0.5, 0.04, 0.9]); for (const sz of [-0.38, 0.38]) block(moG, blackMetal, [MO.x0 + 1.55, 0.18, -7.4 + sz], [0.4, 0.34, 0.03]);
+  osolid(MO.x0 + 1.3, MO.x0 + 1.8, -7.85, -6.95);
+  for (const dz of [-0.55, 0]) block(moG, std(0x3c4148, { roughness: 0.5, metalness: 0.3 }), [MO.x1 - 0.28, 0.6, -8.0 + dz], [0.5, 1.2, 0.5]);
+  osolid(MO.x1 - 0.55, MO.x1, -8.3, -7.75);
+  block(moG, darkWood, [MO.x0 + 0.9, 1.75, MO.z1 + 0.03], [1.0, 0.7, 0.03]); block(moG, std(0x3d6f8f, { roughness: 0.6 }), [MO.x0 + 0.9, 1.75, MO.z1 + 0.05], [0.88, 0.58, 0.01]);
+  plant(MO.x0 + 0.35, MO.z1 + 0.35, 1.1, 0xb8735a, moG); plant(MO.x1 - 0.35, MO.z0 - 0.35, 0.95, 0xb8735a, moG); plant(MO.x1 - 0.35, MO.z1 + 0.35, 1.0, 0x2b2b2b, moG);
+  pendant(MD.x, MD.z + 0.6, 2.45, moG);
   {
     const up = (g) => { upper.add(g); return g; };
     const upChair = (x, z, yaw, color) => up(chair(x, z, yaw, color).parent);
@@ -798,12 +794,12 @@
     for (const dx of [-1.35, 1.25]) smallPlant(table, [dx, 0.75, 0]);
     for (const x of [-2.0, -0.2, 1.6]) upPendant(x, 1.1, 2.4);
 
-    [[-4.0, -1.4], [-1.4, 1.2], [1.2, 3.8]].forEach(([z0, z1], i) => {
+    [[-0.2, 2.2], [2.2, 4.6]].forEach(([z0, z1], i) => {
       const zc = (z0 + z1) / 2;
-      upDesk(5.55, zc, -Math.PI / 2, { plant: i !== 1, lamp: [0x1d3f72, 0xb8392e, 0xc9741f][i], chair: [0x3a2a24, 0x2a2d33, 0x5c4030][i], mug: ['#ffffff', '#3a7ca5', '#e8a45c'][i] });
+      upDesk(5.55, zc, -Math.PI / 2, { plant: i !== 1, lamp: [0x1d3f72, 0xc9741f][i], chair: [0x3a2a24, 0x5c4030][i], mug: ['#ffffff', '#e8a45c'][i] });
       upChair(4.95, zc + 0.35, Math.PI / 2 + 0.3, 0x2a2d33);
     });
-    upPlant(4.3, 4.4, 0.95, 0x2b2b2b); upPlant(4.3, -4.5, 0.9, 0xb8735a);
+    upPlant(4.3, 4.4, 0.95, 0x2b2b2b);
 
     const nookRug = mesh(new THREE.PlaneGeometry(2.6, 3.0), new THREE.MeshStandardMaterial({ map: tex(rugC), roughness: 0.95 }), upper, false);
     nookRug.rotation.x = -Math.PI / 2; nookRug.position.set(-5.4, 0.006, 3.2);
@@ -864,14 +860,14 @@
   const moLamps = {};
   {
     const fx = MO.x0 + 0.38, fz = -6.3;
-    cyl(scene, blackMetal, [fx, 0.02, fz], 0.17, 0.04); rod(scene, metal(0xc9a46a, 0.3), [fx, 0.04, fz], [fx, 1.5, fz], 0.014);
+    cyl(moG, blackMetal, [fx, 0.02, fz], 0.17, 0.04); rod(moG, metal(0xc9a46a, 0.3), [fx, 0.04, fz], [fx, 1.5, fz], 0.014);
     moLamps.shadeMat = new THREE.MeshStandardMaterial({ color: C(0xf3e6cc), emissive: C(0xffc27a), emissiveIntensity: 0.15, roughness: 0.9, side: THREE.DoubleSide });
-    const shade = mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.32, 28, 1, true), moLamps.shadeMat, scene, false); shade.position.set(fx, 1.55, fz);
-    moLamps.floor = new THREE.PointLight(C(0xffb36b), 0, 5, 2); moLamps.floor.position.set(fx, 1.5, fz); scene.add(moLamps.floor);
-    solidC(fx, fz, 0.2);
+    const shade = mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.32, 28, 1, true), moLamps.shadeMat, moG, false); shade.position.set(fx, 1.55, fz);
+    moLamps.floor = new THREE.PointLight(C(0xffb36b), 0, 5, 2); moLamps.floor.position.set(fx, 1.5, fz); moG.add(moLamps.floor);
+    osolidC(fx, fz, 0.2);
   }
-  moLamps.desk = new THREE.PointLight(C(0xffb36b), 0, 2.5, 2); moLamps.desk.position.set(MD.x + 0.6, 1.05, MD.z + 0.15); scene.add(moLamps.desk);
-  moLamps.ceiling = new THREE.PointLight(C(0xffd9a8), 0, 7, 2); moLamps.ceiling.position.set(MD.x, 2.3, MD.z + 0.8); scene.add(moLamps.ceiling);
+  moLamps.desk = new THREE.PointLight(C(0xffb36b), 0, 2.5, 2); moLamps.desk.position.set(MD.x + 0.6, 1.05, MD.z + 0.15); moG.add(moLamps.desk);
+  moLamps.ceiling = new THREE.PointLight(C(0xffd9a8), 0, 7, 2); moLamps.ceiling.position.set(MD.x, 2.3, MD.z + 0.8); moG.add(moLamps.ceiling);
   function lightOffice(time) {
     const L = MO_LIGHT[time] || MO_LIGHT.evening;
     moLamps.floor.intensity = L.floor; moLamps.desk.intensity = L.desk; moLamps.ceiling.intensity = L.ceiling;
@@ -888,14 +884,17 @@
   spot('win-0', -6.3, -3.0, -Math.PI / 2, { label: 'At the window' }); spot('win-1', -6.3, 2.4, -Math.PI / 2, { label: 'At the window' }); spot('win-2', -6.3, 3.5, -Math.PI / 2, { label: 'At the window' });
   spot('board-0', -1.35, -3.75, Math.PI, { label: 'At the board' }); spot('board-1', -0.35, -3.75, Math.PI, { label: 'At the board' });
   spot('pp-w', -2.42, 3.4, Math.PI / 2); spot('pp-e', 1.22, 3.4, -Math.PI / 2);
-  spot('boss-door', MO.mid, -4.2, 0);
-  spot('boss-desk', MD.x, MD.z - 0.7, 0, { sit: 'chair', approach: new THREE.Vector3(MD.x + 0.35, 0, MD.z - 0.78), label: 'At his desk' });
-  spot('boss-in', MO.mid, -5.85, 0); spot('boss-door-in', MO.mid, -4.2, Math.PI);
-  [-0.5, 0.5].forEach((dx, i) => spot('boss-guest-' + i, MD.x + dx, MD.z + 0.83, Math.PI, { sit: 'chair', approach: new THREE.Vector3(MD.x + dx * 1.9, 0, MD.z + 1.0), label: "In the manager's office" }));
-  spot('boss-glass-0', MO.open0 + 0.35, -5.6, 0, { label: 'Looking out at the floor' }); spot('boss-glass-1', MO.open1 - 0.35, -5.6, 0, { label: 'Looking out at the floor' });
-  spot('boss-sofa', MO.x0 + 0.63, -7.05, Math.PI / 2, { sit: 'couch', seat: 0.47, approach: new THREE.Vector3(MO.x0 + 1.05, 0, -7.05), label: 'On a call' });
-  spot('boss-files', MO.x1 - 0.85, -7.75, Math.PI / 2, { label: 'In the files' });
-  spot('boss-pinboard', MD.x + 0.75, MO.z1 + 0.75, Math.PI, { label: 'At the pin board' }); spot('boss-aisle', -0.6, -0.55, 0.5); spot('boss-lounge', 3.2, 0.4, -0.9); spot('boss-board', -0.85, -3.55, Math.PI);
+  const ospot = (key, x, z, yaw, extra) => spot(key, x, z + OZ, yaw, Object.assign({ floor: 'exec' }, extra, extra && extra.approach ? { approach: extra.approach.clone().add(new THREE.Vector3(0, 0, OZ)) } : {}));
+  ospot('boss-door', MO.mid, -4.2, 0);
+  ospot('boss-desk', MD.x, MD.z - 0.7, 0, { sit: 'chair', approach: new THREE.Vector3(MD.x + 0.35, 0, MD.z - 0.78), label: 'At his desk' });
+  ospot('boss-in', MO.mid, -5.85, 0); ospot('boss-door-in', MO.mid, -4.2, Math.PI);
+  [-0.5, 0.5].forEach((dx, i) => ospot('boss-guest-' + i, MD.x + dx, MD.z + 0.83, Math.PI, { sit: 'chair', approach: new THREE.Vector3(MD.x + dx * 1.9, 0, MD.z + 1.0), label: "In the manager's office" }));
+  ospot('boss-glass-0', MO.open0 + 0.35, -5.6, 0, { label: 'Looking out at the floor' }); ospot('boss-glass-1', MO.open1 - 0.35, -5.6, 0, { label: 'Looking out at the floor' });
+  ospot('boss-sofa', MO.x0 + 0.63, -7.05, Math.PI / 2, { sit: 'couch', seat: 0.47, approach: new THREE.Vector3(MO.x0 + 1.05, 0, -7.05), label: 'On a call' });
+  ospot('boss-files', MO.x1 - 0.85, -7.75, Math.PI / 2, { label: 'In the files' });
+  ospot('boss-pinboard', MD.x + 0.75, MO.z1 + 0.75, Math.PI, { label: 'At the pin board' });
+  for (const k of floorKeys) spot('lift-' + k, (ELEV.x0 + ELEV.x1) / 2, ELEV.wall + 0.8, Math.PI, { floor: k });
+  spot('boss-aisle', -0.6, -0.55, 0.5); spot('boss-lounge', 3.2, 0.4, -0.9); spot('boss-board', -0.85, -3.55, Math.PI);
   for (const k in DESKS) { const d = DESKS[k]; spot('boss-behind-' + k, d.x - Math.sin(d.yaw) * 0.78, d.z - Math.cos(d.yaw) * 0.78, d.yaw); }
   for (const k in SPOTS) { const s = SPOTS[k]; if (!s.approach) s.approach = s.pos.clone(); s.by = null; }
 
@@ -911,7 +910,18 @@
     if (!b) for (const [ox, oz, r] of OBST.circles) if ((x - ox) ** 2 + (z - oz) ** 2 < (r + BODY) ** 2) { b = 1; break; }
     blocked[j * GX + i] = b;
   }
-  const officeGrid = blocked.slice();
+  const execGrid = new Uint8Array(GX * GZ);
+  const FRONT = MO.z0 + OZ, DOOR_GAP = { x0: MO.mid - 0.5, x1: MO.mid + 0.5 };
+  EXEC.rects.push([-7.3, -6.7, -5.3, 5], [-7.3, 7, -5.3, -4.95], [MO.x0 - 0.05, MO.x0 + 0.05, MO.z1 + OZ, FRONT], [MO.x1 - 0.05, MO.x1 + 0.05, MO.z1 + OZ, FRONT], [MO.x0, DOOR_GAP.x0, FRONT - 0.05, FRONT + 0.05], [DOOR_GAP.x1, MO.x1, FRONT - 0.05, FRONT + 0.05]);
+  for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) {
+    const x = cx(i), z = cz(j); let b = 0;
+    if (x > ROOM.x1 - 0.2 || z > ROOM.z1 - 0.2) b = 1;
+    for (const [x0, x1, z0, z1] of EXEC.rects) if (x > x0 - BODY && x < x1 + BODY && z > z0 - BODY && z < z1 + BODY) { b = 1; break; }
+    if (!b) for (const [ox, oz, r] of EXEC.circles) if ((x - ox) ** 2 + (z - oz) ** 2 < (r + BODY) ** 2) { b = 1; break; }
+    execGrid[j * GX + i] = b;
+  }
+  const FLOOR_GRID = { exec: execGrid };
+  const gridOn = (w) => FLOOR_GRID[floorOfWorker(w)] || w.grid || blocked;
   for (let j = 0; j < GZ; j++) if (cz(j) < -4.95) for (let i = 0; i < GX; i++) blocked[j * GX + i] = 1;
   function freeCellNear(i, j, grid) {
     if (!grid[j * GX + i]) return [i, j];
@@ -1086,7 +1096,6 @@
 
   const deskOrder = ['a1', 'a2', 'b1', 'a0', 'b2', 'a3', 'b0', 'b3'];
   const lead = makeWorker(ROSTER.lead, 'lead', true);
-  lead.grid = officeGrid;
   (ROSTER.workers || []).slice(0, deskOrder.length).forEach((def, i) => makeWorker(def, deskOrder[i]));
   people.forEach((w) => placeFigure(w));
 
@@ -1253,14 +1262,22 @@
   const DOOR = { x: MO.mid, width: 1.0 };
   const moGlass = new THREE.MeshStandardMaterial({ color: C(0xcfe3ef), transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide });
   const moFrame = std(0x1c1c1e, { roughness: 0.45, metalness: 0.4 });
-  block(scene, moFrame, [MO.mid, MO.top - 0.03, -5.0], [MO.open1 - MO.open0, 0.06, 0.08]);
-  const posts = [MO.open0 + 0.03, DOOR.x - DOOR.width / 2 - 0.03, DOOR.x + DOOR.width / 2 + 0.03, MO.open1 - 0.03];
-  for (const x of posts) block(scene, moFrame, [x, MO.top / 2, -5.0], [0.06, MO.top, 0.08]);
-  for (const [a, b] of [[posts[0], posts[1]], [posts[2], posts[3]]]) {
-    const g = mesh(new THREE.PlaneGeometry(b - a, MO.top - 0.06), moGlass, scene, false); g.position.set((a + b) / 2, (MO.top - 0.06) / 2, -5.0); g.renderOrder = 2;
-    block(scene, moFrame, [(a + b) / 2, 0.03, -5.0], [b - a, 0.06, 0.06]);
+  const doorL = DOOR.x - DOOR.width / 2 - 0.03, doorR = DOOR.x + DOOR.width / 2 + 0.03;
+  function glassWall(a, b, fixed, alongX) {
+    const n = Math.max(1, Math.round((b - a) / 1.5)), step = (b - a) / n;
+    const put = (u, y, size) => block(moG, moFrame, alongX ? [u, y, fixed] : [fixed, y, u], alongX ? size : [size[2], size[1], size[0]]);
+    for (let i = 0; i <= n; i++) put(a + i * step, MO.top / 2, [0.06, MO.top, 0.08]);
+    put((a + b) / 2, MO.top - 0.03, [b - a, 0.06, 0.08]); put((a + b) / 2, 0.03, [b - a, 0.06, 0.06]);
+    for (let i = 0; i < n; i++) {
+      const g = mesh(new THREE.PlaneGeometry(step, MO.top - 0.06), moGlass, moG, false), u = a + (i + 0.5) * step;
+      g.position.set(alongX ? u : fixed, (MO.top - 0.06) / 2, alongX ? fixed : u); if (!alongX) g.rotation.y = Math.PI / 2; g.renderOrder = 2;
+    }
   }
-  const door = new THREE.Group(); door.position.set(DOOR.x - DOOR.width / 2, 0, -5.0); scene.add(door);
+  glassWall(MO.x0, doorL, MO.z0, true); glassWall(doorR, MO.x1, MO.z0, true);
+  block(moG, moFrame, [DOOR.x, MO.top - 0.03, MO.z0], [doorR - doorL, 0.06, 0.08]);
+  glassWall(MO.z1, MO.z0, MO.x0, false); glassWall(MO.z1, MO.z0, MO.x1, false);
+  { const f = mesh(new THREE.PlaneGeometry(MO.x1 - MO.x0, MO.z0 - MO.z1), std(0x5a5148, { roughness: 0.95 }), moG, false); f.rotation.x = -Math.PI / 2; f.position.set((MO.x0 + MO.x1) / 2, 0.004, (MO.z0 + MO.z1) / 2); }
+  const door = new THREE.Group(); door.position.set(DOOR.x - DOOR.width / 2, 0, MO.z0); moG.add(door);
   const doorH = MO.top - 0.08;
   { const g = mesh(new THREE.PlaneGeometry(DOOR.width, doorH), moGlass, door, false); g.position.set(DOOR.width / 2, doorH / 2, 0); g.renderOrder = 2; }
   for (const [p, sz] of [[[DOOR.width / 2, 0.02, 0], [DOOR.width, 0.04, 0.04]], [[DOOR.width / 2, doorH, 0], [DOOR.width, 0.04, 0.04]], [[0.02, doorH / 2, 0], [0.04, doorH, 0.04]], [[DOOR.width - 0.02, doorH / 2, 0], [0.04, doorH, 0.04]]]) block(door, moFrame, p, sz);
@@ -1270,12 +1287,12 @@
   { const c = makeCanvas(256, 64), x = c.getContext('2d'); x.fillStyle = '#e8e2d4'; x.font = '600 34px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(M.title || 'Manager', 128, 34);
     const n = mesh(new THREE.PlaneGeometry(0.4, 0.1), new THREE.MeshBasicMaterial({ map: tex(c), transparent: true }), door, false); n.position.set(DOOR.width / 2, 1.5, 0.004); n.renderOrder = 3; }
   const bossSpots = ['boss-aisle', 'boss-lounge', 'boss-board'];
-  const bossGrid = officeGrid.slice();
+  const bossGrid = blocked.slice();
   for (const k in DESKS) for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) if (Math.hypot(cx(i) - DESKS[k].x, cz(j) - DESKS[k].z) < 0.55) bossGrid[j * GX + i] = 1;
   const bossLook = FIGURES.managerLook(ROSTER, EDITION);
   const bossFig = buildPerson(bossLook); scene.add(bossFig.root);
   const boss = {
-    id: 'manager', boss: true, grid: bossGrid, fig: bossFig, desk: null, spot: 'boss-desk', pos: SPOTS['boss-desk'].pos.clone(), yaw: 0, speed: 1.05, typePose: typePoseFor((bossLook || {}).height || 1),
+    id: 'manager', boss: true, floor: SPOTS['boss-desk'].floor, grid: bossGrid, fig: bossFig, desk: null, spot: 'boss-desk', pos: SPOTS['boss-desk'].pos.clone(), yaw: 0, speed: 1.05, typePose: typePoseFor((bossLook || {}).height || 1),
     pose: Object.assign({}, POSE.sit), target: POSE.sit, seated: true, route: {}, steps: [], step: null, doing: '', mode: 'work', task: null, waiting: null, carry: null,
     walkPhase: 0, swivel: 0, swivelTo: 0, gaze: 0, gazeTo: 0, fidget: null, moving: false, rush: false, bubbleUntil: 0, nextSip: 0, sipUntil: 0, present: false,
     mug: { visible: false }, paddle: { visible: false }
@@ -1342,7 +1359,7 @@
   function bossHome() {
     const sp = SPOTS['boss-desk'];
     boss.steps = []; boss.step = null; boss.moving = false; boss.rush = false; boss.phone.visible = false; release(boss);
-    boss.pos.copy(sp.pos); boss.yaw = sp.yaw; boss.seated = true; boss.spot = 'boss-desk'; reserve('boss-desk', boss);
+    boss.floor = sp.floor; boss.fig.root.visible = true; boss.pos.copy(sp.pos); boss.yaw = sp.yaw; boss.seated = true; boss.spot = 'boss-desk'; reserve('boss-desk', boss);
     boss.pose = Object.assign({}, POSE.sit); boss.target = POSE.sit;
   }
   function bossLeft() {
@@ -1373,17 +1390,17 @@
     for (const [weight, fn] of opts) { if ((r -= weight) <= 0) { fn(); return; } }
     opts[0][1]();
   }
-  const BACK_Z = -5;
+  const inOffice = (p) => p.x > MO.x0 && p.x < MO.x1 && p.z > MO.z1 + OZ && p.z < MO.z0 + OZ;
   function goingThrough(w) {
     const s = w.step; if (!s) return false;
     if (s.t === 'act' && s.label === 'Opening the door') return true;
     if (s.t !== 'walk') return false;
     const to = s.path && s.path.length ? s.path[s.path.length - 1] : SPOTS[s.key] && SPOTS[s.key].approach;
-    return !!to && (to.z < BACK_Z) !== (w.pos.z < BACK_Z);
+    return !!to && inOffice(to) !== inOffice(w.pos);
   }
   function usingDoor(w) {
-    if (!w || w.seated) return false;
-    if (Math.abs(w.pos.x - DOOR.x) > 0.9 || Math.abs(w.pos.z - BACK_Z) > 1.3) { w.throughDoor = false; return false; }
+    if (!w || w.seated || floorOfWorker(w) !== 'exec') return false;
+    if (Math.abs(w.pos.x - DOOR.x) > 0.9 || Math.abs(w.pos.z - (MO.z0 + OZ)) > 1.3) { w.throughDoor = false; return false; }
     if (goingThrough(w)) w.throughDoor = true;
     return !!w.throughDoor;
   }
@@ -1555,7 +1572,12 @@
         break;
       }
       case 'walk': {
-        if (!s.path) { s.path = findPath(w.pos, SPOTS[s.key].approach, w.grid); release(w); w.spot = s.key; }
+        const here = floorOfWorker(w), there = SPOTS[s.key].floor || 'main';
+        if (!s.path && here !== there) {
+          w.steps.unshift({ t: 'face', key: 'lift-' + here }, { t: 'ride', to: there }, { t: 'walk', key: s.key });
+          w.step = { t: 'walk', key: 'lift-' + here, el: 0 }; break;
+        }
+        if (!s.path) { s.path = findPath(w.pos, SPOTS[s.key].approach, gridOn(w)); release(w); w.spot = s.key; }
         const target = s.path[0];
         if (!target) { nextStep(w); break; }
         tmp.subVectors(target, w.pos); tmp.y = 0;
@@ -1594,6 +1616,16 @@
         if (s.brew) brewTick(w, s);
         if (s.fridge) fridgeDoor.rotation.y = -Math.min(1.4, Math.sin(Math.min(Math.PI, (s.el / s.dur) * Math.PI)) * 2.2);
         if (s.end || (s.el >= s.dur)) { if (s.fridge) fridgeDoor.rotation.y = 0; nextStep(w); }
+        break;
+      }
+      case 'ride': {
+        if (!s.rode) { s.rode = true; elev.openUntil = performance.now() + ELEV.openMs; w.target = POSE.stand; }
+        if (s.el > 0.8 && !s.gone) { s.gone = true; w.fig.root.visible = false; }
+        if (s.el > 1.8 && !s.arrived) {
+          s.arrived = true; const out = SPOTS['lift-' + s.to];
+          w.floor = s.to; w.pos.copy(out.pos); w.yaw = 0; w.spot = out.key; w.fig.root.visible = true; elev.openUntil = performance.now() + ELEV.openMs;
+        }
+        if (s.el > 2.5) nextStep(w);
         break;
       }
       case 'call': s.fn(); nextStep(w); break;
@@ -1651,7 +1683,7 @@
 
   function placeFigure(w) {
     const f = w.fig;
-    f.root.position.set(w.pos.x, 0, w.pos.z); f.root.rotation.y = w.yaw + w.swivel;
+    f.root.position.set(w.pos.x, FLOORS[floorOfWorker(w)].y, w.pos.z); f.root.rotation.y = w.yaw + w.swivel;
   }
   function moodOf(w) {
     const s = w.step;
@@ -1843,7 +1875,7 @@
     for (const w of people) {
       const T = tagFor[w.id];
       w.fig.head.getWorldPosition(proj); proj.y += 0.3; proj.project(camera);
-      const vis = proj.z < 1 && proj.x > -1.1 && proj.x < 1.1 && proj.y > -1.1 && proj.y < 1.1;
+      const vis = floorOfWorker(w) === floorNow() && w.fig.root.visible && proj.z < 1 && proj.x > -1.1 && proj.x < 1.1 && proj.y > -1.1 && proj.y < 1.1;
       const sx = (proj.x * 0.5 + 0.5) * W, sy = (-proj.y * 0.5 + 0.5) * H;
       const state = w.waiting ? 'wait' : w.task ? 'work' : 'idle';
       if (T.tag.dataset.state !== state) T.tag.dataset.state = state;
@@ -1854,8 +1886,7 @@
       if (T.span.textContent !== sub) { T.span.textContent = sub; T.span.title = sub; T.w = 0; }
       const named = window.OfficeSeats.titleBeside(seated && seated.customTitle);
       if (T.named.textContent !== named.text) { T.named.textContent = named.text; T.named.title = named.full; T.w = 0; }
-      const inOffice = w.pos.z < MO.z0;
-      T.tag.hidden = !showTags || !vis || !w.present || (lookFrom === 'desk' && !inOffice);
+      T.tag.hidden = !showTags || !vis || !w.present || (lookFrom === 'desk' && !inOffice(w.pos));
       if (!w.present) continue;
       if (!T.bub.hidden) {
         T.bub.hidden = now > w.bubbleUntil; T.bub.style.visibility = vis ? '' : 'hidden';
@@ -2268,7 +2299,7 @@
     }
   }
   function replanWalks() {
-    for (const w of people.concat(boss)) if (w.step && w.step.t === 'walk' && w.step.path && SPOTS[w.step.key]) w.step.path = findPath(w.pos, SPOTS[w.step.key].approach, w.grid);
+    for (const w of people.concat(boss)) if (w.step && w.step.t === 'walk' && w.step.path && SPOTS[w.step.key]) w.step.path = findPath(w.pos, SPOTS[w.step.key].approach, gridOn(w));
   }
   function groupAt(parent, p, yaw, s) { const g = new THREE.Group(); g.position.set(p[0], p[1], p[2]); g.rotation.y = yaw || 0; if (s) g.scale.setScalar(s); parent.add(g); return g; }
 
@@ -2552,7 +2583,7 @@
   if (window.OfficeLook && renderer) {
     window.OfficeLook.attach({
       scene, camera, renderer, sun, hemi, amb, fill, part: () => part,
-      movers: () => [...people.map((w) => w.fig.root), boss.fig.root, ...Object.values(DESKS).flatMap((d) => [d.chair, d.mug]), ...tablePaddles, ppBall, door, fridgeDoor]
+      movers: () => [...people.map((w) => w.fig.root), boss.fig.root, ...Object.values(DESKS).flatMap((d) => [d.chair, d.mug]), ...tablePaddles, ppBall, door, fridgeDoor, ...Object.values(elevLeaves).flat()]
     });
   }
 
@@ -2612,8 +2643,8 @@
     if (follow && (lookFrom === 'desk' || floorY)) { const who = follow; setView('home'); follow = who; }
     if (follow && controls && !directed) { follow.fig.root.getWorldPosition(camGoal); camGoal.y = 0.9; controls.target.lerp(camGoal, Math.min(1, real * 3)); }
     if (controls && !directed && lookFrom === 'desk') controls.update();
-    else if (controls && !directed) { controls.update(); const t = controls.target; t.x = clamp(t.x, -6.5, 6.5); t.z = clamp(t.z, !floorY && t.x > MO.x0 + 0.3 && t.x < MO.x1 - 0.3 ? MO.z1 + 0.3 : -4.5, 4.5); t.y = clamp(t.y, floorY, floorY + 2.5);
-      controls.maxPolarAngle = highFor(t); }
+    else if (controls && !directed) { controls.update(); const t = controls.target; t.x = clamp(t.x, -6.5, 6.5); t.z = clamp(t.z, -4.5, 4.5); t.y = clamp(t.y, floorY, floorY + 2.5);
+      controls.maxPolarAngle = 1.4; }
     { const before = clockMin; drawClock(); if (clockMin !== before && before !== -1) clockMinChanged = true; }
     if (boardDirty) { drawBoard(); boardDirty = false; }
     { const want = performance.now() < elev.openUntil ? 1 : 0; elev.open = reduce ? want : elev.open + clamp(want - elev.open, -real * ELEV.speed, real * ELEV.speed); showElevator(); }
@@ -2652,7 +2683,7 @@
     tags: (on) => { showTags = on == null ? !showTags : !!on; return showTags; },
     time: setTime,
     holiday: setHoliday,
-    debug: (id) => { const w = id === boss.id ? boss : byId[id]; return w && { pos: [+w.pos.x.toFixed(2), +w.pos.z.toFixed(2)], yaw: +w.yaw.toFixed(2), spot: w.spot, seated: w.seated, fidget: w.fidget, swivel: +w.swivel.toFixed(2), phone: w.phone.visible, hat: w.hat.visible, step: w.step && { t: w.step.t, key: w.step.key, el: +(w.step.el || 0).toFixed(1), left: w.step.path ? w.step.path.length : null }, steps: w.steps.map((s) => s.t + (s.key ? ':' + s.key : '')), ...(w === boss ? { door: +door.rotation.y.toFixed(2) } : {}) }; }
+    debug: (id) => { const w = id === boss.id ? boss : byId[id]; return w && { floor: floorOfWorker(w), pos: [+w.pos.x.toFixed(2), +w.pos.z.toFixed(2)], yaw: +w.yaw.toFixed(2), spot: w.spot, seated: w.seated, fidget: w.fidget, swivel: +w.swivel.toFixed(2), phone: w.phone.visible, hat: w.hat.visible, step: w.step && { t: w.step.t, key: w.step.key, el: +(w.step.el || 0).toFixed(1), left: w.step.path ? w.step.path.length : null }, steps: w.steps.map((s) => s.t + (s.key ? ':' + s.key : '')), ...(w === boss ? { door: +door.rotation.y.toFixed(2) } : {}) }; }
   };
   ACTIONS.ready.run = () => run.ready().then((s) => ({ ok: true, people: s.people, busy: s.busy }));
   Object.keys(ACTIONS).forEach((k) => { if (!run[k]) run[k] = (o) => doAction(Object.assign({ action: k }, o || {})); });
