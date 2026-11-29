@@ -13,7 +13,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, withoutRoom, makeRepo, removeDir, until, sleep, sessionToken, ROOT } = require('./helpers.js');
+const { pushHead, relay, withoutRoom, makeRepo, removeDir, until, sleep, sessionToken, ROOT } = require('./helpers.js');
 const { prBrief } = require('../../office/reviews.js');
 const { reviewPostFor } = require('../autopilot-plan.js');
 
@@ -51,7 +51,7 @@ test('a posted review stays linked to its verdict, whatever comes after it', asy
   const push = async () => {
     fs.writeFileSync(path.join(wt, 'a.txt'), 'hello ' + (++n) + '\n');
     sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello ' + n);
-    sh(wt, 'push', '-qf', '--no-verify', origin, 'HEAD:refs/pull/7/head'); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
+    pushHead(wt, origin); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
     head = sh(wt, 'rev-parse', 'HEAD');
   };
   await push();

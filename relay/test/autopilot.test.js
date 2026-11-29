@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, until, sleep, sessionToken } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken } = require('./helpers.js');
 const { prBrief } = require('../../office/reviews.js');
 const pushHold = require('../push-hold.js');
 
@@ -17,7 +17,7 @@ const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }]
 const markOf = (wt) => { try { return JSON.parse(fs.readFileSync(path.join(pushHold.gitDirOf(wt), pushHold.MARK), 'utf8')); } catch (e) { return null; } };
 // The Dev's push: GitHub gets the commit as the PR's head, and the checkout has a remote branch that holds
 // it, as a real push does, so nothing in it is unpushed (relay/merge-hold.js).
-const pushPr = (wt, origin) => { sh(wt, 'push', '-qf', '--no-verify', origin, 'HEAD:refs/pull/7/head'); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD'); };
+const pushPr = (wt, origin) => { pushHead(wt, origin); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD'); };
 
 test('Autopilot runs a ticket from Ready to merged', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));

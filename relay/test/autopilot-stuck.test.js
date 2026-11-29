@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, until, sleep, sessionToken } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const commit = (cwd, file, text, message) => {
@@ -140,7 +140,7 @@ test('an update waits on a session in a turn, and Autopilot still merges a task 
   // The Dev pushes its PR, a review says merge, and Autopilot merges it.
   fs.writeFileSync(path.join(task.worktree, 'a.txt'), 'hello\n');
   sh(task.worktree, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
-  sh(task.worktree, 'push', '-qf', origin, 'HEAD:refs/pull/7/head');
+  pushHead(task.worktree, origin);
   sh(task.worktree, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');  // as a real push records it, so nothing is unpushed (relay/merge-hold.js)
   const head = sh(task.worktree, 'rev-parse', 'HEAD');
   fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));

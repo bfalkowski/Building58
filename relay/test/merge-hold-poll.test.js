@@ -14,7 +14,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, until, sleep, sessionToken, removeDir } = require('./helpers.js');
+const { pushHead, relay, makeRepo, until, sleep, sessionToken, removeDir } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';
@@ -50,7 +50,7 @@ async function ready(t, env) {
   await c.say(c.dev, 'UserPromptSubmit');
   fs.writeFileSync(path.join(wt, 'a.txt'), 'hello\n');
   sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
-  sh(wt, 'push', '-qf', origin, 'HEAD:refs/pull/7/head'); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
+  pushHead(wt, origin); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
   c.head = sh(wt, 'rev-parse', 'HEAD'); c.answer();
   await c.say(c.dev, 'PostToolUse', { pr_url: PR, cwd: wt });
   await c.say(c.dev, 'Stop');
