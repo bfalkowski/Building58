@@ -10,7 +10,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, until, sessionToken } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sessionToken } = require('./helpers.js');
 const { prBrief } = require('../../office/reviews.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -42,7 +42,7 @@ async function rig(t) {
   const openPr = async () => {
     fs.writeFileSync(path.join(wt, 'a.txt'), 'hello\n');
     sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
-    sh(wt, 'push', '-qf', origin, 'HEAD:refs/pull/7/head');
+    pushHead(wt, origin);
     sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
     const head = sh(wt, 'rev-parse', 'HEAD');
     fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));

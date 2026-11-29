@@ -182,4 +182,11 @@ function sessionToken(sessionId) {
   if (!token) throw new Error('No token found for session ' + sessionId);
   return token;
 }
-module.exports = { relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, ROOT };
+// The push of a Dev's new commit as the PR's head, from a task's own checkout. The push hold (relay/push-hold.js) refuses a push
+// there once a merge verdict is marked, and a test cannot know whether the relay wrote the mark yet, so the push skips the
+// hook. A test of the hold itself pushes with plain git.
+const pushHead = (wt, origin, n) => {
+  const sh = (...a) => execFileSync('git', a, { cwd: wt, encoding: 'utf8' }).trim();
+  sh('push', '-qf', '--no-verify', origin, 'HEAD:refs/pull/' + (n || 7) + '/head');
+};
+module.exports = { pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, ROOT };
