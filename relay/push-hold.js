@@ -10,7 +10,9 @@
 //   person's Fix it (the Lead's under its merge rung), which relay/autopilot.js keeps on the reviewed commit.
 //   relay/autopilot.js, which keeps the verdicts, calls it when a verdict is posted or decided, when a task
 //   changes state, and on each of its looks.
-//   The git side. .githooks/pre-push runs this file with --pre-push when the mark is there. A push goes
+//   The git side. .githooks/pre-push runs this file with --pre-push when the mark is there. In a repo
+//   that does not use .githooks, relay/push-hold-hooks.js gives the task's worktree a hooks folder that
+//   runs this file and then the repo's own hooks. A push goes
 //   through only when every new commit since the reviewed one is a merge whose first parent is the
 //   reviewed commit or another such merge, and whose other parents are on the remote's base branch, or a
 //   commit after such a merge that changes only files a merge in the push changed (the version bump or
@@ -23,11 +25,13 @@
 //   through is noted after it: the relay reads it for the jam log and for Needs you (relay/autopilot.js,
 //   relay/needs-you.js), and clears it with the mark.
 //   It also goes through when the remote branch has commits the verdict did not read (a push after
-//   the review began), since then a follow-up review is owed anyway.
+//   the review began), since then a follow-up review is owed anyway. That holds only for commits this
+//   checkout has: a remote commit it has not fetched is refused, with a message to fetch first.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const hooks = require('./push-hold-hooks.js');
 
 const MARK = 'office-push-hold.json';
 const REFUSED = 'office-refused-pushes.jsonl';
@@ -74,7 +78,8 @@ function sync(task, verdict, seen) {
     return true;
   }
   const text = JSON.stringify(mark) + '\n';
-  if (was === text) return false;
+  const hooked = hooks.ensure(task.worktree, dir);
+  if (was === text) return hooked;
   fs.writeFileSync(file, text);
   return true;
 }
@@ -133,6 +138,10 @@ function isAncestor(git, a, b) {
   try { git(['merge-base', '--is-ancestor', a, b]); return true; } catch (e) { return false; }
 }
 
+function known(git, sha) {
+  try { git(['cat-file', '-e', sha + '^{commit}']); return true; } catch (e) { return false; }
+}
+
 function check(git, mark, remote, lines) {
   const resolve = (ref) => { try { return git(['rev-parse', '--verify', '--quiet', ref]); } catch (e) { return null; } };
   const base = resolve('refs/remotes/' + remote + '/' + mark.base) || resolve('refs/remotes/origin/' + mark.base);
@@ -140,6 +149,10 @@ function check(git, mark, remote, lines) {
     const [, local, , remoteSha] = line.trim().split(/\s+/);
     if (!local) continue;
     if (ZERO.test(local)) return { ok: false, why: 'it deletes the branch.', message: refusal(mark, 'it deletes the branch.') };
+    if (remoteSha && !ZERO.test(remoteSha) && !known(git, remoteSha)) {
+      const why = 'the remote branch has commit ' + remoteSha.slice(0, 7) + ', which this checkout has not fetched. Fetch first (git fetch), so the push can be judged against it.';
+      return { ok: false, why, message: refusal(mark, why), tip: local };
+    }
     const covered = !remoteSha || ZERO.test(remoteSha) || judge(git, remoteSha, mark.commit, base) === null;
     if (!covered) continue;
     const why = judge(git, local, mark.commit, base);

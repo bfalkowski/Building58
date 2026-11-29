@@ -14,10 +14,10 @@ const pushHold = require('../push-hold.js');
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';
 const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
+const markOf = (wt) => { try { return JSON.parse(fs.readFileSync(path.join(pushHold.gitDirOf(wt), pushHold.MARK), 'utf8')); } catch (e) { return null; } };
 // The Dev's push: GitHub gets the commit as the PR's head, and the checkout has a remote branch that holds
 // it, as a real push does, so nothing in it is unpushed (relay/merge-hold.js).
-const markOf = (wt) => { try { return JSON.parse(fs.readFileSync(path.join(pushHold.gitDirOf(wt), pushHold.MARK), 'utf8')); } catch (e) { return null; } };
-const pushPr = (wt, origin) => { sh(wt, 'push', '-qf', origin, 'HEAD:refs/pull/7/head'); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD'); };
+const pushPr = (wt, origin) => { sh(wt, 'push', '-qf', '--no-verify', origin, 'HEAD:refs/pull/7/head'); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD'); };
 
 test('Autopilot runs a ticket from Ready to merged', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
@@ -296,7 +296,7 @@ test('Get a review asks for a verdict, and its merge verdict merges, while one w
 // hold to the person (relay/merge-hold.js).
 test('a merge verdict waits while the Dev works, and work left unpushed goes to the person', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' });  // no automatic reviews
+  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_PIPELINE_POLL_SECONDS: '1' });  // no automatic reviews
   t.after(async () => { await R.stop(); removeDir(ghDir); });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
@@ -341,6 +341,13 @@ test('a merge verdict waits while the Dev works, and work left unpushed goes to 
     assert.ok((await task()).history.some((h) => /Its Dev stopped, but its checkout has uncommitted changes, so the PR does not hold all its work/.test(h.note || '')), 'the card says why');
     await sleep(1000);
     assert.strictEqual(merged(), '', 'the fixes were not on the PR, so it did not merge');
+  });
+
+  await t.test('with Autopilot off, a PR closed without a merge clears the mark when the pipeline poll sees it', async () => {
+    assert.ok(markOf(wt), 'the mark is there first');
+    assert.strictEqual((await R.call('POST', '/autopilot', { on: false })).status, 200);
+    fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'CLOSED', headRefOid: head, mergeStateStatus: 'UNKNOWN', statusCheckRollup: GREEN } } }));
+    await until(() => markOf(wt) === null, 'the mark to go');
   });
 });
 
@@ -1085,4 +1092,114 @@ test('a merge verdict on its head merges although the Dev is running a job', asy
   await say(r, 'Stop');
   await until(() => merged() !== '', 'the merge with the job still running');
   assert.ok((await R.call('GET', '/floor')).body.sessions.find((s) => s.terminal === dev.id), 'the Dev is still there');
+});
+
+const RED = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' }];
+async function handOverRig(t) {
+  const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
+  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '0' });
+  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
+  sh(R.home, 'init', '-q', '--bare', origin);
+  fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
+  sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
+  sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
+  const rig = { R, repo, origin, head: null, comments: [], rollup: GREEN, n: 0 };
+  rig.merged = () => { try { return fs.readFileSync(path.join(ghDir, 'merged.log'), 'utf8'); } catch (e) { return ''; } };
+  rig.terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
+  rig.say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  rig.task = async () => (await R.call('GET', '/tasks')).body.tasks[0];
+  rig.decisions = async () => (await R.call('GET', '/needs-you')).body.items.filter((i) => i.kind === 'handed-over').map((i) => i.line);
+  const ticket = (await R.call('POST', '/tickets', { title: 'Make a.txt say hello', repo })).body.ticket;
+  await R.call('POST', '/autopilot', { on: true, only: ticket.id });
+  const x = await until(rig.task, 'the task');
+  rig.wt = x.worktree;
+  rig.dev = (await rig.terminals()).find((y) => y.id === x.worker.terminal);
+  rig.answer = () => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: rig.head, mergeStateStatus: 'CLEAN', statusCheckRollup: rig.rollup } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': rig.comments } }));
+  rig.push = () => { pushPr(rig.wt, origin); rig.head = sh(rig.wt, 'rev-parse', 'HEAD'); rig.answer(); };
+  rig.commit = () => {
+    fs.writeFileSync(path.join(rig.wt, 'a.txt'), 'hello ' + (++rig.n) + '\n');
+    sh(rig.wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello ' + rig.n);
+    rig.push();
+  };
+  rig.review = async (id) => {
+    const got = await R.call('POST', '/checkouts', { from: rig.wt, pr: PR, prompt: prBrief(PR) }), r = got.body;
+    assert.strictEqual(got.status, 201, JSON.stringify(r));
+    const token = { 'X-Office-Token': await until(() => { try { return sessionToken(r.sessionId); } catch (e) { return null; } }, 'its token') };
+    assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind: 'merge' }, token)).status, 200);
+    await rig.say(r, 'UserPromptSubmit');
+    await rig.say(r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-' + id } });
+    await rig.say(r, 'Stop');
+    await until(async () => !(await rig.terminals()).some((y) => y.id === r.id), 'the reviewer to leave');
+    await until(async () => !(await R.call('GET', '/checkouts')).body.checkouts.some((c) => c.id === r.checkout.id), 'its checkout to go');
+  };
+  return rig;
+}
+
+for (const stale of [false, true]) test(stale ? 'a rebase with no fix, with no fresh copy of main in the checkout, counts the commits of main as new work and ends the hold' : 'a rebase with no fix does not end a Dev\'s hold, and a merge review of the fix does', async (t) => {
+  const k = await handOverRig(t);
+  k.commit();
+  await k.say(k.dev, 'UserPromptSubmit');
+  await k.say(k.dev, 'PostToolUse', { pr_url: PR, cwd: k.wt });
+  await k.review(101);
+  k.comments = [{ id: 102, html_url: PR + '#issuecomment-102', body: '<!-- office:dev -->\n<!-- office:hold -->\nFinding 2 is a bug.', created_at: new Date().toISOString() }];
+  k.answer();
+  assert.strictEqual((await k.R.call('POST', '/settings', { values: { reviewPollSeconds: 3600 } })).status, 200);
+  await k.say(k.dev, 'Stop');
+  await until(async () => (await k.task()).state === 'waiting_on_you', 'the hand-over');
+  const waiting = await k.decisions();
+
+  fs.writeFileSync(path.join(k.repo, 'b.txt'), 'main moved\n');
+  sh(k.repo, 'add', 'b.txt');
+  sh(k.repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'main moved');
+  sh(k.repo, 'push', '-q', k.origin, 'HEAD:refs/heads/main');
+  sh(k.wt, 'fetch', '-q', k.origin, stale ? 'main' : 'main:refs/remotes/origin/main');
+  sh(k.wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'rebase', '-q', 'FETCH_HEAD');
+  k.push();
+  await k.review(103);
+  if (stale) {
+    k.comments = k.comments.concat([{ id: 103, html_url: PR + '#issuecomment-103', body: 'No findings. Verdict: merge.', created_at: new Date().toISOString() }]);
+    k.answer();
+    assert.strictEqual((await k.R.call('POST', '/settings', { values: { reviewPollSeconds: 1 } })).status, 200);
+    await until(async () => (await k.R.call('GET', '/autopilot')).body.notes.some((note) => /is back from Waiting on you: a review of \w{7}, a newer commit than the hand-over, says merge/.test(note.text)), 'the hand-over to end, since main\'s commit counts as new work');
+    assert.deepStrictEqual(await k.decisions(), []);
+    return;
+  }
+  await sleep(1500);
+  assert.strictEqual(k.merged(), '', 'a rebase with no fix is not new work');
+  assert.deepStrictEqual(await k.decisions(), waiting, 'Needs you still lists the hand-over');
+
+  await k.say(k.dev, 'UserPromptSubmit');
+  k.commit();
+  await k.say(k.dev, 'PostToolUse', { pushed: true });
+  await k.say(k.dev, 'Stop');
+  await k.review(104);
+  k.comments = k.comments.concat([{ id: 104, html_url: PR + '#issuecomment-104', body: 'No findings. Verdict: merge.', created_at: new Date().toISOString() }]);
+  k.answer();
+  assert.strictEqual((await k.R.call('POST', '/settings', { values: { reviewPollSeconds: 1 } })).status, 200);
+  await until(() => k.merged().includes(PR + ' --merge --match-head-commit ' + k.head), 'the merge of the fix');
+  assert.deepStrictEqual(await k.decisions(), []);
+});
+
+test('a red CI hand-over ends on a merge review of a newer commit with green CI, and not on one of the same commit', async (t) => {
+  const k = await handOverRig(t);
+  k.rollup = RED;
+  k.commit();
+  await k.say(k.dev, 'UserPromptSubmit');
+  await k.say(k.dev, 'PostToolUse', { pr_url: PR, cwd: k.wt });
+  await k.say(k.dev, 'Stop');
+  await k.review(101);
+  await until(async () => (await k.task()).state === 'waiting_on_you', 'the hand-over');
+  assert.match((await k.decisions())[0], /CI failed on the reviewed commit/);
+
+  await k.review(102);
+  await sleep(1500);
+  assert.strictEqual(k.merged(), '', 'a merge review of the same commit keeps the hand-over');
+  assert.strictEqual((await k.decisions()).length, 1);
+
+  k.rollup = GREEN;
+  k.commit();
+  await k.review(103);
+  await until(() => k.merged().includes(PR + ' --merge --match-head-commit ' + k.head), 'the merge of the new commit');
+  assert.deepStrictEqual(await k.decisions(), []);
 });

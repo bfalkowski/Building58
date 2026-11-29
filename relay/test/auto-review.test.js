@@ -163,7 +163,7 @@ test('the relay starts the first review and the follow-ups, with no page open', 
   });
 
   await t.test('a task\'s review that could not start 3 times says why in Needs you (T-350)', async () => {
-    const task = (await R.call('POST', '/tasks', { title: 'A task', repo })).body.task, pr = 'https://github.com/acme/other/pull/4';
+    const bare = makeRepo(R.home, 'bare'), task = (await R.call('POST', '/tasks', { title: 'A task', repo: bare })).body.task, pr = 'https://github.com/acme/other/pull/4';  // no GitHub remote, so the room cannot tell the link is not the task's
     const d = (await terminals()).find((x) => x.id === task.owner.terminal);
     await opens(d, pr);
     await until(async () => (await R.call('GET', '/tasks/' + task.id)).body.task.pr === pr, 'the task to hold the PR');
