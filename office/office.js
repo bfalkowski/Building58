@@ -53,6 +53,7 @@
   const OZ = 4.6;
   const floorKeys = Object.keys(FLOORS);
   const floorOfWorker = (w) => w.floor || 'main';
+  const floorParts = {};
   const viewOf = (floor) => new THREE.Vector3(0, FLOORS[floor].y, 0);
   const VIEWS = {
     home: [HOME, TARGET],
@@ -87,6 +88,7 @@
   function setView(name) {
     const v = VIEWS[name] || VIEWS.home; introCam = false; follow = null;
     floorY = FLOORS[floorOf(name)].y;
+    if (floorParts.exec) floorParts.exec.visible = floorOf(name) === 'exec';
     limits(name === 'office' ? 'desk' : 'room');
     if (controls) { controls.enableDamping = false; controls.update(); controls.enableDamping = true; }
     camera.position.copy(v[0]); if (controls) { controls.target.copy(v[1]); if (lookFrom === 'room') controls.maxPolarAngle = 1.4; controls.update(); } else camera.lookAt(v[1]);
@@ -257,7 +259,7 @@
   const ELEV = { x0: -4.05, x1: -3.05, wall: -5.0, h: 2.2, openMs: 1800, slide: 0.4, speed: 1.5 };
   const elevButtons = [], elevLeaves = {}, elevLamps = {};
   const elev = { open: 0, openUntil: 0 };
-  const upper = new THREE.Group(); upper.position.y = FLOORS.exec.y; scene.add(upper);
+  const upper = new THREE.Group(); upper.position.y = FLOORS.exec.y; upper.visible = false; scene.add(upper); floorParts.exec = upper;
   const floorGroup = { main: scene, exec: upper };
   {
     const carpet = std(0x2f3441, { roughness: 0.95 }), trim = std(0x1d2026, { roughness: 0.5, metalness: 0.5 }), brushed = metal(0xb9bec4, 0.38);
@@ -265,15 +267,29 @@
     cut(block(scene, std(0x1d1a18, { roughness: 0.95 }), [0, EXEC_Y - 0.165, 0], [14.6, 0.3, 10.6]));
     const f = mesh(new THREE.PlaneGeometry(14, 10), carpet, upper, false); f.rotation.x = -Math.PI / 2; f.position.y = 0.002;
     for (const m of [
-      wallBox(-7.3, 7.0, 0, ROOM.h, -5.3, -5.0, 14.3, ROOM.h, upper),
+      wallBox(-7.3, -2.3, 0, ROOM.h, -5.3, -5.0, 5.0, ROOM.h, upper),
+      wallBox(2.8, 3.3, 0, ROOM.h, -5.3, -5.0, 0.5, ROOM.h, upper),
+      wallBox(6.5, 7.0, 0, ROOM.h, -5.3, -5.0, 0.5, ROOM.h, upper),
+      wallBox(-2.3, 2.8, 3.8, ROOM.h, -5.3, -5.0, 5.1, ROOM.h - 3.8, upper),
+      wallBox(3.3, 6.5, 3.8, ROOM.h, -5.3, -5.0, 3.2, ROOM.h - 3.8, upper),
       wallBox(-7.3, -7.0, 0, WY0, -5.3, 5.0, 10.3, WY0, upper),
       wallBox(-7.3, -7.0, WY1, ROOM.h, -5.3, 5.0, 10.3, ROOM.h - WY1, upper),
       ...[[-5.3, -4.1], [-1.9, -1.1], [1.1, 1.9], [4.1, 5.0]].map(([a, b]) => wallBox(-7.3, -7.0, WY0, WY1, a, b, b - a, WY1 - WY0, upper))
     ]) cut(m);
     WIN.forEach(([z0, z1]) => { const g = mesh(new THREE.PlaneGeometry(z1 - z0, WY1 - WY0), glass, upper, false); g.position.set(-7.15, (WY0 + WY1) / 2, (z0 + z1) / 2); g.rotation.y = Math.PI / 2; g.receiveShadow = false; });
-    const plate = makeCanvas(512, 96), px = plate.getContext('2d');
-    px.fillStyle = '#15181b'; px.fillRect(0, 0, 512, 96); px.fillStyle = '#e9d9b0'; px.font = '600 40px Helvetica, Arial, sans-serif'; px.textAlign = 'center'; px.textBaseline = 'middle'; px.fillText('EXECUTIVE FLOOR', 256, 50);
-    const sign = mesh(new THREE.PlaneGeometry(2.4, 0.45), new THREE.MeshBasicMaterial({ map: tex(plate) }), upper, false); sign.position.set(-1.6, 3.0, -4.97);
+    const plate = makeCanvas(1024, 256), px = plate.getContext('2d'), plateTex = tex(plate);
+    const drawPlate = () => {
+      px.fillStyle = '#15181b'; px.fillRect(0, 0, 1024, 256);
+      px.strokeStyle = '#3a3f45'; px.lineWidth = 6; px.strokeRect(8, 8, 1008, 240);
+      px.save(); px.translate(62, 32); px.scale(3.0, 3.0);
+      px.fillStyle = '#ece9e4'; px.fill(new Path2D('M2 60 V30 L16 16 V30 L30 16 V30 L44 16 V30 L58 16 V60 Z')); px.fillRect(4, 4, 6, 28);
+      px.fillStyle = '#e8a45c'; px.fillRect(4, 9, 6, 4); px.restore();
+      px.fillStyle = '#ece9e4'; px.font = '700 112px "Source Sans 3", "Source Sans Pro", system-ui, sans-serif'; px.textAlign = 'left'; px.textBaseline = 'middle'; px.fillText('Building 58', 290, 134);
+      plateTex.needsUpdate = true;
+    };
+    drawPlate();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawPlate);
+    const sign = mesh(new THREE.PlaneGeometry(2.5, 0.625), new THREE.MeshBasicMaterial({ map: plateTex }), upper, false); sign.position.set(-5.55, 3.05, -4.97);
 
     function doors(parent, floor) {
       elevLeaves[floor] = []; elevLamps[floor] = [];
@@ -298,6 +314,80 @@
       });
     }
     for (const k of floorKeys) doors(floorGroup[k], k);
+
+    const iron = std(0x2b2f35, { roughness: 0.5, metalness: 0.5 }), amber = std(0xc9741f, { roughness: 0.6 }), whiteCol = std(0xe8e2d6, { roughness: 0.5 });
+    const LINTEL = 3.5;
+    for (const [a, b] of [[-2.3, 2.8], [3.3, 6.5]]) {
+      block(upper, iron, [(a + b) / 2, LINTEL + 0.15, -5.15], [b - a, 0.3, 0.32]);
+      const mid = (a + b) / 2, gap = 0.75;
+      for (const [p, q] of [[a, mid - gap], [mid + gap, b]]) {
+        const g = mesh(new THREE.PlaneGeometry(q - p, LINTEL), glass, upper, false); g.position.set((p + q) / 2, LINTEL / 2, -5.15);
+        const n = Math.max(1, Math.round((q - p) / 0.8));
+        for (let k = 0; k <= n; k++) block(upper, iron, [p + ((q - p) * k) / n, LINTEL / 2, -5.15], [0.05, LINTEL, 0.06]);
+        for (let k = 0; k <= 5; k++) block(upper, iron, [(p + q) / 2, (LINTEL * k) / 5, -5.15], [q - p, 0.04, 0.06]);
+      }
+      for (const s of [-1, 1]) {
+        const hx = mid + s * gap, leaf = new THREE.Group(); leaf.position.set(hx, 0, -5.2); upper.add(leaf);
+        const lg = mesh(new THREE.PlaneGeometry(0.72, LINTEL - 0.3), glass, leaf, false); lg.rotation.y = Math.PI / 2; lg.position.set(0, (LINTEL - 0.3) / 2, -0.38);
+        for (const z of [-0.02, -0.74]) block(leaf, iron, [0, (LINTEL - 0.3) / 2, z], [0.05, LINTEL - 0.3, 0.05]);
+        for (const y of [0.02, (LINTEL - 0.3) / 2, LINTEL - 0.32]) block(leaf, iron, [0, y, -0.38], [0.05, 0.04, 0.72]);
+      }
+    }
+
+    const CH = ROOM.h + 1.6 + 3.0;
+    for (const m of [
+      wallBox(-7.3, -2.8, 0, CH, -9.9, -9.6, 4.5, CH, upper),
+      wallBox(-7.3, -7.0, 0, CH, -9.6, -5.3, 4.3, CH, upper),
+      wallBox(-3.1, -2.8, 0, CH, -9.6, -5.3, 4.3, CH, upper),
+      wallBox(-7.3, -2.8, ROOM.h, CH, -5.3, -5.0, 4.5, CH - ROOM.h, upper)
+    ]) cut(m);
+    block(upper, amber, [-5.05, CH - 1.3, -7.45], [4.62, 0.6, 4.97]);
+    block(upper, std(0x5c2e22, { roughness: 0.8 }), [-5.05, CH + 0.12, -7.45], [4.8, 0.24, 5.1]);
+
+    for (const x of [-2.8, 3.05]) for (const z of [-3.5, 2.8]) {
+      cyl(upper, whiteCol, [x, ROOM.h / 2, z], 0.13, ROOM.h);
+      cyl(upper, whiteCol, [x, 0.1, z], 0.2, 0.2);
+    }
+    for (const z of [-3.5, 2.8]) block(upper, iron, [0, ROOM.h - 0.15, z], [14, 0.3, 0.18]);
+    const roofMat = new THREE.MeshStandardMaterial({ color: C(0x6a707a), transparent: true, opacity: 0.18, roughness: 0.6, depthWrite: false });
+    const RISE = 1.6, TOOTH = 2.5, slope = Math.hypot(TOOTH, RISE);
+    for (let k = 0; k < 4; k++) {
+      const zN = -5 + k * TOOTH, zS = zN + TOOTH, yLo = ROOM.h, yHi = ROOM.h + RISE;
+      for (const x of [-7.0, -2.8, 3.05, 7.0]) {
+        cut(rod(upper, iron, [x, yHi, zN], [x, yLo, zS], 0.06));
+        cut(rod(upper, iron, [x, yLo, zN], [x, yHi, zN], 0.05));
+        cut(rod(upper, iron, [x, yLo, zN], [x, yLo, zS], 0.05));
+      }
+      const g = mesh(new THREE.PlaneGeometry(14, RISE), glass, upper, false); g.position.set(0, (yLo + yHi) / 2, zN);
+      cut(block(upper, amber, [0, yHi, zN], [14, 0.06, 0.1]));
+      const r = mesh(new THREE.PlaneGeometry(14, slope), roofMat, upper, false); r.position.set(0, (yLo + yHi) / 2 + 0.04, (zN + zS) / 2); r.rotation.x = -Math.PI / 2 + Math.atan2(RISE, TOOTH);
+    }
+
+    const deck = makeCanvas(256, 256), dx = deck.getContext('2d');
+    for (let i = 0; i < 16; i++) { dx.fillStyle = i % 2 ? '#9b7748' : '#b48d5c'; dx.fillRect(i * 16, 0, 15, 256); dx.fillStyle = '#6e5233'; dx.fillRect(i * 16 + 15, 0, 1, 256); }
+    const deckF = mesh(new THREE.PlaneGeometry(9.8, 4.3), new THREE.MeshStandardMaterial({ map: tex(deck, [4, 2]), roughness: 0.85 }), upper, false);
+    deckF.rotation.x = -Math.PI / 2; deckF.position.set(2.1, 0.01, -7.45);
+    cut(block(upper, std(0x1d1a18, { roughness: 0.95 }), [2.1, -0.165, -7.6], [9.8, 0.3, 4.6]));
+    cut(wallBox(-2.8, 7.0, -0.9, 0.3, -9.9, -9.6, 9.8, 1.2, upper));
+    for (let x = -2.6; x <= 6.9; x += 0.9) block(upper, iron, [x, 0.85, -9.75], [0.05, 1.1, 0.05]);
+    block(upper, iron, [2.1, 1.4, -9.75], [9.8, 0.05, 0.08]);
+    for (let z = -9.6; z <= -5.4; z += 0.9) block(upper, iron, [6.95, 0.55, z], [0.05, 1.1, 0.05]);
+    block(upper, iron, [6.95, 1.1, -7.45], [0.08, 0.05, 4.3]);
+    block(upper, std(0x6e6259, { roughness: 0.8 }), [2.1, 0.28, -9.32], [9.4, 0.55, 0.45]);
+    for (let x = -2.2; x < 6.8; x += 0.85) ball(upper, std(0x4f7a4a, { roughness: 0.8 }), [x, 0.8, -9.32], 0.36);
+    for (const [x, z] of [[2.6, -8.8], [5.9, -8.8], [2.6, -6.0], [5.9, -6.0]]) block(upper, iron, [x, 1.3, z], [0.1, 2.6, 0.1]);
+    for (let x = 2.6; x <= 5.95; x += 0.4) block(upper, iron, [x, 2.6, -7.4], [0.05, 0.08, 3.0]);
+    const PODS = [[-0.2, 2.2], [2.2, 4.6]], PX0 = 4.7, PX1 = 6.9, PH = 2.6;
+    const pane = (w, h, x, y, z, ry) => { const g = mesh(new THREE.PlaneGeometry(w, h), glass, upper, false); g.position.set(x, y, z); g.rotation.y = ry; };
+    PODS.forEach(([z0, z1], i) => {
+      const zc = (z0 + z1) / 2;
+      pane(z1 - z0, PH, PX0, PH / 2, zc, Math.PI / 2);
+      for (const z of [z0, z1]) { pane(PX1 - PX0, PH, (PX0 + PX1) / 2, PH / 2, z, 0); block(upper, iron, [PX0, PH / 2, z], [0.06, PH, 0.06]); block(upper, iron, [(PX0 + PX1) / 2, PH, z], [PX1 - PX0, 0.05, 0.05]); }
+      block(upper, iron, [PX0, PH, zc], [0.05, 0.05, z1 - z0]);
+      block(upper, std(0x8fa9bf, { roughness: 0.3, transparent: true, opacity: 0.5 }), [PX0 - 0.01, 1.1, zc], [0.02, 2.2, 0.9]);
+      block(upper, metal(0xd8c48a, 0.3), [PX0 - 0.04, 1.05, zc + 0.36], [0.03, 0.22, 0.03]);
+      if (i === PODS.length - 1) block(upper, amber, [PX0 - 0.03, 2.0, zc], [0.02, 0.2, 0.9]);
+    });
   }
   function showElevator() {
     const here = floorNow();
@@ -656,6 +746,112 @@
   block(moG, darkWood, [MO.x0 + 0.9, 1.75, MO.z1 + 0.03], [1.0, 0.7, 0.03]); block(moG, std(0x3d6f8f, { roughness: 0.6 }), [MO.x0 + 0.9, 1.75, MO.z1 + 0.05], [0.88, 0.58, 0.01]);
   plant(MO.x0 + 0.35, MO.z1 + 0.35, 1.1, 0xb8735a, moG); plant(MO.x1 - 0.35, MO.z0 - 0.35, 0.95, 0xb8735a, moG); plant(MO.x1 - 0.35, MO.z1 + 0.35, 1.0, 0x2b2b2b, moG);
   pendant(MD.x, MD.z + 0.6, 2.45, moG);
+  {
+    const up = (g) => { upper.add(g); return g; };
+    const upChair = (x, z, yaw, color) => up(chair(x, z, yaw, color).parent);
+    const upPlant = (x, z, s, potColor) => { const g = plant(x, z, s, potColor); OBST.circles.pop(); return up(g); };
+    function upPendant(x, z, low) {
+      const y = low || 2.55;
+      rod(upper, std(0x111111), [x, ROOM.h, z], [x, y + 0.13, z], 0.006);
+      cyl(upper, std(0x1a1a1a, { metalness: 0.6, roughness: 0.4 }), [x, y + 0.14, z], 0.035, 0.05);
+      const b = ball(upper, bulbMat, [x, y, z], 0.045, [1, 1.45, 1]); b.castShadow = false;
+      const g = ball(upper, globeMat, [x, y, z], 0.12); g.castShadow = false;
+      bulbs.push(b);
+    }
+    function upDesk(x, z, yaw, o) {
+      const g = up(new THREE.Group()); g.position.set(x, 0, z); g.rotation.y = yaw;
+      block(g, o.top || darkWood, [0, 0.725, 0], [o.w || 1.4, 0.05, 0.72]);
+      for (const sx of [-1, 1]) for (const sz of [-0.31, 0.31]) block(g, blackMetal, [sx * ((o.w || 1.4) / 2 - 0.06), 0.36, sz], [0.04, 0.72, 0.04]);
+      monitor(g, [0, 0.75, 0.22], Math.PI);
+      block(g, std(0x2b2e33, { roughness: 0.5 }), [0, 0.758, -0.08], [0.4, 0.018, 0.13]);
+      ball(g, std(0x2b2e33, { roughness: 0.4 }), [-0.31, 0.762, -0.08], 0.03, [0.7, 0.35, 1]);
+      const m = mugMesh(o.mug || '#ffffff'); m.position.set(0.42, 0.75, -0.06); g.add(m);
+      if (o.plant) smallPlant(g, [-0.55, 0.75, 0.2]);
+      if (o.lamp) {
+        cyl(g, blackMetal, [0.55, 0.76, 0.22], 0.06, 0.02); rod(g, blackMetal, [0.55, 0.76, 0.22], [0.55, 1.14, 0.22], 0.01);
+        cyl(g, std(o.lamp, { roughness: 0.5 }), [0.55, 1.16, 0.22], 0.09, 0.1, 0.04);
+      }
+      upChair(x - Math.sin(yaw) * 0.55, z - Math.cos(yaw) * 0.55, yaw, o.chair);
+      return g;
+    }
+
+    const counter = up(new THREE.Group()); counter.position.set(-5.3, 0, -3.5);
+    block(counter, darkWood, [0, 0.55, 0], [0.4, 1.1, 2.3]);
+    block(counter, wood, [0, 1.12, 0], [0.55, 0.05, 2.4]);
+    block(counter, std(0xc9741f, { roughness: 0.6 }), [0.21, 0.6, 0], [0.02, 0.6, 2.0]);
+    block(counter, blackMetal, [0.21, 0.1, 0], [0.03, 0.2, 2.3]);
+    upDesk(-5.92, -3.5, Math.PI / 2, { w: 2.0, plant: true, lamp: 0x1d3f72, chair: 0x3a2a24, mug: '#e8a45c' });
+    upPlant(-6.5, -1.6, 1.0, 0xb8735a);
+
+    const table = up(new THREE.Group()); table.position.set(-0.2, 0, 1.1);
+    block(table, wood, [0, 0.725, 0], [5.6, 0.05, 1.2]);
+    for (const sx of [-2.7, 0, 2.7]) { for (const sz of [-0.52, 0.52]) block(table, blackMetal, [sx, 0.36, sz], [0.04, 0.72, 0.04]); block(table, blackMetal, [sx, 0.05, 0], [0.04, 0.04, 1.1]); }
+    [-2.0, -0.7, 0.6, 1.9].forEach((dx, i) => {
+      upChair(-0.2 + dx, 0.25, 0, i % 2 ? 0x2a2d33 : 0x3a2a24); upChair(-0.2 + dx, 1.95, Math.PI, i % 2 ? 0x3a2a24 : 0x2a2d33);
+      if (i % 2 === 0) { const lap = block(table, std(0x8d939b, { metalness: 0.5, roughness: 0.35 }), [dx, 0.76, -0.25], [0.34, 0.015, 0.24]); lap.rotation.y = 0.1; block(table, std(0x202226), [dx, 0.87, -0.37], [0.34, 0.22, 0.01], [-0.25, 0.1, 0]); }
+      else { const mg = mugMesh(['#3a7ca5', '#e8a45c'][i % 2 ? 1 : 0]); mg.position.set(dx, 0.75, 0.28); table.add(mg); }
+    });
+    for (const dx of [-1.35, 1.25]) smallPlant(table, [dx, 0.75, 0]);
+    for (const x of [-2.0, -0.2, 1.6]) upPendant(x, 1.1, 2.4);
+
+    [[-0.2, 2.2], [2.2, 4.6]].forEach(([z0, z1], i) => {
+      const zc = (z0 + z1) / 2;
+      upDesk(5.55, zc, -Math.PI / 2, { plant: i !== 1, lamp: [0x1d3f72, 0xc9741f][i], chair: [0x3a2a24, 0x5c4030][i], mug: ['#ffffff', '#e8a45c'][i] });
+      upChair(4.95, zc + 0.35, Math.PI / 2 + 0.3, 0x2a2d33);
+    });
+    upPlant(4.3, 4.4, 0.95, 0x2b2b2b);
+
+    const nookRug = mesh(new THREE.PlaneGeometry(2.6, 3.0), new THREE.MeshStandardMaterial({ map: tex(rugC), roughness: 0.95 }), upper, false);
+    nookRug.rotation.x = -Math.PI / 2; nookRug.position.set(-5.4, 0.006, 3.2);
+    const nook = up(new THREE.Group()); nook.position.set(-6.45, 0, 3.2); nook.rotation.y = Math.PI / 2;
+    block(nook, velvet, [0, 0.23, 0], [2.2, 0.3, 0.9]); block(nook, velvet, [0, 0.62, -0.33], [2.2, 0.55, 0.24]);
+    block(nook, velvet, [-1.05, 0.5, 0], [0.18, 0.36, 0.9]); block(nook, velvet, [1.05, 0.5, 0], [0.18, 0.36, 0.9]);
+    for (let i = -1; i <= 1; i++) block(nook, std(0x346a54, { roughness: 0.85 }), [i * 0.65, 0.42, 0.06], [0.62, 0.1, 0.72]);
+    ball(nook, std(0xd9822b, { roughness: 0.9 }), [0.8, 0.6, -0.12], 0.13, [1, 0.9, 0.45]).rotation.z = -0.3;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(nook, darkWood, [sx * 1.0, 0.04, sz * 0.38], 0.03, 0.08);
+    const easy = up(new THREE.Group()); easy.position.set(-4.95, 0, 1.6); easy.rotation.y = -0.45;
+    block(easy, leather, [0, 0.24, 0], [0.82, 0.3, 0.8]); block(easy, leather, [0, 0.62, -0.32], [0.82, 0.5, 0.18]);
+    for (const sx of [-0.38, 0.38]) block(easy, leather, [sx, 0.48, 0], [0.12, 0.3, 0.8]);
+    const ct = up(new THREE.Group()); ct.position.set(-5.3, 0, 3.0);
+    block(ct, wood, [0, 0.4, 0], [0.55, 0.05, 1.1]); for (const sx of [-0.22, 0.22]) for (const sz of [-0.5, 0.5]) block(ct, blackMetal, [sx, 0.19, sz], [0.03, 0.38, 0.03]);
+    block(ct, std(0x1f3b4d), [0, 0.44, -0.2], [0.3, 0.03, 0.24]); block(ct, std(0xd9c8a0), [0.01, 0.465, -0.19], [0.28, 0.02, 0.22]);
+    const fl = up(new THREE.Group()); fl.position.set(-6.55, 0, 4.7);
+    cyl(fl, blackMetal, [0, 0.02, 0], 0.16, 0.03); rod(fl, blackMetal, [0, 0.03, 0], [0, 1.55, 0], 0.012);
+    cyl(fl, std(0xe9dcc0, { roughness: 0.8 }), [0, 1.6, 0], 0.2, 0.26, 0.14);
+    upPlant(-6.5, 1.5, 1.15, 0xe9e4da);
+
+    WIN.forEach(([z0, z1]) => {
+      const zc = (z0 + z1) / 2, wz = z1 - z0;
+      block(upper, sillMat, [-6.93, WY0 - 0.02, zc], [0.18, 0.05, wz + 0.1]);
+      const rad = up(new THREE.Group()); rad.position.set(-6.86, 0, zc);
+      for (let i = 0; i < 14; i++) block(rad, radMat, [0, 0.42, -0.42 + i * 0.065], [0.14, 0.62, 0.045]);
+      block(rad, radMat, [0, 0.12, 0], [0.12, 0.05, 0.92]); block(rad, radMat, [0, 0.73, 0], [0.12, 0.04, 0.92]);
+    });
+
+    const cushion = std(0xd9cdb8, { roughness: 0.85 }), teak = std(0x9a6b3f, { roughness: 0.6 });
+    const lounge = up(new THREE.Group()); lounge.position.set(4.2, 0, -7.75);
+    block(lounge, teak, [0, 0.2, 0], [2.4, 0.12, 0.85]); block(lounge, teak, [0, 0.5, -0.36], [2.4, 0.5, 0.1]);
+    for (const sx of [-1.15, 1.15]) block(lounge, teak, [sx, 0.38, 0], [0.1, 0.36, 0.85]);
+    for (const sx of [-0.6, 0.6]) { block(lounge, cushion, [sx, 0.32, 0.03], [1.1, 0.12, 0.72]); block(lounge, cushion, [sx, 0.58, -0.26], [1.05, 0.4, 0.12], [-0.15, 0, 0]); }
+    const lt = up(new THREE.Group()); lt.position.set(4.2, 0, -6.75);
+    block(lt, teak, [0, 0.4, 0], [1.2, 0.05, 0.55]); for (const sx of [-0.55, 0.55]) for (const sz of [-0.22, 0.22]) block(lt, teak, [sx, 0.19, sz], [0.05, 0.38, 0.05]);
+    const lmug = mugMesh('#e8a45c'); lmug.position.set(0.3, 0.425, 0); lt.add(lmug);
+    for (const [x, z, yaw] of [[2.7, -6.7, Math.PI / 2], [5.7, -6.7, -Math.PI / 2]]) {
+      const a = up(new THREE.Group()); a.position.set(x, 0, z); a.rotation.y = yaw;
+      block(a, teak, [0, 0.2, 0], [0.75, 0.12, 0.75]); block(a, teak, [0, 0.48, -0.32], [0.75, 0.45, 0.1]);
+      block(a, cushion, [0, 0.32, 0.03], [0.62, 0.12, 0.62]);
+    }
+    const bistro = up(new THREE.Group()); bistro.position.set(-0.6, 0, -7.6);
+    cyl(bistro, blackMetal, [0, 0.72, 0], 0.4, 0.03); cyl(bistro, blackMetal, [0, 0.36, 0], 0.025, 0.72); cyl(bistro, blackMetal, [0, 0.02, 0], 0.22, 0.03);
+    for (const sx of [-0.65, 0.65]) {
+      const c = up(new THREE.Group()); c.position.set(-0.6 + sx, 0, -7.6); c.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
+      block(c, blackMetal, [0, 0.45, 0], [0.42, 0.03, 0.42]); block(c, blackMetal, [0, 0.72, -0.2], [0.42, 0.52, 0.03]);
+      for (const lx of [-0.18, 0.18]) for (const lz of [-0.18, 0.18]) block(c, blackMetal, [lx, 0.22, lz], [0.025, 0.45, 0.025]);
+    }
+    upPlant(6.4, -6.1, 1.05, 0x6e6259); upPlant(-2.3, -6.0, 0.9, 0x6e6259); upPlant(1.6, -9.1, 0.85, 0x6e6259);
+    const view = mesh(new THREE.PlaneGeometry(10.3, 4.3), new THREE.MeshBasicMaterial({ map: skyTex, fog: false, toneMapped: false }), upper, false);
+    view.position.set(-8.4, 2.4, -0.15); view.rotation.y = Math.PI / 2;
+  }
   const MO_LIGHT = {
     day:     { floor: 0, desk: 0, ceiling: 0.5, glow: 0.05, color: 0xfff1de },
     evening: { floor: 4.0, desk: 1.8, ceiling: 0.9, glow: 3.0, color: 0xffad60 },
@@ -2377,7 +2573,7 @@
   if (window.OfficeLook && renderer) {
     window.OfficeLook.attach({
       scene, camera, renderer, sun, hemi, amb, fill, part: () => part,
-      movers: () => [...people.map((w) => w.fig.root), boss.fig.root, ...Object.values(DESKS).flatMap((d) => [d.chair, d.mug]), ...tablePaddles, ppBall, door, ...Object.values(elevLeaves).flat()]
+      movers: () => [...people.map((w) => w.fig.root), boss.fig.root, ...Object.values(DESKS).flatMap((d) => [d.chair, d.mug]), ...tablePaddles, ppBall, door, fridgeDoor, ...Object.values(elevLeaves).flat()]
     });
   }
 
