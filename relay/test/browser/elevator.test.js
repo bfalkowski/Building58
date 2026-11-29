@@ -79,8 +79,12 @@ test.describe('the elevator, with WebGL, in software', () => {
     await p.page.locator('#floor-exec').waitFor();
     await p.page.click('#floor-exec');
     await p.page.click('#view-office');
-    assert.strictEqual((await p.page.evaluate(() => window.run.level())).floor, 'main', 'the office is on the main floor');
-    assert.strictEqual(await p.page.locator('#floor-main').getAttribute('aria-pressed'), 'true');
+    assert.strictEqual((await p.page.evaluate(() => window.run.level())).floor, 'exec', 'the office is on the executive floor');
+    assert.strictEqual(await p.page.locator('#floor-exec').getAttribute('aria-pressed'), 'true');
+    await p.page.click('#view-office');
+    assert.strictEqual((await p.page.evaluate(() => window.run.level())).floor, 'main', 'Back to the room comes down');
+    await p.page.click('#view-office');
+    assert.strictEqual((await p.page.evaluate(() => window.run.level())).floor, 'exec');
     await p.page.click('#floor-exec');
     assert.strictEqual(await p.page.locator('#view-office').getAttribute('aria-pressed'), 'false');
     assert.deepStrictEqual(p.errors, []);
