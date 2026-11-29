@@ -3,7 +3,8 @@
 // and how hidden each point is from open air into office/baked/ao.png, for the parts of the room that
 // never move. The look follows the room's Light: day, evening or night. The page swaps those parts for a copy that carries the textures, and the
 // sun, the lamps, the people and everything that moves stay lit live. office/baked/README.md says
-// how to bake again.
+// how to bake again. Only the main floor is baked: a baked part at 7 m or higher (the executive floor, at 14 m)
+// is not counted, not drawn, so a change up there never makes the bake stale.
 // The baked look also draws through a few effects, unless the address has fx=off: bloom, so the
 // bulbs, the neon and the windows glow; a haze that grows with distance; and a colour grade with a
 // vignette, each set for the time of day. They are three.js r128's own add-ons, from the CDN at that
@@ -44,6 +45,8 @@
     const colours = mats(mesh).map((m) => (m && m.color ? m.color.getHexString() : '-')).join('+');
     return at + '|' + (pos ? pos.count : 0) + '|' + colours;
   }
+  const MAIN_FLOOR_TOP = 700;
+  function onMainFloor(key) { return Number(String(key).split(',')[1]) < MAIN_FLOOR_TOP; }
   function materialName(key, slot) { return key + '#' + slot; }
 
   function under(obj, set) { for (let o = obj; o; o = o.parent) if (set.has(o)) return true; return false; }
@@ -103,13 +106,14 @@
       loadTexture(BASE + 'ao.png')
     ]);
     aoMap = ao;
-    const keys = new Set(meta.keys), byName = {};
+    const keys = new Set(meta.keys.filter(onMainFloor)), byName = {};
     parts = liveParts().filter((m) => keys.has(m.userData.bakeKey = meshKey(m)));
     for (const m of parts) mats(m).forEach((mat, i) => { byName[materialName(m.userData.bakeKey, i)] = mat; });
     state.missing = keys.size - parts.length;
     room = gltf.scene;
     room.traverse((o) => {
       if (!o.isMesh) return;
+      if (!onMainFloor(String(o.material.name).split('#')[0])) { o.visible = false; return; }
       const live = byName[o.material.name];
       const mat = live ? live.clone() : o.material;
       mat.aoMap = ao; mat.aoMapIntensity = meta.aoMapIntensity;
@@ -330,7 +334,7 @@
     if (wantBaked) part(c.part());
   }
 
-  const api = { wanted, wantFx, meshKey, materialName, bakeable, MIN_SIZE, settle, FX, ADDONS, INTEGRITY, state, attach, part, render, liveParts: () => liveParts() };
+  const api = { wanted, wantFx, meshKey, onMainFloor, materialName, bakeable, MIN_SIZE, settle, FX, ADDONS, INTEGRITY, state, attach, part, render, liveParts: () => liveParts() };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OfficeLook = api;
 })(typeof window !== 'undefined' ? window : this);
