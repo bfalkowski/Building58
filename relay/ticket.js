@@ -242,6 +242,7 @@ async function main() {
     const r = await (await fetch(URL_, { method: 'POST', headers, body: JSON.stringify({ title: f.rest.join(' '), body: f.body, priority: f.priority, blockedBy: f.blockedBy, shapes: f.shapes, kind: f.kind, labels: f.labels }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     console.log((r.duplicate ? 'Already filed: ' : 'Filed: ') + r.ticket.id + '  ' + r.ticket.title + (r.duplicate ? '  (' + r.ticket.status + ')' : '  (waiting in ' + r.ticket.status + ')'));
+    if (r.warning) console.log('Warning: ' + r.warning);
     const likely = r.likely || [];
     if (likely.length) {
       console.log('Likely duplicate' + (likely.length > 1 ? 's' : '') + ' of open tickets:\n' + likely.map((x) => '  ' + x.id + '  ' + x.title + '  (' + x.status + ')').join('\n'));
