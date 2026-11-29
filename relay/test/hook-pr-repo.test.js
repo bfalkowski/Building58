@@ -27,7 +27,10 @@ const tasksOf = [
   task('aaaaaa', repoWith('a', 'git@github.com:bfalkowski/Building58.git')),
   task('bbbbbb', repoWith('b', 'https://github.com/other/thing.git', 'https://github.com/bfalkowski/Building58')),
   task('cccccc', repoWith('c')),
+  task('dddddd', repoWith('d', 'widgets-mirror:main')),
+  task('eeeeee', path.join(home, 'gone')),
 ];
+git(tasksOf[3].repo, 'config', 'url.https://github.com/bfalkowski/Building58.git.insteadOf', 'widgets-mirror:main');
 fs.writeFileSync(process.env.RELAY_TASKS_FILE, JSON.stringify({ test: tasksOf }));
 const tasks = require('../tasks.js');
 const REAL = 'https://github.com/bfalkowski/Building58/pull/320';
@@ -51,4 +54,16 @@ test('a PR of the task\'s repo is recorded, by any of its remotes and in any cas
 test('a repo with no GitHub remote cannot tell, so the link is recorded', () => {
   hook('cccccc', FAKE);
   assert.strictEqual(prOf('cccccc'), FAKE);
+});
+
+test('a remote that git rewrites to a GitHub URL counts as that repo', () => {
+  hook('dddddd', FAKE);
+  assert.strictEqual(prOf('dddddd'), null);
+  hook('dddddd', REAL);
+  assert.strictEqual(prOf('dddddd'), REAL);
+});
+
+test('a task repo folder that is gone cannot tell, so the link is recorded', () => {
+  hook('eeeeee', FAKE);
+  assert.strictEqual(prOf('eeeeee'), FAKE);
 });
