@@ -43,7 +43,7 @@ test('the judged brief holds nothing from this computer', () => {
 });
 
 function fakeEdd(passes) {
-  const calls = [], versions = {}, scenarios = [];
+  const calls = [], versions = {}, scenarios = [], runs = {};
   let n = 0;
   const server = http.createServer((req, res) => {
     let body = '';
@@ -58,14 +58,15 @@ function fakeEdd(passes) {
       if (route === '/scenarios') { const s = { id: id('scenario') }; scenarios.push(s.id); return send(s); }
       if (/\/versions$/.test(route)) { const v = { id: id('version'), label: b.version_label, instructions: b.instructions }; versions[v.id] = v; return send(v); }
       const run = /\/versions\/([^/]+)\/suite-runs$/.exec(route);
-      const suiteOf = (vid) => {
-        const pass = passes[versions[vid].label];
+      const suiteOf = (vid, at) => {
+        const set = passes[versions[vid].label];
+        const pass = Array.isArray(set[0]) ? set[at % set.length] : set;
         const tests = scenarios.map((s, i) => ({ scenario_id: s, eval_result: { passed: pass[i] === true || pass[i] >= 8, score: typeof pass[i] === 'number' ? pass[i] : pass[i] ? 8 : 5, ...(passes.rules && !(pass[i] === true || pass[i] >= 8) ? { [passes.key || 'check_results']: passes.rules } : {}) } }));
         return { passed: tests.filter((t) => t.eval_result.passed).length, total: tests.length, tests };
       };
-      if (run) return send(suiteOf(run[1]));
+      if (run) { runs[run[1]] = (runs[run[1]] || 0) + 1; return send(suiteOf(run[1], runs[run[1]] - 1)); }
       if (route === '/comparisons/suite') {
-        const a = suiteOf(b.baseline_version_id).tests, c = suiteOf(b.candidate_version_id).tests;
+        const a = suiteOf(b.baseline_version_id, 0).tests, c = suiteOf(b.candidate_version_id, 0).tests;
         const tests = c.map((t, i) => ({ scenario_id: t.scenario_id, outcome: [['still_failing', 'fixed'], ['regressed', 'still_passing']][+a[i].eval_result.passed][+t.eval_result.passed] }));
         const totals = { total: tests.length };
         for (const k of ['fixed', 'regressed', 'still_passing', 'still_failing']) totals[k] = tests.filter((t) => t.outcome === k).length;
@@ -112,9 +113,9 @@ test('a changed brief that fails a test the old one passed is worse: exit 1, the
   assert.strictEqual(edd.calls.filter((c) => c === 'POST /scenarios').length, 3, 'the kit\'s three tests');
   assert.strictEqual(edd.calls.filter((c) => c === 'POST /eval-contracts').length, 4, 'a contract on each test, so the suite counts it');
   const out = s.lines.join('\n');
-  assert.match(out, /C: failed, score 5 \(was 8\), regressed/);
-  assert.match(out, /B: passed, score 8 \(was 5\), fixed/);
-  assert.match(out, /The eval got worse: C passed before and fails now/);
+  assert.match(out, /C: failed, score 5 \(runs 5, 5, 5\), was 8 \(runs 8, 8, 8\), regressed/);
+  assert.match(out, /B: passed, score 8 \(runs 8, 8, 8\), was 5 \(runs 5, 5, 5\), fixed/);
+  assert.match(out, /The eval got worse: C passed in every run before and fails in 3 of 3 runs now/);
 });
 
 test('a changed brief that loses no test is kept, with what the eval found', async (t) => {
@@ -162,9 +163,9 @@ test('a score drop in one scenario, with no pass turning to fail, is worse: exit
   assert.strictEqual(await evaluate({ kit: s.kit, api: edd.api, project: 'project_default', stamp: s.file }, s.log), 1);
   assert.strictEqual(s.read(), before);
   const out = s.lines.join('\n');
-  assert.match(out, /C score dropped from 5 to 3/);
+  assert.match(out, /C mean score dropped from 5 to 3, more than the spread 0/);
   assert.doesNotMatch(out, /total score/);
-  assert.doesNotMatch(out, /A score dropped/);
+  assert.doesNotMatch(out, /A mean score/);
 });
 
 test('a rise in one scenario does not hide a drop in another', async (t) => {
@@ -172,7 +173,7 @@ test('a rise in one scenario does not hide a drop in another', async (t) => {
   const edd = await fakeEdd({ judged: [4, 5, 5], changed: [6, 5, 4] });
   t.after(edd.stop);
   assert.strictEqual(await evaluate({ kit: s.kit, api: edd.api, project: 'project_default', stamp: s.file }, s.log), 1);
-  assert.match(s.lines.join('\n'), /C score dropped from 5 to 4/);
+  assert.match(s.lines.join('\n'), /C mean score dropped from 5 to 4, more than the spread 0/);
 });
 
 test('a score that rises with no pass changing is kept, and the total is written', async (t) => {
@@ -190,7 +191,7 @@ test('the output names the failing rules in each scenario', async (t) => {
   t.after(edd.stop);
   await evaluate({ kit: s.kit, api: edd.api, project: 'project_default', stamp: s.file }, s.log);
   const out = s.lines.join('\n');
-  for (const k of ['A', 'B', 'C']) assert.match(out, new RegExp(k + ': failed, score 5 \\(was 4\\)[^\\n]*\\n {2}failed R3: Acceptance criteria name no seam\\.'));
+  for (const k of ['A', 'B', 'C']) assert.match(out, new RegExp(k + ': failed, score 5 \\(runs 5, 5, 5\\), was 4[^\\n]*\\n {2}failed R3: Acceptance criteria name no seam\\.'));
   assert.doesNotMatch(out, /failed R1/);
 });
 
@@ -200,11 +201,62 @@ test('failing rules are read from the checks key too, and an answer with neither
   const edd = await fakeEdd({ judged: [4, 4, 4], changed: [5, 5, 5], rules, key: 'checks' });
   t.after(edd.stop);
   await evaluate({ kit: a.kit, api: edd.api, project: 'project_default', stamp: a.file }, a.log);
-  assert.match(a.lines.join('\n'), /A: failed, score 5 \(was 4\)[^\n]*\n {2}failed R2: No blocked by line\./);
+  assert.match(a.lines.join('\n'), /A: failed, score 5 \(runs 5, 5, 5\), was 4[^\n]*\n {2}failed R2: No blocked by line\./);
   const b = setup(t, { brief: 'the old brief' });
   const bare = await fakeEdd({ judged: [4, 4, 4], changed: [5, 5, 5] });
   t.after(bare.stop);
   await evaluate({ kit: b.kit, api: bare.api, project: 'project_default', stamp: b.file }, b.log);
   assert.doesNotMatch(b.lines.join('\n'), /\n {2}failed /);
   assert.deepStrictEqual(JSON.parse(b.read()).judged.tests.map((x) => x.failing), [[], [], []]);
+});
+
+const opts = (s, edd) => ({ kit: s.kit, api: edd.api, project: 'project_default', stamp: s.file });
+
+test('each brief runs its suite 3 times', async (t) => {
+  const s = setup(t, { brief: 'the old brief' });
+  const edd = await fakeEdd({ judged: [4, 4, 4], changed: [4, 4, 4] });
+  t.after(edd.stop);
+  await evaluate(opts(s, edd), s.log);
+  assert.strictEqual(edd.calls.filter((c) => /suite-runs$/.test(c)).length, 6);
+});
+
+test('a one point wobble the old brief shows itself is not worse', async (t) => {
+  const s = setup(t, { brief: 'the old brief' });
+  const edd = await fakeEdd({
+    judged: [[4, 4, 5], [5, 4, 4], [4, 5, 4]],
+    changed: [[4, 4, 4], [4, 4, 4], [4, 4, 4]],
+  });
+  t.after(edd.stop);
+  assert.strictEqual(await evaluate(opts(s, edd), s.log), 0);
+  assert.strictEqual(JSON.parse(s.read()).brief, forEval());
+});
+
+test('a drop past the old brief\'s spread is worse, and the means are shown', async (t) => {
+  const s = setup(t, { brief: 'the old brief' });
+  const edd = await fakeEdd({
+    judged: [[5, 5, 5], [5, 5, 5], [5, 5, 5]],
+    changed: [[5, 5, 3], [5, 5, 3], [5, 5, 4]],
+  });
+  t.after(edd.stop);
+  assert.strictEqual(await evaluate(opts(s, edd), s.log), 1);
+  const out = s.lines.join('\n');
+  assert.match(out, /C mean score dropped from 5 to 3\.3, more than the spread 0 of the old brief/);
+  assert.doesNotMatch(out, /A mean score/);
+});
+
+test('a test that passed in every old run and fails in most new runs is worse', async (t) => {
+  const s = setup(t, { brief: 'the old brief' });
+  const e2 = await fakeEdd({ judged: [[true, true, true]], changed: [[true, true, false], [true, true, false], [true, true, true]] });
+  t.after(e2.stop);
+  assert.strictEqual(await evaluate(opts(s, e2), s.log), 1);
+  assert.match(s.lines.join('\n'), /C passed in every run before and fails in 2 of 3 runs now/);
+});
+
+test('each failed check is named once with how many runs it failed in', async (t) => {
+  const s = setup(t, { brief: 'the old brief' });
+  const rules = [{ check_id: 'no_em_dash', passed: false, reason: 'Found one.' }];
+  const edd = await fakeEdd({ judged: [4, 4, 4], changed: [4, 4, 4], rules });
+  t.after(edd.stop);
+  await evaluate(opts(s, edd), s.log);
+  assert.match(s.lines.join('\n'), /A: failed[^\n]*\n {2}failed no_em_dash: Found one\. \(3 of 3 runs\)/);
 });
