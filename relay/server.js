@@ -335,6 +335,7 @@ async function handle(req, res) {
       if (agent) {
         const ev = command.event && typeof command.event === 'object' ? command.event : null, sid = ev ? String(ev.session_id || '') : '';
         if (command.action !== 'hook' || !ev || !sid || (ev.hook_event_name !== 'SessionStart' && !agent.sessionId.startsWith(sid))) { problem(res, 403, 'forbidden', 'A session\'s token sends only the hooks of its own session.'); return; }
+        if (ev.hook_event_name === 'SessionStart' && office && office.terminal.heldByOther(name, agent.id, sid, ev.full_session_id)) { problem(res, 403, 'forbidden', 'Another session holds that session id.'); return; }
         command.event = Object.assign({}, ev, { terminal: agent.id });
       }
       if (office && command.action === 'hook' && command.event && typeof command.event === 'object' && office.games.isSeat({ id: command.event.terminal }, name)) {
