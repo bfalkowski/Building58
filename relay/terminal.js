@@ -750,7 +750,7 @@ function postedHere(t, posted) {
 }
 function noteReview(channel, t, name, ev) {
   if (name === 'PostToolUse' && postedHere(t, ev.posted)) {
-    const url = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+#issuecomment-\d+$/.test(ev.posted.url || '') ? ev.posted.url : t.reviewOf;
+    const url = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+#(?:issuecomment|pullrequestreview)-\d+$/.test(ev.posted.url || '') ? ev.posted.url : t.reviewOf;
     t.posted = { kind: ['comment', 'review', 'approve', 'request-changes'].includes(ev.posted.kind) ? ev.posted.kind : 'review', url };
     saveSessions();
     console.log('The review of ' + t.reviewOf + ' is posted. Its session ends ' + REVIEW_GRACE() / 1000 + ' seconds after its turn does.');

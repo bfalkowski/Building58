@@ -20,7 +20,8 @@
 //   posted    { url, at, seen }: the room's latest automatic review of the PR, posted so its verdict
 //             counts. The post starts a check at once, and relay/merge-hold.js holds a merge until a check
 //             that worked has listed that link (seen), since GitHub may list a new comment late (T-229). A
-//             link that is not a comment's is seen by the first check that worked and began after it. A
+//             link that is not a comment's is seen by the first check that worked and lists a review sent
+//             after the post. After MAX_MISSES checks that worked and did not list it, the task goes to the person. A
 //             check asked for while one runs waits for it, then runs on its own, since the one under way
 //             may have begun before the post.
 //
@@ -40,6 +41,7 @@ const GH_LIMIT = 20000;
 const config = require('./config.js');
 const TICK = 2000;
 const CLOCK_MARGIN = 60 * 1000;
+const MAX_MISSES = 5;
 const MAX_LINKS = 5;
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;
 const ITEM_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+#(?:issuecomment-|pullrequestreview-|discussion_r)\d+$/;
@@ -109,7 +111,6 @@ async function check(channel, task) {
   }
   if (!r.watchingSince) { r.watchingSince = new Date().toISOString(); saveOf(task); }
   const since = Date.parse(r.watchingSince);
-  const from = new Date().toISOString();
   const got = await itemsOf(task.pr);
   if (got.failed) {
     if (r.problem !== got.failed) {
@@ -122,7 +123,15 @@ async function check(channel, task) {
   if (r.problem) { log('Checking ' + task.pr + ' for review comments works again.'); recordOf(task, { type: 'note', note: 'Checking the PR for comments works again.' }); }
   r.problem = null; r.checkedAt = new Date().toISOString();
   const p = r.posted;
-  if (p && !p.seen && (ITEM_URL.test(p.url) ? got.items.some((i) => i.url === p.url) : from >= p.at)) p.seen = true;
+  if (p && !p.seen) {
+    const sent = Date.parse(p.at) - CLOCK_MARGIN;
+    if (ITEM_URL.test(p.url) ? got.items.some((i) => i.url === p.url) : got.items.some((i) => i.kind === 'r' && i.at !== null && i.at >= sent)) p.seen = true;
+    else {
+      p.misses = (p.misses || 0) + 1;
+      if (p.misses >= MAX_MISSES && !p.gaveUp) { p.gaveUp = true; unlisted(channel, task, p); }
+    }
+    saveOf(task);
+  }
   if (typeof r.comments !== 'number') { r.comments = 0; r.blocking = 0; r.countedSince = new Date().toISOString(); }
   const seen = new Set(r.seen), news = [];
   for (const item of got.items) {
@@ -149,6 +158,12 @@ async function checkOnce(channel, task) {
 async function checkNow(channel, task) {
   if (!(config.get('reviewPollSeconds') > 0) || !PR_URL.test(task.pr || '')) return true;
   try { return await checkOnce(channel, task); } catch (e) { log('Checking ' + task.pr + ' for review comments failed: ' + e.message); return false; }
+}
+function unlisted(channel, task, p) {
+  const why = 'The review the room posted on ' + task.pr + (p.url !== task.pr ? ' (' + p.url + ')' : '') + ' was not listed by ' + MAX_MISSES + ' comment checks that worked, so it may have been deleted.';
+  recordOf(task, { type: 'review', note: why });
+  saveOf(task);
+  if (!task.session) onUnlisted(channel, task, why);
 }
 function held(channel, task, url) {
   recordOf(task, { type: 'review', note: 'The Dev says a finding marked non-blocking is a bug, so the PR waits on the person: ' + url });
@@ -181,9 +196,10 @@ function tell(channel, task, pr, links, opts) {
   if (!before && !task.session) chat.reviewNews(channel, task, added.length);
   queue(channel, task);
 }
-let verdictOf = () => null, onHold = () => {}, handedOver = () => false;
+let verdictOf = () => null, onHold = () => {}, onUnlisted = () => {}, handedOver = () => false;
 const useVerdicts = (fn) => { verdictOf = fn; };
 const useHolds = (fn) => { onHold = fn; };
+const useUnlisted = (fn) => { onUnlisted = fn; };
 const useHandOvers = (fn) => { handedOver = fn; };
 const FOLLOW_UP = 'File a ticket only for a finding that is a real bug or risk outside this PR, with node ' + path.join(__dirname, 'ticket.js') +
   ' create "Title" --body - and a quoted heredoc, naming the PR and the finding. Polish not worth a ticket gets only your reply.';
@@ -349,4 +365,4 @@ config.every('reviewPollSeconds', poll, 5000);
 setInterval(tick, TICK).unref();
 
 
-module.exports = { itemsOf, noteHook, tell, poll, checkNow, reviewPosted, useVerdicts, useHolds, useHandOvers, isNews, DEV_MARK, TOLD_MARK, HOLD_MARK };
+module.exports = { itemsOf, noteHook, tell, poll, checkNow, reviewPosted, useVerdicts, useHolds, useUnlisted, useHandOvers, isNews, DEV_MARK, TOLD_MARK, HOLD_MARK };
