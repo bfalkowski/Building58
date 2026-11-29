@@ -134,6 +134,11 @@ test('a check still counts as a start in progress after the PM answers, until Au
   ap.isOn = () => true;
   t.after(() => { ap.isOn = isOn; });
   assert.strictEqual(pmCheck.waiting(CH), true, 'answered, and the ticket has not started yet');
+  const now = Date.now;
+  Date.now = () => now() + 61 * 1000;
+  t.after(() => { Date.now = now; });
+  assert.strictEqual(pmCheck.waiting(CH), false, 'an answer nobody took stops holding the sort after the check limit');
+  Date.now = now;
   assert.deepStrictEqual(pmCheck.consult(CH, D, all), { go: true, said: null });
   assert.strictEqual(pmCheck.waiting(CH), false, 'taken, so the start has begun');
 });
