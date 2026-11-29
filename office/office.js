@@ -1053,6 +1053,16 @@
     const robot = FIGURES.deskFigure(ROSTER, EDITION, def);
     return robot ? FIGURES.robot(KIT, robot) : buildPerson(def.look);
   }
+  {
+    const look = { skin: '#a8714f', hair: '#1f1512', hairStyle: 'bun', shirt: '#1d3f72', pants: '#2a2f38', shoes: '#1a1a1a', height: 0.97, top: 'suit', dress: '#f2efe8', tie: '#e8a45c', lapel: '#16325c' };
+    const f = buildFigure({ id: 'receptionist', look, color: '#e8a45c' }), p = typePoseFor(look.height);
+    f.pelvis.position.y = p.py; f.spine.rotation.x = p.lean || 0; f.head.rotation.set(p.hx || 0, 0.35, 0);
+    f.arms.L.sh.rotation.set(p.sLx || 0, 0, p.sLz || 0); f.arms.L.el.rotation.x = p.eL || 0;
+    f.arms.R.sh.rotation.set(p.sRx || 0, 0, -(p.sRz || 0)); f.arms.R.el.rotation.x = p.eR || 0;
+    f.legs.L.hip.rotation.x = p.hipL; f.legs.L.knee.rotation.x = p.kL; f.legs.R.hip.rotation.x = p.hipR; f.legs.R.knee.rotation.x = p.kR;
+    f.root.position.set(-6.45, 0, -3.5); f.root.rotation.y = Math.PI / 2;
+    upper.add(f.root);
+  }
 
   const tagFor = {};
   const people = [];

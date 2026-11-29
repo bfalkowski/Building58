@@ -39,7 +39,7 @@
 </header>
 <main>
   <h2 id="what">What the relay is</h2>
-  <p>Each world runs in a browser page, and nothing outside the browser can call into a page directly. The relay (<code>relay/server.js</code>, Node 18 or later, no dependencies) sits in the middle. Callers such as curl, a script or an agent send commands to the relay over HTTP. The relay passes each command to the page, waits for the result and sends it back. The page also sends every event to the relay, where callers can read them or have them posted to a webhook. <code>shared/relay.js</code> connects a world page to the relay when it is opened with <code>?channel=</code>, and uses only <code>window.run</code>.</p>
+  <p>Each world runs in a browser page, and nothing outside the browser can call into a page directly. The relay (<code>relay/server.js</code>, Node 24 or later) sits in the middle. Callers such as curl, a script or an agent send commands to the relay over HTTP. The relay passes each command to the page, waits for the result and sends it back. The page also sends every event to the relay, where callers can read them or have them posted to a webhook. <code>shared/relay.js</code> connects a world page to the relay when it is opened with <code>?channel=</code>, and uses only <code>window.run</code>.</p>
   <div class="figure small">
   <svg viewBox="0 0 760 210" role="img" aria-labelledby="rl-t rl-d">
     <title id="rl-t">A command through the relay</title>

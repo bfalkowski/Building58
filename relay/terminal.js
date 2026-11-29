@@ -460,7 +460,7 @@ function start(channel, body, ctx, onExit, own) {
       OFFICE_PANEL_CHANNEL: channel,
       OFFICE_TICKET_TOKEN: token,
       OFFICE_TICKET_URL: 'http://localhost:' + ctx.port + '/channels/' + encodeURIComponent(channel) + '/tickets',
-      // 127.0.0.1, not localhost: Node 18's fetch tries only ::1 for localhost.
+      // 127.0.0.1, not localhost: fetch can try only ::1 for localhost.
       OFFICE_HOOK_URL: 'http://127.0.0.1:' + ctx.port + '/channels/' + encodeURIComponent(channel) + '/commands',
       ...(own && own.round ? { OFFICE_SEAT: '1', OFFICE_PLAY: path.join(__dirname, 'play.js') } : {})
     });

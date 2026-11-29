@@ -76,7 +76,7 @@ function skillsHome(home) {
   return dir;
 }
 async function relayOn(port, home, extraEnv, existingHome, options) {
-  const base = 'http://127.0.0.1:' + port + '/channels/t';  // not localhost: Node 18's fetch tries ::1 and stops there
+  const base = 'http://127.0.0.1:' + port + '/channels/t';  // not localhost: fetch can try ::1 and stop there
   // Tests that restart a relay check what Bring back does, so the next relay brings nothing back by
   // itself unless a test asks with RELAY_RESUME: '1' (relay/test/restart.test.js). Nor does it start its own
   // Lead on the room's channel unless a test asks with RELAY_LEAD: '1' (relay/test/lead-at-start.test.js), nor its PM unless a test asks with RELAY_PM_SEAT: '1' (relay/test/pm-seat.test.js). Nothing asks gh about
