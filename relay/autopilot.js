@@ -154,7 +154,11 @@ async function giveVerdict(channel, agent, kind) {
   rec.verdicts = rec.verdicts.filter((v) => !mine(v));
   const verdict = { kind, commit, sessionId: agent.sessionId, at: new Date().toISOString(), posted: (agent.posted && agent.posted.url) || null };
   const since = rec.handedOver && handedHeadOf(channel, rec);
-  if (since && since !== commit) verdict.newWork = await git(agent.cwd, ['rev-list', '--first-parent', '--no-merges', '--count', since + '..' + commit]).then((n) => Number(n) > 0, () => false);
+  if (since && since !== commit) {
+    const task = tasks.list(channel).find((x) => x.pr === pr);
+    const baseRef = await git(agent.cwd, ['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/' + ((task && task.base) || 'main')]).catch(() => null);
+    verdict.newWork = await git(agent.cwd, ['rev-list', '--first-parent', '--no-merges', '--cherry-pick', '--right-only', '--count', since + '...' + commit].concat(baseRef ? ['^' + baseRef] : [])).then((n) => Number(n) > 0, () => false);
+  }
   rec.verdicts.push(verdict);
   save();
   note(channel, 'The review of PR ' + number(pr) + ' at ' + commit.slice(0, 7) + ' says ' + kind + '.');
