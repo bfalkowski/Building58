@@ -197,7 +197,6 @@ function personStop(channel, body, ctx, now) {
     const row = { name: nameOf(t), role: roleOf(t), terminal: t.id, task: task ? task.id : null };
     if (!v.safe || !v.canStop) { if (!body.all) kept.push(Object.assign(row, { reason: v.reason })); continue; }
     terminal.stop(t);
-    if (task) tasks.stoppedByPerson(channel, task.id);
     if (task) { tasks.record(task, { type: 'note', note: 'You stopped its worker from the Floor: ' + v.reason + '.' }); tasks.save(); }
     ctx.log('The person stopped ' + row.name + ' (' + row.role + ') on ' + channel + ' from the Floor: ' + v.reason);
     stopped.push(Object.assign(row, { why: v.reason }));
