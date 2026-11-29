@@ -63,7 +63,7 @@ const WEBHOOK_URL = process.env.RELAY_WEBHOOK_URL || '';
 const WEBHOOK_AUTH = process.env.RELAY_WEBHOOK_AUTH || '';
 const WEBHOOK_TYPES = (process.env.RELAY_WEBHOOK_TYPES || 'result,run.started,run.live,run.off,thing.added,dale.said,dale.moved,phone.rang')
   .split(',').map((s) => s.trim()).filter(Boolean);
-const MAX_EVENTS = 2000, MAX_RESULTS = 500, MAX_BODY = 256 * 1024;
+const MAX_EVENTS = 2000, MAX_RESULTS = 500, MAX_BODY = 256 * 1024, DRAIN_MS = 5000;
 
 const channels = new Map();
 function channel(name) {
@@ -129,7 +129,7 @@ function readJson(req) {
     let size = 0; const chunks = [];
     req.on('data', (c) => {
       size += c.length;
-      if (size > MAX_BODY) { reject(Object.assign(new Error('The body is too large.'), { status: 413 })); req.destroy(); return; }
+      if (size > MAX_BODY) { req.removeAllListeners('data'); req.resume(); const cut = setTimeout(() => req.destroy(), DRAIN_MS); cut.unref(); req.once('close', () => clearTimeout(cut)); reject(Object.assign(new Error('The body is too large.'), { status: 413 })); return; }
       chunks.push(c);
     });
     req.on('end', () => {
@@ -382,6 +382,7 @@ async function handle(req, res) {
     }
     problem(res, 404, 'not_found', 'Unknown route. See RELAY.md.');
   } catch (err) {
+    if (err.status === 413) res.setHeader('Connection', 'close');
     problem(res, err.status || 500, err.status ? 'bad_request' : 'error', err.message);
   }
 }
