@@ -41,6 +41,13 @@ test('a part has the same key on every load, and a part that moved has a new one
   assert.notStrictEqual(look.meshKey(a), look.meshKey(c), 'a new colour is a new part');
 });
 
+test('only the main floor is baked: a part at 7 m or higher is not', () => {
+  assert.strictEqual(look.onMainFloor('120,50,-300,100,0,0,0,100,0,0,0,100'), true);
+  assert.strictEqual(look.onMainFloor('120,1400,-300,100,0,0,0,100,0,0,0,100'), false, 'the executive floor');
+  assert.strictEqual(look.onMainFloor('120,699,0'), true);
+  assert.strictEqual(look.onMainFloor('120,700,0'), false);
+});
+
 test('only big, lit, solid parts that do not move are baked', () => {
   const none = new Set();
   assert.ok(look.bakeable(part(1), none), 'a desk-sized box');
