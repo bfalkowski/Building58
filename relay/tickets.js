@@ -641,6 +641,16 @@ async function pmGround(from) {
 }
 
 let ideaSeq = 0;
+const owedIdeas = new Map();
+terminal.onEnd((channel, t, code, closing) => {
+  if (closing) return;
+  for (const [key, o] of [...owedIdeas]) {
+    if (o.terminal !== t.id) continue;
+    owedIdeas.delete(key);
+    delivery.drop(channel, key);
+    o.lost('the PM ended first');
+  }
+});
 async function askPm(channel, body, ctx) {
   const idea = clean(body.idea).replace(/\s+/g, ' ');
   if (!idea) return [400, { ok: false, error: 'bad_idea', message: 'Tell the PM what the idea is.' }];
@@ -652,7 +662,10 @@ async function askPm(channel, body, ctx) {
   const seat = terminal.all(channel).find((t) => t.role === 'pm' && t.standing && !t.exited && !t.stopped);
   if (seat) {
     ideaSeq += 1;
-    delivery.save(channel, { key: 'idea ' + Date.now() + ' ' + ideaSeq, terminal: seat.id, sessionId: seat.sessionId, text: ideaForSeat({ ...args, repo }), on: (what, why) => { if (what !== 'delivered') ctx.log('The standing PM did not get the idea "' + idea.slice(0, 60) + '": ' + (why || what)); } });
+    const key = 'idea ' + seat.id + ' ' + ideaSeq;
+    const lost = (why) => { const said = 'The standing PM did not get the idea "' + idea.slice(0, 60) + '": ' + why + '.'; ctx.log(said); require('./chat.js').announce(channel, said); };
+    owedIdeas.set(key, { channel, terminal: seat.id, lost });
+    delivery.save(channel, { key, terminal: seat.id, sessionId: seat.sessionId, text: ideaForSeat({ ...args, repo }), on: (what, why) => { if (owedIdeas.delete(key) && what !== 'delivered') lost(why || what); } });
     return [201, { ok: true, terminal: seat.id }];
   }
   const [status, started] = await checkouts.forPm(channel, { top, base, title: 'PM: ' + idea.slice(0, 70), cols: body.cols, rows: body.rows }, ctx);

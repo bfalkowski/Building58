@@ -30,10 +30,12 @@ test('Ask the PM gives the idea to the standing PM and starts no second PM', asy
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const repo = makeRepo(R.home);
   const [seat] = await until(async () => { const l = (await running(R)).filter((x) => x.standing); return l.length && l; }, 'the standing PM');
+  await until(async () => (await screenOf(R, seat.id)).includes('GOT[You are the product manager'), 'the standing brief');
   const r = await roomCall(R, 'POST', '/tickets/ask', { idea: 'A radio', repo });
   assert.strictEqual(r.status, 201, JSON.stringify(r.body));
   assert.strictEqual(r.body.terminal, seat.id, 'the answer names the standing PM');
   const turn = async () => { await hook(R, { hook_event_name: 'UserPromptSubmit', session_id: seat.sessionId }); await hook(R, { hook_event_name: 'Stop', session_id: seat.sessionId }); };
+  assert.ok(!(await screenOf(R, seat.id)).includes('The idea: A radio'), 'the idea waits behind the standing brief');
   const screen = await until(async () => { await turn(); const s = await screenOf(R, seat.id); return /GOT\[[^\]\r\n]*A radio\]/.test(s) && s; }, 'the idea');
   assert.match(screen, /new idea[\s\S]*Triage[\s\S]*What to build[\s\S]*The idea: A radio/);
   assert.ok(screen.includes('the repo at ' + repo), 'the text names the repo it is for');
@@ -49,10 +51,10 @@ test('two ideas asked in a row both reach the standing PM, each once', async (t)
   const turn = async () => { await hook(R, { hook_event_name: 'UserPromptSubmit', session_id: sid }); await hook(R, { hook_event_name: 'Stop', session_id: sid }); };
   assert.strictEqual((await roomCall(R, 'POST', '/tickets/ask', { idea: 'A radio', repo })).body.terminal, seat.id);
   assert.strictEqual((await roomCall(R, 'POST', '/tickets/ask', { idea: 'A clock', repo })).body.terminal, seat.id);
-  const screen = await until(async () => { await turn(); const s = await screenOf(R, seat.id); return s.includes('The idea: A radio') && s.includes('The idea: A clock') && s; }, 'both ideas');
-  const got = (idea) => (screen.match(new RegExp('GOT\\[[^\\]]*The idea: ' + idea + '\\]', 'g')) || []).length;
-  assert.strictEqual(got('A radio'), 1, 'the first idea went in once');
-  assert.strictEqual(got('A clock'), 1, 'the second idea went in once');
+  const got = (screen, idea) => (screen.match(new RegExp('GOT\\[[^\\]]*The idea: ' + idea + '\\]', 'g')) || []).length;
+  const screen = await until(async () => { await turn(); const s = await screenOf(R, seat.id); return got(s, 'A radio') && got(s, 'A clock') && s; }, 'both ideas');
+  assert.strictEqual(got(screen, 'A radio'), 1, 'the first idea went in once');
+  assert.strictEqual(got(screen, 'A clock'), 1, 'the second idea went in once');
   assert.strictEqual((await running(R)).length, 1, 'still one PM');
 });
 
@@ -66,4 +68,15 @@ test('Ask the PM starts a PM for the idea when no standing PM sits', async (t) =
   assert.strictEqual(pms.length, 1);
   assert.strictEqual(pms[0].id, r.body.terminal);
   assert.strictEqual(pms[0].standing, false);
+});
+
+test('an idea the standing PM never got is told on the chat board', async (t) => {
+  const R = await relay({ RELAY_PM_SEAT: '1' });
+  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
+  const repo = makeRepo(R.home);
+  const [seat] = await until(async () => { const l = (await running(R)).filter((x) => x.standing); return l.length && l; }, 'the standing PM');
+  await until(async () => (await screenOf(R, seat.id)).includes('GOT[You are the product manager'), 'the standing brief');
+  assert.strictEqual((await roomCall(R, 'POST', '/tickets/ask', { idea: 'A radio', repo })).status, 201);
+  await roomCall(R, 'POST', '/terminals/' + seat.id + '/stop');
+  await until(async () => ((await roomCall(R, 'GET', '/chat/office')).body.posts || []).some((p) => /did not get the idea "A radio": the PM ended first/.test(p.text)), 'the post on the chat board');
 });
