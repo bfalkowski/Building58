@@ -630,6 +630,18 @@ function noteTyping(t, data) {
 const QUESTION_KINDS = ['permission_prompt', 'elicitation_dialog'];
 const asksQuestion = (ev) => ev.notification_type ? QUESTION_KINDS.includes(ev.notification_type) : !/waiting for your input|idle/i.test(ev.message || '');
 
+function heldByOther(channel, own, ...ids) {
+  const wanted = ids.map(String).filter(Boolean);
+  return [...termsOf(channel).values()].some((t) => t.id !== own && !t.exited && t.sessionId && wanted.some((id) => t.sessionId.startsWith(id) || id.startsWith(t.sessionId)));
+}
+
+function deskOfHook(terms, ev, sid) {
+  if (!sid) return null;
+  if (ev.terminal) return terms.find((x) => x.id === ev.terminal && x.sessionId.startsWith(sid)) || null;
+  const found = terms.filter((x) => x.sessionId.startsWith(sid));
+  return found.length === 1 ? found[0] : null;
+}
+
 function noteHook(channel, ev) {
   if (!ev || !ev.hook_event_name) return;
   const terms = [...termsOf(channel).values()];
@@ -647,7 +659,7 @@ function noteHook(channel, ev) {
       if (moved.lead && (moved.sessionId !== was || ev.source === 'compact')) briefLead(channel, moved);
     }
   }
-  const t = sid && terms.find((x) => x.sessionId.startsWith(sid));
+  const t = deskOfHook(terms, ev, sid);
   if (!t) return;
   const at = Number(ev.at) || Date.now();
   if (at < (t.hookAt || 0)) return;
@@ -945,4 +957,4 @@ function agentFor(req) {
 const all = (channel) => [...termsOf(channel).values()].filter((t) => !t.exited);
 const everyone = () => [...channels.values()].flatMap((terms) => [...terms.values()].filter((t) => !t.exited));
 
-module.exports = { setLead, screenOf, isClosing: () => closing, isUpdating: () => updating(), DESKS: MAX_TERMINALS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, noteHook, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
+module.exports = { setLead, screenOf, isClosing: () => closing, isUpdating: () => updating(), DESKS: MAX_TERMINALS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
