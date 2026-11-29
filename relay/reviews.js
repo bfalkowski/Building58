@@ -284,7 +284,7 @@ function holdFirst(channel, pr, from, t) {
 function queueFirst(channel, pr, from, t) {
   if (pipeline.on()) holdFirst(channel, pr, from, t); else firstReview(channel, pr, { from, dev: t ? t.id : null, at: Date.now() });
 }
-const startingIn = (channel) => [...starting].filter((k) => k.startsWith(channel + ' ')).length;
+const startingIn = (channel) => startingOf(channel).length;
 const deskFree = (channel) => terminal.workersOf(channel) + startingIn(channel) < terminal.WORKER_DESKS;
 const byWait = ([, a], [, b]) => ((a.first && a.first.at) || 0) - ((b.first && b.first.at) || 0);
 function firstReviews(channel, c) {
