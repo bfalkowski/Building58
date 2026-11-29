@@ -66,7 +66,7 @@ const PROMPTS = process.env.OFFICE_SHOW_PROMPTS === '1';
 const TITLES = process.env.OFFICE_SHOW_TITLES !== '0';
 const TITLE_TAIL = 1024 * 1024;
 const LOG = process.env.OFFICE_HOOK_LOG || '';
-const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'SubagentStart', 'SubagentStop', 'Notification', 'Stop', 'SessionEnd'];
+const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'SubagentStart', 'SubagentStop', 'Notification', 'Stop', 'StopFailure', 'SessionEnd'];
 const MARK = 'office-hook.js';
 const SETTINGS = path.join(os.homedir(), '.claude', 'settings.json');
 
