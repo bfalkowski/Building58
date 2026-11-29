@@ -121,3 +121,19 @@ test('advice followed by a proposal, and a hold answer at the hold rung, are not
   assert.ok(pmCheck.consult(CH, J, all).wait);
   assert.deepStrictEqual(saved, ['pm-check 700', 'pm-check 701']);
 });
+
+test('a check still counts as a start in progress after the PM answers, until Autopilot takes the answer', (t) => {
+  setup(t);
+  const D = ticket('900');
+  assert.strictEqual(pmCheck.waiting(CH), false, 'nothing asked');
+  assert.ok(pmCheck.consult(CH, D, all).wait);
+  assert.strictEqual(pmCheck.waiting(CH), true, 'asked');
+  advise(D, { answer: 'start', of: null, why: 'Fine.' });
+  assert.strictEqual(pmCheck.waiting(CH), false, 'Autopilot is off, so nothing takes the answer');
+  const ap = require('../autopilot.js'), isOn = ap.isOn;
+  ap.isOn = () => true;
+  t.after(() => { ap.isOn = isOn; });
+  assert.strictEqual(pmCheck.waiting(CH), true, 'answered, and the ticket has not started yet');
+  assert.deepStrictEqual(pmCheck.consult(CH, D, all), { go: true, said: null });
+  assert.strictEqual(pmCheck.waiting(CH), false, 'taken, so the start has begun');
+});
