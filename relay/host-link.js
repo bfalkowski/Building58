@@ -64,6 +64,7 @@ function attach(socket) {
   return new Promise((resolve, reject) => {
     const c = net.createConnection(socket);
     let pending = '';
+    c.setEncoding('utf8');
     c.on('connect', () => { conn = c; send({ op: 'list' }); });
     c.on('data', (d) => {
       pending += d;

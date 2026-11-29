@@ -18,20 +18,45 @@ function isRelay(pid) {
   }
   try { return RELAY.test(execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8', timeout: 3000 })); } catch (e) { return e.status !== 1; }
 }
+function quietly(fn) { try { return fn(); } catch (e) { return undefined; } }
+function owned(lock) {
+  let pid;
+  try { pid = Number(fs.readFileSync(lock, 'utf8')); } catch (e) { return false; }
+  return !!pid && alive(pid) && isRelay(pid);
+}
+function holdOnExit(lock) {
+  process.on('exit', () => { try { if (fs.readFileSync(lock, 'utf8') === String(process.pid)) fs.unlinkSync(lock); } catch (e) { /* already gone */ } });
+}
+function takeOver(lock) {
+  const guard = lock + '.takeover';
+  try { fs.writeFileSync(guard, String(process.pid), { flag: 'wx' }); } catch (e) {
+    if (e.code !== 'EEXIST') return false;
+    if (!owned(guard)) { try { fs.unlinkSync(guard); } catch (e2) { /* someone else got there */ } }
+    return false;
+  }
+  try {
+    if (owned(lock)) return false;
+    try { fs.unlinkSync(lock); } catch (e) { if (e.code !== 'ENOENT') return false; }
+    try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }); } catch (e) { return false; }
+    return true;
+  } finally { quietly(() => fs.unlinkSync(guard)); }
+}
 function claim(file) {
   const lock = file + '.lock';
   fs.mkdirSync(path.dirname(file), { recursive: true });
   for (let tries = 0; tries < 2; tries++) {
     try {
       fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
-      process.on('exit', () => { try { if (fs.readFileSync(lock, 'utf8') === String(process.pid)) fs.unlinkSync(lock); } catch (e) { /* already gone */ } });
+      holdOnExit(lock);
       return true;
     } catch (e) {
       if (e.code !== 'EEXIST') { console.error('Could not claim ' + file + ': ' + e.message); return true; }
-      const pid = Number(fs.readFileSync(lock, 'utf8'));
+      let pid;
+      try { pid = Number(fs.readFileSync(lock, 'utf8')); } catch (e2) { continue; }
       if (pid === process.pid) return true;
       if (pid && alive(pid) && isRelay(pid)) { console.error('Another relay (pid ' + pid + ') owns ' + file + '. This one will not save to it.'); return false; }
-      try { fs.unlinkSync(lock); } catch (e2) { /* someone else got there */ }
+      if (takeOver(lock)) { holdOnExit(lock); return true; }
+      if (owned(lock)) return false;
     }
   }
   return false;

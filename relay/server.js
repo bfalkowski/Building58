@@ -130,7 +130,7 @@ function readJson(req) {
     let size = 0; const chunks = [];
     req.on('data', (c) => {
       size += c.length;
-      if (size > MAX_BODY) { reject(Object.assign(new Error('The body is too large.'), { status: 413 })); req.destroy(); return; }
+      if (size > MAX_BODY) { req.removeAllListeners('data'); req.resume(); if (req.res) req.res.shouldKeepAlive = false; reject(Object.assign(new Error('The body is too large.'), { status: 413 })); return; }
       chunks.push(c);
     });
     req.on('end', () => {
