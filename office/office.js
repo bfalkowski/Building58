@@ -1053,16 +1053,17 @@
     const robot = FIGURES.deskFigure(ROSTER, EDITION, def);
     return robot ? FIGURES.robot(KIT, robot) : buildPerson(def.look);
   }
-  {
-    const look = { skin: '#a8714f', hair: '#1f1512', hairStyle: 'bun', shirt: '#1d3f72', pants: '#2a2f38', shoes: '#1a1a1a', height: 0.97, top: 'suit', dress: '#f2efe8', tie: '#e8a45c', lapel: '#16325c' };
-    const f = buildFigure({ id: 'receptionist', look, color: '#e8a45c' }), p = typePoseFor(look.height);
-    f.pelvis.position.y = p.py; f.spine.rotation.x = p.lean || 0; f.head.rotation.set(p.hx || 0, 0.35, 0);
+  function sitStill(def, x, z, yaw, turn) {
+    const f = buildFigure(def), p = typePoseFor(def.look.height);
+    f.pelvis.position.y = p.py; f.spine.rotation.x = p.lean || 0; f.head.rotation.set(p.hx || 0, turn || 0, 0);
     f.arms.L.sh.rotation.set(p.sLx || 0, 0, p.sLz || 0); f.arms.L.el.rotation.x = p.eL || 0;
     f.arms.R.sh.rotation.set(p.sRx || 0, 0, -(p.sRz || 0)); f.arms.R.el.rotation.x = p.eR || 0;
     f.legs.L.hip.rotation.x = p.hipL; f.legs.L.knee.rotation.x = p.kL; f.legs.R.hip.rotation.x = p.hipR; f.legs.R.knee.rotation.x = p.kR;
-    f.root.position.set(-6.45, 0, -3.5); f.root.rotation.y = Math.PI / 2;
+    f.root.position.set(x, 0, z); f.root.rotation.y = yaw;
     upper.add(f.root);
   }
+  sitStill({ id: 'receptionist', color: '#e8a45c', look: { skin: '#a8714f', hair: '#1f1512', hairStyle: 'bun', shirt: '#1d3f72', pants: '#2a2f38', shoes: '#1a1a1a', height: 0.97, top: 'suit', dress: '#f2efe8', tie: '#e8a45c', lapel: '#16325c' } }, -6.45, -3.5, Math.PI / 2, 0.35);
+  sitStill({ id: 'table-worker', color: '#8fd19e', look: { skin: '#e0b48f', hair: '#6b4a2b', shirt: '#7a8c6e', pants: '#3b4250', shoes: '#4a3a2c', height: 1.02, extra: 'glasses' } }, 0.4, 0.25, 0, -0.1);
 
   const tagFor = {};
   const people = [];
