@@ -4734,7 +4734,7 @@
           "Tickets"
         ],
         "summary": "Ask PM",
-        "description": "{\"idea\", \"repo\"}: starts the PM.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "{\"idea\", \"repo\"}: gives the idea to the standing PM when one sits and can take a prompt, and starts no new PM. The idea waits if that PM is busy. With no standing PM it starts a PM for the idea. The answer names the terminal.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "askPm",
         "x-tokens": [],
         "responses": {

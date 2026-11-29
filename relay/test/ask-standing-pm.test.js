@@ -1,0 +1,50 @@
+// Ask the PM (relay/tickets.js, askPm): with a standing PM seated, the idea goes to that PM and no
+// second PM starts. With none seated, a PM starts for the idea.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const { relay, makeRepo, until } = require('./helpers.js');
+
+const CHANNEL = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'office', 'world.json'), 'utf8')).channel;
+const roomCall = async (R, method, p, body) => {
+  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + p, { method, headers: { Authorization: 'Bearer test-key', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30000) });
+  return { status: r.status, body: await r.json() };
+};
+
+const screenOf = async (R, id) => {
+  const ctl = new AbortController();
+  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + '/terminals/' + id + '/stream', { headers: { Authorization: 'Bearer test-key' }, signal: ctl.signal });
+  let text = '';
+  const reader = r.body.getReader(), dec = new TextDecoder();
+  setTimeout(() => ctl.abort(), 300);
+  try { for (;;) { const { value, done } = await reader.read(); if (done) break; text += dec.decode(value); } } catch (e) { /* cut off on purpose */ }
+  return [...text.matchAll(/event: out\ndata: "([^"]+)"/g)].map((m) => Buffer.from(m[1], 'base64').toString()).join('');
+};
+const running = async (R) => (await roomCall(R, 'GET', '/terminals')).body.terminals.filter((x) => x.running && x.role === 'pm');
+
+test('Ask the PM gives the idea to the standing PM and starts no second PM', async (t) => {
+  const R = await relay({ RELAY_PM_SEAT: '1' });
+  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
+  const repo = makeRepo(R.home);
+  const [seat] = await until(async () => { const l = (await running(R)).filter((x) => x.standing); return l.length && l; }, 'the standing PM');
+  const r = await roomCall(R, 'POST', '/tickets/ask', { idea: 'A radio', repo });
+  assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+  assert.strictEqual(r.body.terminal, seat.id, 'the answer names the standing PM');
+  const screen = await until(async () => { const s = await screenOf(R, seat.id); return /GOT\[[^\]\r\n]*A radio\]/.test(s) && s; }, 'the idea');
+  assert.match(screen, /new idea[\s\S]*Triage[\s\S]*What to build[\s\S]*The idea: A radio/);
+  assert.strictEqual((await running(R)).length, 1, 'still one PM');
+});
+
+test('Ask the PM starts a PM for the idea when no standing PM sits', async (t) => {
+  const R = await relay();
+  t.after(R.stop);
+  const repo = makeRepo(R.home);
+  const r = await roomCall(R, 'POST', '/tickets/ask', { idea: 'A radio', repo });
+  assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+  const pms = await running(R);
+  assert.strictEqual(pms.length, 1);
+  assert.strictEqual(pms[0].id, r.body.terminal);
+  assert.strictEqual(pms[0].standing, false);
+});
