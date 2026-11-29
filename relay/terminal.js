@@ -22,11 +22,13 @@ const state = require('./state.js');
 const hook = require('./office-hook.js');
 const { heldCommit } = require('./on-main.js');
 const leadTired = require('./lead-tired.js');
+const { replayOf } = require('./replay.js');
 const STATUS_LINE = { type: 'command', command: 'node ' + JSON.stringify(path.join(__dirname, 'status-line.js')), padding: 0 };
 const link = require('./host-link.js');
 
 const ENABLED = process.env.RELAY_TERMINAL === '1';
 const CLAUDE = process.env.CLAUDE_CMD || 'claude';
+const HOOK_KEY = 'sessions-use-their-token';
 const KEEP = 256 * 1024;
 const MAX_TERMINALS = 9;
 const SEAT_DESKS = 3;
@@ -449,7 +451,7 @@ function start(channel, body, ctx, onExit, own) {
     if (!resume) args.push(...skills.modelArgs(role));
     if (role) skills.notice(channel);
     const settings = { statusLine: STATUS_LINE };
-    if (!global) settings.hooks = hook.hookSettings({ key: ctx.key, url: 'http://localhost:' + ctx.port, channel });
+    if (!global) settings.hooks = hook.hookSettings({ key: HOOK_KEY, url: 'http://localhost:' + ctx.port, channel });
     args.push('--settings', JSON.stringify(settings));
     const env = sessionEnv.build(process.env, {
       ...sessionEnv.slotGate(process.env, state.dir()),
@@ -748,7 +750,7 @@ function postedHere(t, posted) {
 }
 function noteReview(channel, t, name, ev) {
   if (name === 'PostToolUse' && postedHere(t, ev.posted)) {
-    const url = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+#issuecomment-\d+$/.test(ev.posted.url || '') ? ev.posted.url : t.reviewOf;
+    const url = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+#(?:issuecomment|pullrequestreview)-\d+$/.test(ev.posted.url || '') ? ev.posted.url : t.reviewOf;
     t.posted = { kind: ['comment', 'review', 'approve', 'request-changes'].includes(ev.posted.kind) ? ev.posted.kind : 'review', url };
     saveSessions();
     console.log('The review of ' + t.reviewOf + ' is posted. Its session ends ' + REVIEW_GRACE() / 1000 + ' seconds after its turn does.');
@@ -859,7 +861,7 @@ async function handle(req, res, channel, rest, ctx) {
     res.write('retry: 2000\n\n');
     sse(res, 'hello', info(t));
     flushOut(t);
-    if (t.out.length) sse(res, 'out', Buffer.concat(t.out).toString('base64'));
+    if (t.out.length) sse(res, 'out', replayOf(Buffer.concat(t.out)).toString('base64'));
     if (t.exited) sse(res, 'exit', { code: t.exitCode, stopped: !!t.stopped });
     t.viewers.add(res);
     const ping = setInterval(() => res.write(': ping\n\n'), 15000);

@@ -153,7 +153,14 @@ async function create(channel, body, agent) {
   }
   const unusable = tasks.baseProblem(base);
   if (unusable) return [400, { ok: false, error: 'bad_base', message: unusable }];
-  return inTurn(channel, () => file(channel, { title, text, priority, repo, base, blockedBy: body.blockedBy, shapes: body.shapes, kind: body.kind, labels: body.labels }, agent));
+  const strange = agent ? await outsideWarning(channel, repo) : null;
+  const [status, out] = await inTurn(channel, () => file(channel, { title, text, priority, repo, base, blockedBy: body.blockedBy, shapes: body.shapes, kind: body.kind, labels: body.labels }, agent));
+  return [status, strange && status === 201 ? Object.assign(out, { warning: strange }) : out];
+}
+async function ownRepo() { try { return await tasks.mainCheckout(path.join(__dirname, '..')); } catch (e) { return null; } }
+async function outsideWarning(channel, repo) {
+  if (repo === await ownRepo() || (await listAll(channel)).some((t) => t.repo === repo)) return null;
+  return 'This ticket names ' + repo + ', the folder you work in. The room has no other ticket for that repo, and it is not the room\'s own repo. If the work is for another repo, the ticket will start in the wrong one: run ticket.js from a session in the right repo, or tell the person.';
 }
 async function fileAsManager(channel, { title, body, repo }) {
   const main = await tasks.mainCheckout(repo);

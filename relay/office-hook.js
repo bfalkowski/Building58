@@ -215,6 +215,10 @@ function postedBy(verb, rest, response, tail) {
     if (!said || (pr !== null && Number(said[2]) !== pr) || (repo && said[1].toLowerCase() !== repo.toLowerCase())) return null;
     pr = Number(said[2]); repo = said[1]; url = said[0];
   }
+  if (kind !== 'comment') {
+    const said = JSON.stringify(response || '').match(/https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)#pullrequestreview-\d+/);
+    if (said && (pr === null || Number(said[2]) === pr) && (!repo || said[1].toLowerCase() === repo.toLowerCase())) { pr = Number(said[2]); repo = said[1]; url = said[0]; }
+  }
   if (pr === null) return null;
   const reached = response && response.gitOperation && response.gitOperation.pr, at2 = reached && link(String(reached.url || ''));
   if (!repo && at2 && Number(at2[2]) === pr) repo = at2[1];

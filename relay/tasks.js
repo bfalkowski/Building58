@@ -347,10 +347,27 @@ function ofHook(channel, ev) {
   const sid = String((ev && ev.session_id) || '');
   return tasksOf(channel).find((x) => x.owner && sid && (x.owner.sessionId.startsWith(sid) || (ev.terminal && x.owner.terminal === ev.terminal))) || null;
 }
+function gitSync(cwd, args) {
+  try { return require('child_process').execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }); } catch (e) { return ''; }
+}
+function ofTaskRepo(task, url) {
+  if (!task.repo || !fs.existsSync(task.repo)) return true;
+  const { parseRemote } = require('./checkouts.js'), names = new Set();
+  for (const line of gitSync(task.repo, ['config', '--get-regexp', '^remote\\..*\\.url$']).split('\n')) {
+    const m = line.match(/^remote\.(.+)\.url\s+(.+)$/);
+    if (!m) continue;
+    for (const u of new Set([m[2], gitSync(task.repo, ['ls-remote', '--get-url', m[1]]).trim()])) {
+      const r = u && parseRemote(u);
+      if (r && ['github.com', 'www.github.com', 'ssh.github.com'].includes(r.host)) names.add(r.repo.toLowerCase());
+    }
+  }
+  const [, owner, name] = url.match(/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\//);
+  return !names.size || names.has((owner + '/' + name).toLowerCase());
+}
 function noteHook(channel, ev) {
   if (!ev || !ev.pr_url || !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(ev.pr_url)) return;
   const task = ofHook(channel, ev);
-  if (!task || task.pr === ev.pr_url) return;
+  if (!task || task.pr === ev.pr_url || !ofTaskRepo(task, ev.pr_url)) return;
   task.pr = ev.pr_url; record(task, { type: 'pr', pr: ev.pr_url }); save();
   events.emit('pr', channel, task);
 }
