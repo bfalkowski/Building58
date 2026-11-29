@@ -12,7 +12,6 @@ const { relay, makeRepo, until, sessionToken } = require('./helpers.js');
 const agentHeaders = (token) => ({ 'X-Office-Token': token });
 const api = require('../api-schemas.js');
 
-const ROOT = path.join(__dirname, '..', '..');
 const spec = () => JSON.parse(fs.readFileSync(OUT, 'utf8'));
 const ops = (s) => Object.entries(s.paths).flatMap(([p, o]) => Object.entries(o).map(([m, op]) => ({ method: m.toUpperCase(), path: p, op })));
 
