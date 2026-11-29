@@ -686,7 +686,7 @@ const REVIVE_TEXT = 'Your session ended before you opened a PR, and Autopilot br
 function reviveDev(channel, task, dev) {
   const c = chOf(channel), revived = c.revived || (c.revived = {});
   if (task.pr) { if (revived[task.id]) { delete revived[task.id]; save(); } return false; }
-  if (dev || task.bringBack || !['building', 'changes_requested'].includes(task.state)) return false;
+  if (dev || task.bringBack || task.devStopped || !['building', 'changes_requested'].includes(task.state)) return false;
   const name = task.ticket || 'Task ' + task.id;
   const give = (why) => {
     delete revived[task.id];

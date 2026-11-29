@@ -262,11 +262,15 @@ function resume(channel, task, body, ctx, by, restart) {
   const fresh = task.briefed === false;
   const r = startWorker(channel, task, ctx, body, fresh ? undefined : task.owner.sessionId);
   if (r.status >= 400) return [r.status, r.body];
-  delete task.bringBack;
+  delete task.bringBack; delete task.devStopped;
   record(task, { type: fresh ? 'restarted' : 'resumed', by: by || 'relay' }); save();
   noteDev(channel, task);
   if (fresh) deliver(channel, task, r.body.id);
   return [200, { ok: true, task: view(channel, task) }];
+}
+function stoppedByPerson(channel, id) {
+  const task = tasksOf(channel).find((t) => t.id === id);
+  if (task) { task.devStopped = true; save(); }
 }
 function move(channel, task, body, session) {
   const to = String(body.to || '');
@@ -486,4 +490,4 @@ const list = (channel) => tasksOf(channel);
 
 const channels = () => Object.keys(store);
 
-module.exports = { begin, findPrs, handle, checkRemote, noteHook, noteMerged, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, pipelineOf, busy: () => [...creating.values()].reduce((a, b) => a + b, 0), building, leadRefusal, list, ofTicket, workOf, mainCheckout, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, wipLimit, WORKTREES, STATES };
+module.exports = { begin, findPrs, handle, checkRemote, noteHook, noteMerged, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, pipelineOf, busy: () => [...creating.values()].reduce((a, b) => a + b, 0), building, leadRefusal, list, ofTicket, workOf, mainCheckout, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, wipLimit, WORKTREES, STATES };
