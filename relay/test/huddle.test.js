@@ -448,6 +448,7 @@ test('the Lead gets the report', async (t) => {
   });
   await t.test('a long report goes in as one paste, since a long burst loses its start', async () => {
     const names = {};
+    for (const x of (await R.call('GET', '/terminals')).body.terminals.filter((y) => y.running && !y.lead)) await R.call('POST', '/terminals/' + x.id + '/stop', {});  // workers have 6 desks
     for (let i = 0; i < 6; i++) names[(await add()).id] = 'Person with quite a long name ' + i;
     await R.hook({ hook_event_name: 'Stop', session_id: sid(lead) });
     await huddle({ names });
@@ -600,4 +601,14 @@ test('a green PR with a merge verdict on its head and no GitHub approval waits o
       if (why) assert.match(r.mergeWhy, why);
     });
   }
+});
+
+test('a Needs you item with no terminal shows on the row of its task while that session stops', () => {
+  const { needsOf } = require('../huddles.js');
+  const stopping = { terminal: 't1', taskId: 'k1', status: 'working', waitingOn: 'x', lastSeconds: null };
+  const other = { terminal: 't2', taskId: 'k2', status: 'working', waitingOn: 'x', lastSeconds: null };
+  const items = [{ terminal: null, task: 'k1', line: 'Bring back the worker' }];
+  needsOf(stopping, items); needsOf(other, items);
+  assert.strictEqual(stopping.needs, 'Bring back the worker');
+  assert.strictEqual(other.needs, null);
 });

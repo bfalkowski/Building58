@@ -15,6 +15,7 @@ const QUIET = 2500;  // long enough for the relay's one-second check to have run
 
 test('the relay starts the first review and the follow-ups, with no page open', async (t) => {
   const R = await relay({ RELAY_REVIEW_RETRY_MS: '500' }, null, { autoReview: true }), repo = makeRepo(R.home);
+  assert.strictEqual((await R.call('POST', '/settings', { values: { maxAutoReviews: 3 } })).status, 200);
   t.after(R.stop);
   const origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
@@ -124,11 +125,11 @@ test('the relay starts the first review and the follow-ups, with no page open', 
 
   await t.test('a first review with no desk free starts once a desk is free', async () => {
     const d = await dev(), pr = PR(10), others = [];
-    while ((await terminals()).length < 7) others.push(await dev());
+    while ((await terminals()).length < 6) others.push(await dev());
     commit(pr);
     await opens(d, pr);
     await until(() => /No desk is free for the review of PR #10/.test(R.output()), 'the relay to find no desk free', 300);
-    assert.deepStrictEqual((await reviewersOf(pr)).filter((x) => !seen.has(x.id)), [], 'all 7 worker desks are taken');
+    assert.deepStrictEqual((await reviewersOf(pr)).filter((x) => !seen.has(x.id)), [], 'all 6 worker desks are taken');
     const p = (await reviews()).prs.find((x) => x.pr === pr);
     assert.deepStrictEqual([p.count, p.desk], [0, true], 'it waits for a desk, and is not counted yet');
     await stop(others.pop());
@@ -162,7 +163,7 @@ test('the relay starts the first review and the follow-ups, with no page open', 
   });
 
   await t.test('a task\'s review that could not start 3 times says why in Needs you (T-350)', async () => {
-    const task = (await R.call('POST', '/tasks', { title: 'A task', repo })).body.task, pr = 'https://github.com/acme/other/pull/4';
+    const bare = makeRepo(R.home, 'bare'), task = (await R.call('POST', '/tasks', { title: 'A task', repo: bare })).body.task, pr = 'https://github.com/acme/other/pull/4';  // no GitHub remote, so the room cannot tell the link is not the task's
     const d = (await terminals()).find((x) => x.id === task.owner.terminal);
     await opens(d, pr);
     await until(async () => (await R.call('GET', '/tasks/' + task.id)).body.task.pr === pr, 'the task to hold the PR');

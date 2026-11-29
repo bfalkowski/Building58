@@ -20,17 +20,20 @@ const os = require('os');
 const path = require('path');
 const state = require('./state.js');
 const hook = require('./office-hook.js');
+const { heldCommit } = require('./on-main.js');
 const leadTired = require('./lead-tired.js');
+const { replayOf } = require('./replay.js');
 const STATUS_LINE = { type: 'command', command: 'node ' + JSON.stringify(path.join(__dirname, 'status-line.js')), padding: 0 };
 const link = require('./host-link.js');
 
 const ENABLED = process.env.RELAY_TERMINAL === '1';
 const CLAUDE = process.env.CLAUDE_CMD || 'claude';
+const HOOK_KEY = 'sessions-use-their-token';
 const KEEP = 256 * 1024;
 const MAX_TERMINALS = 9;
-const SEAT_DESKS = 2;
+const SEAT_DESKS = 3;
 const WORKER_DESKS = MAX_TERMINALS - SEAT_DESKS;
-const seated = (t) => !!(t.lead || t.standing || t.role === 'pm');
+const seated = (t) => !!(t.lead || t.standing || t.role === 'pm' || t.role === 'manager');
 const workersOf = (channel) => all(channel).filter((t) => !t.exited && !seated(t)).length;
 const OUT_BATCH = Number(process.env.RELAY_OUT_BATCH_MS) >= 1 ? Number(process.env.RELAY_OUT_BATCH_MS) : 16;
 const config = require('./config.js');
@@ -357,9 +360,9 @@ function sse(res, event, data) { res.write('event: ' + event + '\ndata: ' + JSON
 function start(channel, body, ctx, onExit, own) {
   const kept = own && own.kept;
   const terms = termsOf(channel), running = [...terms.values()].filter((t) => !t.exited);
-  const seat = !!(own && (own.standing || own.newLead || (kept && (kept.lead || kept.standing)))) || (body.lead === true && !!body.resume) || body.role === 'pm';
+  const seat = !!(own && (own.standing || own.newLead || (kept && (kept.lead || kept.standing)))) || (body.lead === true && !!body.resume) || body.role === 'pm' || body.role === 'manager';
   if (running.length >= MAX_TERMINALS) return { status: 409, body: { ok: false, error: 'full', message: 'All ' + MAX_TERMINALS + ' desks are taken. Stop a session first.' } };
-  if (!seat && running.filter((t) => !seated(t)).length >= WORKER_DESKS) return { status: 409, body: { ok: false, error: 'full', message: 'All ' + WORKER_DESKS + ' worker desks are taken. The other ' + SEAT_DESKS + ' are kept for the Lead and the PM. Stop a session first.' } };
+  if (!seat && running.filter((t) => !seated(t)).length >= WORKER_DESKS) return { status: 409, body: { ok: false, error: 'full', message: 'All ' + WORKER_DESKS + ' worker desks are taken. The other ' + SEAT_DESKS + ' are kept for the Lead, the PM and the manager. Stop a session first.' } };
   const resume = body.resume ? String(body.resume).trim() : '';
   if (resume && !UUID.test(resume)) return { status: 400, body: { ok: false, error: 'bad_session', message: 'A session id looks like b299ee24-0c4c-4507-afb7-bb2625eeb192.' } };
   if (resume && running.some((t) => t.sessionId === resume)) return { status: 409, body: { ok: false, error: 'running', message: 'That session is already running here.' } };
@@ -448,7 +451,7 @@ function start(channel, body, ctx, onExit, own) {
     if (!resume) args.push(...skills.modelArgs(role));
     if (role) skills.notice(channel);
     const settings = { statusLine: STATUS_LINE };
-    if (!global) settings.hooks = hook.hookSettings({ key: ctx.key, url: 'http://localhost:' + ctx.port, channel });
+    if (!global) settings.hooks = hook.hookSettings({ key: HOOK_KEY, url: 'http://localhost:' + ctx.port, channel });
     args.push('--settings', JSON.stringify(settings));
     const env = sessionEnv.build(process.env, {
       ...sessionEnv.slotGate(process.env, state.dir()),
@@ -655,9 +658,9 @@ function noteHook(channel, ev) {
   if (name === 'UserPromptSubmit') t.talked = t.spoke = t.heard = true;
   if (['PreToolUse', 'PostToolUse', 'Stop'].includes(name)) t.talked = t.spoke = true;
   if (['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop'].includes(name)) t.movedAt = Date.now();
-  if (name === 'UserPromptSubmit' || (name === 'PreToolUse' && !ev.agent_id)) { t.state = 'working'; t.message = null; t.turnAt = Date.now(); t.stuck = null; }
+  if (name === 'UserPromptSubmit' || (name === 'PreToolUse' && !ev.agent_id)) { t.state = 'working'; t.message = null; t.turnAt = Date.now(); t.stuck = null; t.onMain = null; }
   else if (name === 'PreToolUse') { if (t.state === 'waiting') { t.state = 'working'; t.message = null; } }
-  else if (name === 'Stop' || name === 'StopFailure' || name === 'SessionEnd') { t.state = 'idle'; t.message = null; }
+  else if (name === 'Stop' || name === 'StopFailure' || name === 'SessionEnd') { t.state = 'idle'; t.message = null; if (name === 'Stop') t.onMain = heldCommit(ev); }
   else if (name === 'Notification' && asksQuestion(ev)) { if (t.state !== 'waiting') t.waitingAt = Date.now(); t.answeredAt = null; t.state = 'waiting'; t.message = ev.message || null; }
   if (name === 'PreToolUse' && !ev.agent_id) t.toolAt = Date.now();
   else if (['PostToolUse', 'PostToolUseFailure', 'UserPromptSubmit', 'Stop', 'StopFailure', 'SessionEnd'].includes(name) && !(name === 'PostToolUse' && ev.agent_id)) t.toolAt = null;
@@ -747,7 +750,7 @@ function postedHere(t, posted) {
 }
 function noteReview(channel, t, name, ev) {
   if (name === 'PostToolUse' && postedHere(t, ev.posted)) {
-    const url = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+#issuecomment-\d+$/.test(ev.posted.url || '') ? ev.posted.url : t.reviewOf;
+    const url = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+#(?:issuecomment|pullrequestreview)-\d+$/.test(ev.posted.url || '') ? ev.posted.url : t.reviewOf;
     t.posted = { kind: ['comment', 'review', 'approve', 'request-changes'].includes(ev.posted.kind) ? ev.posted.kind : 'review', url };
     saveSessions();
     console.log('The review of ' + t.reviewOf + ' is posted. Its session ends ' + REVIEW_GRACE() / 1000 + ' seconds after its turn does.');
@@ -858,7 +861,7 @@ async function handle(req, res, channel, rest, ctx) {
     res.write('retry: 2000\n\n');
     sse(res, 'hello', info(t));
     flushOut(t);
-    if (t.out.length) sse(res, 'out', Buffer.concat(t.out).toString('base64'));
+    if (t.out.length) sse(res, 'out', replayOf(Buffer.concat(t.out)).toString('base64'));
     if (t.exited) sse(res, 'exit', { code: t.exitCode, stopped: !!t.stopped });
     t.viewers.add(res);
     const ping = setInterval(() => res.write(': ping\n\n'), 15000);

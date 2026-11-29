@@ -7,14 +7,14 @@ const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, until, sleep } = require('./helpers.js');
+const { relay, makeRepo, until } = require('./helpers.js');
 
-const DESKS = 7;
+const DESKS = 6;
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = (n) => 'https://github.com/acme/widgets/pull/' + n;
 
-async function office(t) {
-  const R = await relay({ RELAY_REVIEW_GRACE_MS: '600000', RELAY_WIP_LIMIT: '8', RELAY_AUTOPILOT_TICK_MS: '300' }, null, { autoReview: true });
+async function office(t, env) {
+  const R = await relay(Object.assign({ RELAY_REVIEW_GRACE_MS: '600000', RELAY_WIP_LIMIT: '8', RELAY_AUTOPILOT_TICK_MS: '300' }, env), null, { autoReview: true });
   t.after(R.stop);
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
@@ -28,9 +28,11 @@ async function office(t) {
     const task = (await R.call('POST', '/tasks', { title: 'Some work', repo })).body.task;
     const s = { id: task.owner.terminal, sessionId: task.owner.sessionId, task };
     await until(async () => (await R.screen(s.id)).includes('GOT['), 'the task brief');
+    const is = (state) => async () => (await terminals()).some((x) => x.id === s.id && x.state === state);
     await say(s, 'UserPromptSubmit');
+    await until(is('working'), 'the Dev to start its turn');
     await say(s, 'Stop');
-    await sleep(150);
+    await until(is('idle'), 'the Dev to end its turn');
     return s;
   };
   const ticket = async () => (await R.call('POST', '/tickets', { title: 'Next one', repo })).body.ticket;
@@ -71,6 +73,27 @@ test('a free desk, a review that waits and a Ready ticket: the review starts, no
     assert.ok(review || !(await ticketTask()), 'the ticket started before the review');
     return review;
   }, 'the review');
+});
+
+test('a review that is starting still goes before the Ready ticket', async (t) => {
+  const bin = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-slowgit-'));
+  t.after(() => fs.rmSync(bin, { recursive: true, force: true }));
+  const release = path.join(bin, 'release'), real = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+  fs.writeFileSync(path.join(bin, 'git'), '#!/bin/sh\ncase "$1" in fetch) while [ ! -e "' + release + '" ]; do sleep 0.05; done;; esac\nexec ' + real + ' "$@"\n', { mode: 0o755 });
+  const o = await office(t, { PATH: bin + path.delimiter + process.env.PATH });
+  const waits = await o.dev();
+  while ((await o.terminals()).length < DESKS - 1) await o.R.call('POST', '/terminals', { cwd: o.repo });
+  const next = await o.ticket();
+  await o.say(waits, 'UserPromptSubmit');
+  await o.say(waits, 'PostToolUse', { pr_url: PR(1), cwd: o.repo });
+  await o.say(waits, 'Stop');
+  await o.R.call('POST', '/autopilot', { on: true, only: next.id });
+  await until(async () => {
+    assert.ok(!(await o.R.call('GET', '/tasks')).body.tasks.some((x) => x.ticket === next.id), 'the ticket started while the review was starting');
+    return (await o.ap()).idle === 'Waiting for the review of PR #1 to start: it goes first.';
+  }, 'the idle line for the review that is starting');
+  fs.writeFileSync(release, '');
+  await until(async () => (await o.terminals()).some((x) => x.role === 'reviewer' && x.pr === PR(1)), 'the review');
 });
 
 test('a first review in retry back-off with a free desk: the ticket waits and the idle line says the review goes first', async (t) => {

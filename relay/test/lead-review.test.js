@@ -54,6 +54,7 @@ async function office(R) {
 
 test('the Lead starts a review through the relay, within its switch and the limits', async (t) => {
   const R = await H.relay({ RELAY_WIP_LIMIT: '5' });
+  assert.strictEqual((await R.call('POST', '/settings', { values: { maxAutoReviews: 3 } })).status, 200);
   t.after(R.stop);
   const { repo, head, task, leadT, devT, terminals, reviewersOf, stop, tokenOf, count, ask, lights, cli } = await office(R);
 
@@ -121,7 +122,7 @@ test('the Lead starts a review through the relay, within its switch and the limi
 
   await t.test('an ask with no desk free is refused, and is not counted', async () => {
     const others = [];
-    while ((await terminals()).length < 8) others.push((await R.call('POST', '/terminals', { cwd: repo })).body);
+    while ((await terminals()).length < 7) others.push((await R.call('POST', '/terminals', { cwd: repo })).body);
     const r = await ask(PR, leadT);
     assert.strictEqual(r.status, 409);
     assert.strictEqual(r.body.error, 'full');
