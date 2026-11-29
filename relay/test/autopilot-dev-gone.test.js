@@ -95,8 +95,9 @@ test('after a relay restart the Dev is back before Autopilot looks, so no second
   const o = await office(t);
   const dev = await o.workerOf();
   await o.R.kill();
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-')), RELAY_AUTOPILOT_TICK_MS: '50', RELAY_AUTOPILOT_STALL_MS: String(NEVER_STALLS_MS), RELAY_WIP_LIMIT: '2', RELAY_RESUME: '1' }, o.R.home);
-  t.after(async () => { await R.stop(); });
+  const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
+  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '50', RELAY_AUTOPILOT_STALL_MS: String(NEVER_STALLS_MS), RELAY_WIP_LIMIT: '2', RELAY_RESUME: '1' }, o.R.home);
+  t.after(async () => { await R.stop(); removeDir(ghDir); });
   await until(async () => (await R.call('GET', '/terminals')).body.terminals.find((y) => y.sessionId === dev.sessionId), 'the Dev to come back');
   const task = (await R.call('GET', '/tasks')).body.tasks[0];
   assert.ok(!task.history.some((h) => h.type === 'resumed' && h.by === 'Autopilot'), JSON.stringify(task.history));
