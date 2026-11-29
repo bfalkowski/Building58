@@ -640,6 +640,7 @@ async function pmGround(from) {
   return [null, { top, base, repo }];
 }
 
+let ideaSeq = 0;
 async function askPm(channel, body, ctx) {
   const idea = clean(body.idea).replace(/\s+/g, ' ');
   if (!idea) return [400, { ok: false, error: 'bad_idea', message: 'Tell the PM what the idea is.' }];
@@ -650,8 +651,8 @@ async function askPm(channel, body, ctx) {
   const args = { idea, mayOrder: trust.may(trust.ORDER), notes: pmNotes.brief(repo), cli: CLI, skills: require('./skills.js').brief('pm') + require('./rules.js').brief() };
   const seat = terminal.all(channel).find((t) => t.role === 'pm' && t.standing && !t.exited && !t.stopped);
   if (seat) {
-    const text = (seat.owesPrompt ? seat.owesPrompt + ' ' : '') + ideaForSeat(args);
-    delivery.promptOnce(channel, seat.id, text, (problem) => { if (problem) ctx.log('The standing PM did not get the idea: ' + problem); });
+    ideaSeq += 1;
+    delivery.save(channel, { key: 'idea ' + Date.now() + ' ' + ideaSeq, terminal: seat.id, sessionId: seat.sessionId, text: ideaForSeat({ ...args, repo }), on: (what, why) => { if (what !== 'delivered') ctx.log('The standing PM did not get the idea "' + idea.slice(0, 60) + '": ' + (why || what)); } });
     return [201, { ok: true, terminal: seat.id }];
   }
   const [status, started] = await checkouts.forPm(channel, { top, base, title: 'PM: ' + idea.slice(0, 70), cols: body.cols, rows: body.rows }, ctx);

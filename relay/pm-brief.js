@@ -37,7 +37,7 @@ function standingBrief({ mayOrder, notes, cli, skills }) {
 }
 
 function ideaForSeat(args) {
-  return ('A new idea from the person, for you at your desk. Split it into tickets in Triage, with these rules. ' + pmBrief(args)).replace(/\s+/g, ' ').trim();
+  return ('A new idea from the person, for you at your desk. It is for the repo at ' + args.repo + ', so file its tickets for that repo. Split it into tickets in Triage, with these rules. ' + pmBrief(args)).replace(/\s+/g, ' ').trim();
 }
 
 const forEval = () => pmBrief({ idea: 'it is in the message.', mayOrder: false, notes: '', cli: 'relay/ticket.js', skills: '' });
