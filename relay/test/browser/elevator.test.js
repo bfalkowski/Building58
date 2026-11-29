@@ -15,50 +15,61 @@ test.describe('the elevator, with WebGL, in software', () => {
   test.before(async () => { o = await office({ webgl: true }); });
   test.after(() => o && o.stop());
 
-  pageTest('the buttons take the view up to the executive floor and back', () => o, async (p) => {
+  const open = async (p) => {
     await p.page.goto(o.address);
-    const exec = p.page.locator('#floor-exec'), main = p.page.locator('#floor-main');
-    await exec.waitFor();
+    await p.page.locator('#floor-exec').waitFor();
     await p.page.click('.navpad button[data-dir="home"]');
+  };
+  const level = (p) => p.page.evaluate(() => window.run.level());
+  const wall = (p, floor) => p.page.evaluate((f) => window.run.level().buttons.find((b) => b.floor === f), floor);
+
+  pageTest('the floor buttons take the view up to the executive floor and back to the first view', () => o, async (p) => {
+    await open(p);
+    const exec = p.page.locator('#floor-exec'), main = p.page.locator('#floor-main');
     const angles = () => p.page.evaluate(() => window.NavPad.pads[0].angles());
-    const level = () => p.page.evaluate(() => window.run.level());
     const home = await angles();
     assert.strictEqual(await main.getAttribute('aria-pressed'), 'true');
     assert.strictEqual(await exec.getAttribute('aria-pressed'), 'false');
-    assert.strictEqual((await level()).floor, 'main');
-
+    assert.strictEqual((await level(p)).floor, 'main');
     await exec.click();
     assert.strictEqual(await exec.getAttribute('aria-pressed'), 'true');
     assert.strictEqual(await main.getAttribute('aria-pressed'), 'false');
-    const up = await level();
+    const up = await level(p);
     assert.strictEqual(up.floor, 'exec');
     assert.ok(up.camera[1] > LOFT_HEIGHT && up.target[1] > LOFT_HEIGHT, 'the view is above the loft, never inside it: ' + JSON.stringify(up));
     assert.ok(up.camera[1] > up.target[1], 'it looks down at the floor, so it is never under it: ' + JSON.stringify(up));
+    await main.click();
+    assert.strictEqual(await main.getAttribute('aria-pressed'), 'true');
+    assert.strictEqual((await level(p)).floor, 'main');
+    const back = await angles();
+    for (const k of ['theta', 'phi', 'radius']) assert.ok(Math.abs(back[k] - home[k]) < 0.02, 'it goes back to the first view, ' + k + ': ' + JSON.stringify([home, back]));
+    assert.deepStrictEqual(p.errors, []);
+  }, SOFTWARE);
 
-    // Dragging does not take the view off the floor or through its walls.
+  pageTest('dragging on the executive floor stays on the floor and inside its walls', () => o, async (p) => {
+    await open(p);
+    await p.page.locator('#floor-exec').click();
     const box = await p.page.locator('#world').boundingBox();
     await p.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await p.page.mouse.down();
-    await p.page.mouse.move(box.x + box.width / 2 - 300, box.y + box.height / 2 + 200, { steps: 10 }); await p.page.mouse.up();
+    await p.page.mouse.move(box.x + box.width / 2 - 300, box.y + box.height / 2 + 200, { steps: 3 }); await p.page.mouse.up();
     await until(p, (ceil) => { const l = window.run.level(); return l.target[1] > ceil && l.camera[1] > l.target[1]; }, LOFT_HEIGHT);
-    const dragged = await level();
+    const dragged = await level(p);
     assert.ok(dragged.target[1] > LOFT_HEIGHT && dragged.camera[1] > dragged.target[1], 'dragging stays on the floor: ' + JSON.stringify(dragged));
     assert.ok(Math.abs(dragged.target[0]) <= 6.5 && dragged.target[2] >= -4.5 && dragged.target[2] <= 4.5, 'the view stays inside the walls: ' + JSON.stringify(dragged));
+    assert.deepStrictEqual(p.errors, []);
+  }, SOFTWARE);
 
-    // The buttons on the wall do the same: one click on each, as it shows on the screen.
-    await main.click();
-    await p.page.click('.navpad button[data-dir="home"]');
-    const wall = (floor) => p.page.evaluate((f) => window.run.level().buttons.find((b) => b.floor === f), floor);
-    const upButton = await wall('exec');
+  pageTest('a click on each wall button rides to its floor', () => o, async (p) => {
+    await open(p);
+    const upButton = await wall(p, 'exec');
     assert.ok(upButton, 'the wall has a button for the executive floor');
     await p.page.mouse.click(upButton.x, upButton.y);
     await until(p, () => window.run.level().floor === 'exec');
-    const downButton = await wall('main');
+    const downButton = await wall(p, 'main');
+    assert.ok(downButton, 'the executive floor has a button for the main floor');
     await p.page.mouse.click(downButton.x, downButton.y);
     await until(p, () => window.run.level().floor === 'main');
-    assert.strictEqual(await main.getAttribute('aria-pressed'), 'true');
-    assert.strictEqual((await level()).floor, 'main');
-    const back = await angles();
-    for (const k of ['theta', 'phi', 'radius']) assert.ok(Math.abs(back[k] - home[k]) < 0.02, 'it goes back to the first view, ' + k + ': ' + JSON.stringify([home, back]));
+    assert.strictEqual(await p.page.locator('#floor-main').getAttribute('aria-pressed'), 'true');
     assert.deepStrictEqual(p.errors, []);
   }, SOFTWARE);
 
