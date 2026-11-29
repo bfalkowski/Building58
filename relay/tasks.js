@@ -105,7 +105,12 @@ async function unagreedIgnored(repo, folder, agreed) {
   return status.length === ignored.length && ignored.some((f) => !yes.includes(f)) ? ignored : null;
 }
 
-const ASK_REMOTE = { timeout: 15000, env: Object.assign({}, process.env, { GIT_TERMINAL_PROMPT: '0' }) };
+async function askRemote(cwd) {
+  const env = Object.assign({}, process.env, { GIT_TERMINAL_PROMPT: '0' });
+  const chosen = env.GIT_SSH_COMMAND || env.GIT_SSH || await git(cwd, ['config', 'core.sshCommand']).catch(() => '');
+  if (!chosen) env.GIT_SSH_COMMAND = 'ssh -o BatchMode=yes';
+  return { timeout: 15000, env };
+}
 async function checkRemote(top, base) {
   const remote = await git(top, ['config', 'branch.' + base + '.remote']).catch(() => 'origin');
   const ref = 'refs/heads/' + base;
@@ -113,8 +118,9 @@ async function checkRemote(top, base) {
   if (await git(top, ['rev-parse', '--verify', '--quiet', ref]).then(() => false, () => true)) return { start: base, state: 'no_remote' };
   let theirs;
   try {
-    theirs = (await git(top, ['ls-remote', '--exit-code', '--heads', remote, ref], ASK_REMOTE)).split(/\s/)[0];
-    await git(top, ['fetch', '--quiet', '--no-tags', remote, '+' + ref + ':refs/remotes/' + remote + '/' + base], ASK_REMOTE);
+    const ask = await askRemote(top);
+    theirs = (await git(top, ['ls-remote', '--exit-code', '--heads', remote, ref], ask)).split(/\s/)[0];
+    await git(top, ['fetch', '--quiet', '--no-tags', remote, '+' + ref + ':refs/remotes/' + remote + '/' + base], ask);
   } catch (e) {
     return { start: base, remote, state: e.code === 2 ? 'unpushed' : 'unreachable' };
   }
@@ -486,4 +492,4 @@ const list = (channel) => tasksOf(channel);
 
 const channels = () => Object.keys(store);
 
-module.exports = { begin, findPrs, handle, checkRemote, noteHook, noteMerged, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, pipelineOf, busy: () => [...creating.values()].reduce((a, b) => a + b, 0), building, leadRefusal, list, ofTicket, workOf, mainCheckout, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, wipLimit, WORKTREES, STATES };
+module.exports = { begin, findPrs, handle, checkRemote, askRemote, noteHook, noteMerged, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, pipelineOf, busy: () => [...creating.values()].reduce((a, b) => a + b, 0), building, leadRefusal, list, ofTicket, workOf, mainCheckout, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, wipLimit, WORKTREES, STATES };
