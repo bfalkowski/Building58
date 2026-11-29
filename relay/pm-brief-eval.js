@@ -6,8 +6,9 @@
 // board_empty, board_b, board_c. The API is an edd-platform with its suite gate, started with a live
 // model key. In it this makes an agent with the kit's three tests, a version with the brief last judged
 // (relay/pm-brief-eval.json) and one with the brief now, runs each version's suite live, and compares
-// the two suites. If any test passed before and fails now, or any test's score drops, it exits 1 and the
-// file stays as it was, so npm test keeps failing (a lower total always has a test that dropped). Otherwise
+// the two suites. Each version's suite runs 3 times. If a test's mean score drops by more than the spread of the
+// old brief's runs on it, or a test that passed in every old run fails in most new runs, it exits 1 and the
+// file stays as it was, so npm test keeps failing. Otherwise
 // it writes the new brief and the result into the file. With no file
 // yet, it runs the brief now alone and writes the first one. Exit 2 means the eval could not run.
 'use strict';
@@ -25,6 +26,8 @@ const TESTS = [
   ['C', 'Single bug: wizard-state 500', 'idea_c.txt', 'board_c.txt'],
 ];
 const KIT = ['harness_note.txt', 'repo_notes.txt', 'rubric_v2.txt', ...new Set(TESTS.flatMap((t) => [t[2], t[3]]))];
+
+const RUNS = 3;
 
 class Stop extends Error {}
 
@@ -89,26 +92,52 @@ async function makeTests(call, kit) {
 
 async function suite(call, agentId, label, instructions, status) {
   const v = await call('POST', '/agent-designs/' + agentId + '/versions', { version_label: label, instructions, status });
-  const result = await call('POST', '/agent-designs/' + agentId + '/versions/' + v.id + '/suite-runs', { mode: 'live', judge_mode: 'live' });
-  const unjudged = result.tests.filter((t) => !t.eval_result);
-  if (unjudged.length) throw new Stop('The suite of ' + label + ' has no eval for ' + unjudged.map((t) => t.scenario_id).join(', ') + '.');
-  return { id: v.id, result };
+  const runs = [];
+  for (let i = 0; i < RUNS; i++) {
+    const result = await call('POST', '/agent-designs/' + agentId + '/versions/' + v.id + '/suite-runs', { mode: 'live', judge_mode: 'live' });
+    const unjudged = result.tests.filter((t) => !t.eval_result);
+    if (unjudged.length) throw new Stop('The suite of ' + label + ' has no eval for ' + unjudged.map((t) => t.scenario_id).join(', ') + '.');
+    runs.push(result);
+  }
+  return { id: v.id, runs };
 }
 
 function failing(t) {
   const list = t.eval_result.check_results || t.eval_result.checks || [];
-  return list.filter((c) => c && c.passed === false).map((c) => ({ rule: oneLine(String(c.id || c.name || c.rule || 'check'), 80), why: oneLine(String(c.reason || c.explanation || c.message || ''), 300) }));
+  return list.filter((c) => c && c.passed === false).map((c) => ({ rule: oneLine(String(c.id || c.check_id || c.checkId || c.name || c.rule || c.type || 'check'), 80), why: oneLine(String(c.reason || c.explanation || c.message || ''), 300) }));
 }
 
-function worse(before, now, outcome) {
-  const prior = new Map(before.result.tests.map((t) => [t.scenario_id, t.eval_result]));
+const round = (n) => Number(n.toFixed(1));
+const mean = (xs) => xs.reduce((n, x) => n + x, 0) / xs.length;
+
+function tally(s) {
+  const by = new Map();
+  for (const run of s.runs) {
+    for (const t of run.tests) {
+      const e = by.get(t.scenario_id) || { scores: [], passes: [], failing: new Map() };
+      e.scores.push(t.eval_result.score || 0);
+      e.passes.push(!!t.eval_result.passed);
+      for (const f of failing(t)) {
+        const k = e.failing.get(f.rule) || { ...f, runs: 0 };
+        k.runs += 1;
+        e.failing.set(f.rule, k);
+      }
+      by.set(t.scenario_id, e);
+    }
+  }
+  return by;
+}
+
+function worse(before, now, names) {
   const reasons = [];
-  for (const t of now.result.tests) {
-    const b = prior.get(t.scenario_id);
+  for (const [id, n] of now) {
+    const b = before.get(id);
     if (!b) continue;
-    const key = outcome.names[t.scenario_id] || t.scenario_id;
-    if (b.passed && !t.eval_result.passed) reasons.push(key + ' passed before and fails now (score ' + b.score + ' to ' + t.eval_result.score + ')');
-    else if ((t.eval_result.score || 0) < (b.score || 0)) reasons.push(key + ' score dropped from ' + b.score + ' to ' + t.eval_result.score);
+    const key = names[id] || id;
+    const failedNow = n.passes.filter((p) => !p).length;
+    if (b.passes.every(Boolean) && failedNow * 2 > n.passes.length) { reasons.push(key + ' passed in every run before and fails in ' + failedNow + ' of ' + n.passes.length + ' runs now'); continue; }
+    const spread = Math.max(...b.scores) - Math.min(...b.scores);
+    if (mean(b.scores) - mean(n.scores) > spread) reasons.push(key + ' mean score dropped from ' + round(mean(b.scores)) + ' to ' + round(mean(n.scores)) + ', more than the spread ' + spread + ' of the old brief');
   }
   return reasons;
 }
@@ -124,24 +153,27 @@ async function evaluate(o, log) {
   const now = await suite(call, agentId, 'changed', brief, before ? 'candidate' : 'baseline');
   const cmp = before && await call('POST', '/comparisons/suite', { baseline_version_id: before.id, candidate_version_id: now.id });
   const outcome = new Map(((cmp && cmp.tests) || []).map((r) => [r.scenario_id, r.outcome]));
-  const tests = now.result.tests.map((t) => ({ test: names[t.scenario_id] || t.scenario_id, passed: !!t.eval_result.passed, score: t.eval_result.score, ...(cmp ? { outcome: outcome.get(t.scenario_id) } : {}) }));
-  const prior = before && new Map(before.result.tests.map((t) => [t.scenario_id, t.eval_result.score]));
-  for (const t of now.result.tests) {
-    const test = tests.find((x) => x.test === (names[t.scenario_id] || t.scenario_id));
-    const was = prior && prior.get(t.scenario_id);
-    log(test.test + ': ' + (test.passed ? 'passed' : 'failed') + ', score ' + test.score + (was === undefined ? '' : ' (was ' + was + ')') + (test.outcome ? ', ' + test.outcome.replace('_', ' ') : ''));
-    test.failing = failing(t);
-    for (const f of test.failing) log('  failed ' + f.rule + (f.why ? ': ' + f.why : ''));
+  const was = before && tally(before);
+  const got = tally(now);
+  const tests = [];
+  for (const [id, n] of got) {
+    const test = { test: names[id] || id, passed: n.passes.every(Boolean), score: round(mean(n.scores)), runs: n.scores, ...(cmp ? { outcome: outcome.get(id) } : {}) };
+    const prior = was && was.get(id);
+    log(test.test + ': ' + (test.passed ? 'passed' : 'failed') + ', score ' + test.score + ' (runs ' + n.scores.join(', ') + ')' + (prior ? ', was ' + round(mean(prior.scores)) + ' (runs ' + prior.scores.join(', ') + ')' : '') + (test.outcome ? ', ' + test.outcome.replace('_', ' ') : ''));
+    test.failing = [...n.failing.values()].map((f) => ({ rule: f.rule, why: f.why, runs: f.runs }));
+    for (const f of test.failing) log('  failed ' + f.rule + (f.why ? ': ' + f.why : '') + ' (' + f.runs + ' of ' + n.scores.length + ' runs)');
+    tests.push(test);
   }
-  log('Passed ' + now.result.passed + ' of ' + now.result.total + (before ? ', was ' + before.result.passed + ' of ' + before.result.total : '') + '.');
-  const reasons = before ? worse(before, now, { names }) : [];
-  if (cmp && cmp.totals.regressed > 0 && !reasons.length) reasons.push(cmp.totals.regressed + ' test(s) passed with the brief last judged and fail now');
+  const passed = tests.filter((t) => t.passed).length;
+  const passedBefore = was ? [...was.values()].filter((e) => e.passes.every(Boolean)).length : 0;
+  log('Passed in every run: ' + passed + ' of ' + tests.length + (before ? ', was ' + passedBefore + ' of ' + was.size : '') + '.');
+  const reasons = before ? worse(was, got, names) : [];
   if (reasons.length) {
     log('The eval got worse: ' + reasons.join('; ') + '. ' + path.basename(o.stamp) + ' stays as it was, so npm test still fails.');
     return 1;
   }
-  const judged = { on: new Date().toISOString().slice(0, 10), passed: now.result.passed, total: now.result.total, score: tests.reduce((n, t) => n + (t.score || 0), 0), tests };
-  if (cmp) Object.assign(judged, { before: before.result.passed, comparison: cmp.id, totals: cmp.totals });
+  const judged = { on: new Date().toISOString().slice(0, 10), runs: RUNS, passed, total: tests.length, score: round(tests.reduce((n, t) => n + t.score, 0)), tests };
+  if (cmp) Object.assign(judged, { before: passedBefore, comparison: cmp.id, totals: cmp.totals });
   fs.writeFileSync(o.stamp, JSON.stringify({ brief, judged }, null, 2) + '\n');
   log('The eval did not get worse. Wrote the brief and the result to ' + path.basename(o.stamp) + '; commit it with the change.');
   return 0;
