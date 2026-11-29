@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, sleep, until, sessionToken } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, sleep, until, sessionToken } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';
@@ -40,7 +40,7 @@ async function office(t, stallMs = STALL_MS) {
   await until(async () => (await tasks())[0].history.some((h) => h.type === 'briefed'), 'the brief to land');
   fs.writeFileSync(path.join(wt, 'a.txt'), 'change\n');
   sh(wt, 'commit', '-qam', 'change');
-  sh(wt, 'push', '-qf', origin, 'HEAD:refs/pull/7/head'); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
+  pushHead(wt, origin); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
   const head = sh(wt, 'rev-parse', 'HEAD');
   fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': [] } }));
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });

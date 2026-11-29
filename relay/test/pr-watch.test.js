@@ -10,7 +10,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, until, sleep, sessionToken, ROOT } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, ROOT } = require('./helpers.js');
 
 const CLI = path.join(ROOT, 'relay', 'ticket.js');
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -57,7 +57,7 @@ async function office(t, env, home) {
     if (pushed) o.push();
     return sh(o.wt, 'rev-parse', 'HEAD');
   };
-  o.push = () => { sh(o.wt, 'push', '-qf', o.origin, 'HEAD:refs/pull/7/head'); sh(o.wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD'); };
+  o.push = () => { pushHead(o.wt, o.origin); sh(o.wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD'); };
   return o;
 }
 const told = async (o, words) => ((await o.R.screen(o.dev.id)).match(new RegExp('GOT\\[[^\\]]*' + words, 'g')) || []).length;
