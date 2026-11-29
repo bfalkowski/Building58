@@ -437,7 +437,10 @@ server.listen(PORT, HOST, async () => {
     if (shown) console.log('Key: ' + KEY + (KEY_GIVEN ? '' : '  (random; set RELAY_KEY to choose one)'));
     else {
       console.log('Key: hidden (this output is not a terminal' + (KEY_GIVEN ? '; it is the RELAY_KEY you set)' : '; it is random, ' + (office ? 'read it from ' + keyFile : 'set RELAY_KEY to choose one') + ')'));
-      if (!KEY_GIVEN && office) { fs.mkdirSync(stateDir(), { recursive: true }); fs.writeFileSync(keyFile, KEY + '\n', { mode: 0o600 }); fs.chmodSync(keyFile, 0o600); }
+      if (!KEY_GIVEN && office) {
+        try { fs.mkdirSync(stateDir(), { recursive: true }); fs.writeFileSync(keyFile, KEY + '\n', { mode: 0o600 }); fs.chmodSync(keyFile, 0o600); }
+        catch (e) { console.log('The relay key could not be saved to ' + keyFile + ': ' + e.message + '. Set RELAY_KEY to choose one.'); }
+      }
     }
     for (const w of ONE ? [ONE] : worlds()) console.log('Open ' + w.name + ': http://localhost:' + PORT + '/' + w.dir + '/?channel=' + encodeURIComponent(w.channel) + '&key=' + (shown ? KEY : '<your relay key>'));
     if (WEBHOOK_URL) console.log('Webhook: ' + WEBHOOK_URL + ' for ' + WEBHOOK_TYPES.join(', '));
