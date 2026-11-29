@@ -21,7 +21,8 @@ test.describe('the elevator, with WebGL, in software', () => {
     await p.page.click('.navpad button[data-dir="home"]');
   };
   const level = (p) => p.page.evaluate(() => window.run.level());
-  const wall = (p, floor) => p.page.evaluate((f) => window.run.level().buttons.find((b) => b.floor === f), floor);
+  const still = (p) => until(p, () => { const k = JSON.stringify(window.run.level().camera), same = window.stillAt === k; window.stillAt = k; return same; });
+  const wall = async (p, floor) => { await still(p); return p.page.evaluate((f) => window.run.level().buttons.find((b) => b.floor === f), floor); };
 
   pageTest('the floor buttons take the view up to the executive floor and back to the first view', () => o, async (p) => {
     await open(p);
