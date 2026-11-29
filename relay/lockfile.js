@@ -27,26 +27,35 @@ function owned(lock) {
 function holdOnExit(lock) {
   process.on('exit', () => { try { if (fs.readFileSync(lock, 'utf8') === String(process.pid)) fs.unlinkSync(lock); } catch (e) { /* already gone */ } });
 }
+function create(file) {
+  const temp = file + '.' + process.pid + '.tmp';
+  fs.writeFileSync(temp, String(process.pid));
+  try { fs.linkSync(temp, file); } finally { quietly(() => fs.unlinkSync(temp)); }
+}
 function takeOver(lock) {
   const guard = lock + '.takeover';
-  try { fs.writeFileSync(guard, String(process.pid), { flag: 'wx' }); } catch (e) {
-    if (e.code !== 'EEXIST') return false;
-    if (!owned(guard)) { try { fs.unlinkSync(guard); } catch (e2) { /* someone else got there */ } }
-    return false;
+  for (let tries = 0; tries < 2; tries++) {
+    try { create(guard); } catch (e) {
+      if (e.code !== 'EEXIST') return false;
+      if (owned(guard)) return false;
+      try { fs.unlinkSync(guard); } catch (e2) { /* someone else got there */ }
+      continue;
+    }
+    try {
+      if (owned(lock)) return false;
+      try { fs.unlinkSync(lock); } catch (e) { if (e.code !== 'ENOENT') return false; }
+      try { create(lock); } catch (e) { return false; }
+      return true;
+    } finally { quietly(() => fs.unlinkSync(guard)); }
   }
-  try {
-    if (owned(lock)) return false;
-    try { fs.unlinkSync(lock); } catch (e) { if (e.code !== 'ENOENT') return false; }
-    try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }); } catch (e) { return false; }
-    return true;
-  } finally { quietly(() => fs.unlinkSync(guard)); }
+  return false;
 }
 function claim(file) {
   const lock = file + '.lock';
   fs.mkdirSync(path.dirname(file), { recursive: true });
   for (let tries = 0; tries < 2; tries++) {
     try {
-      fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
+      create(lock);
       holdOnExit(lock);
       return true;
     } catch (e) {
