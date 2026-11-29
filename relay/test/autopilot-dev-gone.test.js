@@ -103,3 +103,14 @@ test('after a relay restart the Dev is back before Autopilot looks, so no second
   assert.ok(!task.history.some((h) => h.type === 'resumed' && h.by === 'Autopilot'), JSON.stringify(task.history));
   assert.strictEqual((await R.call('GET', '/terminals')).body.terminals.filter((y) => y.task === task.id).length, 1);
 });
+
+test('the mark that a person stopped the Dev survives a relay restart', async (t) => {
+  const o = await office(t);
+  await o.personStops();
+  await until(async () => (await o.tasks())[0].devStopped, 'the mark');
+  await o.R.kill();
+  const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
+  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '50', RELAY_AUTOPILOT_STALL_MS: String(NEVER_STALLS_MS), RELAY_WIP_LIMIT: '2' }, o.R.home);
+  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  assert.strictEqual((await R.call('GET', '/tasks')).body.tasks[0].devStopped, true);
+});
