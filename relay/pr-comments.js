@@ -140,11 +140,17 @@ async function check(channel, task) {
   return true;
 }
 const checking = new Map();
-async function checkOnce(channel, task) {
-  while (checking.has(task.id)) await checking.get(task.id).catch(() => {});
-  const p = check(channel, task).finally(() => checking.delete(task.id));
-  checking.set(task.id, p);
-  return p;
+function startCheck(channel, task) {
+  const slot = { next: null };
+  slot.running = check(channel, task).finally(() => { if (checking.get(task.id) === slot && !slot.next) checking.delete(task.id); });
+  checking.set(task.id, slot);
+  return slot.running;
+}
+function checkOnce(channel, task) {
+  const slot = checking.get(task.id);
+  if (!slot) return startCheck(channel, task);
+  if (!slot.next) slot.next = slot.running.catch(() => {}).then(() => startCheck(channel, task));
+  return slot.next;
 }
 async function checkNow(channel, task) {
   if (!(config.get('reviewPollSeconds') > 0) || !PR_URL.test(task.pr || '')) return true;
@@ -349,4 +355,4 @@ config.every('reviewPollSeconds', poll, 5000);
 setInterval(tick, TICK).unref();
 
 
-module.exports = { itemsOf, noteHook, tell, poll, checkNow, reviewPosted, useVerdicts, useHolds, useHandOvers, isNews, DEV_MARK, TOLD_MARK, HOLD_MARK };
+module.exports = { checkOnce, itemsOf, noteHook, tell, poll, checkNow, reviewPosted, useVerdicts, useHolds, useHandOvers, isNews, DEV_MARK, TOLD_MARK, HOLD_MARK };
