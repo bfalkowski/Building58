@@ -1,5 +1,5 @@
-// The room runs with no install (CLAUDE.md, docs/constitution.md article 9). package.json has no
-// runtime dependencies, and each library the pages load from a CDN names an exact version and carries its
+// The dependency policy (CLAUDE.md, docs/constitution.md article 9). Each runtime dependency is named in
+// article 9, at an exact version that package-lock.json holds. Each library the pages load from a CDN names an exact version and carries its
 // hash, so the browser refuses a CDN file that changed. Each is also in devDependencies at the same
 // version, so npm audit (.github/workflows/audit.yml) checks what the page runs.
 'use strict';
@@ -7,6 +7,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
+
+const { listed, problems } = require('./dependency-policy.js');
 
 const REPO = path.join(__dirname, '..', '..');
 const CDNS = ['cdn.jsdelivr.net', 'unpkg.com', 'cdnjs.cloudflare.com', 'esm.sh', 'cdn.skypack.dev', 'ga.jspm.io'];
@@ -33,9 +35,17 @@ function filesIn(dir) {
   });
 }
 
-test('package.json has no runtime dependencies', () => {
+test('each runtime dependency is on the list in article 9, at an exact locked version, and the lockfile is there', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
-  assert.deepStrictEqual(Object.keys(pkg.dependencies || {}), [], 'Make it a devDependency, or load it from a CDN at an exact version.');
+  const lockPath = path.join(REPO, 'package-lock.json');
+  const lock = fs.existsSync(lockPath) ? JSON.parse(fs.readFileSync(lockPath, 'utf8')) : null;
+  const names = listed(fs.readFileSync(path.join(REPO, 'docs', 'constitution.md'), 'utf8'));
+  assert.deepStrictEqual(problems(pkg.dependencies, names, lock), []);
+});
+
+test('package.json asks for a Node that is still supported', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
+  assert.strictEqual(pkg.engines.node, '>=24');
 });
 
 test('each CDN link in office/ and shared/ names an exact version', () => {

@@ -76,7 +76,7 @@ function skillsHome(home) {
   return dir;
 }
 async function relayOn(port, home, extraEnv, existingHome, options) {
-  const base = 'http://127.0.0.1:' + port + '/channels/t';  // not localhost: Node 18's fetch tries ::1 and stops there
+  const base = 'http://127.0.0.1:' + port + '/channels/t';  // not localhost: fetch can try ::1 and stop there
   // Tests that restart a relay check what Bring back does, so the next relay brings nothing back by
   // itself unless a test asks with RELAY_RESUME: '1' (relay/test/restart.test.js). Nor does it start its own
   // Lead on the room's channel unless a test asks with RELAY_LEAD: '1' (relay/test/lead-at-start.test.js), nor its PM unless a test asks with RELAY_PM_SEAT: '1' (relay/test/pm-seat.test.js). Nothing asks gh about
@@ -182,4 +182,11 @@ function sessionToken(sessionId) {
   if (!token) throw new Error('No token found for session ' + sessionId);
   return token;
 }
-module.exports = { relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, ROOT };
+// The push of a Dev's new commit as the PR's head, from a task's own checkout. The push hold (relay/push-hold.js) refuses a push
+// there once a merge verdict is marked, and a test cannot know whether the relay wrote the mark yet, so the push skips the
+// hook. A test of the hold itself pushes with plain git.
+const pushHead = (wt, origin, n) => {
+  const sh = (...a) => execFileSync('git', a, { cwd: wt, encoding: 'utf8' }).trim();
+  sh('push', '-qf', '--no-verify', origin, 'HEAD:refs/pull/' + (n || 7) + '/head');
+};
+module.exports = { pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, ROOT };

@@ -3,7 +3,7 @@
 // and wait on its timers, so they wait far more than they compute. node --test alone runs one file
 // fewer than the cores at a time, which is one at a time on CI's two cores, and the suite took 10
 // minutes there. TEST_JOBS sets how many run at once (6). Each file's output is printed whole once it ends.
-// Node 18 refuses --test-timeout, which arrived in 20.11 and 21.2. That limit ends a test, not the file:
+// Node's --test-timeout ends a test, not the file:
 // a relay or other child that no cleanup stopped keeps the file running after its last test. So each
 // file also has a time limit of its own, TEST_FILE_SECONDS (600). A file still running then is stopped
 // with everything it started, and fails with a message that says so, and the run goes on (T-184).
