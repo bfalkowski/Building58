@@ -107,6 +107,7 @@ const number = (pr) => '#' + pr.split('/').pop();
 
 const opened = new Map();
 const starting = new Set();
+const briefing = new Set();
 const news = new Map();
 const begun = [];
 let newsSeq = 0, ctx = null;
@@ -189,8 +190,14 @@ async function followUp(channel, pr, from) {
   rec.pending = null;
   if (!p.again) rec.count += 1;
   save();
-  const base = (p.same ? await replyBrief(pr) : followBrief(pr, autopilot.since(channel, pr))) + autopilot.ask(channel);
-  const out = await startReview(channel, { from, pr, prompt: base + await history(channel, pr, base.length), unlessAt: p.again || p.same ? undefined : rec.head });
+  const key = channel + ' ' + pr;
+  briefing.add(key);
+  let base, prompt;
+  try {
+    base = (p.same ? await replyBrief(pr) : followBrief(pr, autopilot.since(channel, pr))) + autopilot.ask(channel);
+    prompt = base + await history(channel, pr, base.length);
+  } finally { briefing.delete(key); }
+  const out = await startReview(channel, { from, pr, prompt, unlessAt: p.again || p.same ? undefined : rec.head });
   if (out.ok && !out.unchanged) { startedNews(channel, out, 'a follow-up review of PR ' + number(pr)); return; }
   if (!p.again) rec.count = Math.max(0, rec.count - 1);
   if (out.ok) { save(); say(channel, 'PR ' + number(pr) + ' has no new commits since its last review, so no follow-up review started.'); return; }
@@ -381,7 +388,7 @@ async function checkMainMerge(channel, pr, rec, from, head, git = gitIn(from)) {
   save();
   say(channel, 'PR ' + number(pr) + ' got a merge of main and its own changes are the same, so no review started: ' + mainMerge.roundsLine(rec.count || 0, rec.mainMerges) + '.');
 }
-const reviewing = (channel, pr) => starting.has(channel + ' ' + pr) || terminal.all(channel).some((t) => !t.exited && isReviewer(t) && (t.reviewOf || t.pr) === pr);
+const reviewing = (channel, pr) => starting.has(channel + ' ' + pr) || briefing.has(channel + ' ' + pr) || terminal.all(channel).some((t) => !t.exited && isReviewer(t) && (t.reviewOf || t.pr) === pr);
 function owedFollowUps(channel, c, o = {}) {
   if (!(o.on === undefined ? pipeline.on() : o.on)) return [];
   const follows = followsPushes(channel), max = MAX_AUTO_REVIEWS(), checks = [];
