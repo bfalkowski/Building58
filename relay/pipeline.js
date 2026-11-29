@@ -60,6 +60,8 @@ function gate(p, { heldAt, lastHead, now, grace }) {
 const seen = new Map();
 const sources = [];
 const watch = (fn) => sources.push(fn);
+const closers = [];
+const onClosed = (fn) => closers.push(fn);
 const on = () => config.get('pipelinePollSeconds') > 0;
 const of = (pr) => (pr && seen.get(pr)) || null;
 gh.waiting((pr) => { const p = seen.get(pr); return !!p && p.state !== 'pending' && p.state !== 'unknown' && p.open !== false && Date.now() - p.since > CALM_MS; });
@@ -80,6 +82,7 @@ function ask(pr, cwd, fresh) {
     const was = seen.get(pr), at = Date.now();
     const same = was && was.state === now.state && (now.state === 'unknown' || was.head === now.head);
     seen.set(pr, Object.assign(now, { head: now.head || (was && was.head) || null, since: same ? was.since : at, at }));
+    if (now.open === false && !(was && was.open === false)) for (const fn of closers) { try { fn(pr); } catch (e) { console.error('Pipeline: ' + e.message); } }
     return seen.get(pr);
   }).finally(() => asking.delete(pr));
   asking.set(pr, done);
@@ -106,4 +109,4 @@ function begin() {
   config.every('pipelinePollSeconds', poll, 1000);
 }
 
-module.exports = { failingOf, stateOf, failedOf, gate, watch, of, soon, summary, on, begin, poll };
+module.exports = { onClosed, failingOf, stateOf, failedOf, gate, watch, of, soon, summary, on, begin, poll };

@@ -59,9 +59,8 @@ test('a Dev started while an update waits gets its brief then, and once', async 
     await say(dev.sessionId, 'UserPromptSubmit');
     await until(async () => (await taskOf(task.id)).briefed === true, 'the task to be briefed');
     await say(busy.sessionId, 'Stop');
-    await sleep(1500);
-    const view = (await update()).update;
-    assert.ok(view && view.waitingOn.some((w) => w.terminal === devId && w.why === 'in a turn'), JSON.stringify(view));
+    const view = await until(async () => { const v = (await update()).update; return v && v.waitingOn.some((w) => w.terminal === devId && w.why === 'in a turn') ? v : null; }, 'the update to wait on the Dev');
+    assert.ok(view.waitingOn.every((w) => w.terminal !== busy.id), JSON.stringify(view));
   });
 
   await t.test('after the restart the Dev is back, and its brief is not typed again', async () => {
@@ -71,4 +70,43 @@ test('a Dev started while an update waits gets its brief then, and once', async 
     await sleep(2500);
     assert.strictEqual(await typed(back.id), 1, 'typed once');
   });
+});
+
+test('a brief typed before a restart, with no turn hook yet, is watched after it and not typed twice', async (t) => {
+  const R0 = await relay({});
+  const home = R0.home;
+  await R0.kill();
+  const src = makeRepo(home, 'src'), relayOrigin = path.join(home, 'relay-origin.git'), dir = path.join(home, 'relay-folder');
+  commit(src, 'relay/x.js', '1\n', 'relay file');
+  sh(home, 'clone', '-q', '--bare', src, relayOrigin); sh(home, 'clone', '-q', relayOrigin, dir); sh(src, 'remote', 'add', 'origin', relayOrigin);
+  const repo = makeRepo(home);
+
+  const R = await relay({ RELAY_UPDATE_DIR: dir, RELAY_RESUME: '1' }, home);
+  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
+  const say = (sessionId, event) => R.hook({ hook_event_name: event, session_id: sessionId.slice(0, 12) });
+  const update = async () => (await R.call('GET', '/update')).body;
+  const typed = async (id) => (await R.screen(id)).split(GOT).length - 1;
+  const taskOf = async (id) => (await R.call('GET', '/tasks/' + id)).body.task;
+
+  const run = (await update()).run;
+  const created = await R.call('POST', '/tasks', { title: 'Widget', brief: BRIEF, repo });
+  assert.strictEqual(created.status, 201, JSON.stringify(created.body));
+  const task = created.body.task, devId = task.worker.terminal;
+  const dev = (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === devId);
+  await until(async () => (await typed(devId)) === 1, 'the Dev to get its brief');
+  await say(dev.sessionId, 'SessionStart');
+  assert.strictEqual((await taskOf(task.id)).briefed, false, 'no turn hook yet');
+
+  commit(src, 'relay/x.js', '2\n', 'relay change'); sh(src, 'push', '-q', 'origin', 'main');
+  const u = await R.call('POST', '/update', {});
+  assert.strictEqual(u.status, 202, JSON.stringify(u.body));
+  await until(async () => { try { return (await update()).run !== run; } catch (e) { return false; } }, 'the relay to restart');
+  const back = await until(async () => { try { return (await R.call('GET', '/terminals')).body.terminals.find((x) => x.sessionId === dev.sessionId); } catch (e) { return null; } }, 'the Dev to come back');
+  await sleep(2500);
+  assert.strictEqual(await typed(back.id), 1, 'typed once');
+  assert.strictEqual((await taskOf(task.id)).briefed, false, 'still watched, not yet briefed');
+
+  await say(dev.sessionId, 'UserPromptSubmit');
+  await until(async () => (await taskOf(task.id)).briefed === true, 'the late turn hook to brief the task after the restart');
+  assert.strictEqual(await typed(back.id), 1, 'still typed once');
 });

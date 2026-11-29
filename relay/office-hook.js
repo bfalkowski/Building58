@@ -162,7 +162,13 @@ function summarize(p) {
     if (posted) out.posted = posted;
     if (ran && pushedIn(ran, p.tool_response)) out.pushed = true;
   }
+  if (p.tool_name === 'Bash' && p.tool_input && refusedPush(String(p.tool_input.command || ''), p.hook_event_name === 'PostToolUseFailure' ? p.error : p.tool_response)) out.workflow_refused = true;
   return out;
+}
+const WORKFLOW_REFUSAL = /refusing to allow a GitHub App to create or update workflow/i;
+function refusedPush(cmd, said) {
+  if (!WORKFLOW_REFUSAL.test(typeof said === 'string' ? said : JSON.stringify(said || ''))) return false;
+  return blankText(cmd).search(GIT_PUSH) >= 0;
 }
 const VALUE_FLAGS = new Set(['-b', '--body', '-F', '--body-file', '-R', '--repo']);
 const NOT_POSTED = new Set(['-w', '--web', '--delete-last', '--edit-last', '-e', '--editor', '-h', '--help']);
@@ -214,6 +220,10 @@ function postedBy(verb, rest, response, tail) {
     const said = JSON.stringify(response || '').match(/https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)#issuecomment-\d+/);
     if (!said || (pr !== null && Number(said[2]) !== pr) || (repo && said[1].toLowerCase() !== repo.toLowerCase())) return null;
     pr = Number(said[2]); repo = said[1]; url = said[0];
+  }
+  if (kind !== 'comment') {
+    const said = JSON.stringify(response || '').match(/https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)#pullrequestreview-\d+/);
+    if (said && (pr === null || Number(said[2]) === pr) && (!repo || said[1].toLowerCase() === repo.toLowerCase())) { pr = Number(said[2]); repo = said[1]; url = said[0]; }
   }
   if (pr === null) return null;
   const reached = response && response.gitOperation && response.gitOperation.pr, at2 = reached && link(String(reached.url || ''));

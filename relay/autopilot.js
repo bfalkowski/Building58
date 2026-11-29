@@ -36,6 +36,7 @@
 'use strict';
 const { execFile } = require('child_process');
 const { mergedMain, holdsAll, withHead, headsSince } = require('./merged-main.js');
+const workflowPush = require('./workflow-push.js');
 const fs = require('fs');
 const path = require('path');
 const state = require('./state.js');
@@ -45,6 +46,7 @@ const tickets = require('./tickets.js');
 const mainCi = require('./main-ci.js');
 const { redMain } = require('./needs-you-plan.js');
 const reviews = require('./reviews.js');
+const mainMerge = require('./main-merge.js');
 const owedFirst = require('./owed-first.js');
 const prComments = require('./pr-comments.js');
 const update = require('./update.js');
@@ -69,7 +71,7 @@ const exhibit = require('./exhibit.js');
 const pmCheck = require('./pm-check.js');
 const jams = require('./jams.js');
 const AT_ONCE = () => config.get('autopilotAtOnce');
-const MAX_ROUNDS = () => config.get('autopilotRounds'), MAX_MERGES_A_DAY = () => config.get('autopilotMerges'), MAIN_MERGES = () => config.get('autopilotMainMerges');
+const MAX_ROUNDS = () => config.get('maxAutoReviews'), MAX_MERGES_A_DAY = () => config.get('autopilotMerges'), MAIN_MERGES = () => config.get('autopilotMainMerges');
 const NOTES_KEPT = 30;
 const BY = 'Autopilot';
 
@@ -154,7 +156,11 @@ async function giveVerdict(channel, agent, kind) {
   rec.verdicts = rec.verdicts.filter((v) => !mine(v));
   const verdict = { kind, commit, sessionId: agent.sessionId, at: new Date().toISOString(), posted: (agent.posted && agent.posted.url) || null };
   const since = rec.handedOver && handedHeadOf(channel, rec);
-  if (since && since !== commit) verdict.newWork = await git(agent.cwd, ['rev-list', '--first-parent', '--no-merges', '--count', since + '..' + commit]).then((n) => Number(n) > 0, () => false);
+  if (since && since !== commit) {
+    const task = tasks.list(channel).find((x) => x.pr === pr);
+    const baseRef = await git(agent.cwd, ['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/' + ((task && task.base) || 'main')]).catch(() => null);
+    verdict.newWork = await git(agent.cwd, ['rev-list', '--first-parent', '--no-merges', '--cherry-pick', '--right-only', '--count', since + '...' + commit].concat(baseRef ? ['^' + baseRef] : [])).then((n) => Number(n) > 0, () => false);
+  }
   rec.verdicts.push(verdict);
   save();
   note(channel, 'The review of PR ' + number(pr) + ' at ' + commit.slice(0, 7) + ' says ' + kind + '.');
@@ -245,6 +251,13 @@ prComments.useHolds((channel, task, url) => {
   if (rec.handedOver) return;
   const v = rec.verdicts.filter((x) => postOf(channel, x)).pop();
   handOver(channel, task, rec, 'Its Dev says a finding the review marked non-blocking is a bug: ' + url, 'dev-says-bug', v ? v.commit : null);
+});
+prComments.useUnlisted((channel, task, why) => {
+  if (!mineTask(task) || task.state === 'done' || !task.pr) return;
+  const rec = recOf(channel, task.pr);
+  if (rec.handedOver) return;
+  const v = rec.verdicts.filter((x) => postOf(channel, x)).pop();
+  handOver(channel, task, rec, why, 'review-unlisted', v ? v.commit : null);
 });
 prComments.useHandOvers((channel, task) => !!deskOf(channel, task).handedOver);
 tickets.onFiled((channel, ticket, agent, at) => {
@@ -347,7 +360,7 @@ async function readPr(task, rec) {
 }
 function mergeTest(channel, task, rec, decide, head) {
   const dev = terminal.find(channel, task.owner && task.owner.terminal);
-  const d = decide(latest(rec), !dev || dev.exited);
+  const v = latest(rec), d = decide(v && task.pr ? mainMerge.coveredVerdict(v, reviews.coveredHead(channel, task.pr, v.commit)) : v, !dev || dev.exited);
   const hold = d.act === 'merge' && holdOf(task, dev, Date.now(), undefined, head);
   if (hold && hold.reason === 'news-untold') return { act: 'bring-back', for: 'news', why: 'There is review news its Dev was never told, and its session has ended, so Autopilot brings it back to tell it.' };
   return hold || d;
@@ -393,6 +406,7 @@ async function lookAt(channel, task) {
   rec.why = d.why; rec.act = d.act;
   if (task.bringBack && !(d.act === 'bring-back' && d.for === 'fix')) { delete task.bringBack; tasks.save(); }
   if (d.act === 'wait') rec.why = reviews.deskLine(channel, task.pr) || rec.why;
+  rec.why = workflowPush.reasonFor(channel, task.id, rec.why);
   if (d.act === 'done') markDone(channel, task);
   else if (d.act === 'merge') {
     const c = chOf(channel);
@@ -572,7 +586,7 @@ async function maybeStart(channel) {
     const waitWip = (message) => { c.idle = 'Waiting for room under the WIP limit: ' + message; };
     const building = tasks.building(channel);
     if (building >= tasks.wipLimit()) { waitWip(building + (building === 1 ? ' task is' : ' tasks are') + ' being built, and the limit is ' + tasks.wipLimit() + '.'); return; }
-    const queued = reviews.waiting(channel);
+    const queued = reviews.waiting(channel).concat(reviews.startingOf(channel));
     if (queued.length) { c.idle = 'Waiting for the review of PR ' + number(queued[0]) + ' to start: it goes first.'; return; }
     const check = pmCheck.consult(channel, next, all);
     if (check.wait) { c.idle = check.wait; return; }
@@ -649,7 +663,7 @@ function stalled(channel) {
     const reviewing = task.pr && terminal.all(channel).some((t) => t.reviewOf === task.pr && livenessOf(t, Date.now()).state !== 'gone');
     const waitsOnCi = rec && /CI|GitHub says|PRs today/.test(rec.why || '');
     const waitsForDesk = !!task.pr && reviews.owes(channel, task.pr);
-    const stuck = !devBusy && !reviewing && !waitsOnCi && !waitsForDesk && !task.bringBack;
+    const stuck = plan.stalls({ devBusy, reviewing, waitsOnCi, waitsForDesk, waitsOnPerson: workflowPush.waits(channel, task.id), bringBack: !!task.bringBack });
     const key = channel + ' ' + task.id;
     if (!stuck) { stuckSince.delete(key); continue; }
     if (!stuckSince.has(key)) { stuckSince.set(key, Date.now()); continue; }
@@ -844,6 +858,7 @@ function logRefusals() {
 }
 tasks.events.on('state', (channel, task) => holdPushes(channel, task));
 tasks.events.on('pr', (channel, task) => holdPushes(channel, task));
+pipeline.onClosed((pr) => { for (const channel of tasks.channels()) for (const task of tasks.list(channel)) if (task.pr === pr) holdPushes(channel, task); });
 
 function begin(relayCtx) {
   ctx = relayCtx;
