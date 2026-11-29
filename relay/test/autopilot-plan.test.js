@@ -275,3 +275,15 @@ test('a conflicting PR with no review yet asks its Dev to merge main, since no r
   assert.strictEqual(forPr(dirty, FILES, null, 0, 3, false).act, 'conflict');
   assert.strictEqual(forPr(pr(), FILES, null, 0, 3, true).why, 'Waiting for the review.', 'with no conflict the first review is awaited');
 });
+
+test('a merge pulls into the relay folder only when the merged PR is in the relay\'s own repo', () => {
+  const os = require('os'), fs = require('fs'), path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pulls-relay-'));
+  const relayDir = path.join(dir, 'relay'), project = path.join(dir, 'project'), link = path.join(dir, 'link');
+  fs.mkdirSync(relayDir); fs.mkdirSync(project); fs.symlinkSync(relayDir, link);
+  const { pullsRelay } = require('../autopilot-plan.js');
+  assert.strictEqual(pullsRelay(relayDir, relayDir), true);
+  assert.strictEqual(pullsRelay(link, relayDir), true, 'a link to the same folder is the same repo');
+  assert.strictEqual(pullsRelay(project, relayDir), false, 'a project repo leaves the relay folder alone');
+  assert.strictEqual(pullsRelay(null, relayDir), false);
+});
