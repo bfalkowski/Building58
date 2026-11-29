@@ -246,6 +246,13 @@ prComments.useHolds((channel, task, url) => {
   const v = rec.verdicts.filter((x) => postOf(channel, x)).pop();
   handOver(channel, task, rec, 'Its Dev says a finding the review marked non-blocking is a bug: ' + url, 'dev-says-bug', v ? v.commit : null);
 });
+prComments.useUnlisted((channel, task, why) => {
+  if (!mineTask(task) || task.state === 'done' || !task.pr) return;
+  const rec = recOf(channel, task.pr);
+  if (rec.handedOver) return;
+  const v = rec.verdicts.filter((x) => postOf(channel, x)).pop();
+  handOver(channel, task, rec, why, 'review-unlisted', v ? v.commit : null);
+});
 prComments.useHandOvers((channel, task) => !!deskOf(channel, task).handedOver);
 tickets.onFiled((channel, ticket, agent, at) => {
   if (!ticket || ticket.kind !== 'bug' || !store[channel] || !store[channel].runs) return;

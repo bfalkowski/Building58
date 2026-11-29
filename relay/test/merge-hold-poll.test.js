@@ -106,6 +106,34 @@ test('a review GitHub lists late holds the merge until a check lists it', async 
   assert.ok((await c.task()).history.some((h) => h.type === 'review' && /^Told the Dev/.test(h.note || '')), 'the Dev was told before the merge');
 });
 
+// T-224 note A: a review posted with gh pr review has no comment link, and the first check after the post
+// used to clear the hold even when GitHub had not listed the review yet.
+test('a gh pr review post that GitHub lists late holds the merge until a check lists a review', async (t) => {
+  const c = await ready(t);
+  c.failApi = null; delete c.api['repos/acme/widgets/issues/7/comments']; c.api[REVIEWS] = []; c.answer();
+  await c.say(c.r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'review', url: null } });
+  await c.say(c.r, 'Stop');
+  await until(async () => (await c.ap()).prs.some((p) => p.verdict === 'merge'), 'the merge verdict to count');
+  await held(c);
+  c.api[REVIEWS] = [{ id: 301, html_url: PR + '#pullrequestreview-301', state: 'COMMENTED', user: { login: 'office-bot' }, body: '**Verdict: merge.**', submitted_at: new Date(Date.now() + 1000).toISOString() }]; c.answer();
+  assert.strictEqual((await c.R.call('POST', '/settings', { values: { reviewPollSeconds: 1 } })).status, 200);
+  await until(() => c.merged().includes(PR + ' --merge --match-head-commit ' + c.head), 'the merge');
+});
+
+// T-224 note C: a posted comment deleted before any check listed it held the PR for good.
+test('a review that no check ever lists goes to the person, with the reason', async (t) => {
+  const c = await ready(t);
+  c.failApi = null; delete c.api['repos/acme/widgets/issues/7/comments']; c.answer();
+  await c.say(c.r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-201' } });
+  await c.say(c.r, 'Stop');
+  await until(async () => (await c.ap()).prs.some((p) => p.verdict === 'merge'), 'the merge verdict to count');
+  await held(c);
+  assert.strictEqual((await c.R.call('POST', '/settings', { values: { reviewPollSeconds: 1 } })).status, 200);
+  await until(async () => (await c.task()).state === 'waiting_on_you', 'the task to go to the person', 30000);
+  assert.ok((await c.task()).history.some((h) => /was not listed by 5 comment checks that worked/.test(h.note || '')), 'the card says why');
+  assert.strictEqual(c.merged(), '');
+});
+
 test('a post the hook never reported holds the merge from when Autopilot finds it on the PR', async (t) => {
   const c = await ready(t);
   await c.say(c.r, 'Stop');

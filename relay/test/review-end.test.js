@@ -166,6 +166,7 @@ test('the hook reports a post only for a gh command that ran and worked', () => 
   const posted = (command, response) => summarize({ hook_event_name: 'PostToolUse', session_id: 's', tool_name: 'Bash', tool_input: { command }, tool_response: response || { stdout: '' } }).posted;
   assert.deepStrictEqual(posted('gh pr comment 7 --body "a; b"', ok), { pr: 7, repo: 'acme/widgets', kind: 'comment', url: ok.stdout.trim() });
   assert.deepStrictEqual(posted('cd x && gh pr review --request-changes -R acme/widgets 7 -b "x"'), { pr: 7, repo: 'acme/widgets', kind: 'request-changes', url: null });
+  assert.deepStrictEqual(posted('gh pr review 7 -R acme/widgets --approve', { stdout: 'https://github.com/acme/widgets/pull/7#pullrequestreview-55\n' }), { pr: 7, repo: 'acme/widgets', kind: 'approve', url: 'https://github.com/acme/widgets/pull/7#pullrequestreview-55' });
   assert.deepStrictEqual(posted('gh pr review 7 --approve'), { pr: 7, repo: null, kind: 'approve', url: null }, 'the relay does not count a post with no repo');
   const reached = { stdout: '', gitOperation: { pr: { number: 7, url: 'https://github.com/acme/widgets/pull/7', action: 'reviewed' } } };
   assert.strictEqual(posted('gh pr review 7 --approve', reached).repo, 'acme/widgets');
