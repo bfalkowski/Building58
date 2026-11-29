@@ -29,7 +29,7 @@ async function ensure(channel) {
   if (terminal.all(channel).some((t) => t.standing)) return;
   starting.add(channel);
   let r;
-  try { r = await require('./tickets.js').seatPm(channel, process.cwd(), ctxOf); } catch (e) { r = [500, { message: e.message }]; } finally { starting.delete(channel); }
+  try { r = await require('./tickets.js').seatPm(channel, require('./repo-folder.js')(), ctxOf); } catch (e) { r = [500, { message: e.message }]; } finally { starting.delete(channel); }
   if (r[0] < 400) { startedAt.set(channel, Date.now()); ctxOf.log('Started the PM on ' + channel + '.'); return; }
   tries.set(channel, (tries.get(channel) || 0) + 1);
   ctxOf.log('Could not start the PM on ' + channel + ': ' + ((r[1] && r[1].message) || 'unknown') + ' It tries again.');
