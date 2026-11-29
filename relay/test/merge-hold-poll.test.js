@@ -115,8 +115,12 @@ test('a gh pr review post that GitHub lists late holds the merge until a check l
   await c.say(c.r, 'Stop');
   await until(async () => (await c.ap()).prs.some((p) => p.verdict === 'merge'), 'the merge verdict to count');
   await held(c);
-  c.api[REVIEWS] = [{ id: 301, html_url: PR + '#pullrequestreview-301', state: 'COMMENTED', user: { login: 'office-bot' }, body: '**Verdict: merge.**', submitted_at: new Date(Date.now() + 1000).toISOString() }]; c.answer();
+  c.api[REVIEWS] = [{ id: 300, html_url: PR + '#pullrequestreview-300', state: 'COMMENTED', user: { login: 'someone' }, body: 'older round', submitted_at: new Date(Date.now() - 10 * 60 * 1000).toISOString() }]; c.answer();
   assert.strictEqual((await c.R.call('POST', '/settings', { values: { reviewPollSeconds: 1 } })).status, 200);
+  const before = c.checks();
+  await until(() => c.checks() > before + 1, 'checks that list only an older review');
+  assert.strictEqual(c.merged(), '', 'a review from before the post cleared the hold');
+  c.api[REVIEWS] = c.api[REVIEWS].concat([{ id: 301, html_url: PR + '#pullrequestreview-301', state: 'COMMENTED', user: { login: 'office-bot' }, body: '**Verdict: merge.**', submitted_at: new Date(Date.now() + 1000).toISOString() }]); c.answer();
   await until(() => c.merged().includes(PR + ' --merge --match-head-commit ' + c.head), 'the merge');
 });
 
