@@ -103,7 +103,7 @@ test('a stuck task comes back even over the WIP limit, and Autopilot starts noth
   assert.strictEqual(await taskOf(made[2]), undefined, 'the third waits for room under the limit');
 });
 
-test('an update waits on a session in a turn, and Autopilot still merges a task it started before', async (t) => {
+test('an update waits on a session in a turn, Autopilot still merges a task it started before, and a merge in another repo is not pulled into it', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R0 = await relay({});
   const home = R0.home;
@@ -158,14 +158,13 @@ test('an update waits on a session in a turn, and Autopilot still merges a task 
   await say(r.sessionId, 'Stop');
   await until(() => merged().includes(PR + ' --merge --match-head-commit ' + head), 'Autopilot to merge while the update waits');
 
-  // Once GitHub shows it merged, the task is done, and the merge made while the update waits is fetched
-  // into that same update, so its restart pulls and runs it.
+  // Once GitHub shows it merged, the task is done. The PR was in the project, not the relay's repo, so the
+  // merge is not fetched into the waiting update and the relay's folder is not touched.
   fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'MERGED', headRefOid: head, mergeStateStatus: 'UNKNOWN', statusCheckRollup: GREEN } } }));
   await until(async () => (await taskOf(ticket)).state === 'done', 'the task to be done');
-  const still = await until(async () => { const u = (await R.call('GET', '/update')).body.update; return u && u.to === mergedMain && u; }, 'the restart to run the merged commit');
-  // Fetched, not pulled: the folder moves only just before the restart.
+  const still = (await R.call('GET', '/update')).body.update;
+  assert.notStrictEqual(still.to, mergedMain, 'a project merge is not pulled into the relay\'s update');
   assert.strictEqual(sh(dir, 'rev-parse', 'HEAD'), u.body.from, 'the relay\'s folder is as it was while the update waits');
-  sh(dir, 'cat-file', '-e', mergedMain + '^{commit}');
   assert.ok(!(await ap()).notes.some((n) => /Could not pull main/.test(n.text)), JSON.stringify((await ap()).notes));
   assert.strictEqual(still.state, 'waiting', 'the update still waits for the session in its turn');
   assert.ok(still.waitingOn.some((w) => w.terminal === busy.id && w.why === 'in a turn'), 'and names it: ' + JSON.stringify(still.waitingOn));
