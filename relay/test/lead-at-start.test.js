@@ -125,6 +125,7 @@ test('with a RELAY_REPO that is not a git repo, the Lead starts there and the PM
   const R = await relay({ ...ON, RELAY_PM_SEAT: '1', RELAY_REPO: repo }, home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const sat = await until(async () => { const l = (await room(R)).terminals.filter((x) => x.running); return l.some((x) => x.lead) && l.some((x) => x.role === 'pm') && l; }, 'the Lead and the PM');
-  assert.deepStrictEqual(sat.map((x) => x.cwd), [fs.realpathSync(repo), fs.realpathSync(repo)]);
+  assert.strictEqual(sat.find((x) => x.lead).cwd, fs.realpathSync(repo));
+  assert.strictEqual(sat.find((x) => x.role === 'pm').cwd, fs.realpathSync(repo));
   assert.ok(R.output().includes('The PM reads ' + repo + ' itself, with no checkout of its own: The PM needs a git repo'));
 });
