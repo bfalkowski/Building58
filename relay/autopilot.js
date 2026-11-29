@@ -646,6 +646,7 @@ function stalled(channel) {
     const dev = terminal.find(channel, task.owner && task.owner.terminal);
     const on = stuckOn(channel, task, dev);
     if (on) { stuckSince.delete(channel + ' ' + task.id); park(channel, task, rec, on); continue; }
+    if (reviveDev(channel, task, dev)) { stuckSince.delete(channel + ' ' + task.id); continue; }
     const devBusy = dev && ['working', 'quiet', 'waiting', 'job'].includes(livenessOf(dev, Date.now()).state);
     const reviewing = task.pr && terminal.all(channel).some((t) => t.reviewOf === task.pr && livenessOf(t, Date.now()).state !== 'gone');
     const waitsOnCi = rec && /CI|GitHub says|PRs today/.test(rec.why || '');
@@ -655,16 +656,46 @@ function stalled(channel) {
     if (!stuck) { stuckSince.delete(key); continue; }
     if (!stuckSince.has(key)) { stuckSince.set(key, Date.now()); continue; }
     if (Date.now() - stuckSince.get(key) < STALL_MS()) continue;
-    if (nudge.first(channel, chOf(channel), task, dev, STALL_MS(), save)) { stuckSince.set(key, Date.now()); note(channel, (task.ticket || 'Task ' + task.id) + ': Autopilot nudged its Dev, which stopped without a PR.'); continue; }
+    const onMain = nudge.claimsMain(task, dev);
+    if (!onMain && nudge.first(channel, chOf(channel), task, dev, STALL_MS(), save)) { stuckSince.set(key, Date.now()); note(channel, (task.ticket || 'Task ' + task.id) + ': Autopilot nudged its Dev, which stopped without a PR.'); continue; }
     stuckSince.delete(key);
-    const why = 'Nothing moved it for ' + Math.round(STALL_MS() / 60000) + ' minutes' + (rec && rec.why ? ' (' + rec.why + ')' : task.pr ? '' : ': ' + nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now())) + '.';
+    const why = onMain ? nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now()).replace(/^./, (x) => x.toUpperCase()) + '.' : 'Nothing moved it for ' + Math.round(STALL_MS() / 60000) + ' minutes' + (rec && rec.why ? ' (' + rec.why + ')' : task.pr ? '' : ': ' + nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now())) + '.';
     const c = chOf(channel);
-    (c.stuck || (c.stuck = {}))[task.id] = { stall: true, forReview: !!task.pr && why.includes('(' + plan.WAITS_FOR_REVIEW + ')'), sessionId: dev ? dev.sessionId : null, from: task.state, pr: task.pr || null, at: new Date().toISOString() };
+    (c.stuck || (c.stuck = {}))[task.id] = { stall: !onMain, forReview: !!task.pr && why.includes('(' + plan.WAITS_FOR_REVIEW + ')'), sessionId: dev ? dev.sessionId : null, from: task.state, pr: task.pr || null, at: new Date().toISOString() };
     if (rec) handOver(channel, task, rec, why, 'stalled');
     else { handRun(channel, task, 'stalled'); tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why); }
   }
 }
 const stuckSince = new Map();
+const MAX_REVIVES = 2;
+const REVIVE_EXPIRES_MS = 12 * 60 * 60 * 1000;
+const REVIVE_KEY = (task) => 'autopilot-revive ' + task.id;
+const REVIVE_TEXT = 'Your session ended before you opened a PR, and Autopilot brought you back. Go on with your task from where you stopped. If the work is already on main, do not open a PR: run ticket.js not-needed with the commit that did it.';
+function reviveDev(channel, task, dev) {
+  const c = chOf(channel), revived = c.revived || (c.revived = {});
+  if (task.pr) { if (revived[task.id]) { delete revived[task.id]; save(); } return false; }
+  if (dev || task.bringBack || !['building', 'changes_requested'].includes(task.state)) return false;
+  const name = task.ticket || 'Task ' + task.id;
+  const give = (why) => {
+    delete revived[task.id];
+    handRun(channel, task, 'dev-gone');
+    tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save();
+    stuckLog.raise(channel, { kind: 'handed-over', id: 'task ' + task.id, text: name + ' waits on you: ' + why });
+    note(channel, name + ' waits on you: ' + why);
+    return true;
+  };
+  if ((revived[task.id] || 0) >= MAX_REVIVES) return give('Its Dev ended ' + MAX_REVIVES + ' times with no PR after Autopilot brought it back, so its slot is free. Press Bring back on its task, or move its card.');
+  const [status, out] = tasks.resume(channel, task, {}, ctx, BY);
+  if (status < 400) {
+    revived[task.id] = (revived[task.id] || 0) + 1; save();
+    const w = task.owner && terminal.find(channel, task.owner.terminal);
+    if (w) delivery.save(channel, { key: REVIVE_KEY(task), terminal: w.id, sessionId: w.sessionId, text: REVIVE_TEXT, beforeTurn: true, untilTurn: true, expiresAt: Date.now() + REVIVE_EXPIRES_MS });
+    note(channel, name + ': its Dev ended with no PR, so Autopilot brought it back.');
+    return true;
+  }
+  if (WAITS_FOR_ROOM.includes(out.error)) return false;
+  return give('Its Dev ended with no PR, and Autopilot could not bring it back: ' + out.message + ' Press Bring back on its task, or move its card.');
+}
 function park(channel, task, rec, on) {
   const name = chat.nameOf(on.t), mins = Math.round((Date.now() - on.since) / 60000);
   const why = 'Its ' + on.role + ' ' + name + ' ' + on.why + ' for ' + mins + ' minutes. The session is still open at its desk' +
@@ -815,6 +846,7 @@ function logRefusals() {
 }
 tasks.events.on('state', (channel, task) => holdPushes(channel, task));
 tasks.events.on('pr', (channel, task) => holdPushes(channel, task));
+pipeline.onClosed((pr) => { for (const channel of tasks.channels()) for (const task of tasks.list(channel)) if (task.pr === pr) holdPushes(channel, task); });
 
 function begin(relayCtx) {
   ctx = relayCtx;

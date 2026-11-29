@@ -7,7 +7,8 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, until, sessionToken } = require('./helpers.js');
+const { relay, until, sleep, sessionToken } = require('./helpers.js');
+const GRACE_MS = 1000;
 
 const CLI = path.join(__dirname, '..', 'ticket.js');
 const tokenFor = (s) => until(() => { try { return { 'X-Office-Token': sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the session');
@@ -261,8 +262,9 @@ test('a COO that the person talks to after its report stays', async (t) => {
   assert.strictEqual((await R.call('POST', '/officers/coo/report', { text: 'A report.' }, token)).status, 201);
   await R.call('POST', '/terminals/' + coo.id + '/input', { data: 'why?\r' });
   await R.hook({ hook_event_name: 'Stop', session_id: coo.sessionId.slice(0, 12) });
-  await new Promise((r) => setTimeout(r, 800));
-  assert.ok((await R.call('GET', '/terminals')).body.terminals.some((x) => x.id === coo.id && x.running));
+  const still = async () => (await R.call('GET', '/terminals')).body.terminals.some((x) => x.id === coo.id && x.running);
+  const graceEnds = Date.now() + 2 * GRACE_MS;
+  do { assert.ok(await still(), 'the COO left although the person talked to it'); await sleep(50); } while (Date.now() < graceEnds);
 });
 
 // Autopilot parked a task because nothing moved it, and took it back by itself once its Dev opened a PR

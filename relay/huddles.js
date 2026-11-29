@@ -157,7 +157,7 @@ function finishRow(row, ask, prs) {
   return row;
 }
 function needsOf(row, items) {
-  const item = items.find((i) => (row.terminal ? i.terminal === row.terminal : !i.terminal && i.task && i.task === row.taskId));
+  const item = items.find((i) => (i.terminal ? i.terminal === row.terminal : i.task && i.task === row.taskId));
   row.needs = item ? item.line : null; row.line = lineOf(row);
 }
 async function gather(channel, h) {
@@ -305,4 +305,4 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { lineOf, waitingOn, handle, noteHook, reportOf: (channel) => latest.get(channel) || null, busy: () => open.size };
+module.exports = { needsOf, lineOf, waitingOn, handle, noteHook, reportOf: (channel) => latest.get(channel) || null, busy: () => open.size };
