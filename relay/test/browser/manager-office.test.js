@@ -1,7 +1,7 @@
 // The manager's office (office/office.js), on the room page with WebGL off: the people still walk
-// without a scene. The manager starts at his desk in the office behind the back wall, a round takes
-// him out through the glass door and back to his desk, the Lead can go in and sit, and nobody else
-// walks in.
+// without a scene. The manager starts at his desk in the glass office on the executive floor, a round
+// takes him out through its door, down in the elevator to the main floor, and back up to his desk, the
+// Lead can ride up and sit, and nobody else goes up or through a wall.
 'use strict';
 const assert = require('node:assert');
 const test = require('node:test');
@@ -11,43 +11,51 @@ let o;
 test.before(async () => { o = await office(); });
 test.after(() => o && o.stop());
 const get = () => o;
-const BACK_WALL = -5;  // the office is behind it, at z below this
+const BACK_WALL = -5;  // the main floor's back wall: nobody on that floor goes past it
+const OFFICE = { x0: -1, x1: 5, z0: -5, z1: -0.4 };  // the glass office, on the executive floor
+const inside = (d) => d.floor === 'exec' && d.pos[0] > OFFICE.x0 && d.pos[0] < OFFICE.x1 && d.pos[1] > OFFICE.z0 && d.pos[1] < OFFICE.z1;
+const LIFT_X = -3.55;  // the elevator doors, on both floors
 
-pageTest('the manager works in his office, goes out through its door on a round, and comes back to his desk', get, async (p) => {
+pageTest('the manager works in his office, goes out through its door and down in the elevator on a round, and comes back up to his desk', get, async (p) => {
   await p.open();
   await p.page.evaluate(() => window.run.ready());
   const boss = () => p.page.evaluate(() => window.run.debug('manager'));
   const start = await boss();
   assert.strictEqual(start.spot, 'boss-desk');
   assert.ok(start.seated, 'he sits at his desk');
-  assert.ok(start.pos[1] < BACK_WALL, 'his desk is in the office, behind the back wall');
+  assert.ok(inside(start), 'his desk is in the glass office on the executive floor: ' + JSON.stringify(start));
   assert.strictEqual((await p.page.evaluate(() => window.run.state())).managerHere, false, 'at his desk, he is not out on the floor');
   assert.strictEqual(start.door, 0, 'the door is shut while he sits');
 
   await p.page.evaluate(() => { window.run.do({ action: 'speed', value: 8 }); window.run.do({ action: 'manager' }); });
   // The door opens for him on his way out, before he reaches it.
-  await until(p, () => { const d = window.run.debug('manager'); return d.door > 1 && d.pos[1] < -5; });
-  // He comes out through the door, in the middle of the opening, onto the floor.
-  await until(p, () => { const d = window.run.debug('manager'); return d.pos[1] > -4.5; });
+  await until(p, (o) => { const d = window.run.debug('manager'); return d.door > 1 && d.floor === 'exec' && d.pos[1] < o; }, OFFICE.z1);
+  // He comes out through the door, in the middle of the opening, onto the executive floor.
+  await until(p, (o) => { const d = window.run.debug('manager'); return d.floor === 'exec' && d.pos[1] > o; }, OFFICE.z1);
   const out = await boss();
-  assert.ok(Math.abs(out.pos[0] - 2.04) < 1, 'he came out by the door, not through a wall: ' + out.pos);
+  assert.ok(Math.abs(out.pos[0] - 2.04) < 1, 'he came out by the door, not through a glass wall: ' + out.pos);
+  // He goes to the elevator, and rides down to the main floor.
+  await until(p, () => window.run.debug('manager').floor === 'main');
+  const down = await boss();
+  assert.ok(Math.abs(down.pos[0] - LIFT_X) < 1 && down.pos[1] > BACK_WALL, 'he steps out of the elevator onto the loft floor: ' + down.pos);
   assert.strictEqual((await p.page.evaluate(() => window.run.state())).managerHere, true);
-  // And goes back to his desk and sits.
+  // He rides up again, and goes back to his desk and sits.
   await until(p, () => !window.run.state().managerHere);
-  await until(p, () => { const d = window.run.debug('manager'); return d.seated && d.spot === 'boss-desk'; });
+  await until(p, () => { const d = window.run.debug('manager'); return d.seated && d.spot === 'boss-desk' && d.floor === 'exec'; });
+  assert.ok(inside(await boss()), 'he sits at his desk in his office');
   assert.deepStrictEqual(p.errors, []);
 });
 
-pageTest('the Lead can go into the manager\'s office and sit, and nobody else walks in', get, async (p) => {
+pageTest('the Lead can ride up to the manager\'s office and sit, and nobody else goes up or through a wall', get, async (p) => {
   await p.open();
   await p.page.evaluate(() => window.run.ready());
   await p.page.evaluate(() => window.run.do({ action: 'speed', value: 8 }));
   const r = await p.page.evaluate(() => window.run.do({ action: 'leadVisit' }));
   assert.deepStrictEqual(r, { ok: true });
   await until(p, () => { const d = window.run.debug('lead'); return d.seated && /^boss-guest-/.test(d.spot); });
-  assert.ok((await p.page.evaluate(() => window.run.debug('lead'))).pos[1] < BACK_WALL, 'the guest chair is in the office');
+  assert.ok(inside(await p.page.evaluate(() => window.run.debug('lead'))), 'the guest chair is in the office, on the executive floor');
 
-  // Everyone comes in, then everyone else walks somewhere, and none of them goes past the back wall. The
+  // Everyone comes in, then everyone else walks somewhere, and none of them goes past the back wall or up to the executive floor. The
   // board has two spots, so first fill both, as wandering people often do: then the rest go to their desks.
   await p.page.evaluate(() => window.run.cast());
   const others = await p.page.evaluate(() => window.run.roster().filter((w) => w.id !== 'lead').map((w) => w.id));
@@ -64,8 +72,8 @@ pageTest('the Lead can go into the manager\'s office and sit, and nobody else wa
   assert.strictEqual(sent.length, others.length, 'everyone is sent somewhere, to the board or to their desk');
   const seen = await watch(p, ([ids, wall, sentIds]) => {
     const ds = ids.map((id) => window.run.debug(id)).filter(Boolean);
-    const bad = ds.filter((d) => d.pos[1] <= wall).map((d) => d.pos[1]);
-    if (bad.length) return { bad: 'nobody but the manager and the Lead is in the office: ' + bad };
+    const bad = ds.filter((d) => d.floor !== 'main' || d.pos[1] <= wall).map((d) => d.floor + ' ' + d.pos[1]);
+    if (bad.length) return { bad: 'nobody but the manager and the Lead is up in the office, or behind the back wall: ' + bad };
     const got = window.arrived || (window.arrived = new Set());
     for (const id of sentIds) { const d = window.run.debug(id); if (d && d.step && d.step.t === 'act') got.add(id); }
     return { done: sentIds.every((id) => got.has(id)) };

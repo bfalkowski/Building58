@@ -31,6 +31,9 @@ test.describe('the office view, with WebGL, in software', () => {
     await btn.click();
     assert.strictEqual(await btn.getAttribute('aria-pressed'), 'true');
     assert.strictEqual(await btn.innerText(), 'Back to the room');
+    const level = await p.page.evaluate(() => window.run.level());
+    assert.strictEqual(level.floor, 'exec', 'his office is on the executive floor');
+    assert.ok(level.camera[1] > 14 && level.target[1] > 14, 'the view is up on that floor: ' + JSON.stringify(level));
     const inside = await angles();
     assert.ok(Math.abs(inside.radius - home.radius) > 1, 'the view moved: ' + JSON.stringify([home, inside]));
     await frames(p.page, STAY_FRAMES);
@@ -39,7 +42,7 @@ test.describe('the office view, with WebGL, in software', () => {
     assert.ok(inside.radius < 2.1, 'the view is behind him at his desk, close up: ' + JSON.stringify(inside));
     // Tags move on the next frame, which in software can take a while. Only people in his office keep theirs.
     await until(p, () => {
-      const inOffice = new Set(window.run.roster().filter((w) => { const d = window.run.debug(w.id); return d && d.pos[1] < -5; }).map((w) => w.name));
+      const inOffice = new Set(window.run.roster().filter((w) => { const d = window.run.debug(w.id); return d && d.floor === 'exec'; }).map((w) => w.name));
       return [...document.querySelectorAll('#tags .tag')].filter((t) => !t.hidden).every((t) => inOffice.has(t.querySelector('b').textContent));
     });
     // Turning, it stays at his desk and stops before the walls: about 70 degrees each way.
@@ -63,6 +66,7 @@ test.describe('the office view, with WebGL, in software', () => {
 
     await btn.click();
     assert.strictEqual(await btn.innerText(), 'Manager\'s office');
+    assert.strictEqual((await p.page.evaluate(() => window.run.level())).floor, 'main', 'back down on the main floor');
     const back = await angles();
     for (const k of ['theta', 'phi', 'radius']) assert.ok(Math.abs(back[k] - home[k]) < 0.02, 'it goes back to the first view, ' + k + ': ' + JSON.stringify([home, back]));
     assert.deepStrictEqual(p.errors, []);
