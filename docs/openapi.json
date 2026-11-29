@@ -5492,6 +5492,9 @@
           "briefed": {
             "type": "boolean"
           },
+          "devStopped": {
+            "type": "boolean"
+          },
           "owner": {
             "type": [
               "object",

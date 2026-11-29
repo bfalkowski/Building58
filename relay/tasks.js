@@ -270,7 +270,7 @@ function resume(channel, task, body, ctx, by, restart) {
 }
 function stoppedByPerson(channel, id) {
   const task = tasksOf(channel).find((t) => t.id === id);
-  if (task) { task.devStopped = true; save(); }
+  if (task && !task.pr) { task.devStopped = true; save(); }
 }
 function move(channel, task, body, session) {
   const to = String(body.to || '');
