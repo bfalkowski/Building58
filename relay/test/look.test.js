@@ -53,6 +53,19 @@ test('only big, lit, solid parts that do not move are baked', () => {
   assert.ok(!look.bakeable(part(1, null, hidden), none), 'what is not shown now is not baked');
 });
 
+test('the bake covers the main floor only: a part at 7 m or higher is never baked, counted or drawn', () => {
+  const up = new THREE.Group(); up.position.y = 14; new THREE.Scene().add(up);
+  const high = part(1, null, up), low = part(1);
+  up.updateMatrixWorld(true);
+  assert.ok(!look.bakeable(high, new Set()), 'a part on the executive floor stays live');
+  assert.ok(look.bakeable(low, new Set()), 'a part on the main floor is baked');
+  assert.strictEqual(look.onMainFloor(look.meshKey(low)), true);
+  assert.strictEqual(look.onMainFloor(look.meshKey(high)), false);
+  assert.strictEqual(look.onMainFloor('nonsense'), false, 'a key it cannot read is not on the main floor');
+  const bake = JSON.parse(fs.readFileSync(path.join(BAKED, 'bake.json'), 'utf8'));
+  assert.ok(bake.keys.filter(look.onMainFloor).length > 0, 'the bake still has its main floor parts');
+});
+
 test('the bake in office/baked/ has one key per part, a light for each time of day, and names each material after a part in it', () => {
   const bake = JSON.parse(fs.readFileSync(path.join(BAKED, 'bake.json'), 'utf8'));
   assert.deepStrictEqual(Object.keys(bake.times).sort(), ['day', 'evening', 'night']);
