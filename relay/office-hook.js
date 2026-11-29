@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Claude Code hook for the room. Claude Code runs it on each hook event and passes
 // the event as JSON on stdin. It sends a short summary to the room through the relay as
-// {"action": "hook"}. Node 18 or later, no dependencies.
+// {"action": "hook"}. Node 24 or later.
 //
 //   node relay/office-hook.js --settings    print the hook settings to add by hand
 //   node relay/office-hook.js --install     add them to ~/.claude/settings.json (keeps a backup)

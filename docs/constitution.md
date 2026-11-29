@@ -952,17 +952,40 @@ relay or the room page is not open, events are dropped.
 
 *Check:* changes to `relay/office-hook.js` keep the time limits and the exit code.
 
-### 9. It runs with no install
+### 9. Few dependencies, each one chosen
 
-To run the worlds you need Node 18 or later and `python3`, and nothing else. There is no build
-step and no runtime npm package. ESLint and its friends are dev dependencies. Browser libraries
-come from a CDN at exact, pinned versions.
+The room needs Node 24 or later and `python3`. There is no build step. A runtime npm package is
+allowed when it is named in this article with the reason it is worth it. The reason to keep the list
+short: each package is code that runs with the room's keys and a person's repos, and its authors
+are people the room does not know. A short list of chosen packages, at exact versions in
+`package-lock.json`, is a risk a person can read in one sitting. A long tree is not.
 
-*Enforced by:* `relay/test/install-free.test.js`, in `npm test`: it fails when `package.json` has
-`dependencies`, or when a CDN link in `office/` or `shared/` does not name an exact version, like
-`three@0.128.0`. A link to a CDN it does not know is left to review.
+Choose in this order. A built-in Node module first. Then a package, for the work that is hard to get
+right by hand: parsing, storage, locking and protocols. Hand-built code last. Each package on the
+list below needs a reason that a person can defend to someone else.
 
-*Check:* `package.json` has no `dependencies`, and CDN links name exact versions.
+- A checkout needs no install of its own. A Dev checkout lives in `.worktrees/` inside the main
+  checkout, and Node looks for packages in parent folders, so it finds the main checkout's
+  `node_modules`. A fresh clone, the container image, `setup.sh` and Update run `npm ci`.
+- Versions are exact, in `package.json` and in `package-lock.json`. Installs use `npm ci`, never
+  `npm install`.
+- CI runs `npm audit` (`.github/workflows/audit.yml`), and it fails on a high or critical advisory.
+- Browser libraries come from a CDN at exact versions, each file with its sha384 hash. Each is also
+  a dev dependency at the same version, so `npm audit` checks what the page runs.
+- ESLint and its friends are dev dependencies. They do not need to be on the list.
+
+The runtime packages today. The list is empty, and a package joins it in the pull request that adds
+it, as one line of the form ``- `name`: what it does, and why a package is better than our own code.``
+
+*Enforced by:* `relay/test/install-free.test.js`, in `npm test`: it fails when a runtime dependency
+in `package.json` is not on the list above, is not at an exact version that `package-lock.json`
+holds, when a name on the list is not in `package.json`, when `package-lock.json` is missing, when
+`engines` is not `>=24`, or when a CDN link in `office/` or `shared/` does not name an exact version
+or carry its hash. A link to a CDN it does not know is left to review. Whether a package is worth its
+reason is review.
+
+*Check:* each runtime dependency is on the list with a reason, the lockfile is there, and CDN links
+name exact versions.
 
 ### 10. Say what is true today
 

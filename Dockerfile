@@ -27,6 +27,8 @@ COPY docker/start.sh /usr/local/bin/building58
 RUN install -d -o node -g node /home/node/building58 /home/node/.office-world /home/node/.claude /home/node/repos
 
 USER node
+# The relay's runtime packages (docs/constitution.md article 9), from the lockfile, in the image.
+RUN cd /opt/building58 && npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 WORKDIR /home/node
 ENV HOST=127.0.0.1 PORT=8787 FORWARD_PORT=8800 RELAY_TERMINAL=1
 EXPOSE 8800

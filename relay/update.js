@@ -29,6 +29,7 @@ const coo = require('./coo.js');
 const hostLink = require('./host-link.js');
 const rollback = require('./rollback.js');
 const steps = require('./update-steps.js');
+const { installIfLockChanged } = require('./install-deps.js');
 const config = require('./config.js');
 const state = require('./state.js');
 const { livenessOf, jobsOf } = require('./liveness.js');
@@ -129,7 +130,9 @@ async function fetchMain() {
 async function fastForward(to) {
   const refused = await refusal();
   if (refused) throw new Error(refused[1].message);
+  const before = await tasks.git(DIR, ['rev-parse', 'HEAD']);
   await tasks.git(DIR, ['merge', '--ff-only', '--quiet', to], PULL);
+  await installIfLockChanged(DIR, before, to);
 }
 
 function restartWhenQuiet(ctx, channel) {

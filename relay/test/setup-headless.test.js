@@ -16,7 +16,8 @@ const root = path.join(__dirname, '..', '..');
 const STUBS = {
   docker: '#!/bin/sh\n[ "$1 $2" = "compose logs" ] && echo "Repos: none"\nexit 0\n',
   curl: '#!/bin/sh\nexit 0\n',
-  node: '#!/bin/sh\n[ "$1" = "-p" ] && { echo 20; exit 0; }\necho "NODE $*"\nexit 0\n',
+  node: '#!/bin/sh\n[ "$1" = "-p" ] && { echo 24; exit 0; }\necho "NODE $*"\nexit 0\n',
+  npm: '#!/bin/sh\nexit 0\n',
   open: '#!/bin/sh\necho OPENED "$@"\n',
 };
 

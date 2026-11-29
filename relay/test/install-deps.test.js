@@ -1,0 +1,47 @@
+// Update runs npm ci after it moves the relay's folder, but only when package-lock.json changed
+// (relay/install-deps.js). Real git, a fake npm.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { installIfLockChanged } = require('../install-deps.js');
+
+const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim();
+function repo() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'install-deps-'));
+  git(dir, 'init', '-q');
+  fs.writeFileSync(path.join(dir, 'package-lock.json'), '{"a":1}\n');
+  fs.writeFileSync(path.join(dir, 'other.txt'), '1\n');
+  git(dir, 'add', '.'); git(dir, 'commit', '-qm', 'one');
+  return dir;
+}
+const commit = (dir, file, text) => { fs.writeFileSync(path.join(dir, file), text); git(dir, 'add', '.'); git(dir, 'commit', '-qm', file); return git(dir, 'rev-parse', 'HEAD'); };
+
+test('runs npm ci with no dev packages when the lockfile changed', async () => {
+  const dir = repo();
+  const from = git(dir, 'rev-parse', 'HEAD');
+  const to = commit(dir, 'package-lock.json', '{"a":2}\n');
+  const calls = [];
+  const out = await installIfLockChanged(dir, from, to, async (cwd, args) => { calls.push({ cwd, args }); });
+  assert.strictEqual(out, true);
+  assert.deepStrictEqual(calls, [{ cwd: dir, args: ['ci', '--omit=dev'] }]);
+});
+
+test('runs nothing when the lockfile did not change', async () => {
+  const dir = repo();
+  const from = git(dir, 'rev-parse', 'HEAD');
+  const to = commit(dir, 'other.txt', '2\n');
+  const calls = [];
+  assert.strictEqual(await installIfLockChanged(dir, from, to, async () => { calls.push(1); }), false);
+  assert.deepStrictEqual(calls, []);
+});
+
+test('a failed install says what failed', async () => {
+  const dir = repo();
+  const from = git(dir, 'rev-parse', 'HEAD');
+  const to = commit(dir, 'package-lock.json', '{"a":3}\n');
+  await assert.rejects(installIfLockChanged(dir, from, to, async () => { throw new Error('boom'); }), /npm ci.*boom/);
+});
