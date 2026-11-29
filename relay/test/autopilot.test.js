@@ -1134,7 +1134,7 @@ async function handOverRig(t) {
   return rig;
 }
 
-test('a rebase with no fix does not end a Dev\'s hold, and a merge review of the fix does', async (t) => {
+for (const stale of [false, true]) test(stale ? 'a rebase with no fix, with no fresh copy of main in the checkout, counts the commits of main as new work and ends the hold' : 'a rebase with no fix does not end a Dev\'s hold, and a merge review of the fix does', async (t) => {
   const k = await handOverRig(t);
   k.commit();
   await k.say(k.dev, 'UserPromptSubmit');
@@ -1151,10 +1151,18 @@ test('a rebase with no fix does not end a Dev\'s hold, and a merge review of the
   sh(k.repo, 'add', 'b.txt');
   sh(k.repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'main moved');
   sh(k.repo, 'push', '-q', k.origin, 'HEAD:refs/heads/main');
-  sh(k.wt, 'fetch', '-q', k.origin, 'main:refs/remotes/origin/main');
+  sh(k.wt, 'fetch', '-q', k.origin, stale ? 'main' : 'main:refs/remotes/origin/main');
   sh(k.wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'rebase', '-q', 'FETCH_HEAD');
   k.push();
   await k.review(103);
+  if (stale) {
+    k.comments = k.comments.concat([{ id: 103, html_url: PR + '#issuecomment-103', body: 'No findings. Verdict: merge.', created_at: new Date().toISOString() }]);
+    k.answer();
+    assert.strictEqual((await k.R.call('POST', '/settings', { values: { reviewPollSeconds: 1 } })).status, 200);
+    await until(async () => (await k.R.call('GET', '/autopilot')).body.notes.some((note) => /is back from Waiting on you: a review of \w{7}, a newer commit than the hand-over, says merge/.test(note.text)), 'the hand-over to end, since main\'s commit counts as new work');
+    assert.deepStrictEqual(await k.decisions(), []);
+    return;
+  }
   await sleep(1500);
   assert.strictEqual(k.merged(), '', 'a rebase with no fix is not new work');
   assert.deepStrictEqual(await k.decisions(), waiting, 'Needs you still lists the hand-over');
