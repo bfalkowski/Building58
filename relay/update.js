@@ -132,7 +132,7 @@ async function fastForward(to) {
   if (refused) throw new Error(refused[1].message);
   const before = await tasks.git(DIR, ['rev-parse', 'HEAD']);
   await tasks.git(DIR, ['merge', '--ff-only', '--quiet', to], PULL);
-  await installIfLockChanged(DIR, before, to);
+  try { await installIfLockChanged(DIR, before, to); } catch (e) { e.moved = true; throw e; }
 }
 
 function restartWhenQuiet(ctx, channel) {
@@ -165,7 +165,7 @@ function restartNow(ctx, channel, forced) {
     }
     try { await fastForward(to); } catch (e) {
       if (job.steps) return endLoop(ctx, stoppedBefore('the relay\'s folder could not fast-forward to ' + to.slice(0, 7) + ': ' + e.message), 'update_failed');
-      note(ctx, 'The restart was called off, since the relay\'s folder could not fast-forward to ' + to.slice(0, 7) + ': ' + e.message + ' The folder is as it was.', channel, 'update_failed');
+      note(ctx, 'The restart was called off, since the relay\'s folder could not fast-forward to ' + to.slice(0, 7) + ': ' + e.message + (e.moved ? ' The folder is now on ' + to.slice(0, 7) + ' and the relay was not restarted. Run npm ci there by hand, then press Update.' : ' The folder is as it was.'), channel, 'update_failed');
       job = null; return;
     }
     if (forced) {

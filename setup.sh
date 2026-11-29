@@ -88,14 +88,13 @@ if [ -z "$(get GITHUB_APP_ID)$(get GH_TOKEN)" ]; then
     ask GITHUB_APP_ID "Press Enter to start." >/dev/null
   fi
   node_major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
-  if [ "$node_major" -ge 24 ] 2>/dev/null; then
-    npm ci --omit=dev --no-audit --no-fund --silent || stop "npm ci failed. Fix that, then run ./setup.sh again."
+  if [ "$node_major" -ge 24 ] 2>/dev/null && command -v npm >/dev/null 2>&1 && npm ci --no-audit --no-fund --silent; then
     node relay/github-app.js create --env "$ENV" --port "$APP_PORT" $(headless && echo --no-open)
     install=""
   else
     image="ghcr.io/bfalkowski/building58:$(get BUILDING58_VERSION)"; [ "$image" = "ghcr.io/bfalkowski/building58:" ] && image="ghcr.io/bfalkowski/building58:latest"
     if curl -s -o /dev/null "http://127.0.0.1:$APP_PORT/" 2>/dev/null; then stop "Port $APP_PORT is in use. Free it, or run SETUP_APP_PORT=<another port> ./setup.sh"; fi
-    say "No Node 24 or later here, so the GitHub step runs in a container. Getting $image..."
+    say "No Node 24 or later with npm here, or npm ci failed, so the GitHub step runs in a container. Getting $image..."
     docker pull -q "$image" >/dev/null || stop "Could not download $image."
     docker rm -f "$HELPER" >/dev/null 2>&1 || true
     docker create --name "$HELPER" -p "127.0.0.1:$APP_PORT:$APP_PORT" --entrypoint node "$image" /tmp/github-app.js create --print --host 0.0.0.0 --port "$APP_PORT" $(headless && echo --no-open) >/dev/null || stop "Could not make the helper container."

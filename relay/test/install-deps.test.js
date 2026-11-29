@@ -20,7 +20,7 @@ function repo() {
 }
 const commit = (dir, file, text) => { fs.writeFileSync(path.join(dir, file), text); git(dir, 'add', '.'); git(dir, 'commit', '-qm', file); return git(dir, 'rev-parse', 'HEAD'); };
 
-test('runs npm ci with no dev packages when the lockfile changed', async () => {
+test('runs npm ci with no dev packages when the lockfile changed and the folder has none', async () => {
   const dir = repo();
   const from = git(dir, 'rev-parse', 'HEAD');
   const to = commit(dir, 'package-lock.json', '{"a":2}\n');
@@ -28,6 +28,17 @@ test('runs npm ci with no dev packages when the lockfile changed', async () => {
   const out = await installIfLockChanged(dir, from, to, async (cwd, args) => { calls.push({ cwd, args }); });
   assert.strictEqual(out, true);
   assert.deepStrictEqual(calls, [{ cwd: dir, args: ['ci', '--omit=dev'] }]);
+});
+
+test('keeps the dev tools when the folder has them', async () => {
+  const dir = repo();
+  fs.mkdirSync(path.join(dir, 'node_modules', '.bin'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'node_modules', '.bin', 'eslint'), '');
+  const from = git(dir, 'rev-parse', 'HEAD');
+  const to = commit(dir, 'package-lock.json', '{"a":4}\n');
+  const calls = [];
+  await installIfLockChanged(dir, from, to, async (cwd, args) => { calls.push(args); });
+  assert.deepStrictEqual(calls, [['ci']]);
 });
 
 test('runs nothing when the lockfile did not change', async () => {
