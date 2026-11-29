@@ -84,6 +84,7 @@ function serve(socket) {
     if (client) client.destroy();
     client = conn;
     let pending = '';
+    conn.setEncoding('utf8');
     conn.on('data', (d) => {
       pending += d;
       const lines = pending.split('\n'); pending = lines.pop();
