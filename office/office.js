@@ -272,7 +272,11 @@
     cut(block(scene, std(0x1d1a18, { roughness: 0.95 }), [0, EXEC_Y - 0.165, 0], [14.6, 0.3, 10.6]));
     const f = mesh(new THREE.PlaneGeometry(14, 10), carpet, upper, false); f.rotation.x = -Math.PI / 2; f.position.y = 0.002;
     for (const m of [
-      wallBox(-7.3, 7.0, 0, ROOM.h, -5.3, -5.0, 14.3, ROOM.h, upper),
+      wallBox(-7.3, -2.3, 0, ROOM.h, -5.3, -5.0, 5.0, ROOM.h, upper),
+      wallBox(2.8, 3.3, 0, ROOM.h, -5.3, -5.0, 0.5, ROOM.h, upper),
+      wallBox(6.5, 7.0, 0, ROOM.h, -5.3, -5.0, 0.5, ROOM.h, upper),
+      wallBox(-2.3, 2.8, 3.8, ROOM.h, -5.3, -5.0, 5.1, ROOM.h - 3.8, upper),
+      wallBox(3.3, 6.5, 3.8, ROOM.h, -5.3, -5.0, 3.2, ROOM.h - 3.8, upper),
       wallBox(-7.3, -7.0, 0, WY0, -5.3, 5.0, 10.3, WY0, upper),
       wallBox(-7.3, -7.0, WY1, ROOM.h, -5.3, 5.0, 10.3, ROOM.h - WY1, upper),
       ...[[-5.3, -4.1], [-1.9, -1.1], [1.1, 1.9], [4.1, 5.0]].map(([a, b]) => wallBox(-7.3, -7.0, WY0, WY1, a, b, b - a, WY1 - WY0, upper))
@@ -280,7 +284,7 @@
     WIN.forEach(([z0, z1]) => { const g = mesh(new THREE.PlaneGeometry(z1 - z0, WY1 - WY0), glass, upper, false); g.position.set(-7.15, (WY0 + WY1) / 2, (z0 + z1) / 2); g.rotation.y = Math.PI / 2; g.receiveShadow = false; });
     const plate = makeCanvas(512, 96), px = plate.getContext('2d');
     px.fillStyle = '#15181b'; px.fillRect(0, 0, 512, 96); px.fillStyle = '#e9d9b0'; px.font = '600 40px Helvetica, Arial, sans-serif'; px.textAlign = 'center'; px.textBaseline = 'middle'; px.fillText('EXECUTIVE FLOOR', 256, 50);
-    const sign = mesh(new THREE.PlaneGeometry(2.4, 0.45), new THREE.MeshBasicMaterial({ map: tex(plate) }), upper, false); sign.position.set(-1.6, 3.0, -4.97);
+    const sign = mesh(new THREE.PlaneGeometry(2.2, 0.41), new THREE.MeshBasicMaterial({ map: tex(plate) }), upper, false); sign.position.set(-5.55, 3.0, -4.97);
 
     function doors(parent, floor) {
       elevLeaves[floor] = []; elevLamps[floor] = [];
@@ -305,6 +309,96 @@
       });
     }
     for (const k of floorKeys) doors(floorGroup[k], k);
+
+    const iron = std(0x2b2f35, { roughness: 0.5, metalness: 0.5 }), amber = std(0xc9741f, { roughness: 0.6 }), whiteCol = std(0xe8e2d6, { roughness: 0.5 });
+    const LINTEL = 3.5;
+    for (const [a, b] of [[-2.3, 2.8], [3.3, 6.5]]) {
+      block(upper, iron, [(a + b) / 2, LINTEL + 0.15, -5.15], [b - a, 0.3, 0.32]);
+      const mid = (a + b) / 2, gap = 0.75;
+      for (const [p, q] of [[a, mid - gap], [mid + gap, b]]) {
+        const g = mesh(new THREE.PlaneGeometry(q - p, LINTEL), glass, upper, false); g.position.set((p + q) / 2, LINTEL / 2, -5.15);
+        const n = Math.max(1, Math.round((q - p) / 0.8));
+        for (let k = 0; k <= n; k++) block(upper, iron, [p + ((q - p) * k) / n, LINTEL / 2, -5.15], [0.05, LINTEL, 0.06]);
+        for (let k = 0; k <= 5; k++) block(upper, iron, [(p + q) / 2, (LINTEL * k) / 5, -5.15], [q - p, 0.04, 0.06]);
+      }
+      for (const s of [-1, 1]) {
+        const hx = mid + s * gap, leaf = new THREE.Group(); leaf.position.set(hx, 0, -5.2); upper.add(leaf);
+        const lg = mesh(new THREE.PlaneGeometry(0.72, LINTEL - 0.3), glass, leaf, false); lg.rotation.y = Math.PI / 2; lg.position.set(0, (LINTEL - 0.3) / 2, -0.38);
+        for (const z of [-0.02, -0.74]) block(leaf, iron, [0, (LINTEL - 0.3) / 2, z], [0.05, LINTEL - 0.3, 0.05]);
+        for (const y of [0.02, (LINTEL - 0.3) / 2, LINTEL - 0.32]) block(leaf, iron, [0, y, -0.38], [0.05, 0.04, 0.72]);
+      }
+    }
+
+    const CH = ROOM.h + 1.6 + 3.0;
+    for (const m of [
+      wallBox(-7.3, -2.8, 0, CH, -9.9, -9.6, 4.5, CH, upper),
+      wallBox(-7.3, -7.0, 0, CH, -9.6, -5.3, 4.3, CH, upper),
+      wallBox(-3.1, -2.8, 0, CH, -9.6, -5.3, 4.3, CH, upper),
+      wallBox(-7.3, -2.8, ROOM.h, CH, -5.3, -5.0, 4.5, CH - ROOM.h, upper)
+    ]) cut(m);
+    block(upper, amber, [-5.05, CH - 1.3, -7.45], [4.62, 0.6, 4.97]);
+    block(upper, std(0x5c2e22, { roughness: 0.8 }), [-5.05, CH + 0.12, -7.45], [4.8, 0.24, 5.1]);
+
+    for (const x of [-2.8, 3.05]) for (const z of [-3.5, 2.8]) {
+      cyl(upper, whiteCol, [x, ROOM.h / 2, z], 0.13, ROOM.h);
+      cyl(upper, whiteCol, [x, 0.1, z], 0.2, 0.2);
+    }
+    for (const z of [-3.5, 2.8]) block(upper, iron, [0, ROOM.h - 0.15, z], [14, 0.3, 0.18]);
+    const roofMat = new THREE.MeshStandardMaterial({ color: C(0x6a707a), transparent: true, opacity: 0.18, roughness: 0.6, depthWrite: false });
+    const RISE = 1.6, TOOTH = 2.5, slope = Math.hypot(TOOTH, RISE);
+    for (let k = 0; k < 4; k++) {
+      const zN = -5 + k * TOOTH, zS = zN + TOOTH, yLo = ROOM.h, yHi = ROOM.h + RISE;
+      for (const x of [-7.0, -2.8, 3.05, 7.0]) {
+        cut(rod(upper, iron, [x, yHi, zN], [x, yLo, zS], 0.06));
+        cut(rod(upper, iron, [x, yLo, zN], [x, yHi, zN], 0.05));
+        cut(rod(upper, iron, [x, yLo, zN], [x, yLo, zS], 0.05));
+      }
+      const g = mesh(new THREE.PlaneGeometry(14, RISE), glass, upper, false); g.position.set(0, (yLo + yHi) / 2, zN);
+      cut(block(upper, amber, [0, yHi, zN], [14, 0.06, 0.1]));
+      const r = mesh(new THREE.PlaneGeometry(14, slope), roofMat, upper, false); r.position.set(0, (yLo + yHi) / 2 + 0.04, (zN + zS) / 2); r.rotation.x = -Math.PI / 2 + Math.atan2(RISE, TOOTH);
+    }
+
+    const deck = makeCanvas(256, 256), dx = deck.getContext('2d');
+    for (let i = 0; i < 16; i++) { dx.fillStyle = i % 2 ? '#9b7748' : '#b48d5c'; dx.fillRect(i * 16, 0, 15, 256); dx.fillStyle = '#6e5233'; dx.fillRect(i * 16 + 15, 0, 1, 256); }
+    const deckF = mesh(new THREE.PlaneGeometry(9.8, 4.3), new THREE.MeshStandardMaterial({ map: tex(deck, [4, 2]), roughness: 0.85 }), upper, false);
+    deckF.rotation.x = -Math.PI / 2; deckF.position.set(2.1, 0.01, -7.45);
+    cut(block(upper, std(0x1d1a18, { roughness: 0.95 }), [2.1, -0.165, -7.6], [9.8, 0.3, 4.6]));
+    cut(wallBox(-2.8, 7.0, -0.9, 0.3, -9.9, -9.6, 9.8, 1.2, upper));
+    for (let x = -2.6; x <= 6.9; x += 0.9) block(upper, iron, [x, 0.85, -9.75], [0.05, 1.1, 0.05]);
+    block(upper, iron, [2.1, 1.4, -9.75], [9.8, 0.05, 0.08]);
+    for (let z = -9.6; z <= -5.4; z += 0.9) block(upper, iron, [6.95, 0.55, z], [0.05, 1.1, 0.05]);
+    block(upper, iron, [6.95, 1.1, -7.45], [0.08, 0.05, 4.3]);
+    block(upper, std(0x6e6259, { roughness: 0.8 }), [2.1, 0.28, -9.32], [9.4, 0.55, 0.45]);
+    for (let x = -2.2; x < 6.8; x += 0.85) ball(upper, std(0x4f7a4a, { roughness: 0.8 }), [x, 0.8, -9.32], 0.36);
+    for (const [x, z] of [[2.6, -8.8], [5.9, -8.8], [2.6, -6.0], [5.9, -6.0]]) block(upper, iron, [x, 1.3, z], [0.1, 2.6, 0.1]);
+    for (let x = 2.6; x <= 5.95; x += 0.4) block(upper, iron, [x, 2.6, -7.4], [0.05, 0.08, 3.0]);
+    block(upper, std(0xd9cdb8, { roughness: 0.8 }), [4.2, 0.22, -7.7], [2.4, 0.45, 0.6]);
+    block(upper, std(0xb98a58, { roughness: 0.6 }), [4.2, 0.4, -6.75], [1.2, 0.05, 0.5]);
+    block(upper, std(0xb98a58, { roughness: 0.6 }), [-0.6, 0.74, -7.8], [2.4, 0.05, 0.8]);
+
+    const wood = std(0x6b4a2b, { roughness: 0.6 }), oak = std(0xc69a6a, { roughness: 0.45 }), seat = std(0x2f2f33, { roughness: 0.7 });
+    block(upper, wood, [-5.45, 0.52, -3.5], [0.6, 1.04, 2.3]);
+    block(upper, oak, [-5.45, 1.07, -3.5], [0.72, 0.05, 2.4]);
+    block(upper, amber, [-5.14, 0.55, -3.5], [0.02, 0.7, 2.0]);
+    block(upper, seat, [-6.2, 0.25, -3.5], [0.45, 0.5, 0.45]);
+    block(upper, std(0xb98a58, { roughness: 0.6 }), [-0.2, 0.75, 1.1], [5.6, 0.05, 1.2]);
+    for (const x of [-2.6, 2.2]) block(upper, iron, [x, 0.37, 1.1], [0.08, 0.74, 1.0]);
+    for (let i = 0; i < 4; i++) for (const z of [0.15, 2.05]) block(upper, seat, [-2.2 + i * 1.33, 0.24, z], [0.44, 0.48, 0.44]);
+    const PODS = [[-4.0, -1.4], [-1.4, 1.2], [1.2, 3.8]], PX0 = 4.7, PX1 = 6.9, PH = 2.6;
+    const pane = (w, h, x, y, z, ry) => { const g = mesh(new THREE.PlaneGeometry(w, h), glass, upper, false); g.position.set(x, y, z); g.rotation.y = ry; };
+    PODS.forEach(([z0, z1], i) => {
+      const zc = (z0 + z1) / 2;
+      pane(z1 - z0, PH, PX0, PH / 2, zc, Math.PI / 2);
+      for (const z of [z0, z1]) { pane(PX1 - PX0, PH, (PX0 + PX1) / 2, PH / 2, z, 0); block(upper, iron, [PX0, PH / 2, z], [0.06, PH, 0.06]); block(upper, iron, [(PX0 + PX1) / 2, PH, z], [PX1 - PX0, 0.05, 0.05]); }
+      block(upper, iron, [PX0, PH, zc], [0.05, 0.05, z1 - z0]);
+      block(upper, std(0x8fa9bf, { roughness: 0.3, transparent: true, opacity: 0.5 }), [PX0 - 0.01, 1.1, zc], [0.02, 2.2, 0.9]);
+      block(upper, std(0xd8c49a, { roughness: 0.6 }), [5.8, 0.74, zc], [1.4, 0.05, 0.8]);
+      block(upper, seat, [6.25, 0.25, zc], [0.45, 0.5, 0.45]);
+      if (i === PODS.length - 1) block(upper, amber, [PX0 - 0.03, 2.0, zc], [0.02, 0.2, 0.9]);
+    });
+    const sofa = std(0x8a5a44, { roughness: 0.8 });
+    block(upper, sofa, [-6.25, 0.22, 3.4], [0.7, 0.45, 2.4]); block(upper, sofa, [-4.95, 0.22, 4.35], [1.9, 0.45, 0.7]);
+    block(upper, std(0x5c6472, { roughness: 0.8 }), [-3.7, 0.22, -1.4], [1.4, 0.45, 0.6]);
   }
   function showElevator() {
     const here = floorNow();
