@@ -265,3 +265,41 @@ test('a cancelled run reads as red but lifts nothing, and a failed one lifts', (
   assert.ok(!fs.existsSync(path.join(hold.gitDirOf(s.wt), hold.MARK)), 'the hold lifts');
   s.done();
 });
+
+test('a push over a remote commit this checkout has not fetched is refused with a message to fetch first', (t) => {
+  const s = setup();
+  t.after(s.done);
+  const reviewed = s.commit(s.wt);
+  assert.ok(s.push().ok);
+  s.say('merge', reviewed);
+  const other = path.join(s.home, 'other');
+  s.git(s.home, 'clone', '-q', path.join(s.home, 'origin.git'), other);
+  s.git(other, 'checkout', '-q', 'task/x');
+  const theirs = s.commit(other);
+  s.git(other, 'push', '-q', 'origin', 'task/x');
+  s.git(s.wt, 'reset', '-q', '--hard', 'main');
+  s.commit(s.wt, 'b.txt');
+  const r = spawnSync('git', ['push', '-f', 'origin', 'HEAD:refs/heads/task/x'], { cwd: s.wt, encoding: 'utf8' });
+  assert.notStrictEqual(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stderr, SAID);
+  assert.match(r.stderr, /Fetch first/);
+  assert.strictEqual(s.git(path.join(s.home, 'origin.git'), 'rev-parse', 'task/x'), theirs, 'the remote keeps its head');
+  assert.ok(refusedOf(s).length >= 1);
+});
+
+test('once the remote commit is fetched, a push over it is judged as before', (t) => {
+  const s = setup();
+  t.after(s.done);
+  const reviewed = s.commit(s.wt);
+  assert.ok(s.push().ok);
+  s.say('merge', reviewed);
+  const other = path.join(s.home, 'other');
+  s.git(s.home, 'clone', '-q', path.join(s.home, 'origin.git'), other);
+  s.git(other, 'checkout', '-q', 'task/x');
+  s.commit(other);
+  s.git(other, 'push', '-q', 'origin', 'task/x');
+  s.git(s.wt, 'fetch', '-q', 'origin');
+  s.git(s.wt, 'pull', '-q', '--no-rebase', '--no-edit', 'origin', 'task/x');
+  s.commit(s.wt, 'b.txt');
+  assert.ok(s.push().ok, 'the remote has commits the verdict did not read, so a follow-up review is owed anyway');
+});

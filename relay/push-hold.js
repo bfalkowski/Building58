@@ -23,7 +23,8 @@
 //   through is noted after it: the relay reads it for the jam log and for Needs you (relay/autopilot.js,
 //   relay/needs-you.js), and clears it with the mark.
 //   It also goes through when the remote branch has commits the verdict did not read (a push after
-//   the review began), since then a follow-up review is owed anyway.
+//   the review began), since then a follow-up review is owed anyway. That holds only for commits this
+//   checkout has: a remote commit it has not fetched is refused, with a message to fetch first.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -133,6 +134,10 @@ function isAncestor(git, a, b) {
   try { git(['merge-base', '--is-ancestor', a, b]); return true; } catch (e) { return false; }
 }
 
+function known(git, sha) {
+  try { git(['cat-file', '-e', sha + '^{commit}']); return true; } catch (e) { return false; }
+}
+
 function check(git, mark, remote, lines) {
   const resolve = (ref) => { try { return git(['rev-parse', '--verify', '--quiet', ref]); } catch (e) { return null; } };
   const base = resolve('refs/remotes/' + remote + '/' + mark.base) || resolve('refs/remotes/origin/' + mark.base);
@@ -140,6 +145,10 @@ function check(git, mark, remote, lines) {
     const [, local, , remoteSha] = line.trim().split(/\s+/);
     if (!local) continue;
     if (ZERO.test(local)) return { ok: false, why: 'it deletes the branch.', message: refusal(mark, 'it deletes the branch.') };
+    if (remoteSha && !ZERO.test(remoteSha) && !known(git, remoteSha)) {
+      const why = 'the remote branch has commit ' + remoteSha.slice(0, 7) + ', which this checkout has not fetched. Fetch first (git fetch), so the push can be judged against it.';
+      return { ok: false, why, message: refusal(mark, why), tip: local };
+    }
     const covered = !remoteSha || ZERO.test(remoteSha) || judge(git, remoteSha, mark.commit, base) === null;
     if (!covered) continue;
     const why = judge(git, local, mark.commit, base);

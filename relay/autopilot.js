@@ -844,6 +844,7 @@ function logRefusals() {
 }
 tasks.events.on('state', (channel, task) => holdPushes(channel, task));
 tasks.events.on('pr', (channel, task) => holdPushes(channel, task));
+pipeline.onClosed((pr) => { for (const channel of tasks.channels()) for (const task of tasks.list(channel)) if (task.pr === pr) holdPushes(channel, task); });
 
 function begin(relayCtx) {
   ctx = relayCtx;
