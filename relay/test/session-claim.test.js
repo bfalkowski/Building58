@@ -24,7 +24,8 @@ test('a session token cannot take another session\'s id through SessionStart', a
   assert.strictEqual(claim.status, 403, JSON.stringify(claim.body));
   const stop = await post(asA, { hook_event_name: 'Stop', session_id: b.sessionId.slice(0, 12) });
   assert.strictEqual(stop.status, 403);
-  await H.sleep(300);
+  await post(asA, { hook_event_name: 'UserPromptSubmit', session_id: a.sessionId.slice(0, 12) });
+  await H.until(async () => (await desk(a.id)).state === 'working', 'A to be working, so the hooks before it were handled');
   assert.strictEqual((await desk(b.id)).state, 'working', 'B stays busy');
   assert.strictEqual((await desk(a.id)).sessionId, a.sessionId, 'A keeps its own id');
 });
@@ -39,4 +40,23 @@ test('a session token still moves its own desk to a new id', async (t) => {
   const moved = await R.call('POST', '/commands', { action: 'hook', wait: false, event: { hook_event_name: 'SessionStart', source: 'clear', session_id: fresh.slice(0, 12), full_session_id: fresh } }, token);
   assert.notStrictEqual(moved.status, 403, JSON.stringify(moved.body));
   await H.until(async () => (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === a.id).sessionId === fresh, 'the desk to take the new id');
+});
+
+test('a hook finds its desk by its terminal, or by one prefix, and never by the first of two', async (t) => {
+  const R = await H.relay({});
+  t.after(R.stop);
+  const repo = H.makeRepo(R.home);
+  const a = (await R.call('POST', '/terminals', { cwd: repo })).body;
+  const b = (await R.call('POST', '/terminals', { cwd: repo })).body;
+  const desk = async (id) => (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === id);
+  const shared = b.sessionId.slice(0, 12);
+  const twin = shared + crypto.randomUUID().slice(12);
+  await R.hook({ hook_event_name: 'SessionStart', source: 'resume', session_id: shared, full_session_id: twin, terminal: a.id });
+  await H.until(async () => (await desk(a.id)).sessionId === twin, 'A to take the twin id');
+
+  await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: shared });
+  await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: a.sessionId.slice(0, 12), terminal: b.id });
+  await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: shared, terminal: a.id });
+  await H.until(async () => (await desk(a.id)).state === 'working', 'A to be working through its terminal');
+  assert.strictEqual((await desk(b.id)).state, 'idle', 'two matches and a wrong terminal moved nothing');
 });
