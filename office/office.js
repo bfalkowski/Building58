@@ -282,9 +282,19 @@
       ...[[-5.3, -4.1], [-1.9, -1.1], [1.1, 1.9], [4.1, 5.0]].map(([a, b]) => wallBox(-7.3, -7.0, WY0, WY1, a, b, b - a, WY1 - WY0, upper))
     ]) cut(m);
     WIN.forEach(([z0, z1]) => { const g = mesh(new THREE.PlaneGeometry(z1 - z0, WY1 - WY0), glass, upper, false); g.position.set(-7.15, (WY0 + WY1) / 2, (z0 + z1) / 2); g.rotation.y = Math.PI / 2; g.receiveShadow = false; });
-    const plate = makeCanvas(512, 96), px = plate.getContext('2d');
-    px.fillStyle = '#15181b'; px.fillRect(0, 0, 512, 96); px.fillStyle = '#e9d9b0'; px.font = '600 40px Helvetica, Arial, sans-serif'; px.textAlign = 'center'; px.textBaseline = 'middle'; px.fillText('EXECUTIVE FLOOR', 256, 50);
-    const sign = mesh(new THREE.PlaneGeometry(2.2, 0.41), new THREE.MeshBasicMaterial({ map: tex(plate) }), upper, false); sign.position.set(-5.55, 3.0, -4.97);
+    const plate = makeCanvas(1024, 256), px = plate.getContext('2d'), plateTex = tex(plate);
+    const drawPlate = () => {
+      px.fillStyle = '#15181b'; px.fillRect(0, 0, 1024, 256);
+      px.strokeStyle = '#3a3f45'; px.lineWidth = 6; px.strokeRect(8, 8, 1008, 240);
+      px.save(); px.translate(62, 32); px.scale(3.0, 3.0);
+      px.fillStyle = '#ece9e4'; px.fill(new Path2D('M2 60 V30 L16 16 V30 L30 16 V30 L44 16 V30 L58 16 V60 Z')); px.fillRect(4, 4, 6, 28);
+      px.fillStyle = '#e8a45c'; px.fillRect(4, 9, 6, 4); px.restore();
+      px.fillStyle = '#ece9e4'; px.font = '700 112px "Source Sans 3", "Source Sans Pro", system-ui, sans-serif'; px.textAlign = 'left'; px.textBaseline = 'middle'; px.fillText('Building 58', 290, 134);
+      plateTex.needsUpdate = true;
+    };
+    drawPlate();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawPlate);
+    const sign = mesh(new THREE.PlaneGeometry(2.5, 0.625), new THREE.MeshBasicMaterial({ map: plateTex }), upper, false); sign.position.set(-5.55, 3.05, -4.97);
 
     function doors(parent, floor) {
       elevLeaves[floor] = []; elevLamps[floor] = [];
