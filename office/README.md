@@ -11,8 +11,8 @@ only for setting the room up.
 
 ## Run it
 
-Node 18 or later, `git`, `python3`, Claude Code (`claude` on your `PATH`, logged in) and the GitHub
-CLI (`gh`, logged in). No packages to install. The full list, and what each is for, is in
+Node 24 or later, `git`, `python3`, Claude Code (`claude` on your `PATH`, logged in) and the GitHub
+CLI (`gh`, logged in). Run `npm ci` once. The full list, and what each is for, is in
 [the main README](../README.md#without-docker).
 
 ```
