@@ -109,7 +109,7 @@ function restoreAll(ctx) {
 
 function startLead(channel, ctx) {
   if (!terminal.ENABLED || !channel || process.env.RELAY_RESUME === '0' || process.env.RELAY_LEAD === '0') return;
-  try { terminal.startLead(channel, process.cwd(), ctx); } catch (e) { ctx.log('Could not start a Lead on ' + channel + ': ' + e.message); }
+  try { terminal.startLead(channel, require('./repo-folder.js')(), ctx); } catch (e) { ctx.log('Could not start a Lead on ' + channel + ': ' + e.message); }
 }
 
 module.exports = { restoreAll, restored, startLead, owesContinue };

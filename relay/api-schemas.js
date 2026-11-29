@@ -53,7 +53,7 @@ const SCHEMAS = {
     updatedAt: S()
   }, ['id', 'title', 'status', 'priority', 'createdAt', 'updatedAt']),
   TicketList: okWith({ store: S(), wipLimit: N(), leadStarts: N(), leadStartsLeft: N(), statuses: list(S({ enum: STATUSES })), kinds: list(S()), labels: list(S()), tickets: list(ref('Ticket')) }, ['tickets', 'statuses', 'kinds', 'labels']),
-  TicketOne: okWith({ ticket: ref('Ticket') }, ['ticket']),
+  TicketOne: okWith({ ticket: ref('Ticket'), warning: S({ description: 'Set when a session files a ticket from a repo that is not the relay\'s own and has no ticket in this room: the repo the ticket names.' }) }, ['ticket']),
   NewTicket: obj({
     title: S({ minLength: 1, maxLength: 80 }),
     body: S({ maxLength: 8000 }),

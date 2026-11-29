@@ -602,3 +602,13 @@ test('a green PR with a merge verdict on its head and no GitHub approval waits o
     });
   }
 });
+
+test('a Needs you item with no terminal shows on the row of its task while that session stops', () => {
+  const { needsOf } = require('../huddles.js');
+  const stopping = { terminal: 't1', taskId: 'k1', status: 'working', waitingOn: 'x', lastSeconds: null };
+  const other = { terminal: 't2', taskId: 'k2', status: 'working', waitingOn: 'x', lastSeconds: null };
+  const items = [{ terminal: null, task: 'k1', line: 'Bring back the worker' }];
+  needsOf(stopping, items); needsOf(other, items);
+  assert.strictEqual(stopping.needs, 'Bring back the worker');
+  assert.strictEqual(other.needs, null);
+});

@@ -5,6 +5,7 @@
 'use strict';
 const { execFileSync } = require('child_process');
 const path = require('path');
+const fs = require('fs');
 const test = require('node:test');
 const assert = require('node:assert');
 const H = require('./helpers.js');
@@ -89,5 +90,20 @@ test('a ticket is checked when it is filed', async (t) => {
   await t.test('ticket.js shows the PM what its body lacks', async () => {
     const err = fails(pmT, ['From the PM', '--body', '-'], 'What to build: a thing.\n');
     assert.match(err, /Missing: Acceptance criteria, Blocked by, Out of scope\./);
+  });
+  await t.test('a session filing from a repo the room has no ticket in is warned, and the ticket is still filed', async () => {
+    const outside = H.makeRepo(R.home, 'outside');
+    const stranger = await tokenOf((await R.call('POST', '/terminals', { cwd: outside })).body);
+    const r = await R.call('POST', '/tickets', { title: 'From outside', body: 'Do it.' }, stranger);
+    assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+    assert.match(r.body.warning, new RegExp(fs.realpathSync(outside).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.match(r.body.warning, /no other ticket/);
+    const home = await R.call('POST', '/tickets', { title: 'From home', body: 'Do it.' }, workerT);
+    assert.strictEqual(home.body.warning, undefined, 'a repo with tickets in the room is not warned about');
+    const again = await R.call('POST', '/tickets', { title: 'From outside again', body: 'Do it.' }, stranger);
+    assert.strictEqual(again.body.warning, undefined, 'the first ticket made the repo one the room has');
+    const far = await tokenOf((await R.call('POST', '/terminals', { cwd: H.makeRepo(R.home, 'faraway') })).body);
+    const out = execFileSync('node', [CLI, 'create', 'Far away', '--body', 'Do it.'], { env: cli(far), encoding: 'utf8' });
+    assert.match(out, /Warning: .*faraway/);
   });
 });

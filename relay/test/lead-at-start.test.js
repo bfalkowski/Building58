@@ -1,5 +1,5 @@
 // The relay starts with a running Lead on the room's channel (relay/sessions.js, startLead): the saved
-// Lead comes back if it can, and otherwise a new plain session in the relay's folder is made the Lead.
+// Lead comes back if it can, and otherwise a new plain session in RELAY_REPO, or else in the relay's folder, is made the Lead.
 // Never a second one. RELAY_LEAD=0 turns it off, and RELAY_RESUME=0 starts with nobody.
 'use strict';
 const fs = require('fs');
@@ -98,4 +98,14 @@ test('RELAY_LEAD=0 and RELAY_RESUME=0 start no Lead', async (t) => {
     await new Promise((r) => setTimeout(r, 500));
     assert.deepStrictEqual((await room(R)).terminals, [], JSON.stringify(env));
   }
+});
+
+test('with RELAY_REPO set, the Lead and the standing PM start in that folder, and the manager stays in the relay\'s', async (t) => {
+  const home = newHome(), repo = makeRepo(home);
+  const R = await relay({ ...ON, RELAY_PM_SEAT: '1', RELAY_MANAGER_SEAT: '1', RELAY_REPO: repo }, home);
+  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
+  const sat = await until(async () => { const l = (await room(R)).terminals.filter((x) => x.running); return l.some((x) => x.lead) && l.some((x) => x.role === 'pm' && x.standing) && l.some((x) => x.role === 'manager') && l; }, 'the Lead, the PM and the manager');
+  assert.strictEqual(sat.find((x) => x.lead).cwd, fs.realpathSync(repo));
+  assert.ok(sat.find((x) => x.role === 'pm').cwd.startsWith(fs.realpathSync(repo) + path.sep), 'the PM sits in a worktree of the project repo');
+  assert.strictEqual(sat.find((x) => x.role === 'manager').cwd, fs.realpathSync(ROOT));
 });
