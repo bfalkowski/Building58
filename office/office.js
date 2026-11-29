@@ -51,6 +51,7 @@
     exec: { y: EXEC_Y, view: 'exec', label: 'Executive floor' }
   };
   const floorKeys = Object.keys(FLOORS);
+  const floorParts = {};
   const viewOf = (floor) => new THREE.Vector3(0, FLOORS[floor].y, 0);
   const VIEWS = {
     home: [HOME, TARGET],
@@ -86,6 +87,7 @@
   function setView(name) {
     const v = VIEWS[name] || VIEWS.home; introCam = false; follow = null;
     floorY = FLOORS[floorOf(name)].y;
+    if (floorParts.exec) floorParts.exec.visible = floorOf(name) === 'exec';
     limits(name === 'office' ? 'desk' : 'room');
     if (controls) { controls.enableDamping = false; controls.update(); controls.enableDamping = true; }
     camera.position.copy(v[0]); if (controls) { controls.target.copy(v[1]); if (lookFrom === 'room') controls.maxPolarAngle = highFor(v[1]); controls.update(); } else camera.lookAt(v[1]);
@@ -264,7 +266,7 @@
   const ELEV = { x0: -4.05, x1: -3.05, wall: -5.0, h: 2.2, openMs: 1800, slide: 0.4, speed: 1.5 };
   const elevButtons = [], elevLeaves = {}, elevLamps = {};
   const elev = { open: 0, openUntil: 0 };
-  const upper = new THREE.Group(); upper.position.y = FLOORS.exec.y; scene.add(upper);
+  const upper = new THREE.Group(); upper.position.y = FLOORS.exec.y; upper.visible = false; scene.add(upper); floorParts.exec = upper;
   const floorGroup = { main: scene, exec: upper };
   {
     const carpet = std(0x2f3441, { roughness: 0.95 }), trim = std(0x1d2026, { roughness: 0.5, metalness: 0.5 }), brushed = metal(0xb9bec4, 0.38);
@@ -851,7 +853,6 @@
       for (const lx of [-0.18, 0.18]) for (const lz of [-0.18, 0.18]) block(c, blackMetal, [lx, 0.22, lz], [0.025, 0.45, 0.025]);
     }
     upPlant(6.4, -6.1, 1.05, 0x6e6259); upPlant(-2.3, -6.0, 0.9, 0x6e6259); upPlant(1.6, -9.1, 0.85, 0x6e6259);
-    lampLight(-0.2, EXEC_Y + 2.4, 1.1, 8); lampLight(5.6, EXEC_Y + 2.3, 0.0, 6);
     const view = mesh(new THREE.PlaneGeometry(10.3, 4.3), new THREE.MeshBasicMaterial({ map: skyTex, fog: false, toneMapped: false }), upper, false);
     view.position.set(-8.4, 2.4, -0.15); view.rotation.y = Math.PI / 2;
   }
