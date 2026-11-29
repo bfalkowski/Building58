@@ -3,12 +3,14 @@
 // and how hidden each point is from open air into office/baked/ao.png, for the parts of the room that
 // never move. The look follows the room's Light: day, evening or night. The page swaps those parts for a copy that carries the textures, and the
 // sun, the lamps, the people and everything that moves stay lit live. office/baked/README.md says
-// how to bake again. Only the main floor is baked: a baked part at 7 m or higher (the executive floor, at 14 m)
-// is not counted, not drawn, so a change up there never makes the bake stale.
+// how to bake again.
 // The baked look also draws through a few effects, unless the address has fx=off: bloom, so the
 // bulbs, the neon and the windows glow; a haze that grows with distance; and a colour grade with a
 // vignette, each set for the time of day. They are three.js r128's own add-ons, from the CDN at that
 // exact version. Each file it loads has its hash in INTEGRITY, so the browser refuses a file that changed.
+// The bake covers the main floor only: a part at BAKED_BELOW (7 m) or higher, such as the executive
+// floor at 14 m, is never baked, never counted as missing and never drawn from the baked copy, so a
+// change up there cannot make the bake stale.
 // Also loaded with require by the tests, so the rules for what is baked are checked without a browser.
 (function (root) {
   'use strict';
@@ -23,7 +25,7 @@
     'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js': 'sha384-aVQ2QnWkoxhOefDB0YZB64OPVzujvccydpcC7UqMDJUK0ChwA382zOHmrWHGDRRa'
   };
   const [LOADER, ...ADDONS] = Object.keys(INTEGRITY);
-  const MIN_SIZE = 0.3;
+  const MIN_SIZE = 0.3, BAKED_BELOW = 7;
   const FX = {
     evening: { bloom: { strength: 0.7, radius: 0.55, threshold: 0.72 }, haze: { colour: 0x6b4430, density: 0.022 }, grade: { warmth: 0.06, contrast: 1.16, saturation: 1.05, vignette: 0.6 } },
     day: { bloom: { strength: 0.3, radius: 0.5, threshold: 0.85 }, haze: { colour: 0xb7c3cc, density: 0.011 }, grade: { warmth: 0.02, contrast: 1.08, saturation: 1.04, vignette: 0.35 } },
@@ -45,9 +47,11 @@
     const colours = mats(mesh).map((m) => (m && m.color ? m.color.getHexString() : '-')).join('+');
     return at + '|' + (pos ? pos.count : 0) + '|' + colours;
   }
-  const MAIN_FLOOR_TOP = 700;
-  function onMainFloor(key) { return Number(String(key).split(',')[1]) < MAIN_FLOOR_TOP; }
   function materialName(key, slot) { return key + '#' + slot; }
+  function onMainFloor(key) {
+    const y = Number(String(key).split(',')[1]);
+    return Number.isFinite(y) && y / 100 < BAKED_BELOW;
+  }
 
   function under(obj, set) { for (let o = obj; o; o = o.parent) if (set.has(o)) return true; return false; }
   function shown(obj) { for (let o = obj; o; o = o.parent) if (!o.visible) return false; return true; }
@@ -62,6 +66,7 @@
   function bakeable(mesh, movers) {
     if (!mesh || !mesh.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh) return false;
     if (!shown(mesh) || under(mesh, movers)) return false;
+    if (mesh.matrixWorld.elements[13] >= BAKED_BELOW) return false;
     if (!mats(mesh).every((m) => m && m.isMeshStandardMaterial && !m.transparent && m.opacity >= 1)) return false;
     return size(mesh) >= MIN_SIZE;
   }
@@ -111,14 +116,16 @@
     for (const m of parts) mats(m).forEach((mat, i) => { byName[materialName(m.userData.bakeKey, i)] = mat; });
     state.missing = keys.size - parts.length;
     room = gltf.scene;
+    const upstairs = [];
     room.traverse((o) => {
       if (!o.isMesh) return;
-      if (!onMainFloor(String(o.material.name).split('#')[0])) { o.visible = false; return; }
+      if (!onMainFloor(String(o.material && o.material.name).split('#')[0])) { upstairs.push(o); return; }
       const live = byName[o.material.name];
       const mat = live ? live.clone() : o.material;
       mat.aoMap = ao; mat.aoMapIntensity = meta.aoMapIntensity;
       o.material = mat; o.castShadow = true; o.receiveShadow = true;
     });
+    for (const o of upstairs) o.parent.remove(o);
     room.visible = false;
     ctx.scene.add(room);
   }
@@ -334,7 +341,7 @@
     if (wantBaked) part(c.part());
   }
 
-  const api = { wanted, wantFx, meshKey, onMainFloor, materialName, bakeable, MIN_SIZE, settle, FX, ADDONS, INTEGRITY, state, attach, part, render, liveParts: () => liveParts() };
+  const api = { wanted, wantFx, meshKey, materialName, onMainFloor, bakeable, MIN_SIZE, BAKED_BELOW, settle, FX, ADDONS, INTEGRITY, state, attach, part, render, liveParts: () => liveParts() };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OfficeLook = api;
 })(typeof window !== 'undefined' ? window : this);

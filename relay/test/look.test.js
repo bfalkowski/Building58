@@ -41,13 +41,6 @@ test('a part has the same key on every load, and a part that moved has a new one
   assert.notStrictEqual(look.meshKey(a), look.meshKey(c), 'a new colour is a new part');
 });
 
-test('only the main floor is baked: a part at 7 m or higher is not', () => {
-  assert.strictEqual(look.onMainFloor('120,50,-300,100,0,0,0,100,0,0,0,100'), true);
-  assert.strictEqual(look.onMainFloor('120,1400,-300,100,0,0,0,100,0,0,0,100'), false, 'the executive floor');
-  assert.strictEqual(look.onMainFloor('120,699,0'), true);
-  assert.strictEqual(look.onMainFloor('120,700,0'), false);
-});
-
 test('only big, lit, solid parts that do not move are baked', () => {
   const none = new Set();
   assert.ok(look.bakeable(part(1), none), 'a desk-sized box');
@@ -58,6 +51,19 @@ test('only big, lit, solid parts that do not move are baked', () => {
   assert.ok(!look.bakeable(part(1, null, person), new Set([person])), 'a person, or anything under one, moves');
   const hidden = new THREE.Group(); hidden.visible = false; new THREE.Scene().add(hidden);
   assert.ok(!look.bakeable(part(1, null, hidden), none), 'what is not shown now is not baked');
+});
+
+test('the bake covers the main floor only: a part at 7 m or higher is never baked, counted or drawn', () => {
+  const up = new THREE.Group(); up.position.y = 14; new THREE.Scene().add(up);
+  const high = part(1, null, up), low = part(1);
+  up.updateMatrixWorld(true);
+  assert.ok(!look.bakeable(high, new Set()), 'a part on the executive floor stays live');
+  assert.ok(look.bakeable(low, new Set()), 'a part on the main floor is baked');
+  assert.strictEqual(look.onMainFloor(look.meshKey(low)), true);
+  assert.strictEqual(look.onMainFloor(look.meshKey(high)), false);
+  assert.strictEqual(look.onMainFloor('nonsense'), false, 'a key it cannot read is not on the main floor');
+  const bake = JSON.parse(fs.readFileSync(path.join(BAKED, 'bake.json'), 'utf8'));
+  assert.ok(bake.keys.filter(look.onMainFloor).length > 0, 'the bake still has its main floor parts');
 });
 
 test('the bake in office/baked/ has one key per part, a light for each time of day, and names each material after a part in it', () => {
