@@ -70,11 +70,12 @@ pageTest('a resize while paused draws the room once', () => o, async (p) => {
   assert.strictEqual(await page.evaluate(() => window.run.state().paused), true);
 }, SOFTWARE);
 
-test('with no WebGL there is no Pause button, and the room still runs', async () => {
+test('with no WebGL a stored pause is ignored: no Pause button, and the room still runs', async () => {
   const n = await office();
   try {
     const p = await n.page();
     try {
+      await p.page.addInitScript(() => { try { localStorage.setItem('office.paused', '1'); } catch (e) { void e; } });
       await p.open();
       assert.strictEqual(await p.page.locator('#pause-btn').isHidden(), true);
       assert.strictEqual(await p.page.evaluate(() => window.run.state().paused), false);
