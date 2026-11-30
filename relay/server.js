@@ -14,7 +14,6 @@ const http = require('http');
 const fs = require('fs');
 const api = require('./api-schemas.js');
 const { tokenReaches } = require('./token-routes.js');
-const openapi = require('./openapi.js');
 const path = require('path');
 const crypto = require('crypto');
 const cfAccess = require('./cf-access.js');
@@ -64,7 +63,7 @@ const WEBHOOK_URL = process.env.RELAY_WEBHOOK_URL || '';
 const WEBHOOK_AUTH = process.env.RELAY_WEBHOOK_AUTH || '';
 const WEBHOOK_TYPES = (process.env.RELAY_WEBHOOK_TYPES || 'result,run.started,run.live,run.off,thing.added,dale.said,dale.moved,phone.rang')
   .split(',').map((s) => s.trim()).filter(Boolean);
-const MAX_EVENTS = 2000, MAX_RESULTS = 500, MAX_BODY = 256 * 1024;
+const MAX_EVENTS = 2000, MAX_RESULTS = 500, MAX_BODY = 256 * 1024, DRAIN_MS = 5000;
 
 const channels = new Map();
 function channel(name) {
@@ -130,7 +129,7 @@ function readJson(req) {
     let size = 0; const chunks = [];
     req.on('data', (c) => {
       size += c.length;
-      if (size > MAX_BODY) { reject(Object.assign(new Error('The body is too large.'), { status: 413 })); req.destroy(); return; }
+      if (size > MAX_BODY) { req.removeAllListeners('data'); req.resume(); const cut = setTimeout(() => req.destroy(), DRAIN_MS); cut.unref(); req.once('close', () => clearTimeout(cut)); reject(Object.assign(new Error('The body is too large.'), { status: 413 })); return; }
       chunks.push(c);
     });
     req.on('end', () => {
@@ -169,16 +168,6 @@ function serveStatic(req, res, url) {
     const head = { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' };
     const old = rel.endsWith('.html') ? cookieKey(req) : '';
     if (old && !sameKey(old)) head['Set-Cookie'] = COOKIE + '=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0';
-    if (rel === '/docs/openapi.json') {
-      fs.readFile(file, 'utf8', (e, text) => {
-        let body = null;
-        try { if (!e) body = openapi.served(text); } catch (_) { body = null; }
-        if (body === null) { send(res, 500, 'The API document could not be read'); return; }
-        res.writeHead(200, head);
-        res.end(body);
-      });
-      return;
-    }
     res.writeHead(200, head);
     fs.createReadStream(file).pipe(res);
   });
@@ -346,6 +335,7 @@ async function handle(req, res) {
       if (agent) {
         const ev = command.event && typeof command.event === 'object' ? command.event : null, sid = ev ? String(ev.session_id || '') : '';
         if (command.action !== 'hook' || !ev || !sid || (ev.hook_event_name !== 'SessionStart' && !agent.sessionId.startsWith(sid))) { problem(res, 403, 'forbidden', 'A session\'s token sends only the hooks of its own session.'); return; }
+        if (ev.hook_event_name === 'SessionStart' && office && office.terminal.heldByOther(name, agent.id, sid, ev.full_session_id)) { problem(res, 403, 'forbidden', 'Another session holds that session id.'); return; }
         command.event = Object.assign({}, ev, { terminal: agent.id });
       }
       if (office && command.action === 'hook' && command.event && typeof command.event === 'object' && office.games.isSeat({ id: command.event.terminal }, name)) {
@@ -393,6 +383,7 @@ async function handle(req, res) {
     }
     problem(res, 404, 'not_found', 'Unknown route. See RELAY.md.');
   } catch (err) {
+    if (err.status === 413) res.setHeader('Connection', 'close');
     problem(res, err.status || 500, err.status ? 'bad_request' : 'error', err.message);
   }
 }
