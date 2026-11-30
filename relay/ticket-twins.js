@@ -2,7 +2,9 @@
 // ticket being filed. Each ticket becomes a set of words from its title, and one from its title and
 // body together, without small common words. Two tickets match by the larger share of words they
 // have in common (shared words over all words, for either set), when that share is at least
-// MIN_SHARE and they share at least MIN_WORDS words. A pair that shares only 2 words needs SHORT_SHARE. The best MAX_TWINS come back, closest first.
+// MIN_SHARE and they share at least MIN_WORDS words. A pair that shares only MIN_WORDS words needs a
+// share of at least SHORT_SHARE (80%), so a short title that another title only contains is not a
+// twin. The best MAX_TWINS come back, closest first.
 // It only warns: filing goes ahead. See docs/manual/roles.html#likely-duplicates.
 'use strict';
 const OPEN = ['triage', 'ready', 'started'];

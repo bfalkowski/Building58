@@ -85,3 +85,11 @@ test('a short title that only contains another one is not a duplicate', () => {
   assert.deepStrictEqual(likelyTwins({ title: 'Update the manual for labels', body: '', repo: '/r' }, [open[1]]), []);
   assert.deepStrictEqual(likelyTwins({ title: 'Update the manual.', body: '', repo: '/r' }, [open[1]]).map((x) => x.id), ['T-2']);
 });
+
+test('two shared words need all the words, three need 40%', () => {
+  const ids = (title, other) => likelyTwins({ title, body: '', repo: '/r' }, [t('T-1', other, '')]).map((x) => x.id);
+  assert.deepStrictEqual(ids('alpha beta', 'beta alpha'), ['T-1'], '2 of 2 words');
+  assert.deepStrictEqual(ids('alpha beta', 'alpha beta gamma'), [], '2 of 3 words');
+  assert.deepStrictEqual(ids('alpha beta gamma delta', 'alpha beta gamma epsilon zeta eta'), ['T-1'], '3 of 7 words, 43%');
+  assert.deepStrictEqual(ids('alpha beta gamma delta', 'alpha beta gamma epsilon zeta eta theta'), [], '3 of 8 words, 37%');
+});
