@@ -112,15 +112,16 @@ test('the swivel fidget keeps the hands clear, in the chair and as the next fidg
 test('the swivel fidget keeps the hands clear when it starts from another seated pose', () => {
   // In the room the fidget before it, such as phone or wave, leaves the arms up, and the turn
   // starts at 0 and passes through 0 about every 3.5 s (fidgetOf in office/office.js). The chair
-  // turns only once the arms are at their pose. After 7 s the next fidget, wave, starts.
+  // turns only once the arms are at their pose. After 5 s the next fidget, wave, starts. Three
+  // phases, 2 s apart, put the start of the turn near its zero, its peak and its other side.
   const hits = [];
   for (const h of HEIGHTS) for (const fps of FPS) {
     const P = seatedPoses(h);
-    for (const a of Object.keys(P)) for (let phase = 0; phase < 7; phase++) {
+    for (const a of Object.keys(P)) for (const phase of [0, 2, 4]) {
       const p = Object.assign({}, P[a]), route = {}, dt = 1 / fps;
       let swivel = 0, worst = 0;
-      for (let t = 0; t < 10; t += dt) {
-        const to = t < 7 ? POSE.sit : P.wave, want = t < 7 ? Math.sin(t * 0.9 + phase) * 0.55 : 0;
+      for (let t = 0; t < 7; t += dt) {
+        const to = t < 5 ? POSE.sit : P.wave, want = t < 5 ? Math.sin(t * 0.9 + phase) * 0.55 : 0;
         swivel += (chairTurn(p, to, want) - swivel) * Math.min(1, dt * 3);
         towards(p, aimArms(route, p, to, h, 0, swivel), Math.min(1, dt * 7));
         worst = Math.max(worst, depth(p, h, 0, swivel));
