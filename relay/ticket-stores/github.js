@@ -36,6 +36,7 @@
 //              done is closed as completed, and rejected is closed as not planned.
 //   priority   the label office:priority-high, -normal or -low
 //   blockedBy  GitHub's issue dependencies. A blocker that is not an issue in the repo stays in the note.
+//   issueUrl   the issue's page on GitHub, read from GitHub each time and never written into the note.
 //   notes      the issue's comments that begin with a note marker the relay signed with the same key: who wrote
 //              the note, and the text after it. A comment without a marker that checks is not a note, so what
 //              someone types on GitHub never reaches a brief. A note's time is the comment's. The relay reads
@@ -79,7 +80,8 @@ const KIND_PREFIX = 'kind:';
 const COLORS = { 'office:triage': 'fbca04', 'office:ready': '0e8a16', 'office:started': '1d76db', 'office:priority-high': 'd93f0b', 'office:priority-normal': 'c5def5', 'office:priority-low': 'ededed' };
 const MAX_TITLE = 80, MAX_BODY = 8000;
 const LABEL_EXISTS = 422;
-const NATIVE = ['id', 'title', 'body', 'status', 'priority', 'blockedBy', 'notes', 'createdAt', 'updatedAt', 'changedOnGitHub'];
+const ISSUE_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+$/;
+const NATIVE = ['id', 'title', 'body', 'status', 'priority', 'blockedBy', 'notes', 'createdAt', 'updatedAt', 'issueUrl', 'changedOnGitHub'];
 const NOTE_MARK = /^<!-- office-note (\{(?:(?!-->).)*\}) -->\n?/s;
 const MAX_NOTE = 2000;
 const NOTE = /\n*<!-- office (\{(?:(?!-->).)*\}) -->\s*$/s;
@@ -253,6 +255,7 @@ function open(options) {
       status: fields.length ? 'triage' : status, priority,
       blockedBy: [...new Set([...blockers.map(String), ...(Array.isArray(extra) ? extra.map(String) : [])])],
       ...(notes && notes.length ? { notes } : {}),
+      ...(ISSUE_URL.test(String(issue.html_url)) ? { issueUrl: issue.html_url } : {}),
       createdAt: issue.created_at,
       updatedAt: issue.updated_at
     }, fields.length ? { approvedBy: 'none', changedOnGitHub: { fields } } : {});

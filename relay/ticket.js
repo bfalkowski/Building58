@@ -209,6 +209,7 @@ async function main() {
     const by = t.createdBy === 'you' ? 'the person' : !t.createdBy ? 'not recorded' : t.createdBy === 'GitHub' || / on GitHub$/.test(t.createdBy) ? t.createdBy : t.createdBy + ' (a session)';
     console.log(t.id + '  ' + t.title);
     console.log('Status: ' + t.status + '. Priority: ' + t.priority + '. Filed by: ' + by + '.');
+    if (t.issueUrl) console.log('Issue: ' + t.issueUrl);
     console.log('Blocked by: ' + ((t.blockedBy || []).length ? t.blockedBy.map(blocker).join(', ') : 'nothing') + '.');
     console.log('\n' + (t.body && t.body.trim() ? t.body : '(no body)'));
     for (const n of t.notes || []) console.log('\nNote from ' + n.by + ' at ' + n.at + ' (a session wrote it and the person did not approve it):\n' + n.text);

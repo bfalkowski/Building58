@@ -237,7 +237,8 @@ docker compose up -d</code></pre>
     <thead><tr><th>Ticket</th><th>On GitHub</th></tr></thead>
     <tbody>
       <tr><td>Id</td><td>The issue number.</td></tr>
-      <tr><td>Title, body</td><td>The issue's title and body. The repo, base and who filed it are in a hidden note at the end of the body, which the relay signs.</td></tr>
+      <tr><td>Issue link</td><td>The issue's page on GitHub. The card shows it as <span class="ui">Issue #12</span>, like the PR link, and <code>ticket.js show</code> prints it as <code>Issue:</code>. The relay reads it from GitHub each time and does not keep it in the note.</td></tr>
+      <tr><td>Title, body</td><td>The issue's title and body. The GitHub issue is the ticket. A Dev builds from the copy the relay took at Start, so a later edit to the issue does not reach it. The repo, base and who filed it are in a hidden note at the end of the body, which the relay signs.</td></tr>
       <tr><td>Triage, Ready, Started</td><td>The labels <code>office:triage</code>, <code>office:ready</code> and <code>office:started</code>. The store makes them the first time it needs them.</td></tr>
       <tr><td>Done</td><td>Closed as completed.</td></tr>
       <tr><td>Rejected</td><td>Closed as not planned.</td></tr>

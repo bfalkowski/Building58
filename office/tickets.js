@@ -251,6 +251,8 @@
     if ((t.status === 'triage' || t.status === 'ready') && !markingDone.has(t.id)) row.append(button('Merged elsewhere', false, () => { markingDone.set(t.id, ''); last = ''; redraw(); }));
     const pr = (t.task && t.task.pr) || t.pr;
     if (pr && /^https:\/\/github\.com\//.test(pr)) { const a = document.createElement('a'); a.href = pr; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'PR #' + pr.split('/').pop(); row.append(a); }
+    const issue = M.issueLinkOf(t);
+    if (issue) { const a = document.createElement('a'); a.href = issue.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = issue.text; row.append(a); }
     if (row.children.length) li.append(row);
     if ((t.status === 'triage' || t.status === 'ready') && editing.has(t.id)) li.append(editForm(t));
     if ((t.status === 'triage' || t.status === 'ready') && editingBase.has(t.id)) li.append(baseForm(t));
