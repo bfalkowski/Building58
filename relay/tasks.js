@@ -386,7 +386,7 @@ function noteHook(channel, ev) {
   return next;
 }
 function takeHooked(channel, task, url) {
-  if (task.pr === url || task.state === 'done') return;
+  if (task.pr === url) return;
   task.pr = url; record(task, { type: 'pr', pr: url }); save();
   events.emit('pr', channel, task);
 }

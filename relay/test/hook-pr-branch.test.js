@@ -19,13 +19,15 @@ const repo = path.join(home, 'repo');
 fs.mkdirSync(repo);
 execFileSync('git', ['init', '-q'], { cwd: repo });
 const task = (id) => ({ id, title: 'Work', state: 'building', pr: null, repo, branch: 'task/mine', owner: { terminal: 't-' + id, sessionId: 'session-' + id }, history: [] });
-fs.writeFileSync(process.env.RELAY_TASKS_FILE, JSON.stringify({ test: [task('aaaaaa'), task('bbbbbb'), task('cccccc'), task('dddddd')] }));
+fs.writeFileSync(process.env.RELAY_TASKS_FILE, JSON.stringify({ test: [task('aaaaaa'), task('bbbbbb'), task('cccccc'), task('dddddd'), task('eeeeee')] }));
 const tasks = require('../tasks.js');
 const link = (n) => 'https://github.com/o/r/pull/' + n;
 fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: {
   [link(1)]: { headRefName: 'task/mine', isCrossRepository: false },
   [link(2)]: { headRefName: 'task/other', isCrossRepository: false },
   [link(3)]: { headRefName: 'task/mine', isCrossRepository: true },
+  [link(5)]: { headRefName: 'task/mine', isCrossRepository: false },
+  [link(6)]: { headRefName: 'task/mine', isCrossRepository: false },
 } }));
 const prOf = (id) => tasks.list('test').find((t) => t.id === id).pr;
 const hook = (id, pr) => tasks.noteHook('test', { session_id: 'session-' + id, pr_url: pr });
@@ -48,4 +50,10 @@ test('a PR from a fork with the same branch name is not recorded', async () => {
 test('a PR that gh cannot read cannot be told apart, so the link is recorded', async () => {
   await hook('dddddd', link(4));
   assert.strictEqual(prOf('dddddd'), link(4));
+});
+
+test('two links in a row, both on the branch, end on the second', async () => {
+  await Promise.all([hook('eeeeee', link(5)), hook('eeeeee', link(6))]);
+  assert.strictEqual(prOf('eeeeee'), link(6));
+  assert.deepStrictEqual(tasks.list('test').find((t) => t.id === 'eeeeee').history.filter((h) => h.type === 'pr').map((h) => h.pr), [link(5), link(6)]);
 });
