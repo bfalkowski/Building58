@@ -98,11 +98,13 @@ test('github: blockers are read again only when the issue changed, so a refresh 
   const edit = (fn) => { const st = JSON.parse(fs.readFileSync(file, 'utf8')); fn((n) => st['o/r'].issues.find((i) => i.number === n)); fs.writeFileSync(file, JSON.stringify(st)); };
   const reads = () => fs.readFileSync(path.join(s.dir, 'calls.log'), 'utf8').split('\n').filter((l) => /GET \S+\/dependencies\/blocked_by/.test(l)).length;
   const blockers = (l) => l.map((x) => [x.id, x.blockedBy]);
-  // A title the test changes on its own, with no new updated time, marks when a refresh has ended.
+  // A title the test changes marks when a refresh has ended. As on GitHub, a change moves the updated time.
+  let tick = 0;
+  const stamp = () => new Date(Date.UTC(2099, 0, 1) + ++tick * 1000).toISOString().replace(/\.\d+Z$/, 'Z');
   let round = 0;
   const refresh = async () => {
     const mark = 'A' + ++round;
-    edit((issue) => { issue(1).title = mark; });
+    edit((issue) => { issue(1).title = mark; issue(1).updated_at = stamp(); });
     clock.now += 2000;
     return until(async () => { const l = await fresh.list('p'); return l[0].title === mark && l; }, 'refresh ' + round);
   };
@@ -112,7 +114,7 @@ test('github: blockers are read again only when the issue changed, so a refresh 
   await refresh();
   assert.strictEqual(reads(), before, 'no issue changed, so no blocker is read again');
 
-  edit((issue) => { issue(2).blockedBy = [issue(3).id]; issue(2).updated_at = '2099-01-01T00:00:00Z'; });
+  edit((issue) => { issue(2).blockedBy = [issue(3).id]; issue(2).updated_at = stamp(); });
   assert.deepStrictEqual(blockers(await refresh()), [['1', []], ['2', ['3']], ['3', []]], 'a blocker changed on GitHub shows once its updated time moves');
 
   assert.deepStrictEqual((await fresh.update('p', c.id, { blockedBy: [a.id] })).blockedBy, ['1']);
@@ -121,8 +123,8 @@ test('github: blockers are read again only when the issue changed, so a refresh 
   assert.deepStrictEqual(blockers(await refresh()), [['1', []], ['2', ['3']], ['3', ['1']]], 'and the next list agrees');
   assert.strictEqual(reads(), settled, 'what the relay wrote is not read back');
 
-  edit((issue) => { issue(2).blockedBy.push(issue(1).id); });
-  assert.deepStrictEqual(blockers(await refresh())[1], ['2', ['3', '1']], 'a blocker added on GitHub shows when the counts change, even with the same updated time');
+  edit((issue) => { issue(2).blockedBy.push(issue(1).id); issue(2).updated_at = stamp(); });
+  assert.deepStrictEqual(blockers(await refresh())[1], ['2', ['3', '1']], 'a blocker added on GitHub shows when the counts change');
 
 
   edit((issue) => { issue(3).blockedBy = [issue(2).id]; });  // swapped on GitHub: same count, same updated time
@@ -446,4 +448,39 @@ test('github: the key from the environment is the same on every relay, so two re
   assert.ok(!fs.existsSync(path.join(d, 'box-key')), 'no key file is made');
   const stranger = github.open({ repo: 'p=o/r', gh: fakeGh, folder: '/b', keyFile: path.join(d, 'x'), key: 'another', cacheMs: 0 });
   assert.strictEqual((await stranger.get('p', t.id)).approvedBy, undefined);
+});
+
+test('github: a read after the first asks only for issues changed since, and still shows the closed ones', async () => {
+  const base = onGithub();
+  const s = github.open({ repo: 'p=o/r', gh: fakeGh, cacheMs: 0, folder: '/home/repo', keyFile: path.join(base.dir, 'key') });
+  s.dir = base.dir;
+  const a = await s.create('p', { title: 'A', body: 'B', status: 'triage', priority: 'low', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] });
+  const b = await s.create('p', { title: 'B', body: 'B', status: 'triage', priority: 'low', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] });
+  await s.update('p', a.id, { status: 'done' });
+  const listCalls = () => fs.readFileSync(path.join(s.dir, 'calls.log'), 'utf8').split('\n').filter((l) => /issues\?state=all/.test(l));
+  const first = s.list.bind(s);
+  await first('p');
+  assert.ok(listCalls().every((l) => !/since=/.test(l)), 'the first read takes every issue');
+  const full = listCalls().length;
+  const tickets = await until(async () => { const l = await s.list('p'); return listCalls().length > full && l; }, 'a second read of the list');
+  assert.ok(listCalls().slice(full).every((l) => /since=/.test(l)), full + '\n' + listCalls().join('\n'));
+  assert.deepStrictEqual(tickets.map((t) => t.id + ' ' + t.status), [a.id + ' done', b.id + ' triage']);
+});
+
+test('github: every call of the store is counted by the one door, and a paused budget stops the refresh', async () => {
+  const door = require('../gh.js');
+  const s = github.open({ repo: 'p=o/r', gh: fakeGh, cacheMs: 0, folder: '/home/repo', keyFile: path.join(onGithub().dir, 'key') });
+  const before = door.made();
+  await s.create('p', { title: 'A', body: 'B', status: 'triage', priority: 'low', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] });
+  await s.list('p');
+  const calls = fs.readFileSync(path.join(process.env.FAKE_GITHUB_DIR, 'calls.log'), 'utf8').split('\n').filter(Boolean).length;
+  assert.strictEqual(door.made() - before, calls, 'each gh call the store made is in the count');
+  assert.ok(door.usage(5).kinds['api issues'] >= 1);
+  Object.assign(door.budget, { remaining: 10, limit: 5000, reset: Date.now() + 60000 });
+  try {
+    const seen = fs.readFileSync(path.join(process.env.FAKE_GITHUB_DIR, 'calls.log'), 'utf8').split('\n').length;
+    await s.list('p');
+    await new Promise((r) => setTimeout(r, 200));
+    assert.strictEqual(fs.readFileSync(path.join(process.env.FAKE_GITHUB_DIR, 'calls.log'), 'utf8').split('\n').length, seen, 'no read while paused');
+  } finally { Object.assign(door.budget, { remaining: null, limit: null, reset: null }); }
 });

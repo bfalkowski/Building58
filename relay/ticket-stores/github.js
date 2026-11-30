@@ -60,7 +60,8 @@
 // after the wait. The tries are kept until a write goes through, so the next failure waits longer still.
 'use strict';
 const { keepLines, oneLine } = require('../clean.js');
-const { spawn, execFileSync } = require('child_process');
+const { execFileSync } = require('child_process');
+const door = require('../gh.js');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -94,12 +95,13 @@ function repos(spec) {
 
 function open(options) {
   const o = options || {};
-  const GH = o.gh || process.env.GH_CMD || 'gh';
   const map = repos(o.repo !== undefined ? o.repo : process.env.RELAY_TICKET_REPO);
-  const ttl = Number(o.cacheMs !== undefined ? o.cacheMs : process.env.RELAY_TICKET_CACHE_MS || 10000);
-  const TTL = Number.isFinite(ttl) && ttl >= 0 ? ttl : 10000;
-  const repoOf = (project) => map.get(project) || null;
   const msOf = (v, env, def) => { const n = Number(v !== undefined ? v : process.env[env] || def); return Number.isFinite(n) && n >= 0 ? n : def; };
+  const ttl = Number(o.cacheMs !== undefined ? o.cacheMs : process.env.RELAY_TICKET_CACHE_MS || 10000);
+  const BASE_TTL = Number.isFinite(ttl) && ttl >= 0 ? ttl : 10000;
+  const TTL_NOW = () => (door.paused() ? Infinity : BASE_TTL * door.spacing());
+  const FULL_EVERY_MS = msOf(o.fullReadMs, 'RELAY_TICKET_FULL_READ_MS', 30 * 60 * 1000);
+  const repoOf = (project) => map.get(project) || null;
   const RETRY = msOf(o.retryMs, 'RELAY_TICKET_RETRY_MS', 15000), CAP = msOf(o.retryCapMs, 'RELAY_TICKET_RETRY_CAP_MS', 300000);
   const clock = o.now || Date.now;
   const FOLDER = o.folder || process.env.RELAY_TICKET_FOLDER || path.resolve(__dirname, '..', '..');
@@ -163,29 +165,19 @@ function open(options) {
     return said ? ' (' + said + ')' : '';
   }
 
-  function api(method, route, input, paginate) {
-    return new Promise((resolve, reject) => {
-      const args = ['api', '--method', method, route, ...(input ? ['--input', '-'] : []), ...(paginate ? ['--paginate', '--slurp'] : [])];
-      const child = spawn(GH, args, { stdio: ['pipe', 'pipe', 'pipe'] });
-      let out = '', err = '';
-      const timer = setTimeout(() => child.kill('SIGKILL'), 30000);
-      child.stdout.on('data', (d) => { out += d; });
-      child.stderr.on('data', (d) => { err += d; });
-      child.on('error', (e) => { clearTimeout(timer); reject(new Error('Could not run ' + GH + ': ' + e.message)); });
-      child.on('close', (code) => {
-        clearTimeout(timer);
-        if (code !== 0) {
-          const m = /HTTP (\d{3})/.exec(err);
-          const said = problemsOf(out);
-          const e = new Error('gh api ' + method + ' ' + route + ': ' + (err.trim() || 'exit ' + code) + said);
-          e.status = m ? Number(m[1]) : 0;
-          e.github = err.trim().replace(/^gh: /, '') + said;
-          return reject(e);
-        }
-        try { resolve(out.trim() ? JSON.parse(out) : null); } catch (e) { reject(new Error('gh api ' + route + ' did not print JSON')); }
-      });
-      child.stdin.end(input ? JSON.stringify(input) : '');
-    });
+  async function api(method, route, input, paginate) {
+    const args = ['api', '--method', method, route, ...(input ? ['--input', '-'] : []), ...(paginate ? ['--paginate', '--slurp'] : [])];
+    const r = await door.exec(args, { cmd: o.gh, input: input ? JSON.stringify(input) : '' });
+    if (r.err) {
+      if (r.err.code === 'ENOENT') throw new Error('Could not run gh: ' + r.err.message);
+      const err = r.stderr, m = /HTTP (\d{3})/.exec(err);
+      const said = problemsOf(r.stdout);
+      const e = new Error('gh api ' + method + ' ' + route + ': ' + (err.trim() || 'exit ' + (r.err.code || r.err.signal)) + said);
+      e.status = m ? Number(m[1]) : 0;
+      e.github = err.trim().replace(/^gh: /, '') + said;
+      throw e;
+    }
+    try { return r.stdout.trim() ? JSON.parse(r.stdout.trim()) : null; } catch (e) { throw new Error('gh api ' + route + ' did not print JSON'); }
   }
   const gone = (e) => e.status === 404 || e.status === 410;
 
@@ -285,7 +277,7 @@ function open(options) {
   }
 
   const caches = new Map();
-  const cacheOf = (project) => { if (!caches.has(project)) caches.set(project, { tickets: new Map(), listedAt: 0, writes: 0, wrote: new Map(), wroteAt: new Map(), refreshing: null, unread: new Set(), told: false, seen: new Set(), twins: new Map() }); return caches.get(project); };
+  const cacheOf = (project) => { if (!caches.has(project)) caches.set(project, { tickets: new Map(), listedAt: 0, sinceAt: null, fullAt: 0, writes: 0, wrote: new Map(), wroteAt: new Map(), refreshing: null, unread: new Set(), told: false, seen: new Set(), twins: new Map() }); return caches.get(project); };
   const copy = (t) => (t ? JSON.parse(JSON.stringify(t)) : null);
   const shown = (c, t) => (c.twins.has(t.id) ? Object.assign(copy(t), { likely: copy(c.twins.get(t.id)) }) : copy(t));
   const keep = (project, t) => { const c = cacheOf(project); c.seen.add(t.id); c.tickets.set(t.id, t); c.wrote.set(t.id, ++c.writes); c.wroteAt.set(t.id, Date.now()); return shown(c, t); };
@@ -296,14 +288,20 @@ function open(options) {
     if (c.refreshing) return c.refreshing;
     const began = Date.now(), seen = c.writes;
     c.refreshing = (async () => {
-      const pages = await api('GET', '/repos/' + repo + '/issues?state=all&sort=created&direction=asc&per_page=100', null, true);
-      const issues = (pages || []).flat().filter(isTicket);
-      const fresh = new Map(), unread = new Set();
+      const full = !c.listedAt || !c.sinceAt || began - c.fullAt > FULL_EVERY_MS;
+      const pages = await api('GET', '/repos/' + repo + '/issues?state=all&sort=created&direction=asc&per_page=100' + (full ? '' : '&since=' + encodeURIComponent(c.sinceAt)), null, true);
+      const all = (pages || []).flat();
+      const issues = all.filter(isTicket);
+      const fresh = full ? new Map() : new Map(c.tickets), unread = full ? new Set() : new Set(c.unread);
+      if (!full) for (const issue of all) if (!isTicket(issue)) { fresh.delete(String(issue.number)); unread.delete(String(issue.number)); }
       for (const issue of issues) {
-        if (unreadIssue(issue)) unread.add(String(issue.number));
+        if (unreadIssue(issue)) unread.add(String(issue.number)); else unread.delete(String(issue.number));
         dbIds.set(repo + ' #' + issue.number, issue.id);
         fresh.set(String(issue.number), ticketOf(issue, await blockersOf(repo, issue), await notesOf(repo, issue)));
       }
+      const newest = all.reduce((m, i) => (i.updated_at && i.updated_at > m ? i.updated_at : m), full ? '' : c.sinceAt);
+      c.sinceAt = newest || null;
+      if (full) c.fullAt = began;
       for (const [id, n] of c.wrote) if (n > seen && c.tickets.has(id)) fresh.set(id, c.tickets.get(id));
       warnOfTwins(c, fresh, !c.listedAt);
       c.tickets = fresh; c.listedAt = began; c.unread = unread;
@@ -406,14 +404,14 @@ function open(options) {
       if (!repo) return [];
       const c = cacheOf(project);
       if (!c.listedAt) await refresh(project, repo);
-      else if (Date.now() - c.listedAt > TTL) refresh(project, repo).catch((e) => console.error('Ticket store (github): ' + e.message));
+      else if (Date.now() - c.listedAt > TTL_NOW()) refresh(project, repo).catch((e) => console.error('Ticket store (github): ' + e.message));
       return sorted(c);
     },
     async get(project, id) {
       const repo = repoOf(project);
       if (!repo || !isNumber(id)) return null;
       const c = cacheOf(project);
-      if (c.tickets.has(String(id)) && (Date.now() - c.listedAt <= TTL || Date.now() - (c.wroteAt.get(String(id)) || 0) <= TTL)) return shown(c, c.tickets.get(String(id)));
+      if (c.tickets.has(String(id)) && (Date.now() - c.listedAt <= TTL_NOW() || Date.now() - (c.wroteAt.get(String(id)) || 0) <= TTL_NOW())) return shown(c, c.tickets.get(String(id)));
       const t = await fetchOne(repo, id);
       if (t) { settle(project, t); return keep(project, t); }
       c.tickets.delete(String(id));
