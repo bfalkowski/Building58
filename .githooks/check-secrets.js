@@ -24,9 +24,20 @@ const RULES = [
 ];
 // NAME = "value" or NAME=value. The value is judged by looksReal, since most of these in code are not secrets.
 const ASSIGNED = /(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?key|auth[_-]?token|private[_-]?key|client[_-]?secret)[\w-]*["']?\s*(?:=|:)\s*(["'`]?)([^\s"'`,;)]+)\1/gi;
+// A room key: RELAY_KEY=value, ?key=value or &key=value in a link, or key: 'value' in JSON or code. The room
+// generates 24 hex characters. The value counts as a key when it is 16 or more of A-Z a-z 0-9 _ - with a digit.
+// So <key>, $RELAY_KEY, key-one, pick-a-key, test-key and 'workflow-push 1' pass.
+const ROOM_KEYS = [
+  /\b[A-Z_]*RELAY_KEY["']?\s*=\s*["']?([\w-]+)/g,
+  /[?&]key=([\w-]+)/g,
+  /\bkey["']?\s*:\s*["']([\w-]+)["']/g
+];
 const PLACEHOLDER = /^(pick-a-|your[-_]|my[-_]|test|fake|dummy|example|sample|changeme|change-me|placeholder|none|null|undefined|true|false|xxx|\*\*\*|<|\$|\{|%)/i;
 const FILES = /(^|\/)(\.env(\.(?!example$|sample$|template$)[^/]+)?|\.envrc(\.(?!example$|sample$|template$)[^/]+)?|id_(rsa|dsa|ecdsa|ed25519)|[^/]+\.(pem|p12|pfx|key|keystore)|\.npmrc|\.netrc|credentials\.json)$/i;
 
+function looksLikeRoomKey(value) {
+  return value.length >= 16 && /\d/.test(value) && !PLACEHOLDER.test(value);
+}
 function looksReal(quote, value) {
   if (value.length < 8 || PLACEHOLDER.test(value)) return false;
   // Unquoted, it is usually code: process.env.X, crypto.randomBytes(16), a variable name.
@@ -39,6 +50,7 @@ function checkLine(line, options) {
   if ((!options || options.allow !== false) && line.includes('secret-check: allow')) return null;
   for (const [what, re] of RULES) if (re.test(line)) return what;
   for (const m of line.matchAll(ASSIGNED)) if (looksReal(m[1], m[2])) return 'a password or key being assigned';
+  for (const re of ROOM_KEYS) for (const m of line.matchAll(re)) if (looksLikeRoomKey(m[1])) return 'a room key';
   return null;
 }
 function git(...args) { return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }); }
