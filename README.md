@@ -86,7 +86,7 @@ missing. See [Models and skills](docs/manual/settings.html#models).
 
 ## Lint and test
 
-Install the packages once. A fresh clone runs `npm ci` first, and a Dev checkout in `.worktrees/` finds the main checkout's `node_modules` with no install of its own:
+Install the packages once. A fresh clone runs `npm ci` first, and a Dev checkout finds the main checkout's `node_modules` with no install of its own:
 
 ```
 npm ci

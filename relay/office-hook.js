@@ -128,8 +128,7 @@ function prMade(command, response) {
   return lines ? lines[lines.length - 1] : null;
 }
 function projectOf(cwd) {
-  const m = String(cwd).match(/^(.*)[\\/]\.worktrees[\\/][^\\/]+(?:[\\/]|$)/);
-  return path.basename(m ? m[1] : cwd);
+  return require('./worktrees.js').projectOf(cwd) || path.basename(String(cwd));
 }
 function summarize(p) {
   const out = { hook_event_name: p.hook_event_name, session_id: cut(p.session_id, 12) };
