@@ -109,3 +109,23 @@ test('with RELAY_REPO set, the Lead and the standing PM start in that folder, an
   assert.ok(sat.find((x) => x.role === 'pm').cwd.startsWith(fs.realpathSync(repo) + path.sep), 'the PM sits in a worktree of the project repo');
   assert.strictEqual(sat.find((x) => x.role === 'manager').cwd, fs.realpathSync(ROOT));
 });
+
+test('with a RELAY_REPO that does not exist, no Lead and no PM start, and the relay says why', async (t) => {
+  const home = newHome(), repo = path.join(home, 'gone');
+  const R = await relay({ ...ON, RELAY_PM_SEAT: '1', RELAY_REPO: repo }, home);
+  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
+  await until(async () => R.output().includes('Could not start the PM on ' + CHANNEL), 'the PM start to fail');
+  assert.ok(R.output().includes('Could not start a Lead on ' + CHANNEL + ': There is no folder ' + repo), 'the Lead says there is no folder');
+  assert.deepStrictEqual((await room(R)).terminals, []);
+});
+
+test('with a RELAY_REPO that is not a git repo, the Lead starts there and the PM starts there with no checkout of its own', async (t) => {
+  const home = newHome(), repo = path.join(home, 'plain');
+  fs.mkdirSync(repo);
+  const R = await relay({ ...ON, RELAY_PM_SEAT: '1', RELAY_REPO: repo }, home);
+  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
+  const sat = await until(async () => { const l = (await room(R)).terminals.filter((x) => x.running); return l.some((x) => x.lead) && l.some((x) => x.role === 'pm') && l; }, 'the Lead and the PM');
+  assert.strictEqual(sat.find((x) => x.lead).cwd, fs.realpathSync(repo));
+  assert.strictEqual(sat.find((x) => x.role === 'pm').cwd, fs.realpathSync(repo));
+  assert.ok(R.output().includes('The PM reads ' + repo + ' itself, with no checkout of its own: The PM needs a git repo'));
+});

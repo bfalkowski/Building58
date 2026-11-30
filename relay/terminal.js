@@ -906,6 +906,7 @@ async function handle(req, res, channel, rest, ctx) {
     const body = await ctx.readJson(req);
     if (t.lead && !t.exited && body.lead !== true) { ctx.problem(res, 409, 'lead', LEAD_STOP_SAYS); return true; }
     t.stoppedBy = ctx.agent ? 'Lead' : 'you';
+    if (!ctx.agent && t.task) require('./tasks.js').stoppedByPerson(channel, t.task);
     stop(t);
     ctx.send(res, 200, { ok: true }); return true;
   }
