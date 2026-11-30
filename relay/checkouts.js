@@ -20,6 +20,8 @@ const state = require('./state.js');
 const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const tasks = require('./tasks.js');
+const gh = require('./gh.js');
+const { oneLine } = require('./clean.js');
 const { git, excludeWorktrees, linkModules, writeStubEnv, mainCheckout, WORKTREES } = tasks;
 const history = require('./ticket-history.js');
 const { claim } = require('./lockfile.js');
@@ -243,23 +245,42 @@ async function mending(top, args, opts, log) {
   }
 }
 const hasCommits = (top) => git(top, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']).then(() => true, () => false);
+const PR_VIEW = 'headRefName,headRefOid,headRepository,headRepositoryOwner';
+async function fetchRef(top, source, refspec, pr, owner, name, log) {
+  const fetch = ['fetch', '--no-write-fetch-head', '--no-tags'];
+  if (source.remote) {
+    try { await mending(top, fetch.concat(source.remote, refspec), NO_PROMPT, log); return null; } catch (e) { return 'Could not fetch ' + pr + ': ' + unsecret(e.message); }
+  }
+  const failed = [];
+  for (const url of source.urls) {
+    try { await mending(top, fetch.concat(url, refspec), NO_PROMPT, log); return null; } catch (e) { failed.push(unsecret(url + ': ' + e.message)); }
+  }
+  return 'No remote of ' + top + ' is ' + owner + '/' + name + ', and fetching ' + pr + ' from its own repo failed. ' + failed.join(' ');
+}
+async function fetchBranch(c, top, source, pr, owner, name, log) {
+  let view;
+  try { view = JSON.parse(await gh.run(['pr', 'view', pr, '--json', PR_VIEW], { cwd: top })); } catch (e) { return 'gh could not name its branch: ' + oneLine(e.message, 200); }
+  const branch = view.headRefName, oid = view.headRefOid, from = view.headRepository && view.headRepositoryOwner && view.headRepositoryOwner.login + '/' + view.headRepository.name;
+  if (!branch || !oid || !from) return 'GitHub has no head branch for it, so it may be from a deleted fork.';
+  const own = from.toLowerCase() === (owner + '/' + name).toLowerCase();
+  const target = own ? source : { urls: ['https://github.com/' + from + '.git'] };
+  const failed = await fetchRef(top, target, '+refs/heads/' + branch + ':' + c.ref, pr, owner, name, log);
+  if (failed) return 'Could not fetch its branch ' + branch + ' from ' + from + ': ' + failed;
+  const got = await git(top, ['rev-parse', c.ref]);
+  if (got === oid) return null;
+  await git(top, ['update-ref', '-d', c.ref]).catch(() => {});
+  return 'Its branch ' + branch + ' on ' + from + ' is at ' + got.slice(0, 7) + ', not ' + oid.slice(0, 7) + ', the head GitHub names, so it was not used.';
+}
 async function forReview(c, top, pr, unlessAt, log) {
   const [, owner, name, number] = pr.match(PR_URL);
   const source = await sourceFor(top, owner, name);
   if (!source) return [400, { ok: false, error: 'no_remote', message: top + ' has no remote at github.com, so it cannot review ' + pr + '.' }];
   c.ref = 'refs/office/review/' + c.id;
-  const refspec = '+refs/pull/' + number + '/head:' + c.ref, fetch = ['fetch', '--no-write-fetch-head', '--no-tags'];
-  if (source.remote) {
-    try { await mending(top, fetch.concat(source.remote, refspec), NO_PROMPT, log); } catch (e) {
-      return [502, { ok: false, error: 'fetch', message: 'Could not fetch ' + pr + ': ' + unsecret(e.message) }];
-    }
-  } else {
-    if (!(await hasCommits(top))) return [400, { ok: false, error: 'no_commits', message: top + ' has no commits yet, so the relay cannot tell whether ' + pr + ' is of the same project. Review it from a clone of ' + owner + '/' + name + '.' }];
-    const failed = [];
-    for (const url of source.urls) {
-      try { await mending(top, fetch.concat(url, refspec), NO_PROMPT, log); failed.length = 0; break; } catch (e) { failed.push(unsecret(url + ': ' + e.message)); }
-    }
-    if (failed.length) return [502, { ok: false, error: 'fetch', message: 'No remote of ' + top + ' is ' + owner + '/' + name + ', and fetching ' + pr + ' from its own repo failed. ' + failed.join(' ') }];
+  if (!source.remote && !(await hasCommits(top))) return [400, { ok: false, error: 'no_commits', message: top + ' has no commits yet, so the relay cannot tell whether ' + pr + ' is of the same project. Review it from a clone of ' + owner + '/' + name + '.' }];
+  const failed = await fetchRef(top, source, '+refs/pull/' + number + '/head:' + c.ref, pr, owner, name, log);
+  if (failed) {
+    const other = await fetchBranch(c, top, source, pr, owner, name, log);
+    if (other) return [502, { ok: false, error: 'fetch', message: failed + ' The relay then tried the PR\'s branch by name. ' + other }];
   }
   c.commit = await git(top, ['rev-parse', c.ref]);
   if (source.urls && !(await git(top, ['merge-base', c.commit, 'HEAD']).then(() => true, () => false))) {
