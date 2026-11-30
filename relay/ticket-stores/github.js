@@ -154,6 +154,15 @@ function open(options) {
     return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(signOf(rest, number))) ? rest : null;
   }
 
+  function problemsOf(out) {
+    let body;
+    try { body = JSON.parse(out); } catch (e) { return ''; }
+    const list = body && Array.isArray(body.errors) ? body.errors : [];
+    const parts = list.slice(0, 5).map((x) => (x && typeof x === 'object' ? ['resource', 'field', 'code'].map((k) => (typeof x[k] === 'string' ? k + ' ' + x[k].slice(0, 40) : '')).filter(Boolean).join(' ') : ''));
+    const said = parts.filter(Boolean).join('; ');
+    return said ? ' (' + said + ')' : '';
+  }
+
   function api(method, route, input, paginate) {
     return new Promise((resolve, reject) => {
       const args = ['api', '--method', method, route, ...(input ? ['--input', '-'] : []), ...(paginate ? ['--paginate', '--slurp'] : [])];
@@ -167,9 +176,10 @@ function open(options) {
         clearTimeout(timer);
         if (code !== 0) {
           const m = /HTTP (\d{3})/.exec(err);
-          const e = new Error('gh api ' + method + ' ' + route + ': ' + (err.trim() || 'exit ' + code));
+          const said = problemsOf(out);
+          const e = new Error('gh api ' + method + ' ' + route + ': ' + (err.trim() || 'exit ' + code) + said);
           e.status = m ? Number(m[1]) : 0;
-          e.github = err.trim().replace(/^gh: /, '');
+          e.github = err.trim().replace(/^gh: /, '') + said;
           return reject(e);
         }
         try { resolve(out.trim() ? JSON.parse(out) : null); } catch (e) { reject(new Error('gh api ' + route + ' did not print JSON')); }
