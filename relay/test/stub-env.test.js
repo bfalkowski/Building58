@@ -176,3 +176,16 @@ test('list names ports with commas and a last and', () => {
   assert.strictEqual(stubEnv.list([1, 2]), '1 and 2');
   assert.strictEqual(stubEnv.list([1, 2, 3, 4]), '1, 2, 3 and 4');
 });
+
+test('a new stub .env avoids the ports of checkouts in the old folder and in the outside one', async (t) => {
+  const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'stub-env-')));
+  t.after(() => fs.rmSync(top, { recursive: true, force: true }));
+  const outside = path.join(top, 'outside');
+  const old = path.join(top, '.worktrees', 'old'), other = path.join(outside, 'other'), fresh = path.join(outside, 'fresh');
+  for (const f of [old, other, fresh]) fs.mkdirSync(f, { recursive: true });
+  const a = await stubEnv.write(top, old, ['.worktrees', outside]);
+  const b = await stubEnv.write(top, other, ['.worktrees', outside]);
+  const c = await stubEnv.write(top, fresh, ['.worktrees', outside]);
+  const all = [a, b, c].flatMap((x) => x.ports);
+  assert.strictEqual(new Set(all).size, all.length, JSON.stringify(all));
+});

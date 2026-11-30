@@ -22,7 +22,8 @@ const delivery = require('./delivery.js');
 const tasks = require('./tasks.js');
 const gh = require('./gh.js');
 const { oneLine } = require('./clean.js');
-const { git, excludeWorktrees, linkModules, writeStubEnv, mainCheckout, WORKTREES } = tasks;
+const { git, linkModules, writeStubEnv, mainCheckout } = tasks;
+const worktrees = require('./worktrees.js');
 const history = require('./ticket-history.js');
 const { claim } = require('./lockfile.js');
 
@@ -323,9 +324,8 @@ async function make(channel, body, ctx, ask) {
 
   const repo = await mainCheckout(top), id = crypto.randomBytes(3).toString('hex'), kind = pr ? 'reviewer' : 'worker';
   const name = (pr ? 'review-' : 'worker-') + id;
-  const c = { id, kind, repo, from, path: path.join(repo, WORKTREES, name), branch: pr ? null : name, ref: null, pr, commit: null, createdAt: new Date().toISOString() };
+  const c = { id, kind, repo, from, path: path.join(worktrees.dirFor(repo), name), branch: pr ? null : name, ref: null, pr, commit: null, createdAt: new Date().toISOString() };
   try {
-    await excludeWorktrees(repo);
     const refused = pr ? await forReview(c, top, pr, unlessAt, ctx.log) : await forWorker(c, top);
     if (refused) return refused;
     await linkModules(repo, c.path);
@@ -363,13 +363,12 @@ async function forPm(channel, { top, base, title, cols, rows, standing }, ctx) {
     const own = { cwd: top, title, role: 'pm', cols, rows };
     const seat = standing ? { standing: true } : undefined;
     const repo = await mainCheckout(top), id = crypto.randomBytes(3).toString('hex');
-    const c = { id, kind: 'pm', repo, from: top, path: path.join(repo, WORKTREES, 'pm-' + id), branch: null, ref: null, pr: null, base, commit: null, createdAt: new Date().toISOString() };
+    const c = { id, kind: 'pm', repo, from: top, path: path.join(worktrees.dirFor(repo), 'pm-' + id), branch: null, ref: null, pr: null, base, commit: null, createdAt: new Date().toISOString() };
     try {
       if (!(await tasks.hasBranch(repo, base))) throw new Error(base + ' has no commits yet');
       const checked = await tasks.checkRemote(repo, base);
       if (PM_NOTES[checked.state]) ctx.log('The PM reads ' + base + ' as it is here: ' + PM_NOTES[checked.state](c, checked.remote));
       c.commit = await git(repo, ['rev-parse', checked.start + '^{commit}']);
-      await excludeWorktrees(repo);
       await git(repo, ['worktree', 'add', '--detach', c.path, c.commit]);
       await linkModules(repo, c.path);
     } catch (e) {

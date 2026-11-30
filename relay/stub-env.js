@@ -40,13 +40,16 @@ function ours(folder) {
   return text.slice(cut) === sealOf(body) ? portsIn(body) : null;
 }
 function held(top, worktrees, folder) {
-  const dir = path.join(top, worktrees), out = new Set();
-  let names = [];
-  try { names = fs.readdirSync(dir); } catch (e) { return out; }
-  for (const name of names) {
-    const other = path.join(dir, name);
-    if (other === folder) continue;
-    for (const p of portsIn(read(path.join(other, NAME))) || []) out.add(p);
+  const out = new Set();
+  for (const w of [].concat(worktrees)) {
+    const dir = path.resolve(top, w);
+    let names = [];
+    try { names = fs.readdirSync(dir); } catch (e) { continue; }
+    for (const name of names) {
+      const other = path.join(dir, name);
+      if (other === folder) continue;
+      for (const p of portsIn(read(path.join(other, NAME))) || []) out.add(p);
+    }
   }
   return out;
 }
