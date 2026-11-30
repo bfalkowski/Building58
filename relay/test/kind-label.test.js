@@ -15,7 +15,7 @@ test('a task\'s PR gets its ticket\'s kind label once the task links the PR, and
   const repo = makeRepo(home);
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-')), issuesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-github-'));
   const R = await relay({ RELAY_WIP_LIMIT: '3', RELAY_TICKET_STORE: path.join(ROOT, 'relay', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', RELAY_TICKET_FOLDER: repo, RELAY_TICKET_CACHE_MS: '0', GH_CMD: path.join(__dirname, 'fake-gh-both.js'), FAKE_GH_DIR: ghDir, FAKE_GITHUB_DIR: issuesDir }, home);
-  t.after(async () => { await R.kill(); await R.remove(); removeDir(ghDir); removeDir(issuesDir); });
+  t.after(async () => { try { await R.kill(); await R.remove(); } finally { removeDir(ghDir); removeDir(issuesDir); } });
   const edited = () => { try { return fs.readFileSync(path.join(ghDir, 'edited.log'), 'utf8'); } catch (e) { return ''; } };
   const open = async (body, pr) => {
     const ticket = (await R.call('POST', '/tickets', Object.assign({ repo }, body))).body.ticket;

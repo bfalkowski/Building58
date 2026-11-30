@@ -78,7 +78,7 @@ test('quiet, stuck and gone, on the Floor and in the COO\'s measures', async (t)
 test('Autopilot: a quiet Dev keeps its task, a stuck one hands it to you, and it comes back when it moves', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: '3000', RELAY_STALL_MS: String(STALL) });
-  t.after(async () => { await R.stop(); removeDir(gh); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(gh); } });
   const repo = makeRepo(R.home);
   const ticket = (await R.call('POST', '/tickets', { title: 'Think for a long time', repo })).body.ticket;
   const taskOf = async () => (await R.call('GET', '/tasks')).body.tasks.find((x) => x.ticket === ticket.id);

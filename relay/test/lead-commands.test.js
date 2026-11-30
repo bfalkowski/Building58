@@ -27,7 +27,7 @@ async function office() {
   await hook(lead, { hook_event_name: 'UserPromptSubmit', title: '' }); await hook(lead, { hook_event_name: 'Stop' });
   assert.strictEqual((await R.call('POST', '/terminals/lead', { terminal: lead.id })).body.lead, true);
   const token = await until(() => { try { return { 'X-Office-Token': sessionToken(lead.sessionId) }; } catch (e) { return null; } }, 'the token');
-  const done = async () => { await R.kill().catch(() => {}); await R.remove(); removeDir(gh); };
+  const done = async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } };
   return { R, dev, lead, task, token, done, hook,  rowOf: async (id) => (await R.call('GET', '/floor')).body.sessions.find((r) => r.terminal === id) };
 }
 
