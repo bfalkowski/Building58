@@ -8,7 +8,7 @@
 // that shared config, so this marks that prompt dismissed (relay/known-prompts.js). It also asks whether to
 // trust each new folder, and a new task's checkout is a new folder. The person listed
 // the repos in ROOM_REPOS, and the room runs from the Building58 folder, so those folders are marked trusted:
-// Claude Code trusts a folder inside a trusted one, so each checkout under .worktrees starts with no question. It reads the
+// Claude Code trusts a folder inside a trusted one, so each checkout under .worktrees starts with no question, and so does one in the room's checkout folder (relay/worktrees.js), which is marked trusted too. It reads the
 // sign-in from `claude auth status`, which sees that a token is there, not that it works.
 //
 // GitHub: with GITHUB_APP_ID, the room acts as that GitHub App (relay/github-app.js): this makes its first
@@ -159,9 +159,10 @@ function skills(env, run) {
   return lines.concat('Skills: ' + parts.join('. ') + '.');
 }
 
+const trustedFolders = (home, env) => [path.join(home, 'building58'), require('./worktrees.js').root(env)].concat(repoList(env.ROOM_REPOS).ok.map((r) => path.join(home, 'repos', r.name)));
 async function main(env) {
   const home = os.homedir();
-  const trusted = [path.join(home, 'building58'), require('./worktrees.js').root(env)].concat(repoList(env.ROOM_REPOS).ok.map((r) => path.join(home, 'repos', r.name)));
+  const trusted = trustedFolders(home, env);
   try { claudeConfig(env, trusted); } catch (e) { console.log('Claude Code: could not write its settings: ' + said(e)); }
   console.log(claudeSignIn());
   console.log(env.GITHUB_APP_ID ? await gitHubApp(env) : gitHub(env));
@@ -170,4 +171,4 @@ async function main(env) {
 }
 
 if (require.main === module) main(process.env).catch((e) => console.log('Setup: ' + said(e)));
-module.exports = { claudeConfig, repoList, skills };
+module.exports = { claudeConfig, repoList, skills, trustedFolders };
