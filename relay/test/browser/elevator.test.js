@@ -22,7 +22,17 @@ test.describe('the elevator, with WebGL, in software', () => {
   };
   const level = (p) => p.page.evaluate(() => window.run.level());
   const still = (p) => until(p, () => { const k = JSON.stringify(window.run.level().camera), same = window.stillAt === k; window.stillAt = k; return same; });
-  const wall = async (p, floor) => { await still(p); return p.page.evaluate((f) => window.run.level().buttons.find((b) => b.floor === f), floor); };
+  const wall = async (p, floor) => {
+    await p.page.evaluate(() => window.run.tags(false));
+    await still(p);
+    const b = await p.page.evaluate((f) => {
+      const hit = window.run.level().buttons.find((x) => x.floor === f);
+      const top = hit && document.elementFromPoint(hit.x, hit.y);
+      return hit && { ...hit, top: top ? top.tagName + '#' + top.id + '.' + top.className : null, canvas: !!top && top.id === 'world' };
+    }, floor);
+    if (b) assert.ok(b.canvas, 'the ' + floor + ' wall button at ' + Math.round(b.x) + ',' + Math.round(b.y) + ' is covered by ' + b.top);
+    return b;
+  };
 
   pageTest('the floor buttons take the view up to the executive floor and back to the first view', () => o, async (p) => {
     await open(p);

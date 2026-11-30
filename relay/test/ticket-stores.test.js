@@ -212,6 +212,13 @@ test('github: a call that fails says what gh said', async () => {
   await assert.rejects(s.list('p'), /gh auth login first/);
 });
 
+test('github: a 422 names the field and code GitHub refused, and no secret', async () => {
+  const s = onGithub();
+  const t = await s.create('p', { title: 'A', body: 'B', status: 'ready', priority: 'normal', repo: '/r', createdBy: 'you', blockedBy: [] });
+  fs.writeFileSync(path.join(s.dir, 'fail.json'), JSON.stringify({ status: 422, fail: 'Validation Failed', match: 'PATCH', errors: [{ resource: 'Issue', field: 'state_reason', code: 'inv\nalid', token: 'ghp_secret' }] }));
+  await assert.rejects(s.update('p', t.id, { status: 'done' }), (e) => /Validation Failed \(HTTP 422\)/.test(e.message) && /field state_reason code inv alid/.test(e.message.split('\n').slice(-1)[0]) && e.message.split('\n').length === 1 && !/ghp_secret/.test(e.message));
+});
+
 test('github: a note another key signed is kept as it is, so a lost key cannot rewrite the repo and base', async () => {
   const s = onGithub();
   const t = await s.create('p', { title: 'A', body: 'B', status: 'ready', priority: 'normal', repo: '/real/repo', base: 'feature-x', createdBy: 'you', blockedBy: [] });
