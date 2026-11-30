@@ -398,7 +398,7 @@ pageTest('a card can be put on hold, shaped, and rejected as replaced by a desig
   await card(shaped).getByRole('button', { name: 'Replaced' }).click();
   await page.getByLabel('Ticket that replaces ' + shaped).fill(design);
   await card(shaped).getByRole('button', { name: 'Reject as replaced' }).click();
-  await page.locator('#board-rejected summary', { hasText: 'Rejected (1)' }).waitFor();
+  await card(shaped).waitFor({ state: 'detached' });
   const gone = (await o.R.call('GET', '/tickets/' + shaped)).body.ticket;
   assert.deepStrictEqual([gone.status, gone.closedAs, gone.closedFor], ['rejected', 'replaced', [design]]);
   await o.R.call('POST', '/tickets/' + design + '/move', { to: 'rejected' });
