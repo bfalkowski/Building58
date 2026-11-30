@@ -384,11 +384,26 @@ function ofTaskRepo(task, url) {
   const [, owner, name] = url.match(/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\//);
   return !names.size || names.has((owner + '/' + name).toLowerCase());
 }
+const hooking = new Map();
 function noteHook(channel, ev) {
   if (!ev || !ev.pr_url || !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(ev.pr_url)) return;
   const task = ofHook(channel, ev);
   if (!task || task.pr === ev.pr_url || !ofTaskRepo(task, ev.pr_url)) return;
-  task.pr = ev.pr_url; record(task, { type: 'pr', pr: ev.pr_url }); save();
+  if (!task.branch || !task.repo || !fs.existsSync(task.repo)) return takeHooked(channel, task, ev.pr_url);
+  const key = channel + '/' + task.id;
+  const next = (hooking.get(key) || Promise.resolve()).then(() => gh.run(['pr', 'view', ev.pr_url, '--json', 'headRefName,isCrossRepository'], { cwd: task.repo, timeout: 20000 })).then((out) => JSON.parse(out)).catch((e) => {
+    log('Could not read the branch of ' + ev.pr_url + ': ' + e.message);
+    return {};
+  }).then((head) => {
+    if (head.headRefName && (head.headRefName !== task.branch || head.isCrossRepository)) return log('Left the link ' + ev.pr_url + ' to the PR search: its branch is ' + head.headRefName + ', not ' + task.branch + '.');
+    takeHooked(channel, task, ev.pr_url);
+  }).catch((e) => log('Could not take the link ' + ev.pr_url + ': ' + e.message)).finally(() => { if (hooking.get(key) === next) hooking.delete(key); });
+  hooking.set(key, next);
+  return next;
+}
+function takeHooked(channel, task, url) {
+  if (task.pr === url) return;
+  task.pr = url; record(task, { type: 'pr', pr: url }); save();
   events.emit('pr', channel, task);
 }
 let log = () => {};
