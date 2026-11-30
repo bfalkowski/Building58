@@ -729,7 +729,7 @@ for (const [name, chosen] of [['a random key', ''], ['a chosen key', 'chosen-key
     fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nenv >> "$ENV_LOG"\nexec "' + process.execPath + '" "' + path.join(__dirname, 'fake-gh.js') + '" "$@"\n', { mode: 0o755 });
     const { R, repo } = await updatable({ RELAY_KEY: chosen, RELAY_ROLLBACK: '1', PATH: bin + ':' + process.env.PATH, ENV_LOG: log, GH_CMD: path.join(bin, 'gh'), FAKE_GH_DIR: gh });
     t.after(async () => { await R.kill().catch(() => {}); await R.remove(); removeDir(tmp); });
-    const key = chosen || (await until(() => R.output().match(/Key: ([0-9a-f]{24})/), 'the key'))[1];
+    const key = chosen || (await until(() => { try { return fs.readFileSync(path.join(R.home, '.office-world', 'relay-key'), 'utf8').trim(); } catch (e) { return null; } }, 'the key'));
     await until(() => /passed its check/.test(R.output()), 'the rollback check');
     const call = (method, p, body) => R.call(method, p, body, { Authorization: 'Bearer ' + key });
     assert.strictEqual((await call('POST', '/terminals', { cwd: repo })).status, 201);
