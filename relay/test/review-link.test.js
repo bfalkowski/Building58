@@ -25,7 +25,7 @@ const GRACE = 1500;
 test('a posted review stays linked to its verdict, whatever comes after it', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: String(GRACE) });
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');

@@ -16,7 +16,7 @@ const url = (n) => 'https://github.com/acme/widgets/pull/' + n;
 test('a PR merged or closed on GitHub shows in Needs you and on the card', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_REVIEW_GRACE_MS: '600000', RELAY_CHAT_POLL_SECONDS: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
-  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); removeDir(gh); });
+  t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
   git(R.home, 'init', '-q', '--bare', origin);

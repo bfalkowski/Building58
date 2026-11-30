@@ -227,12 +227,12 @@ async function move(channel, ticket, body, agent) {
   });
 }
 
-const GH = process.env.GH_CMD || 'gh';
-const run = (cmd, args, cwd) => new Promise((done) => (cmd === GH && require('./gh.js').count(args), execFile(cmd, args, { cwd, timeout: 20000, env: Object.assign({}, process.env, { GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0' }) }, (err, out, errOut) => done(err ? { err: String(errOut || err.message).trim().split('\n')[0] } : { out }))));
+const gh = (args, cwd) => require('./gh.js').exec(args, { cwd, timeout: 20000 }).then((r) => (r.err ? { err: String(r.stderr || r.err.message).trim().split('\n')[0] } : { out: r.stdout }));
+const run = (cmd, args, cwd) => new Promise((done) => execFile(cmd, args, { cwd, timeout: 20000, env: Object.assign({}, process.env, { GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0' }) }, (err, out, errOut) => done(err ? { err: String(errOut || err.message).trim().split('\n')[0] } : { out })));
 const ownerRepo = (link) => { const m = /github\.com[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i.exec(link) || /github\.com\/([\w.-]+)\/([\w.-]+)\/pull\//i.exec(link); return m ? (m[1] + '/' + m[2]).toLowerCase() : null; };
 async function prDoubt(ticket, pr) {
   if (!ticket.repo || !fs.existsSync(ticket.repo)) return ['pr_unchecked', ticket.id + ' names no repo on this computer, so the relay cannot check that ' + pr + ' merged there. Ask the person to mark it Done.'];
-  const view = await run(GH, ['pr', 'view', pr, '--json', 'state,url'], ticket.repo);
+  const view = await gh(['pr', 'view', pr, '--json', 'state,url'], ticket.repo);
   let got = null;
   try { got = view.out && JSON.parse(view.out); } catch (e) { got = null; }
   if (!got || !got.state) return ['pr_unchecked', 'gh could not read ' + pr + (view.err ? ': ' + view.err : '') + '. Check the link, or ask the person to mark ' + ticket.id + ' Done.'];
@@ -276,8 +276,7 @@ function sessionMayOrder(channel, agent, id) {
   if (agent.lead) return leadMayOrder(channel, id);
   if (agent.role !== 'pm') return NOT_YOURS;
   if (!trust.may(trust.ORDER)) return 'The person has not let the PM set the order. They raise PM trust to Order in Settings. Until then, recommend an order and let them set it.';
-  const newest = terminal.all(channel).filter((t) => t.role === 'pm').sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)))[0];
-  if (newest !== agent) return 'Another PM started after this one, and only the newest PM may set the order.';
+  if (pmCheck.seat(channel) !== agent) return 'Another PM is running, and only the standing PM, or else the newest running PM, may set the order.';
   return null;
 }
 function orderOff(channel, agent, id) {
@@ -480,7 +479,7 @@ function adviceFrom(body) {
 function advise(channel, ticket, body, agent) {
   if (!agent || agent.role !== 'pm') return [403, { ok: false, error: 'forbidden', message: 'Only the PM answers the check of a ticket.' }];
   if (!trust.may(trust.ADVISE)) return [403, { ok: false, error: 'forbidden', message: 'PM trust is Off, so the PM does not check tickets.' }];
-  if (pmCheck.seat(channel) !== agent) return [403, { ok: false, error: 'forbidden', message: 'Another PM started after this one, and only the newest PM may answer the check.' }];
+  if (pmCheck.seat(channel) !== agent) return [403, { ok: false, error: 'forbidden', message: 'Another PM is running, and only the standing PM, or else the newest running PM, may answer the check.' }];
   const { advice, error } = adviceFrom(body);
   if (error) return error;
   return inTurn(channel, async () => {

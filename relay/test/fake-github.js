@@ -57,7 +57,8 @@ function handle() {
       repo.next++; repo.issues.push(issue); status = 201; return view(issue);
     }
     const all = new URLSearchParams(query).get('state') === 'all';
-    return repo.issues.filter((i) => all || i.state === 'open').map(view);
+    const since = new URLSearchParams(query).get('since');
+    return repo.issues.filter((i) => (all || i.state === 'open') && (!since || i.updated_at >= since)).map(view);
   }
   const issue = repo.issues.find((i) => i.number === Number(num));
   if (!issue) { status = 404; return 'Not Found'; }

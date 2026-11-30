@@ -80,6 +80,20 @@ test('task checkouts get a stub .env', async (t) => {
   });
 });
 
+test('Add worker checkouts get a stub .env too', async (t) => {
+  const R = await relay();
+  t.after(R.stop);
+  const repo = project(R.home, 'worker', '.env');
+  const r = await R.call('POST', '/checkouts', { from: repo });
+  assert.ok(r.status < 300, JSON.stringify(r.body));
+  const folder = r.body.checkout.path;
+  const text = read(folder);
+  assert.ok(!text.includes(MAIN_VALUE) && !text.includes('prod'), 'no value of the main .env: ' + text);
+  assert.strictEqual(value(text, 'API_TOKEN'), 'stub');
+  assert.deepStrictEqual(stubEnv.ours(folder), [value(text, 'PORT'), value(text, 'E2E_PORT')].map(Number));
+  assert.strictEqual(sh(folder, 'status', '--porcelain'), '');
+});
+
 test('a port something listens on is passed over', async (t) => {
   const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'stub-env-')));
   t.after(() => fs.rmSync(top, { recursive: true, force: true }));

@@ -20,7 +20,7 @@ const state = require('./state.js');
 const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const tasks = require('./tasks.js');
-const { git, excludeWorktrees, linkModules, mainCheckout, WORKTREES } = tasks;
+const { git, excludeWorktrees, linkModules, writeStubEnv, mainCheckout, WORKTREES } = tasks;
 const history = require('./ticket-history.js');
 const { claim } = require('./lockfile.js');
 
@@ -308,6 +308,7 @@ async function make(channel, body, ctx, ask) {
     const refused = pr ? await forReview(c, top, pr, unlessAt, ctx.log) : await forWorker(c, top);
     if (refused) return refused;
     await linkModules(repo, c.path);
+    if (!pr) await writeStubEnv(repo, c.path).catch((e) => ctx.log('Could not write a stub .env in ' + c.path + ': ' + e.message));
   } catch (e) {
     if (c.ref) await git(repo, ['update-ref', '-d', c.ref]).catch(() => {});
     return [500, { ok: false, error: 'git', message: e.message }];

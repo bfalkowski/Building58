@@ -183,7 +183,7 @@ async function replyBrief(pr) {
     const mine = got.failed ? [] : got.items.filter((i) => i.body.startsWith(prComments.DEV_MARK)).sort((a, b) => (a.at || 0) - (b.at || 0));
     if (mine.length) reply = keepLines(mine[mine.length - 1].body.replace(prComments.DEV_MARK, '').trim(), 3000);
   } catch (e) { reply = ''; }
-  return prBrief(pr) + ' The review of this commit asked for fixes. Its Dev answered with a reply on the PR and pushed no new commit, so read the same commit again. Check the Dev\'s reply (gh pr view ' + pr + ' --comments): if it fixes a finding that is not in the code, such as the PR description, say whether that finding is now fixed; if it gives a reason a finding is not a bug, say whether the reason holds. A finding the reply does not answer keeps its kind.' + (reply ? ' The Dev\'s reply:\n' + reply : '');
+  return prBrief(pr) + ' The review of this commit asked for fixes. Its Dev answered with a reply or a new PR description and pushed no new commit, so read the same commit again (gh pr view ' + pr + ' shows the description). Check the Dev\'s reply (gh pr view ' + pr + ' --comments): if it fixes a finding that is not in the code, such as the PR description, say whether that finding is now fixed; if it gives a reason a finding is not a bug, say whether the reason holds. A finding the reply does not answer keeps its kind.' + (reply ? ' The Dev\'s reply:\n' + reply : '');
 }
 async function followUp(channel, pr, from) {
   const rec = recOf(channel, pr), p = rec.pending;
@@ -474,6 +474,10 @@ function noteHook(channel, ev) {
   if (t && ev.posted && ev.posted.kind === 'comment' && ev.posted.url) {
     const pr = prOf(channel, t), rec = pr && recOf(channel, pr);
     if (rec && rec.head && ev.posted.url.startsWith(pr + '#')) { rec.replied = rec.head; save(); }
+  }
+  if (t && ev.edited && ev.edited.repo && ev.edited.pr) {
+    const pr = prOf(channel, t), rec = pr && recOf(channel, pr);
+    if (rec && rec.head && pr.toLowerCase().endsWith('/' + String(ev.edited.repo).toLowerCase() + '/pull/' + ev.edited.pr)) { rec.replied = rec.head; save(); }
   }
   if (t && ev.hook_event_name === 'Stop') oweReply(channel, t);
   if (ev.pushed && t) {
