@@ -41,11 +41,11 @@ pageTest('the note for a filed ticket with likely duplicates is a warning, not a
     await page.fill('#ticket-body', 'Same words.');
     await page.click('#ticket-form button[type=submit]');
   };
-  await file('Radio clips at high volume today');
+  await file('Paint the lobby wall blue today');
   await page.locator('#ticket-note', { hasText: /^Filed T-\d+\.$/ }).waitFor();
   const color = () => page.locator('#ticket-note').evaluate((n) => getComputedStyle(n).color);
   const plain = await color();
-  await file('Radio clips at high volume now');
+  await file('Paint the lobby wall blue now');
   await page.locator('#ticket-note', { hasText: /It looks like/ }).waitFor();
   assert.strictEqual(await page.locator('#ticket-note').getAttribute('data-bad'), 'warn');
   const warn = await color();
