@@ -1,0 +1,372 @@
+{
+  "exhibit_version": "0.1.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "7f227245d6b0cb6d26980d350a93853fd5cfcb8f9ed44f6b2a0d0df1963b0545"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 775,
+  "base": "cd43d3e875fbdd23773f538ecba199bb01bedc24",
+  "head": "e3495f7e1da2fe29b06fd87c513286cc35f5e3db",
+  "classification": {
+    "kinds": [
+      "code",
+      "docs",
+      "needs-you",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "failed",
+      "details": {
+        "base": {
+          "passed": 1979,
+          "failed": 1,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 1984,
+          "failed": 1,
+          "skipped": 0,
+          "flaky": 1
+        },
+        "failed_on_head": [
+          "relay/test/floor.test.js > the floor names a merge hold for a Dev whose PR is open > while the Dev works on its open PR, a merge waits for it"
+        ]
+      },
+      "author": "builder",
+      "duration_ms": 2298020
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "manual",
+        "run": "npm ci --ignore-scripts --no-audit --no-fund && node relay/test/run.js relay/test/manual.test.js"
+      },
+      "kinds": [
+        "docs"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/manual/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 998
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/needs-you-plan.test.js",
+          "relay/test/ticket-approved-text.test.js",
+          "relay/test/ticket-stores.test.js",
+          "relay/test/tickets.test.js"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/needs-you-plan.test.js > test > the most urgent kind comes first, and every kind has a rule",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/ticket-approved-text.test.js > test > a body edited on GitHub with the note kept is no longer approved, and it cannot start",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/ticket-approved-text.test.js > test > a title edited on GitHub takes the approval away, Needs you says what changed, and approving again clears it",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/ticket-approved-text.test.js > test > an approval with no hash yet takes the text as first read, and an edit after that is caught",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/ticket-approved-text.test.js > test > the flag stays through a write that is not an approval, and rejecting ends it",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/ticket-stores.test.js > test > github: blockers are issue dependencies, and the rest is hidden in the body",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/tickets.test.js > test > a ticket filed on GitHub with only a label lists, works in the relay's folder, and starts",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/tickets.test.js > tickets on the github store > starting makes a task with the ticket as its brief",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/needs-you-plan.test.js > test > a Dev that stopped with no PR: prompt it",
+          "relay/test/needs-you-plan.test.js > test > a GitHub write that failed: one line for the issue, with GitHub's message and the next try, after the desks",
+          "relay/test/needs-you-plan.test.js > test > a PR Autopilot handed over stays a decision after review news moves its task out of Waiting on you",
+          "relay/test/needs-you-plan.test.js > test > a PR Autopilot handed over: decide on it, with its reason",
+          "relay/test/needs-you-plan.test.js > test > a PR handed over because no review can start offers Get a review",
+          "relay/test/needs-you-plan.test.js > test > a PR merged on GitHub gives a Done line, and one closed with no merge gives a line with no Done",
+          "relay/test/needs-you-plan.test.js > test > a PR only the person may merge: merge it",
+          "relay/test/needs-you-plan.test.js > test > a PR whose automatic review could not start: get a review, with the reason (T-350)",
+          "relay/test/needs-you-plan.test.js > test > a hand-over whose Dev says a finding is a bug offers Fix it, and no other hand-over does",
+          "relay/test/needs-you-plan.test.js > test > a handed-over PR that merged or closed on GitHub is no decision, with its card still in Changes requested",
+          "relay/test/needs-you-plan.test.js > test > a posted fix verdict after the hand-over, with its Dev running: move the card, the Dev fixes it",
+          "relay/test/needs-you-plan.test.js > test > a posted fix verdict after the hand-over, with its Dev stopped: bring the Dev back to fix it",
+          "relay/test/needs-you-plan.test.js > test > a posted merge verdict after the hand-over: merge the PR, unless newer commits need a review",
+          "relay/test/needs-you-plan.test.js > test > a push the push hold refused: look at the PR, with a Fix it that lifts the hold, ahead of the hand-over",
+          "relay/test/needs-you-plan.test.js > test > a saved message that has waited long for a running session: open that session, with why",
+          "relay/test/needs-you-plan.test.js > test > a session that asks for permission: approve it, at its seat",
+          "relay/test/needs-you-plan.test.js > test > a session that waits on an answer, or shows a question on its screen: answer it",
+          "relay/test/needs-you-plan.test.js > test > a session the relay told something that did not start: open it",
+          "relay/test/needs-you-plan.test.js > test > a task in Waiting on you: look at it, with the note that put it there",
+          "relay/test/needs-you-plan.test.js > test > a task whose session ended before a PR: bring it back",
+          "relay/test/needs-you-plan.test.js > test > another relay on the room's state folder: stop it, with its Stop button, before anything else",
+          "relay/test/needs-you-plan.test.js > test > no item twice for the same cause",
+          "relay/test/needs-you-plan.test.js > test > notes signed with another key give one line that names the fix",
+          "relay/test/needs-you-plan.test.js > test > nothing needs the person: the list is empty",
+          "relay/test/needs-you-plan.test.js > test > reviews wait for a desk and the relay may stop no session: one line names the wait, after the questions",
+          "relay/test/needs-you-plan.test.js > test > text from a session is cleaned to one line",
+          "relay/test/needs-you-plan.test.js > test > with no review after the hand-over, the line keeps Autopilot's reason",
+          "relay/test/ticket-approved-text.test.js > test > an edit through the relay by the person keeps the approval of the new text",
+          "relay/test/ticket-approved-text.test.js > test > an untouched approved issue stays approved",
+          "relay/test/ticket-stores.test.js > test > github: a 422 names the field and code GitHub refused, and no secret",
+          "relay/test/ticket-stores.test.js > test > github: a call that fails says what gh said",
+          "relay/test/ticket-stores.test.js > test > github: a channel with no repo has no tickets and cannot file one",
+          "relay/test/ticket-stores.test.js > test > github: a create that fails part way leaves no ticket and no open issue",
+          "relay/test/ticket-stores.test.js > test > github: a note another key signed is kept as it is, so a lost key cannot rewrite the repo and base",
+          "relay/test/ticket-stores.test.js > test > github: a note is an issue comment the relay signed, and it reads back as a note",
+          "relay/test/ticket-stores.test.js > test > github: a read after the first asks only for issues changed since, and still shows the closed ones",
+          "relay/test/ticket-stores.test.js > test > github: a ticket carries its issue URL, and the URL is not written into the note",
+          "relay/test/ticket-stores.test.js > test > github: a ticket carries no issue URL that is not an issue page on GitHub",
+          "relay/test/ticket-stores.test.js > test > github: a ticket with a kind has the label kind:<kind>, a changed kind swaps it, and no kind adds none",
+          "relay/test/ticket-stores.test.js > test > github: a write nobody tries again clears at the first read after its wait, and the next failure still waits longer",
+          "relay/test/ticket-stores.test.js > test > github: a write that fails is named with GitHub's message and the next try, and a write that later succeeds clears it",
+          "relay/test/ticket-stores.test.js > test > github: a write that fails waits before its next try, so a read each second makes a few tries a minute, not one each",
+          "relay/test/ticket-stores.test.js > test > github: an issue filed on GitHub is a ticket once it has a room label, and a cached list catches up",
+          "relay/test/ticket-stores.test.js > test > github: an issue filed on GitHub that looks like an open ticket shows its twin on its card, once",
+          "relay/test/ticket-stores.test.js > test > github: an issue fixed on GitHub by hand clears its failed write at the next read",
+          "relay/test/ticket-stores.test.js > test > github: blockers are read again only when the issue changed, so a refresh costs one list request",
+          "relay/test/ticket-stores.test.js > test > github: every call of the store is counted by the one door, and a paused budget stops the refresh",
+          "relay/test/ticket-stores.test.js > test > github: notes signed with another key are counted, logged once, and a person's move signs a new note",
+          "relay/test/ticket-stores.test.js > test > github: only an issue with comments costs a request to read them, and a write reuses them",
+          "relay/test/ticket-stores.test.js > test > github: status and priority are labels, and done and rejected close the issue",
+          "relay/test/ticket-stores.test.js > test > github: the key from the environment is the same on every relay, so two relays read each other's notes",
+          "relay/test/ticket-stores.test.js > test > github: the repo is kept as owner/name, and read back as this computer's clone",
+          "relay/test/ticket-stores.test.js > test > github: the waits between tries grow, and stop at the cap",
+          "relay/test/ticket-stores.test.js > test > github: tickets already on GitHub when the relay starts are not warned about",
+          "relay/test/ticket-stores.test.js > test > local: an unreadable file is kept aside, not written over",
+          "relay/test/ticket-stores.test.js > test > local: tickets and numbering survive reopening",
+          "relay/test/tickets.test.js > test > Start again on a deleted base leaves a ticket that can be rejected",
+          "relay/test/tickets.test.js > test > Start and Merged elsewhere at once leave one consistent ticket",
+          "relay/test/tickets.test.js > test > Start pressed while a move to Done is still writing waits for it, and loses",
+          "relay/test/tickets.test.js > test > a GitHub write that fails: the Board still reads, the card and Needs you name it once, and a later write clears it",
+          "relay/test/tickets.test.js > test > a PM that leaves a file keeps its checkout, and the checkouts route names the PM",
+          "relay/test/tickets.test.js > test > a base ahead of its remote keeps its commits, and the brief says the PR will show them",
+          "relay/test/tickets.test.js > test > a base behind its remote starts from the remote, and leaves the local branch alone",
+          "relay/test/tickets.test.js > test > a base change at the same moment as Start either lands first or is refused, never half",
+          "relay/test/tickets.test.js > test > a base change that would make two open tickets with one title on one branch is refused",
+          "relay/test/tickets.test.js > test > a base force-pushed on the remote is not mistaken for an unreachable remote",
+          "relay/test/tickets.test.js > test > a base level with its remote says nothing extra",
+          "relay/test/tickets.test.js > test > a base never pushed still starts, and the brief does not promise a PR GitHub would refuse",
+          "relay/test/tickets.test.js > test > a base that has moved both ways keeps its commits too",
+          "relay/test/tickets.test.js > test > a base that has since been deleted says so, and the ticket stays Ready for a new base",
+          "relay/test/tickets.test.js > test > a branch name Start would refuse is refused at filing, and says why",
+          "relay/test/tickets.test.js > test > a folder in the middle of a bisect is told to finish it, not to check out a branch",
+          "relay/test/tickets.test.js > test > a folder in the middle of a rebase is told to finish it, not to check out a branch",
+          "relay/test/tickets.test.js > test > a folder on no branch cannot file, since there is nothing to start from",
+          "relay/test/tickets.test.js > test > a git failure while reading the branch is reported as what it is",
+          "relay/test/tickets.test.js > test > a person can change a ticket's base before it starts, and the brief follows",
+          "relay/test/tickets.test.js > test > a person gets the branch of the folder they gave, even a task's",
+          "relay/test/tickets.test.js > test > a plain New task counts against the limit too",
+          "relay/test/tickets.test.js > test > a remote that cannot be reached does not stop a task",
+          "relay/test/tickets.test.js > test > a repo with no remote gets the plain brief",
+          "relay/test/tickets.test.js > test > a reset store does not match old tasks",
+          "relay/test/tickets.test.js > test > a session files against the repo's default branch, not its task's base or its own branch",
+          "relay/test/tickets.test.js > test > a store that cannot keep the task PRs still lets Clean up finish, and says so",
+          "relay/test/tickets.test.js > test > a store that fails during Clean up keeps the task, so the ticket can still hear",
+          "relay/test/tickets.test.js > test > a store that fails while starting leaves nothing running",
+          "relay/test/tickets.test.js > test > a task from a linked worktree checks that branch against its remote, and goes under the main checkout",
+          "relay/test/tickets.test.js > test > a ticket carries a kind from filing until it starts (github)",
+          "relay/test/tickets.test.js > test > a ticket carries a kind from filing until it starts (local)",
+          "relay/test/tickets.test.js > test > a ticket carries labels, and only the person adds a new one (github)",
+          "relay/test/tickets.test.js > test > a ticket carries labels, and only the person adds a new one (local)",
+          "relay/test/tickets.test.js > test > a ticket filed before bases were recorded starts from the main folder's branch",
+          "relay/test/tickets.test.js > test > a ticket filed from a linked worktree starts from that branch, not the main folder's",
+          "relay/test/tickets.test.js > test > a ticket from before bases is a duplicate on any branch",
+          "relay/test/tickets.test.js > test > a worktree of a bare repo files against itself, and can start",
+          "relay/test/tickets.test.js > test > an ignored file that turns up while the ticket store answers Clean up is asked about too",
+          "relay/test/tickets.test.js > test > moves respect the limit only where they add to it",
+          "relay/test/tickets.test.js > test > starting a task brings no tags from the remote into the repo",
+          "relay/test/tickets.test.js > test > the PM asked from a linked worktree reads that branch and files against it",
+          "relay/test/tickets.test.js > test > the PM reads the remote's latest base, and leaves the main folder as it was",
+          "relay/test/tickets.test.js > test > the default branch is the one the remote names, even when the main folder is on another",
+          "relay/test/tickets.test.js > test > the recorded base wins over a branch the ticket text names (T-52)",
+          "relay/test/tickets.test.js > test > the same title is a duplicate only on the same branch",
+          "relay/test/tickets.test.js > test > ticket.js show prints a ticket's title, status, priority, filer, blockers and body (github)",
+          "relay/test/tickets.test.js > test > ticket.js show prints a ticket's title, status, priority, filer, blockers and body (local)",
+          "relay/test/tickets.test.js > test > two relays on one tickets file do not erase each other",
+          "relay/test/tickets.test.js > test > with no remote and no main or master, a session files against the main folder's branch",
+          "relay/test/tickets.test.js > test > with no remote, or a remote that cannot be reached, the PM reads the local branch and the log says why",
+          "relay/test/tickets.test.js > tickets on the github store > a Triage or Ready ticket whose work merged outside the room is done with its PR",
+          "relay/test/tickets.test.js > tickets on the github store > a blocked ticket waits for its blocker",
+          "relay/test/tickets.test.js > tickets on the github store > a body with line breaks, quotes, backticks and $( ) is stored as written, from stdin or a file",
+          "relay/test/tickets.test.js > tickets on the github store > a person files straight to Ready",
+          "relay/test/tickets.test.js > tickets on the github store > a rejected blocker frees what waited, and can come back",
+          "relay/test/tickets.test.js > tickets on the github store > a session in a task checkout files against the repo",
+          "relay/test/tickets.test.js > tickets on the github store > a submodule and a separate git folder give the right repo",
+          "relay/test/tickets.test.js > tickets on the github store > a ticket is done even if nobody listed tickets before its task was cleaned up",
+          "relay/test/tickets.test.js > tickets on the github store > a ticket on hold, replaced, or shaped by an open design ticket says why on its card (T-204)",
+          "relay/test/tickets.test.js > tickets on the github store > an agent cannot refile what you rejected, but you can",
+          "relay/test/tickets.test.js > tickets on the github store > an agent files to Triage, under its own name",
+          "relay/test/tickets.test.js > tickets on the github store > an agent token only lists and files",
+          "relay/test/tickets.test.js > tickets on the github store > bad input is refused",
+          "relay/test/tickets.test.js > tickets on the github store > control characters do not reach a brief",
+          "relay/test/tickets.test.js > tickets on the github store > reopening a task reopens its ticket",
+          "relay/test/tickets.test.js > tickets on the github store > the PM gets a session that keeps its name and is told how to file",
+          "relay/test/tickets.test.js > tickets on the github store > the command line tool files a ticket",
+          "relay/test/tickets.test.js > tickets on the github store > the limit on building holds",
+          "relay/test/tickets.test.js > tickets on the github store > the same title in another repo is its own ticket",
+          "relay/test/tickets.test.js > tickets on the github store > the same title returns the first ticket",
+          "relay/test/tickets.test.js > tickets on the github store > the ticket follows its task to done, which frees what waited",
+          "relay/test/tickets.test.js > tickets on the github store > the token is not in the API",
+          "relay/test/tickets.test.js > tickets on the github store > triage cannot start, and approving makes it ready",
+          "relay/test/tickets.test.js > tickets on the github store > two filings at once make one ticket",
+          "relay/test/tickets.test.js > tickets on the local store > a Triage or Ready ticket whose work merged outside the room is done with its PR",
+          "relay/test/tickets.test.js > tickets on the local store > a blocked ticket waits for its blocker",
+          "relay/test/tickets.test.js > tickets on the local store > a body with line breaks, quotes, backticks and $( ) is stored as written, from stdin or a file",
+          "relay/test/tickets.test.js > tickets on the local store > a person files straight to Ready",
+          "relay/test/tickets.test.js > tickets on the local store > a rejected blocker frees what waited, and can come back",
+          "relay/test/tickets.test.js > tickets on the local store > a session in a task checkout files against the repo",
+          "relay/test/tickets.test.js > tickets on the local store > a submodule and a separate git folder give the right repo",
+          "relay/test/tickets.test.js > tickets on the local store > a ticket is done even if nobody listed tickets before its task was cleaned up",
+          "relay/test/tickets.test.js > tickets on the local store > a ticket on hold, replaced, or shaped by an open design ticket says why on its card (T-204)",
+          "relay/test/tickets.test.js > tickets on the local store > an agent cannot refile what you rejected, but you can",
+          "relay/test/tickets.test.js > tickets on the local store > an agent files to Triage, under its own name",
+          "relay/test/tickets.test.js > tickets on the local store > an agent token only lists and files",
+          "relay/test/tickets.test.js > tickets on the local store > bad input is refused",
+          "relay/test/tickets.test.js > tickets on the local store > control characters do not reach a brief",
+          "relay/test/tickets.test.js > tickets on the local store > reopening a task reopens its ticket",
+          "relay/test/tickets.test.js > tickets on the local store > starting makes a task with the ticket as its brief",
+          "relay/test/tickets.test.js > tickets on the local store > the PM gets a session that keeps its name and is told how to file",
+          "relay/test/tickets.test.js > tickets on the local store > the command line tool files a ticket",
+          "relay/test/tickets.test.js > tickets on the local store > the limit on building holds",
+          "relay/test/tickets.test.js > tickets on the local store > the same title in another repo is its own ticket",
+          "relay/test/tickets.test.js > tickets on the local store > the same title returns the first ticket",
+          "relay/test/tickets.test.js > tickets on the local store > the ticket follows its task to done, which frees what waited",
+          "relay/test/tickets.test.js > tickets on the local store > the token is not in the API",
+          "relay/test/tickets.test.js > tickets on the local store > triage cannot start, and approving makes it ready",
+          "relay/test/tickets.test.js > tickets on the local store > two filings at once make one ticket",
+          "relay/test/tickets.test.js > tickets on the memory store > a Triage or Ready ticket whose work merged outside the room is done with its PR",
+          "relay/test/tickets.test.js > tickets on the memory store > a blocked ticket waits for its blocker",
+          "relay/test/tickets.test.js > tickets on the memory store > a body with line breaks, quotes, backticks and $( ) is stored as written, from stdin or a file",
+          "relay/test/tickets.test.js > tickets on the memory store > a person files straight to Ready",
+          "relay/test/tickets.test.js > tickets on the memory store > a rejected blocker frees what waited, and can come back",
+          "relay/test/tickets.test.js > tickets on the memory store > a session in a task checkout files against the repo",
+          "relay/test/tickets.test.js > tickets on the memory store > a submodule and a separate git folder give the right repo",
+          "relay/test/tickets.test.js > tickets on the memory store > a ticket is done even if nobody listed tickets before its task was cleaned up",
+          "relay/test/tickets.test.js > tickets on the memory store > a ticket on hold, replaced, or shaped by an open design ticket says why on its card (T-204)",
+          "relay/test/tickets.test.js > tickets on the memory store > an agent cannot refile what you rejected, but you can",
+          "relay/test/tickets.test.js > tickets on the memory store > an agent files to Triage, under its own name",
+          "relay/test/tickets.test.js > tickets on the memory store > an agent token only lists and files",
+          "relay/test/tickets.test.js > tickets on the memory store > bad input is refused",
+          "relay/test/tickets.test.js > tickets on the memory store > control characters do not reach a brief",
+          "relay/test/tickets.test.js > tickets on the memory store > reopening a task reopens its ticket",
+          "relay/test/tickets.test.js > tickets on the memory store > starting makes a task with the ticket as its brief",
+          "relay/test/tickets.test.js > tickets on the memory store > the PM gets a session that keeps its name and is told how to file",
+          "relay/test/tickets.test.js > tickets on the memory store > the command line tool files a ticket",
+          "relay/test/tickets.test.js > tickets on the memory store > the limit on building holds",
+          "relay/test/tickets.test.js > tickets on the memory store > the same title in another repo is its own ticket",
+          "relay/test/tickets.test.js > tickets on the memory store > the same title returns the first ticket",
+          "relay/test/tickets.test.js > tickets on the memory store > the ticket follows its task to done, which frees what waited",
+          "relay/test/tickets.test.js > tickets on the memory store > the token is not in the API",
+          "relay/test/tickets.test.js > tickets on the memory store > triage cannot start, and approving makes it ready",
+          "relay/test/tickets.test.js > tickets on the memory store > two filings at once make one ticket"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1144010
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]js$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; npm ci --ignore-scripts --no-audit --no-fund > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 node relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 688
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "tests-before-after",
+      "status": "failed",
+      "how_to_fix": "1 test fails on the head, also when run again: relay/test/floor.test.js > the floor names a merge hold for a Dev whose PR is open > while the Dev works on its open PR, a merge waits for it. Fix the change so that it passes, and run exhibit check again."
+    }
+  ],
+  "checks_by_author": {
+    "builder": 4,
+    "hidden": 0
+  },
+  "flaky_tests": [
+    "relay/test/floor.test.js > the floor names a merge hold for a Dev whose PR is open > an idle Dev with uncommitted changes holds the merge, and ticket.js floor says so"
+  ],
+  "environment": {
+    "node": "26.x",
+    "os": "linux"
+  },
+  "created_at": "2026-11-30T14:43:54.848Z"
+}
