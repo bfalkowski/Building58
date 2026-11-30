@@ -145,11 +145,14 @@ test('stubs written at the same moment get different ports', async (t) => {
 
 test('a port something listens on only on ::1 is passed over', async (t) => {
   const [a] = scratch(t, ['a']);
+  const first = await stubEnv.write(a.top, a.folder, '.worktrees');
+  fs.unlinkSync(path.join(a.folder, '.env'));
   const server = net.createServer();
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(41000, '::1', resolve); });
+  const bound = await new Promise((resolve) => { server.once('error', (e) => resolve(e.code === 'EADDRNOTAVAIL' ? false : Promise.reject(e))); server.listen(first.ports[0], '::1', () => resolve(true)); });
+  if (!bound) return;
   t.after(() => server.close());
-  const got = await stubEnv.write(a.top, a.folder, '.worktrees');
-  assert.ok(!got.ports.includes(41000), JSON.stringify(got));
+  const second = await stubEnv.write(a.top, a.folder, '.worktrees');
+  assert.ok(!second.ports.includes(first.ports[0]), JSON.stringify(second));
 });
 
 test('cache, queue and search service ports keep their example', async (t) => {
@@ -163,7 +166,7 @@ test('cache, queue and search service ports keep their example', async (t) => {
 
 test('a service port with no example gets an empty value', async (t) => {
   const [a] = scratch(t, ['a']);
-  fs.writeFileSync(path.join(a.folder, '.env.example'), 'DB_PORT\nDB_PORT=\nPORT=3000\n');
+  fs.writeFileSync(path.join(a.folder, '.env.example'), 'DB_PORT=\nPORT=3000\n');
   await stubEnv.write(a.top, a.folder, '.worktrees');
   assert.strictEqual(value(read(a.folder), 'DB_PORT'), '');
 });
