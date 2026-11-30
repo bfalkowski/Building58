@@ -4,7 +4,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { office, pageTest } = require('./page.js');
+const { office, pageTest, SOFTWARE } = require('./page.js');
 
 let o;
 test.before(async () => { o = await office({ webgl: true }); });
@@ -42,7 +42,7 @@ pageTest('Pause stops the drawing loop, shows a label, and a second press resume
   const before = await count(p);
   await page.waitForFunction((n) => window.__raf > n + 3, before);
   assert.deepStrictEqual(p.errors, []);
-});
+}, SOFTWARE);
 
 pageTest('a reload stays paused, and the sim still answers while paused', () => o, async (p) => {
   await watchFrames(p);
@@ -56,4 +56,4 @@ pageTest('a reload stays paused, and the sim still answers while paused', () => 
   assert.ok(s.people >= 1, 'the world still answers ready while paused');
   await page.locator('#pause-btn').click();
   assert.strictEqual(await page.evaluate(() => window.localStorage.getItem('office.paused')), '0');
-});
+}, SOFTWARE);
