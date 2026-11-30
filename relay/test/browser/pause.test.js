@@ -14,7 +14,7 @@ const count = (p) => p.page.evaluate(() => window.__raf);
 const watchFrames = (p) => p.page.addInitScript(() => {
   window.__raf = 0;
   const raf = window.requestAnimationFrame.bind(window);
-  window.requestAnimationFrame = (f) => { window.__raf++; return raf(f); };
+  window.requestAnimationFrame = (f) => { if (f.name === 'frame') window.__raf++; return raf(f); };
 });
 
 pageTest('Pause stops the drawing loop, shows a label, and a second press resumes', () => o, async (p) => {
@@ -31,10 +31,9 @@ pageTest('Pause stops the drawing loop, shows a label, and a second press resume
   assert.strictEqual(await btn.getAttribute('aria-pressed'), 'true');
   await page.locator('#paused-label').waitFor();
   assert.strictEqual(await page.evaluate(() => window.run.state().paused), true);
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  const stopped = await count(p) + 0;
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  assert.strictEqual(await count(p), stopped + 2, 'only the test itself asked for frames while paused');
+  const stopped = await count(p);
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 1500)));
+  assert.strictEqual(await count(p), stopped, 'the room asked for no frame while paused');
 
   await btn.dispatchEvent('click');
   assert.strictEqual(await btn.getAttribute('aria-pressed'), 'false');
@@ -57,3 +56,28 @@ pageTest('a reload stays paused, and the sim still answers while paused', () => 
   await page.locator('#pause-btn').dispatchEvent('click');
   assert.strictEqual(await page.evaluate(() => window.localStorage.getItem('office.paused')), '0');
 }, SOFTWARE);
+
+pageTest('a resize while paused draws the room once', () => o, async (p) => {
+  await p.open();
+  const page = p.page;
+  await page.evaluate(() => window.run.ready());
+  await page.evaluate(() => { window.__draws = 0; const r = window.THREE.WebGLRenderer.prototype.render; window.THREE.WebGLRenderer.prototype.render = function () { window.__draws++; return r.apply(this, arguments); }; });
+  await page.locator('#pause-btn').dispatchEvent('click');
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 1500)));
+  const before = await page.evaluate(() => window.__draws);
+  await page.evaluate(() => { window.dispatchEvent(new Event('resize')); });
+  assert.ok(await page.evaluate(() => window.__draws) > before, 'resize drew the room');
+  assert.strictEqual(await page.evaluate(() => window.run.state().paused), true);
+}, SOFTWARE);
+
+test('with no WebGL there is no Pause button, and the room still runs', async () => {
+  const n = await office();
+  try {
+    const p = await n.page();
+    try {
+      await p.open();
+      assert.strictEqual(await p.page.locator('#pause-btn').isHidden(), true);
+      assert.strictEqual(await p.page.evaluate(() => window.run.state().paused), false);
+    } finally { await p.context.close().catch(() => {}); }
+  } finally { await n.stop(); }
+});

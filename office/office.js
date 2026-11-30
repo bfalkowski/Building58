@@ -43,6 +43,7 @@
     controls.target.copy(TARGET);
     controls.enableDamping = true; controls.dampingFactor = 0.08;
     controls.screenSpacePanning = false;
+    controls.addEventListener('change', () => { if (paused) renderStill(); });
   } else camera.lookAt(TARGET);
   let introCam = !reduce && !!controls, follow = null;
   const EXEC_Y = 14;
