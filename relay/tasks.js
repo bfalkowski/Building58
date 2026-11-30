@@ -372,7 +372,15 @@ function noteHook(channel, ev) {
   if (!ev || !ev.pr_url || !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(ev.pr_url)) return;
   const task = ofHook(channel, ev);
   if (!task || task.pr === ev.pr_url || !ofTaskRepo(task, ev.pr_url)) return;
-  task.pr = ev.pr_url; record(task, { type: 'pr', pr: ev.pr_url }); save();
+  if (!task.branch || !task.repo || !fs.existsSync(task.repo)) return takeHooked(channel, task, ev.pr_url);
+  return gh.run(['pr', 'view', ev.pr_url, '--json', 'headRefName,isCrossRepository'], { cwd: task.repo, timeout: 20000 }).then((out) => {
+    const head = JSON.parse(out);
+    if (head.headRefName === task.branch && !head.isCrossRepository) takeHooked(channel, task, ev.pr_url);
+  }).catch((e) => log('Left the link ' + ev.pr_url + ' to the PR search, because its branch was not read: ' + e.message));
+}
+function takeHooked(channel, task, url) {
+  if (task.pr === url || task.state === 'done') return;
+  task.pr = url; record(task, { type: 'pr', pr: url }); save();
   events.emit('pr', channel, task);
 }
 let log = () => {};
