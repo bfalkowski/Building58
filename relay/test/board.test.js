@@ -179,3 +179,11 @@ test('by label, a long Triage or Ready column folds into one group per label, A 
   assert.strictEqual(groupsOf('ready', cards.slice(1), 'label'), null, 'a short column still shows every card');
   assert.deepStrictEqual(groupsOf('ready', cards).map((x) => x.label), ['Normal'], 'by priority unless asked');
 });
+
+test('issueLinkOf gives a GitHub issue link as Issue #n, and nothing for any other address', () => {
+  const m = model();
+  assert.deepStrictEqual(m.issueLinkOf({ issueUrl: 'https://github.com/o/r/issues/12' }), { url: 'https://github.com/o/r/issues/12', text: 'Issue #12' });
+  assert.strictEqual(m.issueLinkOf({}), null);
+  assert.strictEqual(m.issueLinkOf({ issueUrl: 'javascript:alert(1)' }), null);
+  assert.strictEqual(m.issueLinkOf({ issueUrl: 'https://example.com/o/r/issues/1' }), null);
+});

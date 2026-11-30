@@ -159,7 +159,7 @@ for (const [name, store] of [['local', ''], ['memory', path.join(__dirname, 'mem
       assert.strictEqual(r.body.ticket.status, 'started');
       task = r.body.task;
       assert.strictEqual(task.ticket, first.id);
-      assert.strictEqual(task.brief, 'Do it.');
+      assert.strictEqual(task.brief, name === 'github' ? 'Do it.\n\n' + require('../ticket-notes.js').COMMENTS : 'Do it.');
       const screen = await until(async () => { const s = await R.screen(r.body.task.worker.terminal); return /GOT\[[^\]\r\n]*\]/.test(s) && s; }, 'the whole brief');
       assert.match(screen, /build this now: First\. Do it\./);
       assert.ok(fs.existsSync(task.worktree));
@@ -368,10 +368,11 @@ test('a ticket filed on GitHub with only a label lists, works in the relay\'s fo
   assert.deepStrictEqual([ticket.id, ticket.status, ticket.repo, ticket.base, ticket.createdBy], ['1', 'ready', repo, undefined, 'someone on GitHub']);
   const shown = execFileSync('node', [path.join(ROOT, 'relay', 'ticket.js'), 'show', '1'], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: (await sessionIn(R, repo))['X-Office-Token'] }, encoding: 'utf8' });
   assert.match(shown, /^Status: ready\. Priority: normal\. Filed by: someone on GitHub\.$/m, 'a person on GitHub is not a session (T-206)');
+  assert.match(shown, /^Issue: https:\/\/github\.com\/o\/r\/issues\/1$/m, 'show prints the issue link');
   const r = await R.call('POST', '/tickets/1/start', {});
   assert.strictEqual(r.status, 200, JSON.stringify(r.body));
   assert.strictEqual(r.body.ticket.status, 'started');
-  assert.strictEqual(r.body.task.brief, 'Fix it.');
+  assert.strictEqual(r.body.task.brief, 'Fix it.\n\n' + require('../ticket-notes.js').COMMENTS);
   const issue = JSON.parse(fs.readFileSync(path.join(env.FAKE_GITHUB_DIR, 'state.json'), 'utf8'))['o/r'].issues[0];
   assert.ok(issue.labels.includes('office:started'));
   assert.match(issue.body, /"repo":"[^"]+","createdBy":"someone on GitHub","sig":"[0-9a-f]{32}"/, 'the relay signs the folder it chose');
@@ -793,13 +794,14 @@ for (const [name, store] of [['local', ''], ['github', path.join(__dirname, '..'
     assert.strictEqual(out, [
       filed + '  Paint the walls',
       'Status: triage. Priority: low. Filed by: ' + by + ' (a session).',
+      ...(store ? ['Issue: https://github.com/o/r/issues/' + filed] : []),
       'Blocked by: ' + first.id + ' (ready, «Lay the floor»).',
       '',
       body,
       '',
     ].join('\n'));
     assert.strictEqual(cli('show', filed.toLowerCase()), out, 'the id in any case');
-    assert.match(cli('show', first.id), new RegExp('^' + first.id + ' {2}Lay the floor\nStatus: ready\\. Priority: high\\. Filed by: the person\\.\nBlocked by: nothing\\.\n\nTiles first\\.\n$'));
+    assert.match(cli('show', first.id), new RegExp('^' + first.id + ' {2}Lay the floor\nStatus: ready\\. Priority: high\\. Filed by: the person\\.\n' + (store ? 'Issue: https://github\\.com/o/r/issues/' + first.id + '\n' : '') + 'Blocked by: nothing\\.\n\nTiles first\\.\n$'));
 
     const quiet = (await R.call('POST', '/tickets', { title: 'No words', repo: R.repo })).body.ticket;
     assert.match(cli('show', quiet.id), /\n\n\(no body\)\n$/);
