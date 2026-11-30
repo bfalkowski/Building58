@@ -61,7 +61,7 @@ pageTest('a resize while paused draws the room once', () => o, async (p) => {
   await p.open();
   const page = p.page;
   await page.evaluate(() => window.run.ready());
-  await page.evaluate(() => { window.__draws = 0; const r = window.THREE.WebGLRenderer.prototype.render; window.THREE.WebGLRenderer.prototype.render = function () { window.__draws++; return r.apply(this, arguments); }; });
+  await page.evaluate(() => { window.__draws = 0; for (const C of [WebGLRenderingContext, window.WebGL2RenderingContext]) for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const f = C && C.prototype[k]; if (f) C.prototype[k] = function () { window.__draws++; return f.apply(this, arguments); }; } });
   await page.locator('#pause-btn').dispatchEvent('click');
   await page.evaluate(() => new Promise((r) => setTimeout(r, 1500)));
   const before = await page.evaluate(() => window.__draws);
