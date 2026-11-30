@@ -5967,6 +5967,8 @@
               "dev-asks",
               "not-needed",
               "handover-starts-new",
+              "menu-open",
+              "pm-idle",
               "flake-blocks",
               "push-hold-red-ci",
               "update-waits",
