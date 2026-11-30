@@ -132,7 +132,7 @@ test('moving the board', async (t) => {
     const moveDone = (id, pr) => R.call('POST', '/tickets/' + id + '/move', { to: 'done', pr }, leadToken);
     const say = (pr) => R.hook({ hook_event_name: 'PostToolUse', session_id: task.owner.sessionId.slice(0, 12), pr_url: pr, cwd: task.worktree });
     await say('https://github.com/o/r/pull/40'); await say('https://github.com/o/r/pull/41');
-    assert.strictEqual((await R.call('GET', '/tasks/' + task.id)).body.task.pr, 'https://github.com/o/r/pull/41');
+    await until(async () => (await R.call('GET', '/tasks/' + task.id)).body.task.pr === 'https://github.com/o/r/pull/41', 'the second PR');
     const unrelated = await fileAs(otherToken, 'Unrelated');
     for (const pr of ['https://github.com/o/r/pull/41', 'https://github.com/O/R/pull/40']) {
       const r = await moveDone(unrelated.id, pr);
