@@ -23,6 +23,7 @@ const JAM_KINDS = {
   'main-red': 'Main red', 'signing-key': 'Signing key', 'workflows-push': 'Workflows push', 'dev-idle': 'Dev idle', 'tunnel-down': 'Tunnel down', 'push-refused': 'Push refused',
   'stuck-job': 'Job never ends', 'stale-cache': 'Stale GitHub read', 'out-of-rounds': 'Out of review rounds', 'permission-prompt': 'Permission prompt',
   'news-behind-menu': 'News behind a menu', 'dev-asks': 'Dev asks instead of acting', 'not-needed': 'Ticket not needed', 'handover-starts-new': 'Hand-over starts new work',
+  'menu-open': 'Menu left open', 'pm-idle': 'PM left idle',
   'flake-blocks': 'Flaky test blocks', 'push-hold-red-ci': 'Push hold on red CI', 'update-waits': 'Update waits',
   other: 'Other'
 };

@@ -66,7 +66,7 @@
 //                End it button, which ends that one process and not the session (relay/stuck-jobs.js)
 //   undelivered  a saved message for a running session has waited long, unless that session has another item
 //   prompt       an idle Dev on a task in Building or Changes requested with no PR, unless it has just started or
-//                the relay still has a continue prompt for it
+//                the relay still has a continue prompt for it; or an idle PM that relay/stuck-watch.js holds as left idle
 //   gone         a task in Building or Changes requested with no PR whose session has ended
 // link says what the page opens: { terminal } for a session, { url } for a PR, { ticket } for a Board card,
 // and { stop } for another relay, its pid, which the page's Stop button stops. A hand-over whose Dev says a finding
@@ -100,6 +100,7 @@ function seatItem(s, t) {
   if (s.live === 'stuck' && s.cause === 'told') return item('stuck', 'Open the session of ' + who + ': the relay told it something and it did not start' + (s.stuckWhy ? ', ' + oneLine(s.stuckWhy, 160) : '') + '.');
   const job = (s.stuckJobs || [])[0];
   if (job) return item('stuck-job', 'End the stuck job of ' + who + ': ' + oneLine(job.command, 120) + ', quiet for ' + Math.max(0, Math.floor(Number(job.minutes) || 0)) + ' min, with no CPU and no new output. Press End it. The session runs on.', { endJob: job.pid });
+  if (s.role === 'PM' && s.live === 'idle' && s.pmIdle) return item('prompt', 'Talk to ' + who + ' or stop it: the PM is idle and no ticket waits in Triage or Ready.');
   if (s.role === 'Dev' && s.live === 'idle' && !s.fresh && !s.continuing && t && BUILDING.includes(t.state) && !t.pr) return item('prompt', 'Prompt ' + who + ': ' + (s.spoke === false ? 'it has not started on ' + nameOf(t) + '.' : 'it stopped on ' + nameOf(t) + ' with no PR.'));
   return null;
 }

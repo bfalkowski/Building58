@@ -18,6 +18,7 @@ const tasks = require('./tasks.js');
 const chat = require('./chat.js');
 const pipeline = require('./pipeline.js');
 const mainCi = require('./main-ci.js');
+const stuck = require('./stuck.js');
 const { redMain } = require('./needs-you-plan.js');
 const { stopVerdict, leadMayStop, forReview } = require('./stop-verdict.js');
 const { deskOf, pairReviewers, samePr } = require('./desk.js');
@@ -82,6 +83,7 @@ function deskFor(channel, t, task, work, verdict, now, needs) {
     autopilot: shown ? require('./autopilot.js').deskOf(channel, shown) : null,
     leadMerges: !!(lead && lead.merge),
     merged: !!pr && merged(channel, pr),
+    pmIdle: stuck.list(channel).some((i) => i.id === 'idle-pm ' + t.id),
   });
 }
 

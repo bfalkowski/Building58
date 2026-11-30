@@ -35,6 +35,7 @@ const { listOf } = require('./needs-you-plan.js');
 const oldRelays = require('./old-relays.js');
 const claudeVersion = require('./claude-version.js');
 const mainCi = require('./main-ci.js');
+const stuck = require('./stuck.js');
 
 const FRESH_MS = 60 * 1000;
 const UNDELIVERED = Number(process.env.RELAY_UNDELIVERED_MS) > 0 ? Number(process.env.RELAY_UNDELIVERED_MS) : 15 * 60 * 1000;
@@ -73,13 +74,17 @@ function screenOf(t, now) {
   return q === 'menu' && !menuOf(t, now) ? null : q;
 }
 
+function seatsOf(channel, now, all, taskOf) {
+  return all.map((t) => {
+    const task = taskOf(t), lv = livenessOf(t, now);
+    return { terminal: t.id, since: lv.since, typedAt: t.typedAt || null, pmIdle: stuck.list(channel).some((i) => i.id === 'idle-pm ' + t.id), who: chat.nameOf(t), role: roleOf(t, task), live: lv.state, cause: lv.cause, message: t.message || null, screen: lv.state === 'gone' ? null : screenOf(t, now), menu: lv.state === 'gone' ? null : menuOf(t, now), task: task ? task.id : null, stuckWhy: t.stuck ? t.stuck.why : null, stuckJobs: lv.state === 'gone' ? [] : stuckJobsOf(t).map((j) => ({ pid: j.pid, command: j.command, minutes: Math.floor((now - j.since) / 60000) })), spoke: !!t.spoke, continuing: owesContinue(channel, t), fresh: !t.spoke && now - (Date.parse(t.startedAt) || 0) < FRESH_MS };
+  });
+}
+
 function stateOf(channel, now, lastReport) {
   const all = terminal.all(channel), list = tasks.list(channel).filter((t) => t.state !== 'done');
   const taskOf = (t) => (t.task && list.find((x) => x.id === t.task)) || list.find((x) => x.owner && x.owner.terminal === t.id) || null;
-  const seats = all.map((t) => {
-    const task = taskOf(t), lv = livenessOf(t, now);
-    return { terminal: t.id, who: chat.nameOf(t), role: roleOf(t, task), live: lv.state, cause: lv.cause, message: t.message || null, screen: lv.state === 'gone' ? null : screenOf(t, now), menu: lv.state === 'gone' ? null : menuOf(t, now), task: task ? task.id : null, stuckWhy: t.stuck ? t.stuck.why : null, stuckJobs: lv.state === 'gone' ? [] : stuckJobsOf(t).map((j) => ({ pid: j.pid, command: j.command, minutes: Math.floor((now - j.since) / 60000) })), spoke: !!t.spoke, continuing: owesContinue(channel, t), fresh: !t.spoke && now - (Date.parse(t.startedAt) || 0) < FRESH_MS };
-  });
+  const seats = seatsOf(channel, now, all, taskOf);
   const report = lastReport || huddles.reportOf(channel);
   const reviewing = (pr) => all.some((x) => !x.exited && x.reviewOf === pr && !x.posted);
   const out = list.map((task) => ({
@@ -121,4 +126,4 @@ function boardOf(channel, now) {
   return new Map(state.tasks.map((t) => [t.id, { needsYou: (items.find((i) => i.task === t.id) || {}).kind || null, reviewRuns: t.reviewRuns }]));
 }
 
-module.exports = { handle, stateOf, boardOf };
+module.exports = { handle, stateOf, boardOf, seatsOf };
