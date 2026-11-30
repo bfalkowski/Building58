@@ -2,11 +2,11 @@
 // ticket being filed. Each ticket becomes a set of words from its title, and one from its title and
 // body together, without small common words. Two tickets match by the larger share of words they
 // have in common (shared words over all words, for either set), when that share is at least
-// MIN_SHARE and they share at least MIN_WORDS words. The best MAX_TWINS come back, closest first.
+// MIN_SHARE and they share at least MIN_WORDS words. A pair that shares only 2 words needs SHORT_SHARE. The best MAX_TWINS come back, closest first.
 // It only warns: filing goes ahead. See docs/manual/roles.html#likely-duplicates.
 'use strict';
 const OPEN = ['triage', 'ready', 'started'];
-const MIN_SHARE = 0.4, MIN_WORDS = 2, MAX_TWINS = 3;
+const MIN_SHARE = 0.4, MIN_WORDS = 2, SHORT_SHARE = 0.8, MAX_TWINS = 3;
 const SMALL = new Set(('a an and are as at be but by can do does for from has have if in into is it its make '
   + 'no not of on or so that the then this to was when which who will with fix add').split(' '));
 
@@ -35,7 +35,7 @@ function likelyTwins(ticket, tickets) {
     if (t.id === ticket.id || t.repo !== ticket.repo || !OPEN.includes(t.status)) continue;
     const them = sets(t), byTitle = share(me.title, them.title), byAll = share(me.all, them.all);
     const best = byTitle.share >= byAll.share ? byTitle : byAll;
-    if (best.share >= MIN_SHARE && best.both >= MIN_WORDS) found.push({ score: best.share, t });
+    if (best.share >= MIN_SHARE && best.both >= MIN_WORDS && (best.both > MIN_WORDS || best.share >= SHORT_SHARE)) found.push({ score: best.share, t });
   }
   return found.sort((x, y) => y.score - x.score).slice(0, MAX_TWINS).map(({ t }) => ({ id: t.id, title: t.title, status: t.status }));
 }

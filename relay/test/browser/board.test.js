@@ -31,6 +31,31 @@ pageTest('the Board has its seven columns, in order', get, async (p) => {
   assert.deepStrictEqual(heads.map((h) => h.replace(/ \(\d+\)$/, '')), ['Triage', 'Ready', 'Building', 'In review', 'Changes requested', 'Waiting on you', 'Done']);
 });
 
+pageTest('the note for a filed ticket with likely duplicates is a warning, not an error', get, async (p) => {
+  const repo = makeRepo(o.R.home, 'twins-repo');
+  await p.open(); await unfold(p, 'board', 'tasks');
+  const page = p.page;
+  const file = async (title) => {
+    await page.fill('#ticket-title', title);
+    await page.fill('#ticket-repo', repo);
+    await page.fill('#ticket-body', 'Same words.');
+    await page.click('#ticket-form button[type=submit]');
+  };
+  await file('Radio clips at high volume today');
+  await page.locator('#ticket-note', { hasText: /^Filed T-\d+\.$/ }).waitFor();
+  const color = () => page.locator('#ticket-note').evaluate((n) => getComputedStyle(n).color);
+  const plain = await color();
+  await file('Radio clips at high volume now');
+  await page.locator('#ticket-note', { hasText: /It looks like/ }).waitFor();
+  assert.strictEqual(await page.locator('#ticket-note').getAttribute('data-bad'), 'warn');
+  const warn = await color();
+  await page.fill('#ticket-title', '');
+  await page.click('#ticket-form button[type=submit]');
+  await page.locator('#ticket-note[data-bad="1"]').waitFor();
+  const err = await color();
+  assert.ok(warn !== err && warn !== plain, 'warning ' + warn + ', error ' + err + ', plain ' + plain);
+});
+
 pageTest('a ticket goes in, out to Rejected, back to Triage, is approved and started, and the Tasks dropdown moves it', get, async (p) => {
   const repo = makeRepo(o.R.home, 'board-repo');
   await p.open(); await unfold(p, 'board', 'tasks');

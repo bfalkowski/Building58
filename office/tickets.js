@@ -51,7 +51,7 @@
     return fetch(base + '/floor').then((r) => r.json()).catch(() => null).then((r) => (r && r.ok ? r.sessions : []));
   }
   const POLL_MS = full ? 2000 : 10000;
-  const say = (text, bad) => { note.textContent = text || ''; note.dataset.bad = bad ? '1' : ''; };
+  const say = (text, bad) => { note.textContent = text || ''; note.dataset.bad = bad === 'warn' ? 'warn' : bad ? '1' : ''; };
   const repoIn = $('ticket-repo');
   repoIn.value = readStored('office.taskRepo') || '';
 
@@ -458,7 +458,7 @@
     remember();
     if (r.duplicate) { say(r.ticket.id + ' already has that title ' + (r.ticket.base ? 'on ' + r.ticket.base : 'in this repo') + '. What you typed is still here.', true); return; }
     $('ticket-title').value = ''; $('ticket-body').value = '';
-    say('Filed ' + r.ticket.id + '.' + ((r.likely || []).length ? ' It looks like ' + r.likely.map((x) => x.id + ' (' + x.title + ', ' + x.status + ')').join(', ') + '. If it is the same work, reject one.' : ''), (r.likely || []).length > 0);
+    say('Filed ' + r.ticket.id + '.' + ((r.likely || []).length ? ' It looks like ' + r.likely.map((x) => x.id + ' (' + x.title + ', ' + x.status + ')').join(', ') + '. If it is the same work, reject one.' : ''), (r.likely || []).length > 0 ? 'warn' : false);
     refresh();
   });
   $('ticket-pm').addEventListener('click', async () => {

@@ -73,6 +73,15 @@ test('filing warns about likely duplicates and still files, through the relay an
   assert.match(out, /^Filed: \S+ {2}The github store test hangs/);
   assert.match(out, new RegExp('Likely duplicates? of open tickets:\\n  ' + first.id + ' {2}tickets\\.test\\.js hangs on the github store {2}\\(ready\\)'));
   assert.match(out, /@Lead/, 'says how to stop it: ask the Lead to reject one');
+  assert.match(out, /its own ticket channel/, 'names the channel a session has');
+  assert.match(out, /tells the person, or says so in its PR/, 'and what to do with no channel');
   const quiet = execFileSync('node', [path.join(H.ROOT, 'relay', 'ticket.js'), 'create', 'Name each desk', '--body', 'A plate on each desk.'], { env, encoding: 'utf8' });
   assert.doesNotMatch(quiet, /Likely/);
+});
+
+test('a short title that only contains another one is not a duplicate', () => {
+  const open = [t('T-1', 'Update the manual for labels', ''), t('T-2', 'Update the manual', '')];
+  assert.deepStrictEqual(likelyTwins({ title: 'Update the manual', body: '', repo: '/r' }, [open[0]]), []);
+  assert.deepStrictEqual(likelyTwins({ title: 'Update the manual for labels', body: '', repo: '/r' }, [open[1]]), []);
+  assert.deepStrictEqual(likelyTwins({ title: 'Update the manual.', body: '', repo: '/r' }, [open[1]]).map((x) => x.id), ['T-2']);
 });

@@ -2,6 +2,7 @@
 #ticket-note { grid-column: 1 / -1; color: var(--pane-dim); }
 #ticket-note:empty { display: none; }
 #ticket-note[data-bad="1"] { color: var(--err); }
+#ticket-note[data-bad="warn"] { color: var(--wait); }
 .ticket-buttons { grid-column: 3; display: flex; flex-wrap: wrap; gap: 6px; }
 /* One column for each in office/board-model.js, however many that is. */
 #board-cols { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); gap: 8px; overflow-x: auto; }

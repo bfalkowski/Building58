@@ -246,7 +246,7 @@ async function main() {
     const likely = r.likely || [];
     if (likely.length) {
       console.log('Likely duplicate' + (likely.length > 1 ? 's' : '') + ' of open tickets:\n' + likely.map((x) => '  ' + x.id + '  ' + x.title + '  (' + x.status + ')').join('\n'));
-      console.log('If ' + r.ticket.id + ' is the same work as one of them, one should be rejected: the Lead runs ticket.js move ' + r.ticket.id + ' rejected, and any other session tells @Lead with ticket.js post, naming both.');
+      console.log('If ' + r.ticket.id + ' is the same work as one of them, one should be rejected: the Lead runs ticket.js move ' + r.ticket.id + ' rejected, and any other session on a started ticket tells @Lead on its own ticket channel with ticket.js post <its ticket id> and a text that starts with @Lead, naming both. A session with no ticket channel tells the person, or says so in its PR.');
     }
     return 0;
   }
