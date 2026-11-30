@@ -276,8 +276,7 @@ function sessionMayOrder(channel, agent, id) {
   if (agent.lead) return leadMayOrder(channel, id);
   if (agent.role !== 'pm') return NOT_YOURS;
   if (!trust.may(trust.ORDER)) return 'The person has not let the PM set the order. They raise PM trust to Order in Settings. Until then, recommend an order and let them set it.';
-  const newest = terminal.all(channel).filter((t) => t.role === 'pm').sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)))[0];
-  if (newest !== agent) return 'Another PM started after this one, and only the newest PM may set the order.';
+  if (pmCheck.seat(channel) !== agent) return 'Another PM is running, and only the standing PM, or else the newest running PM, may set the order.';
   return null;
 }
 function orderOff(channel, agent, id) {

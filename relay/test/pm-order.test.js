@@ -128,11 +128,22 @@ test('the PM sets priority and order only with the switch on, only in Triage or 
     assert.throws(() => execFileSync('node', [path.join(H.ROOT, 'relay', 'ticket.js'), 'priority', ids.Done, 'low'], { env, encoding: 'utf8', stdio: 'pipe' }), /Triage or Ready/);
   });
 
+  const earlier = [];
   await t.test('only the PM that started last may set the order', async () => {
     const newer = await start({ role: 'pm', title: 'PM: another idea' });
+    earlier.push(newer);
     const newerT = await tokenOf(newer);
     assert.strictEqual((await prio(ids.B, 'low', pmT)).status, 403);
     assert.strictEqual((await prio(ids.B, 'low', newerT)).status, 200);
+  });
+
+  await t.test('a PM that has been stopped does not take the order rights from the running PM', async () => {
+    const ended = await start({ role: 'pm', title: 'PM: a later idea' });
+    const endedT = await tokenOf(ended);
+    assert.strictEqual((await prio(ids.B, 'low', endedT)).status, 200, 'it is the newest while it runs');
+    assert.strictEqual((await prio(ids.B, 'normal', pmT)).status, 403);
+    for (const gone of [...earlier, ended]) assert.strictEqual((await R.call('POST', '/terminals/' + gone.id + '/stop', {})).status, 200);
+    assert.strictEqual((await prio(ids.B, 'normal', pmT)).status, 200, 'the running PM may order');
   });
 });
 
