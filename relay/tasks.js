@@ -373,10 +373,13 @@ function noteHook(channel, ev) {
   const task = ofHook(channel, ev);
   if (!task || task.pr === ev.pr_url || !ofTaskRepo(task, ev.pr_url)) return;
   if (!task.branch || !task.repo || !fs.existsSync(task.repo)) return takeHooked(channel, task, ev.pr_url);
-  return gh.run(['pr', 'view', ev.pr_url, '--json', 'headRefName,isCrossRepository'], { cwd: task.repo, timeout: 20000 }).then((out) => {
-    const head = JSON.parse(out);
-    if (head.headRefName === task.branch && !head.isCrossRepository) takeHooked(channel, task, ev.pr_url);
-  }).catch((e) => log('Left the link ' + ev.pr_url + ' to the PR search, because its branch was not read: ' + e.message));
+  return gh.run(['pr', 'view', ev.pr_url, '--json', 'headRefName,isCrossRepository'], { cwd: task.repo, timeout: 20000 }).then((out) => JSON.parse(out)).catch((e) => {
+    log('Could not read the branch of ' + ev.pr_url + ': ' + e.message);
+    return {};
+  }).then((head) => {
+    if (head.headRefName && (head.headRefName !== task.branch || head.isCrossRepository)) return log('Left the link ' + ev.pr_url + ' to the PR search: its branch is ' + head.headRefName + ', not ' + task.branch + '.');
+    takeHooked(channel, task, ev.pr_url);
+  });
 }
 function takeHooked(channel, task, url) {
   if (task.pr === url || task.state === 'done') return;

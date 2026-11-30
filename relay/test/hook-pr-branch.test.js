@@ -45,7 +45,7 @@ test('a PR from a fork with the same branch name is not recorded', async () => {
   assert.strictEqual(prOf('cccccc'), null);
 });
 
-test('a PR that gh cannot read is left to the search', async () => {
+test('a PR that gh cannot read cannot be told apart, so the link is recorded', async () => {
   await hook('dddddd', link(4));
-  assert.strictEqual(prOf('dddddd'), null);
+  assert.strictEqual(prOf('dddddd'), link(4));
 });
