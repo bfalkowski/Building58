@@ -17,7 +17,6 @@ const delivery = require('./delivery.js');
 const { listOf } = require('./needs-you-plan.js');
 const { livenessOf } = require('./liveness.js');
 
-const GH = process.env.GH_CMD || 'gh';
 const door = require('./gh.js');
 const GH_LIMIT = 10000, GIT_LIMIT = 5000;
 const config = require('./config.js');
@@ -30,8 +29,8 @@ const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
 const clean = (v, n) => oneLine(noHidden(v), n);
 const ago = (s) => s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm' : Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm';
 
+const gh = (args, cwd, timeout) => door.exec(args, { cwd, timeout }).then((r) => Object.assign(r, { stderr: r.stderr.trim() }));
 function run(cmd, args, cwd, timeout) {
-  if (cmd === GH) door.count(args);
   return new Promise((resolve) => {
     execFile(cmd, args, { cwd, timeout, env: Object.assign({}, process.env, { GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0' }) }, (err, stdout, stderr) => {
       resolve({ err, stdout: String(stdout), stderr: String(stderr).trim() });
@@ -58,7 +57,7 @@ const NO_PR = /no pull requests found|no git remotes|none of the git remotes|not
 async function prOf(cwd, known) {
   if (!fs.existsSync(cwd)) return { failed: 'its folder is gone' };
   const args = ['pr', 'view'].concat(known ? [known] : [], ['--json', 'number,url,title,state,isDraft,reviewDecision,statusCheckRollup,comments,baseRefName,mergeable,files,changedFiles,headRefOid']);
-  const r = await run(GH, args, cwd, GH_LIMIT);
+  const r = await gh(args, cwd, GH_LIMIT);
   if (r.err) {
     if (r.err.code === 'ENOENT') return { failed: 'gh is not installed' };
     if (r.err.killed) return { failed: 'gh did not answer in time' };
