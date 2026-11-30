@@ -1,0 +1,234 @@
+{
+  "exhibit_version": "0.1.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "7f227245d6b0cb6d26980d350a93853fd5cfcb8f9ed44f6b2a0d0df1963b0545"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 750,
+  "base": "2a43fc5915effbc4500e08702888717024427e04",
+  "head": "7c980a99610d5fe6c2326d5269683ecf15d68fc2",
+  "classification": {
+    "kinds": [
+      "code",
+      "docs",
+      "needs-you",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 1929,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 1936,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 1173431
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "manual",
+        "run": "npm ci --ignore-scripts --no-audit --no-fund && node relay/test/run.js relay/test/manual.test.js"
+      },
+      "kinds": [
+        "docs"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/manual/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 1707
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/browser/lead-review-switch.test.js",
+          "relay/test/desk.test.js",
+          "relay/test/stuck-watch.test.js"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/desk.test.js > test > a PM says Waiting on you only while the relay holds it as idle with nothing to sort",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/stuck-watch.test.js > test > a PM that was talked to lately, or has tickets waiting, is not raised",
+            "on_base": "did_not_load",
+            "files": [
+              "relay/test/stuck-watch.test.js"
+            ]
+          },
+          {
+            "name": "relay/test/stuck-watch.test.js > test > a board that cannot be read raises no idle PM, and the other cases are still watched and cleared",
+            "on_base": "did_not_load",
+            "files": [
+              "relay/test/stuck-watch.test.js"
+            ]
+          },
+          {
+            "name": "relay/test/stuck-watch.test.js > test > a menu is raised once it has held, wakes the Lead, and clears when it closes",
+            "on_base": "did_not_load",
+            "files": [
+              "relay/test/stuck-watch.test.js"
+            ]
+          },
+          {
+            "name": "relay/test/stuck-watch.test.js > test > a stuck job is raised for the Lead, wakes it, and clears when the job ends",
+            "on_base": "did_not_load",
+            "files": [
+              "relay/test/stuck-watch.test.js"
+            ]
+          },
+          {
+            "name": "relay/test/stuck-watch.test.js > test > a trust question is raised the same way",
+            "on_base": "did_not_load",
+            "files": [
+              "relay/test/stuck-watch.test.js"
+            ]
+          },
+          {
+            "name": "relay/test/stuck-watch.test.js > test > an idle PM with an empty Triage and Ready is raised for the person, wakes the Lead, and clears when a ticket arrives",
+            "on_base": "did_not_load",
+            "files": [
+              "relay/test/stuck-watch.test.js"
+            ]
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/desk.test.js > a Dev in review: its column, CI and review, and who moves it next > Autopilot waits for CI",
+          "relay/test/desk.test.js > a Dev in review: its column, CI and review, and who moves it next > a Lead that merges",
+          "relay/test/desk.test.js > a Dev in review: its column, CI and review, and who moves it next > a failed check goes back to the Dev",
+          "relay/test/desk.test.js > a Dev in review: its column, CI and review, and who moves it next > a first review that could not start tries again",
+          "relay/test/desk.test.js > a Dev in review: its column, CI and review, and who moves it next > a first review that could not start waits on the person",
+          "relay/test/desk.test.js > a Dev in review: its column, CI and review, and who moves it next > a first review waits for a desk",
+          "relay/test/desk.test.js > a Dev in review: its column, CI and review, and who moves it next > a follow-up review waits on CI",
+          "relay/test/desk.test.js > a Dev in review: its column, CI and review, and who moves it next > a reviewer is on it",
+          "relay/test/desk.test.js > a Dev in review: its column, CI and review, and who moves it next > an owed follow-up review says so, unless it waits on CI, a desk or a retry",
+          "relay/test/desk.test.js > a Dev in review: its column, CI and review, and who moves it next > automatic reviews used up",
+          "relay/test/desk.test.js > a Dev in review: its column, CI and review, and who moves it next > no Autopilot and no Lead that merges: the person",
+          "relay/test/desk.test.js > a Dev in review: its column, CI and review, and who moves it next > working now",
+          "relay/test/desk.test.js > a Dev's status icon says where its PR stands, with a label to read it by (T-141) > Done and Waiting on you come from the task",
+          "relay/test/desk.test.js > a Dev's status icon says where its PR stands, with a label to read it by (T-141) > a review running wins over CI, and a failed CI over an old verdict",
+          "relay/test/desk.test.js > a Dev's status icon says where its PR stands, with a label to read it by (T-141) > a verdict on an older commit no longer speaks: the push waits for its review",
+          "relay/test/desk.test.js > a Dev's status icon says where its PR stands, with a label to read it by (T-141) > each step, in the order the relay learns of them",
+          "relay/test/desk.test.js > a Dev's status icon says where its PR stands, with a label to read it by (T-141) > every status has an icon",
+          "relay/test/desk.test.js > a Dev's status icon says where its PR stands, with a label to read it by (T-141) > only a Dev with a task has one",
+          "relay/test/desk.test.js > a reviewer is paired with the Dev whose PR it reviews > a reviewer pairs with a Dev when the URLs differ only in form",
+          "relay/test/desk.test.js > a reviewer is paired with the Dev whose PR it reviews > a reviewer whose PR has no Dev on the Floor names only the PR",
+          "relay/test/desk.test.js > a reviewer is paired with the Dev whose PR it reviews > a row with no desk, or a reviewer with no PR, is left alone",
+          "relay/test/desk.test.js > a reviewer is paired with the Dev whose PR it reviews > the reviewer names the Dev, and the Dev names its reviewers",
+          "relay/test/desk.test.js > a task Waiting on you says why > Autopilot handed it over",
+          "relay/test/desk.test.js > a task Waiting on you says why > a hand-over shows its reason, not a GitHub state, even after the task left Waiting on you (PR 45)",
+          "relay/test/desk.test.js > a task Waiting on you says why > a permission prompt on its screen comes first",
+          "relay/test/desk.test.js > a task Waiting on you says why > the note on the move",
+          "relay/test/desk.test.js > test > a Dev told something that did not start: stuck, how long ago, and why, as a step that waits on you",
+          "relay/test/desk.test.js > test > a Done Dev still working is not safe to stop yet",
+          "relay/test/desk.test.js > test > a Done Dev with work not pushed is not safe to stop, and says why",
+          "relay/test/desk.test.js > test > a Done Dev: Done, safe to stop, with the reason",
+          "relay/test/desk.test.js > test > a posted reviewer: its ticket and column are those of the PR it reviewed",
+          "relay/test/desk.test.js > test > a reviewer still at work",
+          "relay/test/desk.test.js > test > a session the Floor calls safe, but not one of the two kinds, has no Safe to stop",
+          "relay/test/desk.test.js > test > samePr matches PR URLs by owner, repo and number",
+          "relay/test/desk.test.js > test > the Floor finds a Dev's live reviewer when the reviewer's URL has another form",
+          "relay/test/desk.test.js > test > the Lead is never safe to stop",
+          "relay/test/desk.test.js > test > the desk shows its ticket in the same Board column as the Board, from Needs you",
+          "relay/test/desk.test.js > test > the security officer writes its report, then waits for you to read it (review of PR 185)"
+        ],
+        "did_not_load_on_base": [
+          "relay/test/stuck-watch.test.js"
+        ]
+      },
+      "author": "builder",
+      "duration_ms": 1172870
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]js$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; npm ci --ignore-scripts --no-audit --no-fund > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 node relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 365
+    }
+  ],
+  "verdict": "meets_policy",
+  "gaps": [],
+  "checks_by_author": {
+    "builder": 4,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "node": "26.x",
+    "os": "linux"
+  },
+  "created_at": "2026-11-30T17:47:20.241Z"
+}
