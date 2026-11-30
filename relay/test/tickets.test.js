@@ -159,7 +159,7 @@ for (const [name, store] of [['local', ''], ['memory', path.join(__dirname, 'mem
       assert.strictEqual(r.body.ticket.status, 'started');
       task = r.body.task;
       assert.strictEqual(task.ticket, first.id);
-      assert.strictEqual(task.brief, 'Do it.');
+      assert.strictEqual(task.brief, name === 'github' ? 'Do it.\n\n' + require('../ticket-notes.js').COMMENTS : 'Do it.');
       const screen = await until(async () => { const s = await R.screen(r.body.task.worker.terminal); return /GOT\[[^\]\r\n]*\]/.test(s) && s; }, 'the whole brief');
       assert.match(screen, /build this now: First\. Do it\./);
       assert.ok(fs.existsSync(task.worktree));
@@ -372,7 +372,7 @@ test('a ticket filed on GitHub with only a label lists, works in the relay\'s fo
   const r = await R.call('POST', '/tickets/1/start', {});
   assert.strictEqual(r.status, 200, JSON.stringify(r.body));
   assert.strictEqual(r.body.ticket.status, 'started');
-  assert.strictEqual(r.body.task.brief, 'Fix it.');
+  assert.strictEqual(r.body.task.brief, 'Fix it.\n\n' + require('../ticket-notes.js').COMMENTS);
   const issue = JSON.parse(fs.readFileSync(path.join(env.FAKE_GITHUB_DIR, 'state.json'), 'utf8'))['o/r'].issues[0];
   assert.ok(issue.labels.includes('office:started'));
   assert.match(issue.body, /"repo":"[^"]+","createdBy":"someone on GitHub","sig":"[0-9a-f]{32}"/, 'the relay signs the folder it chose');
