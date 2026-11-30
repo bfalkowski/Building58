@@ -161,7 +161,7 @@ function skills(env, run) {
 
 async function main(env) {
   const home = os.homedir();
-  const trusted = [path.join(home, 'building58')].concat(repoList(env.ROOM_REPOS).ok.map((r) => path.join(home, 'repos', r.name)));
+  const trusted = [path.join(home, 'building58'), require('./worktrees.js').root(env)].concat(repoList(env.ROOM_REPOS).ok.map((r) => path.join(home, 'repos', r.name)));
   try { claudeConfig(env, trusted); } catch (e) { console.log('Claude Code: could not write its settings: ' + said(e)); }
   console.log(claudeSignIn());
   console.log(env.GITHUB_APP_ID ? await gitHubApp(env) : gitHub(env));

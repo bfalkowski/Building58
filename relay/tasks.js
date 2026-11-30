@@ -19,6 +19,7 @@ const config = require('./config.js');
 const { WORDING_TICKET } = require('./autopilot-plan.js');
 const history = require('./ticket-history.js');
 const stubEnv = require('./stub-env.js');
+const worktrees = require('./worktrees.js');
 
 const FILE = state.file('tasks.json', 'RELAY_TASKS_FILE');
 const STATES = ['building', 'in_review', 'changes_requested', 'waiting_on_you', 'done'];
@@ -85,7 +86,7 @@ async function linkModules(top, folder) {
 }
 async function writeStubEnv(top, folder) {
   if (!(await git(folder, ['check-ignore', '-q', stubEnv.NAME]).then(() => true, () => false))) return null;
-  return stubEnv.write(top, folder, WORKTREES);
+  return stubEnv.write(top, folder, [WORKTREES, worktrees.dirFor(top)]);
 }
 function isLink(file) { try { return fs.lstatSync(file).isSymbolicLink(); } catch (e) { return false; } }
 async function statusOf(folder) {
@@ -206,11 +207,10 @@ async function createTask(channel, body, ctx) {
     return [400, { ok: false, error: 'no_base', message: 'There is no branch ' + base + ' with any commits.' }];
   }
   const id = crypto.randomBytes(3).toString('hex'), name = slugOf(title) + '-' + id;
-  const worktree = path.join(top, WORKTREES, name), branch = 'task/' + name;
+  const worktree = path.join(worktrees.dirFor(top), name), branch = 'task/' + name;
   let checked;
   try {
     checked = await checkRemote(top, base);
-    await excludeWorktrees(top);
     await git(top, ['worktree', 'add', '-b', branch, worktree, checked.start]);
     await linkModules(top, worktree);
   } catch (e) { return [500, { ok: false, error: 'git', message: e.message }]; }

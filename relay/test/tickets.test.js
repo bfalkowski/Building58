@@ -1083,7 +1083,7 @@ test('a task from a linked worktree checks that branch against its remote, and g
   gitIn(other, 'push', '-q', 'origin', 'feat');
   const task = await startFrom(R, 'From linked', wt);
   assert.strictEqual(task.base, 'feat');
-  assert.strictEqual(path.dirname(task.worktree), path.join(R.repo, '.worktrees'));
+  assert.strictEqual(path.dirname(task.worktree), path.join(R.home, '.office-world', 'worktrees', path.basename(R.repo)));
   assert.strictEqual(gitIn(task.worktree, 'rev-parse', 'HEAD'), newer);
   assert.ok(task.history.some((h) => /was behind origin/.test(h.note || '')));
 });
