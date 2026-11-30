@@ -203,6 +203,7 @@ test('a ticket filed before the merge and made a bug after it marks a fix after 
   assert.strictEqual((await R.call('POST', '/tickets/' + early.id + '/edit', { kind: 'bug' })).status, 200);
   const after = new Date().toISOString();
   const marked = await run();
+  assert.ok(marked.fixAfter, 'the kind change marked a fix after the merge');
   assert.strictEqual(marked.fixAfter.ticket, early.id);
   assert.ok(before <= marked.fixAfter.at && marked.fixAfter.at <= after, 'the time of the change, not the time the ticket was filed: ' + JSON.stringify(marked.fixAfter));
   assert.strictEqual(marked.outcome, 'flawed');
