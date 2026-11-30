@@ -10,10 +10,10 @@ const path = require('path');
 const dir = process.env.FAKE_GITHUB_DIR;
 const args = process.argv.slice(2);
 fs.appendFileSync(path.join(dir, 'calls.log'), args.join(' ') + '\n');
-const stop = (status, message) => { console.log(JSON.stringify({ message })); console.error('gh: ' + message + ' (HTTP ' + status + ')'); process.exit(1); };
+const stop = (status, message, errors) => { console.log(JSON.stringify({ message, ...(errors ? { errors } : {}) })); console.error('gh: ' + message + ' (HTTP ' + status + ')'); process.exit(1); };
 let failing = null;
 try { failing = JSON.parse(fs.readFileSync(path.join(dir, 'fail.json'), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
-if (failing && (!failing.match || args.join(' ').includes(failing.match))) stop(500, failing.fail);
+if (failing && (!failing.match || args.join(' ').includes(failing.match))) stop(failing.status || 500, failing.fail, failing.errors);
 
 const flag = (name) => { const i = args.indexOf(name); return i < 0 ? null : args[i + 1]; };
 const method = flag('--method') || 'GET';

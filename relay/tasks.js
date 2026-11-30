@@ -136,14 +136,24 @@ const BASE_NOTES = {
   has_local_commits: (b, r) => 'You started from local commits on ' + b + ' that are not on ' + r + ', so your pull request will include them. Say so when you open it.'
 };
 
+const LINT_FILES = ['eslint.config.js', 'eslint-local.js', 'eslint-suppressions.json'];
+function lintLine(folder) {
+  let scripts = null;
+  try { scripts = JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8')).scripts; } catch (e) { scripts = null; }
+  if (!scripts || typeof scripts.lint !== 'string') return '';
+  const files = LINT_FILES.filter((f) => fs.existsSync(path.join(folder, f)));
+  const never = files.length ? ' Never change ' + (files.length > 1 ? files.slice(0, -1).join(', ') + ' or ' + files[files.length - 1] : files[0]) + ' to pass it.' : '';
+  return ' Run npm run lint before you push, and do what its messages say.' + never;
+}
+
 function briefing(task) {
   const brief = task.brief ? ' ' + task.brief : '';
   const note = (task.baseNote ? ' ' + task.baseNote : '') + require('./skills.js').brief('dev') + require('./rules.js').brief();
   const title = task.ticket ? ' Start the PR title with ' + task.ticket + ' and a colon, as in "' + task.ticket + ': ' + task.title + '".' : '';
-  const lint = ' Run npm run lint before you push, and do what its messages say. Never change eslint.config.js, eslint-local.js or eslint-suppressions.json to pass it.';
+  const lint = lintLine(task.worktree);
   const flaky = ' If npm test fails in files you did not touch, run it on ' + task.base + ' in a fresh checkout (origin/' + task.base + ' if the repo has a remote) before you stop or ask. If the failing test is a known flake in code your PR does not touch, it is not yours to wait on: say so on the flaky ticket with node ' + path.join(__dirname, 'ticket.js') + ' note, and stop. The relay reruns that failed job once by itself, so do not rerun it, retry it or add a sleep. A failure in code your PR touches is yours to fix.';
   const checks = ' Then run gh pr checks --watch on it. If a check fails, fix it on this branch, push, and watch again. Say the work is ready only once every check passes, and do the same after each later push. If gh says no checks were reported, ask again in a minute; if there are still none, say so in the PR.';
-  const waits = ' Never write a loop that waits for a background command, since Claude Code reports when it ends. Any other wait loop needs timeout, so it ends even if what it waits for never comes.';
+  const waits = ' Never write a loop that waits for a background command, since Claude Code reports when it ends. Any other wait loop needs a counter, so it ends even if what it waits for never comes.';
   const review = ' When a review asks for fixes, fix each blocking and fix-now finding in this PR, and push. When a review\'s verdict says merge, do not push for its findings: reply on the PR, file a ticket only for a finding that is a real bug or risk outside this PR, naming the PR and the finding, and stop. Polish not worth a ticket gets only the reply. If a finding marked follow-up is really a bug in this PR, say so in a new reply with <!-- office:hold --> on the line after <!-- office:dev -->, and push no fix: the PR then waits on the person. An edited reply does not count. A failing check and a conflict with ' + task.base + ' are still yours: fix the check, or merge ' + task.base + ', and push only that. After a merge verdict, git push in this checkout refuses any commit but a merge of ' + task.base + ', until a later review says fix or the PR merges.';
   const base = ' This branch belongs to ' + task.base + ', the base this task records. That base wins over any other branch the ticket text names, unless the person tells you otherwise in this session. Do not reset, rebase or switch this branch onto a different branch. Catch up by merging ' + task.base + ' into the branch, never by rebasing it, so no force push is needed. Catching up with ' + task.base + ' is fine.';
   const cli = path.join(__dirname, 'ticket.js');
@@ -496,4 +506,4 @@ const list = (channel) => tasksOf(channel);
 
 const channels = () => Object.keys(store);
 
-module.exports = { begin, findPrs, handle, checkRemote, askRemote, noteHook, noteMerged, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, pipelineOf, busy: () => [...creating.values()].reduce((a, b) => a + b, 0), building, leadRefusal, list, ofTicket, workOf, mainCheckout, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, wipLimit, WORKTREES, STATES };
+module.exports = { briefing, begin, findPrs, handle, checkRemote, askRemote, noteHook, noteMerged, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, pipelineOf, busy: () => [...creating.values()].reduce((a, b) => a + b, 0), building, leadRefusal, list, ofTicket, workOf, mainCheckout, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, wipLimit, WORKTREES, STATES };

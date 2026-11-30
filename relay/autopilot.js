@@ -183,10 +183,11 @@ async function bodyCounts(url, kind) {
 async function judgePost(channel, t) {
   const v = unposted(chOf(channel).prs[t.reviewOf], t);
   if (!v) return;
-  if (!(await bodyCounts(t.posted.url, v.kind))) { console.log('The review of ' + t.reviewOf + ' at ' + t.posted.url + ' has no verdict or no words, so it does not count.'); return; }
+  const url = t.posted.url, pr = t.reviewOf;
+  if (!(await bodyCounts(url, v.kind))) { console.log('The review of ' + pr + ' at ' + url + ' has no verdict or no words, so it does not count.'); return; }
   if (v.posted) return;
-  v.posted = t.posted.url; save(); holdPushes(channel); prComments.reviewPosted(channel, t.reviewOf, t.posted.url);
-  reviews.reviewCounted(channel, t.reviewOf);
+  v.posted = url; save(); holdPushes(channel); prComments.reviewPosted(channel, pr, url);
+  reviews.reviewCounted(channel, pr);
 }
 terminal.onReviewPosted((channel, t) => { checking.set(t.sessionId, judgePost(channel, t).finally(() => checking.delete(t.sessionId))); });
 terminal.onReviewDone(async (channel, t) => {
