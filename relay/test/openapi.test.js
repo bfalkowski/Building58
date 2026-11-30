@@ -133,6 +133,12 @@ test('real answers fit their schemas: tickets, tasks, sessions, the Floor, event
   fit('GET /tickets/{id}', await R.call('GET', '/tickets/' + made.ticket.id));
   fit('POST /tickets/{id}/edit', await R.call('POST', '/tickets/' + made.ticket.id + '/edit', { title: 'A ticket, edited', mark: 'hold' }));
   fit('POST /tickets/{id}/note', await R.call('POST', '/tickets/' + made.ticket.id + '/note', { text: 'A note.' }));
+  const other = (await R.call('POST', '/tickets', { title: 'Another ticket', body: 'Its body.', repo })).body.ticket.id;
+  const waiter = (await R.call('POST', '/tickets', { title: 'A waiter', body: 'Its body.', repo, blockedBy: [other] })).body.ticket.id;
+  await R.call('POST', '/tickets/' + other + '/propose', { action: 'replace', ids: [made.ticket.id], why: 'Same work.' });
+  fit('POST /tickets/{id}/proposal', await R.call('POST', '/tickets/' + other + '/proposal', { decision: 'approve', moveBlockers: true }));
+  const third = (await R.call('POST', '/tickets', { title: 'A third ticket', body: 'Its body.', repo, blockedBy: [waiter] })).body.ticket.id;
+  fit('POST /tickets/{id}/move', await R.call('POST', '/tickets/' + third + '/move', { to: 'rejected', replacedBy: made.ticket.id, moveBlockers: true }));
   const task = fit('POST /tasks', await R.call('POST', '/tasks', { title: 'Some work', repo })).task;
   await until(async () => (await R.screen(task.owner.terminal)).includes('GOT['), 'the task brief');
   fit('GET /tasks', await R.call('GET', '/tasks'));
@@ -158,11 +164,15 @@ test('the relay refuses each request that breaks its schema: a wrong type with b
   const repo = makeRepo(R.home);
   const id = (await R.call('POST', '/tickets', { title: 'To edit', repo })).body.ticket.id;
   const task = (await R.call('POST', '/tasks', { title: 'To move', repo })).body.task;
+  const moving = (await R.call('POST', '/tickets', { title: 'To reject', repo })).body.ticket.id;
+  const deciding = (await R.call('POST', '/tickets', { title: 'To decide', repo })).body.ticket.id;
   const reviewer = (await R.call('POST', '/terminals', { cwd: repo, role: 'reviewer', pr: 'https://github.com/o/r/pull/7', title: 'Review' })).body;
   const reviewerT = agentHeaders(await until(() => { try { return sessionToken(reviewer.sessionId); } catch (e) { return null; } }, 'the reviewer\'s token'));
   const who = { 'POST /autopilot/verdict': reviewerT };
   const routes = { 'POST /tickets': ['/tickets', { title: 'Fine', repo }], 'POST /tickets/{id}/edit': ['/tickets/' + id + '/edit', { title: 'Fine' }],
     'POST /tickets/{id}/note': ['/tickets/' + id + '/note', { text: 'Fine' }],
+    'POST /tickets/{id}/move': ['/tickets/' + moving + '/move', { to: 'rejected' }],
+    'POST /tickets/{id}/proposal': ['/tickets/' + deciding + '/proposal', { decision: 'decline' }],
     'POST /tasks': ['/tasks', { title: 'Fine', repo }], 'POST /tasks/{id}/move': ['/tasks/' + task.id + '/move', { to: 'building' }],
     'POST /commands': ['/commands', { action: 'state', wait: false }], 'POST /autopilot/verdict': ['/autopilot/verdict', { kind: 'merge' }], 'POST /jams': ['/jams', { kind: 'other', fix: 'Fine' }] };
   assert.deepStrictEqual(Object.keys(routes).sort(), Object.keys(api.REQUESTS).sort(), 'each request schema is checked here');

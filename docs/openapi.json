@@ -4332,7 +4332,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Ok"
+                  "$ref": "#/components/schemas/TicketMoved"
                 }
               }
             }
@@ -4364,12 +4364,11 @@
           }
         ],
         "requestBody": {
-          "required": false,
-          "description": "JSON. The fields are in the description.",
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "$ref": "#/components/schemas/TicketMove"
               }
             }
           }
@@ -4513,7 +4512,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Ok"
+                  "$ref": "#/components/schemas/TicketMoved"
                 }
               }
             }
@@ -4545,12 +4544,11 @@
           }
         ],
         "requestBody": {
-          "required": false,
-          "description": "JSON. The fields are in the description.",
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "$ref": "#/components/schemas/ProposalDecision"
               }
             }
           }
@@ -5338,6 +5336,93 @@
             ]
           }
         ]
+      },
+      "TicketMove": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string",
+            "enum": [
+              "triage",
+              "ready",
+              "started",
+              "done",
+              "rejected"
+            ]
+          },
+          "pr": {
+            "type": "string",
+            "description": "With \"to\": \"done\": the link of the PR that merged it."
+          },
+          "replacedBy": {
+            "type": "string",
+            "description": "The person only. With \"to\": \"rejected\": the ticket that replaces it, so it is rejected as replaced."
+          },
+          "moveBlockers": {
+            "type": "boolean",
+            "description": "With replacedBy: make the Triage and Ready tickets that wait for it wait for replacedBy instead."
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "additionalProperties": true,
+        "examples": [
+          {
+            "to": "rejected",
+            "replacedBy": "T-12",
+            "moveBlockers": true
+          }
+        ]
+      },
+      "ProposalDecision": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "decline"
+            ]
+          },
+          "moveBlockers": {
+            "type": "boolean",
+            "description": "With \"approve\" on a replace or merge: make the Triage and Ready tickets that wait for the ticket wait for the proposal's tickets instead."
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "additionalProperties": true,
+        "examples": [
+          {
+            "decision": "approve",
+            "moveBlockers": true
+          }
+        ]
+      },
+      "TicketMoved": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "ticket": {
+            "$ref": "#/components/schemas/Ticket"
+          },
+          "movedBlockers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "A ticket whose blocker moved."
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "ticket"
+        ],
+        "additionalProperties": true
       },
       "NewTicketNote": {
         "type": "object",

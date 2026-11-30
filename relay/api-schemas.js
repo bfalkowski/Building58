@@ -65,6 +65,17 @@ const SCHEMAS = {
     blockedBy: list(S()),
     shapes: list({ type: ['string', 'number'] })
   }, ['title'], { examples: [{ title: 'Flaky test in tasks.test.js', body: 'It fails about one run in ten on CI.', priority: 'normal', kind: 'bug', labels: ['flaky'] }] }),
+  TicketMove: obj({
+    to: S({ enum: STATUSES }),
+    pr: S({ description: 'With "to": "done": the link of the PR that merged it.' }),
+    replacedBy: S({ description: 'The person only. With "to": "rejected": the ticket that replaces it, so it is rejected as replaced.' }),
+    moveBlockers: { type: 'boolean', description: 'With replacedBy: make the Triage and Ready tickets that wait for it wait for replacedBy instead.' }
+  }, ['to'], { examples: [{ to: 'rejected', replacedBy: 'T-12', moveBlockers: true }] }),
+  ProposalDecision: obj({
+    decision: S({ enum: ['approve', 'decline'] }),
+    moveBlockers: { type: 'boolean', description: 'With "approve" on a replace or merge: make the Triage and Ready tickets that wait for the ticket wait for the proposal\'s tickets instead.' }
+  }, ['decision'], { examples: [{ decision: 'approve', moveBlockers: true }] }),
+  TicketMoved: okWith({ ticket: ref('Ticket'), movedBlockers: list(S({ description: 'A ticket whose blocker moved.' })) }, ['ticket']),
   NewTicketNote: obj({ text: S({ minLength: 1, maxLength: 2000 }) }, ['text'], { examples: [{ text: 'The cause is in relay/tickets.js, not relay/tasks.js. Run npm test first.' }] }),
   TicketEdit: obj({
     title: S({ minLength: 1, maxLength: 80 }),
@@ -182,6 +193,8 @@ const REQUESTS = {
   'POST /tickets': 'NewTicket',
   'POST /tickets/{id}/edit': 'TicketEdit',
   'POST /tickets/{id}/note': 'NewTicketNote',
+  'POST /tickets/{id}/move': 'TicketMove',
+  'POST /tickets/{id}/proposal': 'ProposalDecision',
   'POST /tasks': 'NewTask',
   'POST /tasks/{id}/move': 'TaskMove',
   'POST /commands': 'Command',
@@ -194,6 +207,8 @@ const RESPONSES = {
   'GET /tickets/{id}': 'TicketOne',
   'POST /tickets/{id}/edit': 'TicketOne',
   'POST /tickets/{id}/note': 'TicketOne',
+  'POST /tickets/{id}/move': 'TicketMoved',
+  'POST /tickets/{id}/proposal': 'TicketMoved',
   'GET /tasks': 'TaskList',
   'POST /tasks': 'TaskOne',
   'GET /tasks/{id}': 'TaskOne',
