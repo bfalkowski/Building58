@@ -23,6 +23,7 @@ test.describe('the elevator, with WebGL, in software', () => {
   const level = (p) => p.page.evaluate(() => window.run.level());
   const still = (p) => until(p, () => { const k = JSON.stringify(window.run.level().camera), same = window.stillAt === k; window.stillAt = k; return same; });
   const wall = async (p, floor) => {
+    await p.page.evaluate(() => window.run.tags(false));
     await still(p);
     const b = await p.page.evaluate((f) => {
       const hit = window.run.level().buttons.find((x) => x.floor === f);
