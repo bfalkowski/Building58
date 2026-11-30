@@ -142,3 +142,34 @@ test('stubs written at the same moment get different ports', async (t) => {
   const all = got.flatMap((g) => g.ports);
   assert.strictEqual(new Set(all).size, all.length, JSON.stringify(got));
 });
+
+test('a port something listens on only on ::1 is passed over', async (t) => {
+  const [a] = scratch(t, ['a']);
+  const server = net.createServer();
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(41000, '::1', resolve); });
+  t.after(() => server.close());
+  const got = await stubEnv.write(a.top, a.folder, '.worktrees');
+  assert.ok(!got.ports.includes(41000), JSON.stringify(got));
+});
+
+test('cache, queue and search service ports keep their example', async (t) => {
+  const [a] = scratch(t, ['a']);
+  fs.writeFileSync(path.join(a.folder, '.env.example'), 'CACHE_PORT=11211\nQUEUE_PORT=5672\nES_PORT=9200\nOPENSEARCH_PORT=9201\nNATS_PORT=4222\nAPP_PORT=3000\n');
+  const got = await stubEnv.write(a.top, a.folder, '.worktrees');
+  const text = read(a.folder);
+  assert.deepStrictEqual(['CACHE_PORT', 'QUEUE_PORT', 'ES_PORT', 'OPENSEARCH_PORT', 'NATS_PORT'].map((k) => value(text, k)), ['11211', '5672', '9200', '9201', '4222']);
+  assert.strictEqual(Number(value(text, 'APP_PORT')), got.ports[0]);
+});
+
+test('a service port with no example gets an empty value', async (t) => {
+  const [a] = scratch(t, ['a']);
+  fs.writeFileSync(path.join(a.folder, '.env.example'), 'DB_PORT\nDB_PORT=\nPORT=3000\n');
+  await stubEnv.write(a.top, a.folder, '.worktrees');
+  assert.strictEqual(value(read(a.folder), 'DB_PORT'), '');
+});
+
+test('list names ports with commas and a last and', () => {
+  assert.strictEqual(stubEnv.list([1]), '1');
+  assert.strictEqual(stubEnv.list([1, 2]), '1 and 2');
+  assert.strictEqual(stubEnv.list([1, 2, 3, 4]), '1, 2, 3 and 4');
+});
