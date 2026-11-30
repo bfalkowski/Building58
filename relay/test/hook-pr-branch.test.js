@@ -19,7 +19,7 @@ const repo = path.join(home, 'repo');
 fs.mkdirSync(repo);
 execFileSync('git', ['init', '-q'], { cwd: repo });
 const task = (id) => ({ id, title: 'Work', state: 'building', pr: null, repo, branch: 'task/mine', owner: { terminal: 't-' + id, sessionId: 'session-' + id }, history: [] });
-fs.writeFileSync(process.env.RELAY_TASKS_FILE, JSON.stringify({ test: [task('aaaaaa'), task('bbbbbb'), task('cccccc'), task('dddddd'), task('eeeeee')] }));
+fs.writeFileSync(process.env.RELAY_TASKS_FILE, JSON.stringify({ test: [task('aaaaaa'), task('bbbbbb'), task('cccccc'), task('dddddd'), task('eeeeee'), task('ffffff')] }));
 const tasks = require('../tasks.js');
 const link = (n) => 'https://github.com/o/r/pull/' + n;
 fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: {
@@ -27,6 +27,7 @@ fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: {
   [link(2)]: { headRefName: 'task/other', isCrossRepository: false },
   [link(3)]: { headRefName: 'task/mine', isCrossRepository: true },
   [link(5)]: { headRefName: 'task/mine', isCrossRepository: false },
+  [link(7)]: { headRefName: 'task/mine', isCrossRepository: false },
   [link(6)]: { headRefName: 'task/mine', isCrossRepository: false },
 } }));
 const prOf = (id) => tasks.list('test').find((t) => t.id === id).pr;
@@ -56,4 +57,12 @@ test('two links in a row, both on the branch, end on the second', async () => {
   await Promise.all([hook('eeeeee', link(5)), hook('eeeeee', link(6))]);
   assert.strictEqual(prOf('eeeeee'), link(6));
   assert.deepStrictEqual(tasks.list('test').find((t) => t.id === 'eeeeee').history.filter((h) => h.type === 'pr').map((h) => h.pr), [link(5), link(6)]);
+});
+
+test('a failure while taking a link does not reject the hook', async () => {
+  const boom = () => { throw new Error('listener failed'); };
+  tasks.events.on('pr', boom);
+  try {
+    await assert.doesNotReject(hook('ffffff', link(7)));
+  } finally { tasks.events.off('pr', boom); }
 });

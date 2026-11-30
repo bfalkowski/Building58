@@ -381,7 +381,7 @@ function noteHook(channel, ev) {
   }).then((head) => {
     if (head.headRefName && (head.headRefName !== task.branch || head.isCrossRepository)) return log('Left the link ' + ev.pr_url + ' to the PR search: its branch is ' + head.headRefName + ', not ' + task.branch + '.');
     takeHooked(channel, task, ev.pr_url);
-  }).finally(() => { if (hooking.get(key) === next) hooking.delete(key); });
+  }).catch((e) => log('Could not take the link ' + ev.pr_url + ': ' + e.message)).finally(() => { if (hooking.get(key) === next) hooking.delete(key); });
   hooking.set(key, next);
   return next;
 }
