@@ -1,4 +1,4 @@
-// T-199: The relay and ticket.js check a ticket when it is filed. A PM's body needs the four parts its
+// The relay and ticket.js check a ticket when it is filed. A PM's body needs the four parts its
 // brief asks for: What to build, Acceptance criteria, Blocked by and Out of scope. Other sessions and the
 // person file any body. A --blocked-by id that no ticket has is refused, and so is a blocker list written
 // with spaces, where the second id would join the title. Each refusal says what to fix, and files nothing.
@@ -85,6 +85,21 @@ test('a ticket is checked when it is filed', async (t) => {
     const out = execFileSync('node', [CLI, 'create', '--blocked-by', first + ',' + second, 'Waits', 'on', 'two', '--body', 'Do it.'], { env: cli(workerT), encoding: 'utf8' });
     const id = out.match(/Filed: (\S+) {2}Waits on two/)[1];
     assert.deepStrictEqual((await R.call('GET', '/tickets/' + id)).body.ticket.blockedBy, [first, second]);
+  });
+
+  await t.test('ticket.js reads a bare number after the ids as a title word', async () => {
+    const out = execFileSync('node', [CLI, 'create', '--blocked-by', first, '2', 'bugs', '--body', 'Do it.'], { env: cli(workerT), encoding: 'utf8' });
+    const id = out.match(/Filed: (\S+) {2}2 bugs/)[1];
+    assert.deepStrictEqual((await R.call('GET', '/tickets/' + id)).body.ticket.blockedBy, [first]);
+  });
+
+  await t.test('a PM body may number its parts or put them in table rows', async () => {
+    const numbered = '1. What to build: x\n2. Acceptance criteria: y\n3) Blocked by: none\n4. **Out of scope**: z';
+    const table = '| Part | Text |\n| --- | --- |\n| What to build | x |\n| Acceptance criteria | y |\n| Blocked by | none |\n| Out of scope | z |';
+    for (const [title, body] of [['Numbered parts', numbered], ['Table parts', table]]) {
+      const r = await R.call('POST', '/tickets', { title, body }, pmT);
+      assert.strictEqual(r.status, 201, title + ' ' + JSON.stringify(r.body));
+    }
   });
 
   await t.test('ticket.js shows the PM what its body lacks', async () => {
