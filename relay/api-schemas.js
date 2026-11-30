@@ -87,6 +87,7 @@ const SCHEMAS = {
     base: orNull(S()),
     worktree: orNull(S()),
     briefed: B,
+    devStopped: B,
     owner: { type: ['object', 'null'] },
     worker: { type: ['object', 'null'] },
     history: list(obj({ at: S(), type: S() }, ['at'])),
