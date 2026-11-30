@@ -94,7 +94,13 @@
 
   const alsoWith = (names, assignee) => (names || []).filter((n) => !(assignee && assignee.name === n));
 
-  const api = { COLUMNS, DONE_SHOWN, PRIORITIES, GROUP_FROM, NO_LABEL, priorityOf, labelsOf, groupsOf, stateOf, columnOf, matches, filtering, repos, cardsOf, peopleOn, alsoWith, proposalText, closedText, noteTime, waitsOnYou };
+  const ISSUE_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/(\d+)$/;
+  function issueLinkOf(t) {
+    const m = ISSUE_URL.exec(String(t.issueUrl || ''));
+    return m ? { url: t.issueUrl, text: 'Issue #' + m[1] } : null;
+  }
+
+  const api = { COLUMNS, issueLinkOf, DONE_SHOWN, PRIORITIES, GROUP_FROM, NO_LABEL, priorityOf, labelsOf, groupsOf, stateOf, columnOf, matches, filtering, repos, cardsOf, peopleOn, alsoWith, proposalText, closedText, noteTime, waitsOnYou };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.BoardModel = api;
 })(this);

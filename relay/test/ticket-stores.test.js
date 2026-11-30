@@ -61,6 +61,25 @@ test('github: status and priority are labels, and done and rejected close the is
   assert.deepStrictEqual([issue().state, issue().state_reason], ['closed', 'not_planned']);
   assert.ok(['office:triage', 'office:ready', 'office:started', 'office:priority-low'].every((l) => s.state().labels.includes(l)), 'labels are made when first needed');
 });
+test('github: a ticket carries its issue URL, and the URL is not written into the note', async () => {
+  const s = onGithub();
+  const t = await s.create('p', { title: 'A', body: 'B', status: 'triage', priority: 'low', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] });
+  assert.strictEqual(t.issueUrl, 'https://github.com/o/r/issues/1');
+  const again = await s.update('p', t.id, { status: 'ready' });
+  assert.strictEqual(again.issueUrl, 'https://github.com/o/r/issues/1');
+  assert.ok(!/issueUrl/.test(s.state().issues[0].body), 'the URL comes from GitHub on each read');
+});
+
+test('github: a ticket carries no issue URL that is not an issue page on GitHub', async () => {
+  const s = onGithub();
+  const t = await s.create('p', { title: 'A', body: 'B', status: 'triage', priority: 'low', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] });
+  const file = path.join(s.dir, 'state.json'), state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  state['o/r'].issues[0].html_url = 'https://evil.example/o/r/issues/1';
+  fs.writeFileSync(file, JSON.stringify(state));
+  const list = await s.list('p');
+  assert.strictEqual(list.find((x) => x.id === t.id).issueUrl, undefined);
+});
+
 test('github: a ticket with a kind has the label kind:<kind>, a changed kind swaps it, and no kind adds none', async () => {
   const s = onGithub();
   const t = await s.create('p', { title: 'A', body: 'B', status: 'triage', priority: 'low', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [], kind: 'bug' });

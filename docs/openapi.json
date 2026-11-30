@@ -5165,6 +5165,10 @@
               "$ref": "#/components/schemas/TicketNote"
             }
           },
+          "issueUrl": {
+            "type": "string",
+            "description": "The ticket's issue on GitHub. Only the GitHub ticket store sets it."
+          },
           "createdAt": {
             "type": "string"
           },
