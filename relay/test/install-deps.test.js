@@ -56,3 +56,32 @@ test('a failed install says what failed', async () => {
   const to = commit(dir, 'package-lock.json', '{"a":3}\n');
   await assert.rejects(installIfLockChanged(dir, from, to, async () => { throw new Error('boom'); }), /npm ci.*boom/);
 });
+
+test('a rollback across a changed lockfile runs npm ci in the folder it went back to', async () => {
+  const dir = repo();
+  const prev = git(dir, 'rev-parse', 'HEAD');
+  const failed = commit(dir, 'package-lock.json', '{"a":5}\n');
+  process.env.RELAY_UPDATE_DIR = dir;
+  try {
+    const calls = [];
+    await require('../rollback.js').checkoutAndInstall(prev, failed, 'it failed', async (cwd, args) => { calls.push({ cwd, args, lock: fs.readFileSync(path.join(cwd, 'package-lock.json'), 'utf8') }); });
+    assert.strictEqual(git(dir, 'rev-parse', 'HEAD'), prev);
+    assert.deepStrictEqual(calls, [{ cwd: dir, args: ['ci', '--omit=dev'], lock: '{"a":1}\n' }]);
+  } finally { delete process.env.RELAY_UPDATE_DIR; }
+});
+
+test('a rollback whose install fails is still on the earlier commit and still recorded', async () => {
+  const dir = repo();
+  const prev = git(dir, 'rev-parse', 'HEAD');
+  const failed = commit(dir, 'package-lock.json', '{"a":6}\n');
+  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rollback-state-'));
+  process.env.RELAY_UPDATE_DIR = dir;
+  process.env.RELAY_GOOD_FILE = path.join(stateDir, 'good-commit.json');
+  try {
+    const rollback = require('../rollback.js');
+    await assert.rejects(rollback.checkoutAndInstall(prev, failed, 'it failed', async () => { throw new Error('boom'); }), (e) => e.moved === true && /npm ci.*boom/.test(e.message));
+    assert.strictEqual(git(dir, 'rev-parse', 'HEAD'), prev);
+    assert.strictEqual(rollback.read().rollback.failed, failed);
+    assert.strictEqual(rollback.read().rollback.running, prev);
+  } finally { delete process.env.RELAY_UPDATE_DIR; delete process.env.RELAY_GOOD_FILE; }
+});
