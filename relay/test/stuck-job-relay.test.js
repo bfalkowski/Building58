@@ -26,7 +26,7 @@ async function office(env) {
   await hook(dev, { hook_event_name: 'UserPromptSubmit', title: '' });
   await R.call('POST', '/terminals/' + dev.id + '/input', { data: '/job\r' });
   await hook(dev, { hook_event_name: 'Stop' });
-  const done = async () => { await R.kill().catch(() => {}); await R.remove(); removeDir(gh); };
+  const done = async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } };
   return { R, dev, task, rowOf, hook, done, repo };
 }
 

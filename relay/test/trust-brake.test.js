@@ -30,7 +30,7 @@ async function room(extra) {
   };
   const notes = async (kind) => (await call('GET', '/manager')).body.notes.filter((x) => x.kind === kind);
   const level = async () => { const r = (await call('GET', '/reviews')).body; return { auto: r.auto, again: r.again }; };
-  return { R, call, fail, notes, level, stop: async () => { await R.stop(); removeDir(ghDir); } };
+  return { R, call, fail, notes, level, stop: async () => { try { await R.stop(); } finally { removeDir(ghDir); } } };
 }
 
 test('the brake lowers the level by one on a stall, says what it saw, and the next stall lowers again until the limit', async (t) => {

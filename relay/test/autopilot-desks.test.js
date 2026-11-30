@@ -17,7 +17,7 @@ const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'u
 async function office(t, env) {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_AUTOPILOT_TICK_MS: '300', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, ...env });
-  t.after(async () => { await R.stop(); removeDir(gh); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(gh); } });
   // An origin that main is pushed to, so a Dev's checkout has nothing unpushed.
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   git(R.home, 'init', '-q', '--bare', origin);
