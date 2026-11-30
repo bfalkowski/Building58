@@ -18,7 +18,7 @@
   const reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   if (!window.THREE || !ROSTER) { $('fallback').hidden = false; return; }
 
-  let renderer = null;
+  let renderer = null, paused = storage.get('office.paused') === '1', rafId = 0, still = 0;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) { renderer = null; }
   if (!renderer) { canvas.hidden = true; $('fallback').hidden = false; }
   else {
@@ -2222,7 +2222,7 @@
 
   function snapshot() {
     return {
-      world: 'office', edition: EDITION, company: ROSTER.company, clock: clockText(), time: part, speed, holiday: decorState(),
+      world: 'office', paused, edition: EDITION, company: ROSTER.company, clock: clockText(), time: part, speed, holiday: decorState(),
       busy: people.filter((p) => p.task).length, people: people.filter((p) => p.present).length, managerHere: boss.present, party: partyState(),
       waitingOnYou: people.filter((p) => p.waiting).map((p) => ({ who: p.id, name: p.name, message: p.waiting.message })),
       workers: people.map((w) => ({
@@ -2565,6 +2565,7 @@
     if (!renderer) return;
     const r = stage.getBoundingClientRect(); const w = Math.max(1, Math.floor(r.width)), h = Math.max(1, Math.floor(r.height));
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    if (paused) renderStill();
   }
   window.addEventListener('resize', resize); resize();
   function applyPart() {
@@ -2630,8 +2631,20 @@
   }
   let lastStale = 0;
   let lastFrameAt = 0;
+  function schedule() { if ((!paused || still > 0) && !rafId) rafId = requestAnimationFrame(frame); }
+  function setPaused(on) {
+    paused = !!on; storage.set('office.paused', paused ? '1' : '0');
+    const btn = $('pause-btn'), label = $('paused-label');
+    btn.textContent = paused ? 'Resume' : 'Pause'; btn.setAttribute('aria-pressed', String(paused)); label.hidden = !paused;
+    if (paused) { still = 0; if (rafId) cancelAnimationFrame(rafId); rafId = 0; }
+    else { last = performance.now(); schedule(); }
+    return paused;
+  }
+  function renderStill() { if (!(window.OfficeLook && window.OfficeLook.render(renderer))) renderer.render(scene, camera); }
   function frame(nowMs) {
-    requestAnimationFrame(frame);
+    rafId = 0;
+    if (paused) still--;
+    schedule();
     lastFrameAt = performance.now();
     const real = filmAt != null ? Math.min(0.1, Math.max(0, filmAt - filmDrawn)) : Math.min(0.1, (nowMs - last) / 1000); last = nowMs; filmDrawn = filmAt;
     const dt = real * speed;
@@ -2669,6 +2682,7 @@
     do: doAction,
     ready: () => built ? Promise.resolve(snapshot()) : new Promise((r) => readyWaiters.push(r)),
     state: snapshot,
+    pause: setPaused,
     events: (since) => events.filter((e) => e.seq > (since || 0)),
     on,
     actions: () => Object.entries(ACTIONS).map(([name, a]) => ({ name, description: a.desc, params: a.params })),
@@ -2691,5 +2705,7 @@
   window.run = run;
   people.forEach((w, i) => { w.extra = i >= (ROSTER.startWith || 3); w.present = !w.extra; w.fig.root.visible = w.present; if (w.present) placeAway(w); });
   emit('office.started', { people: people.length, time: part });
-  requestAnimationFrame(frame);
+  if (renderer) { $('pause-btn').hidden = false; $('pause-btn').addEventListener('click', () => setPaused(!paused)); setPaused(paused); still = paused ? 20 : 0; }
+  else paused = false;
+  schedule();
 })();
