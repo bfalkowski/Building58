@@ -1,5 +1,6 @@
 // The chat board: the relay's news in #office, one chat channel per ticket, and fun ones you
-// make. A ticket's is archived when its PR merges or it is done: it is listed under Archived, to read. The relay keeps the posts (relay/chat.js). Posting here types nothing into a session, unless
+// make. A ticket's is archived when its PR merges or it is done: it is listed under Archived, to
+// read. The relay keeps the posts (relay/chat.js). Posting here types nothing into a session, unless
 // the post mentions exactly one of them by name, and then only a pointer, once it is idle.
 (function () {
   'use strict';
@@ -39,7 +40,7 @@
     b.textContent = (showArchived ? 'Hide' : 'Show') + ' archived (' + archived.length + ')';
     b.addEventListener('click', () => { showArchived = !showArchived; remember('office.chatArchived', showArchived ? '1' : '0'); drawRooms(); });
     li.append(b); roomsList.append(li);
-    if (showArchived) for (const r of archived.slice().reverse()) roomsList.append(roomItem(r));
+    if (showArchived) for (const r of archived.slice().sort((a, b) => (a.archived.at < b.archived.at ? 1 : a.archived.at > b.archived.at ? -1 : 0))) roomsList.append(roomItem(r));
   }
   function roomItem(r) {
     const li = document.createElement('li'); li.dataset.kind = r.kind;

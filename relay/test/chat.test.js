@@ -324,10 +324,11 @@ test('a ticket nobody started has a chat channel, archived when it is done or re
     assert.strictEqual((await R.call('POST', '/tickets/' + other.id + '/edit', { title: 'New name' })).status, 200);
     assert.strictEqual((await R.call('GET', '/chat/' + other.id)).body.room.title, 'New name');
   });
-  await t.test('an open ticket with no chat channel gets one when someone posts or reads', async () => {
+  await t.test('an open ticket with no chat channel gets one only when someone posts', async () => {
     const other = (await R.call('POST', '/tickets', { title: 'Deleted chat', repo })).body.ticket;
     assert.strictEqual((await R.call('POST', '/chat/' + other.id + '/delete', {})).status, 200);
     assert.ok(!(await R.call('GET', '/chat')).body.rooms.some((r) => r.name === other.id));
+    assert.strictEqual((await R.call('GET', '/chat/' + other.id)).status, 404);
     assert.strictEqual((await R.call('POST', '/chat/' + other.id, { text: 'Back.' })).status, 201);
     assert.strictEqual((await R.call('GET', '/chat/' + ticket.id + 'x')).status, 404);
   });
