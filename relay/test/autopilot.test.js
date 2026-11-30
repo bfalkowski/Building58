@@ -870,7 +870,6 @@ test('two rounds that say fix hand the task to the person, and a later merge ver
   await push(false);
   await review(await reviewer(), 'fix');
   await until(async () => (await task()).state === 'waiting_on_you', 'Waiting on you after 2 rounds');
-  // The hand-off note, wherever it is: on node 18 CI once saw another entry land after it (PR 60).
   assert.ok((await task()).history.some((h) => /Review 2 still asks for fixes/.test(h.note || '')), 'the hand-off says why');
   assert.strictEqual((await R.call('POST', '/settings', { values: { maxAutoReviews: 3 } })).status, 200);
   await push(false);
