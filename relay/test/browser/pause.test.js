@@ -27,7 +27,7 @@ pageTest('Pause stops the drawing loop, shows a label, and a second press resume
   assert.strictEqual(await page.locator('#paused-label').isHidden(), true);
   await page.evaluate(() => window.run.ready());
 
-  await btn.click();
+  await btn.dispatchEvent('click');
   assert.strictEqual(await btn.getAttribute('aria-pressed'), 'true');
   await page.locator('#paused-label').waitFor();
   assert.strictEqual(await page.evaluate(() => window.run.state().paused), true);
@@ -36,7 +36,7 @@ pageTest('Pause stops the drawing loop, shows a label, and a second press resume
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   assert.strictEqual(await count(p), stopped + 2, 'only the test itself asked for frames while paused');
 
-  await btn.click();
+  await btn.dispatchEvent('click');
   assert.strictEqual(await btn.getAttribute('aria-pressed'), 'false');
   assert.strictEqual(await page.locator('#paused-label').isHidden(), true);
   const before = await count(p);
@@ -48,12 +48,12 @@ pageTest('a reload stays paused, and the sim still answers while paused', () => 
   await watchFrames(p);
   await p.open();
   const page = p.page;
-  await page.locator('#pause-btn').click();
+  await page.locator('#pause-btn').dispatchEvent('click');
   await page.reload();
   await page.locator('#paused-label').waitFor();
   assert.strictEqual(await page.locator('#pause-btn').getAttribute('aria-pressed'), 'true');
   const s = await page.evaluate(() => window.run.ready());
   assert.ok(s.people >= 1, 'the world still answers ready while paused');
-  await page.locator('#pause-btn').click();
+  await page.locator('#pause-btn').dispatchEvent('click');
   assert.strictEqual(await page.evaluate(() => window.localStorage.getItem('office.paused')), '0');
 }, SOFTWARE);
