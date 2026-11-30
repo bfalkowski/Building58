@@ -93,6 +93,11 @@ test('a ticket is checked when it is filed', async (t) => {
     assert.deepStrictEqual((await R.call('GET', '/tickets/' + id)).body.ticket.blockedBy, [first]);
   });
 
+  await t.test('ticket.js refuses a run of bare numbers before a flag', async () => {
+    assert.match(fails(workerT, ['Many ids', '--blocked-by', '12', '13', '14', '--kind', 'bug', '--body', 'Do it.']), /--blocked-by 12,13,14/);
+    assert.ok(!(await titles()).some((x) => /13/.test(x)));
+  });
+
   await t.test('a PM body may number its parts or put them in table rows', async () => {
     const numbered = '1. What to build: x\n2. Acceptance criteria: y\n3) Blocked by: none\n4. **Out of scope**: z';
     const table = '| Part | Text |\n| --- | --- |\n| What to build | x |\n| Acceptance criteria | y |\n| Blocked by | none |\n| Out of scope | z |';
