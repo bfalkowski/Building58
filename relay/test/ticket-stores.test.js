@@ -98,7 +98,7 @@ test('github: blockers are issue dependencies, and the rest is hidden in the bod
   const a = await s.create('p', { ...f, blockedBy: [] });
   const b = await s.create('p', { ...f, title: 'B', blockedBy: [a.id] });
   assert.deepStrictEqual(s.state().issues[1].blockedBy, [s.state().issues[0].id]);
-  assert.match(s.state().issues[1].body, /^Do it\.\n\n<!-- office \{"repo":"\/r","base":"main","createdBy":"you","sig":"[0-9a-f]{32}"\} -->$/);
+  assert.match(s.state().issues[1].body, /^Do it\.\n\n<!-- office \{"repo":"\/r","base":"main","createdBy":"you","approvedText":\{"title":"[0-9a-f]{32}","body":"[0-9a-f]{32}"\},"sig":"[0-9a-f]{32}"\} -->$/);
   assert.strictEqual(b.body, 'Do it.');
   await s.update('p', b.id, { blockedBy: [] });
   assert.deepStrictEqual(s.state().issues[1].blockedBy, []);
