@@ -22,7 +22,7 @@
 // Settings, from the environment:
 //   OFFICE_RELAY_KEY      the relay key (or RELAY_KEY)
 //   OFFICE_RELAY_URL      default http://localhost:8787
-//   OFFICE_CHANNEL        default room. --install and --settings leave it out when it is the
+//   OFFICE_CHANNEL        default office. --install and --settings leave it out when it is the
 //                         one the panel gave a session it started (OFFICE_PANEL_CHANNEL), so
 //                         hooks installed from inside a panel session are not pinned to its page.
 //   OFFICE_DETAIL         basic (default) or full. basic sends file names and the first two
