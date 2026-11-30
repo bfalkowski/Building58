@@ -5,7 +5,8 @@
 // good-commit.json in the state folder. A fail after an Update's restart checks that commit out in the
 // relay's folder and starts the relay again on it, at most once in a row, and never over changes to
 // tracked files. The relay that comes back tells the page (relay/update.js). See
-// docs/manual/running.html#rollback.
+// docs/manual/running.html#rollback. The install step loads relay/install-deps.js only when it runs, so the
+// supervisor does not load relay/tasks.js with it.
 'use strict';
 const { execFileSync } = require('child_process');
 const fs = require('fs');
@@ -80,10 +81,11 @@ async function check({ port, key, alive, within }) {
 
 function onBranch() { try { git(['symbolic-ref', '-q', 'HEAD']); return true; } catch (e) { return false; } }
 function checkout(commit) { git(['-c', 'advice.detachedHead=false', 'checkout', '-q', '--detach', commit]); }
-async function checkoutAndInstall(commit, from, run) {
+async function checkoutAndInstall(commit, from, why, run) {
   checkout(commit);
+  noteRollback(from, commit, why);
   const { installIfLockChanged } = require('./install-deps.js');
-  await installIfLockChanged(DIR(), from, commit, run);
+  try { await installIfLockChanged(DIR(), from, commit, run); } catch (e) { e.moved = true; throw e; }
 }
 function noteRollback(failed, running, why) {
   write({ dir: DIR(), commit: running, at: read().at || null, rollback: { failed, running, why, at: new Date().toISOString() } });
