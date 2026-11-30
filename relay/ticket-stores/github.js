@@ -158,7 +158,7 @@ function open(options) {
     let body;
     try { body = JSON.parse(out); } catch (e) { return ''; }
     const list = body && Array.isArray(body.errors) ? body.errors : [];
-    const parts = list.slice(0, 5).map((x) => (x && typeof x === 'object' ? ['resource', 'field', 'code'].map((k) => (typeof x[k] === 'string' ? k + ' ' + x[k].slice(0, 40) : '')).filter(Boolean).join(' ') : ''));
+    const parts = list.slice(0, 5).map((x) => (x && typeof x === 'object' ? ['resource', 'field', 'code'].map((k) => (typeof x[k] === 'string' ? k + ' ' + oneLine(x[k], 40) : '')).filter(Boolean).join(' ') : ''));
     const said = parts.filter(Boolean).join('; ');
     return said ? ' (' + said + ')' : '';
   }
