@@ -20,10 +20,9 @@ pageTest('Let the Lead start reviews shows under The Lead, starts off, and turns
   await box.waitFor();
   assert.strictEqual(await box.isChecked(), false, 'off by default');
   assert.match(await page.locator('#set-cfg-trust .set-row', { hasText: 'Let the Lead start reviews' }).innerText(), /ticket\.js review/);
-  await box.check();
-  await page.locator('#settings-said', { hasText: 'Saved.' }).waitFor();
+  const saved = () => page.waitForResponse((r) => r.request().method() !== 'GET' && /\/settings/.test(r.url()));
+  await Promise.all([saved(), box.check()]);
   assert.strictEqual(await value(), true);
-  await box.uncheck();
-  await page.waitForFunction(() => document.querySelector('#settings-said').textContent.includes('Saved.'));
+  await Promise.all([saved(), box.uncheck()]);
   assert.strictEqual(await value(), false);
 });
