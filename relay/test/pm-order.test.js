@@ -128,10 +128,8 @@ test('the PM sets priority and order only with the switch on, only in Triage or 
     assert.throws(() => execFileSync('node', [path.join(H.ROOT, 'relay', 'ticket.js'), 'priority', ids.Done, 'low'], { env, encoding: 'utf8', stdio: 'pipe' }), /Triage or Ready/);
   });
 
-  const earlier = [];
   await t.test('only the PM that started last may set the order', async () => {
     const newer = await start({ role: 'pm', title: 'PM: another idea' });
-    earlier.push(newer);
     const newerT = await tokenOf(newer);
     assert.strictEqual((await prio(ids.B, 'low', pmT)).status, 403);
     assert.strictEqual((await prio(ids.B, 'low', newerT)).status, 200);
@@ -142,9 +140,30 @@ test('the PM sets priority and order only with the switch on, only in Triage or 
     const endedT = await tokenOf(ended);
     assert.strictEqual((await prio(ids.B, 'low', endedT)).status, 200, 'it is the newest while it runs');
     assert.strictEqual((await prio(ids.B, 'normal', pmT)).status, 403);
-    for (const gone of [...earlier, ended]) assert.strictEqual((await R.call('POST', '/terminals/' + gone.id + '/stop', {})).status, 200);
+    const others = (await R.call('GET', '/terminals')).body.terminals.filter((x) => x.role === 'pm' && x.running && x.id !== pm.id);
+    assert.ok(others.length >= 2, 'the later PMs are running');
+    for (const gone of others) assert.strictEqual((await R.call('POST', '/terminals/' + gone.id + '/stop', {})).status, 200);
     assert.strictEqual((await prio(ids.B, 'normal', pmT)).status, 200, 'the running PM may order');
   });
+});
+
+test('the standing PM sets the order even when a newer PM is running', async (t) => {
+  const R = await H.relay({ RELAY_PM_SEAT: '1' });
+  t.after(R.stop);
+  const repo = H.makeRepo(R.home);
+  const channel = JSON.parse(fs.readFileSync(path.join(H.ROOT, 'office', 'world.json'), 'utf8')).channel;
+  const call = async (method, p, body, token) => {
+    const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + channel + p, { method, headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Office-Token': token } : { Authorization: 'Bearer test-key' }) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, body: await r.json() };
+  };
+  const id = (await call('POST', '/tickets', { title: 'A', repo, priority: 'normal' })).body.ticket.id;
+  assert.strictEqual((await call('POST', '/settings', { values: { pmTrust: 3 } })).status, 200);
+  const standing = await H.until(async () => (await call('GET', '/terminals')).body.terminals.find((x) => x.role === 'pm' && x.standing && x.running), 'the standing PM');
+  await H.sleep(20);
+  const newer = (await call('POST', '/terminals', { cwd: repo, role: 'pm', title: 'PM: later' })).body;
+  const prio = async (priority, who) => call('POST', '/tickets/' + id + '/edit', { priority }, await H.until(() => { try { return H.sessionToken(who.sessionId); } catch (e) { return null; } }, 'the token'));
+  const nr = await prio('high', newer); assert.strictEqual(nr.status, 403, JSON.stringify(nr.body));
+  assert.strictEqual((await prio('high', standing)).status, 200, 'the standing PM may order');
 });
 
 test('the switch stays off after a restart unless the person turned it on', async (t) => {
