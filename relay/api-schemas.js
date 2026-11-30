@@ -43,7 +43,7 @@ const SCHEMAS = {
     approved: B,
     approvedBy: orNull(S()),
     createdBy: orNull(S()),
-    heldBack: orNull(S({ description: 'Why nothing starts it by itself: a hold, a replacement, a design ticket or a proposal.' })),
+    heldBack: orNull(S({ description: 'Why nothing starts it by itself: a hold, a design ticket or a proposal.' })),
     mark: orNull(S({ enum: ['hold', 'replaced'] })),
     likely: list(obj({ id: S(), title: S(), status: S({ enum: STATUSES }) }, ['id', 'title', 'status'], { description: 'An open ticket that looks like the same work. Only a ticket filed on GitHub carries it.' })),
     task: { type: ['object', 'null'], description: 'Its task once started.' },
@@ -72,8 +72,7 @@ const SCHEMAS = {
     priority: S({ enum: PRIORITIES, description: 'A PM or the Lead needs its switch on to send this.' }),
     kind: orNull(S({ pattern: WORD, description: 'The person only.' })),
     labels: { type: ['array', 'string'], items: S({ pattern: WORD }), description: 'The person only. A list, or one string with commas between.' },
-    mark: orNull(S({ enum: ['hold', 'replaced', ''], description: 'The person only. null or an empty string clears it.' })),
-    replacedBy: S({ description: 'With "mark": "replaced": the ticket that replaces it.' }),
+    mark: orNull(S({ enum: ['hold', ''], description: 'The person only. null or an empty string clears it.' })),
     shapes: list({ type: ['string', 'number'] }),
     base: S({ minLength: 1, description: 'The person only. A local branch with commits.' })
   }, [], { minProperties: 1, description: 'Any of these, saved together, or none when one is refused. A PM or the Lead sends only title, body and priority.', examples: [{ title: 'Flaky test in tasks.test.js on CI', priority: 'high' }] }),
