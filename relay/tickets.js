@@ -56,7 +56,7 @@ const MOVES = { triage: ['ready', 'rejected', 'done'], ready: ['rejected', 'done
 const PR_LINK = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d{0,9}$/;
 const MAX_TITLE = 80, MAX_BODY = 8000, MAX_TRIAGE = 20;
 const PM_PARTS = ['What to build', 'Acceptance criteria', 'Blocked by', 'Out of scope'];
-const partsMissing = (text) => PM_PARTS.filter((part) => !new RegExp('^[\\s#*_>-]*' + part + '\\b', 'im').test(text));
+const partsMissing = (text) => PM_PARTS.filter((part) => !new RegExp('^[\\s#*_>|\\d.)-]*' + part + '\\b', 'im').test(text));
 const CLI = path.join(__dirname, 'ticket.js');
 
 function openStore() {
