@@ -51,7 +51,7 @@ test('the relay lists the worlds it finds, from their world.json, at startup', a
   const R = await relay({ RELAY_ROOT: root });
   t.after(R.stop);
   const lines = R.output().split('\n').filter((l) => l.startsWith('Open '));
-  assert.deepStrictEqual(lines, ['Open the garden: http://localhost:' + R.port + '/garden/?channel=yard&key=test-key']);
+  assert.deepStrictEqual(lines, ['Open the garden: http://localhost:' + R.port + '/garden/?channel=yard&key=<your relay key>']);
   const page = await fetch('http://127.0.0.1:' + R.port + '/garden/');
   assert.strictEqual(await page.text(), '<p>garden</p>', 'and serves its folder');
 });

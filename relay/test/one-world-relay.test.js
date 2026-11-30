@@ -35,7 +35,7 @@ test('a relay for a world without sessions serves it alone, and loads none of th
   const r = root(t);
   const R = { ...await relay({ RELAY_ROOT: r, RELAY_WORLD: 'garden' }), root: r };
   t.after(R.stop);
-  assert.deepStrictEqual(R.output().split('\n').filter((l) => l.startsWith('Open ')), ['Open the garden: http://localhost:' + R.port + '/garden/?channel=yard&key=test-key'], 'one link, its own');
+  assert.deepStrictEqual(R.output().split('\n').filter((l) => l.startsWith('Open ')), ['Open the garden: http://localhost:' + R.port + '/garden/?channel=yard&key=<your relay key>'], 'one link, its own');
   assert.doesNotMatch(R.output(), /Claude Code panel/);
   assert.strictEqual((await get(R, '/garden/')).status, 200);
   assert.strictEqual((await get(R, '/shared/relay.js')).status, 200, 'what every page shares');
@@ -88,7 +88,7 @@ test('a RELAY_WORLD with no world.json, or that is not one folder name, stops th
 test('a trailing slash on RELAY_WORLD, as tab completion gives, is the same world', async (t) => {
   const R = await relay({ RELAY_ROOT: root(t), RELAY_WORLD: 'garden/' });
   t.after(R.stop);
-  assert.deepStrictEqual(R.output().split('\n').filter((l) => l.startsWith('Open ')), ['Open the garden: http://localhost:' + R.port + '/garden/?channel=yard&key=test-key']);
+  assert.deepStrictEqual(R.output().split('\n').filter((l) => l.startsWith('Open ')), ['Open the garden: http://localhost:' + R.port + '/garden/?channel=yard&key=<your relay key>']);
   assert.strictEqual((await get(R, '/garden/')).status, 200);
   assert.strictEqual((await get(R, '/')).headers.get('location'), '/garden/');
 });
