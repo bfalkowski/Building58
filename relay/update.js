@@ -335,7 +335,7 @@ async function pageStep(ctx, step) {
   if (!r.ok) {
     const prev = job.at ? job.steps[job.at - 1].sha : job.from;
     let back = 'Update went back to ' + prev.slice(0, 7) + ', so only that merge is out.';
-    try { rollback.checkout(prev); rollback.noteRollback(step.sha, prev, r.why); } catch (e) { back = 'Update could not go back to ' + prev.slice(0, 7) + ', so the folder is on ' + step.sha.slice(0, 7) + ': ' + e.message; }
+    try { await rollback.checkoutAndInstall(prev, step.sha); rollback.noteRollback(step.sha, prev, r.why); } catch (e) { back = 'Update could not go back to ' + prev.slice(0, 7) + ', so the folder is on ' + step.sha.slice(0, 7) + ': ' + e.message; }
     return endLoop(ctx, 'Update stopped at ' + stepWords() + ' (' + step.sha.slice(0, 7) + '): it failed its check, since ' + r.why + '. ' + back + whereItStands(job.at, false) + ' Fix it on main, check out main in the relay\'s folder, and press Update.', 'update_failed');
   }
   rollback.passed(step.sha);

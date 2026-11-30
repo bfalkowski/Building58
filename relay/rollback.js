@@ -80,8 +80,13 @@ async function check({ port, key, alive, within }) {
 
 function onBranch() { try { git(['symbolic-ref', '-q', 'HEAD']); return true; } catch (e) { return false; } }
 function checkout(commit) { git(['-c', 'advice.detachedHead=false', 'checkout', '-q', '--detach', commit]); }
+async function checkoutAndInstall(commit, from, run) {
+  checkout(commit);
+  const { installIfLockChanged } = require('./install-deps.js');
+  await installIfLockChanged(DIR(), from, commit, run);
+}
 function noteRollback(failed, running, why) {
   write({ dir: DIR(), commit: running, at: read().at || null, rollback: { failed, running, why, at: new Date().toISOString() } });
 }
 
-module.exports = { ON, WITHIN, FILE, DIR, host, head, changed, onBranch, read, passed, plan, check, checkout, noteRollback };
+module.exports = { ON, WITHIN, FILE, DIR, host, head, changed, onBranch, read, passed, plan, check, checkout, checkoutAndInstall, noteRollback };
