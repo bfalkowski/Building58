@@ -88,3 +88,15 @@ test('a PM that was talked to lately, or has tickets waiting, is not raised', as
   await watch.look('t', NOW + 91000);
   assert.deepStrictEqual(items(), []);
 });
+
+test('a board that cannot be read raises no idle PM, and the other cases are still watched and cleared', async () => {
+  const listAll = require('../tickets.js').listAll;
+  require('../tickets.js').listAll = async () => { throw new Error('store down'); };
+  try {
+    stuck.raise('t', { kind: 'menu-open', id: 'menu bbbbbbbbbbbb', text: 'old' });
+    seats = [seat({ role: 'PM', since: NOW - 31 * 60000 }), seat({ terminal: 'cccccccccccc', stuckJobs: [{ pid: 7, command: 'sleep 9', minutes: 31 }] })];
+    await watch.look('t', NOW);
+    await watch.look('t', NOW + 31000);
+    assert.deepStrictEqual(items(), ['stuck-job lead']);
+  } finally { require('../tickets.js').listAll = listAll; }
+});

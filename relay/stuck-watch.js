@@ -36,11 +36,13 @@ async function look(channel, now) {
   const all = terminal.all(channel);
   const tasksOf = tasks.list(channel).filter((t) => t.state !== 'done');
   const seats = needs.seatsOf(channel, now, all, (t) => (t.task && tasksOf.find((x) => x.id === t.task)) || tasksOf.find((x) => x.owner && x.owner.terminal === t.id) || null);
-  const pm = seats.some((s) => s.role === 'PM' && s.live === 'idle');
+  const quiet = (s) => now - Math.max(s.since || 0, s.typedAt || 0) >= PM_IDLE();
   const board = { empty: false };
-  if (pm) {
-    const listed = await require('./tickets.js').listAll(channel);
-    board.empty = !listed.some((x) => x.status === 'triage' || x.status === 'ready');
+  if (seats.some((s) => s.role === 'PM' && s.live === 'idle' && quiet(s))) {
+    try {
+      const listed = await require('./tickets.js').listAll(channel);
+      board.empty = !listed.some((x) => x.status === 'triage' || x.status === 'ready');
+    } catch (e) { console.error('Could not read the board to look for an idle PM on ' + channel + ': ' + e.message); }
   }
   const wanted = wantedOf(seats, now, board);
   const ids = new Set(wanted.map((w) => w.id));
