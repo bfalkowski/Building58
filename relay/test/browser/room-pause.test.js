@@ -42,7 +42,9 @@ pageTest('a time in the box pauses until then, and the banner says so', get, asy
   await page.fill('#cc-pause-until', hh + ':' + mm);
   await page.click('#cc-pause');
   await page.locator('#cc-pause', { hasText: /^Resume$/ }).waitFor();
-  assert.match(await page.locator('#cc-paused').innerText(), new RegExp('until ' + hh + ':' + mm));
+  const day = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const onDay = day(later) === day(new Date()) ? '' : day(later) + ' ';
+  assert.match(await page.locator('#cc-paused').innerText(), new RegExp('until ' + onDay + hh + ':' + mm));
   assert.strictEqual((await o.R.call('GET', '/pause')).body.until !== null, true);
   await o.R.call('POST', '/resume');
   await page.locator('#cc-pause', { hasText: /^Pause$/ }).waitFor({ timeout: 15000 });
