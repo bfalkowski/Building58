@@ -18,7 +18,7 @@ const config = require('./config.js');
 const pmNotes = require('./pm-notes.js');
 const { pmBrief, standingBrief, ideaForSeat } = require('./pm-brief.js');
 const { boardOrder, firstRank, lastRank, placeNear } = require('./ticket-order.js');
-const { heldBack, MARKS, proposalWords } = require('./autopilot-plan.js');
+const { heldBack, proposalWords } = require('./autopilot-plan.js');
 const { likelyTwins } = require('./ticket-twins.js');
 const { writeLine } = require('./needs-you-plan.js');
 const notes = require('./ticket-notes.js');
@@ -203,6 +203,16 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
 }
 const agentName = (t) => (t.role === 'manager' ? 'Manager' : t.role === 'pm' ? 'PM' : t.role === 'coo' ? 'COO' : t.lead ? 'Lead' : t.title ? 'Worker on ' + t.title : 'Session ' + t.sessionId.slice(0, 8)).slice(0, 60);
 
+async function moveBlockers(channel, all, oldId, targets) {
+  const moved = [];
+  for (const d of all) {
+    if (d.id === oldId || !ORDERABLE.includes(d.status) || !(d.blockedBy || []).includes(oldId)) continue;
+    const add = targets.filter((id) => id !== d.id && !waitsOn(id, d.id, all, new Set()));
+    await store.update(channel, d.id, { blockedBy: [...new Set((d.blockedBy || []).filter((b) => b !== oldId).concat(add))] });
+    moved.push(d.id);
+  }
+  return moved;
+}
 async function move(channel, ticket, body, agent) {
   const to = String(body.to || '');
   const pr = clean(body.pr);
@@ -214,6 +224,13 @@ async function move(channel, ticket, body, agent) {
     const all = await store.list(channel);
     const now = all.find((t) => t.id === ticket.id) || ticket;
     if (starting.has(channel + '/' + now.id)) return [409, { ok: false, error: 'started', message: 'This ticket is starting. Once it has, move its task instead.' }];
+    const replacedBy = body.replacedBy === undefined || body.replacedBy === null || body.replacedBy === '' ? null : clean(body.replacedBy);
+    if (replacedBy) {
+      if (agent) return [403, { ok: false, error: 'forbidden', message: 'Only the person rejects a ticket as replaced. A PM or Lead proposes to replace it.' }];
+      const target = all.find((t) => t.id === replacedBy);
+      if (to !== 'rejected') return [400, { ok: false, error: 'bad_replaced', message: '"replacedBy" goes with "to": "rejected".' }];
+      if (replacedBy === now.id || !target || target.status === 'rejected') return [400, { ok: false, error: 'bad_replaced', message: replacedBy === now.id ? 'A ticket cannot replace itself.' : !target ? 'No such ticket: ' + replacedBy + '.' : replacedBy + ' was rejected, so it cannot replace ' + now.id + '.' }];
+    }
     if ((to === 'done' || now.status === 'started') && tasks.ofTicket(channel, now)) return [409, { ok: false, error: 'started', message: now.status === 'started' ? 'This ticket has a task. Move its task instead.' : 'This ticket has a task. It is done when its task is.' }];
     if (agent && now.status === 'started' && to === 'ready') return [403, { ok: false, error: 'forbidden', message: 'Only the person moves a started ticket back to Ready.' }];
     if (!(MOVES[now.status] || []).includes(to)) return [409, { ok: false, error: 'bad_move', message: 'A ' + now.status + ' ticket cannot move to ' + (to || 'nothing') + ' from here.' }];
@@ -221,12 +238,14 @@ async function move(channel, ticket, body, agent) {
     if (agent && to === 'done' && !asked) return [409, { ok: false, error: 'changed', message: now.id + ' changed while this move waited, so the relay did not check ' + pr + ' with gh. Move it again.' }];
     const owner = to === 'done' && prOwner(channel, pr, now, all);
     if (owner) return [409, { ok: false, error: 'pr_taken', message: pr + ' is already the PR of ' + owner + ', so it cannot mark ' + now.id + ' done. Give the PR that delivered ' + now.id + '.' }];
-    const changes = Object.assign({ status: to }, now.proposal && (to === 'rejected' || to === 'done') ? { proposal: null } : {}, now.closedAs && to === 'triage' ? { closedAs: null, closedFor: null } : {}, to === 'done' ? { pr } : {}, to === 'ready' && now.status === 'started' ? {} : to === 'ready' ? { approvedBy: agent ? 'Lead' : 'you' } : now.status === 'ready' ? { approvedBy: 'none' } : {});
+    const changes = Object.assign({ status: to }, now.proposal && (to === 'rejected' || to === 'done') ? { proposal: null } : {}, now.closedAs && to === 'triage' ? { closedAs: null, closedFor: null } : {}, replacedBy ? { closedAs: 'replaced', closedFor: [replacedBy] } : {}, to === 'done' ? { pr } : {}, to === 'ready' && now.status === 'started' ? {} : to === 'ready' ? { approvedBy: agent ? 'Lead' : 'you' } : now.status === 'ready' ? { approvedBy: 'none' } : {});
     const moved = await store.update(channel, now.id, changes, { person: !agent });
     if (to === 'done' || to === 'rejected') chat.archiveTicketRoom(channel, now.id, now.createdAt, to === 'done' ? 'the ticket moved to Done' : 'the ticket was rejected');
     else if (now.status === 'rejected') chat.openTicketRoom(channel, chatOf(moved));
     history.add(channel, now, to === 'ready' && now.status !== 'started' ? { stage: 'approved', by: agent ? 'Lead' : 'you' } : { stage: 'moved', from: now.status, to, by: agent ? 'Lead' : 'you' }, agent || null);
-    return [200, { ok: true, ticket: await view(channel, moved, all) }];
+    const movedBlockers = replacedBy && body.moveBlockers === true ? await moveBlockers(channel, all, now.id, [replacedBy]) : [];
+    const fresh = movedBlockers.length ? await listAll(channel) : all;
+    return [200, Object.assign({ ok: true, ticket: await view(channel, moved, fresh) }, replacedBy ? { movedBlockers } : {})];
   });
 }
 
@@ -432,10 +451,12 @@ function decide(channel, ticket, body, by = 'you') {
       : p.action === 'blockers' ? { blockedBy: p.ids, proposal: null }
       : Object.assign({ status: 'rejected', closedAs: CLOSED_AS[p.action], closedFor: p.ids, proposal: null }, now.status === 'ready' ? { approvedBy: 'none' } : {});
     const changed = await store.update(channel, now.id, changes);
+    const movedBlockers = body && body.moveBlockers === true && ['replace', 'merge'].includes(p.action) && !p.commit ? await moveBlockers(channel, all, now.id, p.ids) : [];
+    if (movedBlockers.length) all.splice(0, all.length, ...(await listAll(channel)));
     history.add(channel, now, Object.assign({ stage: 'proposal-approved' }, step));
     if (changes.status === 'rejected') chat.archiveTicketRoom(channel, now.id, now.createdAt, 'the ticket was ' + CLOSED_AS[p.action]);
     else if (p.commit) chat.archiveTicketRoom(channel, now.id, now.createdAt, 'the ticket was closed as not needed');
-    return [200, { ok: true, ticket: await view(channel, changed, all.map((t) => (t.id === now.id ? changed : t))) }];
+    return [200, { ok: true, movedBlockers, ticket: await view(channel, changed, all.map((t) => (t.id === now.id ? changed : t))) }];
   });
 }
 
@@ -716,15 +737,14 @@ const onFiled = (fn) => filedWatchers.push(fn);
 const filed = (channel, ticket, agent, at) => filedWatchers.forEach((fn) => { try { fn(channel, ticket, agent || null, at); } catch (e) { console.error('A watcher of filed tickets failed: ' + e.message); } });
 const changed = (channel) => changeWatchers.forEach((fn) => fn(channel));
 
-const EDITABLE = ['title', 'body', 'priority', 'kind', 'labels', 'mark', 'replacedBy', 'shapes', 'base'];
-const PERSON_ONLY = ['kind', 'labels', 'mark', 'replacedBy', 'shapes', 'base'];
+const EDITABLE = ['title', 'body', 'priority', 'kind', 'labels', 'mark', 'shapes', 'base'];
+const PERSON_ONLY = ['kind', 'labels', 'mark', 'shapes', 'base'];
 async function edit(channel, ticket, body, agent) {
   const asked = EDITABLE.filter((k) => body[k] !== undefined);
   if (!asked.length) return [400, { ok: false, error: 'bad_param', message: 'Give at least one of ' + EDITABLE.map((k) => '"' + k + '"').join(', ') + '.' }];
   const theirs = agent ? asked.filter((k) => PERSON_ONLY.includes(k)) : [];
   if (theirs.length) return [403, { ok: false, error: 'forbidden', message: 'Only the person changes a ticket\'s ' + theirs.join(', ') + '. A PM or Lead edits its title, body and priority.' }];
   if (agent && body.priority !== undefined) { const off = orderOff(channel, agent, ticket.id); if (off) return off; }
-  if (body.replacedBy !== undefined && body.mark === undefined) return [400, { ok: false, error: 'bad_mark', message: 'Send "replacedBy" with "mark": "replaced".' }];
   const want = {};
   if (body.title !== undefined) {
     want.title = clean(body.title).replace(/\s+/g, ' ');
@@ -741,8 +761,7 @@ async function edit(channel, ticket, body, agent) {
   }
   if (body.mark !== undefined) {
     want.mark = body.mark === null || body.mark === '' ? null : String(body.mark);
-    if (want.mark !== null && !MARKS.includes(want.mark)) return [400, { ok: false, error: 'bad_mark', message: 'A mark is ' + MARKS.join(' or ') + ', or null to clear it.' }];
-    want.replacedBy = want.mark === 'replaced' && body.replacedBy ? clean(body.replacedBy) : null;
+    if (want.mark !== null && want.mark !== 'hold') return [400, { ok: false, error: 'bad_mark', message: 'The one mark is hold, or null to clear it. To say a ticket is replaced, reject it with "replacedBy" on its move.' }];
   }
   if (body.base !== undefined) {
     want.base = clean(body.base);
@@ -765,13 +784,12 @@ async function edit(channel, ticket, body, agent) {
     if (body.kind !== undefined) { const r = kindFrom(body.kind, all, null); if (r.error) return r.error; want.kind = r.kind; }
     if (body.labels !== undefined) { const r = labelsFrom(body.labels, all, null); if (r.error) return r.error; want.labels = r.labels; }
     if (body.shapes !== undefined) { const r = shapesFrom(body.shapes, all, now.id); if (r.error) return r.error; want.shapes = r.shapes; }
-    if (want.replacedBy && (want.replacedBy === now.id || !all.some((t) => t.id === want.replacedBy))) return [400, { ok: false, error: 'bad_mark', message: want.replacedBy === now.id ? 'A ticket cannot replace itself.' : 'No such ticket: ' + want.replacedBy + '.' }];
     const kindNow = want.kind !== undefined ? want.kind : now.kind;
     if (kindNow === JAM) {
       if (want.priority !== undefined && want.priority !== 'high') return [409, { ok: false, error: 'jam_priority', message: 'A jam ticket stays high priority: stuck work holds other PRs. Close it, or leave its priority.' }];
       if (want.priority === undefined && want.kind === JAM && now.kind !== JAM && (now.priority || 'normal') !== 'high') want.priority = 'high';
     }
-    const had = (k) => (k === 'priority' ? (now.priority || 'normal') : k === 'labels' || k === 'shapes' ? (Array.isArray(now[k]) ? now[k] : []).join(',') : k === 'mark' || k === 'replacedBy' || k === 'kind' ? (now[k] || null) : (now[k] || ''));
+    const had = (k) => (k === 'priority' ? (now.priority || 'normal') : k === 'labels' || k === 'shapes' ? (Array.isArray(now[k]) ? now[k] : []).join(',') : k === 'mark' || k === 'kind' ? (now[k] || null) : (now[k] || ''));
     const what = Object.keys(want).filter((k) => had(k) !== (Array.isArray(want[k]) ? want[k].join(',') : want[k]));
     if (!what.length) return [200, { ok: true, unchanged: true, edited: [], ticket: await view(channel, now, all) }];
     const title = want.title !== undefined ? want.title : now.title, base = want.base !== undefined ? want.base : now.base;
@@ -781,7 +799,6 @@ async function edit(channel, ticket, body, agent) {
     }
     const changes = {};
     for (const k of what) changes[k] = want[k];
-    if (what.includes('mark') || what.includes('replacedBy')) Object.assign(changes, { mark: want.mark, replacedBy: want.replacedBy });
     const others = all.filter((t) => t.id !== now.id);
     if (what.includes('priority')) Object.assign(changes, { rank: want.kind === JAM ? firstRank(others, want.priority, Date.now()) : lastRank(others, want.priority, Date.now()) }, setBy(agent, 'priority'));
     else if (what.includes('kind') && want.kind === JAM && (now.priority || 'normal') === 'high') changes.rank = firstRank(others, 'high', Date.now());
