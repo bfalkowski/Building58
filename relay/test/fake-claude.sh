@@ -25,7 +25,7 @@ fi
 # =stubborn it takes no key but Esc (MENU-ANSWER[esc]), and says nothing for 3, as a menu that only moves its
 # cursor. With =stuck no key closes it. With =quoted it only prints the words of the prompt, as a Dev reading
 # this code does. With =unknown it shows a menu of its own, which no key closes but Esc (MENU-ANSWER[esc]).
-# Like a real one, it draws no echo of the keys while a menu is open.
+# Like a real one, it draws no echo of the keys while a menu is open, and it erases the menu when it closes.
 if [ "$FAKE_CLAUDE_MENU" = "quoted" ]; then
   echo "The prompt says: Teach auto mode about your environment?"
 elif [ -n "$FAKE_CLAUDE_MENU" ]; then
@@ -36,8 +36,12 @@ elif [ -n "$FAKE_CLAUDE_MENU" ]; then
     printf 'Teach auto mode about your environment?\n\xe2\x9d\xaf 1. Yes\n  2. Not now\n  3. Don'"'"'t show again\n'
   fi
   while IFS= read -r -n 1 key; do
-    case "$FAKE_CLAUDE_MENU:$key" in known:3) echo "MENU-ANSWER[3]"; break;; unknown:$'\e'|stubborn:$'\e') echo "MENU-ANSWER[esc]"; break;; esac
+    case "$FAKE_CLAUDE_MENU:$key" in known:3) menu_closed=3; break;; unknown:$'\e'|stubborn:$'\e') menu_closed=esc; break;; esac
   done
+  if [ -n "$menu_closed" ]; then
+    if [ "$FAKE_CLAUDE_MENU" = "unknown" ]; then printf '\e[5A\e[J'; else printf '\e[4A\e[J'; fi
+    echo "MENU-ANSWER[$menu_closed]"
+  fi
   stty echo 2>/dev/null
 fi
 # With FAKE_CLAUDE_SLOW_START=<seconds>, it takes that long to draw its prompt, as a real one can on a
