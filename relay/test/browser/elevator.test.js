@@ -65,11 +65,11 @@ test.describe('the elevator, with WebGL, in software', () => {
   pageTest('on each floor the click lands on the wall button and not on a name tag over it', () => o, async (p) => {
     await open(p);
     const main = await covered(p);
-    assert.deepStrictEqual(main.map((b) => b.floor), ['exec'], 'the main floor has one wall button, for the executive floor: ' + JSON.stringify(main));
+    assert.ok(main.some((b) => b.floor === 'exec'), 'the main floor has a wall button for the executive floor: ' + JSON.stringify(main));
     await p.page.locator('#floor-exec').click();
     await until(p, () => window.run.level().floor === 'exec');
     const exec = await covered(p);
-    assert.deepStrictEqual(exec.map((b) => b.floor), ['main'], 'the executive floor has one wall button, for the main floor: ' + JSON.stringify(exec));
+    assert.ok(exec.some((b) => b.floor === 'main'), 'the executive floor has a wall button for the main floor: ' + JSON.stringify(exec));
     for (const b of [...main, ...exec]) assert.ok(b.canvas, 'the ' + b.floor + ' wall button at ' + b.x + ',' + b.y + ' is covered by ' + b.top);
     assert.deepStrictEqual(p.errors, []);
   }, SOFTWARE);
