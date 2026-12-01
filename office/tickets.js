@@ -144,11 +144,23 @@
     const input = document.createElement('input'); input.type = 'text'; input.className = 'whole'; input.value = edits.get(t.id); input.setAttribute('aria-label', label); input.placeholder = placeholder; input.spellcheck = false;
     input.addEventListener('input', () => edits.set(t.id, input.value));
     const save = document.createElement('button'); save.type = 'submit'; save.className = 'btn primary'; save.textContent = saveText;
-    f.addEventListener('submit', (ev) => { ev.preventDefault(); send(input.value.split(',').map((x) => x.trim()).filter(Boolean), () => edits.delete(t.id)); });
+    f.addEventListener('submit', (ev) => { ev.preventDefault(); send(input.value.split(',').map((x) => x.trim()).filter(Boolean), () => edits.delete(t.id), !!(ev.submitter && ev.submitter.dataset.move)); });
     f.append(input, save, button('Cancel', false, () => { edits.delete(t.id); last = ''; redraw(); }));
     return f;
   }
-  const replacedForm = (t) => idsForm(t, markingReplaced, 'Ticket that replaces ' + t.id, 'The ticket that replaces it, like T-12, or leave it empty', 'Mark replaced', (ids, then) => act(t, 'edit', { mark: 'replaced', replacedBy: ids[0] || null }, then));
+  const waitersOf = (t, byId) => [...byId.values()].filter((d) => d.id !== t.id && (d.status === 'triage' || d.status === 'ready') && (d.blockedBy || []).includes(t.id));
+  function replacedForm(t, byId) {
+    const f = idsForm(t, markingReplaced, 'Ticket that replaces ' + t.id, 'The ticket that replaces it, like T-12', 'Reject as replaced', (ids, then, moveBlockers) => {
+      if (!ids[0]) { say('Name the ticket that replaces it.', true); return; }
+      act(t, 'move', { to: 'rejected', replacedBy: ids[0], moveBlockers }, then);
+    });
+    const waiters = waitersOf(t, byId);
+    if (waiters.length) {
+      const move = document.createElement('button'); move.type = 'submit'; move.className = 'btn'; move.dataset.move = '1'; move.textContent = 'Reject, and move the blockers of ' + waiters.map((d) => d.id).join(', ') + ' to it';
+      f.insertBefore(move, f.lastChild);
+    }
+    return f;
+  }
   const shapesForm = (t) => idsForm(t, editingShapes, 'Tickets ' + t.id + ' shapes', 'Ids with commas between, like T-7, T-9', 'Save', (ids, then) => act(t, 'edit', { shapes: ids }, then));
   const markingDone = new Map();
   function doneForm(t) {
@@ -232,7 +244,10 @@
     if (t.proposal) {
       const p = document.createElement('p'); p.className = 'proposal'; p.textContent = M.proposalText(t);
       const decide = document.createElement('div'); decide.className = 'card-actions';
-      decide.append(button('Approve proposal', true, () => act(t, 'proposal', { decision: 'approve' })), button('Decline proposal', false, () => act(t, 'proposal', { decision: 'decline' })));
+      decide.append(button('Approve proposal', true, () => act(t, 'proposal', { decision: 'approve' })));
+      const waiters = ['replace', 'merge'].includes(t.proposal.action) && !t.proposal.commit ? waitersOf(t, byId) : [];
+      if (waiters.length) decide.append(button('Approve, and move the blockers of ' + waiters.map((d) => d.id).join(', '), false, () => act(t, 'proposal', { decision: 'approve', moveBlockers: true })));
+      decide.append(button('Decline proposal', false, () => act(t, 'proposal', { decision: 'decline' })));
       li.append(p, decide);
     }
     const row = document.createElement('div'); row.className = 'card-actions';
@@ -246,7 +261,7 @@
     if (!editingLabels.has(t.id)) row.append(button('Labels', false, () => { editingLabels.set(t.id, M.labelsOf(t).join(', ')); last = ''; redraw(); }));
     if ((t.status === 'triage' || t.status === 'ready') && t.mark) row.append(button(t.mark === 'hold' ? 'Take off hold' : 'Not replaced', false, () => act(t, 'edit', { mark: null })));
     if ((t.status === 'triage' || t.status === 'ready') && !t.mark) row.append(button('Hold', false, () => act(t, 'edit', { mark: 'hold' })));
-    if ((t.status === 'triage' || t.status === 'ready') && !t.mark && !markingReplaced.has(t.id)) row.append(button('Replaced', false, () => { markingReplaced.set(t.id, ''); last = ''; redraw(); }));
+    if ((t.status === 'triage' || t.status === 'ready') && !markingReplaced.has(t.id)) row.append(button('Replaced', false, () => { markingReplaced.set(t.id, ''); last = ''; redraw(); }));
     if (['triage', 'ready', 'started'].includes(t.status) && !editingShapes.has(t.id)) row.append(button('Shapes', false, () => { editingShapes.set(t.id, (t.shapes || []).join(', ')); last = ''; redraw(); }));
     if ((t.status === 'triage' || t.status === 'ready') && !markingDone.has(t.id)) row.append(button('Merged elsewhere', false, () => { markingDone.set(t.id, ''); last = ''; redraw(); }));
     const pr = (t.task && t.task.pr) || t.pr;
@@ -259,7 +274,7 @@
     if ((t.status === 'triage' || t.status === 'ready') && editingKind.has(t.id)) li.append(kindForm(t));
     if (editingLabels.has(t.id)) li.append(labelsForm(t));
     if ((t.status === 'triage' || t.status === 'ready') && markingDone.has(t.id)) li.append(doneForm(t));
-    if ((t.status === 'triage' || t.status === 'ready') && !t.mark && markingReplaced.has(t.id)) li.append(replacedForm(t));
+    if ((t.status === 'triage' || t.status === 'ready') && markingReplaced.has(t.id)) li.append(replacedForm(t, byId));
     if (['triage', 'ready', 'started'].includes(t.status) && editingShapes.has(t.id)) li.append(shapesForm(t));
     return li;
   }

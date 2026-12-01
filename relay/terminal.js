@@ -26,6 +26,8 @@ const { replayOf } = require('./replay.js');
 const STATUS_LINE = { type: 'command', command: 'node ' + JSON.stringify(path.join(__dirname, 'status-line.js')), padding: 0 };
 const link = require('./host-link.js');
 const screens = require('./screen.js');
+const pause = require('./pause.js');
+const pausePlan = require('./pause-plan.js');
 
 const ENABLED = process.env.RELAY_TERMINAL === '1';
 const CLAUDE = process.env.CLAUDE_CMD || 'claude';
@@ -360,6 +362,7 @@ function sse(res, event, data) { res.write('event: ' + event + '\ndata: ' + JSON
 
 function start(channel, body, ctx, onExit, own) {
   const kept = own && own.kept;
+  if (pause.isPaused() && !restoring && (body.task || body.role || (own && own.newLead))) return { status: 409, body: { ok: false, error: 'paused', message: pause.view().reason + ' Resume the room to start work.' } };
   const terms = termsOf(channel), running = [...terms.values()].filter((t) => !t.exited);
   const seat = !!(own && (own.standing || own.newLead || (kept && (kept.lead || kept.standing)))) || (body.lead === true && !!body.resume) || body.role === 'pm' || body.role === 'manager';
   if (running.length >= MAX_TERMINALS) return { status: 409, body: { ok: false, error: 'full', message: 'All ' + MAX_TERMINALS + ' desks are taken. Stop a session first.' } };
@@ -413,6 +416,7 @@ function start(channel, body, ctx, onExit, own) {
     t.lastOutAt = Date.now(); t.tail = (t.tail + buf.toString('latin1')).slice(-TAIL);
     if (t.screen) screens.feed(t.screen, buf);
     if (t.trustAnswered && !onTrustQuestion(screenOf(t))) t.trustAnswered = false;
+    noteUsageLimit(channel, t, buf);
     if (t.redrawing) widthBack(t);
     if (t.sinceKey !== null) t.sinceKey = (t.sinceKey + buf.toString('latin1')).slice(-TAIL);
     while (t.outSize > KEEP && t.out.length > 1) t.outSize -= t.out.shift().length;
@@ -487,6 +491,18 @@ let updating = () => false, restarting = () => false, holding = () => false;
 const holdWhileUpdating = (fns) => { ({ updating, restarting, holding } = fns); };
 const heldForUpdate = (t, brief) => (brief === 'prompt' ? restarting() : holding() && !t.refresh);
 
+const LIMIT_SEEN = 400;
+function noteUsageLimit(channel, t, buf) {
+  t.limitTail = ((t.limitTail || '') + buf.toString('utf8').replace(ANSI, '')).slice(-LIMIT_SEEN);
+  if (t.state === 'working') return;
+  const found = pausePlan.usageLimit(t.limitTail, Date.now());
+  if (found && pause.fromUsageLimit(channel, found.at, plainName(t.who) || 'a session')) t.limitTail = '';
+}
+pause.onPause((p, fresh) => {
+  if (!p.now || !fresh) return;
+  for (const t of everyone()) if (t.state === 'working' && !t.stopped) t.io.write('\x1b');
+});
+
 function owePrompt(t, text) {
   t.owesPrompt = text || null;
   if (!closing) saveSessions();
@@ -559,6 +575,7 @@ function lookAtMenuOn(t, shown) {
 
 function notSafeToType(t, brief) {
   if (!t || t.exited || t.stopped) return 'ended';
+  if (pause.isPaused()) return 'paused';
   if (heldForUpdate(t, brief)) return 'restarting';
   if (t.posted) return 'leaving';
   if (t.state === 'working') return 'working';
@@ -695,7 +712,7 @@ function noteHook(channel, ev) {
 const leadRefresh = require('./lead-refresh.js');
 const refreshView = (t) => t && { lead: !!t.lead, running: !t.exited && !t.stopped, state: t.state, owesBrief: !!t.owesBrief, sessionId: t.sessionId };
 let refreshRuns = 0;
-const NOT_NOW = { typing: 'You have text typed in the Lead\'s prompt. Send it or clear it first.', menu: 'A menu is open in the Lead\'s session. Close it first.', no_hooks: 'No hooks reach this relay from the Lead, so it cannot tell when a turn ends.', settling: 'The Lead\'s screen is still changing. Try again in a few seconds.', working: 'The Lead is busy. Try again when its turn ends.' };
+const NOT_NOW = { paused: 'The room is paused. Resume it first.', typing: 'You have text typed in the Lead\'s prompt. Send it or clear it first.', menu: 'A menu is open in the Lead\'s session. Close it first.', no_hooks: 'No hooks reach this relay from the Lead, so it cannot tell when a turn ends.', settling: 'The Lead\'s screen is still changing. Try again in a few seconds.', working: 'The Lead is busy. Try again when its turn ends.' };
 function startRefresh(channel) {
   const t = leadOf(channel);
   if (t && t.refresh) return [409, { ok: false, error: 'refreshing', message: 'The Lead is already being refreshed.' }];

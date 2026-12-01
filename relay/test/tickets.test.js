@@ -224,11 +224,8 @@ for (const [name, store] of [['local', ''], ['memory', path.join(__dirname, 'mem
       await call('POST', '/tickets/' + d.id + '/move', { to: 'rejected' });
       assert.strictEqual((await call('GET', '/tickets/' + a.id)).body.ticket.heldBack, null, 'a rejected design ticket frees what it shaped');
       assert.strictEqual((await call('POST', '/tickets/' + b.id + '/edit', { mark: 'paused' })).body.error, 'bad_mark');
-      assert.strictEqual((await call('POST', '/tickets/' + b.id + '/edit', { mark: 'replaced', replacedBy: b.id })).body.error, 'bad_mark');
+      assert.strictEqual((await call('POST', '/tickets/' + b.id + '/edit', { mark: 'replaced', replacedBy: a.id })).body.error, 'bad_mark', 'replaced is a rejection, not a mark');
       assert.match((await call('POST', '/tickets/' + b.id + '/edit', { mark: 'hold' })).body.ticket.heldBack, /^On hold/);
-      const replaced = (await call('POST', '/tickets/' + b.id + '/edit', { mark: 'replaced', replacedBy: a.id })).body.ticket;
-      assert.strictEqual(replaced.mark, 'replaced');
-      assert.match(replaced.heldBack, new RegExp('Replaced by ' + a.id));
       assert.strictEqual((await call('POST', '/tickets/' + b.id + '/edit', { mark: 'hold' }, agent)).status, 403, 'only the person marks a ticket');
       assert.strictEqual((await call('POST', '/tickets/' + a.id + '/edit', { shapes: [] }, agent)).status, 403);
       const ready = await call('POST', '/tickets', { title: 'Agent design on Ready', shapes: [a.id] }, agent);
