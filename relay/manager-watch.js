@@ -41,7 +41,7 @@ const MAX_FAILED_HEADS = 20;
 const EXPLAIN_MS = 24 * 3600 * 1000;
 const MAX_EXPLAINS = 5;
 const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
-const BUILDING = ['building', 'changes_requested'];
+const { BUILDING } = require('./building-states.js');
 const ON = () => config.get('managerWatchSeconds') > 0;
 
 const ownsFile = claim(FILE);

@@ -77,7 +77,7 @@ const { oneLine, keepLines } = require('./clean.js');
 
 const DIFF_LIMIT = 6000;
 const KINDS = ['relay', 'permission', 'question', 'desks', 'main', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone'];
-const BUILDING = ['building', 'changes_requested'];
+const { BUILDING } = require('./building-states.js');
 const BUSY = ['working', 'quiet', 'job'];
 const PERMISSION = /permission/i;
 
