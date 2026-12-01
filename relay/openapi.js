@@ -51,6 +51,7 @@ const TAGS = {
   officers: ['Officers', 'The COO and the security officer: their reports, and what they write from.'],
   'old-relays': ['Old relays', 'Other relays that still run on this room\'s state folder, and stopping one.'],
   'pr-watch': ['PR watch', 'The PR watch, and each task with an open PR that it looks at.'],
+  pause: ['Pause', 'Pausing and resuming all Claude work in the room.'],
   ready: ['Ready to merge', 'Marking a PR ready to merge.'],
   reviews: ['Reviews', 'The automatic reviews of PRs.'],
   rules: ['Standing rules', 'The rules the person sets for a while, which each new brief carries while they are in force.'],
@@ -60,7 +61,7 @@ const TAGS = {
   tickets: ['Tickets', 'The Board: file, edit, move, order, approve and start tickets, and proposals and questions about them.'],
   update: ['Update', 'Updating the relay\'s own folder, and rolling a bad update back.']
 };
-const SEGMENT_TAG = { rounds: 'games', play: 'games', rerun: 'failures', stuck: 'failures', lead: 'failures' };
+const SEGMENT_TAG = { rounds: 'games', play: 'games', resume: 'pause', rerun: 'failures', stuck: 'failures', lead: 'failures' };
 function tagOf(r) {
   const part = r.section === 'calls' ? 'calls' : r.path.split('/')[3];
   const key = SEGMENT_TAG[part] || part;

@@ -55,6 +55,7 @@ const fs = require('fs');
 const path = require('path');
 const state = require('./state.js');
 const terminal = require('./terminal.js');
+const pause = require('./pause.js');
 const { livenessOf } = require('./liveness.js');
 const tasks = require('./tasks.js');
 const checkouts = require('./checkouts.js');
@@ -414,7 +415,7 @@ function owedFollowUps(channel, c, o = {}) {
 }
 
 function tick() {
-  if (!ctx) return;
+  if (!ctx || pause.isPaused()) return;
   tellStarts(Date.now());
   for (const [channel, c] of Object.entries(store)) {
     if (!c || !c.prs) continue;
