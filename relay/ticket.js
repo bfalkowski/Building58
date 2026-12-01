@@ -140,7 +140,10 @@ function flags(args) {
     else if (args[i] === '--label') out.labels = String(args[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
     else if (args[i] === '--blocked-by' || args[i] === '--shapes') {
       const flag = args[i], words = [String(args[++i] || '')];
-      while (i + 1 < args.length && LOOSE_ID.test(args[i + 1])) words.push(args[++i]);
+      let end = i + 1;
+      while (end < args.length && LOOSE_ID.test(args[end])) end++;
+      const sure = end >= args.length || args[end].startsWith('--');
+      while (i + 1 < end && (sure || /^T-|,$/i.test(args[i + 1]))) words.push(args[++i]);
       const ids = words.join(' ').split(/[\s,]+/).filter(Boolean);
       if (words.length > 1 || /\s/.test(words[0].trim())) out.spaced = 'Write the ids after ' + flag + ' with commas and no spaces: ' + flag + ' ' + ids.join(',') + '.';
       out[flag === '--shapes' ? 'shapes' : 'blockedBy'] = ids;
@@ -206,6 +209,7 @@ async function main() {
     const by = t.createdBy === 'you' ? 'the person' : !t.createdBy ? 'not recorded' : t.createdBy === 'GitHub' || / on GitHub$/.test(t.createdBy) ? t.createdBy : t.createdBy + ' (a session)';
     console.log(t.id + '  ' + t.title);
     console.log('Status: ' + t.status + '. Priority: ' + t.priority + '. Filed by: ' + by + '.');
+    if (t.issueUrl) console.log('Issue: ' + t.issueUrl);
     console.log('Blocked by: ' + ((t.blockedBy || []).length ? t.blockedBy.map(blocker).join(', ') : 'nothing') + '.');
     console.log('\n' + (t.body && t.body.trim() ? t.body : '(no body)'));
     for (const n of t.notes || []) console.log('\nNote from ' + n.by + ' at ' + n.at + ' (a session wrote it and the person did not approve it):\n' + n.text);
@@ -246,7 +250,7 @@ async function main() {
     const likely = r.likely || [];
     if (likely.length) {
       console.log('Likely duplicate' + (likely.length > 1 ? 's' : '') + ' of open tickets:\n' + likely.map((x) => '  ' + x.id + '  ' + x.title + '  (' + x.status + ')').join('\n'));
-      console.log('If ' + r.ticket.id + ' is the same work as one of them, one should be rejected: the Lead runs ticket.js move ' + r.ticket.id + ' rejected, and any other session tells @Lead with ticket.js post, naming both.');
+      console.log('If ' + r.ticket.id + ' is the same work as one of them, one should be rejected: the Lead runs ticket.js move ' + r.ticket.id + ' rejected, and any other session on a started ticket tells @Lead on its own ticket channel with ticket.js post <its ticket id> and a text that starts with @Lead, naming both. A session with no ticket channel tells the person, or says so in its PR.');
     }
     return 0;
   }

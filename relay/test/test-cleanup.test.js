@@ -7,7 +7,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { spawn, spawnSync } = require('child_process');
-const { relay, until } = require('./helpers.js');
+const { relay, removeDir, until } = require('./helpers.js');
 
 test('removing a home stops every relay still on it first', async (t) => {
   const R = await relay(); t.after(R.stop);
@@ -30,7 +30,7 @@ test('a test file that never ends fails with a clear message, and does not hang 
     const pid = Number(fs.readFileSync(pidFile, 'utf8'));
     const alive = () => { try { process.kill(pid, 0); return true; } catch (e) { return false; } };
     await until(() => !alive(), 'what the file left running to be stopped too');  // a killed process is gone once the system reaps it
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally { removeDir(dir); }
 });
 
 test('a test file that ends while a process it started holds its output fails at once, and does not wait for it', async () => {
@@ -47,14 +47,14 @@ test('a test file that ends while a process it started holds its output fails at
     assert.ok(Date.now() - started < 60000, 'it did not wait for the time limit');
     assert.match(r.stdout, /held\.fixture\.js ended, but a process it started still held its output/);
     assert.match(r.stdout, /# held\.fixture\.js \(\d+s, FAIL\)/);
-  } finally { kill(); fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally { kill(); removeDir(dir); }
 });
 
 // A fake gh child, or the relay's last gh poll, can still write into its folder as a test ends, so a
 // plain rmSync of that folder fails with ENOTEMPTY (T-140). Every test removes it with removeDir, which retries.
 // In a file that makes a fake gh folder, every folder made gets a name and a removeDir, and any other rm
 // removes one file, a path.join with no recursive, so no plain removal hides behind another name.
-// This file is left out: its examples above break the rule on purpose.
+// This file is left out: its examples below break the rule on purpose.
 const fakeGhProblems = (name, text) => {
   const makes = [...text.matchAll(/mkdtempSync\([^\n]*?['"`]office-gh-/g)];
   if (!makes.length) return [];
@@ -89,6 +89,9 @@ test('the fake gh guard sees each way a test can make or remove the folder', () 
     ['a destructured rmSync', "const { rmSync } = fs;\n" + make('const gh') + 't.after(() => rmSync(gh, { recursive: true, force: true }));\n'],
     ['a name kept under another name', make('const gh') + 'const dir = gh;\nt.after(() => fs.rmSync(dir, { recursive: true, force: true }));\n'],
     ['a rmSync over two lines', make('const gh') + 't.after(() => fs.rmSync(gh, {\n  recursive: true, force: true }));\n'],
+    ['a recursive rmSync of a name kept under another, with removeDir(gh) too', make('const gh') + 'const dir = gh;\nt.after(() => { removeDir(gh); fs.rmSync(dir, { recursive: true }); });\n'],
+    ['a destructured rmSync, with removeDir(gh) too', 'const { rmSync } = fs;\n' + make('const gh') + 'const dir = gh;\nt.after(() => { removeDir(gh); rmSync(dir, { recursive: true }); });\n'],
+    ['a recursive rmSync over two lines, with removeDir(gh) too', make('const gh') + 'const dir = gh;\nt.after(() => { removeDir(gh); fs.rmSync(dir,\n  { recursive: true }); });\n'],
     ['never removed', make('const gh') + 'run(gh);\n'],
     ['two folders under one name, removed once', make('const gh') + 't.after(() => removeDir(gh));\n' + make('const gh') + 'run(gh);\n'],
     ['made with no name', 'run(fs.mkdtempSync(path.join(os.tmpdir(), \'office-gh-\')));\n'],

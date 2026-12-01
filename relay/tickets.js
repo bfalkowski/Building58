@@ -56,7 +56,7 @@ const MOVES = { triage: ['ready', 'rejected', 'done'], ready: ['rejected', 'done
 const PR_LINK = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d{0,9}$/;
 const MAX_TITLE = 80, MAX_BODY = 8000, MAX_TRIAGE = 20;
 const PM_PARTS = ['What to build', 'Acceptance criteria', 'Blocked by', 'Out of scope'];
-const partsMissing = (text) => PM_PARTS.filter((part) => !new RegExp('^[\\s#*_>-]*' + part + '\\b', 'im').test(text));
+const partsMissing = (text) => PM_PARTS.filter((part) => !new RegExp('^[\\s#*_>|\\d.)-]*' + part + '\\b', 'im').test(text));
 const CLI = path.join(__dirname, 'ticket.js');
 
 function openStore() {
@@ -107,6 +107,9 @@ const clean = (v) => keepLines(v).trim();
 const blockersOf = (ticket, all, statuses) => (ticket.blockedBy || []).filter((id) => { const b = all.find((x) => x.id === id); return b && statuses.includes(b.status); });
 const waitingFor = (ticket, all) => blockersOf(ticket, all, ['triage', 'ready', 'started']);
 const startedBy = (task) => task.by || ((task.history || []).find((h) => h.type === 'created') || {}).by || 'you';
+const changedOnGitHub = (channel) => (typeof store.changedTickets === 'function' ? store.changedTickets(channel) : []);
+const changedWords = (fields) => 'the ' + fields.join(' and the ');
+const changedLine = (t) => (t.changedOnGitHub ? 'Changed on GitHub after you approved it: ' + changedWords(t.changedOnGitHub.fields) + '. Approve the new text, or reject it.' : null);
 const unreadNotes = (channel) => (typeof store.unreadNotes === 'function' ? store.unreadNotes(channel) : { count: 0, ids: [], line: null });
 const writeErrors = (channel, now) => (typeof store.writeErrors === 'function' ? store.writeErrors(channel) : []).map((w) => Object.assign({}, w, { inMs: w.nextAt - now }));
 const needsYouOf = (channel) => require('./needs-you.js').boardOf(channel, Date.now());
@@ -116,7 +119,7 @@ async function view(channel, ticket, all, needs) {
   const board = task && task.state !== 'done' && (needs === undefined ? needsYouOf(channel) : needs);
   const look = board ? board.get(task.id) || { needsYou: null, reviewRuns: false } : null;
   const failed = writeErrors(channel, Date.now()).find((w) => w.id === ticket.id);
-  return Object.assign({}, ticket, { writeError: failed ? writeLine(failed) : null, assignee, history: steps, approved: personApproved(ticket), notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
+  return Object.assign({}, ticket, { writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), assignee, history: steps, approved: personApproved(ticket), notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
 }
 async function followTasks(channel, list) {
   for (const t of list) {
@@ -276,8 +279,7 @@ function sessionMayOrder(channel, agent, id) {
   if (agent.lead) return leadMayOrder(channel, id);
   if (agent.role !== 'pm') return NOT_YOURS;
   if (!trust.may(trust.ORDER)) return 'The person has not let the PM set the order. They raise PM trust to Order in Settings. Until then, recommend an order and let them set it.';
-  const newest = terminal.all(channel).filter((t) => t.role === 'pm').sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)))[0];
-  if (newest !== agent) return 'Another PM started after this one, and only the newest PM may set the order.';
+  if (pmCheck.seat(channel) !== agent) return 'Another PM is running, and only the standing PM, or else the newest running PM, may set the order.';
   return null;
 }
 function orderOff(channel, agent, id) {
@@ -480,7 +482,7 @@ function adviceFrom(body) {
 function advise(channel, ticket, body, agent) {
   if (!agent || agent.role !== 'pm') return [403, { ok: false, error: 'forbidden', message: 'Only the PM answers the check of a ticket.' }];
   if (!trust.may(trust.ADVISE)) return [403, { ok: false, error: 'forbidden', message: 'PM trust is Off, so the PM does not check tickets.' }];
-  if (pmCheck.seat(channel) !== agent) return [403, { ok: false, error: 'forbidden', message: 'Another PM started after this one, and only the newest PM may answer the check.' }];
+  if (pmCheck.seat(channel) !== agent) return [403, { ok: false, error: 'forbidden', message: 'Another PM is running, and only the standing PM, or else the newest running PM, may answer the check.' }];
   const { advice, error } = adviceFrom(body);
   if (error) return error;
   return inTurn(channel, async () => {
@@ -604,7 +606,8 @@ async function startTicket(channel, ticket, body, ctx, agent, by) {
   try {
     let all, refused;
     [all, ticket, refused] = await inTurn(channel, async () => {
-      const list = await listAll(channel);
+      const live = typeof store.get === 'function' ? await store.get(channel, ticket.id, { fresh: true }) : null;
+      const list = (await listAll(channel)).map((t) => (live && t.id === live.id ? live : t));
       const now = list.find((t) => t.id === ticket.id) || ticket;
       if (now.status !== 'ready' && now.status !== 'started') return [list, now, [409, { ok: false, error: 'not_ready', message: 'Only a Ready ticket can start. This one is ' + now.status + '.' }]];
       const open = waitingFor(now, list);
@@ -616,7 +619,7 @@ async function startTicket(channel, ticket, body, ctx, agent, by) {
       return [list, now, null];
     });
     if (refused) return refused;
-    const [status, out] = await tasks.create(channel, { title: ticket.title, brief: notes.withNotes(ticket.body, ticket.notes), repo: ticket.repo, base: ticket.base, ticket: ticket.id, ticketAt: ticket.createdAt, by: by || (agent ? 'Lead' : 'you'), lead: agent || undefined, cols: body.cols, rows: body.rows }, ctx);
+    const [status, out] = await tasks.create(channel, { title: ticket.title, brief: notes.withNotes(ticket.body, ticket.notes) + (store.name === 'github' ? '\n\n' + notes.COMMENTS : ''), repo: ticket.repo, base: ticket.base, ticket: ticket.id, ticketAt: ticket.createdAt, by: by || (agent ? 'Lead' : 'you'), lead: agent || undefined, cols: body.cols, rows: body.rows }, ctx);
     if (status >= 400) {
       const baseGone = out.error === 'no_base' && ticket.base;
       await store.update(channel, ticket.id, { status: baseGone ? 'ready' : ticket.status });
@@ -872,5 +875,5 @@ async function noteAsRelay(channel, id, text) {
   const ticket = (await listAll(channel)).find((t) => t.id === id);
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
-module.exports = { storeName: store.name, noteAsRelay, closeForFailure, seatPm, handle, fileAsManager, noteAsManager, listAll, writeErrors, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+module.exports = { storeName: store.name, noteAsRelay, closeForFailure, seatPm, handle, fileAsManager, noteAsManager, listAll, writeErrors, changedOnGitHub, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 require('./kind-label.js').begin(module.exports);

@@ -44,7 +44,7 @@ function handle() {
   const [, name, kind, num, comments, blockerId] = m;
   const repo = state[name] || (state[name] = { next: 1, issues: [], labels: [] });
   const now = () => new Date(Date.now() + (state.tick = (state.tick || 0) + 1) * 1000).toISOString().replace(/\.\d+Z$/, 'Z');  // each change a second later, as on GitHub
-  const view = (i) => ({ ...i, labels: i.labels.map((n) => ({ name: n })), repository_url: 'https://api.github.com/repos/' + name, issue_dependencies_summary: { blocked_by: i.blockedBy.length, total_blocked_by: i.blockedBy.length, blocking: 0, total_blocking: 0 }, blockedBy: undefined, comments: (i.comments || []).length });
+  const view = (i) => ({ ...i, html_url: i.html_url || 'https://github.com/' + name + '/issues/' + i.number, labels: i.labels.map((n) => ({ name: n })), repository_url: 'https://api.github.com/repos/' + name, issue_dependencies_summary: { blocked_by: i.blockedBy.length, total_blocked_by: i.blockedBy.length, blocking: 0, total_blocking: 0 }, blockedBy: undefined, comments: (i.comments || []).length });
   if (kind === 'labels') {
     if (repo.labels.includes(input.name)) { status = 422; return 'Validation Failed'; }
     repo.labels.push(input.name); status = 201; return { name: input.name };

@@ -23,7 +23,7 @@ test('a hold reply posted while a poll is reading the PR stops the merge', async
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const gate = path.join(ghDir, 'let-reviews-go');
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '0' });
-  t.after(async () => { fs.writeFileSync(gate, ''); await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { fs.writeFileSync(gate, ''); await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');

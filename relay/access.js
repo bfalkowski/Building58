@@ -51,7 +51,7 @@ function logins(home, env) {
 }
 
 function whereOf(cwd, root) {
-  if (/[\\/]\.worktrees[\\/]/.test(cwd)) return 'its own checkout';
+  if (/[\\/]\.worktrees[\\/]/.test(cwd) || require('./worktrees.js').isCheckout(cwd)) return 'its own checkout';
   if (cwd === root || cwd.startsWith(root + path.sep)) return 'the relay\'s own folder';
   return 'another folder';
 }

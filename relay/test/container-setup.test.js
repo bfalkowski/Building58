@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { claudeConfig, repoList, skills } = require('../container-setup.js');
+const { claudeConfig, repoList, skills, trustedFolders } = require('../container-setup.js');
 
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'container-setup-'));
 const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -134,4 +134,10 @@ test('the auto mode environment prompt is marked dismissed, and a dismissal alre
   fs.writeFileSync(path.join(d, '.claude.json'), JSON.stringify({ autoModeEnvSetup: { denials: 7, dismissed: true, dismissedAt: 5 } }));
   assert.deepStrictEqual(read(claudeConfig({ CLAUDE_CONFIG_DIR: d })).autoModeEnvSetup, { denials: 7, dismissed: true, dismissedAt: 5 });
   fs.rmSync(d, { recursive: true });
+});
+
+test('the room\'s checkout folder is trusted, beside the repos', () => {
+  const got = trustedFolders('/home/node', { ROOM_REPOS: 'a/shop', RELAY_STATE_DIR: '/home/node/state' });
+  assert.deepStrictEqual(got, ['/home/node/building58', '/home/node/state/worktrees', '/home/node/repos/shop']);
+  assert.ok(trustedFolders('/home/node', { RELAY_WORKTREES: '/data/wt' }).includes('/data/wt'));
 });

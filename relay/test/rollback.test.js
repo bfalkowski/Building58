@@ -167,7 +167,7 @@ test('a test relay runs no rollback check unless the test asks, even from a shel
   process.env.RELAY_ROLLBACK = '1';
   let R;
   try { R = await relay({ PATH: bin + ':' + process.env.PATH, GIT_LOG: log }); } finally { if (was === undefined) delete process.env.RELAY_ROLLBACK; else process.env.RELAY_ROLLBACK = was; }
-  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); removeDir(tmp); });
+  t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(tmp); } });
   assert.strictEqual(fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '', '', 'the supervisor ran git, so its rollback check was on');
 });
 

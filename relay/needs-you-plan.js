@@ -76,7 +76,7 @@
 const { oneLine, keepLines } = require('./clean.js');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'permission', 'question', 'desks', 'main', 'claude', 'skills', 'ticket-write', 'ticket-key', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone'];
+const KINDS = ['relay', 'permission', 'question', 'desks', 'main', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone'];
 const BUILDING = ['building', 'changes_requested'];
 const BUSY = ['working', 'quiet', 'job'];
 const PERMISSION = /permission/i;
@@ -225,6 +225,13 @@ function listOf(input) {
   for (const w of (input && input.writes) || []) {
     if (!w || !/^[\w.-]{1,20}$/.test(String(w.id))) continue;
     items.push({ kind: 'ticket-write', who: 'the relay', terminal: null, task: null, ticket: String(w.id), pr: null, line: writeLine(w), link: { ticket: String(w.id) } });
+  }
+  for (const c of (input && input.changed) || []) {
+    if (!c || !/^[\w.-]{1,20}$/.test(String(c.id))) continue;
+    const fields = (Array.isArray(c.fields) ? c.fields : []).filter((f) => f === 'title' || f === 'body');
+    if (!fields.length) continue;
+    const what = fields.map((f) => (f === 'title' ? 'the title, now ' + oneLine(c.title, 120) : 'the body')).join(' and ');
+    items.push({ kind: 'ticket-changed', who: 'the relay', terminal: null, task: null, ticket: String(c.id), pr: null, line: 'Ticket ' + String(c.id) + ' changed on GitHub after you approved it: ' + what + '. It is back in Triage and nothing starts it. Approve the new text, or reject it.', link: { ticket: String(c.id) } });
   }
   const unread = input && input.unread;
   if (unread && unread.count > 0) items.push({ kind: 'ticket-key', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(unread.line, 400) || 'Fix the ticket key: ' + unread.count + ' tickets have notes signed with another key: approvals and order are not read.', link: {} });

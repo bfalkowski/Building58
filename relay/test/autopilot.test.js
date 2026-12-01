@@ -24,7 +24,7 @@ test('Autopilot runs a ticket from Ready to merged', async (t) => {
   const env = { GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' };
   let R = await relay(env, null, { autoReview: true });
   const first = R;
-  t.after(async () => { await R.stop(); await first.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); await first.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
@@ -203,6 +203,7 @@ test('a ticket filed before the merge and made a bug after it marks a fix after 
   assert.strictEqual((await R.call('POST', '/tickets/' + early.id + '/edit', { kind: 'bug' })).status, 200);
   const after = new Date().toISOString();
   const marked = await run();
+  assert.ok(marked.fixAfter, 'the kind change marked a fix after the merge');
   assert.strictEqual(marked.fixAfter.ticket, early.id);
   assert.ok(before <= marked.fixAfter.at && marked.fixAfter.at <= after, 'the time of the change, not the time the ticket was filed: ' + JSON.stringify(marked.fixAfter));
   assert.strictEqual(marked.outcome, 'flawed');
@@ -213,7 +214,7 @@ test('a ticket filed before the merge and made a bug after it marks a fix after 
 test('Get a review asks for a verdict, and its merge verdict merges, while one with no verdict does not count', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' });  // no automatic reviews
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
@@ -297,7 +298,7 @@ test('Get a review asks for a verdict, and its merge verdict merges, while one w
 test('a merge verdict waits while the Dev works, and work left unpushed goes to the person', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_PIPELINE_POLL_SECONDS: '1' });  // no automatic reviews
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
@@ -354,7 +355,7 @@ test('a merge verdict waits while the Dev works, and work left unpushed goes to 
 test('Autopilot reads the PR again just before it merges, so a check that went red on the same head stops the merge', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_GH_FRESH_MS: '600000', RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' });
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
@@ -396,7 +397,7 @@ for (const [name, after, merged] of [['a stored meets_policy lets level 6 merge'
   test('level 6: ' + name, async (t) => {
     const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
     const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '0' });
-    t.after(async () => { await R.stop(); removeDir(ghDir); });
+    t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
     const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
     sh(R.home, 'init', '-q', '--bare', origin);
     fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
@@ -457,7 +458,7 @@ test('a Dev reply with the hold mark sends a merge-verdict PR to the person, eve
   // Comment checks start off. The test turns them on once the task has its PR, so the one check that comes
   // 5 seconds later sees the PR however slow the start was, and the next is an hour away.
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '0' });
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
@@ -518,7 +519,7 @@ test('a Dev reply with the hold mark sends a merge-verdict PR to the person, eve
 test('a merge review of a newer commit clears a Dev\'s hand-over and merges, and one of the same commit does not', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '0' });
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
@@ -608,7 +609,7 @@ test('a merge review of a newer commit clears a Dev\'s hand-over and merges, and
 test('the person\'s Fix it lifts the push hold, a later review counts, and the Lead needs its merge rung', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '0' });
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
@@ -717,7 +718,7 @@ test('the person\'s Fix it lifts the push hold, a later review counts, and the L
 test('a PR that changes CLAUDE.md waits on the person, and is done once the person merges it', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300' });
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home);
   const ticket = (await R.call('POST', '/tickets', { title: 'Change the rules', repo })).body.ticket;
   await R.call('POST', '/autopilot', { on: true, only: [ticket.id] });
@@ -744,7 +745,7 @@ test('a PR that changes CLAUDE.md waits on the person, and is done once the pers
 test('a PR only a person merges follows its review, CI and GitHub, and says once when it is ready', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, null, { autoReview: true });
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
@@ -831,7 +832,7 @@ test('two rounds that say fix hand the task to the person, and a later merge ver
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, null, { autoReview: true });
   assert.strictEqual((await R.call('POST', '/settings', { values: { maxAutoReviews: 2 } })).status, 200);
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
@@ -889,7 +890,7 @@ for (const how of ['comment', 'review']) {
   test('a merge review posted with gh pr ' + how + ' leaves the card, even before its reviewer has left', async (t) => {
     const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
     const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '60000', RELAY_REVIEW_POLL_SECONDS: '1' }, null, { autoReview: true });
-    t.after(async () => { await R.stop(); removeDir(ghDir); });
+    t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
     const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
     sh(R.home, 'init', '-q', '--bare', origin);
     fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
@@ -951,7 +952,7 @@ test('Autopilot\'s list takes ticket ids and labels', async (t) => {
 test('a fix verdict whose Dev is not running brings the Dev back to fix it', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, null, { autoReview: true });
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
@@ -997,7 +998,7 @@ test('a fix verdict whose Dev is not running brings the Dev back to fix it', asy
 test('a Dev whose turn ends without merging main is asked once more, then the person decides', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, null, { autoReview: true });
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
@@ -1059,7 +1060,7 @@ test('a Dev whose turn ends without merging main is asked once more, then the pe
 test('a merge verdict on its head merges although the Dev is running a job', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_JOB_SCAN_MS: '200' });
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
@@ -1097,7 +1098,7 @@ const RED = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' }];
 async function handOverRig(t) {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '0' });
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');

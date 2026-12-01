@@ -34,7 +34,7 @@ test('Add worker', async (t) => {
     const a = (await add(repo)).body, b = (await add(repo)).body;
     assert.notStrictEqual(a.cwd, b.cwd);
     for (const w of [a, b]) {
-      assert.strictEqual(path.dirname(w.cwd), path.join(repo, '.worktrees'));
+      assert.strictEqual(path.dirname(w.cwd), path.join(R.home, '.office-world', 'worktrees', 'repo'));
       assert.strictEqual(w.from, repo);
       assert.strictEqual(w.project, 'repo');
       assert.strictEqual(sh(w.cwd, 'rev-parse', 'HEAD'), head);
@@ -209,7 +209,7 @@ test('Add worker', async (t) => {
   await t.test('a task started from a worker\'s checkout goes under the repo, on the worker\'s branch', async () => {
     const w = (await add(repo)).body;
     const task = (await R.call('POST', '/tasks', { title: 'Nested', repo: w.cwd })).body.task;
-    assert.strictEqual(path.dirname(task.worktree), path.join(repo, '.worktrees'));
+    assert.strictEqual(path.dirname(task.worktree), path.join(R.home, '.office-world', 'worktrees', 'repo'));
     assert.strictEqual(task.base, w.checkout.branch);
     await stop(task.worker.terminal); await stop(w.id); await gone(w.checkout.id);
     assert.ok(fs.existsSync(task.worktree));
@@ -232,7 +232,7 @@ test('Add worker', async (t) => {
     sh(repo, 'worktree', 'add', '-q', '-b', 'feature', linked);
     const tip = commit(linked, 'f.txt', 'feature\n');
     const w = (await add(linked)).body;
-    assert.strictEqual(path.dirname(w.cwd), path.join(repo, '.worktrees'));
+    assert.strictEqual(path.dirname(w.cwd), path.join(R.home, '.office-world', 'worktrees', 'repo'));
     assert.strictEqual(sh(w.cwd, 'rev-parse', 'HEAD'), tip);
     assert.strictEqual(w.checkout.from, linked);
     assert.strictEqual(sh(linked, 'symbolic-ref', '--short', 'HEAD'), 'feature');

@@ -51,7 +51,7 @@
     return fetch(base + '/floor').then((r) => r.json()).catch(() => null).then((r) => (r && r.ok ? r.sessions : []));
   }
   const POLL_MS = full ? 2000 : 10000;
-  const say = (text, bad) => { note.textContent = text || ''; note.dataset.bad = bad ? '1' : ''; };
+  const say = (text, bad) => { note.textContent = text || ''; note.dataset.bad = bad === 'warn' ? 'warn' : bad ? '1' : ''; };
   const repoIn = $('ticket-repo');
   repoIn.value = readStored('office.taskRepo') || '';
 
@@ -227,6 +227,7 @@
     const others = M.alsoWith(people, t.assignee);
     meta.textContent = [(t.priority || 'normal') + ' priority', t.kind ? 'kind ' + t.kind : 'no kind', M.labelsOf(t).length ? 'labels ' + M.labelsOf(t).join(', ') : '', orderedNote(t), t.createdBy, startedNote(t), state ? 'task ' + (STATE_WORDS[state] || state) : '', pipelineNote(t), mergedNote(t), waitsOnNote(t), window.officeTicketHistory ? window.officeTicketHistory.assigneeText(t) : '', others.length ? 'also with ' + others.join(', ') : '', (t.repo || 'no repo').split('/').pop(), t.base ? 'base ' + t.base : '', t.waitingFor.length ? 'waiting for ' + t.waitingFor.join(', ') : '', t.rejectedBlockers.length ? t.rejectedBlockers.join(', ') + ' was rejected' : '', after.length ? 'after ' + after.join(', ') : '', t.status === 'done' && !t.task && t.pr ? 'merged outside the room' : '', t.status === 'ready' && !t.approved ? 'not approved by you, so nothing starts it by itself' : '', (t.shapes || []).length ? 'shapes ' + t.shapes.join(', ') : '', (t.status === 'triage' || t.status === 'ready') && t.heldBack ? t.heldBack : '', likelyNote(t)].filter(Boolean).join(' · ');
     li.append(meta);
+    if (t.changedLine) { const w = document.createElement('p'); w.className = 'changed-on-github'; w.setAttribute('role', 'status'); w.textContent = t.changedLine; li.classList.add('changed'); li.append(w); }
     if (t.writeError) { const w = document.createElement('p'); w.className = 'write-error'; w.setAttribute('role', 'status'); w.textContent = t.writeError; li.append(w); }
     if (t.proposal) {
       const p = document.createElement('p'); p.className = 'proposal'; p.textContent = M.proposalText(t);
@@ -250,6 +251,8 @@
     if ((t.status === 'triage' || t.status === 'ready') && !markingDone.has(t.id)) row.append(button('Merged elsewhere', false, () => { markingDone.set(t.id, ''); last = ''; redraw(); }));
     const pr = (t.task && t.task.pr) || t.pr;
     if (pr && /^https:\/\/github\.com\//.test(pr)) { const a = document.createElement('a'); a.href = pr; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'PR #' + pr.split('/').pop(); row.append(a); }
+    const issue = M.issueLinkOf(t);
+    if (issue) { const a = document.createElement('a'); a.href = issue.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = issue.text; row.append(a); }
     if (row.children.length) li.append(row);
     if ((t.status === 'triage' || t.status === 'ready') && editing.has(t.id)) li.append(editForm(t));
     if ((t.status === 'triage' || t.status === 'ready') && editingBase.has(t.id)) li.append(baseForm(t));
@@ -458,7 +461,7 @@
     remember();
     if (r.duplicate) { say(r.ticket.id + ' already has that title ' + (r.ticket.base ? 'on ' + r.ticket.base : 'in this repo') + '. What you typed is still here.', true); return; }
     $('ticket-title').value = ''; $('ticket-body').value = '';
-    say('Filed ' + r.ticket.id + '.' + ((r.likely || []).length ? ' It looks like ' + r.likely.map((x) => x.id + ' (' + x.title + ', ' + x.status + ')').join(', ') + '. If it is the same work, reject one.' : ''), (r.likely || []).length > 0);
+    say('Filed ' + r.ticket.id + '.' + ((r.likely || []).length ? ' It looks like ' + r.likely.map((x) => x.id + ' (' + x.title + ', ' + x.status + ')').join(', ') + '. If it is the same work, reject one.' : ''), (r.likely || []).length > 0 ? 'warn' : false);
     refresh();
   });
   $('ticket-pm').addEventListener('click', async () => {
