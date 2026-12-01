@@ -80,6 +80,20 @@ test('task checkouts get a stub .env', async (t) => {
   });
 });
 
+test('Add worker checkouts get a stub .env too', async (t) => {
+  const R = await relay();
+  t.after(R.stop);
+  const repo = project(R.home, 'worker', '.env');
+  const r = await R.call('POST', '/checkouts', { from: repo });
+  assert.ok(r.status < 300, JSON.stringify(r.body));
+  const folder = r.body.checkout.path;
+  const text = read(folder);
+  assert.ok(!text.includes(MAIN_VALUE) && !text.includes('prod'), 'no value of the main .env: ' + text);
+  assert.strictEqual(value(text, 'API_TOKEN'), 'stub');
+  assert.deepStrictEqual(stubEnv.ours(folder), [value(text, 'PORT'), value(text, 'E2E_PORT')].map(Number));
+  assert.strictEqual(sh(folder, 'status', '--porcelain'), '');
+});
+
 test('a port something listens on is passed over', async (t) => {
   const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'stub-env-')));
   t.after(() => fs.rmSync(top, { recursive: true, force: true }));
@@ -127,4 +141,51 @@ test('stubs written at the same moment get different ports', async (t) => {
   const got = await Promise.all(folders.map((f) => stubEnv.write(f.top, f.folder, '.worktrees')));
   const all = got.flatMap((g) => g.ports);
   assert.strictEqual(new Set(all).size, all.length, JSON.stringify(got));
+});
+
+test('a port something listens on only on ::1 is passed over', async (t) => {
+  const [a] = scratch(t, ['a']);
+  const first = await stubEnv.write(a.top, a.folder, '.worktrees');
+  fs.unlinkSync(path.join(a.folder, '.env'));
+  const server = net.createServer();
+  const bound = await new Promise((resolve) => { server.once('error', (e) => resolve(e.code === 'EADDRNOTAVAIL' ? false : Promise.reject(e))); server.listen(first.ports[0], '::1', () => resolve(true)); });
+  if (!bound) return;
+  t.after(() => server.close());
+  const second = await stubEnv.write(a.top, a.folder, '.worktrees');
+  assert.ok(!second.ports.includes(first.ports[0]), JSON.stringify(second));
+});
+
+test('cache, queue and search service ports keep their example', async (t) => {
+  const [a] = scratch(t, ['a']);
+  fs.writeFileSync(path.join(a.folder, '.env.example'), 'CACHE_PORT=11211\nQUEUE_PORT=5672\nES_PORT=9200\nOPENSEARCH_PORT=9201\nNATS_PORT=4222\nAPP_PORT=3000\n');
+  const got = await stubEnv.write(a.top, a.folder, '.worktrees');
+  const text = read(a.folder);
+  assert.deepStrictEqual(['CACHE_PORT', 'QUEUE_PORT', 'ES_PORT', 'OPENSEARCH_PORT', 'NATS_PORT'].map((k) => value(text, k)), ['11211', '5672', '9200', '9201', '4222']);
+  assert.strictEqual(Number(value(text, 'APP_PORT')), got.ports[0]);
+});
+
+test('a service port with no example gets an empty value', async (t) => {
+  const [a] = scratch(t, ['a']);
+  fs.writeFileSync(path.join(a.folder, '.env.example'), 'DB_PORT=\nPORT=3000\n');
+  await stubEnv.write(a.top, a.folder, '.worktrees');
+  assert.strictEqual(value(read(a.folder), 'DB_PORT'), '');
+});
+
+test('list names ports with commas and a last and', () => {
+  assert.strictEqual(stubEnv.list([1]), '1');
+  assert.strictEqual(stubEnv.list([1, 2]), '1 and 2');
+  assert.strictEqual(stubEnv.list([1, 2, 3, 4]), '1, 2, 3 and 4');
+});
+
+test('a new stub .env avoids the ports of checkouts in the old folder and in the outside one', async (t) => {
+  const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'stub-env-')));
+  t.after(() => fs.rmSync(top, { recursive: true, force: true }));
+  const outside = path.join(top, 'outside');
+  const old = path.join(top, '.worktrees', 'old'), other = path.join(outside, 'other'), fresh = path.join(outside, 'fresh');
+  for (const f of [old, other, fresh]) fs.mkdirSync(f, { recursive: true });
+  const a = await stubEnv.write(top, old, ['.worktrees', outside]);
+  const b = await stubEnv.write(top, other, ['.worktrees', outside]);
+  const c = await stubEnv.write(top, fresh, ['.worktrees', outside]);
+  const all = [a, b, c].flatMap((x) => x.ports);
+  assert.strictEqual(new Set(all).size, all.length, JSON.stringify(all));
 });

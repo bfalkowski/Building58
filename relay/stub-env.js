@@ -1,5 +1,5 @@
 // Stub env: a task checkout's own .env, with the names the project uses, placeholder values, no real
-// keys, and a pair of ports no other checkout of the repo holds. So tests in two checkouts do not
+// keys, and ports no other checkout of the repo holds. So tests in two checkouts do not
 // collide, and a tool that looks for .env finds this one, not the main checkout's. The main
 // checkout's .env gives only its names, never a value. See docs/manual/running.html#stub-env.
 'use strict';
@@ -16,7 +16,7 @@ const LINE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$/;
 const PORT_KEY = /(^|_)PORT$/i;
 const SEAL = '# room stub ';
 const PORTS = /^# ports (\d+(?: \d+)*)$/m;
-const SERVICE = /^(DB|DATABASE|POSTGRES|PG|MYSQL|MARIADB|MONGO|REDIS|MEMCACHED?|SMTP|MAIL|ELASTIC|RABBIT|AMQP|KAFKA|MINIO|S3)_/i;
+const SERVICE = /^(DB|DATABASE|POSTGRES|PG|MYSQL|MARIADB|MONGO|REDIS|MEMCACHED?|SMTP|MAIL|ELASTIC|RABBIT|AMQP|KAFKA|MINIO|S3|CACHE|QUEUE|ES|OPENSEARCH|NATS)_/i;
 const PLACEHOLDER = 'stub';
 
 function read(file) { try { return fs.readFileSync(file, 'utf8'); } catch (e) { return null; } }
@@ -40,13 +40,16 @@ function ours(folder) {
   return text.slice(cut) === sealOf(body) ? portsIn(body) : null;
 }
 function held(top, worktrees, folder) {
-  const dir = path.join(top, worktrees), out = new Set();
-  let names = [];
-  try { names = fs.readdirSync(dir); } catch (e) { return out; }
-  for (const name of names) {
-    const other = path.join(dir, name);
-    if (other === folder) continue;
-    for (const p of portsIn(read(path.join(other, NAME))) || []) out.add(p);
+  const out = new Set();
+  for (const w of [].concat(worktrees)) {
+    const dir = path.resolve(top, w);
+    let names = [];
+    try { names = fs.readdirSync(dir); } catch (e) { continue; }
+    for (const name of names) {
+      const other = path.join(dir, name);
+      if (other === folder) continue;
+      for (const p of portsIn(read(path.join(other, NAME))) || []) out.add(p);
+    }
   }
   return out;
 }
@@ -100,4 +103,6 @@ function write(top, folder, worktrees) {
   return run;
 }
 
-module.exports = { write, ours, NAME };
+const list = (ports) => (ports.length < 2 ? ports.join('') : ports.slice(0, -1).join(', ') + ' and ' + ports[ports.length - 1]);
+
+module.exports = { write, ours, list, NAME };

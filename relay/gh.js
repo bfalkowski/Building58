@@ -1,5 +1,6 @@
 // The one door to GitHub for the relay (T-264). GitHub gives an account 5000 core API calls an hour, shared by
-// every room on it, and the relay's timers used it up. Everything that runs gh goes through here, so that:
+// every room on it, and the relay's timers used it up. Everything that runs gh goes through here (exec or run),
+// except relay/container-setup.js, which signs gh in once at start (relay/test/gh-one-door.test.js), so that:
 //   - each call is counted by kind and by PR, and a line saying so is logged every few minutes;
 //   - one PR lookup is shared: the checks that want a PR's state ask pr(), which asks gh once for every field
 //     any of them wants, and keeps the answer for a few seconds, or for minutes while the PR waits on the person;
@@ -23,7 +24,7 @@ const KEEP_MS = 10 * 60 * 1000;
 const calls = [];
 let made = 0;
 const prOf = (args) => (args.join(' ').match(/(?:\/pull\/|\bpulls?\/|\bpr \w+ )(\d+)/) || [])[1] || null;
-const kindOf = (args) => (args[0] === 'api' ? 'api ' + String(args.find((a, i) => i > 0 && !a.startsWith('-')) || '').replace(/^repos\/[^/]+\/[^/]+\//, '').replace(/\d+/g, 'N').split('?')[0] : args.slice(0, 2).join(' '));
+const kindOf = (args) => (args[0] === 'api' ? 'api ' + String(args.find((a, i) => i > 0 && !a.startsWith('-') && !/^(--method|-X|--input|-f|-F|-H|--jq|-q)$/.test(args[i - 1])) || '').replace(/^\//, '').replace(/^repos\/[^/]+\/[^/]+\//, '').replace(/\d+/g, 'N').split('?')[0] : args.slice(0, 2).join(' '));
 function count(args) {
   const at = Date.now();
   made++;
@@ -49,10 +50,10 @@ function dropAfterWrite(args) {
   views.delete(args[2]);
   flights.delete(args[2]);
 }
-function exec(args, { cwd, timeout = 30000, maxBuffer = 16 * 1024 * 1024, input, quiet } = {}) {
+function exec(args, { cwd, timeout = 30000, maxBuffer = 16 * 1024 * 1024, input, quiet, cmd } = {}) {
   if (!quiet) count(args);
   return new Promise((resolve) => {
-    const child = execFile(GH, args, { cwd: cwd && fs.existsSync(cwd) ? cwd : undefined, timeout, maxBuffer, env: Object.assign({}, process.env, { GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0' }) }, (err, stdout, stderr) => { dropAfterWrite(args); resolve({ err, stdout: String(stdout || ''), stderr: String(stderr || '') }); });
+    const child = execFile(cmd || GH, args, { cwd: cwd && fs.existsSync(cwd) ? cwd : undefined, timeout, maxBuffer, env: Object.assign({}, process.env, { GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0' }) }, (err, stdout, stderr) => { dropAfterWrite(args); resolve({ err, stdout: String(stdout || ''), stderr: String(stderr || '') }); });
     if (child.stdin) { child.stdin.on('error', () => {}); child.stdin.end(input || ''); }
   });
 }

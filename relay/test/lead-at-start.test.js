@@ -106,7 +106,7 @@ test('with RELAY_REPO set, the Lead and the standing PM start in that folder, an
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const sat = await until(async () => { const l = (await room(R)).terminals.filter((x) => x.running); return l.some((x) => x.lead) && l.some((x) => x.role === 'pm' && x.standing) && l.some((x) => x.role === 'manager') && l; }, 'the Lead, the PM and the manager');
   assert.strictEqual(sat.find((x) => x.lead).cwd, fs.realpathSync(repo));
-  assert.ok(sat.find((x) => x.role === 'pm').cwd.startsWith(fs.realpathSync(repo) + path.sep), 'the PM sits in a worktree of the project repo');
+  assert.ok(sat.find((x) => x.role === 'pm').cwd.startsWith(path.join(fs.realpathSync(home), '.office-world', 'worktrees', path.basename(repo)) + path.sep), 'the PM sits in a worktree of the project repo, in the checkout folder');
   assert.strictEqual(sat.find((x) => x.role === 'manager').cwd, fs.realpathSync(ROOT));
 });
 

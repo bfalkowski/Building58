@@ -49,6 +49,7 @@ const SCHEMAS = {
     task: { type: ['object', 'null'], description: 'Its task once started.' },
     history: list(ref('TicketStep')),
     notes: list(ref('TicketNote')),
+    issueUrl: S({ description: 'The ticket\'s issue on GitHub. Only the GitHub ticket store sets it.' }),
     createdAt: S(),
     updatedAt: S()
   }, ['id', 'title', 'status', 'priority', 'createdAt', 'updatedAt']),

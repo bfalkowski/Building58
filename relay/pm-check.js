@@ -28,7 +28,8 @@ const limitMs = () => config.get('pmCheckMinutes') * 60 * 1000;
 const minutes = () => Math.max(1, Math.round(config.get('pmCheckMinutes') * 10) / 10);
 
 function seat(channel) {
-  return terminal.all(channel).filter((t) => t.role === 'pm' && !t.exited && !t.stopped).sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)))[0] || null;
+  const rank = (t) => (t.standing ? 1 : 0);
+  return terminal.all(channel).filter((t) => t.role === 'pm' && !t.exited && !t.stopped).sort((a, b) => rank(b) - rank(a) || String(b.startedAt).localeCompare(String(a.startedAt)))[0] || null;
 }
 const give = (channel, id) => {
   asked.delete(keyOf(channel, id));

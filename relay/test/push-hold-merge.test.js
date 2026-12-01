@@ -19,7 +19,7 @@ const markOf = (wt) => { try { return JSON.parse(fs.readFileSync(path.join(pushH
 test('under a push hold, a merge of main with a fix on a file it changed is pushed and reviewed again, and any other push is refused, shown and logged', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, null, { autoReview: true });
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   fs.writeFileSync(path.join(repo, 'b.txt'), 'main\n');
   sh(repo, 'add', 'b.txt');

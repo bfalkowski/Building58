@@ -45,6 +45,7 @@ function once(run, field, value) {
   return true;
 }
 function fromTask(run, task, byAutopilot) {
+  if (typeof byAutopilot !== 'boolean') throw new TypeError('fromTask needs byAutopilot as true or false');
   const h = (task && task.history) || [];
   const first = (test) => h.find(test);
   let changed = false;

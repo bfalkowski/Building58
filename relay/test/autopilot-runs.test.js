@@ -11,6 +11,11 @@ const at = (min) => new Date(Date.parse(T0) + min * 60000).toISOString();
 const fresh = (extra) => runs.start(Object.assign({ task: 'a1b2c3', ticket: 'T-12', kind: 'feature', at: T0 }, extra));
 const PR = 'https://github.com/acme/widgets/pull/7';
 
+test('fromTask throws when the caller does not say who merged', () => {
+  const task = { history: [{ type: 'merged', at: at(50) }] };
+  for (const bad of [undefined, null, 'true', 1]) assert.throws(() => runs.fromTask(fresh(), task, bad), TypeError);
+});
+
 test('each step adds its time once, from the task history and from Autopilot', () => {
   const r = fresh();
   const task = { history: [{ type: 'created', at: T0 }, { type: 'briefed', at: at(2) }, { type: 'pr', pr: PR, at: at(20) }] };

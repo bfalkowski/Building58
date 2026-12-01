@@ -45,7 +45,7 @@ test('a red main holds Autopilot and shows in Needs you and on the Floor, and a 
   const answer = (runs) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ runs }));
   answer([FAILED, run()]);
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_MAIN_CI_POLL_SECONDS: '1' });
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home);
   const ticket = (await R.call('POST', '/tickets', { title: 'Next work', body: 'Do it.', repo })).body.ticket;
   await R.call('POST', '/tickets/' + ticket.id + '/move', { to: 'ready' });

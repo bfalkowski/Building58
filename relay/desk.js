@@ -130,7 +130,7 @@ function deskOf(d) {
   if (lv.state === 'stuck') return step('Waiting on you: it did not start on what it was told, ' + t.stuck.why + '. Open its session, or stop it and Bring it back', 'you');
   if (role === 'Lead') return step('The Lead keeps tickets moving', 'Lead');
   if (role === 'Manager') return step('The manager watches the room and files tickets for what keeps jamming it', 'Manager');
-  if (role === 'PM') return step('Waiting on you: talk tickets through with the PM', 'you');
+  if (role === 'PM') return d.pmIdle ? step('Waiting on you: the PM is idle and no ticket waits in Triage or Ready. Talk to it or stop it', 'you') : step('The PM sorts tickets when you talk them through with it', 'PM');
   if (role === 'COO') return t.state === 'working' ? step('The COO writes its report on the room', 'COO') : step('Waiting on you: read the COO report', 'you');
   if (role === 'Security') return t.state === 'working' ? step('The security officer writes its report on access', 'Security') : step('Waiting on you: read the Security report', 'you');
   if (isReviewer) {

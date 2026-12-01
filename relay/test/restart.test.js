@@ -591,7 +591,7 @@ test('Update moves main only to its upstream, even when another fetch rewrote FE
   fs.writeFileSync(path.join(bin, 'git'), '#!/bin/sh\n"' + realGit + '" "$@" || exit $?\n'
     + 'if [ "$1 $2 $#" = "fetch --quiet 2" ] && [ -s "' + other + '" ]; then printf "%s\\t\\tbranch \'feat\' of origin\\n" "$(cat "' + other + '")" > "$("' + realGit + '" rev-parse --git-path FETCH_HEAD)"; fi\n', { mode: 0o755 });
   const { R, home } = await updatable({ PATH: bin + ':' + process.env.PATH });
-  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); removeDir(tmp); });
+  t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(tmp); } });
   const src = path.join(home, 'src'), dir = path.join(home, 'relay-folder');
   // A branch cut from main, with a change of its own, not merged.
   sh(src, 'checkout', '-qb', 'feat'); commit(src, 'office/feat.html', 'unmerged\n', 'unmerged work'); sh(src, 'push', '-q', 'origin', 'feat');
@@ -609,7 +609,7 @@ test('Update waits for an open huddle', async (t) => {
   const gh = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-')));
   fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: {} }));
   const { R, repo, relayChange } = await updatable({ RELAY_HUDDLE_ANSWER_SECONDS: '3', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
-  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); removeDir(gh); });
+  t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } });
   const s = (await R.call('POST', '/terminals', { cwd: repo })).body;
   await talk(R, s.sessionId); await idle(R, s.sessionId);
   assert.strictEqual((await R.call('POST', '/huddle', { ask: true })).body.open, true);
@@ -728,8 +728,8 @@ for (const [name, chosen] of [['a random key', ''], ['a chosen key', 'chosen-key
     fs.writeFileSync(path.join(bin, 'git'), '#!/bin/sh\nenv >> "$ENV_LOG"\nexec "' + realGit + '" "$@"\n', { mode: 0o755 });
     fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nenv >> "$ENV_LOG"\nexec "' + process.execPath + '" "' + path.join(__dirname, 'fake-gh.js') + '" "$@"\n', { mode: 0o755 });
     const { R, repo } = await updatable({ RELAY_KEY: chosen, RELAY_ROLLBACK: '1', PATH: bin + ':' + process.env.PATH, ENV_LOG: log, GH_CMD: path.join(bin, 'gh'), FAKE_GH_DIR: gh });
-    t.after(async () => { await R.kill().catch(() => {}); await R.remove(); removeDir(tmp); });
-    const key = chosen || (await until(() => R.output().match(/Key: ([0-9a-f]{24})/), 'the key'))[1];
+    t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(tmp); } });
+    const key = chosen || (await until(() => { try { return fs.readFileSync(path.join(R.home, '.office-world', 'relay-key'), 'utf8').trim(); } catch (e) { return null; } }, 'the key'));
     await until(() => /passed its check/.test(R.output()), 'the rollback check');
     const call = (method, p, body) => R.call(method, p, body, { Authorization: 'Bearer ' + key });
     assert.strictEqual((await call('POST', '/terminals', { cwd: repo })).status, 201);

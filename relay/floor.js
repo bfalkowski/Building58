@@ -18,6 +18,7 @@ const tasks = require('./tasks.js');
 const chat = require('./chat.js');
 const pipeline = require('./pipeline.js');
 const mainCi = require('./main-ci.js');
+const stuck = require('./stuck.js');
 const { redMain } = require('./needs-you-plan.js');
 const { stopVerdict, leadMayStop, forReview } = require('./stop-verdict.js');
 const { deskOf, pairReviewers, samePr } = require('./desk.js');
@@ -82,6 +83,7 @@ function deskFor(channel, t, task, work, verdict, now, needs) {
     autopilot: shown ? require('./autopilot.js').deskOf(channel, shown) : null,
     leadMerges: !!(lead && lead.merge),
     merged: !!pr && merged(channel, pr),
+    pmIdle: stuck.list(channel).some((i) => i.id === 'idle-pm ' + t.id),
   });
 }
 
@@ -154,7 +156,7 @@ function stopOne(channel, who, ctx, now) {
   const verdict = leadVerdict(channel, t, task, now);
   const row = { name: nameOf(t), role: roleOf(t), terminal: t.id, sessionId: t.sessionId, task: task ? task.id : null, pr: (task && task.pr) || t.pr || null };
   if (!verdict.safe) return [409, { ok: false, error: 'not_safe', message: 'Not stopped: ' + verdict.reason + '.', session: row }];
-  if (!verdict.canStop) return [403, { ok: false, error: 'not_the_leads', message: 'Not stopped: ' + verdict.reason + '. The Lead stops only an automatic reviewer that has posted, or a Dev whose PR merged or whose task is Done, with all its work pushed. Leave this one to the person.', session: row }];
+  if (!verdict.canStop) return [403, { ok: false, error: 'not_the_leads', message: 'Not stopped: ' + verdict.reason + '. The Lead stops only an automatic reviewer that has posted, a Dev whose PR merged or whose task is Done, with all its work pushed, or a Dev whose task waits on the person. Leave this one to the person.', session: row }];
   const recent = (stopsAt.get(channel) || []).filter((at) => now - at < HOUR);
   if (recent.length >= STOP_LIMIT()) {
     stopsAt.set(channel, recent);

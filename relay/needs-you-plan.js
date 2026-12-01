@@ -66,7 +66,7 @@
 //                End it button, which ends that one process and not the session (relay/stuck-jobs.js)
 //   undelivered  a saved message for a running session has waited long, unless that session has another item
 //   prompt       an idle Dev on a task in Building or Changes requested with no PR, unless it has just started or
-//                the relay still has a continue prompt for it
+//                the relay still has a continue prompt for it; or an idle PM that relay/stuck-watch.js holds as left idle
 //   gone         a task in Building or Changes requested with no PR whose session has ended
 // link says what the page opens: { terminal } for a session, { url } for a PR, { ticket } for a Board card,
 // and { stop } for another relay, its pid, which the page's Stop button stops. A hand-over whose Dev says a finding
@@ -76,7 +76,7 @@
 const { oneLine, keepLines } = require('./clean.js');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'permission', 'question', 'desks', 'main', 'claude', 'skills', 'ticket-write', 'ticket-key', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone'];
+const KINDS = ['relay', 'permission', 'question', 'desks', 'main', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone'];
 const BUILDING = ['building', 'changes_requested'];
 const BUSY = ['working', 'quiet', 'job'];
 const PERMISSION = /permission/i;
@@ -100,6 +100,7 @@ function seatItem(s, t) {
   if (s.live === 'stuck' && s.cause === 'told') return item('stuck', 'Open the session of ' + who + ': the relay told it something and it did not start' + (s.stuckWhy ? ', ' + oneLine(s.stuckWhy, 160) : '') + '.');
   const job = (s.stuckJobs || [])[0];
   if (job) return item('stuck-job', 'End the stuck job of ' + who + ': ' + oneLine(job.command, 120) + ', quiet for ' + Math.max(0, Math.floor(Number(job.minutes) || 0)) + ' min, with no CPU and no new output. Press End it. The session runs on.', { endJob: job.pid });
+  if (s.role === 'PM' && s.live === 'idle' && s.pmIdle) return item('prompt', 'Talk to ' + who + ' or stop it: the PM is idle and no ticket waits in Triage or Ready.');
   if (s.role === 'Dev' && s.live === 'idle' && !s.fresh && !s.continuing && t && BUILDING.includes(t.state) && !t.pr) return item('prompt', 'Prompt ' + who + ': ' + (s.spoke === false ? 'it has not started on ' + nameOf(t) + '.' : 'it stopped on ' + nameOf(t) + ' with no PR.'));
   return null;
 }
@@ -224,6 +225,13 @@ function listOf(input) {
   for (const w of (input && input.writes) || []) {
     if (!w || !/^[\w.-]{1,20}$/.test(String(w.id))) continue;
     items.push({ kind: 'ticket-write', who: 'the relay', terminal: null, task: null, ticket: String(w.id), pr: null, line: writeLine(w), link: { ticket: String(w.id) } });
+  }
+  for (const c of (input && input.changed) || []) {
+    if (!c || !/^[\w.-]{1,20}$/.test(String(c.id))) continue;
+    const fields = (Array.isArray(c.fields) ? c.fields : []).filter((f) => f === 'title' || f === 'body');
+    if (!fields.length) continue;
+    const what = fields.map((f) => (f === 'title' ? 'the title, now ' + oneLine(c.title, 120) : 'the body')).join(' and ');
+    items.push({ kind: 'ticket-changed', who: 'the relay', terminal: null, task: null, ticket: String(c.id), pr: null, line: 'Ticket ' + String(c.id) + ' changed on GitHub after you approved it: ' + what + '. It is back in Triage and nothing starts it. Approve the new text, or reject it.', link: { ticket: String(c.id) } });
   }
   const unread = input && input.unread;
   if (unread && unread.count > 0) items.push({ kind: 'ticket-key', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(unread.line, 400) || 'Fix the ticket key: ' + unread.count + ' tickets have notes signed with another key: approvals and order are not read.', link: {} });

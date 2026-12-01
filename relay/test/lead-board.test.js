@@ -17,6 +17,8 @@ const run = promisify(execFile);
 test('moving the board', async (t) => {
   // The Lead's move to Done asks gh about the PR (T-91). Every PR it names here merged in o/r, unless it says otherwise.
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
+  let R;
+  t.after(async () => { try { if (R) { await R.kill().catch(() => {}); await R.remove(); } } finally { removeDir(gh); } });
   const pull = (n, repoName) => 'https://github.com/' + (repoName || 'o/r') + '/pull/' + n;
   const prs = {};
   for (const n of [32, 33, 34, 40, 41, 42, 43]) prs[pull(n)] = { state: 'MERGED', url: pull(n) };
@@ -25,7 +27,7 @@ test('moving the board', async (t) => {
     [pull(6, 'p/q')]: { state: 'MERGED', url: pull(6, 'p/q') }, [pull(8, 'm/r')]: { state: 'MERGED', url: pull(8, 'm/r') }, [pull(54)]: { state: 'MERGED', url: pull(54, 'o/r-renamed') } });
   fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs }));
   const ghEnv = { GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh };
-  let R = await relay({ RELAY_WIP_LIMIT: '5', ...ghEnv });
+  R = await relay({ RELAY_WIP_LIMIT: '5', ...ghEnv });
   const home = R.home, repo = makeRepo(home), file = path.join(home, '.office-world', 'lead.json');
   execFileSync('git', ['remote', 'add', 'origin', 'git@github.com:o/r.git'], { cwd: repo });
   const saved = () => JSON.parse(fs.readFileSync(file, 'utf8')).t;
@@ -34,7 +36,6 @@ test('moving the board', async (t) => {
   const fileAs = async (headers, title) => (await R.call('POST', '/tickets', { title, repo }, headers)).body.ticket;
   const moveTicket = (id, to, headers) => R.call('POST', '/tickets/' + id + '/move', { to }, headers);
   const moveTask = (id, to, headers, extra) => R.call('POST', '/tasks/' + id + '/move', { to, ...extra }, headers);
-  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); removeDir(gh); });
 
   const lead = await start(), other = await start();
   await talk(lead); await talk(other);
@@ -132,7 +133,7 @@ test('moving the board', async (t) => {
     const moveDone = (id, pr) => R.call('POST', '/tickets/' + id + '/move', { to: 'done', pr }, leadToken);
     const say = (pr) => R.hook({ hook_event_name: 'PostToolUse', session_id: task.owner.sessionId.slice(0, 12), pr_url: pr, cwd: task.worktree });
     await say('https://github.com/o/r/pull/40'); await say('https://github.com/o/r/pull/41');
-    assert.strictEqual((await R.call('GET', '/tasks/' + task.id)).body.task.pr, 'https://github.com/o/r/pull/41');
+    await until(async () => (await R.call('GET', '/tasks/' + task.id)).body.task.pr === 'https://github.com/o/r/pull/41', 'the second PR');
     const unrelated = await fileAs(otherToken, 'Unrelated');
     for (const pr of ['https://github.com/o/r/pull/41', 'https://github.com/O/R/pull/40']) {
       const r = await moveDone(unrelated.id, pr);
@@ -323,11 +324,12 @@ test('the Lead is held to the WIP limit like anyone', async (t) => {
 // the move waits, here from Rejected back to Triage, must not let the Lead's link through unchecked (T-91).
 test('a ticket that changes while the Lead\'s move to Done waits is not marked Done unchecked', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
+  let R;
+  t.after(async () => { try { if (R) { await R.kill().catch(() => {}); await R.remove(); } } finally { removeDir(gh); } });
   fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: {} }));
   // Each write takes a second, so the Lead's move, sent 200 ms after the person's, lands inside that write
   // even on a loaded machine.
-  const R = await relay({ RELAY_WIP_LIMIT: '5', RELAY_TICKET_STORE: path.join(__dirname, 'slow-store.js'), SLOW_STORE_UPDATE_MS: '1000', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
-  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); removeDir(gh); });
+  R = await relay({ RELAY_WIP_LIMIT: '5', RELAY_TICKET_STORE: path.join(__dirname, 'slow-store.js'), SLOW_STORE_UPDATE_MS: '1000', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
   const repo = makeRepo(R.home);
   const lead = (await R.call('POST', '/terminals', { cwd: repo })).body;
   await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: lead.sessionId.slice(0, 12), title: '' });

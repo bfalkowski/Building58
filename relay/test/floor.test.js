@@ -219,13 +219,13 @@ test('the floor names a merge hold for a Dev whose PR is open', async (t) => {
   });
   await t.test('while the Dev works on its open PR, a merge waits for it', async () => {
     await hook(dev, { hook_event_name: 'PostToolUse', pr_url: PR, cwd: wt });
-    assert.strictEqual((await rowOf(dev)).mergeHold, 'Its Dev is working, maybe still answering the latest review, so the PR may not hold every fix yet.');
+    await until(async () => (await rowOf(dev)).mergeHold === 'Its Dev is working, maybe still answering the latest review, so the PR may not hold every fix yet.', 'the hold for a Dev at work');
   });
   await t.test('an idle Dev with uncommitted changes holds the merge, and ticket.js floor says so', async () => {
     require('fs').writeFileSync(path.join(wt, 'fix.txt'), 'not committed\n');
     await hook(dev, { hook_event_name: 'Stop' });
     const why = 'Its Dev stopped, but its checkout has uncommitted changes, so the PR does not hold all its work.';
-    assert.strictEqual((await rowOf(dev)).mergeHold, why);
+    await until(async () => (await rowOf(dev)).mergeHold === why, 'the hold for uncommitted changes');
     const token = await until(() => { try { return sessionToken(lead.sessionId); } catch (e) { return null; } }, 'the token');
     const out = execFileSync('node', [CLI, 'floor'], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token }, encoding: 'utf8' });
     assert.ok(out.includes(' · merge hold: ' + why + ' · '), out);

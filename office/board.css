@@ -2,6 +2,7 @@
 #ticket-note { grid-column: 1 / -1; color: var(--pane-dim); }
 #ticket-note:empty { display: none; }
 #ticket-note[data-bad="1"] { color: var(--err); }
+#ticket-note[data-bad="warn"] { color: var(--wait); }
 .ticket-buttons { grid-column: 3; display: flex; flex-wrap: wrap; gap: 6px; }
 /* One column for each in office/board-model.js, however many that is. */
 #board-cols { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); gap: 8px; overflow-x: auto; }
@@ -37,6 +38,8 @@
 .proposal { margin: 6px 0 4px; font-size: 12px; }
 .ticket-notes { margin: 6px 0 4px; padding-left: 16px; font-size: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .ticket-notes b { color: var(--pane-dim); font-weight: 600; }
+.changed-on-github { margin: 6px 0 4px; font-size: 12px; font-weight: 600; color: var(--err); }
+li.changed { border-color: var(--err); }
 .write-error { margin: 6px 0 4px; font-size: 12px; color: var(--err); }
 .card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .card-actions .btn { padding: 5px 8px; font-size: 12px; }
