@@ -6,7 +6,7 @@
 // is fsynced, so a power loss leaves the old file or the new one, never an empty one. A new folder is 0700.
 // It throws when the save fails: the caller says what could not be saved.
 // write: the same for text that is not JSON.
-// secure: the state folder is made (0700 if new) and set to 0700, and the files in it 0600, once at start.
+// secure: the state folder is made (0700 if new) and set to 0700, and each file in it loses its group and other bits (a 0644 file becomes 0600, a script keeps its owner's execute bit), once at start.
 // A later move to another kind of store changes only this file.
 'use strict';
 const fs = require('fs');
@@ -58,7 +58,8 @@ function secure(dir) {
   try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.chmodSync(dir, 0o700); names = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
   for (const d of names) {
     if (!d.isFile()) continue;
-    try { fs.chmodSync(path.join(dir, d.name), 0o600); } catch (e) { console.error('Could not make ' + path.join(dir, d.name) + ' private: ' + e.message); }
+    const file = path.join(dir, d.name);
+    try { fs.chmodSync(file, fs.statSync(file).mode & 0o700); } catch (e) { console.error('Could not make ' + file + ' private: ' + e.message); }
   }
 }
 

@@ -76,10 +76,13 @@ test('secure makes the state folder 0700 and the files in it 0600', () => {
   fs.chmodSync(root, 0o755);
   fs.writeFileSync(path.join(root, 'tasks.json'), '{}');
   fs.chmodSync(path.join(root, 'tasks.json'), 0o644);
+  fs.writeFileSync(path.join(root, 'tool.sh'), '#!/bin/sh\n');
+  fs.chmodSync(path.join(root, 'tool.sh'), 0o755);
   fs.mkdirSync(path.join(root, 'sub'), { mode: 0o755 });
   store.secure(root);
   assert.strictEqual(mode(root), 0o700);
   assert.strictEqual(mode(path.join(root, 'tasks.json')), 0o600);
+  assert.strictEqual(mode(path.join(root, 'tool.sh')), 0o700, 'a script keeps its owner execute bit');
   assert.strictEqual(mode(path.join(root, 'sub')), 0o755, 'a folder inside is left as it is');
   store.secure(path.join(root, 'nowhere'));
   removeDir(root);
