@@ -21,8 +21,8 @@
 'use strict';
 const { execFile } = require('child_process');
 const fs = require('fs');
-const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const reviews = require('./reviews.js');
@@ -45,19 +45,11 @@ const KEEP = 12 * 60 * 60 * 1000;
 
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) try { store = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {
-  if (e.code !== 'ENOENT') {
-    const aside = FILE + '.unreadable-' + Date.now();
-    try { fs.renameSync(FILE, aside); console.error('Could not read ' + FILE + '. Kept it as ' + aside); } catch (e2) { /* nothing to keep */ }
-  }
-}
+if (ownsFile) store = files.load(FILE, {});
 function save() {
   if (!ownsFile) return;
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    const tmp = FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(store, null, 2) + '\n');
-    fs.renameSync(tmp, FILE);
+    files.save(FILE, store);
   } catch (e) { console.error('Could not save the PR watch to ' + FILE + ': ' + e.message); }
 }
 const chOf = (channel) => store[channel] || (store[channel] = { prs: {} });

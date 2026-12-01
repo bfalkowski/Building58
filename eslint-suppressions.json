@@ -14,22 +14,7 @@
       "count": 1
     }
   },
-  "relay/chat.js": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "relay/checkouts.js": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
   "relay/coo.js": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "relay/delivery.js": {
     "local/no-comments": {
       "count": 1
     }
@@ -54,22 +39,12 @@
       "count": 3
     }
   },
-  "relay/pr-watch.js": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
   "relay/rollback.js": {
     "local/no-comments": {
       "count": 1
     }
   },
   "relay/seat-boundary.js": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "relay/security.js": {
     "local/no-comments": {
       "count": 1
     }
@@ -99,17 +74,7 @@
       "count": 2
     }
   },
-  "relay/ticket-history.js": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
   "relay/ticket-stores/github.js": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "relay/ticket-stores/local.js": {
     "local/no-comments": {
       "count": 1
     }

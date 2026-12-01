@@ -6,10 +6,9 @@
 // list (relay/lead-check.js) and is woken when a new item has the Lead or the person as owner.
 // See docs/manual/how-it-works.html#stuck.
 'use strict';
-const fs = require('fs');
-const path = require('path');
 const { EventEmitter } = require('events');
 const state = require('./state.js');
+const files = require('./store.js');
 const { claim } = require('./lockfile.js');
 const { oneLine } = require('./clean.js');
 const { JAM_KINDS } = require('./metrics-plan.js');
@@ -31,18 +30,11 @@ function save() {
     if (keep.length) out[channel] = keep;
   }
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    const tmp = FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(out) + '\n');
-    fs.renameSync(tmp, FILE);
+    files.save(FILE, out, { compact: true });
   } catch (e) { console.error('Could not save the stuck items to ' + FILE + ': ' + e.message); }
 }
 function load() {
-  let saved = {};
-  try { saved = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {
-    if (e.code !== 'ENOENT') console.error('Could not read ' + FILE + ': ' + e.message);
-    return;
-  }
+  const saved = files.load(FILE, {});
   for (const [channel, items] of Object.entries(saved && typeof saved === 'object' ? saved : {})) {
     for (const i of Array.isArray(items) ? items : []) {
       if (!i || typeof i.id !== 'string' || !Object.hasOwn(JAM_KINDS, i.kind) || !Number.isFinite(Date.parse(i.since))) continue;

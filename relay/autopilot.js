@@ -37,9 +37,9 @@
 const { execFile } = require('child_process');
 const { mergedMain, holdsAll, withHead, headsSince } = require('./merged-main.js');
 const workflowPush = require('./workflow-push.js');
-const fs = require('fs');
 const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const tickets = require('./tickets.js');
@@ -77,21 +77,11 @@ const BY = 'Autopilot';
 
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) try { store = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {
-  if (e.code !== 'ENOENT') {
-    const aside = FILE + '.unreadable-' + Date.now();
-    let kept = true;
-    try { fs.renameSync(FILE, aside); } catch (e2) { kept = false; }
-    if (kept) console.error('Could not read ' + FILE + '. Kept it as ' + aside);
-  }
-}
+if (ownsFile) store = files.load(FILE, {});
 function save() {
   if (!ownsFile) return;
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    const tmp = FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(store, null, 2) + '\n');
-    fs.renameSync(tmp, FILE);
+    files.save(FILE, store);
   } catch (e) { console.error('Could not save Autopilot to ' + FILE + ': ' + e.message); }
 }
 const chOf = (channel) => store[channel] || (store[channel] = { on: false, only: null, day: null, merged: 0, prs: {}, notes: [] });

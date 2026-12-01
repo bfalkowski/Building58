@@ -13,10 +13,9 @@
 //   check(channel)              clears each item whose branch on GitHub has the commit
 //   of(channel, id), waits(channel, id), reasonFor(channel, id, fallback), list(channel)
 'use strict';
-const fs = require('fs');
-const path = require('path');
 const { execFile } = require('child_process');
 const state = require('./state.js');
+const files = require('./store.js');
 const { oneLine, keepLines } = require('./clean.js');
 const { claim } = require('./lockfile.js');
 
@@ -29,17 +28,13 @@ const ownsFile = claim(FILE);
 
 let store = {};
 function reload() {
-  store = {};
-  try { store = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) { store = {}; }
+  store = files.load(FILE, {});
 }
 reload();
 function save() {
   if (!ownsFile) return;
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    const tmp = FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(store) + '\n');
-    fs.renameSync(tmp, FILE);
+    files.save(FILE, store, { compact: true });
   } catch (e) { console.error('Could not save the workflow pushes to ' + FILE + ': ' + e.message); }
 }
 const chOf = (channel) => store[channel] || (store[channel] = {});

@@ -60,9 +60,8 @@
 // So when a saved message has waited REDRAW_AFTER on a screen with no prompt, the relay asks the session to
 // draw its screen again (terminal.redraw), at most once each REDRAW_EVERY for one session.
 'use strict';
-const fs = require('fs');
-const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const terminal = require('./terminal.js');
 const config = require('./config.js');
 const { claim } = require('./lockfile.js');
@@ -74,19 +73,11 @@ const NEVER = 24 * 60 * 60 * 1000;
 
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) try { store = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {
-  if (e.code !== 'ENOENT') {
-    const aside = FILE + '.unreadable-' + Date.now();
-    try { fs.renameSync(FILE, aside); console.error('Could not read ' + FILE + '. Kept it as ' + aside); } catch (e2) { /* nothing to keep */ }
-  }
-}
+if (ownsFile) store = files.load(FILE, {});
 function persist() {
   if (!ownsFile) return;
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    const tmp = FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(store, null, 2) + '\n', { mode: 0o600 });
-    fs.renameSync(tmp, FILE);
+    files.save(FILE, store);
   } catch (e) { console.error('Could not save deliveries to ' + FILE + ': ' + e.message); }
 }
 const listOf = (channel) => store[channel] || (store[channel] = []);

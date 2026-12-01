@@ -8,9 +8,9 @@
 // docs/manual/running.html#rollback.
 'use strict';
 const { execFileSync } = require('child_process');
-const fs = require('fs');
 const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 
 const ON = () => process.env.RELAY_ROLLBACK === '1';
 const WITHIN = () => Math.max(5, Number(process.env.RELAY_ROLLBACK_SECONDS) || 60) * 1000;
@@ -22,14 +22,10 @@ function head() { try { return git(['rev-parse', 'HEAD']); } catch (e) { return 
 function changed() { try { return git(['diff', '--name-only', 'HEAD']).split('\n').filter(Boolean); } catch (e) { return []; } }
 
 function read() {
-  try { const s = JSON.parse(fs.readFileSync(FILE(), 'utf8')); return s && typeof s === 'object' && s.dir === DIR() ? s : {}; } catch (e) { return {}; }
+  try { const s = files.load(FILE(), {}); return s && typeof s === 'object' && s.dir === DIR() ? s : {}; } catch (e) { return {}; }
 }
 function write(state) {
-  const file = FILE();
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = file + '.' + process.pid + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(state, null, 2) + '\n');
-  fs.renameSync(tmp, file);
+  files.save(FILE(), state);
 }
 function passed(commit) {
   const was = read();

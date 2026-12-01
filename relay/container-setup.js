@@ -28,23 +28,15 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { oneLine } = require('./clean.js');
+const files = require('./store.js');
 
 const run = (cmd, args, ms) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: ms || 20000 }).trim();
 const said = (e) => oneLine((e && (e.stderr || e.message)) || e, 200);
 
-function readJson(file) {
-  let text;
-  try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return {}; }
-  try { return JSON.parse(text); } catch (e) {
-    fs.renameSync(file, file + '.unreadable-' + Date.now());
-    return {};
-  }
-}
-
 function claudeConfig(env, trusted) {
   const dir = env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
   const file = path.join(dir, '.claude.json');
-  const config = readJson(file);
+  const config = files.load(file, {});
   config.hasCompletedOnboarding = true;
   if (!config.theme) config.theme = 'dark';
   if (env.ANTHROPIC_API_KEY) {
@@ -59,9 +51,7 @@ function claudeConfig(env, trusted) {
     config.projects = config.projects && typeof config.projects === 'object' ? config.projects : {};
     for (const folder of trusted) config.projects[folder] = Object.assign({}, config.projects[folder], { hasTrustDialogAccepted: true });
   }
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(file + '.tmp', JSON.stringify(config, null, 2));
-  fs.renameSync(file + '.tmp', file);
+  files.save(file, config);
   return file;
 }
 

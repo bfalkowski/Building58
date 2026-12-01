@@ -20,10 +20,10 @@ function isRelay(pid) {
 }
 function claim(file) {
   const lock = file + '.lock';
-  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   for (let tries = 0; tries < 2; tries++) {
     try {
-      fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
+      fs.writeFileSync(lock, String(process.pid), { flag: 'wx', mode: 0o600 });
       process.on('exit', () => { try { if (fs.readFileSync(lock, 'utf8') === String(process.pid)) fs.unlinkSync(lock); } catch (e) { /* already gone */ } });
       return true;
     } catch (e) {

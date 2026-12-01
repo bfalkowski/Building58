@@ -7,9 +7,8 @@
 // already running. The list is kept in rules.json in the state folder.
 'use strict';
 const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const { oneLine } = require('./clean.js');
 
 const FILE = state.file('rules.json', 'RELAY_RULES_FILE');
@@ -17,12 +16,10 @@ const MAX_RULES = 10, MAX_TEXT = 200, MAX_REASON = 200;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 let saved = [];
-try { const r = JSON.parse(fs.readFileSync(FILE, 'utf8')); saved = Array.isArray(r) ? r.filter((x) => x && typeof x.id === 'string' && typeof x.text === 'string') : []; } catch { saved = []; }
+try { const r = files.load(FILE, []); saved = Array.isArray(r) ? r.filter((x) => x && typeof x.id === 'string' && typeof x.text === 'string') : []; } catch { saved = []; }
 function save() {
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', JSON.stringify(saved, null, 2) + '\n');
-    fs.renameSync(FILE + '.tmp', FILE);
+    files.save(FILE, saved);
   } catch (e) { console.error('Could not save the standing rules to ' + FILE + ': ' + e.message); }
 }
 

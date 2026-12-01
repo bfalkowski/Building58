@@ -9,8 +9,8 @@
 // (flake-reruns.json in the state folder), so a restart does not rerun a head again. See
 // docs/manual/roles.html#flake-rerun.
 'use strict';
-const fs = require('fs');
 const state = require('./state.js');
+const files = require('./store.js');
 const config = require('./config.js');
 const tasks = require('./tasks.js');
 const chat = require('./chat.js');
@@ -26,8 +26,8 @@ const MAX_LOG = 400000;
 const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
 const repoOf = (pr) => pr.split('/').slice(3, 5).join('/');
 let recs = {};
-try { recs = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) { recs = {}; }
-function save() { try { fs.mkdirSync(require('path').dirname(FILE), { recursive: true }); fs.writeFileSync(FILE, JSON.stringify(recs)); } catch (e) { console.error('Flake reruns: could not save: ' + e.message); } }
+recs = files.load(FILE, {});
+function save() { try { files.save(FILE, recs, { compact: true }); } catch (e) { console.error('Flake reruns: could not save: ' + e.message); } }
 
 const checked = new Map();
 async function knownTicket(channel, pr, p) {

@@ -12,8 +12,8 @@
 'use strict';
 const fs = require('fs');
 const os = require('os');
-const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const autopilot = require('./autopilot.js');
@@ -31,20 +31,12 @@ const WATCH_MS = 10 * 1000;
 const CGROUP = '/sys/fs/cgroup';
 
 let store = plan.blank();
-try { store = plan.shape(JSON.parse(fs.readFileSync(FILE, 'utf8'))); } catch (e) {
-  if (e.code !== 'ENOENT') {
-    const aside = FILE + '.unreadable-' + Date.now();
-    try { fs.renameSync(FILE, aside); console.error('Could not read ' + FILE + '. Kept it as ' + aside); } catch (e2) { console.error('Could not read ' + FILE + ': ' + e.message); }
-  }
-}
+store = plan.shape(files.load(FILE, store));
 const ownsFile = claim(FILE);
 function save() {
   if (!ownsFile) return;
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    const tmp = FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(store) + '\n');
-    fs.renameSync(tmp, FILE);
+    files.save(FILE, store, { compact: true });
   } catch (e) { console.error('Could not save the metrics to ' + FILE + ': ' + e.message); }
 }
 

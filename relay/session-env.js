@@ -15,8 +15,8 @@
 // loads the gate only if it is still there, since a session can outlive the code that started it, as
 // after a rollback, and node does not start when NODE_OPTIONS names a file that is gone.
 'use strict';
-const fs = require('fs');
 const path = require('path');
+const files = require('./store.js');
 
 const GATE = path.join(__dirname, 'test', 'slot-gate.js');
 
@@ -38,9 +38,7 @@ function slotGate(base, stateDir) {
   if (String(base.TEST_SLOTS) === '0') return {};
   const stub = path.join(stateDir, 'slot-gate.js');
   const code = "'use strict';\ntry { require(" + JSON.stringify(GATE) + "); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; }\n";
-  fs.mkdirSync(stateDir, { recursive: true });
-  fs.writeFileSync(stub + '.tmp', code);
-  fs.renameSync(stub + '.tmp', stub);
+  files.write(stub, code);
   return { NODE_OPTIONS: [base.NODE_OPTIONS, '--require=' + JSON.stringify(stub)].filter(Boolean).join(' ') };
 }
 
