@@ -1,6 +1,9 @@
 // Autopilot: the relay runs tickets from Ready to merged by itself, one rung of article 5 that the
 // person turns on and off with one switch. See docs/manual/roles.html#autopilot.
 //
+// While the room is paused (relay/pause.js) a look does nothing but say so in its idle line: no start, no
+// merge, no hand-over. Autopilot's own on and off state is not changed, and it carries on when the room resumes.
+//
 // While it is on, every RELAY_AUTOPILOT_TICK_MS (20 seconds):
 //   1. Each task's PR is read with gh pr view, and relay/autopilot-plan.js says what to do with it:
 //      merge it, mark its task done, tell its Dev to merge main for a conflict (once more if a turn ends at
@@ -50,6 +53,7 @@ const mainMerge = require('./main-merge.js');
 const owedFirst = require('./owed-first.js');
 const prComments = require('./pr-comments.js');
 const update = require('./update.js');
+const pause = require('./pause.js');
 const delivery = require('./delivery.js');
 const { claim } = require('./lockfile.js');
 const plan = require('./autopilot-plan.js');
@@ -337,6 +341,8 @@ async function tick() {
 async function look(channel) {
   const c = chOf(channel);
   if (c.day !== today()) { c.day = today(); c.merged = 0; runs.prune(runsOf(channel), Date.now()); save(); }
+  if (pause.isPaused()) { const why = pause.idleLine(); if (c.idle !== why) { c.idle = why; save(); } return; }
+  if (/^Paused /.test(c.idle || '')) { c.idle = null; save(); }
   if (update.restarting()) return;
   movedAgain(channel);
   holdPushes(channel);
@@ -761,7 +767,7 @@ function view(channel) {
   });
   const all = Object.values(c.runs || {}).sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1));
   const record = { today: runs.dayOf(all, today()), keptDays: runs.KEEP_DAYS, recent: all.slice(-10).map(runs.viewOf) };
-  return { ok: true, on: !!c.on, only: c.only, atOnce: AT_ONCE(), maxRounds: MAX_ROUNDS(), maxMerges: MAX_MERGES_A_DAY(), mergedToday: c.day === today() ? c.merged : 0, idle: c.idle || null, paused: update.restarting(), prs, notes: c.notes.slice(-10), runs: record };
+  return { ok: true, on: !!c.on, only: c.only, atOnce: AT_ONCE(), maxRounds: MAX_ROUNDS(), maxMerges: MAX_MERGES_A_DAY(), mergedToday: c.day === today() ? c.merged : 0, idle: (pause.isPaused() ? pause.idleLine() : c.idle) || null, paused: update.restarting(), pause: pause.view(), prs, notes: c.notes.slice(-10), runs: record };
 }
 async function handle(req, res, channel, rest, rctx) {
   if (!/^\/autopilot(\/|$)/.test(rest)) return false;
