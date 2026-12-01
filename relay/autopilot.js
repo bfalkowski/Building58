@@ -61,6 +61,7 @@ const floor = require('./floor.js');
 const chat = require('./chat.js');
 const { livenessOf } = require('./liveness.js');
 const nudge = require('./nudge.js');
+const { BUILDING } = require('./building-states.js');
 const { holdOf } = require('./merge-hold.js');
 const runs = require('./autopilot-runs.js');
 const pushHold = require('./push-hold.js');
@@ -693,7 +694,7 @@ const REVIVE_TEXT = 'Your session ended before you opened a PR, and Autopilot br
 function reviveDev(channel, task, dev) {
   const c = chOf(channel), revived = c.revived || (c.revived = {});
   if (task.pr) { if (revived[task.id]) { delete revived[task.id]; save(); } return false; }
-  if (dev || task.bringBack || task.devStopped || !['building', 'changes_requested'].includes(task.state)) return false;
+  if (dev || task.bringBack || task.devStopped || !BUILDING.includes(task.state)) return false;
   const name = task.ticket || 'Task ' + task.id;
   const give = (why) => {
     delete revived[task.id];
