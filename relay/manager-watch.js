@@ -18,6 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const state = require('./state.js');
 const terminal = require('./terminal.js');
+const pause = require('./pause.js');
 const tasks = require('./tasks.js');
 const autopilot = require('./autopilot.js');
 const tickets = require('./tickets.js');
@@ -190,7 +191,7 @@ async function look(channel, now) {
   try { await jamReview.review(channel, now, log); } catch (e) { log('The jam review failed: ' + e.message); }
 }
 async function tick() {
-  if (looking || !ctx || !ON()) return;
+  if (looking || !ctx || !ON() || pause.isPaused()) return;
   looking = true;
   try {
     for (const channel of tasks.channels()) await look(channel, Date.now());
