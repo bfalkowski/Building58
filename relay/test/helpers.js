@@ -95,6 +95,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   const env = { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key', RELAY_TERMINAL: '1', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', RELAY_REVIEW_POLL_SECONDS: '0', RELAY_CHAT_POLL_SECONDS: '0', RELAY_MAIN_POLL_SECONDS: '0', RELAY_MAIN_CI_POLL_SECONDS: '0', RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_GH_FRESH_MS: '0', RELAY_LEAD_CHECK_MS: '0', RELAY_TOLD_CHECK_MS: '3600000', RELAY_TOLD_HOLD_MS: '1', CLAUDE_CMD: path.join(__dirname, 'fake-claude.sh'), RELAY_NEEDS_SKILLS: '0', ...(extraEnv || {}) };
   let output = '', stopping = false;
   // options.root runs a copy of the relay from another folder (relay/test/rollback.test.js).
+  if (options && options.root && !fs.existsSync(path.join(options.root, 'node_modules'))) fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(options.root, 'node_modules'), 'dir');
   const child = spawn('node', ['relay/server.js'], { cwd: (options && options.root) || ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
   child.stdout.on('data', (d) => { output += d; }); child.stderr.on('data', (d) => { output += d; });
   // A relay that ends when no test stopped it is the first thing to know when a later request fails.

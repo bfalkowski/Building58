@@ -25,6 +25,7 @@ const leadTired = require('./lead-tired.js');
 const { replayOf } = require('./replay.js');
 const STATUS_LINE = { type: 'command', command: 'node ' + JSON.stringify(path.join(__dirname, 'status-line.js')), padding: 0 };
 const link = require('./host-link.js');
+const screens = require('./screen.js');
 const pause = require('./pause.js');
 const pausePlan = require('./pause-plan.js');
 
@@ -391,7 +392,7 @@ function start(channel, body, ctx, onExit, own) {
   if (fresh) clearSavedGrants(channel);
   if (resume) forgetFailed(channel, resume);
   const talked = adopted ? !!adopted.talked : !!resume;
-  const t = { id, channel, cwd, from: body.from || null, title: body.title ? String(body.title).slice(0, 80) : null, task: body.task || null, role: body.role || null, pr: body.pr || null, token, lead, standing: !!(own && own.standing) || !!(kept && kept.standing), board, merge, starts, startsLeft, talked, spoke: adopted ? !!(adopted.spoke || adopted.talked) : talked, state: 'idle', message: null, drafting: false, sinceKey: null, lastEnterAt: 0, lastActAt: Date.now(), lastOutAt: 0, tail: '', sessionId, startedAt: new Date().toISOString(), hooks: global ? 'global' : 'session', cols, rows,
+  const t = { id, channel, cwd, from: body.from || null, title: body.title ? String(body.title).slice(0, 80) : null, task: body.task || null, role: body.role || null, pr: body.pr || null, token, lead, standing: !!(own && own.standing) || !!(kept && kept.standing), board, merge, starts, startsLeft, talked, spoke: adopted ? !!(adopted.spoke || adopted.talked) : talked, state: 'idle', message: null, drafting: false, sinceKey: null, screen: screens.open(cols, rows), lastEnterAt: 0, lastActAt: Date.now(), lastOutAt: 0, tail: '', sessionId, startedAt: new Date().toISOString(), hooks: global ? 'global' : 'session', cols, rows,
     io: null, out: [], outSize: 0, viewers: new Set(), exited: false, exitCode: null, pendingOut: [], flush: null, reviewOf: (own && own.reviewOf) || null, round: (own && own.round) || null, posted: null, ending: null };
   if (restoring && resume && !adopted) { t.restoredAt = Date.now(); t.tries = restoring.tries || 0; }
   if (restoring) {
@@ -413,6 +414,7 @@ function start(channel, body, ctx, onExit, own) {
   const emitOut = (buf) => {
     t.out.push(buf); t.outSize += buf.length;
     t.lastOutAt = Date.now(); t.tail = (t.tail + buf.toString('latin1')).slice(-TAIL);
+    if (t.screen) screens.feed(t.screen, buf);
     if (t.trustAnswered && !onTrustQuestion(screenOf(t))) t.trustAnswered = false;
     noteUsageLimit(channel, t, buf);
     if (t.redrawing) widthBack(t);
@@ -434,6 +436,7 @@ function start(channel, body, ctx, onExit, own) {
       flushOut(t);
       for (const v of t.viewers) sse(v, 'exit', { code: t.exitCode, stopped: !!t.stopped });
       terms.delete(id);
+      screens.close(t.screen); t.screen = null;
     }, 30);
     ctx.log('Claude Code in ' + cwd + (t.stopped ? ' was stopped' : ' ended (' + code + ')'));
     if (t.restoredAt && !t.stopped && !closing && code !== 0 && !t.typedAt && Date.now() - t.restoredAt < FAIL_WITHIN) {
@@ -447,7 +450,7 @@ function start(channel, body, ctx, onExit, own) {
   if (adopted) {
     const got = link.adopt(id, { out: emitOut, exit: ended });
     t.io = got.io;
-    if (got.out.length) { t.out.push(got.out); t.outSize = got.out.length; t.tail = got.out.toString('latin1').slice(-TAIL); }
+    if (got.out.length) { t.out.push(got.out); t.outSize = got.out.length; t.tail = got.out.toString('latin1').slice(-TAIL); screens.feed(t.screen, got.out); }
     t.lastOutAt = Date.now();
   } else {
     const args = resume ? ['--resume', sessionId] : ['--session-id', sessionId];
@@ -525,7 +528,7 @@ function questionOnScreen(t) {
 }
 
 const knownPrompts = require('./known-prompts.js');
-const MENU_LOOK = 1500, MENU_TEXT = 4000, KNOWN_RETRY = 2000;
+const MENU_TEXT = 4000, KNOWN_RETRY = 2000;
 const MENU_WAIT = Number(process.env.RELAY_MENU_WAIT_MS) > 0 ? Number(process.env.RELAY_MENU_WAIT_MS) : 5 * 60 * 1000;
 const answeredFns = [];
 const onPromptAnswered = (fn) => { answeredFns.push(fn); };
@@ -552,17 +555,20 @@ function promptClosed(t, known) {
 function lookAtMenu(t) {
   if (!t || t.exited || t.stopped) return;
   clearTimeout(t.menuLook); t.menuLook = null;
+  screens.rows(t.screen, (shown) => { if (!t.exited && !t.stopped) lookAtMenuOn(t, shown); });
+}
+function lookAtMenuOn(t, shown) {
   const pending = t.knownPending;
   if (pending) {
     t.knownPending = null;
-    const gone = t.lastOutAt > pending.at && !knownPrompts.identify(screenOf({ tail: sinceKeyOf(t) }).slice(-MENU_LOOK));
+    const gone = t.lastOutAt > pending.at && !knownPrompts.identify(shown);
     if (gone) { promptClosed(t, pending.known); return; }
     t.sinceKey = (pending.before + (t.sinceKey || '')).slice(-TAIL);
   }
   const open = questionOnScreen(t) === 'menu';
   if (!open) { t.menuSince = null; t.knownTries = 0; return; }
   if (!t.menuSince) t.menuSince = Date.now();
-  const known = knownPrompts.identify(screenOf({ tail: sinceKeyOf(t) }).slice(-MENU_LOOK));
+  const known = knownPrompts.identify(shown);
   if (known && (t.knownTries || 0) < known.keys.length) { closeKnown(t, known); return; }
   if (!known) t.knownTries = 0;
 }
@@ -607,14 +613,18 @@ function typeIfSafe(t, text, wanted, done, brief) {
 }
 
 const REDRAW_BACK = 1000;
+function resizeTo(t, cols, rows) {
+  t.io.resize(cols, rows);
+  if (t.screen) screens.resize(t.screen, cols, rows);
+}
 function widthBack(t) {
   clearTimeout(t.redrawing); t.redrawing = null;
-  if (!t.exited && !t.stopped) t.io.resize(t.cols, t.rows);
+  if (!t.exited && !t.stopped) resizeTo(t, t.cols, t.rows);
 }
 function redraw(t) {
   if (!t || t.exited || t.stopped || t.redrawing) return;
   t.redrawing = setTimeout(() => widthBack(t), REDRAW_BACK);
-  t.io.resize(t.cols + 1, t.rows);
+  resizeTo(t, t.cols + 1, t.rows);
 }
 
 const NOTE_SEEN = 30;
@@ -916,7 +926,7 @@ async function handle(req, res, channel, rest, ctx) {
   if (req.method === 'POST' && verb === 'resize') {
     const body = await ctx.readJson(req);
     const cols = Math.min(400, Math.max(20, Number(body.cols) || 0)), rows = Math.min(200, Math.max(5, Number(body.rows) || 0));
-    if (!t.exited) { t.io.resize(cols, rows); t.cols = cols; t.rows = rows; saveSessions(); }
+    if (!t.exited) { resizeTo(t, cols, rows); t.cols = cols; t.rows = rows; saveSessions(); }
     ctx.send(res, 200, { ok: true, cols, rows }); return true;
   }
   if (req.method === 'POST' && verb === 'stop') {
