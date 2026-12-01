@@ -1043,6 +1043,7 @@ test('a Dev whose turn ends without merging main is asked once more, then the pe
   await turnsUntil(1, 'the first ask to merge main');
   const screen = await turnsUntil(2, 'one more ask, at once, after a turn that ended at the same head');
   assert.match(screen, new RegExp('GOT\\[Your PR ' + PR + ' still conflicts with main at ' + head.slice(0, 7) + ', and your last turn ended without a merge of main\\.'));
+  assert.ok(screen.includes('git merge origin/main --no-edit') && screen.includes('git push origin '), 'the second ask gives the exact commands');
   assert.notStrictEqual((await task()).state, 'waiting_on_you', 'not the person yet');
   assert.ok((await ap()).notes.some((n) => /PR #7 still conflicts with main after its Dev's turn ended, so its Dev was asked once more\./.test(n.text)), JSON.stringify((await ap()).notes));
 
