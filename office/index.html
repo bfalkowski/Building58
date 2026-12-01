@@ -70,6 +70,9 @@
   /* Into the manager's office and back, at the bottom left of the scene, in the pad's colours (shared/nav.js). */
   .view-btn { all: unset; box-sizing: border-box; position: absolute; left: 12px; bottom: 12px; z-index: 5; padding: 8px 12px; border-radius: 10px;
     background: rgba(12, 14, 18, 0.62); color: #f4f1ea; font: 12.5px/1.2 var(--mono); cursor: pointer; }
+  .pause-btn { right: 12px; left: auto; }
+  .paused-label { position: absolute; right: 12px; top: 12px; z-index: 5; padding: 4px 9px; border-radius: 10px; background: rgba(12, 14, 18, 0.62); color: #f0c25e; font: 12.5px/1.2 var(--mono); pointer-events: none; }
+  .paused-label[hidden] { display: none; }
   .view-btn:hover { background: rgba(12, 14, 18, 0.8); }
   .view-btn:focus-visible { outline: 2px solid #f0c25e; outline-offset: 1px; }
   .view-btn[hidden] { display: none; }
@@ -372,6 +375,11 @@
   .help-link { color: var(--link); white-space: nowrap; }
   #cc-status { color: var(--pane-dim); }
   #cc-update-note { color: var(--pane-dim); }
+  .ob-pause { display: inline-flex; gap: 6px; align-items: center; }
+  .ob-pause[hidden] { display: none; }
+  .ob-pause input { font: 13px var(--mono); color: var(--pane-strong); background: var(--pane-tint); border: 1px solid var(--pane-line); border-radius: 4px; padding: 6px 8px; }
+  #cc-paused { background: var(--pane-tint); font-weight: 600; }
+  #cc-pause[aria-pressed="true"] { background: var(--link); color: var(--link-fg); }
   #cc-update-note[data-bad="1"] { color: var(--err); }
   #cc-status::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: var(--idle); vertical-align: 1px; }
   #cc-status[data-state="on"]::before { background: var(--work); }
@@ -597,12 +605,15 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
     <div class="ob-line">
       <span class="ob-chips" id="ob-chips"></span>
       <span class="ob-grow"></span>
+      <span class="ob-pause" id="cc-pause-set"><input id="cc-pause-until" type="time" aria-label="Pause until this time, or leave empty to pause until you resume" data-needs-relay><button class="btn" id="cc-pause-now" type="button" title="Also send Esc to each session in a turn, so it stops at once" data-needs-relay>Pause now</button></span>
+      <button class="btn" id="cc-pause" type="button" aria-pressed="false" data-needs-relay>Pause</button>
       <button class="btn" id="cc-update" type="button" data-needs-relay>Update</button>
       <button class="btn" id="cc-update-off" type="button" hidden>Call off the restart</button>
       <a class="btn ob-help" href="../docs/manual/roles.html" target="_blank" rel="noopener" title="How work moves" aria-label="How work moves">?</a>
     </div>
     <span id="cc-update-note" role="status" hidden></span>
     <div id="office-notes">
+      <p class="cc-ask" id="cc-paused" role="status" hidden><span></span></p>
       <p class="cc-ask" id="no-relay" role="status" hidden><span><b>No relay.</b> This page is not connected to a relay, so the room plays on its own. Press <b>Run a demo</b> to watch three pretend sessions at work. Live Claude Code sessions, tickets and Update need the relay on your own computer: <code>RELAY_KEY=pick-a-key npm run office</code>. <a class="help-link" href="../docs/manual/running.html#no-relay" target="_blank" rel="noopener">What this means</a></span><button class="btn" id="no-relay-demo" type="button">Run a demo</button></p>
       <p class="cc-ask" id="key-warn" role="alert" hidden><span>This page's key is not the relay's key, so nothing on this page reaches the relay. Open the room with the key the relay was started with (<code>RELAY_KEY</code>): the link <code>npm run office</code> printed has it, after <code>key=</code>. <a class="help-link" href="../docs/manual/running.html#wrong-key" target="_blank" rel="noopener">What this means</a></span></p>
       <p class="cc-ask" id="cc-hooks-warn" role="status" hidden><span>The room hooks in ~/.claude/settings.json run <code id="cc-hooks-from"></code>, not this relay's copy, so sessions run old hook code and newer features fail without a message. To fix it, run: <code id="cc-hooks-fix"></code> <a class="help-link" href="../docs/manual/running.html#hooks-checkout" target="_blank" rel="noopener">What this means</a></span></p>
@@ -616,6 +627,8 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
       <div id="tags" aria-hidden="true"></div>
       <div class="hud hud-tl"><div class="big" id="hud-company">Building58</div><div id="hud-busy">Starting</div></div>
       <button class="view-btn" id="view-office" type="button" aria-pressed="false" hidden>Manager's office</button>
+      <button class="view-btn pause-btn" id="pause-btn" type="button" aria-pressed="false" title="Stops drawing the room so the computer cools down. Sessions, panels and the board keep working." hidden>Pause</button>
+      <div class="paused-label" id="paused-label" role="status" hidden>Paused</div>
       <div class="floor-btns" id="floor-btns" role="group" aria-label="Elevator"></div>
       <div class="fallback" id="fallback" hidden><p>This view needs WebGL and three.js. The floor board on the right still works.</p></div>
     </div>
@@ -1003,6 +1016,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
 <script src="desks.js"></script>
 <script src="front-view.js"></script>
 <script src="update.js"></script>
+<script src="pause.js"></script>
 <script src="no-relay.js"></script>
 <script src="trailer.js"></script>
 </body>

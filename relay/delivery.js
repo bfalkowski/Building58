@@ -30,6 +30,9 @@
 // beforeTurn: a hook that says a turn began after it was saved, and before it was typed, drops it as
 // 'expired', since the session went on without it (the continue after a restart, relay/sessions.js).
 //
+// While the room is paused (relay/pause.js) nothing is typed and nothing expires: every saved message waits in
+// order, and when the room resumes each one's deadline moves later by the time it was paused.
+//
 // An update holds every first brief (a task's, the Lead's, and every first prompt) only while it
 // restarts, not while it waits for a quiet moment, which can take hours (T-147, T-299, T-198). Other
 // saved messages it holds while it waits only for RELAY_UPDATE_HOLD_MS (Settings) from when the wait
@@ -63,6 +66,7 @@
 const state = require('./state.js');
 const files = require('./store.js');
 const terminal = require('./terminal.js');
+const pause = require('./pause.js');
 const config = require('./config.js');
 const { claim } = require('./lockfile.js');
 const { TOLD_CHECK, TOLD_HOLD } = require('./stop-verdict.js');
@@ -134,7 +138,7 @@ const WHY = {
   no_prompt: 'its screen shows no prompt', no_hooks: 'no hook reaches the relay from it', settling: 'its screen keeps changing',
 };
 const WAITS = Object.assign({}, WHY, {
-  ended: 'its session is not running', restarting: 'an update is restarting the relay', leaving: 'it is ending', working: 'it is in a turn',
+  paused: 'the room is paused', ended: 'its session is not running', restarting: 'an update is restarting the relay', leaving: 'it is ending', working: 'it is in a turn',
   waiting: 'it waits on an answer', briefing: 'its first brief has not gone in yet', stuck: 'it is stuck on an earlier message',
   told: 'the last message the relay typed into it has not started a turn yet',
 });
@@ -155,12 +159,13 @@ function watch(channel, d, t, at) {
 }
 function unwatch(id) { const w = watching.get(id); if (w) clearTimeout(w.timer); watching.delete(id); }
 function later(t, w) { if (watching.get(t.id) === w) { w.timer = setTimeout(() => check(t, w), TOLD_CHECK); w.timer.unref(); } }
-const PASSING = new Set(['restarting', 'settling', 'briefing', 'working']);
+const PASSING = new Set(['restarting', 'settling', 'briefing', 'working', 'paused']);
 function check(t, w) {
   if (watching.get(t.id) !== w) return;
   if (t.exited || t.stopped || tookUp(t, w.at)) { unwatch(t.id); return; }
   const problem = terminal.notSafeToType(t, how(w.d));
   if (problem === 'ended' || problem === 'leaving') { unwatch(t.id); return; }
+  if (problem === 'paused') { w.until = Date.now() + 4 * TOLD_CHECK; later(t, w); return; }
   if (PASSING.has(problem) && Date.now() < w.until) { later(t, w); return; }
   if (w.tries >= (w.d.prompt ? PROMPT_TRIES : 1) || problem) { becameStuck(t, w, problem); return; }
   w.tries++; w.until = Date.now() + 4 * TOLD_CHECK;
@@ -216,10 +221,11 @@ function redrawIfBlank(t, seen) {
 
 const typing = new Set();
 function pump() {
-  const seen = new Set();
+  const seen = new Set(), paused = pause.isPaused();
   for (const channel of Object.keys(store)) {
     for (const d of listOf(channel).slice()) {
       const t = targetOf(channel, d);
+      if (paused) { if (t && d.untilTurn) landing(channel, d, t); continue; }
       if (Date.now() >= d.expiresAt) { remove(channel, d); tell(channel, d.key, 'expired', terminal.notSafeToType(t)); continue; }
       if (d.readyBy && !d.typedAt && Date.now() >= d.readyBy) {
         remove(channel, d); tell(channel, d.key, 'expired', 'the session was not ready after ' + Math.round(READY_LIMIT() / 60000) + ' minutes'); continue;
@@ -251,6 +257,10 @@ function type(channel, d, t, done) {
   }, how(d));
 }
 setInterval(pump, EVERY).unref();
+pause.onResume((p, heldMs) => {
+  for (const channel of Object.keys(store)) for (const d of listOf(channel)) { d.expiresAt += heldMs; if (d.readyBy) d.readyBy += heldMs; }
+  persist();
+});
 function sendNow(channel, key, done) {
   const d = listOf(channel).find((x) => x.key === key);
   if (!d) return 'gone';

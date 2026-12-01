@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Claude Code hook for the room. Claude Code runs it on each hook event and passes
 // the event as JSON on stdin. It sends a short summary to the room through the relay as
-// {"action": "hook"}. Node 18 or later, no dependencies.
+// {"action": "hook"}. Node 24 or later.
 //
 //   node relay/office-hook.js --settings    print the hook settings to add by hand
 //   node relay/office-hook.js --install     add them to ~/.claude/settings.json (keeps a backup)
@@ -22,7 +22,7 @@
 // Settings, from the environment:
 //   OFFICE_RELAY_KEY      the relay key (or RELAY_KEY)
 //   OFFICE_RELAY_URL      default http://localhost:8787
-//   OFFICE_CHANNEL        default room. --install and --settings leave it out when it is the
+//   OFFICE_CHANNEL        default office. --install and --settings leave it out when it is the
 //                         one the panel gave a session it started (OFFICE_PANEL_CHANNEL), so
 //                         hooks installed from inside a panel session are not pinned to its page.
 //   OFFICE_DETAIL         basic (default) or full. basic sends file names and the first two
@@ -30,7 +30,8 @@
 //                         and search queries.
 //                         Either way, a gh pr comment or gh pr review that worked also sends
 //                         which PR it posted to, its kind, and the comment's link, so the
-//                         relay can end an automatic reviewer once it has posted. A prompt that
+//                         relay can end an automatic reviewer once it has posted. A gh pr edit that
+//                         set the body and worked sends which PR it edited. A prompt that
 //                         is a task notice, which Claude Code types when a background command
 //                         ends, is marked as one, with none of its words.
 //   OFFICE_SHOW_PROMPTS   1 to send the first 120 characters of each prompt. Off by default.
@@ -66,12 +67,12 @@ const PROMPTS = process.env.OFFICE_SHOW_PROMPTS === '1';
 const TITLES = process.env.OFFICE_SHOW_TITLES !== '0';
 const TITLE_TAIL = 1024 * 1024;
 const LOG = process.env.OFFICE_HOOK_LOG || '';
-const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'SubagentStart', 'SubagentStop', 'Notification', 'Stop', 'SessionEnd'];
+const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'SubagentStart', 'SubagentStop', 'Notification', 'Stop', 'StopFailure', 'SessionEnd'];
 const MARK = 'office-hook.js';
 const SETTINGS = path.join(os.homedir(), '.claude', 'settings.json');
 
 if (require.main === module) main();
-else module.exports = { onMainCommit, hookSettings, hooksInstalled, hookCheckout, projectOf, summarize, pushedIn, prMade };
+else module.exports = { onMainCommit, hookSettings, hooksInstalled, hookCheckout, projectOf, summarize, pushedIn, prMade, editedTo };
 
 function main() {
   const arg = process.argv.slice(2).find((a) => ['--settings', '--install', '--uninstall', '--help', '-h'].includes(a)) || '';
@@ -127,8 +128,7 @@ function prMade(command, response) {
   return lines ? lines[lines.length - 1] : null;
 }
 function projectOf(cwd) {
-  const m = String(cwd).match(/^(.*)[\\/]\.worktrees[\\/][^\\/]+(?:[\\/]|$)/);
-  return path.basename(m ? m[1] : cwd);
+  return require('./worktrees.js').projectOf(cwd) || path.basename(String(cwd));
 }
 function summarize(p) {
   const out = { hook_event_name: p.hook_event_name, session_id: cut(p.session_id, 12) };
@@ -160,6 +160,8 @@ function summarize(p) {
     if (pr) { out.pr_url = pr; if (p.cwd) out.cwd = p.cwd; }
     const posted = ran && postedTo(ran, p.tool_response);
     if (posted) out.posted = posted;
+    const edited = ran && editedTo(ran, p.tool_response);
+    if (edited) out.edited = edited;
     if (ran && pushedIn(ran, p.tool_response)) out.pushed = true;
   }
   if (p.tool_name === 'Bash' && p.tool_input && refusedPush(String(p.tool_input.command || ''), p.hook_event_name === 'PostToolUseFailure' ? p.error : p.tool_response)) out.workflow_refused = true;
@@ -190,6 +192,18 @@ function postedTo(cmd, response) {
     last = postedBy(m[1], text.slice(from, eol), response, text.slice(eol)) || last;
   }
   return last;
+}
+const GH_EDIT = /(?:^|[\n;&|(`])[ \t]*(?:(?:then|do|else)[ \t]+)?(?:\w+=\S*[ \t]+)*gh\s+pr\s+edit\b([^\n;&|]*)/g;
+const BODY_FLAG = /^(?:-b|-F|--body|--body-file)(?:=|$)/;
+function editedTo(cmd, response) {
+  const text = blankText(String(cmd));
+  let found = false;
+  for (const m of text.matchAll(GH_EDIT)) if (m[1].split(/\s+/).some((w) => BODY_FLAG.test(w))) found = true;
+  if (!found) return null;
+  const out = typeof response === 'string' ? response : response && typeof response.stdout === 'string' ? response.stdout : '';
+  const lines = out.replace(/\r/g, '').match(PR_LINE);
+  const said = lines && lines[lines.length - 1].match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/);
+  return said ? { pr: Number(said[2]), repo: said[1] } : null;
 }
 function exitHidden(after) {
   return /[;|&\n]/.test(after.replace(/&&/g, ' ').replace(/[;\n]\s*(?:fi|\})(?=[\s;)`]|$)/g, ' ').trimEnd());

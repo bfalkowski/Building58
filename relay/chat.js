@@ -153,9 +153,9 @@ function archiveFailureRoom(channel, name, why) {
 let keepOnTicket = null, findTicket = null;
 const onTicketSummary = (fn) => { keepOnTicket = fn; };
 const onFindTicket = (fn) => { findTicket = fn; };
-async function roomOrTicket(channel, name) {
+async function roomOrTicket(channel, name, make) {
   const room = roomOf(channel, name);
-  if (room || !findTicket || !/^T-\d{1,9}$/i.test(name)) return room;
+  if (room || !make || !findTicket || !/^T-\d{1,9}$/i.test(name)) return room;
   const t = await findTicket(channel, name.toUpperCase()).catch(() => null);
   return t && OPEN.includes(t.status) ? openTicketRoom(channel, { ticket: t.id, ticketAt: t.createdAt, title: t.title }) || roomOf(channel, name) : null;
 }
@@ -213,7 +213,7 @@ function mention(channel, t, room) {
 
 const lastPost = new Map();
 async function post(channel, name, body, agent) {
-  const room = await roomOrTicket(channel, name);
+  const room = await roomOrTicket(channel, name, true);
   if (!room) return [404, { ok: false, error: 'no_chat', message: 'There is no chat channel #' + name + '.' }];
   if (room.archived) return [409, { ok: false, error: 'archived', message: '#' + room.name + ' was archived because ' + room.archived.why + '. It is kept to read, with no new posts.' }];
   const text = clean(body.text, MAX_TEXT + 1);

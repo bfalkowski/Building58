@@ -1,29 +1,19 @@
 // docs/openapi.json is the relay's API as an OpenAPI 3.1 document, built from the route tables in
 // docs/manual/relay.html by relay/openapi.js. These tests keep it true: the file is what the build
-// makes, it is well formed, each route in it answers on a real relay, and a change to it since main
-// came with a file in docs/api-changes/ (docs/constitution.md, article 15).
+// makes, it is well formed, each route in it answers on a real relay, and real answers fit their
+// schemas (docs/constitution.md, article 15).
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { build, render, rows, served, PLACEHOLDER, OUT, PAGE } = require('../openapi.js');
+const { build, render, rows, VERSION, OUT, PAGE } = require('../openapi.js');
 const { relay, makeRepo, until, sessionToken } = require('./helpers.js');
 const agentHeaders = (token) => ({ 'X-Office-Token': token });
 const api = require('../api-schemas.js');
-const version = require('../api-version.js');
 
-const ROOT = path.join(__dirname, '..', '..');
-const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 const spec = () => JSON.parse(fs.readFileSync(OUT, 'utf8'));
 const ops = (s) => Object.entries(s.paths).flatMap(([p, o]) => Object.entries(o).map(([m, op]) => ({ method: m.toUpperCase(), path: p, op })));
-const shape = (s) => JSON.stringify(s);
-const CHANGES = 'docs/api-changes';
-const versionProblem = (before, now, added) => {
-  if (shape(now) !== shape(before)) return added.length ? null : 'docs/openapi.json changed since main, so add a file to ' + CHANGES + ' that starts with MAJOR:, MINOR: or PATCH: and what changed (docs/constitution.md, article 15).';
-  return added.length ? 'a file was added to ' + CHANGES + ' with no change to the API' : null;
-};
 
 test('docs/openapi.json is what npm run openapi builds from the manual', () => {
   assert.strictEqual(fs.readFileSync(OUT, 'utf8'), render(), 'docs/openapi.json is out of date. Run npm run openapi.');
@@ -32,7 +22,7 @@ test('docs/openapi.json is what npm run openapi builds from the manual', () => {
 test('the document is well formed: a version, every path parameter declared, unique operation ids, and every $ref found', () => {
   const s = spec();
   assert.strictEqual(s.openapi, '3.1.0');
-  assert.strictEqual(s.info.version, PLACEHOLDER, 'the file holds the placeholder, and the relay works out the version');
+  assert.strictEqual(s.info.version, VERSION, 'the file holds the fixed version');
   const ids = new Set();
   for (const { method, path: p, op } of ops(s)) {
     const named = [...p.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -118,57 +108,11 @@ test('the relay serves docs/openapi.json, each route in it answers, and a made-u
   assert.strictEqual(reply.status, 200);
   assert.match(reply.headers.get('content-type'), /application\/json/);
   const doc = await reply.json();
-  assert.strictEqual(doc.info.version, version.current(), 'the relay puts the version from docs/api-changes/ in the document');
-  assert.deepStrictEqual({ ...doc, info: { ...doc.info, version: PLACEHOLDER } }, spec(), 'the relay serves the document at /docs/openapi.json');
+  assert.deepStrictEqual(doc, spec(), 'the relay serves the document at /docs/openapi.json');
   for (const [method, p] of [['GET', '/channels/t/no-such-route'], ['POST', '/channels/t/tickets/T-1/no-such-verb'], ['GET', '/channels/t/ready']]) {
     const r = await ask(method, p);
     assert.strictEqual(r.body && r.body.error, 'not_found', method + ' ' + p + ' is not a route, so the check above can tell');
   }
-});
-
-test('a change to the API needs a file in docs/api-changes/, and a file needs a change', () => {
-  const v1 = { info: { version: 'x' }, paths: { '/a': {} } }, more = { ...v1, paths: { '/a': {}, '/b': {} } };
-  assert.strictEqual(versionProblem(v1, v1, []), null);
-  assert.match(versionProblem(v1, more, []), /add a file to docs\/api-changes/);
-  assert.strictEqual(versionProblem(v1, more, ['x.md']), null);
-  assert.match(versionProblem(v1, v1, ['x.md']), /no change to the API/);
-});
-
-test('the version adds one for each file, in the part its first word names, in any order', () => {
-  const [a, b] = version.BASE;
-  assert.strictEqual(version.versionOf([]), version.BASE.join('.'));
-  assert.strictEqual(version.versionOf(['MINOR: a', 'PATCH: b', 'MINOR: c']), [a, b + 2, 1].join('.'));
-  assert.strictEqual(version.versionOf(['MAJOR: a', 'MINOR: b']), [a + 1, b + 1, 0].join('.'));
-  assert.strictEqual(version.versionOf(['PATCH: b', 'MAJOR: a']), version.versionOf(['MAJOR: a', 'PATCH: b']));
-  assert.deepStrictEqual(version.problems('x.md', 'MINOR: added a route\nmore'), []);
-  assert.strictEqual(version.problems('x.md', 'added a route').length, 1);
-  assert.strictEqual(version.problems('x.md', 'MINOR:').length, 1);
-});
-
-test('serving the document fails, and does not crash, when the folder is missing or the file is not JSON', () => {
-  assert.throws(() => served(fs.readFileSync(OUT, 'utf8'), path.join(version.DIR, 'no-such-folder')));
-  assert.throws(() => served('{'));
-});
-
-test('each file in docs/api-changes/ is well formed, and the folder holds the version the relay serves', () => {
-  const bad = version.names().flatMap((n) => version.problems(n, fs.readFileSync(path.join(version.DIR, n), 'utf8')));
-  assert.deepStrictEqual(bad, []);
-  assert.strictEqual(JSON.parse(served(fs.readFileSync(OUT, 'utf8'))).info.version, version.current());
-});
-
-test('a change to docs/openapi.json since main comes with a new file in docs/api-changes/', (t) => {
-  let before, was;
-  try {
-    const base = git('merge-base', 'HEAD', 'origin/main');
-    before = JSON.parse(git('show', base + ':docs/openapi.json'));
-    was = git('ls-tree', '--name-only', base, CHANGES + '/').split('\n').filter(Boolean).map((f) => path.basename(f));
-  } catch (e) {
-    if (process.env.CI && /merge-base/.test(String(e.message))) assert.fail('CI has no origin/main to compare docs/openapi.json with. Check out with fetch-depth: 0.');
-    t.skip('no docs/openapi.json at the merge base with main to compare with');
-    return;
-  }
-  const added = version.names().filter((n) => !was.includes(n));
-  assert.strictEqual(versionProblem(before, spec(), added), null);
 });
 
 test('real answers fit their schemas: tickets, tasks, sessions, the Floor, events and a command', async (t) => {
@@ -189,6 +133,12 @@ test('real answers fit their schemas: tickets, tasks, sessions, the Floor, event
   fit('GET /tickets/{id}', await R.call('GET', '/tickets/' + made.ticket.id));
   fit('POST /tickets/{id}/edit', await R.call('POST', '/tickets/' + made.ticket.id + '/edit', { title: 'A ticket, edited', mark: 'hold' }));
   fit('POST /tickets/{id}/note', await R.call('POST', '/tickets/' + made.ticket.id + '/note', { text: 'A note.' }));
+  const other = (await R.call('POST', '/tickets', { title: 'Another ticket', body: 'Its body.', repo })).body.ticket.id;
+  const waiter = (await R.call('POST', '/tickets', { title: 'A waiter', body: 'Its body.', repo, blockedBy: [other] })).body.ticket.id;
+  await R.call('POST', '/tickets/' + other + '/propose', { action: 'replace', ids: [made.ticket.id], why: 'Same work.' });
+  fit('POST /tickets/{id}/proposal', await R.call('POST', '/tickets/' + other + '/proposal', { decision: 'approve', moveBlockers: true }));
+  const third = (await R.call('POST', '/tickets', { title: 'A third ticket', body: 'Its body.', repo, blockedBy: [waiter] })).body.ticket.id;
+  fit('POST /tickets/{id}/move', await R.call('POST', '/tickets/' + third + '/move', { to: 'rejected', replacedBy: made.ticket.id, moveBlockers: true }));
   const task = fit('POST /tasks', await R.call('POST', '/tasks', { title: 'Some work', repo })).task;
   await until(async () => (await R.screen(task.owner.terminal)).includes('GOT['), 'the task brief');
   fit('GET /tasks', await R.call('GET', '/tasks'));
@@ -214,11 +164,15 @@ test('the relay refuses each request that breaks its schema: a wrong type with b
   const repo = makeRepo(R.home);
   const id = (await R.call('POST', '/tickets', { title: 'To edit', repo })).body.ticket.id;
   const task = (await R.call('POST', '/tasks', { title: 'To move', repo })).body.task;
+  const moving = (await R.call('POST', '/tickets', { title: 'To reject', repo })).body.ticket.id;
+  const deciding = (await R.call('POST', '/tickets', { title: 'To decide', repo })).body.ticket.id;
   const reviewer = (await R.call('POST', '/terminals', { cwd: repo, role: 'reviewer', pr: 'https://github.com/o/r/pull/7', title: 'Review' })).body;
   const reviewerT = agentHeaders(await until(() => { try { return sessionToken(reviewer.sessionId); } catch (e) { return null; } }, 'the reviewer\'s token'));
   const who = { 'POST /autopilot/verdict': reviewerT };
   const routes = { 'POST /tickets': ['/tickets', { title: 'Fine', repo }], 'POST /tickets/{id}/edit': ['/tickets/' + id + '/edit', { title: 'Fine' }],
     'POST /tickets/{id}/note': ['/tickets/' + id + '/note', { text: 'Fine' }],
+    'POST /tickets/{id}/move': ['/tickets/' + moving + '/move', { to: 'rejected' }],
+    'POST /tickets/{id}/proposal': ['/tickets/' + deciding + '/proposal', { decision: 'decline' }],
     'POST /tasks': ['/tasks', { title: 'Fine', repo }], 'POST /tasks/{id}/move': ['/tasks/' + task.id + '/move', { to: 'building' }],
     'POST /commands': ['/commands', { action: 'state', wait: false }], 'POST /autopilot/verdict': ['/autopilot/verdict', { kind: 'merge' }], 'POST /jams': ['/jams', { kind: 'other', fix: 'Fine' }] };
   assert.deepStrictEqual(Object.keys(routes).sort(), Object.keys(api.REQUESTS).sort(), 'each request schema is checked here');

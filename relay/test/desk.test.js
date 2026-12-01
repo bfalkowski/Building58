@@ -272,3 +272,9 @@ test('samePr matches PR URLs by owner, repo and number', () => {
   assert.ok(!samePr(PR, 'https://github.com/o/other/pull/31'));
   assert.ok(!samePr(null, null));
 });
+
+test('a PM says Waiting on you only while the relay holds it as idle with nothing to sort', () => {
+  const base = { t: idle({ role: 'pm' }), role: 'PM', work: {}, verdict: safe('idle'), now };
+  assert.deepStrictEqual(deskOf(base).next, { text: 'The PM sorts tickets when you talk them through with it', owner: 'PM' });
+  assert.deepStrictEqual(deskOf({ ...base, pmIdle: true }).next, { text: 'Waiting on you: the PM is idle and no ticket waits in Triage or Ready. Talk to it or stop it', owner: 'you' });
+});

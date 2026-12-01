@@ -23,12 +23,15 @@ const JAM_KINDS = {
   'main-red': 'Main red', 'signing-key': 'Signing key', 'workflows-push': 'Workflows push', 'dev-idle': 'Dev idle', 'tunnel-down': 'Tunnel down', 'push-refused': 'Push refused',
   'stuck-job': 'Job never ends', 'stale-cache': 'Stale GitHub read', 'out-of-rounds': 'Out of review rounds', 'permission-prompt': 'Permission prompt',
   'news-behind-menu': 'News behind a menu', 'dev-asks': 'Dev asks instead of acting', 'not-needed': 'Ticket not needed', 'handover-starts-new': 'Hand-over starts new work',
+  'menu-open': 'Menu left open', 'pm-idle': 'PM left idle',
   'flake-blocks': 'Flaky test blocks', 'push-hold-red-ci': 'Push hold on red CI', 'update-waits': 'Update waits',
   other: 'Other'
 };
 const STALLS = Object.assign({}, JAM_KINDS, { 'dev-stopped': 'Dev stopped with no PR', silent: 'Session silent', 'not-started': 'Not started on its brief', 'brief-lost': 'Brief not delivered' });
 const BLOCKED_KIND = { 'reviewer-not-started': 'no-first-review', 'dev-gone': 'dev-stopped', 'brief-not-delivered': 'brief-lost', 'conflict-dropped': 'other' };
 
+const PAUSE_NOTE = /^pause:/;
+const counted = (j) => Object.hasOwn(JAM_KINDS, j.kind) && !PAUSE_NOTE.test(j.fix || '');
 const AUTOPILOT = 'autopilot';
 const LEAD = 'Lead';
 const ROOM = 'room';
@@ -226,7 +229,7 @@ function stallsOf(input, from, now) {
   for (const s of out) { const r = row(s.kind).detected; r.count++; r.millis += s.millis; }
   for (const j of input.jams || []) {
     const at = ms(j.at);
-    if (at < from || !Object.hasOwn(JAM_KINDS, j.kind) || j.by === AUTOPILOT || j.by === LEAD) continue;
+    if (at < from || !counted(j) || j.by === AUTOPILOT || j.by === LEAD) continue;
     const r = row(j.kind)[j.by === ROOM ? 'detected' : 'hand'];
     r.count++; r.millis += j.since ? Math.max(0, at - ms(j.since)) : 0;
   }
@@ -236,7 +239,7 @@ function stallsOf(input, from, now) {
 }
 
 function leadOf(jams, from) {
-  const mine = (jams || []).filter((j) => ms(j.at) >= from && Object.hasOwn(JAM_KINDS, j.kind) && j.by === LEAD);
+  const mine = (jams || []).filter((j) => ms(j.at) >= from && counted(j) && j.by === LEAD);
   const part = (outcome) => mine.filter((j) => (j.outcome || 'fixed') === outcome);
   const byKind = (list) => {
     const counts = {};
@@ -245,7 +248,7 @@ function leadOf(jams, from) {
   };
   const fixed = part('fixed'), passed = part('passed'), seen = part('seen');
   const acts = fixed.filter((j) => j.since).map((j) => ({ ticket: idOf(j.ticket), pr: idOf(j.pr), kind: j.kind, minutes: round1(Math.max(0, ms(j.at) - ms(j.since)) / 60000) }));
-  const channels = (jams || []).filter((j) => ms(j.at) >= from && Object.hasOwn(JAM_KINDS, j.kind) && j.by === ROOM);
+  const channels = (jams || []).filter((j) => ms(j.at) >= from && counted(j) && j.by === ROOM);
   return {
     available: mine.length > 0 || channels.length > 0,
     timeToAct: { count: acts.length, medianMinutes: median(acts.map((x) => x.minutes)), slowest: acts.slice().sort((a, b) => b.minutes - a.minutes).slice(0, SLOWEST) },
@@ -298,7 +301,7 @@ function build(input) {
     numbers: {
       merged: items.length, medianMinutes: median(items.map((x) => x.minutes)), waitingOnYouHours: hours(waits.reduce((a, w) => a + w.millis, 0)),
       stalledHours: round1(stalls.reduce((a, s) => a + s.hours, 0)),
-      jamsFixedByHand: (input.jams || []).filter((j) => ms(j.at) >= from && Object.hasOwn(JAM_KINDS, j.kind) && j.by !== AUTOPILOT && j.by !== LEAD && j.by !== ROOM).length,
+      jamsFixedByHand: (input.jams || []).filter((j) => ms(j.at) >= from && counted(j) && j.by !== AUTOPILOT && j.by !== LEAD && j.by !== ROOM).length,
       noHelpShare: withRun.length ? round1((withRun.filter((x) => runsOf.outcomeOf(x.run) === 'success').length / withRun.length) * 100) : null
     },
     merged: { days: mergedDays },

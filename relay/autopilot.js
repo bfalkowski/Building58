@@ -1,6 +1,9 @@
 // Autopilot: the relay runs tickets from Ready to merged by itself, one rung of article 5 that the
 // person turns on and off with one switch. See docs/manual/roles.html#autopilot.
 //
+// While the room is paused (relay/pause.js) a look does nothing but say so in its idle line: no start, no
+// merge, no hand-over. Autopilot's own on and off state is not changed, and it carries on when the room resumes.
+//
 // While it is on, every RELAY_AUTOPILOT_TICK_MS (20 seconds):
 //   1. Each task's PR is read with gh pr view, and relay/autopilot-plan.js says what to do with it:
 //      merge it, mark its task done, tell its Dev to merge main for a conflict (once more if a turn ends at
@@ -50,6 +53,7 @@ const mainMerge = require('./main-merge.js');
 const owedFirst = require('./owed-first.js');
 const prComments = require('./pr-comments.js');
 const update = require('./update.js');
+const pause = require('./pause.js');
 const delivery = require('./delivery.js');
 const { claim } = require('./lockfile.js');
 const plan = require('./autopilot-plan.js');
@@ -173,10 +177,11 @@ async function bodyCounts(url, kind) {
 async function judgePost(channel, t) {
   const v = unposted(chOf(channel).prs[t.reviewOf], t);
   if (!v) return;
-  if (!(await bodyCounts(t.posted.url, v.kind))) { console.log('The review of ' + t.reviewOf + ' at ' + t.posted.url + ' has no verdict or no words, so it does not count.'); return; }
+  const url = t.posted.url, pr = t.reviewOf;
+  if (!(await bodyCounts(url, v.kind))) { console.log('The review of ' + pr + ' at ' + url + ' has no verdict or no words, so it does not count.'); return; }
   if (v.posted) return;
-  v.posted = t.posted.url; save(); holdPushes(channel); prComments.reviewPosted(channel, t.reviewOf, t.posted.url);
-  reviews.reviewCounted(channel, t.reviewOf);
+  v.posted = url; save(); holdPushes(channel); prComments.reviewPosted(channel, pr, url);
+  reviews.reviewCounted(channel, pr);
 }
 terminal.onReviewPosted((channel, t) => { checking.set(t.sessionId, judgePost(channel, t).finally(() => checking.delete(t.sessionId))); });
 terminal.onReviewDone(async (channel, t) => {
@@ -325,6 +330,8 @@ async function tick() {
 async function look(channel) {
   const c = chOf(channel);
   if (c.day !== today()) { c.day = today(); c.merged = 0; runs.prune(runsOf(channel), Date.now()); save(); }
+  if (pause.isPaused()) { const why = pause.idleLine(); if (c.idle !== why) { c.idle = why; save(); } return; }
+  if (/^Paused /.test(c.idle || '')) { c.idle = null; save(); }
   if (update.restarting()) return;
   movedAgain(channel);
   holdPushes(channel);
@@ -519,7 +526,7 @@ function markDone(channel, task) {
   const w = terminal.find(channel, task.owner && task.owner.terminal);
   if (w && !w.exited && w.state !== 'working' && w.state !== 'waiting') terminal.stop(w);
   note(channel, (task.ticket || 'Task ' + task.id) + ' is done: PR ' + number(task.pr) + ' merged.');
-  pullMain(channel);
+  if (plan.pullsRelay(task.repo, update.DIR)) pullMain(channel);
 }
 async function mergedYet(channel, task) {
   let pr;
@@ -676,7 +683,7 @@ const REVIVE_TEXT = 'Your session ended before you opened a PR, and Autopilot br
 function reviveDev(channel, task, dev) {
   const c = chOf(channel), revived = c.revived || (c.revived = {});
   if (task.pr) { if (revived[task.id]) { delete revived[task.id]; save(); } return false; }
-  if (dev || task.bringBack || !['building', 'changes_requested'].includes(task.state)) return false;
+  if (dev || task.bringBack || task.devStopped || !['building', 'changes_requested'].includes(task.state)) return false;
   const name = task.ticket || 'Task ' + task.id;
   const give = (why) => {
     delete revived[task.id];
@@ -748,7 +755,7 @@ function view(channel) {
   });
   const all = Object.values(c.runs || {}).sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1));
   const record = { today: runs.dayOf(all, today()), keptDays: runs.KEEP_DAYS, recent: all.slice(-10).map(runs.viewOf) };
-  return { ok: true, on: !!c.on, only: c.only, atOnce: AT_ONCE(), maxRounds: MAX_ROUNDS(), maxMerges: MAX_MERGES_A_DAY(), mergedToday: c.day === today() ? c.merged : 0, idle: c.idle || null, paused: update.restarting(), prs, notes: c.notes.slice(-10), runs: record };
+  return { ok: true, on: !!c.on, only: c.only, atOnce: AT_ONCE(), maxRounds: MAX_ROUNDS(), maxMerges: MAX_MERGES_A_DAY(), mergedToday: c.day === today() ? c.merged : 0, idle: (pause.isPaused() ? pause.idleLine() : c.idle) || null, paused: update.restarting(), pause: pause.view(), prs, notes: c.notes.slice(-10), runs: record };
 }
 async function handle(req, res, channel, rest, rctx) {
   if (!/^\/autopilot(\/|$)/.test(rest)) return false;

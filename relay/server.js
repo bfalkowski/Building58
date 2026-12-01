@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The relay. Passes commands from outside callers (curl, a script,
 // an agent) to a page running the world, and passes results and events back.
-// Node 18 or later, no dependencies. See docs/manual/relay.html.
+// Node 24 or later. See docs/manual/relay.html.
 'use strict';
 
 if (process.env.RELAY_WORKER !== '1') { require('./supervisor.js').supervise(__filename); return; }
@@ -14,7 +14,6 @@ const http = require('http');
 const fs = require('fs');
 const api = require('./api-schemas.js');
 const { tokenReaches } = require('./token-routes.js');
-const openapi = require('./openapi.js');
 const path = require('path');
 const crypto = require('crypto');
 const cfAccess = require('./cf-access.js');
@@ -45,7 +44,7 @@ const office = SESSIONS ? {
   huddles: require('./huddles.js'), chat: require('./chat.js'), floor: require('./floor.js'), prComments: require('./pr-comments.js'),
   update: require('./update.js'), sessions: require('./sessions.js'), reviews: require('./reviews.js'), autopilot: require('./autopilot.js'),
   config: require('./config.js'), rules: require('./rules.js'), coo: require('./coo.js'), metrics: require('./metrics.js'), jams: require('./jams.js'), failures: require('./failures.js'), flake: require('./flake.js'), leadStuck: require('./lead-stuck.js'), leadCommands: require('./lead-commands.js'), security: require('./security.js'), boardPush: require('./board-push.js'), leadCheck: require('./lead-check.js'), pmSort: require('./pm-sort.js'),
-  mainMoves: require('./main-moves.js'), prWatch: require('./pr-watch.js'), managerWatch: require('./manager-watch.js'), games: require('./games.js'), needsYou: require('./needs-you.js'), ready: require('./ready.js'), oldRelays: require('./old-relays.js'), awake: require('./awake.js')
+  mainMoves: require('./main-moves.js'), prWatch: require('./pr-watch.js'), managerWatch: require('./manager-watch.js'), games: require('./games.js'), needsYou: require('./needs-you.js'), ready: require('./ready.js'), oldRelays: require('./old-relays.js'), awake: require('./awake.js'), pause: require('./pause.js')
 } : null;
 if (office) {
   const w = (ONE ? [ONE] : worlds()).find((x) => x.sessions && x.roster);
@@ -54,7 +53,7 @@ if (office) {
   }
 }
 const LEAD_CHANNEL = office ? ((ONE ? [ONE] : worlds()).find((x) => x.sessions) || {}).channel || null : null;
-const ROUTES = office ? ['terminal', 'tasks', 'checkouts', 'reviews', 'autopilot', 'config', 'rules', 'tickets', 'huddles', 'chat', 'floor', 'update', 'coo', 'metrics', 'jams', 'failures', 'leadStuck', 'leadCommands', 'security', 'prWatch', 'managerWatch', 'games', 'needsYou', 'ready', 'oldRelays'].map((k) => office[k]) : [];
+const ROUTES = office ? ['terminal', 'tasks', 'checkouts', 'reviews', 'autopilot', 'config', 'rules', 'tickets', 'huddles', 'chat', 'floor', 'update', 'coo', 'metrics', 'jams', 'failures', 'leadStuck', 'leadCommands', 'security', 'prWatch', 'managerWatch', 'games', 'needsYou', 'ready', 'oldRelays', 'pause'].map((k) => office[k]) : [];
 
 const PORT = Number(process.env.PORT || (ONE && ONE.port) || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -65,7 +64,7 @@ const WEBHOOK_URL = process.env.RELAY_WEBHOOK_URL || '';
 const WEBHOOK_AUTH = process.env.RELAY_WEBHOOK_AUTH || '';
 const WEBHOOK_TYPES = (process.env.RELAY_WEBHOOK_TYPES || 'result,run.started,run.live,run.off,thing.added,dale.said,dale.moved,phone.rang')
   .split(',').map((s) => s.trim()).filter(Boolean);
-const MAX_EVENTS = 2000, MAX_RESULTS = 500, MAX_BODY = 256 * 1024;
+const MAX_EVENTS = 2000, MAX_RESULTS = 500, MAX_BODY = 256 * 1024, DRAIN_MS = 5000;
 
 const channels = new Map();
 function channel(name) {
@@ -131,7 +130,7 @@ function readJson(req) {
     let size = 0; const chunks = [];
     req.on('data', (c) => {
       size += c.length;
-      if (size > MAX_BODY) { reject(Object.assign(new Error('The body is too large.'), { status: 413 })); req.destroy(); return; }
+      if (size > MAX_BODY) { req.removeAllListeners('data'); req.resume(); const cut = setTimeout(() => req.destroy(), DRAIN_MS); cut.unref(); req.once('close', () => clearTimeout(cut)); reject(Object.assign(new Error('The body is too large.'), { status: 413 })); return; }
       chunks.push(c);
     });
     req.on('end', () => {
@@ -170,16 +169,6 @@ function serveStatic(req, res, url) {
     const head = { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' };
     const old = rel.endsWith('.html') ? cookieKey(req) : '';
     if (old && !sameKey(old)) head['Set-Cookie'] = COOKIE + '=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0';
-    if (rel === '/docs/openapi.json') {
-      fs.readFile(file, 'utf8', (e, text) => {
-        let body = null;
-        try { if (!e) body = openapi.served(text); } catch (_) { body = null; }
-        if (body === null) { send(res, 500, 'The API document could not be read'); return; }
-        res.writeHead(200, head);
-        res.end(body);
-      });
-      return;
-    }
     res.writeHead(200, head);
     fs.createReadStream(file).pipe(res);
   });
@@ -347,6 +336,7 @@ async function handle(req, res) {
       if (agent) {
         const ev = command.event && typeof command.event === 'object' ? command.event : null, sid = ev ? String(ev.session_id || '') : '';
         if (command.action !== 'hook' || !ev || !sid || (ev.hook_event_name !== 'SessionStart' && !agent.sessionId.startsWith(sid))) { problem(res, 403, 'forbidden', 'A session\'s token sends only the hooks of its own session.'); return; }
+        if (ev.hook_event_name === 'SessionStart' && office && office.terminal.heldByOther(name, agent.id, sid, ev.full_session_id)) { problem(res, 403, 'forbidden', 'Another session holds that session id.'); return; }
         command.event = Object.assign({}, ev, { terminal: agent.id });
       }
       if (office && command.action === 'hook' && command.event && typeof command.event === 'object' && office.games.isSeat({ id: command.event.terminal }, name)) {
@@ -394,6 +384,7 @@ async function handle(req, res) {
     }
     problem(res, 404, 'not_found', 'Unknown route. See RELAY.md.');
   } catch (err) {
+    if (err.status === 413) res.setHeader('Connection', 'close');
     problem(res, err.status || 500, err.status ? 'bad_request' : 'error', err.message);
   }
 }
@@ -442,8 +433,18 @@ server.on('error', (err) => {
 });
 server.listen(PORT, HOST, async () => {
     console.log('Relay on http://' + HOST + ':' + PORT);
-    console.log('Key: ' + KEY + (KEY_GIVEN ? '' : '  (random; set RELAY_KEY to choose one)'));
-    for (const w of ONE ? [ONE] : worlds()) console.log('Open ' + w.name + ': http://localhost:' + PORT + '/' + w.dir + '/?channel=' + encodeURIComponent(w.channel) + '&key=' + KEY);
+    const shown = process.stdout.isTTY;
+    const keyFile = path.join(stateDir(), 'relay-key');
+    if (shown) console.log('Key: ' + KEY + (KEY_GIVEN ? '' : '  (random; set RELAY_KEY to choose one)'));
+    else {
+      let saved = false;
+      if (!KEY_GIVEN && office) {
+        try { fs.mkdirSync(stateDir(), { recursive: true }); fs.writeFileSync(keyFile, KEY + '\n', { mode: 0o600 }); fs.chmodSync(keyFile, 0o600); saved = true; }
+        catch (e) { console.log('The relay key could not be saved to ' + keyFile + ': ' + e.message); }
+      }
+      console.log('Key: hidden (this output is not a terminal' + (KEY_GIVEN ? '; it is the RELAY_KEY you set)' : '; it is random, ' + (saved ? 'read it from ' + keyFile : 'set RELAY_KEY to choose one') + ')'));
+    }
+    for (const w of ONE ? [ONE] : worlds()) console.log('Open ' + w.name + ': http://localhost:' + PORT + '/' + w.dir + '/?channel=' + encodeURIComponent(w.channel) + '&key=' + (shown ? KEY : '<your relay key>'));
     if (WEBHOOK_URL) console.log('Webhook: ' + WEBHOOK_URL + ' for ' + WEBHOOK_TYPES.join(', '));
     if (!office) return;
     const { terminal, chat, sessions, reviews, autopilot, checkouts, leadCheck, pmSort } = office;
@@ -479,6 +480,7 @@ server.listen(PORT, HOST, async () => {
     replayHooks(hookQueue.take(stateDir()).concat(earlyHooks.splice(0)).sort((a, b) => a.event.at - b.event.at));
     setTimeout(() => replayHooks(hookQueue.take(stateDir())), 3000).unref();
     require('./stuck.js').begin();
+    require('./stuck-watch.js').begin();
     require('./github-pass.js').begin();
     leadCheck.begin();
     pmSort.begin();

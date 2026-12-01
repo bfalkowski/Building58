@@ -18,20 +18,54 @@ function isRelay(pid) {
   }
   try { return RELAY.test(execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8', timeout: 3000 })); } catch (e) { return e.status !== 1; }
 }
+function quietly(fn) { try { return fn(); } catch (e) { return undefined; } }
+function owned(lock) {
+  let pid;
+  try { pid = Number(fs.readFileSync(lock, 'utf8')); } catch (e) { return false; }
+  return !!pid && alive(pid) && isRelay(pid);
+}
+function holdOnExit(lock) {
+  process.on('exit', () => { try { if (fs.readFileSync(lock, 'utf8') === String(process.pid)) fs.unlinkSync(lock); } catch (e) { /* already gone */ } });
+}
+function create(file) {
+  const temp = file + '.' + process.pid + '.tmp';
+  fs.writeFileSync(temp, String(process.pid), { mode: 0o600 });
+  try { fs.linkSync(temp, file); } finally { quietly(() => fs.unlinkSync(temp)); }
+}
+function takeOver(lock) {
+  const guard = lock + '.takeover';
+  for (let tries = 0; tries < 2; tries++) {
+    try { create(guard); } catch (e) {
+      if (e.code !== 'EEXIST') return false;
+      if (owned(guard)) return false;
+      try { fs.unlinkSync(guard); } catch (e2) { /* someone else got there */ }
+      continue;
+    }
+    try {
+      if (owned(lock)) return false;
+      try { fs.unlinkSync(lock); } catch (e) { if (e.code !== 'ENOENT') return false; }
+      try { create(lock); } catch (e) { return false; }
+      return true;
+    } finally { quietly(() => fs.unlinkSync(guard)); }
+  }
+  return false;
+}
 function claim(file) {
   const lock = file + '.lock';
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   for (let tries = 0; tries < 2; tries++) {
     try {
-      fs.writeFileSync(lock, String(process.pid), { flag: 'wx', mode: 0o600 });
-      process.on('exit', () => { try { if (fs.readFileSync(lock, 'utf8') === String(process.pid)) fs.unlinkSync(lock); } catch (e) { /* already gone */ } });
+      create(lock);
+      holdOnExit(lock);
       return true;
     } catch (e) {
       if (e.code !== 'EEXIST') { console.error('Could not claim ' + file + ': ' + e.message); return true; }
-      const pid = Number(fs.readFileSync(lock, 'utf8'));
+      let pid;
+      try { pid = Number(fs.readFileSync(lock, 'utf8')); } catch (e2) { continue; }
       if (pid === process.pid) return true;
       if (pid && alive(pid) && isRelay(pid)) { console.error('Another relay (pid ' + pid + ') owns ' + file + '. This one will not save to it.'); return false; }
-      try { fs.unlinkSync(lock); } catch (e2) { /* someone else got there */ }
+      if (takeOver(lock)) { holdOnExit(lock); return true; }
+      if (owned(lock)) return false;
     }
   }
   return false;

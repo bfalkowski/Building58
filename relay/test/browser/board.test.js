@@ -31,6 +31,31 @@ pageTest('the Board has its seven columns, in order', get, async (p) => {
   assert.deepStrictEqual(heads.map((h) => h.replace(/ \(\d+\)$/, '')), ['Triage', 'Ready', 'Building', 'In review', 'Changes requested', 'Waiting on you', 'Done']);
 });
 
+pageTest('the note for a filed ticket with likely duplicates is a warning, not an error', get, async (p) => {
+  const repo = makeRepo(o.R.home, 'twins-repo');
+  await p.open(); await unfold(p, 'board', 'tasks');
+  const page = p.page;
+  const file = async (title) => {
+    await page.fill('#ticket-title', title);
+    await page.fill('#ticket-repo', repo);
+    await page.fill('#ticket-body', 'Same words.');
+    await page.click('#ticket-form button[type=submit]');
+  };
+  await file('Paint the lobby wall blue today');
+  await page.locator('#ticket-note', { hasText: /^Filed T-\d+\.$/ }).waitFor();
+  const color = () => page.locator('#ticket-note').evaluate((n) => getComputedStyle(n).color);
+  const plain = await color();
+  await file('Paint the lobby wall blue now');
+  await page.locator('#ticket-note', { hasText: /It looks like/ }).waitFor();
+  assert.strictEqual(await page.locator('#ticket-note').getAttribute('data-bad'), 'warn');
+  const warn = await color();
+  await page.fill('#ticket-title', '');
+  await page.click('#ticket-form button[type=submit]');
+  await page.locator('#ticket-note[data-bad="1"]').waitFor();
+  const err = await color();
+  assert.ok(warn !== err && warn !== plain, 'warning ' + warn + ', error ' + err + ', plain ' + plain);
+});
+
 pageTest('a ticket goes in, out to Rejected, back to Triage, is approved and started, and the Tasks dropdown moves it', get, async (p) => {
   const repo = makeRepo(o.R.home, 'board-repo');
   await p.open(); await unfold(p, 'board', 'tasks');
@@ -346,8 +371,8 @@ pageTest('a card takes labels, and the tab folds and filters by label', get, asy
   assert.deepStrictEqual(p.errors, []);
 });
 
-// A card says why nothing starts it by itself: on hold, replaced, or waiting on a design ticket (T-204).
-pageTest('a card can be put on hold, marked replaced, and shaped by a design ticket, and says why', get, async (p) => {
+// A card says why nothing starts it by itself: on hold, or waiting on a design ticket (T-204).
+pageTest('a card can be put on hold, shaped, and rejected as replaced by a design ticket, and says why', get, async (p) => {
   const repo = makeRepo(o.R.home, 'hold-repo');
   const file = async (title) => (await o.R.call('POST', '/tickets', { title, body: 'x', repo })).body.ticket.id;
   const [shaped, design] = [await file('Hold test shaped'), await file('Hold test design')];
@@ -362,11 +387,6 @@ pageTest('a card can be put on hold, marked replaced, and shaped by a design tic
   await card(shaped).getByRole('button', { name: 'Hold', exact: true }).click();
   await says(shaped, 'On hold. Nothing starts it by itself until you clear the mark.');
   await card(shaped).getByRole('button', { name: 'Take off hold' }).click();
-  await card(shaped).getByRole('button', { name: 'Replaced' }).click();
-  await page.getByLabel('Ticket that replaces ' + shaped).fill(design);
-  await card(shaped).getByRole('button', { name: 'Mark replaced' }).click();
-  await says(shaped, 'Replaced by ' + design + '.');
-  await card(shaped).getByRole('button', { name: 'Not replaced' }).click();
   await card(shaped).getByRole('button', { name: 'Hold', exact: true }).waitFor();
 
   await card(design).getByRole('button', { name: 'Shapes' }).click();
@@ -375,6 +395,12 @@ pageTest('a card can be put on hold, marked replaced, and shaped by a design tic
   await says(design, 'shapes ' + shaped);
   await says(shaped, 'Waiting on design ticket ' + design + ', which shapes it.');
   if (process.env.HOLD_SHOT) await card(shaped).screenshot({ path: process.env.HOLD_SHOT });
-  for (const id of [shaped, design]) await o.R.call('POST', '/tickets/' + id + '/move', { to: 'rejected' });
+  await card(shaped).getByRole('button', { name: 'Replaced' }).click();
+  await page.getByLabel('Ticket that replaces ' + shaped).fill(design);
+  await card(shaped).getByRole('button', { name: 'Reject as replaced' }).click();
+  await card(shaped).waitFor({ state: 'detached' });
+  const gone = (await o.R.call('GET', '/tickets/' + shaped)).body.ticket;
+  assert.deepStrictEqual([gone.status, gone.closedAs, gone.closedFor], ['rejected', 'replaced', [design]]);
+  await o.R.call('POST', '/tickets/' + design + '/move', { to: 'rejected' });
   assert.deepStrictEqual(p.errors, []);
 });

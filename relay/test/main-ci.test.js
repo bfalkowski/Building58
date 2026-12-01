@@ -25,7 +25,7 @@ test('what main\'s runs say', () => {
   assert.strictEqual(stateOf([run({ status: 'in_progress', conclusion: '', createdAt: '2026-11-20T12:00:00Z' }), FAILED]).state, 'red', 'a run still going changes nothing');
   assert.strictEqual(stateOf([run({ conclusion: 'cancelled', createdAt: '2026-11-20T12:00:00Z' }), FAILED]).state, 'red', 'a cancelled run is not a pass');
   assert.strictEqual(stateOf([run({ event: 'pull_request', createdAt: '2026-11-20T12:00:00Z' }), FAILED]).state, 'red', 'a pull request run does not test main');
-  assert.strictEqual(stateOf([run({ event: 'schedule', conclusion: 'failure', createdAt: '2026-11-20T12:00:00Z' }), run()]).state, 'green', 'a weekly run tests Node 18 too, so its failure is not a red main');
+  assert.strictEqual(stateOf([run({ event: 'schedule', conclusion: 'failure', createdAt: '2026-11-20T12:00:00Z' }), run()]).state, 'green', 'a weekly run tests Node 24 and 26, so its failure is not a red main');
   assert.strictEqual(stateOf([run({ event: 'workflow_dispatch', conclusion: 'failure', createdAt: '2026-11-20T12:00:00Z' }), run()]).state, 'green', 'nor is a by-hand run');
   assert.strictEqual(stateOf([run({ event: 'schedule', createdAt: '2026-11-20T12:00:00Z' }), FAILED]).state, 'red', 'and a weekly pass does not clear a failed push');
   assert.strictEqual(stateOf([run({ workflowName: 'Pages', createdAt: '2026-11-20T12:00:00Z' }), FAILED]).state, 'red', 'each workflow counts on its own');
@@ -45,7 +45,7 @@ test('a red main holds Autopilot and shows in Needs you and on the Floor, and a 
   const answer = (runs) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ runs }));
   answer([FAILED, run()]);
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_MAIN_CI_POLL_SECONDS: '1' });
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home);
   const ticket = (await R.call('POST', '/tickets', { title: 'Next work', body: 'Do it.', repo })).body.ticket;
   await R.call('POST', '/tickets/' + ticket.id + '/move', { to: 'ready' });

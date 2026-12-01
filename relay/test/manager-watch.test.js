@@ -62,7 +62,7 @@ test('the watch is off at 0, and its limits are on the route', async (t) => {
 test('a check that fails on three commits in a row is a note, and a pass starts the count again', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_GH_FRESH_MS: '0', RELAY_MANAGER_WATCH_SECONDS: '1', RELAY_MANAGER_BUILDING_MS: '3600000000', RELAY_MANAGER_SLOT_MS: '3600000000', RELAY_MANAGER_CHECK_FAILS: '3' }), { call } = R;
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), PR = 'https://github.com/acme/widgets/pull/7';
   const answer = (head, conclusion) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', statusCheckRollup: conclusion === 'EMPTY' ? [] : conclusion === 'ABSENT' ? [{ name: 'lint', status: 'COMPLETED', conclusion: 'SUCCESS' }] : [{ name: 'pipeline', status: 'COMPLETED', conclusion }] } } }));
   const notes = async () => (await call('GET', '/manager')).body.notes.filter((n) => n.kind === 'check');

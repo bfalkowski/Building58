@@ -47,7 +47,7 @@ test('who merges, the parts of the note, and what the relay refuses', () => {
 test('ticket.js ready', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ RELAY_PIPELINE_POLL_SECONDS: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
-  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); removeDir(gh); });
+  t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } });
   const repo = makeRepo(R.home);
   const answers = (a) => fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify(a));
   const pr = (extra) => Object.assign({ state: 'OPEN', baseRefName: 'main', headRefOid: HEAD, statusCheckRollup: GREEN, mergeable: 'MERGEABLE', labels: [] }, extra);
@@ -170,7 +170,7 @@ test('ticket.js ready', async (t) => {
 test('with the pipeline check at 0, a new commit still takes the label off, and a failed label is retried without a second note', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_READY_POLL_SECONDS: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
-  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); removeDir(gh); });
+  t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } });
   const answers = (a) => fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify(a));
   const read = (f) => { try { return fs.readFileSync(path.join(gh, f), 'utf8'); } catch (e) { return ''; } };
   const pr = (extra) => Object.assign({ state: 'OPEN', baseRefName: 'main', headRefOid: HEAD, statusCheckRollup: GREEN, mergeable: 'MERGEABLE', labels: [] }, extra);

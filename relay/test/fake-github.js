@@ -10,10 +10,10 @@ const path = require('path');
 const dir = process.env.FAKE_GITHUB_DIR;
 const args = process.argv.slice(2);
 fs.appendFileSync(path.join(dir, 'calls.log'), args.join(' ') + '\n');
-const stop = (status, message) => { console.log(JSON.stringify({ message })); console.error('gh: ' + message + ' (HTTP ' + status + ')'); process.exit(1); };
+const stop = (status, message, errors) => { console.log(JSON.stringify({ message, ...(errors ? { errors } : {}) })); console.error('gh: ' + message + ' (HTTP ' + status + ')'); process.exit(1); };
 let failing = null;
 try { failing = JSON.parse(fs.readFileSync(path.join(dir, 'fail.json'), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
-if (failing && (!failing.match || args.join(' ').includes(failing.match))) stop(500, failing.fail);
+if (failing && (!failing.match || args.join(' ').includes(failing.match))) stop(failing.status || 500, failing.fail, failing.errors);
 
 const flag = (name) => { const i = args.indexOf(name); return i < 0 ? null : args[i + 1]; };
 const method = flag('--method') || 'GET';
@@ -44,7 +44,7 @@ function handle() {
   const [, name, kind, num, comments, blockerId] = m;
   const repo = state[name] || (state[name] = { next: 1, issues: [], labels: [] });
   const now = () => new Date(Date.now() + (state.tick = (state.tick || 0) + 1) * 1000).toISOString().replace(/\.\d+Z$/, 'Z');  // each change a second later, as on GitHub
-  const view = (i) => ({ ...i, labels: i.labels.map((n) => ({ name: n })), repository_url: 'https://api.github.com/repos/' + name, issue_dependencies_summary: { blocked_by: i.blockedBy.length, total_blocked_by: i.blockedBy.length, blocking: 0, total_blocking: 0 }, blockedBy: undefined, comments: (i.comments || []).length });
+  const view = (i) => ({ ...i, html_url: i.html_url || 'https://github.com/' + name + '/issues/' + i.number, labels: i.labels.map((n) => ({ name: n })), repository_url: 'https://api.github.com/repos/' + name, issue_dependencies_summary: { blocked_by: i.blockedBy.length, total_blocked_by: i.blockedBy.length, blocking: 0, total_blocking: 0 }, blockedBy: undefined, comments: (i.comments || []).length });
   if (kind === 'labels') {
     if (repo.labels.includes(input.name)) { status = 422; return 'Validation Failed'; }
     repo.labels.push(input.name); status = 201; return { name: input.name };
@@ -57,7 +57,8 @@ function handle() {
       repo.next++; repo.issues.push(issue); status = 201; return view(issue);
     }
     const all = new URLSearchParams(query).get('state') === 'all';
-    return repo.issues.filter((i) => all || i.state === 'open').map(view);
+    const since = new URLSearchParams(query).get('since');
+    return repo.issues.filter((i) => (all || i.state === 'open') && (!since || i.updated_at >= since)).map(view);
   }
   const issue = repo.issues.find((i) => i.number === Number(num));
   if (!issue) { status = 404; return 'Not Found'; }

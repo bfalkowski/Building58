@@ -21,7 +21,7 @@
     "prepare": "npm run hooks"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=24"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

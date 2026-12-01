@@ -21,7 +21,18 @@ test.describe('the elevator, with WebGL, in software', () => {
     await p.page.click('.navpad button[data-dir="home"]');
   };
   const level = (p) => p.page.evaluate(() => window.run.level());
-  const wall = (p, floor) => p.page.evaluate((f) => window.run.level().buttons.find((b) => b.floor === f), floor);
+  const still = (p) => until(p, () => { const k = JSON.stringify(window.run.level().camera), same = window.stillAt === k; window.stillAt = k; return same; });
+  const wall = async (p, floor) => {
+    await p.page.evaluate(() => window.run.tags(false));
+    await still(p);
+    const b = await p.page.evaluate((f) => {
+      const hit = window.run.level().buttons.find((x) => x.floor === f);
+      const top = hit && document.elementFromPoint(hit.x, hit.y);
+      return hit && { ...hit, top: top ? top.tagName + '#' + top.id + '.' + top.className : null, canvas: !!top && top.id === 'world' };
+    }, floor);
+    if (b) assert.ok(b.canvas, 'the ' + floor + ' wall button at ' + Math.round(b.x) + ',' + Math.round(b.y) + ' is covered by ' + b.top);
+    return b;
+  };
 
   pageTest('the floor buttons take the view up to the executive floor and back to the first view', () => o, async (p) => {
     await open(p);
@@ -78,8 +89,12 @@ test.describe('the elevator, with WebGL, in software', () => {
     await p.page.locator('#floor-exec').waitFor();
     await p.page.click('#floor-exec');
     await p.page.click('#view-office');
-    assert.strictEqual((await p.page.evaluate(() => window.run.level())).floor, 'main', 'the office is on the main floor');
-    assert.strictEqual(await p.page.locator('#floor-main').getAttribute('aria-pressed'), 'true');
+    assert.strictEqual((await p.page.evaluate(() => window.run.level())).floor, 'exec', 'the office is on the executive floor');
+    assert.strictEqual(await p.page.locator('#floor-exec').getAttribute('aria-pressed'), 'true');
+    await p.page.click('#view-office');
+    assert.strictEqual((await p.page.evaluate(() => window.run.level())).floor, 'main', 'Back to the room comes down');
+    await p.page.click('#view-office');
+    assert.strictEqual((await p.page.evaluate(() => window.run.level())).floor, 'exec');
     await p.page.click('#floor-exec');
     assert.strictEqual(await p.page.locator('#view-office').getAttribute('aria-pressed'), 'false');
     assert.deepStrictEqual(p.errors, []);

@@ -26,6 +26,8 @@ const leadTired = require('./lead-tired.js');
 const { replayOf } = require('./replay.js');
 const STATUS_LINE = { type: 'command', command: 'node ' + JSON.stringify(path.join(__dirname, 'status-line.js')), padding: 0 };
 const link = require('./host-link.js');
+const pause = require('./pause.js');
+const pausePlan = require('./pause-plan.js');
 
 const ENABLED = process.env.RELAY_TERMINAL === '1';
 const CLAUDE = process.env.CLAUDE_CMD || 'claude';
@@ -351,6 +353,7 @@ function sse(res, event, data) { res.write('event: ' + event + '\ndata: ' + JSON
 
 function start(channel, body, ctx, onExit, own) {
   const kept = own && own.kept;
+  if (pause.isPaused() && !restoring && (body.task || body.role || (own && own.newLead))) return { status: 409, body: { ok: false, error: 'paused', message: pause.view().reason + ' Resume the room to start work.' } };
   const terms = termsOf(channel), running = [...terms.values()].filter((t) => !t.exited);
   const seat = !!(own && (own.standing || own.newLead || (kept && (kept.lead || kept.standing)))) || (body.lead === true && !!body.resume) || body.role === 'pm' || body.role === 'manager';
   if (running.length >= MAX_TERMINALS) return { status: 409, body: { ok: false, error: 'full', message: 'All ' + MAX_TERMINALS + ' desks are taken. Stop a session first.' } };
@@ -403,6 +406,7 @@ function start(channel, body, ctx, onExit, own) {
     t.out.push(buf); t.outSize += buf.length;
     t.lastOutAt = Date.now(); t.tail = (t.tail + buf.toString('latin1')).slice(-TAIL);
     if (t.trustAnswered && !onTrustQuestion(screenOf(t))) t.trustAnswered = false;
+    noteUsageLimit(channel, t, buf);
     if (t.redrawing) widthBack(t);
     if (t.sinceKey !== null) t.sinceKey = (t.sinceKey + buf.toString('latin1')).slice(-TAIL);
     while (t.outSize > KEEP && t.out.length > 1) t.outSize -= t.out.shift().length;
@@ -452,7 +456,7 @@ function start(channel, body, ctx, onExit, own) {
       OFFICE_PANEL_CHANNEL: channel,
       OFFICE_TICKET_TOKEN: token,
       OFFICE_TICKET_URL: 'http://localhost:' + ctx.port + '/channels/' + encodeURIComponent(channel) + '/tickets',
-      // 127.0.0.1, not localhost: Node 18's fetch tries only ::1 for localhost.
+      // 127.0.0.1, not localhost: fetch can try only ::1 for localhost.
       OFFICE_HOOK_URL: 'http://127.0.0.1:' + ctx.port + '/channels/' + encodeURIComponent(channel) + '/commands',
       ...(own && own.round ? { OFFICE_SEAT: '1', OFFICE_PLAY: path.join(__dirname, 'play.js') } : {})
     });
@@ -475,6 +479,18 @@ const X10_MOUSE = /\x1b\[M[\s\S]{3}/g;
 let updating = () => false, restarting = () => false, holding = () => false;
 const holdWhileUpdating = (fns) => { ({ updating, restarting, holding } = fns); };
 const heldForUpdate = (t, brief) => (brief === 'prompt' ? restarting() : holding() && !t.refresh);
+
+const LIMIT_SEEN = 400;
+function noteUsageLimit(channel, t, buf) {
+  t.limitTail = ((t.limitTail || '') + buf.toString('utf8').replace(ANSI, '')).slice(-LIMIT_SEEN);
+  if (t.state === 'working') return;
+  const found = pausePlan.usageLimit(t.limitTail, Date.now());
+  if (found && pause.fromUsageLimit(channel, found.at, plainName(t.who) || 'a session')) t.limitTail = '';
+}
+pause.onPause((p, fresh) => {
+  if (!p.now || !fresh) return;
+  for (const t of everyone()) if (t.state === 'working' && !t.stopped) t.io.write('\x1b');
+});
 
 function owePrompt(t, text) {
   t.owesPrompt = text || null;
@@ -545,6 +561,7 @@ function lookAtMenu(t) {
 
 function notSafeToType(t, brief) {
   if (!t || t.exited || t.stopped) return 'ended';
+  if (pause.isPaused()) return 'paused';
   if (heldForUpdate(t, brief)) return 'restarting';
   if (t.posted) return 'leaving';
   if (t.state === 'working') return 'working';
@@ -622,6 +639,18 @@ function noteTyping(t, data) {
 const QUESTION_KINDS = ['permission_prompt', 'elicitation_dialog'];
 const asksQuestion = (ev) => ev.notification_type ? QUESTION_KINDS.includes(ev.notification_type) : !/waiting for your input|idle/i.test(ev.message || '');
 
+function heldByOther(channel, own, ...ids) {
+  const wanted = ids.map(String).filter(Boolean);
+  return [...termsOf(channel).values()].some((t) => t.id !== own && !t.exited && t.sessionId && wanted.some((id) => t.sessionId.startsWith(id) || id.startsWith(t.sessionId)));
+}
+
+function deskOfHook(terms, ev, sid) {
+  if (!sid) return null;
+  if (ev.terminal) return terms.find((x) => x.id === ev.terminal && x.sessionId.startsWith(sid)) || null;
+  const found = terms.filter((x) => x.sessionId.startsWith(sid));
+  return found.length === 1 ? found[0] : null;
+}
+
 function noteHook(channel, ev) {
   if (!ev || !ev.hook_event_name) return;
   const terms = [...termsOf(channel).values()];
@@ -639,7 +668,7 @@ function noteHook(channel, ev) {
       if (moved.lead && (moved.sessionId !== was || ev.source === 'compact')) briefLead(channel, moved);
     }
   }
-  const t = sid && terms.find((x) => x.sessionId.startsWith(sid));
+  const t = deskOfHook(terms, ev, sid);
   if (!t) return;
   const at = Number(ev.at) || Date.now();
   if (at < (t.hookAt || 0)) return;
@@ -665,7 +694,7 @@ function noteHook(channel, ev) {
 const leadRefresh = require('./lead-refresh.js');
 const refreshView = (t) => t && { lead: !!t.lead, running: !t.exited && !t.stopped, state: t.state, owesBrief: !!t.owesBrief, sessionId: t.sessionId };
 let refreshRuns = 0;
-const NOT_NOW = { typing: 'You have text typed in the Lead\'s prompt. Send it or clear it first.', menu: 'A menu is open in the Lead\'s session. Close it first.', no_hooks: 'No hooks reach this relay from the Lead, so it cannot tell when a turn ends.', settling: 'The Lead\'s screen is still changing. Try again in a few seconds.', working: 'The Lead is busy. Try again when its turn ends.' };
+const NOT_NOW = { paused: 'The room is paused. Resume it first.', typing: 'You have text typed in the Lead\'s prompt. Send it or clear it first.', menu: 'A menu is open in the Lead\'s session. Close it first.', no_hooks: 'No hooks reach this relay from the Lead, so it cannot tell when a turn ends.', settling: 'The Lead\'s screen is still changing. Try again in a few seconds.', working: 'The Lead is busy. Try again when its turn ends.' };
 function startRefresh(channel) {
   const t = leadOf(channel);
   if (t && t.refresh) return [409, { ok: false, error: 'refreshing', message: 'The Lead is already being refreshed.' }];
@@ -886,6 +915,7 @@ async function handle(req, res, channel, rest, ctx) {
     const body = await ctx.readJson(req);
     if (t.lead && !t.exited && body.lead !== true) { ctx.problem(res, 409, 'lead', LEAD_STOP_SAYS); return true; }
     t.stoppedBy = ctx.agent ? 'Lead' : 'you';
+    if (!ctx.agent && t.task) require('./tasks.js').stoppedByPerson(channel, t.task);
     stop(t);
     ctx.send(res, 200, { ok: true }); return true;
   }
@@ -937,4 +967,4 @@ function agentFor(req) {
 const all = (channel) => [...termsOf(channel).values()].filter((t) => !t.exited);
 const everyone = () => [...channels.values()].flatMap((terms) => [...terms.values()].filter((t) => !t.exited));
 
-module.exports = { setLead, screenOf, isClosing: () => closing, isUpdating: () => updating(), DESKS: MAX_TERMINALS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, noteHook, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
+module.exports = { setLead, screenOf, isClosing: () => closing, isUpdating: () => updating(), DESKS: MAX_TERMINALS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };

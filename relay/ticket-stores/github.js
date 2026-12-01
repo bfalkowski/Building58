@@ -20,6 +20,11 @@
 //              issue's author on GitHub. A note that does not check is kept as it is on every write, except
 //              a write the person makes (update with { person: true }), which signs a new note. unreadNotes(project)
 //              says which tickets hold a signed note this key cannot check, and the relay logs that once.
+//   approvedText  when a person (or the Lead) approves, the note keeps a hash of the title and of the body as read
+//              then. A read whose title or body no longer matches shows the ticket in Triage with no approval and with
+//              changedOnGitHub: { fields: ['title', 'body'] }, until it is approved again (which stores the new hash)
+//              or rejected. A ticket approved before this has no hash: the first read takes its text as approved and
+//              writes the hash. A ticket that has started, or closed, is not checked.
 //   repo       the note keeps the repo by its GitHub name, owner/name, read from the folder's origin, so
 //              the tickets do not name a folder on one computer. Read back, the name becomes this
 //              computer's clone of it: RELAY_TICKET_FOLDER if that is a clone of it, or else the folder of
@@ -31,6 +36,7 @@
 //              done is closed as completed, and rejected is closed as not planned.
 //   priority   the label office:priority-high, -normal or -low
 //   blockedBy  GitHub's issue dependencies. A blocker that is not an issue in the repo stays in the note.
+//   issueUrl   the issue's page on GitHub, read from GitHub each time and never written into the note.
 //   notes      the issue's comments that begin with a note marker the relay signed with the same key: who wrote
 //              the note, and the text after it. A comment without a marker that checks is not a note, so what
 //              someone types on GitHub never reaches a brief. A note's time is the comment's. The relay reads
@@ -60,7 +66,8 @@
 // after the wait. The tries are kept until a write goes through, so the next failure waits longer still.
 'use strict';
 const { keepLines, oneLine } = require('../clean.js');
-const { spawn, execFileSync } = require('child_process');
+const { execFileSync } = require('child_process');
+const door = require('../gh.js');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -73,7 +80,8 @@ const KIND_PREFIX = 'kind:';
 const COLORS = { 'office:triage': 'fbca04', 'office:ready': '0e8a16', 'office:started': '1d76db', 'office:priority-high': 'd93f0b', 'office:priority-normal': 'c5def5', 'office:priority-low': 'ededed' };
 const MAX_TITLE = 80, MAX_BODY = 8000;
 const LABEL_EXISTS = 422;
-const NATIVE = ['id', 'title', 'body', 'status', 'priority', 'blockedBy', 'notes', 'createdAt', 'updatedAt'];
+const ISSUE_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+$/;
+const NATIVE = ['id', 'title', 'body', 'status', 'priority', 'blockedBy', 'notes', 'createdAt', 'updatedAt', 'issueUrl', 'changedOnGitHub'];
 const NOTE_MARK = /^<!-- office-note (\{(?:(?!-->).)*\}) -->\n?/s;
 const MAX_NOTE = 2000;
 const NOTE = /\n*<!-- office (\{(?:(?!-->).)*\}) -->\s*$/s;
@@ -94,12 +102,13 @@ function repos(spec) {
 
 function open(options) {
   const o = options || {};
-  const GH = o.gh || process.env.GH_CMD || 'gh';
   const map = repos(o.repo !== undefined ? o.repo : process.env.RELAY_TICKET_REPO);
-  const ttl = Number(o.cacheMs !== undefined ? o.cacheMs : process.env.RELAY_TICKET_CACHE_MS || 10000);
-  const TTL = Number.isFinite(ttl) && ttl >= 0 ? ttl : 10000;
-  const repoOf = (project) => map.get(project) || null;
   const msOf = (v, env, def) => { const n = Number(v !== undefined ? v : process.env[env] || def); return Number.isFinite(n) && n >= 0 ? n : def; };
+  const ttl = Number(o.cacheMs !== undefined ? o.cacheMs : process.env.RELAY_TICKET_CACHE_MS || 10000);
+  const BASE_TTL = Number.isFinite(ttl) && ttl >= 0 ? ttl : 10000;
+  const TTL_NOW = () => (door.paused() ? Infinity : BASE_TTL * door.spacing());
+  const FULL_EVERY_MS = msOf(o.fullReadMs, 'RELAY_TICKET_FULL_READ_MS', 30 * 60 * 1000);
+  const repoOf = (project) => map.get(project) || null;
   const RETRY = msOf(o.retryMs, 'RELAY_TICKET_RETRY_MS', 15000), CAP = msOf(o.retryCapMs, 'RELAY_TICKET_RETRY_CAP_MS', 300000);
   const clock = o.now || Date.now;
   const FOLDER = o.folder || process.env.RELAY_TICKET_FOLDER || path.resolve(__dirname, '..', '..');
@@ -154,28 +163,28 @@ function open(options) {
     return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(signOf(rest, number))) ? rest : null;
   }
 
-  function api(method, route, input, paginate) {
-    return new Promise((resolve, reject) => {
-      const args = ['api', '--method', method, route, ...(input ? ['--input', '-'] : []), ...(paginate ? ['--paginate', '--slurp'] : [])];
-      const child = spawn(GH, args, { stdio: ['pipe', 'pipe', 'pipe'] });
-      let out = '', err = '';
-      const timer = setTimeout(() => child.kill('SIGKILL'), 30000);
-      child.stdout.on('data', (d) => { out += d; });
-      child.stderr.on('data', (d) => { err += d; });
-      child.on('error', (e) => { clearTimeout(timer); reject(new Error('Could not run ' + GH + ': ' + e.message)); });
-      child.on('close', (code) => {
-        clearTimeout(timer);
-        if (code !== 0) {
-          const m = /HTTP (\d{3})/.exec(err);
-          const e = new Error('gh api ' + method + ' ' + route + ': ' + (err.trim() || 'exit ' + code));
-          e.status = m ? Number(m[1]) : 0;
-          e.github = err.trim().replace(/^gh: /, '');
-          return reject(e);
-        }
-        try { resolve(out.trim() ? JSON.parse(out) : null); } catch (e) { reject(new Error('gh api ' + route + ' did not print JSON')); }
-      });
-      child.stdin.end(input ? JSON.stringify(input) : '');
-    });
+  function problemsOf(out) {
+    let body;
+    try { body = JSON.parse(out); } catch (e) { return ''; }
+    const list = body && Array.isArray(body.errors) ? body.errors : [];
+    const parts = list.slice(0, 5).map((x) => (x && typeof x === 'object' ? ['resource', 'field', 'code'].map((k) => (typeof x[k] === 'string' ? k + ' ' + oneLine(x[k], 40) : '')).filter(Boolean).join(' ') : ''));
+    const said = parts.filter(Boolean).join('; ');
+    return said ? ' (' + said + ')' : '';
+  }
+
+  async function api(method, route, input, paginate) {
+    const args = ['api', '--method', method, route, ...(input ? ['--input', '-'] : []), ...(paginate ? ['--paginate', '--slurp'] : [])];
+    const r = await door.exec(args, { cmd: o.gh, input: input ? JSON.stringify(input) : '' });
+    if (r.err) {
+      if (r.err.code === 'ENOENT') throw new Error('Could not run gh: ' + r.err.message);
+      const err = r.stderr, m = /HTTP (\d{3})/.exec(err);
+      const said = problemsOf(r.stdout);
+      const e = new Error('gh api ' + method + ' ' + route + ': ' + (err.trim() || 'exit ' + (r.err.code || r.err.signal)) + said);
+      e.status = m ? Number(m[1]) : 0;
+      e.github = err.trim().replace(/^gh: /, '') + said;
+      throw e;
+    }
+    try { return r.stdout.trim() ? JSON.parse(r.stdout.trim()) : null; } catch (e) { throw new Error('gh api ' + route + ' did not print JSON'); }
   }
   const gone = (e) => e.status === 404 || e.status === 410;
 
@@ -188,6 +197,10 @@ function open(options) {
     }
   }
 
+  const hashOf = (text) => crypto.createHash('sha256').update(String(text)).digest('hex').slice(0, 32);
+  const textHashes = (t) => ({ title: hashOf(t.title), body: hashOf(t.body) });
+  const approvedNow = (t) => t.approvedBy === 'you' || t.approvedBy === 'Lead' || (!('approvedBy' in t) && t.createdBy === 'you');
+  const changedFields = (t) => (t.approvedText && typeof t.approvedText === 'object' ? ['title', 'body'].filter((k) => t.approvedText[k] !== hashOf(t[k])) : []);
   const noteOf = (body) => { const m = NOTE.exec(body || ''); if (!m) return null; try { return JSON.parse(m[1]); } catch (e) { return null; } };
   const withNote = (text, note, number) => (text ? text + '\n\n' : '') + '<!-- office ' + JSON.stringify(signed(note, number)).replace(/>/g, '\\u003e') + ' -->';
   const labelNames = (issue) => (issue.labels || []).map((l) => String(l.name || l));
@@ -232,16 +245,20 @@ function open(options) {
     const priority = PRIORITIES.find((p) => labels.includes('office:priority-' + p)) || 'normal';
     const { blockedBy: extra, ...rest } = note;
     if ('repo' in rest) rest.repo = folderOf(rest.repo);
-    return Object.assign({}, rest, {
-      id: String(issue.number),
+    const text = {
       title: clean(issue.title).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE),
-      body: clean(String(issue.body || '').replace(NOTE, '')).trim().slice(0, MAX_BODY),
-      status, priority,
+      body: clean(String(issue.body || '').replace(NOTE, '')).trim().slice(0, MAX_BODY)
+    };
+    const fields = status === 'triage' || status === 'ready' ? changedFields(Object.assign({}, rest, text)) : [];
+    return Object.assign({}, rest, text, {
+      id: String(issue.number),
+      status: fields.length ? 'triage' : status, priority,
       blockedBy: [...new Set([...blockers.map(String), ...(Array.isArray(extra) ? extra.map(String) : [])])],
       ...(notes && notes.length ? { notes } : {}),
+      ...(ISSUE_URL.test(String(issue.html_url)) ? { issueUrl: issue.html_url } : {}),
       createdAt: issue.created_at,
       updatedAt: issue.updated_at
-    });
+    }, fields.length ? { approvedBy: 'none', changedOnGitHub: { fields } } : {});
   }
   const dbIds = new Map();
   const blockerReads = new Map();
@@ -275,7 +292,7 @@ function open(options) {
   }
 
   const caches = new Map();
-  const cacheOf = (project) => { if (!caches.has(project)) caches.set(project, { tickets: new Map(), listedAt: 0, writes: 0, wrote: new Map(), wroteAt: new Map(), refreshing: null, unread: new Set(), told: false, seen: new Set(), twins: new Map() }); return caches.get(project); };
+  const cacheOf = (project) => { if (!caches.has(project)) caches.set(project, { tickets: new Map(), listedAt: 0, sinceAt: null, fullAt: 0, writes: 0, wrote: new Map(), wroteAt: new Map(), refreshing: null, unread: new Set(), told: false, seen: new Set(), twins: new Map() }); return caches.get(project); };
   const copy = (t) => (t ? JSON.parse(JSON.stringify(t)) : null);
   const shown = (c, t) => (c.twins.has(t.id) ? Object.assign(copy(t), { likely: copy(c.twins.get(t.id)) }) : copy(t));
   const keep = (project, t) => { const c = cacheOf(project); c.seen.add(t.id); c.tickets.set(t.id, t); c.wrote.set(t.id, ++c.writes); c.wroteAt.set(t.id, Date.now()); return shown(c, t); };
@@ -286,14 +303,20 @@ function open(options) {
     if (c.refreshing) return c.refreshing;
     const began = Date.now(), seen = c.writes;
     c.refreshing = (async () => {
-      const pages = await api('GET', '/repos/' + repo + '/issues?state=all&sort=created&direction=asc&per_page=100', null, true);
-      const issues = (pages || []).flat().filter(isTicket);
-      const fresh = new Map(), unread = new Set();
+      const full = !c.listedAt || !c.sinceAt || began - c.fullAt > FULL_EVERY_MS;
+      const pages = await api('GET', '/repos/' + repo + '/issues?state=all&sort=created&direction=asc&per_page=100' + (full ? '' : '&since=' + encodeURIComponent(c.sinceAt)), null, true);
+      const all = (pages || []).flat();
+      const issues = all.filter(isTicket);
+      const fresh = full ? new Map() : new Map(c.tickets), unread = full ? new Set() : new Set(c.unread);
+      if (!full) for (const issue of all) if (!isTicket(issue)) { fresh.delete(String(issue.number)); unread.delete(String(issue.number)); }
       for (const issue of issues) {
-        if (unreadIssue(issue)) unread.add(String(issue.number));
+        if (unreadIssue(issue)) unread.add(String(issue.number)); else unread.delete(String(issue.number));
         dbIds.set(repo + ' #' + issue.number, issue.id);
         fresh.set(String(issue.number), ticketOf(issue, await blockersOf(repo, issue), await notesOf(repo, issue)));
       }
+      const newest = all.reduce((m, i) => (i.updated_at && i.updated_at > m ? i.updated_at : m), full ? '' : c.sinceAt);
+      c.sinceAt = newest || null;
+      if (full) c.fullAt = began;
       for (const [id, n] of c.wrote) if (n > seen && c.tickets.has(id)) fresh.set(id, c.tickets.get(id));
       warnOfTwins(c, fresh, !c.listedAt);
       c.tickets = fresh; c.listedAt = began; c.unread = unread;
@@ -302,8 +325,23 @@ function open(options) {
         console.error('Ticket store (github): ' + unreadLine(unread.size));
       }
       settleAll(project, fresh);
+      for (const issue of issues) await baseline(repo, issue);
     })().finally(() => { c.refreshing = null; });
     return c.refreshing;
+  }
+
+  async function baseline(repo, issue) {
+    if (issue.state === 'closed' || !lower(issue).includes(STATUS_LABELS.ready)) return;
+    let note;
+    try { note = trusted(noteOf(issue.body), issue.number); } catch (e) { return; }
+    if (!note || note.approvedText || !approvedNow(note)) return;
+    try {
+      const now = await api('GET', '/repos/' + repo + '/issues/' + issue.number);
+      if (now.body !== issue.body || now.title !== issue.title) return;
+      const read = ticketOf(now, []);
+      const text = String(now.body || '').replace(NOTE, '').trimEnd();
+      await api('PATCH', '/repos/' + repo + '/issues/' + issue.number, { body: withNote(text, Object.assign({}, note, { approvedText: textHashes(read) }), issue.number) });
+    } catch (e) { console.error('Ticket store (github): could not keep the approved text of #' + issue.number + ': ' + oneLine(e.message, 200)); }
   }
 
   function warnOfTwins(c, fresh, first) {
@@ -396,14 +434,14 @@ function open(options) {
       if (!repo) return [];
       const c = cacheOf(project);
       if (!c.listedAt) await refresh(project, repo);
-      else if (Date.now() - c.listedAt > TTL) refresh(project, repo).catch((e) => console.error('Ticket store (github): ' + e.message));
+      else if (Date.now() - c.listedAt > TTL_NOW()) refresh(project, repo).catch((e) => console.error('Ticket store (github): ' + e.message));
       return sorted(c);
     },
-    async get(project, id) {
+    async get(project, id, options) {
       const repo = repoOf(project);
       if (!repo || !isNumber(id)) return null;
       const c = cacheOf(project);
-      if (c.tickets.has(String(id)) && (Date.now() - c.listedAt <= TTL || Date.now() - (c.wroteAt.get(String(id)) || 0) <= TTL)) return shown(c, c.tickets.get(String(id)));
+      if (!(options && options.fresh) && c.tickets.has(String(id)) && (Date.now() - c.listedAt <= TTL_NOW() || Date.now() - (c.wroteAt.get(String(id)) || 0) <= TTL_NOW())) return shown(c, c.tickets.get(String(id)));
       const t = await fetchOne(repo, id);
       if (t) { settle(project, t); return keep(project, t); }
       c.tickets.delete(String(id));
@@ -416,6 +454,7 @@ function open(options) {
       const want = (fields.blockedBy || []).map(String);
       const ticket = Object.assign({}, fields);
       for (const k of ['id', 'createdAt', 'updatedAt']) delete ticket[k];
+      if (approvedNow(ticket)) ticket.approvedText = textHashes({ title: clean(ticket.title).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE), body: clean(ticket.body || '').trim().slice(0, MAX_BODY) });
       await ensureLabels(repo, ourLabels(shape(ticket, [], [], 0)));
       let issue = await api('POST', '/repos/' + repo + '/issues', { title: ticket.title, body: ticket.body || '' });
       const n = issue.number;
@@ -428,6 +467,9 @@ function open(options) {
         await api('PATCH', '/repos/' + repo + '/issues/' + n, { state: 'closed', state_reason: 'not_planned' }).catch(() => {});
         throw e;
       }
+    },
+    changedTickets(project) {
+      return [...cacheOf(project).tickets.values()].filter((t) => t.changedOnGitHub).sort((a, b) => Number(a.id) - Number(b.id)).map((t) => ({ id: t.id, title: t.title, fields: t.changedOnGitHub.fields.slice() }));
     },
     unreadNotes(project) {
       const ids = [...cacheOf(project).unread].sort((a, b) => Number(a) - Number(b));
@@ -464,6 +506,8 @@ function open(options) {
     const { id: _id, createdAt: _at, updatedAt: _up, notes: _notes, ...rest } = changes;
     const ticket = Object.assign(ticketOf(issue, now, held), rest);
     const want = (ticket.blockedBy || []).map(String);
+    if ('approvedBy' in rest) { if (approvedNow(ticket)) ticket.approvedText = textHashes(ticket); else delete ticket.approvedText; }
+    else if (ticket.approvedText && !ticket.changedOnGitHub && ('title' in rest || 'body' in rest)) ticket.approvedText = textHashes(ticket);
     const foreign = person ? null : foreignNote(issue);
     if (foreign) {
       const held = Object.keys(rest).filter((k) => !NATIVE.includes(k)).concat('blockedBy' in rest && want.some((b) => !isNumber(b)) ? ['blockedBy'] : []);

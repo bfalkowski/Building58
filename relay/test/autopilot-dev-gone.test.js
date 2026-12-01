@@ -15,7 +15,7 @@ const NEVER_STALLS_MS = 600000;
 async function office(t) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: String(NEVER_STALLS_MS), RELAY_WIP_LIMIT: '2' });
-  t.after(async () => { await R.stop(); removeDir(ghDir); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home);
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
   const tasks = async () => (await R.call('GET', '/tasks')).body.tasks;
@@ -33,11 +33,17 @@ async function office(t) {
   await until(async () => (await tasks())[0].history.some((h) => h.type === 'briefed'), 'the brief to land');
   const stopIt = async () => {
     const cur = await workerOf();
+    await R.call('POST', '/terminals/' + cur.id + '/input', { data: '/exit\r' });
+    await until(async () => !(await terminals()).some((y) => y.id === cur.id), 'the Dev to end');
+    return cur;
+  };
+  const personStops = async () => {
+    const cur = await workerOf();
     await R.call('POST', '/terminals/' + cur.id + '/stop', {});
     await until(async () => !(await terminals()).some((y) => y.id === cur.id), 'the Dev to stop');
     return cur;
   };
-  return { R, task, tasks, workerOf, stopIt };
+  return { R, task, tasks, terminals, workerOf, stopIt, personStops };
 }
 
 test('a Dev that ends with no PR is brought back at once, and its task stays in Building', async (t) => {
@@ -56,9 +62,9 @@ test('a Dev that keeps ending with no PR is not brought back forever: the task g
   const o = await office(t);
   const first = await o.stopIt();
   const second = await until(async () => { const y = await o.workerOf(); return y && y.id !== first.id && y; }, 'the Dev back once');
-  await o.R.call('POST', '/terminals/' + second.id + '/stop', {});
+  await o.R.call('POST', '/terminals/' + second.id + '/input', { data: '/exit\r' });
   const third = await until(async () => { const y = await o.workerOf(); return y && y.id !== second.id && y; }, 'the Dev back twice');
-  await o.R.call('POST', '/terminals/' + third.id + '/stop', {});
+  await o.R.call('POST', '/terminals/' + third.id + '/input', { data: '/exit\r' });
   const handed = await until(async () => { const y = (await o.tasks())[0]; return y.state === 'waiting_on_you' && y; }, 'the task to go to the person');
   assert.ok(handed.history.some((h) => h.type === 'moved' && h.to === 'waiting_on_you' && /Dev/.test(h.note || '')), JSON.stringify(handed.history));
 });
@@ -69,4 +75,42 @@ test('a Dev that ends when its checkout is gone: the task goes to the person at 
   await o.stopIt();
   const handed = await until(async () => { const y = (await o.tasks())[0]; return y.state === 'waiting_on_you' && y; }, 'the task to go to the person');
   assert.match(handed.history.filter((h) => h.type === 'moved').pop().note, /could not bring it back: Its checkout is gone/);
+});
+
+test('a Dev the person stopped is not brought back, and Bring back by the person still works', async (t) => {
+  const o = await office(t);
+  const first = await o.personStops();
+  assert.strictEqual((await o.tasks())[0].devStopped, true);
+  await new Promise((r) => setTimeout(r, 1500));
+  const still = (await o.tasks())[0];
+  assert.strictEqual(still.state, 'building');
+  assert.ok(!still.history.some((h) => h.type === 'resumed'), JSON.stringify(still.history));
+  assert.ok(!(await o.terminals()).some((y) => y.id !== first.id && !y.lead && y.task === still.id), 'no second session');
+  const back = await o.R.call('POST', '/tasks/' + still.id + '/resume', {});
+  assert.strictEqual(back.status, 200, JSON.stringify(back.body));
+  assert.ok(!(await o.tasks())[0].devStopped);
+});
+
+test('after a relay restart the Dev is back before Autopilot looks, so no second session starts for the task', async (t) => {
+  const o = await office(t);
+  const dev = await o.workerOf();
+  await o.R.kill();
+  const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
+  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '50', RELAY_AUTOPILOT_STALL_MS: String(NEVER_STALLS_MS), RELAY_WIP_LIMIT: '2', RELAY_RESUME: '1' }, o.R.home);
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
+  await until(async () => (await R.call('GET', '/terminals')).body.terminals.find((y) => y.sessionId === dev.sessionId), 'the Dev to come back');
+  const task = (await R.call('GET', '/tasks')).body.tasks[0];
+  assert.ok(!task.history.some((h) => h.type === 'resumed' && h.by === 'Autopilot'), JSON.stringify(task.history));
+  assert.strictEqual((await R.call('GET', '/terminals')).body.terminals.filter((y) => y.task === task.id).length, 1);
+});
+
+test('the mark that a person stopped the Dev survives a relay restart', async (t) => {
+  const o = await office(t);
+  await o.personStops();
+  await until(async () => (await o.tasks())[0].devStopped, 'the mark');
+  await o.R.kill();
+  const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
+  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '50', RELAY_AUTOPILOT_STALL_MS: String(NEVER_STALLS_MS), RELAY_WIP_LIMIT: '2' }, o.R.home);
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
+  assert.strictEqual((await R.call('GET', '/tasks')).body.tasks[0].devStopped, true);
 });

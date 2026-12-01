@@ -13,6 +13,7 @@ const AWS = 'AKIA' + 'ABCDEFGHIJKLMNOP';
 const GITHUB = 'ghp' + '_' + 'a'.repeat(36);
 const CLAUDE = 'sk' + '-ant-' + 'a'.repeat(30);
 const PEM = '-----BEGIN RSA ' + 'PRIVATE KEY-----';
+const ROOMKEY = '3f9a' + 'c27d41be86a05c9d1e72';
 const WORD = 'hunter2' + 'hunter2';
 
 function attempt(file, text) {
@@ -38,6 +39,12 @@ const stopped = {
   'a quoted password': ['a.js', 'const password = "' + WORD + '";\n'],
   'an unquoted password in config': ['a.yml', 'db_password: ' + WORD + '1!\n'],
   'a password in a URL': ['a.js', 'connect("postgres://me:' + WORD + '@db.example.com/x");\n'],
+  'RELAY_KEY with a value': ['a.sh', 'RELAY_KEY=' + ROOMKEY + ' npm run relay\n'],
+  'RELAY_KEY with a quoted value': ['a.md', 'export OFFICE_RELAY_KEY="' + ROOMKEY + '"\n'],
+  'a room link with a key': ['a.md', 'Open http://localhost:8787/office/?channel=office&key=' + ROOMKEY + '\n'],
+  'a link with ?key= first': ['a.md', 'http://localhost:8787/?key=' + ROOMKEY + '\n'],
+  'a key field in JSON': ['a.json', '{ "key": "' + ROOMKEY + '" }\n'],
+  'a key field in code': ['a.js', "const cfg = { key: '" + ROOMKEY + "' };\n"],
   'a .env file': ['.env', 'A=1\n'],
   'a nested key file': ['deploy/server.pem', 'x\n'],
   'an .envrc': ['.envrc', 'export A=1\n']
@@ -52,6 +59,9 @@ const allowed = {
   'a variable passed along': ['a.js', 'send({ password: userPassword, secret: value });\n'],
   'a test value': ['a.js', 'const password = "test-password";\n'],
   'a line marked as a false alarm': ['a.js', 'const password = "' + WORD + '"; // secret-check: allow\n'],
+  'room key placeholders': ['a.md', 'RELAY_KEY=<your relay key> npm run relay\nRELAY_KEY=$RELAY_KEY\nRELAY_KEY=\nOFFICE_RELAY_KEY=key-one\n'],
+  'links with placeholders or test keys': ['a.md', 'http://localhost:8787/?channel=office&key=<your RELAY_KEY>\nhttp://x/?key=$(get RELAY_KEY)\nhttp://x/?a=1&key=test-key\nhttp://x/?key=\n'],
+  'key fields that are not room keys': ['a.js', "save({ key: 'review-limit', key: 'one shared secret', key: 'workflow-push ' + t, key: 'abcdefghijklmnopqrst' });\n"],
   'a .env.example': ['.env.example', 'A=\n'],
   'an .envrc.example': ['.envrc.example', 'export A=\n']
 };

@@ -5,13 +5,17 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
+const fs = require('fs');
 const { execFileSync } = require('child_process');
 const { makeRepo, until, sleep } = require('../helpers.js');
 const { office, pageTest } = require('./page.js');
 
-let o;
-test.before(async () => { o = await office({ env: { RELAY_WIP_LIMIT: '5' } }); });
-test.after(() => o && o.stop());
+let o, ghDir;
+test.before(async () => {
+  ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'desks-gh-'));
+  o = await office({ env: { RELAY_WIP_LIMIT: '5', GH_CMD: path.join(__dirname, '..', 'fake-gh.js'), FAKE_GH_DIR: ghDir } });
+});
+test.after(() => { if (ghDir) fs.rmSync(ghDir, { recursive: true, force: true }); return o && o.stop(); });
 const get = () => o;
 
 // A task's Dev, briefed and idle after one turn, with its task moved to state.
@@ -56,7 +60,8 @@ pageTest('a reviewer sits in the card of the Dev whose PR it reviews, and the ca
   const { R } = o;
   const repo = makeRepo(R.home, 'pair-repo'), PR = 'https://github.com/o/r/pull/31', LONE = 'https://github.com/o/r/pull/77';
   const built = await dev(repo, 'Work with a PR');
-  const wt = (await R.call('GET', '/tasks')).body.tasks.find((x) => x.id === built.task.id).worktree;
+  const mine = (await R.call('GET', '/tasks')).body.tasks.find((x) => x.id === built.task.id), wt = mine.worktree;
+  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { headRefName: mine.branch, isCrossRepository: false } } }));
   await R.hook({ session_id: built.task.owner.sessionId.slice(0, 12), hook_event_name: 'PostToolUse', pr_url: PR, cwd: wt });
   const reviewer = (await R.call('POST', '/terminals', { cwd: repo, role: 'reviewer', pr: PR, title: 'Review' })).body;
   const lone = (await R.call('POST', '/terminals', { cwd: repo, role: 'reviewer', pr: LONE, title: 'Review' })).body;

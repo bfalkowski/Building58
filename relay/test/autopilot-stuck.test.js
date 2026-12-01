@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, until, sleep, sessionToken } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const commit = (cwd, file, text, message) => {
@@ -33,7 +33,7 @@ function helpers(R) {
 test('a Dev at a question past the stuck time: its task waits on you, the session stays, and the next ticket starts', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: '3000', RELAY_WIP_LIMIT: '1' });
-  t.after(async () => { await R.stop(); removeDir(gh); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(gh); } });
   const { terminals, say, taskOf, ap } = helpers(R);
   const repo = makeRepo(R.home);
   const first = (await R.call('POST', '/tickets', { title: 'First one', repo })).body.ticket;
@@ -78,7 +78,7 @@ test('a Dev at a question past the stuck time: its task waits on you, the sessio
 test('a stuck task comes back even over the WIP limit, and Autopilot starts nothing new until there is room', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: '3000', RELAY_WIP_LIMIT: '1', RELAY_AUTOPILOT_AT_ONCE: '3' });
-  t.after(async () => { await R.stop(); removeDir(gh); });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(gh); } });
   const { say, taskOf, ap } = helpers(R);
   const repo = makeRepo(R.home);
   const made = [];
@@ -103,7 +103,7 @@ test('a stuck task comes back even over the WIP limit, and Autopilot starts noth
   assert.strictEqual(await taskOf(made[2]), undefined, 'the third waits for room under the limit');
 });
 
-test('an update waits on a session in a turn, and Autopilot still merges a task it started before', async (t) => {
+test('an update waits on a session in a turn, Autopilot still merges a task it started before, and a merge in another repo is not pulled into it', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R0 = await relay({});
   const home = R0.home;
@@ -119,7 +119,7 @@ test('an update waits on a session in a turn, and Autopilot still merges a task 
   sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/main');
   const R = await relay({ RELAY_UPDATE_DIR: dir, GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, home, { autoReview: true });
-  t.after(async () => { await R.kill(); await R.remove(); removeDir(gh); });
+  t.after(async () => { try { await R.kill(); await R.remove(); } finally { removeDir(gh); } });
   await R.call('POST', '/reviews', { auto: true });  // the first relay in this home turned it off
   const { terminals, say, taskOf, ap } = helpers(R);
   const merged = () => { try { return fs.readFileSync(path.join(gh, 'merged.log'), 'utf8'); } catch (e) { return ''; } };
@@ -140,7 +140,7 @@ test('an update waits on a session in a turn, and Autopilot still merges a task 
   // The Dev pushes its PR, a review says merge, and Autopilot merges it.
   fs.writeFileSync(path.join(task.worktree, 'a.txt'), 'hello\n');
   sh(task.worktree, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
-  sh(task.worktree, 'push', '-qf', origin, 'HEAD:refs/pull/7/head');
+  pushHead(task.worktree, origin);
   sh(task.worktree, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');  // as a real push records it, so nothing is unpushed (relay/merge-hold.js)
   const head = sh(task.worktree, 'rev-parse', 'HEAD');
   fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
@@ -158,14 +158,13 @@ test('an update waits on a session in a turn, and Autopilot still merges a task 
   await say(r.sessionId, 'Stop');
   await until(() => merged().includes(PR + ' --merge --match-head-commit ' + head), 'Autopilot to merge while the update waits');
 
-  // Once GitHub shows it merged, the task is done, and the merge made while the update waits is fetched
-  // into that same update, so its restart pulls and runs it.
+  // Once GitHub shows it merged, the task is done. The PR was in the project, not the relay's repo, so the
+  // merge is not fetched into the waiting update and the relay's folder is not touched.
   fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'MERGED', headRefOid: head, mergeStateStatus: 'UNKNOWN', statusCheckRollup: GREEN } } }));
   await until(async () => (await taskOf(ticket)).state === 'done', 'the task to be done');
-  const still = await until(async () => { const u = (await R.call('GET', '/update')).body.update; return u && u.to === mergedMain && u; }, 'the restart to run the merged commit');
-  // Fetched, not pulled: the folder moves only just before the restart.
+  const still = (await R.call('GET', '/update')).body.update;
+  assert.notStrictEqual(still.to, mergedMain, 'a project merge is not pulled into the relay\'s update');
   assert.strictEqual(sh(dir, 'rev-parse', 'HEAD'), u.body.from, 'the relay\'s folder is as it was while the update waits');
-  sh(dir, 'cat-file', '-e', mergedMain + '^{commit}');
   assert.ok(!(await ap()).notes.some((n) => /Could not pull main/.test(n.text)), JSON.stringify((await ap()).notes));
   assert.strictEqual(still.state, 'waiting', 'the update still waits for the session in its turn');
   assert.ok(still.waitingOn.some((w) => w.terminal === busy.id && w.why === 'in a turn'), 'and names it: ' + JSON.stringify(still.waitingOn));

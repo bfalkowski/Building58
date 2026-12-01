@@ -45,7 +45,7 @@ The room can run on a server with no screen, so it keeps working while your lapt
 
 To work on Building58 itself, run the relay straight from this clone. You need:
 
-- Node 18 or later. No packages to install.
+- Node 24 or later.
 - `git`.
 - `python3`. It runs each session's terminal, with Python's pty module, so the room runs on macOS or Linux.
 - [Claude Code](https://docs.claude.com/en/docs/claude-code), as `claude` on your `PATH`, and logged in.
@@ -86,7 +86,7 @@ missing. See [Models and skills](docs/manual/settings.html#models).
 
 ## Lint and test
 
-Running the worlds needs no install. ESLint is a dev dependency, so install it once to lint:
+Install the packages once. A fresh clone runs `npm ci` first, and a Dev checkout finds the main checkout's `node_modules` with no install of its own:
 
 ```
 npm ci
@@ -110,7 +110,7 @@ still holds 5 seconds later, also fails at once, with a message that says so. A 
 yourself gets your own home folder.
 
 The browser tests open the room page in a headless Chromium, against a real relay. They need
-Node 20 or later. Install that browser once, then run them:
+Node 24 or later. Install that browser once, then run them:
 
 ```
 npx playwright-core install chromium
@@ -119,8 +119,8 @@ npm run test:browser
 
 A failed test leaves a screenshot and the page's console in `test-results/browser/`.
 
-GitHub runs lint, `npm test` and the room's browser tests on every pull request, on the current LTS, as jobs that run side by side on arm64 Linux runners, the cheaper kind. A pull request waits for the slowest job, not for all of them in a row. A change to docs only runs just the manual's checks. A last job named `pipeline`, the check `main` requires, passes when every job passed or was skipped. GitHub runs lint and `npm test` on Node 18
-too once a week, and when you press Run workflow on the CI workflow in Actions, and those runs include every test. Each push to `main` runs what a pull request runs, since two pull requests that each passed can break `main` when they merge close together. The room shows a red `main`, see [A red main](docs/manual/roles.html#red-main). In the room, an automatic review waits until a pull request's
+GitHub runs lint, `npm test` and the room's browser tests on every pull request, on the current LTS, as jobs that run side by side on arm64 Linux runners, the cheaper kind. A pull request waits for the slowest job, not for all of them in a row. A change to docs only runs just the manual's checks. A last job named `pipeline`, the check `main` requires, passes when every job passed or was skipped. GitHub runs lint and `npm test` on Node 24 and 26
+once a week, and when you press Run workflow on the CI workflow in Actions, and those runs include every test. Each push to `main` runs what a pull request runs, since two pull requests that each passed can break `main` when they merge close together. The room shows a red `main`, see [A red main](docs/manual/roles.html#red-main). In the room, an automatic review waits until a pull request's
 pipeline is green. See [A clean pipeline before review](docs/manual/roles.html#pipeline). A separate Audit workflow runs `npm audit`
 every Monday and when the libraries change, see [The code](docs/manual/how-it-works.html#code).
 

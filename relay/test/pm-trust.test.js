@@ -336,7 +336,7 @@ test('the sort does nothing at Off, and an older PM cannot answer the check', as
   const older = await pmSeat();
   await H.sleep(20);
   const newer = await pmSeat();
-  assert.strictEqual((await older.advise(id, { answer: 'start', why: 'Go.' })).status, 403, 'only the newest PM');
+  assert.strictEqual((await older.advise(id, { answer: 'start', why: 'Go.' })).status, 403, 'only the newest running PM');
   assert.strictEqual((await newer.advise(id, { answer: 'start', why: 'Go.' })).status, 200);
   assert.strictEqual((await rung(R, 0)).status, 200);
   assert.strictEqual((await R.call('POST', '/settings', { values: { pmSortHours: 1 } })).status, 200);

@@ -19,6 +19,7 @@ const path = require('path');
 const state = require('./state.js');
 const files = require('./store.js');
 const terminal = require('./terminal.js');
+const pause = require('./pause.js');
 const delivery = require('./delivery.js');
 const tasks = require('./tasks.js');
 const tickets = require('./tickets.js');
@@ -90,6 +91,7 @@ function lookAt(channel, t, now, ending) {
   return true;
 }
 setInterval(() => {
+  if (pause.isPaused()) return;
   const now = Date.now(), changed = new Set();
   for (const t of terminal.everyone()) if (lookAt(t.channel, t, now, false)) changed.add(t.channel);
   if (changed.size) save();

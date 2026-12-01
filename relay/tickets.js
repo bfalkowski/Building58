@@ -18,7 +18,7 @@ const config = require('./config.js');
 const pmNotes = require('./pm-notes.js');
 const { pmBrief, standingBrief, ideaForSeat } = require('./pm-brief.js');
 const { boardOrder, firstRank, lastRank, placeNear } = require('./ticket-order.js');
-const { heldBack, MARKS, proposalWords } = require('./autopilot-plan.js');
+const { heldBack, proposalWords } = require('./autopilot-plan.js');
 const { likelyTwins } = require('./ticket-twins.js');
 const { writeLine } = require('./needs-you-plan.js');
 const notes = require('./ticket-notes.js');
@@ -56,7 +56,7 @@ const MOVES = { triage: ['ready', 'rejected', 'done'], ready: ['rejected', 'done
 const PR_LINK = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d{0,9}$/;
 const MAX_TITLE = 80, MAX_BODY = 8000, MAX_TRIAGE = 20;
 const PM_PARTS = ['What to build', 'Acceptance criteria', 'Blocked by', 'Out of scope'];
-const partsMissing = (text) => PM_PARTS.filter((part) => !new RegExp('^[\\s#*_>-]*' + part + '\\b', 'im').test(text));
+const partsMissing = (text) => PM_PARTS.filter((part) => !new RegExp('^[\\s#*_>|\\d.)-]*' + part + '\\b', 'im').test(text));
 const CLI = path.join(__dirname, 'ticket.js');
 
 function openStore() {
@@ -107,6 +107,9 @@ const clean = (v) => keepLines(v).trim();
 const blockersOf = (ticket, all, statuses) => (ticket.blockedBy || []).filter((id) => { const b = all.find((x) => x.id === id); return b && statuses.includes(b.status); });
 const waitingFor = (ticket, all) => blockersOf(ticket, all, ['triage', 'ready', 'started']);
 const startedBy = (task) => task.by || ((task.history || []).find((h) => h.type === 'created') || {}).by || 'you';
+const changedOnGitHub = (channel) => (typeof store.changedTickets === 'function' ? store.changedTickets(channel) : []);
+const changedWords = (fields) => 'the ' + fields.join(' and the ');
+const changedLine = (t) => (t.changedOnGitHub ? 'Changed on GitHub after you approved it: ' + changedWords(t.changedOnGitHub.fields) + '. Approve the new text, or reject it.' : null);
 const unreadNotes = (channel) => (typeof store.unreadNotes === 'function' ? store.unreadNotes(channel) : { count: 0, ids: [], line: null });
 const writeErrors = (channel, now) => (typeof store.writeErrors === 'function' ? store.writeErrors(channel) : []).map((w) => Object.assign({}, w, { inMs: w.nextAt - now }));
 const needsYouOf = (channel) => require('./needs-you.js').boardOf(channel, Date.now());
@@ -116,7 +119,7 @@ async function view(channel, ticket, all, needs) {
   const board = task && task.state !== 'done' && (needs === undefined ? needsYouOf(channel) : needs);
   const look = board ? board.get(task.id) || { needsYou: null, reviewRuns: false } : null;
   const failed = writeErrors(channel, Date.now()).find((w) => w.id === ticket.id);
-  return Object.assign({}, ticket, { writeError: failed ? writeLine(failed) : null, assignee, history: steps, approved: personApproved(ticket), notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
+  return Object.assign({}, ticket, { writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), assignee, history: steps, approved: personApproved(ticket), notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
 }
 async function followTasks(channel, list) {
   for (const t of list) {
@@ -200,6 +203,16 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
 }
 const agentName = (t) => (t.role === 'manager' ? 'Manager' : t.role === 'pm' ? 'PM' : t.role === 'coo' ? 'COO' : t.lead ? 'Lead' : t.title ? 'Worker on ' + t.title : 'Session ' + t.sessionId.slice(0, 8)).slice(0, 60);
 
+async function moveBlockers(channel, all, oldId, targets) {
+  const moved = [];
+  for (const d of all) {
+    if (d.id === oldId || !ORDERABLE.includes(d.status) || !(d.blockedBy || []).includes(oldId)) continue;
+    const add = targets.filter((id) => id !== d.id && !waitsOn(id, d.id, all, new Set()));
+    await store.update(channel, d.id, { blockedBy: [...new Set((d.blockedBy || []).filter((b) => b !== oldId).concat(add))] });
+    moved.push(d.id);
+  }
+  return moved;
+}
 async function move(channel, ticket, body, agent) {
   const to = String(body.to || '');
   const pr = clean(body.pr);
@@ -211,6 +224,13 @@ async function move(channel, ticket, body, agent) {
     const all = await store.list(channel);
     const now = all.find((t) => t.id === ticket.id) || ticket;
     if (starting.has(channel + '/' + now.id)) return [409, { ok: false, error: 'started', message: 'This ticket is starting. Once it has, move its task instead.' }];
+    const replacedBy = body.replacedBy === undefined || body.replacedBy === null || body.replacedBy === '' ? null : clean(body.replacedBy);
+    if (replacedBy) {
+      if (agent) return [403, { ok: false, error: 'forbidden', message: 'Only the person rejects a ticket as replaced. A PM or Lead proposes to replace it.' }];
+      const target = all.find((t) => t.id === replacedBy);
+      if (to !== 'rejected') return [400, { ok: false, error: 'bad_replaced', message: '"replacedBy" goes with "to": "rejected".' }];
+      if (replacedBy === now.id || !target || target.status === 'rejected') return [400, { ok: false, error: 'bad_replaced', message: replacedBy === now.id ? 'A ticket cannot replace itself.' : !target ? 'No such ticket: ' + replacedBy + '.' : replacedBy + ' was rejected, so it cannot replace ' + now.id + '.' }];
+    }
     if ((to === 'done' || now.status === 'started') && tasks.ofTicket(channel, now)) return [409, { ok: false, error: 'started', message: now.status === 'started' ? 'This ticket has a task. Move its task instead.' : 'This ticket has a task. It is done when its task is.' }];
     if (agent && now.status === 'started' && to === 'ready') return [403, { ok: false, error: 'forbidden', message: 'Only the person moves a started ticket back to Ready.' }];
     if (!(MOVES[now.status] || []).includes(to)) return [409, { ok: false, error: 'bad_move', message: 'A ' + now.status + ' ticket cannot move to ' + (to || 'nothing') + ' from here.' }];
@@ -218,21 +238,23 @@ async function move(channel, ticket, body, agent) {
     if (agent && to === 'done' && !asked) return [409, { ok: false, error: 'changed', message: now.id + ' changed while this move waited, so the relay did not check ' + pr + ' with gh. Move it again.' }];
     const owner = to === 'done' && prOwner(channel, pr, now, all);
     if (owner) return [409, { ok: false, error: 'pr_taken', message: pr + ' is already the PR of ' + owner + ', so it cannot mark ' + now.id + ' done. Give the PR that delivered ' + now.id + '.' }];
-    const changes = Object.assign({ status: to }, now.proposal && (to === 'rejected' || to === 'done') ? { proposal: null } : {}, now.closedAs && to === 'triage' ? { closedAs: null, closedFor: null } : {}, to === 'done' ? { pr } : {}, to === 'ready' && now.status === 'started' ? {} : to === 'ready' ? { approvedBy: agent ? 'Lead' : 'you' } : now.status === 'ready' ? { approvedBy: 'none' } : {});
+    const changes = Object.assign({ status: to }, now.proposal && (to === 'rejected' || to === 'done') ? { proposal: null } : {}, now.closedAs && to === 'triage' ? { closedAs: null, closedFor: null } : {}, replacedBy ? { closedAs: 'replaced', closedFor: [replacedBy] } : {}, to === 'done' ? { pr } : {}, to === 'ready' && now.status === 'started' ? {} : to === 'ready' ? { approvedBy: agent ? 'Lead' : 'you' } : now.status === 'ready' ? { approvedBy: 'none' } : {});
     const moved = await store.update(channel, now.id, changes, { person: !agent });
     if (to === 'done' || to === 'rejected') chat.archiveTicketRoom(channel, now.id, now.createdAt, to === 'done' ? 'the ticket moved to Done' : 'the ticket was rejected');
     else if (now.status === 'rejected') chat.openTicketRoom(channel, chatOf(moved));
     history.add(channel, now, to === 'ready' && now.status !== 'started' ? { stage: 'approved', by: agent ? 'Lead' : 'you' } : { stage: 'moved', from: now.status, to, by: agent ? 'Lead' : 'you' }, agent || null);
-    return [200, { ok: true, ticket: await view(channel, moved, all) }];
+    const movedBlockers = replacedBy && body.moveBlockers === true ? await moveBlockers(channel, all, now.id, [replacedBy]) : [];
+    const fresh = movedBlockers.length ? await listAll(channel) : all;
+    return [200, Object.assign({ ok: true, ticket: await view(channel, moved, fresh) }, replacedBy ? { movedBlockers } : {})];
   });
 }
 
-const GH = process.env.GH_CMD || 'gh';
-const run = (cmd, args, cwd) => new Promise((done) => (cmd === GH && require('./gh.js').count(args), execFile(cmd, args, { cwd, timeout: 20000, env: Object.assign({}, process.env, { GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0' }) }, (err, out, errOut) => done(err ? { err: String(errOut || err.message).trim().split('\n')[0] } : { out }))));
+const gh = (args, cwd) => require('./gh.js').exec(args, { cwd, timeout: 20000 }).then((r) => (r.err ? { err: String(r.stderr || r.err.message).trim().split('\n')[0] } : { out: r.stdout }));
+const run = (cmd, args, cwd) => new Promise((done) => execFile(cmd, args, { cwd, timeout: 20000, env: Object.assign({}, process.env, { GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0' }) }, (err, out, errOut) => done(err ? { err: String(errOut || err.message).trim().split('\n')[0] } : { out })));
 const ownerRepo = (link) => { const m = /github\.com[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i.exec(link) || /github\.com\/([\w.-]+)\/([\w.-]+)\/pull\//i.exec(link); return m ? (m[1] + '/' + m[2]).toLowerCase() : null; };
 async function prDoubt(ticket, pr) {
   if (!ticket.repo || !fs.existsSync(ticket.repo)) return ['pr_unchecked', ticket.id + ' names no repo on this computer, so the relay cannot check that ' + pr + ' merged there. Ask the person to mark it Done.'];
-  const view = await run(GH, ['pr', 'view', pr, '--json', 'state,url'], ticket.repo);
+  const view = await gh(['pr', 'view', pr, '--json', 'state,url'], ticket.repo);
   let got = null;
   try { got = view.out && JSON.parse(view.out); } catch (e) { got = null; }
   if (!got || !got.state) return ['pr_unchecked', 'gh could not read ' + pr + (view.err ? ': ' + view.err : '') + '. Check the link, or ask the person to mark ' + ticket.id + ' Done.'];
@@ -276,8 +298,7 @@ function sessionMayOrder(channel, agent, id) {
   if (agent.lead) return leadMayOrder(channel, id);
   if (agent.role !== 'pm') return NOT_YOURS;
   if (!trust.may(trust.ORDER)) return 'The person has not let the PM set the order. They raise PM trust to Order in Settings. Until then, recommend an order and let them set it.';
-  const newest = terminal.all(channel).filter((t) => t.role === 'pm').sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)))[0];
-  if (newest !== agent) return 'Another PM started after this one, and only the newest PM may set the order.';
+  if (pmCheck.seat(channel) !== agent) return 'Another PM is running, and only the standing PM, or else the newest running PM, may set the order.';
   return null;
 }
 function orderOff(channel, agent, id) {
@@ -430,10 +451,12 @@ function decide(channel, ticket, body, by = 'you') {
       : p.action === 'blockers' ? { blockedBy: p.ids, proposal: null }
       : Object.assign({ status: 'rejected', closedAs: CLOSED_AS[p.action], closedFor: p.ids, proposal: null }, now.status === 'ready' ? { approvedBy: 'none' } : {});
     const changed = await store.update(channel, now.id, changes);
+    const movedBlockers = body && body.moveBlockers === true && ['replace', 'merge'].includes(p.action) && !p.commit ? await moveBlockers(channel, all, now.id, p.ids) : [];
+    if (movedBlockers.length) all.splice(0, all.length, ...(await listAll(channel)));
     history.add(channel, now, Object.assign({ stage: 'proposal-approved' }, step));
     if (changes.status === 'rejected') chat.archiveTicketRoom(channel, now.id, now.createdAt, 'the ticket was ' + CLOSED_AS[p.action]);
     else if (p.commit) chat.archiveTicketRoom(channel, now.id, now.createdAt, 'the ticket was closed as not needed');
-    return [200, { ok: true, ticket: await view(channel, changed, all.map((t) => (t.id === now.id ? changed : t))) }];
+    return [200, { ok: true, movedBlockers, ticket: await view(channel, changed, all.map((t) => (t.id === now.id ? changed : t))) }];
   });
 }
 
@@ -480,7 +503,7 @@ function adviceFrom(body) {
 function advise(channel, ticket, body, agent) {
   if (!agent || agent.role !== 'pm') return [403, { ok: false, error: 'forbidden', message: 'Only the PM answers the check of a ticket.' }];
   if (!trust.may(trust.ADVISE)) return [403, { ok: false, error: 'forbidden', message: 'PM trust is Off, so the PM does not check tickets.' }];
-  if (pmCheck.seat(channel) !== agent) return [403, { ok: false, error: 'forbidden', message: 'Another PM started after this one, and only the newest PM may answer the check.' }];
+  if (pmCheck.seat(channel) !== agent) return [403, { ok: false, error: 'forbidden', message: 'Another PM is running, and only the standing PM, or else the newest running PM, may answer the check.' }];
   const { advice, error } = adviceFrom(body);
   if (error) return error;
   return inTurn(channel, async () => {
@@ -604,7 +627,8 @@ async function startTicket(channel, ticket, body, ctx, agent, by) {
   try {
     let all, refused;
     [all, ticket, refused] = await inTurn(channel, async () => {
-      const list = await listAll(channel);
+      const live = typeof store.get === 'function' ? await store.get(channel, ticket.id, { fresh: true }) : null;
+      const list = (await listAll(channel)).map((t) => (live && t.id === live.id ? live : t));
       const now = list.find((t) => t.id === ticket.id) || ticket;
       if (now.status !== 'ready' && now.status !== 'started') return [list, now, [409, { ok: false, error: 'not_ready', message: 'Only a Ready ticket can start. This one is ' + now.status + '.' }]];
       const open = waitingFor(now, list);
@@ -616,7 +640,7 @@ async function startTicket(channel, ticket, body, ctx, agent, by) {
       return [list, now, null];
     });
     if (refused) return refused;
-    const [status, out] = await tasks.create(channel, { title: ticket.title, brief: notes.withNotes(ticket.body, ticket.notes), repo: ticket.repo, base: ticket.base, ticket: ticket.id, ticketAt: ticket.createdAt, by: by || (agent ? 'Lead' : 'you'), lead: agent || undefined, cols: body.cols, rows: body.rows }, ctx);
+    const [status, out] = await tasks.create(channel, { title: ticket.title, brief: notes.withNotes(ticket.body, ticket.notes) + (store.name === 'github' ? '\n\n' + notes.COMMENTS : ''), repo: ticket.repo, base: ticket.base, ticket: ticket.id, ticketAt: ticket.createdAt, by: by || (agent ? 'Lead' : 'you'), lead: agent || undefined, cols: body.cols, rows: body.rows }, ctx);
     if (status >= 400) {
       const baseGone = out.error === 'no_base' && ticket.base;
       await store.update(channel, ticket.id, { status: baseGone ? 'ready' : ticket.status });
@@ -713,15 +737,14 @@ const onFiled = (fn) => filedWatchers.push(fn);
 const filed = (channel, ticket, agent, at) => filedWatchers.forEach((fn) => { try { fn(channel, ticket, agent || null, at); } catch (e) { console.error('A watcher of filed tickets failed: ' + e.message); } });
 const changed = (channel) => changeWatchers.forEach((fn) => fn(channel));
 
-const EDITABLE = ['title', 'body', 'priority', 'kind', 'labels', 'mark', 'replacedBy', 'shapes', 'base'];
-const PERSON_ONLY = ['kind', 'labels', 'mark', 'replacedBy', 'shapes', 'base'];
+const EDITABLE = ['title', 'body', 'priority', 'kind', 'labels', 'mark', 'shapes', 'base'];
+const PERSON_ONLY = ['kind', 'labels', 'mark', 'shapes', 'base'];
 async function edit(channel, ticket, body, agent) {
   const asked = EDITABLE.filter((k) => body[k] !== undefined);
   if (!asked.length) return [400, { ok: false, error: 'bad_param', message: 'Give at least one of ' + EDITABLE.map((k) => '"' + k + '"').join(', ') + '.' }];
   const theirs = agent ? asked.filter((k) => PERSON_ONLY.includes(k)) : [];
   if (theirs.length) return [403, { ok: false, error: 'forbidden', message: 'Only the person changes a ticket\'s ' + theirs.join(', ') + '. A PM or Lead edits its title, body and priority.' }];
   if (agent && body.priority !== undefined) { const off = orderOff(channel, agent, ticket.id); if (off) return off; }
-  if (body.replacedBy !== undefined && body.mark === undefined) return [400, { ok: false, error: 'bad_mark', message: 'Send "replacedBy" with "mark": "replaced".' }];
   const want = {};
   if (body.title !== undefined) {
     want.title = clean(body.title).replace(/\s+/g, ' ');
@@ -738,8 +761,7 @@ async function edit(channel, ticket, body, agent) {
   }
   if (body.mark !== undefined) {
     want.mark = body.mark === null || body.mark === '' ? null : String(body.mark);
-    if (want.mark !== null && !MARKS.includes(want.mark)) return [400, { ok: false, error: 'bad_mark', message: 'A mark is ' + MARKS.join(' or ') + ', or null to clear it.' }];
-    want.replacedBy = want.mark === 'replaced' && body.replacedBy ? clean(body.replacedBy) : null;
+    if (want.mark !== null && want.mark !== 'hold') return [400, { ok: false, error: 'bad_mark', message: 'The one mark is hold, or null to clear it. To say a ticket is replaced, reject it with "replacedBy" on its move.' }];
   }
   if (body.base !== undefined) {
     want.base = clean(body.base);
@@ -762,13 +784,12 @@ async function edit(channel, ticket, body, agent) {
     if (body.kind !== undefined) { const r = kindFrom(body.kind, all, null); if (r.error) return r.error; want.kind = r.kind; }
     if (body.labels !== undefined) { const r = labelsFrom(body.labels, all, null); if (r.error) return r.error; want.labels = r.labels; }
     if (body.shapes !== undefined) { const r = shapesFrom(body.shapes, all, now.id); if (r.error) return r.error; want.shapes = r.shapes; }
-    if (want.replacedBy && (want.replacedBy === now.id || !all.some((t) => t.id === want.replacedBy))) return [400, { ok: false, error: 'bad_mark', message: want.replacedBy === now.id ? 'A ticket cannot replace itself.' : 'No such ticket: ' + want.replacedBy + '.' }];
     const kindNow = want.kind !== undefined ? want.kind : now.kind;
     if (kindNow === JAM) {
       if (want.priority !== undefined && want.priority !== 'high') return [409, { ok: false, error: 'jam_priority', message: 'A jam ticket stays high priority: stuck work holds other PRs. Close it, or leave its priority.' }];
       if (want.priority === undefined && want.kind === JAM && now.kind !== JAM && (now.priority || 'normal') !== 'high') want.priority = 'high';
     }
-    const had = (k) => (k === 'priority' ? (now.priority || 'normal') : k === 'labels' || k === 'shapes' ? (Array.isArray(now[k]) ? now[k] : []).join(',') : k === 'mark' || k === 'replacedBy' || k === 'kind' ? (now[k] || null) : (now[k] || ''));
+    const had = (k) => (k === 'priority' ? (now.priority || 'normal') : k === 'labels' || k === 'shapes' ? (Array.isArray(now[k]) ? now[k] : []).join(',') : k === 'mark' || k === 'kind' ? (now[k] || null) : (now[k] || ''));
     const what = Object.keys(want).filter((k) => had(k) !== (Array.isArray(want[k]) ? want[k].join(',') : want[k]));
     if (!what.length) return [200, { ok: true, unchanged: true, edited: [], ticket: await view(channel, now, all) }];
     const title = want.title !== undefined ? want.title : now.title, base = want.base !== undefined ? want.base : now.base;
@@ -778,7 +799,6 @@ async function edit(channel, ticket, body, agent) {
     }
     const changes = {};
     for (const k of what) changes[k] = want[k];
-    if (what.includes('mark') || what.includes('replacedBy')) Object.assign(changes, { mark: want.mark, replacedBy: want.replacedBy });
     const others = all.filter((t) => t.id !== now.id);
     if (what.includes('priority')) Object.assign(changes, { rank: want.kind === JAM ? firstRank(others, want.priority, Date.now()) : lastRank(others, want.priority, Date.now()) }, setBy(agent, 'priority'));
     else if (what.includes('kind') && want.kind === JAM && (now.priority || 'normal') === 'high') changes.rank = firstRank(others, 'high', Date.now());
@@ -872,5 +892,5 @@ async function noteAsRelay(channel, id, text) {
   const ticket = (await listAll(channel)).find((t) => t.id === id);
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
-module.exports = { storeName: store.name, noteAsRelay, closeForFailure, seatPm, handle, fileAsManager, noteAsManager, listAll, writeErrors, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+module.exports = { storeName: store.name, noteAsRelay, closeForFailure, seatPm, handle, fileAsManager, noteAsManager, listAll, writeErrors, changedOnGitHub, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 require('./kind-label.js').begin(module.exports);
