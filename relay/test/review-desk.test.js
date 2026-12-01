@@ -148,13 +148,12 @@ test('which session a review may stop, and in what order', () => {
 
 test('every desk is held by an idle Dev whose task waits on the person: the oldest is stopped and the review starts', async (t) => {
   const o = await office(t);
-  const older = await o.dev(), newer = await o.dev();
+  const older = await o.dev(), newer = await o.dev(), opener = await o.dev();
   while ((await o.terminals()).length < DESKS) await o.plain();
   for (const s of [older, newer]) assert.strictEqual((await o.R.call('POST', '/tasks/' + s.task.id + '/move', { to: 'waiting_on_you' })).status, 200);
-  const floor = async () => (await o.R.call('GET', '/floor')).body.sessions.find((r) => r.terminal === older.id);
-  await until(async () => (await floor()).canStop === true, 'the Floor to call the idle Dev safe to stop');
-  await o.opens(older, PR(1), true);
-  await o.R.call('POST', '/tasks/' + older.task.id + '/move', { to: 'waiting_on_you' });
+  const floor = async (s) => (await o.R.call('GET', '/floor')).body.sessions.find((r) => r.terminal === s.id);
+  await until(async () => (await floor(older)).canStop === true && (await floor(newer)).canStop === true, 'the Floor to call both idle Devs safe to stop');
+  await o.opens(opener, PR(1), true);
   const reviewer = await o.reviewerOf(PR(1));
   const now = await o.terminals();
   assert.ok(!now.some((x) => x.id === older.id), 'the idle Dev whose task waits on the person was stopped');
