@@ -20,6 +20,7 @@
 'use strict';
 const crypto = require('crypto');
 const fs = require('fs');
+const files = require('./store.js');
 const http = require('http');
 const os = require('os');
 const path = require('path');
@@ -73,8 +74,7 @@ function giveGh(login, token, home) {
   const dir = process.env.GH_CONFIG_DIR || path.join(home || os.homedir(), '.config', 'gh');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const file = path.join(dir, 'hosts.yml');
-  fs.writeFileSync(file + '.tmp', hostsYml(login, token), { mode: 0o600 });
-  fs.renameSync(file + '.tmp', file);
+  files.write(file, hostsYml(login, token));
 }
 
 async function signIn(env) {

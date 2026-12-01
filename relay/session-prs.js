@@ -15,9 +15,8 @@
 //   record(w, entry)            adds a line to the watch's short history
 //   save()
 'use strict';
-const fs = require('fs');
-const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const { claim } = require('./lockfile.js');
 
 const FILE = state.file('session-prs.json', 'RELAY_SESSION_PRS_FILE');
@@ -25,19 +24,11 @@ const MAX_HISTORY = 20;
 
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) try { store = JSON.parse(fs.readFileSync(FILE, 'utf8')) || {}; } catch (e) {
-  if (e.code !== 'ENOENT') {
-    const aside = FILE + '.unreadable-' + Date.now();
-    try { fs.renameSync(FILE, aside); console.error('Could not read ' + FILE + '. Kept it as ' + aside); } catch (e2) { console.error('Could not read ' + FILE + ': ' + e.message); }
-  }
-}
+if (ownsFile) store = files.load(FILE, {});
 function save() {
   if (!ownsFile) return;
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    const tmp = FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(store, null, 2) + '\n', { mode: 0o600 });
-    fs.renameSync(tmp, FILE);
+    files.save(FILE, store);
   } catch (e) { console.error('Could not save the session PRs to ' + FILE + ': ' + e.message); }
 }
 const list = (channel) => store[channel] || [];

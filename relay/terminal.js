@@ -19,6 +19,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const hook = require('./office-hook.js');
 const { heldCommit } = require('./on-main.js');
 const leadTired = require('./lead-tired.js');
@@ -94,16 +95,13 @@ let used = null;
 const inUse = new Map();
 function usedNames() {
   if (used) return used;
-  try { used = JSON.parse(fs.readFileSync(NAMES_FILE, 'utf8')) || {}; } catch (e) { used = {}; }
+  used = files.load(NAMES_FILE, {});
   if (typeof used !== 'object' || Array.isArray(used)) used = {};
   return used;
 }
 function saveNames() {
   try {
-    fs.mkdirSync(path.dirname(NAMES_FILE), { recursive: true });
-    const tmp = NAMES_FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(used, null, 2) + '\n', { mode: 0o600 });
-    fs.renameSync(tmp, NAMES_FILE);
+    files.save(NAMES_FILE, used);
   } catch (e) { console.error('Could not save the names used: ' + e.message); }
 }
 const held = new Map();
@@ -151,15 +149,12 @@ function info(t) {
 
 const LEAD_FILE = state.file('lead.json', 'RELAY_LEAD_FILE');
 let leads = new Map();
-try { leads = new Map(Object.entries(JSON.parse(fs.readFileSync(LEAD_FILE, 'utf8')))); } catch (e) { leads = new Map(); }
+leads = new Map(Object.entries(files.load(LEAD_FILE, {})));
 const offered = new Map(leads);
 const ownsLeadFile = claim(LEAD_FILE);
 function saveLeads() {
   if (!ownsLeadFile) return;
-  fs.mkdirSync(path.dirname(LEAD_FILE), { recursive: true });
-  const tmp = LEAD_FILE + '.' + process.pid + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(leads), null, 2) + '\n', { mode: 0o600 });
-  fs.renameSync(tmp, LEAD_FILE);
+  files.save(LEAD_FILE, Object.fromEntries(leads));
 }
 const LEAD_STOP_SAYS = 'That session is the Lead, so it was not stopped. A stop loses its turn in progress, and it comes back as the Lead only with Bring back. To make a slow Lead fresh, use Refresh the Lead. To stop it anyway, send lead: true.';
 const ENDED_SAYS = { stopped: 'The Lead\'s session was stopped.', ended: 'The Lead\'s session ended.', crashed: 'The Lead\'s session ended with an error.' };
@@ -233,7 +228,7 @@ function rebriefLead(channel) {
 config.onChange((names) => { if (names.includes('leadOrder') || names.includes('leadUnstick')) for (const channel of channels.keys()) rebriefLead(channel); });
 const SESSIONS_FILE = state.file('sessions.json', 'RELAY_SESSIONS_FILE');
 let lastRun = {};
-try { lastRun = JSON.parse(fs.readFileSync(SESSIONS_FILE, 'utf8')); } catch (e) { lastRun = {}; }
+lastRun = files.load(SESSIONS_FILE, {});
 const ownsSessionsFile = claim(SESSIONS_FILE);
 let closing = false, savedText = null;
 function keepOf(t) {
@@ -277,10 +272,7 @@ function saveSessions() {
   const text = JSON.stringify(all, null, 2) + '\n';
   if (text === savedText) return;
   try {
-    fs.mkdirSync(path.dirname(SESSIONS_FILE), { recursive: true });
-    const tmp = SESSIONS_FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, text, { mode: 0o600 });
-    fs.renameSync(tmp, SESSIONS_FILE);
+    files.save(SESSIONS_FILE, all);
     savedText = text;
   } catch (e) { console.error('Could not save the sessions to ' + SESSIONS_FILE + ': ' + e.message); }
 }

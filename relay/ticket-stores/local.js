@@ -17,28 +17,18 @@
 // A store only keeps tickets. The rules about them are in relay/tickets.js, and the checkout and
 // worker doing one are in relay/tasks.js, so none of that has to move when the store does.
 'use strict';
-const fs = require('fs');
-const path = require('path');
 const state = require('../state.js');
+const files = require('../store.js');
 const { claim } = require('../lockfile.js');
 
 function open(options) {
   const file = (options && options.file) || state.file('tickets.json', 'RELAY_TICKETS_FILE');
   const owns = claim(file);
-  let data = new Map();
-  try { data = new Map(Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')))); } catch (e) {
-    if (e.code !== 'ENOENT') {
-      const aside = file + '.unreadable-' + Date.now();
-      try { fs.renameSync(file, aside); console.error('Could not read ' + file + '. Kept it as ' + aside); } catch (e2) { /* nothing to keep */ }
-    }
-  }
+  const data = new Map(Object.entries(files.load(file, {})));
   const projectOf = (p) => { if (!data.has(p)) data.set(p, { next: 1, tickets: [] }); return data.get(p); };
   function save() {
     if (!owns) return;
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    const tmp = file + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(data), null, 2) + '\n', { mode: 0o600 });
-    fs.renameSync(tmp, file);
+    files.save(file, Object.fromEntries(data));
   }
   const copy = (t) => (t ? JSON.parse(JSON.stringify(t)) : null);
   return {

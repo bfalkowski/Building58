@@ -21,9 +21,8 @@
 //   fromUsageLimit(channel, at, who)  pauses until at, when no pause is on, the person did not resume that same limit early, and no pause ended in the last 10 minutes (an old message redrawn)
 //   onPause(fn) / onResume(fn)  fn(state) runs after a pause starts; fn(state, heldMs) after it ends
 'use strict';
-const fs = require('fs');
-const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const plan = require('./pause-plan.js');
 const { oneLine } = require('./clean.js');
 
@@ -32,15 +31,13 @@ const MAX_WAIT = 24 * 60 * 60 * 1000;
 const STALE_FOR = 10 * 60 * 1000;
 
 let saved = { on: null, ignored: null, resumedAt: 0 };
-try {
-  const r = JSON.parse(fs.readFileSync(FILE, 'utf8'));
+{
+  const r = files.load(FILE, null);
   if (r && typeof r === 'object') saved = { on: r.on && typeof r.on.since === 'number' ? r.on : null, ignored: typeof r.ignored === 'number' ? r.ignored : null, resumedAt: Number(r.resumedAt) || 0 };
-} catch { saved = { on: null, ignored: null, resumedAt: 0 }; }
+}
 function keep() {
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', JSON.stringify(saved) + '\n');
-    fs.renameSync(FILE + '.tmp', FILE);
+    files.save(FILE, saved, { compact: true });
   } catch (e) { console.error('Could not save the pause to ' + FILE + ': ' + e.message); }
 }
 

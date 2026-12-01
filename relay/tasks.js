@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const { claim } = require('./lockfile.js');
@@ -32,22 +33,12 @@ const VERIFY_SKILL = '.claude/skills/verify/SKILL.md';
 const MAX_TITLE = 80, MAX_BRIEF = 16000, MAX_HISTORY = 200;
 
 let store = {};
-try { store = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {
-  if (e.code !== 'ENOENT') {
-    const aside = FILE + '.unreadable-' + Date.now();
-    let kept = true;
-    try { fs.renameSync(FILE, aside); } catch (e2) { kept = false; }
-    if (kept) console.error('Could not read ' + FILE + '. Kept it as ' + aside);
-  }
-}
+store = files.load(FILE, {});
 const ownsFile = claim(FILE);
 function save() {
   if (!ownsFile) return;
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    const tmp = FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(store, null, 2) + '\n');
-    fs.renameSync(tmp, FILE);
+    files.save(FILE, store);
   } catch (e) { console.error('Could not save tasks to ' + FILE + ': ' + e.message); }
 }
 const tasksOf = (channel) => store[channel] || (store[channel] = []);

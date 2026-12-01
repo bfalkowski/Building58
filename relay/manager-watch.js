@@ -14,9 +14,8 @@
 // next look sees the same key and does nothing. When the sign is gone, the key is forgotten, so a problem that comes
 // back is new. Answers only the room page on this computer, with the person's key.
 'use strict';
-const fs = require('fs');
-const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const terminal = require('./terminal.js');
 const pause = require('./pause.js');
 const tasks = require('./tasks.js');
@@ -46,19 +45,11 @@ const ON = () => config.get('managerWatchSeconds') > 0;
 
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) try { store = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {
-  if (e.code !== 'ENOENT') {
-    const aside = FILE + '.unreadable-' + Date.now();
-    try { fs.renameSync(FILE, aside); console.error('Could not read ' + FILE + '. Kept it as ' + aside); } catch (e2) { console.error('Could not keep ' + FILE + ': ' + e2.message); }
-  }
-}
+if (ownsFile) store = files.load(FILE, {});
 function save() {
   if (!ownsFile) return;
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    const tmp = FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(store, null, 2) + '\n');
-    fs.renameSync(tmp, FILE);
+    files.save(FILE, store);
   } catch (e) { console.error('Could not save the manager\'s watch to ' + FILE + ': ' + e.message); }
 }
 const chOf = (channel) => {

@@ -10,9 +10,8 @@
 // 90 days in RELAY_JAMS_FILE (jams.json in the state folder). Text goes through oneLine, and a jam holds only
 // a kind from KINDS, ids, times and one line about the fix. See docs/manual/how-it-works.html#metrics.
 'use strict';
-const fs = require('fs');
-const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const terminal = require('./terminal.js');
 const { oneLine } = require('./clean.js');
 const { claim } = require('./lockfile.js');
@@ -25,21 +24,12 @@ const MAX_JAMS = 5000;
 const ID = /^[\w.:/#-]{1,300}$/;
 const FILE = state.file('jams.json', 'RELAY_JAMS_FILE');
 
-let store = {};
-try { store = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {
-  if (e.code !== 'ENOENT') {
-    const aside = FILE + '.unreadable-' + Date.now();
-    try { fs.renameSync(FILE, aside); console.error('Could not read ' + FILE + '. Kept it as ' + aside); } catch (e2) { console.error('Could not read ' + FILE + ': ' + e.message); }
-  }
-}
+let store = files.load(FILE, {});
 const ownsFile = claim(FILE);
 function save() {
   if (!ownsFile) return;
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    const tmp = FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(store) + '\n');
-    fs.renameSync(tmp, FILE);
+    files.save(FILE, store, { compact: true });
   } catch (e) { console.error('Could not save the jam log to ' + FILE + ': ' + e.message); }
 }
 

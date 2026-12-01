@@ -5,8 +5,8 @@
 // tested on their own. See docs/manual/running.html#update-steps.
 'use strict';
 const fs = require('fs');
-const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const tasks = require('./tasks.js');
 
 const FILE = () => state.file('update-steps.json', 'RELAY_UPDATE_STEPS_FILE');
@@ -30,14 +30,10 @@ const name = (s) => (s.pr ? 'PR ' + s.pr : 'commit ' + s.sha.slice(0, 7));
 const names = (list) => list.map(name).join(', ');
 
 function read(dir) {
-  try { const s = JSON.parse(fs.readFileSync(FILE(), 'utf8')); return s && s.dir === dir && Array.isArray(s.steps) ? s : null; } catch (e) { return null; }
+  try { const s = files.load(FILE(), null); return s && s.dir === dir && Array.isArray(s.steps) ? s : null; } catch (e) { return null; }
 }
 function write(loop) {
-  const file = FILE();
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = file + '.' + process.pid + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(loop, null, 2) + '\n');
-  fs.renameSync(tmp, file);
+  files.save(FILE(), loop);
 }
 function clear() { try { fs.unlinkSync(FILE()); return true; } catch (e) { return false; } }
 
