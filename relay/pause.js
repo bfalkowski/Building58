@@ -1,0 +1,131 @@
+// The room's Pause: one switch that stops all Claude work until the person resumes. While it is on, no
+// session starts (relay/terminal.js start answers 409 paused for a task, a reviewer, the PM, the manager,
+// the COO and the security officer), the relay types nothing into any session (notSafeToType answers
+// paused, so every saved message in relay/delivery.js waits in its queue), and Autopilot, the review
+// loop and the officers' timers do nothing that would start a turn. A session in a turn finishes it and is
+// then held, never killed. Timers that only read GitHub keep running.
+//
+//   GET /pause              { paused, since, until, why, reason, now }                       why is person or usage-limit
+//   POST /pause             { until?, now? }  pauses; until is a time such as 18:00, now sends Esc to each working session
+//   POST /resume            resumes; the held messages go in, once each, in the order they were saved
+//
+// Only the person pauses or resumes: a session's token gets 403. The state is kept in pause.json in the
+// state folder (RELAY_PAUSE_FILE), so a restart or an Update keeps the room paused. A pause with an until
+// time, and a pause for Claude's usage limit, end by themselves at their time. Each pause and resume is
+// a jam of kind other whose text starts with "pause:", which Metrics leaves out of its stalls. See
+// docs/manual/how-it-works.html#room-pause.
+//
+//   isPaused()               true while the room is paused
+//   view()                   the state as the routes and GET /autopilot give it
+//   pause(opts) / resume(by) the same as the routes, for the relay itself
+//   fromUsageLimit(channel, at, who)  pauses until at, when no pause is on, the person did not resume that same limit early, and no pause ended in the last 10 minutes (an old message redrawn)
+//   onPause(fn) / onResume(fn)  fn(state) runs after a pause starts; fn(state, heldMs) after it ends
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const state = require('./state.js');
+const plan = require('./pause-plan.js');
+const { oneLine } = require('./clean.js');
+
+const FILE = state.file('pause.json', 'RELAY_PAUSE_FILE');
+const MAX_WAIT = 24 * 60 * 60 * 1000;
+const STALE_FOR = 10 * 60 * 1000;
+
+let saved = { on: null, ignored: null, resumedAt: 0 };
+try {
+  const r = JSON.parse(fs.readFileSync(FILE, 'utf8'));
+  if (r && typeof r === 'object') saved = { on: r.on && typeof r.on.since === 'number' ? r.on : null, ignored: typeof r.ignored === 'number' ? r.ignored : null, resumedAt: Number(r.resumedAt) || 0 };
+} catch { saved = { on: null, ignored: null, resumedAt: 0 }; }
+function keep() {
+  try {
+    fs.mkdirSync(path.dirname(FILE), { recursive: true });
+    fs.writeFileSync(FILE + '.tmp', JSON.stringify(saved) + '\n');
+    fs.renameSync(FILE + '.tmp', FILE);
+  } catch (e) { console.error('Could not save the pause to ' + FILE + ': ' + e.message); }
+}
+
+const pauseFns = [], resumeFns = [];
+const onPause = (fn) => { pauseFns.push(fn); };
+const onResume = (fn) => { resumeFns.push(fn); };
+const run = (fns, what, ...args) => { for (const fn of fns) { try { fn(...args); } catch (e) { console.error('After ' + what + ': ' + e.message); } } };
+
+function isPaused() { return !!saved.on; }
+function reasonOf(p) {
+  if (p.why === 'usage-limit') return 'Paused because Claude\'s usage limit was reached at ' + plan.when(p.since, p.since) + (p.until ? '. It resumes by itself at ' + plan.when(p.until, p.since) : '') + '.';
+  return 'Paused by the person at ' + plan.when(p.since, p.since) + (p.until ? ', until ' + plan.when(p.until, p.since) : ', until they resume') + '.';
+}
+function idleLine() { return saved.on ? reasonOf(saved.on).replace(/\.$/, '') : null; }
+function view() {
+  const p = saved.on;
+  return p ? { paused: true, since: new Date(p.since).toISOString(), until: p.until ? new Date(p.until).toISOString() : null, why: p.why, now: !!p.now, reason: reasonOf(p) }
+    : { paused: false, since: null, until: null, why: null, now: false, reason: null };
+}
+
+function jam(channel, fix) {
+  if (!channel) return;
+  try { require('./jams.js').record(channel, { kind: 'other', fix: oneLine('pause: ' + fix, 200), by: 'the relay' }); } catch (e) { console.error('Could not log the pause: ' + e.message); }
+}
+
+let timer = null;
+function arm() {
+  clearTimeout(timer); timer = null;
+  const p = saved.on;
+  if (!p || !p.until) return;
+  timer = setTimeout(() => { timer = null; if (saved.on && saved.on.until && Date.now() >= saved.on.until) resume('the clock'); else arm(); }, Math.max(0, Math.min(p.until - Date.now(), MAX_WAIT)));
+  timer.unref();
+}
+
+function pause(opts, channel) {
+  const o = opts || {}, at = Date.now();
+  let until = null;
+  if (o.until !== undefined && o.until !== null && o.until !== '') {
+    const r = plan.untilOf(o.until, at);
+    if (r.error) return { status: 400, body: { ok: false, error: 'bad_until', message: r.error } };
+    until = r.at;
+  }
+  if (o.now !== undefined && typeof o.now !== 'boolean') return { status: 400, body: { ok: false, error: 'bad_param', message: '"now" is true or false.' } };
+  const why = o.why === 'usage-limit' ? 'usage-limit' : 'person';
+  const was = saved.on;
+  saved.on = { since: was ? was.since : at, until, why: was && o.why === undefined ? was.why : why, now: !!o.now || !!(was && was.now), channel: channel || (was && was.channel) || null, by: o.by || 'the person' };
+  saved.ignored = null;
+  keep(); arm();
+  if (!was) jam(saved.on.channel, saved.on.why === 'usage-limit' ? 'paused for Claude\'s usage limit' + (until ? ' until ' + plan.when(until, at) : '') : 'paused by the person' + (until ? ' until ' + plan.when(until, at) : '') + (o.now ? ', sessions stopped at once' : ''));
+  else if (o.now && !was.now) jam(saved.on.channel, 'stopped the working sessions at once');
+  console.log(reasonOf(saved.on));
+  run(pauseFns, 'a pause', saved.on, !was || (!!o.now && !was.now));
+  return { status: 200, body: Object.assign({ ok: true }, view()) };
+}
+function resume(by, channel) {
+  const p = saved.on;
+  if (!p) return { status: 409, body: { ok: false, error: 'not_paused', message: 'The room is not paused.' } };
+  saved.on = null;
+  saved.resumedAt = Date.now();
+  saved.ignored = p.why === 'usage-limit' && by !== 'the clock' ? p.until : null;
+  keep(); arm();
+  jam(channel || p.channel, 'resumed by ' + oneLine(by || 'the person', 40) + ' after ' + Math.max(1, Math.round((Date.now() - p.since) / 60000)) + ' min');
+  console.log('The room resumed.');
+  run(resumeFns, 'a resume', p, Date.now() - p.since);
+  return { status: 200, body: Object.assign({ ok: true }, view()) };
+}
+function fromUsageLimit(channel, at, who) {
+  if (saved.on || !Number.isFinite(at) || at <= Date.now() || Date.now() - saved.resumedAt < STALE_FOR) return false;
+  if (saved.ignored && Math.abs(saved.ignored - at) < 60 * 1000) return false;
+  const r = pause({ until: at, why: 'usage-limit', by: who || 'a session' }, channel);
+  return r.status === 200;
+}
+
+async function handle(req, res, channel, rest, ctx) {
+  if (rest !== '/pause' && rest !== '/resume') return false;
+  const deny = require('./terminal.js').localOnly(req, ctx.port);
+  if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
+  if (ctx.agent) { ctx.problem(res, 403, 'person_only', 'Only the person pauses or resumes the room.'); return true; }
+  if (rest === '/pause' && req.method === 'GET') { ctx.send(res, 200, Object.assign({ ok: true }, view())); return true; }
+  if (req.method !== 'POST') { ctx.problem(res, 405, 'method', rest === '/pause' ? 'GET reads the pause, POST pauses.' : 'POST resumes.'); return true; }
+  const body = rest === '/pause' ? await ctx.readJson(req) : {};
+  const r = rest === '/pause' ? pause({ until: body && body.until, now: body && body.now }, channel) : resume('the person', channel);
+  ctx.send(res, r.status, r.body);
+  return true;
+}
+
+arm();
+module.exports = { handle, isPaused, view, idleLine, pause, resume, fromUsageLimit, onPause, onResume };

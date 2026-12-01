@@ -91,6 +91,10 @@
       "description": "The PR watch, and each task with an open PR that it looks at."
     },
     {
+      "name": "Pause",
+      "description": "Pausing and resuming all Claude work in the room."
+    },
+    {
       "name": "Ready to merge",
       "description": "Marking a PR ready to merge."
     },
@@ -2240,6 +2244,91 @@
         }
       }
     },
+    "/channels/{channel}/pause": {
+      "get": {
+        "tags": [
+          "Pause"
+        ],
+        "summary": "Get pause",
+        "description": "Whether the room is paused (see Pause): paused, since, until (null until the person resumes), why (person or usage-limit), now and the reason in words. Only the person. A session's token gets 401.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
+        "operationId": "getPause",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Pause"
+        ],
+        "summary": "Pause room",
+        "description": "Pause the room: no session starts and nothing is typed into a session. {\"until\": \"18:00\"} resumes it by itself then (a clock time, or a full ISO time within 8 days), and {\"now\": true} also sends Esc to each session in a turn. Answers 400 bad_until for a time that is not one. Only the person.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
+        "operationId": "pauseRoom",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
     "/channels/{channel}/play": {
       "post": {
         "tags": [
@@ -2442,6 +2531,55 @@
         "summary": "Post command result",
         "description": "Used by the page: {\"id\", \"result\"}, the result of a command it ran. An unknown id gets 404 with unknown_command.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#calls.",
         "operationId": "postCommandResult",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/channels/{channel}/resume": {
+      "post": {
+        "tags": [
+          "Pause"
+        ],
+        "summary": "Resume room",
+        "description": "Resume the room. The messages that waited go in, once each, in the order they were saved. Answers 409 not_paused when it is not paused. Only the person.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
+        "operationId": "resumeRoom",
         "x-tokens": [],
         "responses": {
           "2XX": {
