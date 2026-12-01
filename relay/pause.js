@@ -9,7 +9,7 @@
 //   POST /pause             { until?, now? }  pauses; until is a time such as 18:00, now sends Esc to each working session
 //   POST /resume            resumes; the held messages go in, once each, in the order they were saved
 //
-// Only the person pauses or resumes: a session's token gets 403. The state is kept in pause.json in the
+// Only the person pauses or resumes: a session's token gets 401. The state is kept in pause.json in the
 // state folder (RELAY_PAUSE_FILE), so a restart or an Update keeps the room paused. A pause with an until
 // time, and a pause for Claude's usage limit, end by themselves at their time. Each pause and resume is
 // a jam of kind other whose text starts with "pause:", which Metrics leaves out of its stalls. See
@@ -84,8 +84,9 @@ function pause(opts, channel) {
     until = r.at;
   }
   if (o.now !== undefined && typeof o.now !== 'boolean') return { status: 400, body: { ok: false, error: 'bad_param', message: '"now" is true or false.' } };
-  const why = o.why === 'usage-limit' ? 'usage-limit' : 'person';
   const was = saved.on;
+  if (was && until === null) until = was.until;
+  const why = o.why === 'usage-limit' ? 'usage-limit' : 'person';
   saved.on = { since: was ? was.since : at, until, why: was && o.why === undefined ? was.why : why, now: !!o.now || !!(was && was.now), channel: channel || (was && was.channel) || null, by: o.by || 'the person' };
   saved.ignored = null;
   keep(); arm();

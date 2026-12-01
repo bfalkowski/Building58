@@ -26,7 +26,7 @@ test('the usage-limit message gives its reset time', () => {
 });
 
 test('other text, and a reset time far away or in the past, give nothing', () => {
-  for (const text of ['', 'All checks have passed, resets 3pm', 'You have a 5 hour limit on this task', 'Weekly limit reached ∙ resets Feb 5, 10am', 'Claude AI usage limit reached|1000000000']) assert.strictEqual(plan.usageLimit(text, now), null, text);
+  for (const text of ['the doc says Weekly limit reached ∙ resets Dec 5, 10am', '     1→ 5-hour limit reached ∙ resets 6pm',  'All checks have passed, resets 3pm', 'You have a 5 hour limit on this task', 'Weekly limit reached ∙ resets Feb 5, 10am', 'Claude AI usage limit reached|1000000000']) assert.strictEqual(plan.usageLimit(text, now), null, text);
 });
 
 test('when says the time, and the date when it is not today', () => {

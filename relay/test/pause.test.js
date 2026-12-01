@@ -37,6 +37,9 @@ test('pause and resume: the person only, kept in the state folder, shown in GET 
   assert.strictEqual(ap.pause.paused, true);
   assert.strictEqual(ap.on, false, 'Autopilot keeps its own on or off');
 
+  const again = await R.call('POST', '/pause', { now: true });
+  assert.deepStrictEqual([again.body.until, again.body.why], [until18.toISOString(), 'person'], 'Pause now on a timed pause keeps its time');
+
   const task = await R.call('POST', '/tasks', { title: 'Work', repo });
   assert.strictEqual(task.status, 409, 'a person cannot start a task either');
   assert.strictEqual(task.body.error, 'paused');
@@ -56,9 +59,10 @@ test('pause and resume: the person only, kept in the state folder, shown in GET 
   assert.strictEqual(state.on, null, 'kept in pause.json in the state folder');
 
   const jams = (await R.call('GET', '/jams?range=1d')).body.jams.filter((j) => /^pause:/.test(j.fix));
-  assert.deepStrictEqual(jams.map((j) => j.kind), ['other', 'other']);
+  assert.deepStrictEqual(jams.map((j) => j.kind), ['other', 'other', 'other']);
   assert.match(jams[0].fix, /^pause: paused by the person until/);
-  assert.match(jams[1].fix, /^pause: resumed by the person after/);
+  assert.match(jams[1].fix, /^pause: stopped the working sessions at once/);
+  assert.match(jams[2].fix, /^pause: resumed by the person after/);
 });
 
 test('Pause now sends Esc to a session in a turn, and a plain Pause does not', async (t) => {

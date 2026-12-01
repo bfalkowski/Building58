@@ -7,7 +7,8 @@
 // The usage-limit wording is taken from what Claude Code prints and from public reports of it: "5-hour limit
 // reached ∙ resets 3pm", "Claude usage limit reached. Your limit will reset at 3pm (Europe/Berlin).",
 // "Weekly limit reached ∙ resets Dec 5, 10am" and the old "Claude AI usage limit reached|1760000000". No sample
-// from this room has been captured yet, so a message in another wording does not pause the room.
+// from this room has been captured yet, and the message must start its line (a session that quotes it in a
+// sentence or a file it reads does not pause the room), so a message in another wording does not pause the room.
 // See docs/manual/how-it-works.html#room-pause.
 'use strict';
 
@@ -42,8 +43,8 @@ function untilOf(value, now) {
   return { at };
 }
 
-const LIMIT = /(?:5-hour|five-hour|weekly|opus|sonnet|session|usage)\s*limit\s*(?:reached|will\s*reset)[^\n]{0,60}?resets?(?:\s*at)?\s*([^\n(.]{1,30})/i;
-const OLD_LIMIT = /usage limit reached\|(\d{10})/i;
+const LIMIT = /(?:^|[\r\n])[^\w\r\n]{0,6}(?:claude\s*)?(?:5-hour|five-hour|weekly|opus|sonnet|session|usage)\s*limit\s*(?:reached|will\s*reset)[^\n]{0,60}?resets?(?:\s*at)?\s*([^\n(.]{1,30})/i;
+const OLD_LIMIT = /(?:^|[\r\n])[^\w\r\n]{0,6}(?:claude(?: ai)? )?usage limit reached\|(\d{10})/i;
 function usageLimit(text, now) {
   const plain = String(text || '');
   const old = OLD_LIMIT.exec(plain);

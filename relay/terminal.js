@@ -491,6 +491,7 @@ const heldForUpdate = (t, brief) => (brief === 'prompt' ? restarting() : holding
 const LIMIT_SEEN = 400;
 function noteUsageLimit(channel, t, buf) {
   t.limitTail = ((t.limitTail || '') + buf.toString('utf8').replace(ANSI, '')).slice(-LIMIT_SEEN);
+  if (t.state === 'working') return;
   const found = pausePlan.usageLimit(t.limitTail, Date.now());
   if (found && pause.fromUsageLimit(channel, found.at, plainName(t.who) || 'a session')) t.limitTail = '';
 }
