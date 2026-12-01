@@ -10,6 +10,10 @@ const STEPS = 'Do these steps and push nothing else: 1. git fetch origin 2. git 
 const first = (pr) => 'Your PR ' + pr + ' conflicts with main, so it gets no review until the conflict is gone. ' + STEPS;
 const again = (pr, head, files) => 'Your PR ' + pr + ' still conflicts with main at ' + head.slice(0, 7) + ' after your push.' + (files.length ? ' The conflicting files are: ' + files.join(', ') + '.' : '') + ' ' + STEPS;
 
+const stuckWords = (jobs) => (jobs || []).length ? ' Your command ' + jobs.map((j) => j.command + ' has done nothing for ' + j.minutes + ' minutes').join(', and ') + ', so end it first: a stuck command is why a turn ends without the merge.' : '';
+const retry = (pr, head, branch, files, jobs) => 'Your PR ' + pr + ' still conflicts with main at ' + head.slice(0, 7) + ', and your last turn ended without a merge of main.' + stuckWords(jobs) + (files && files.length ? ' The conflicting files are: ' + files.join(', ') + '.' : '')
+  + ' Run exactly these, one at a time, in your checkout: git fetch origin; git merge origin/main --no-edit; git status; edit each conflicting file and keep both sides; git add <file>; git commit --no-edit; npm test, in the foreground; git push origin ' + (branch || 'HEAD') + '. Push nothing else.';
+
 async function conflictFiles(cwd) {
   if (!cwd) return [];
   try {
@@ -19,4 +23,4 @@ async function conflictFiles(cwd) {
   } catch (e) { return []; }
 }
 
-module.exports = { STEPS, first, again, conflictFiles };
+module.exports = { STEPS, first, again, retry, conflictFiles };

@@ -59,7 +59,7 @@ const { claim } = require('./lockfile.js');
 const plan = require('./autopilot-plan.js');
 const floor = require('./floor.js');
 const chat = require('./chat.js');
-const { livenessOf } = require('./liveness.js');
+const { livenessOf, stuckJobsOf } = require('./liveness.js');
 const nudge = require('./nudge.js');
 const { BUILDING } = require('./building-states.js');
 const { holdOf } = require('./merge-hold.js');
@@ -67,6 +67,7 @@ const runs = require('./autopilot-runs.js');
 const pushHold = require('./push-hold.js');
 const pipeline = require('./pipeline.js');
 const { oneLine } = require('./clean.js');
+const conflictText = require('./conflict-text.js');
 
 const FILE = state.file('autopilot.json', 'RELAY_AUTOPILOT_FILE');
 const ghDoor = require('./gh.js');
@@ -450,11 +451,12 @@ async function lookAt(channel, task) {
   } else if (d.act === 'person') handOver(channel, task, rec, d.why, d.reason, (v && v.commit) || pr.headRefOid);
 }
 const CONFLICT_KEY = (task) => 'autopilot-conflict ' + task.pr;
-const MERGE_MAIN = ' ' + require('./conflict-text.js').STEPS + ' A follow-up review checks how you resolved it.';
-function conflictAsk(channel, task, rec, pr) {
+const MERGE_MAIN = ' ' + conflictText.STEPS + ' A follow-up review checks how you resolved it.';
+async function conflictAsk(channel, task, rec, pr, dev) {
   const again = rec.conflictAsks > 1;
-  const text = (again ? 'Your PR ' + task.pr + ' still conflicts with main at ' + pr.headRefOid.slice(0, 7) + ', and your last turn ended without a merge of main.'
-    : 'Your PR ' + task.pr + ' was reviewed, but it conflicts with main.') + MERGE_MAIN;
+  const jobs = again && dev ? stuckJobsOf(dev).map((j) => ({ command: oneLine(j.command, 120), minutes: Math.floor((Date.now() - j.since) / 60000) })) : [];
+  const files = again ? await conflictText.conflictFiles(task.worktree) : [];
+  const text = again ? conflictText.retry(task.pr, pr.headRefOid, task.branch, files, jobs) : 'Your PR ' + task.pr + ' was reviewed, but it conflicts with main.' + MERGE_MAIN;
   delivery.save(channel, { key: CONFLICT_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text,
     on: (what) => { if (what === 'delivered' && rec.conflictAt === pr.headRefOid) { rec.conflictTypedAt = Date.now(); save(); } } });
 }
@@ -466,7 +468,7 @@ function droppedAsk(rec, dev) {
 async function askToMergeMain(channel, task, rec, pr, dev) {
   const pending = delivery.pending(channel).some((d) => d.key === CONFLICT_KEY(task));
   const same = rec.conflictAt === pr.headRefOid;
-  if (same && pending) { conflictAsk(channel, task, rec, pr); return false; }
+  if (same && pending) { await conflictAsk(channel, task, rec, pr, dev); return false; }
   const dropped = same && droppedAsk(rec, dev);
   if (same && dropped) {
     const fresh = await ghDoor.pr(task.pr, task.repo, { fresh: true }).catch(() => null);
@@ -490,7 +492,7 @@ async function askToMergeMain(channel, task, rec, pr, dev) {
   else if (!step.first) note(channel, 'PR ' + number(task.pr) + ' still conflicts with main after its Dev\'s turn ended, so its Dev was asked once more.');
   else note(channel, 'PR ' + number(task.pr) + ' conflicts with main, so its Dev was asked to merge main.');
   rec.conflictAt = pr.headRefOid; rec.conflictTypedAt = null; rec.apiSeq = chOf(channel).apiSeq || 0; save();
-  conflictAsk(channel, task, rec, pr);
+  await conflictAsk(channel, task, rec, pr, dev);
   return false;
 }
 const APIMAIN_KEY = (task) => 'autopilot-api-main ' + task.pr;
