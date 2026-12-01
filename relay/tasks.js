@@ -172,7 +172,7 @@ function baseProblem(base) {
 }
 
 const creating = new Map();
-const BUILDING = ['building', 'changes_requested'];
+const { BUILDING } = require('./building-states.js');
 const counts = (t) => BUILDING.includes(t.state) && !t.movedBackByRelay;
 const building = (channel, except) => tasksOf(channel).filter((t) => t !== except && counts(t) && (t.bringBack || terminal.find(channel, t.owner && t.owner.terminal))).length + (creating.get(channel) || 0);
 const atLimit = () => [409, { ok: false, error: 'wip_limit', message: wipLimit() + ' tasks are already being built. Finish one first, or raise the WIP limit in Settings.' }];
