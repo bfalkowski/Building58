@@ -33,7 +33,7 @@ const GONE = 'its task is gone';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CUT = ['working', 'waiting'];
-const BUILDING = ['building', 'changes_requested'];
+const { BUILDING } = require('./building-states.js');
 const CONTINUE = 'The relay restarted while you were in a turn, so that turn was cut short. Go on with your task from where you stopped.';
 const CONTINUE_KEY = (sessionId) => 'continue after restart ' + sessionId;
 function continueCutTurn(channel, s, task, ctx) {

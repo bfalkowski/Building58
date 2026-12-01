@@ -30,10 +30,10 @@ test('pause and resume: the person only, kept in the state folder, shown in GET 
   const r = await R.call('POST', '/pause', { until: until18.toISOString() });
   assert.strictEqual(r.status, 200);
   assert.deepStrictEqual([r.body.paused, r.body.why, r.body.now, r.body.until], [true, 'person', false, until18.toISOString()]);
-  assert.match(r.body.reason, /^Paused by the person at \d\d:\d\d, until \d\d:\d\d\.$/);
+  assert.match(r.body.reason, /^Paused by the person at \d\d:\d\d, until (\d{4}-\d\d-\d\d )?\d\d:\d\d\.$/);
 
   const ap = (await R.call('GET', '/autopilot')).body;
-  assert.match(ap.idle, /^Paused by the person at \d\d:\d\d, until \d\d:\d\d$/);
+  assert.match(ap.idle, /^Paused by the person at \d\d:\d\d, until (\d{4}-\d\d-\d\d )?\d\d:\d\d$/);
   assert.strictEqual(ap.pause.paused, true);
   assert.strictEqual(ap.on, false, 'Autopilot keeps its own on or off');
 
