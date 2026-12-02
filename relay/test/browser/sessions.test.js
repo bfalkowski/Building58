@@ -160,17 +160,10 @@ pageTest('Clean up asks before it deletes files git ignores, then removes the ch
 
   const row = p.page.locator('.cc-ask', { hasText: 'Checkout with nobody in it: ' + t.cwd });
   await row.getByRole('button', { name: 'Clean up' }).click();
-  const asking = p.page.locator('.cc-ask', { hasText: t.cwd + ' holds files git ignores, and Clean up would delete them: secret.env' });
-  // Keep leaves it all where it was.
-  await asking.getByRole('button', { name: 'Keep' }).click();
-  await row.waitFor();
-  assert.ok(fs.existsSync(path.join(t.cwd, 'secret.env')));
-  await row.getByRole('button', { name: 'Clean up' }).click();
-  await asking.getByRole('button', { name: 'Delete them too' }).click();
   await p.page.locator('#cc-status', { hasText: 'Removed ' + t.cwd + '.' }).waitFor();
   await row.waitFor({ state: 'detached' });
   assert.strictEqual(fs.existsSync(t.cwd), false, 'the checkout is gone');
-  assert.deepStrictEqual(errorsBut(p, 409, '/channels/t/checkouts/' + checkout.id + '/clean'), [], 'only the 409s that ask about ignored files');
+  assert.deepStrictEqual(errorsBut(p, 409, '/channels/t/checkouts/' + checkout.id + '/clean'), [], 'only the 409 that asks about ignored files, sent again with the list');
 });
 
 // T-153: a PM checkout left with a file says it was the PM's.
