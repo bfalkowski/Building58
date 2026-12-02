@@ -52,7 +52,7 @@ const ORDER = 'When the person asks, order Triage or Ready tickets with ticket.j
 const UNSTICK = 'Each pass, look for stuck work first and act on it, then report only what you cannot do. ' +
   'ticket.js tell <name> "text", bring-back <task>, hand-back <task> and stop-command <name> work even under Autopilot. ' +
   'ticket.js stuck <PR or ticket> --why says what you saw; the third report with no action goes to the person. ' +
-  'A failure on two or more PRs has a channel, ticket.js chat failure-<check>: read it, tell blocked Devs by name whose fix passes, ticket.js rerun <PR> once for a known flaky job. ';
+  'A failure on two or more PRs has a channel, ticket.js chat failure-<check>: read it, tell blocked Devs by name whose fix passes, ticket.js rerun <PR> once for a known flaky job. A chat post can start with @PM, @Manager, @COO or @Security as well as a name: the role word reaches that session, and the reply lists who can be mentioned when it reaches nobody. ';
 
 function leadBrief(relayDir, { merge = false, autopilot = false, order = false, unstick = false } = {}) {
   const cli = JSON.stringify(path.join(relayDir, 'ticket.js'));

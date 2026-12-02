@@ -12,7 +12,11 @@ process.env.FAKE_GH_DIR = dir;
 process.env.GH_CMD = path.join(__dirname, 'fake-gh.js');
 process.env.RELAY_GH_BUDGET = 'off';
 const PR = 'https://github.com/o/r/pull/7';
-const say = (more) => fs.writeFileSync(path.join(dir, 'answers.json'), JSON.stringify(Object.assign({ prs: { [PR]: { state: 'OPEN', headRefOid: 'abc', statusCheckRollup: [] } } }, more)));
+const say = (more) => {
+  const next = path.join(dir, 'answers.json.next');
+  fs.writeFileSync(next, JSON.stringify(Object.assign({ prs: { [PR]: { state: 'OPEN', headRefOid: 'abc', statusCheckRollup: [] } } }, more)));
+  fs.renameSync(next, path.join(dir, 'answers.json'));
+};
 say({});
 const door = require('../gh.js');
 const calls = () => (fs.existsSync(path.join(dir, 'calls.log')) ? fs.readFileSync(path.join(dir, 'calls.log'), 'utf8') : '').split('\n').filter((l) => l.startsWith('pr view'));
@@ -148,4 +152,32 @@ test('a read of a PR is not a write', async () => {
   await kept();
   await door.run(['pr', 'view', PR]);
   assert.strictEqual((await door.pr(PR)).state, 'OPEN');
+});
+
+test('a shared lookup is made once, and held while the limit is used up', async () => {
+  let made = 0;
+  const look = async () => { made++; return { n: made }; };
+  const first = await Promise.all([door.shared('k1', PR, look), door.shared('k1', PR, look)]);
+  assert.strictEqual(made, 1);
+  assert.deepStrictEqual(first[1], { n: 1 });
+  assert.deepStrictEqual(await door.shared('k1', PR, look), { n: 1 }, 'kept for a few seconds');
+  const saved = Object.assign({}, door.budget);
+  Object.assign(door.budget, { remaining: 5, limit: 5000, reset: Date.now() + 60000 });
+  try {
+    assert.ok(door.paused());
+    assert.deepStrictEqual(await door.shared('k1', PR, look), { n: 1 }, 'what was kept answers while paused');
+    assert.match((await door.shared('k2', PR, look)).held, /hourly limit/);
+    assert.strictEqual(made, 1, 'a paused relay makes no call');
+  } finally { Object.assign(door.budget, saved); }
+});
+
+test('a write to a PR drops the kept shared answers, and no PR is kept too', async () => {
+  let made = 0;
+  const look = async () => { made++; return null; };
+  await door.shared('k3', '', look);
+  await door.shared('k3', '', look);
+  assert.strictEqual(made, 1, 'null is kept');
+  await door.exec(['pr', 'comment', PR, '--body', 'x']);
+  await door.shared('k3', '', look);
+  assert.strictEqual(made, 2, 'a write makes the next ask look again');
 });

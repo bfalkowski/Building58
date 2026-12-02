@@ -290,6 +290,20 @@ test('a merge pulls into the relay folder only when the merged PR is in the rela
   assert.strictEqual(pullsRelay(null, relayDir), false);
 });
 
+test('a merge pulls into the relay folder when the task is in another clone of the relay\'s GitHub repo, on the relay\'s branch', () => {
+  const os = require('os'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pulls-relay-clone-'));
+  const clone = (name, url) => { const d = path.join(dir, name); execFileSync('git', ['init', '-q', d]); execFileSync('git', ['remote', 'add', 'origin', url], { cwd: d }); return d; };
+  const relayDir = clone('relay', 'https://github.com/Owner/Room.git'), other = clone('other', 'git@github.com:owner/room.git');
+  const elsewhere = clone('elsewhere', 'https://github.com/owner/project.git'), bare = path.join(dir, 'bare'); fs.mkdirSync(bare);
+  const { pullsRelay } = require('../autopilot-plan.js');
+  assert.strictEqual(pullsRelay(other, relayDir, 'main', 'main'), true, 'a separate clone of the same GitHub repo');
+  assert.strictEqual(pullsRelay(other, relayDir, undefined, 'main'), true, 'no recorded base means main');
+  assert.strictEqual(pullsRelay(other, relayDir, 'release', 'main'), false, 'a merge on another branch is not main');
+  assert.strictEqual(pullsRelay(elsewhere, relayDir, 'main', 'main'), false, 'another GitHub repo');
+  assert.strictEqual(pullsRelay(bare, relayDir, 'main', 'main'), false, 'a folder with no remote');
+});
+
 // 812: PRs 794 and 803 failed CI on a red main while their Dev's session had ended. With no review, Autopilot waited, and with a merge verdict it
 // handed over, so the Lead brought each Dev back by hand ("Dev idle" jams).
 test('red CI on a PR whose Dev is not running brings the Dev back to fix it', () => {
@@ -303,4 +317,16 @@ test('red CI on a PR whose Dev is not running brings the Dev back to fix it', ()
   assert.strictEqual(reviewed.act, 'bring-back');
   assert.strictEqual(reviewed.for, 'red');
   assert.strictEqual(forPr(pr({ statusCheckRollup: red }), FILES, merge, 1, 2, false).act, 'person', 'a running Dev keeps the old hand over');
+});
+test('a stale verdict with a red head brings a gone Dev back, since the red gate holds the follow-up review', () => {
+  const red = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' }];
+  const moved = pr({ headRefOid: 'b'.repeat(40), statusCheckRollup: red });
+  const fix = { kind: 'fix', commit: HEAD, posted: true };
+  for (const verdict of [merge, fix]) {
+    const gone = forPr(moved, FILES, verdict, 1, 5, true);
+    assert.strictEqual(gone.act, 'bring-back');
+    assert.strictEqual(gone.for, 'red');
+    assert.strictEqual(forPr(moved, FILES, verdict, 1, 5, false).act, 'wait', 'a running Dev is left to fix it');
+    assert.strictEqual(forPr({ ...moved, statusCheckRollup: green }, FILES, verdict, 1, 5, true).act, 'wait', 'with green CI the follow-up review is awaited');
+  }
 });

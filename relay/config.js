@@ -114,8 +114,8 @@ const SETTINGS = [
     what: 'How much the PM may do about the ticket Autopilot is about to start. Each rung does everything the rungs below it do. 0 Off: no check. 1 Advise: the PM checks each ticket and writes its view on the ticket, and Autopilot starts it anyway. 2 Hold and propose: when the PM says not needed, duplicate or part of another ticket, the ticket does not start and the PM files a proposal for you to approve; when it says another first, Autopilot checks that ticket next. 3 Order: the PM may also set the priority and place of tickets in Triage or Ready, with ticket.js priority and ticket.js order. 4 Close and merge: the PM carries out its own close, replace and merge, and writes on the ticket what it did and why. Only you change the rung, and your change to a ticket wins. If more than one PM is running, only the newest counts.' },
   { name: 'pmCheckMinutes', group: 'COO and PM', tab: 'roles', label: 'Wait for the PM\'s check for', unit: 'minutes', env: 'RELAY_PM_CHECK_MS', scale: 1 / 60000, def: 10, min: 1, max: 120,
     what: 'How long Autopilot waits for the PM to answer its check of a ticket. If the PM does not answer in time, or no PM is running, Autopilot starts the ticket and says so in its notes.' },
-  { name: 'pmSortHours', group: 'COO and PM', tab: 'roles', label: 'PM sorts the Board every', unit: 'hours', env: 'RELAY_PM_SORT_HOURS', def: 0, min: 0, max: 168, zero: true,
-    what: 'How often the relay asks the PM to look at every Triage and Ready ticket, do what its PM trust rung allows, and post a short summary in the chat. It asks only while no ticket is starting, and only of a PM that is running. At rung 1 the PM only writes advice, and at rung 0 (Off) nothing is asked. 0 stops it.' },
+  { name: 'pmSortHours', group: 'COO and PM', tab: 'trust', label: 'PM sorts the Board every', unit: 'hours', env: 'RELAY_PM_SORT_HOURS', def: 0, defFor: () => (get('pmTrust') >= 3 ? 6 : 0), min: 0, max: 168, zero: true,
+    what: 'How often the relay asks the PM to look at every Triage and Ready ticket, do what its PM trust rung allows, and post a short summary in the chat. It asks only while no ticket is starting, and only of a PM that is running. At rung 1 the PM only writes advice, and at rung 0 (Off) nothing is asked. 0 stops it. Until you set a value, the default is 0 below rung 3 and 6 hours at rung 3 or 4. A value you set, 0 too, always wins.' },
   { name: 'pmTalkMinutes', group: 'COO and PM', tab: 'roles', label: 'Keep the PM after you type for', unit: 'minutes', env: 'RELAY_PM_TALK_MINUTES', def: 30, min: 1, max: 600,
     what: 'After you type to the PM, nobody can stop the PM as idle for this long.' },
   ...[['lead', 'The Lead', 'pstack:recall'],
@@ -129,6 +129,7 @@ const SETTINGS = [
     { name: role + 'Skills', group: 'Models and skills', tab: 'roles', label: who + ': skills', kind: 'skills', def, check: skills.skillsOk, about: skills.about, rule: 'is empty, or up to 12 skill names such as mattpocock-skills:tdd, split by commas or spaces.',
       what: 'Skills its brief names, where they fit. Only the ones installed here go in. Empty: the brief names none.' }])
 ];
+const defOf = (s) => (s.defFor ? s.defFor() : s.def);
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));
 
 let saved = {};
@@ -165,10 +166,10 @@ function get(name) {
   const s = BY_NAME.get(name);
   if (!s) throw new Error('No setting ' + name);
   const from = sourceOf(s);
-  return from === 'page' ? saved[name] : from === 'env' ? fromEnv(s) : s.def;
+  return from === 'page' ? saved[name] : from === 'env' ? fromEnv(s) : defOf(s);
 }
 const list = () => SETTINGS.map((s) => ({ name: s.name, group: s.group, tab: s.tab, label: s.label, unit: s.unit || null, kind: s.kind || 'number', env: s.env || null,
-  value: get(s.name), from: sourceOf(s), def: s.def, min: s.min, max: s.max, what: s.what, ...(s.about ? s.about(get(s.name)) : {}) }));
+  value: get(s.name), from: sourceOf(s), def: defOf(s), min: s.min, max: s.max, what: s.what, ...(s.about ? s.about(get(s.name)) : {}) }));
 
 const listeners = [];
 const onChange = (fn) => listeners.push(fn);
@@ -183,12 +184,14 @@ function set(body) {
   }
   for (const k of reset) if (!BY_NAME.has(k)) return [400, { ok: false, error: 'unknown_setting', message: 'There is no setting ' + String(k).slice(0, 40) + '.' }];
   const changed = [];
+  const derived = SETTINGS.filter((s) => s.defFor).map((s) => [s.name, get(s.name)]);
   for (const k of reset) if (Object.prototype.hasOwnProperty.call(saved, k)) { delete saved[k]; changed.push(k); }
   for (const [k, v] of Object.entries(values)) if (saved[k] !== v) { saved[k] = v; changed.push(k); }
   if (changed.length) {
     save();
     console.log('Settings changed on the page: ' + changed.map((k) => k + ' = ' + get(k)).join(', '));
-    for (const fn of listeners) { try { fn(changed); } catch (e) { console.error('A settings listener failed: ' + e.message); } }
+    const told = [...changed, ...derived.filter(([k, v]) => !changed.includes(k) && get(k) !== v).map(([k]) => k)];
+    for (const fn of listeners) { try { fn(told); } catch (e) { console.error('A settings listener failed: ' + e.message); } }
   }
   return [200, { ok: true, changed, settings: list() }];
 }

@@ -317,8 +317,16 @@ function build(input) {
     lead: leadOf(input.jams, from),
     skills: skillsOf(input.skills, from),
     dora: dora.build({ now, from, days: size.days, updates: input.updates, reds: input.reds, tickets }),
+    briefEval: briefEvalOf(input.briefEval),
     pm: { available: pmDays.some((d) => d.checked || d.held || d.closed || d.merged || d.moved), days: pmDays }
   };
+}
+
+function briefEvalOf(report) {
+  const j = report && report.judged;
+  if (!j || typeof j !== 'object') return { available: false };
+  const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
+  return { available: true, on: typeof j.on === 'string' ? j.on.slice(0, 10) : null, passed: n(j.passed), total: n(j.total), score: n(j.score) };
 }
 
 const cell = (v) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -359,6 +367,7 @@ function csv(data) {
   add('dora', '', 'time_to_restore', 'median_minutes', d4.enough ? d4.restore.medianMinutes : na);
   add('dora', '', 'time_to_restore', 'longest_minutes', d4.enough ? d4.restore.longestMinutes : na);
   for (const d of data.pm.days) for (const s of ['checked', 'held', 'closed', 'merged', 'moved', 'hoursSaved']) add('pm', d.day, '', s, d[s]);
+  if (data.briefEval.available) for (const k of ['passed', 'total', 'score']) add('pm_brief_eval', data.briefEval.on || '', '', k, data.briefEval[k]);
   for (const r of Object.keys(data.skills.roles)) { add('skill_calls', '', r, 'calls', data.skills.roles[r].calls); add('skill_calls', '', r, 'sessions', data.skills.roles[r].sessions); }
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }

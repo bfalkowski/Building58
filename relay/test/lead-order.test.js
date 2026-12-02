@@ -46,7 +46,7 @@ test('the Lead sets priority and order only with the switch on, only in Triage o
   assert.strictEqual((await R.call('POST', '/terminals/lead', { terminal: lead.id })).status, 200);
   const leadT = await tokenOf(lead), workerT = await tokenOf(worker), reviewerT = await tokenOf(reviewer);
   // A worker files one, which waits in Triage.
-  ids.T = (await R.call('POST', '/tickets', { title: 'In triage', priority: 'normal' }, workerT)).body.ticket.id;
+  ids.T = (await R.call('POST', '/tickets', { title: 'In triage', priority: 'normal', kind: 'feature' }, workerT)).body.ticket.id;
   const ticket = async (id) => (await R.call('GET', '/tickets/' + id)).body.ticket;
   const prio = (id, priority, who) => R.call('POST', '/tickets/' + id + '/edit', { priority }, who);
   const order = (id, where, who) => R.call('POST', '/tickets/' + id + '/order', where, who);

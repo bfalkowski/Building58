@@ -33,7 +33,7 @@ test('moving the board', async (t) => {
   const saved = () => JSON.parse(fs.readFileSync(file, 'utf8')).t;
   const start = async (extra) => (await R.call('POST', '/terminals', { cwd: repo, ...extra })).body;
   const talk = async (s) => { await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: s.sessionId.slice(0, 12), title: '' }); await sleep(200); };
-  const fileAs = async (headers, title) => (await R.call('POST', '/tickets', { title, repo }, headers)).body.ticket;
+  const fileAs = async (headers, title) => (await R.call('POST', '/tickets', { title, repo, priority: 'normal', kind: 'feature' }, headers)).body.ticket;
   const moveTicket = (id, to, headers) => R.call('POST', '/tickets/' + id + '/move', { to }, headers);
   const moveTask = (id, to, headers, extra) => R.call('POST', '/tasks/' + id + '/move', { to, ...extra }, headers);
 

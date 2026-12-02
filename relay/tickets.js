@@ -40,6 +40,10 @@ function kindFrom(value, all, agent) {
   if (agent && !known.includes(kind)) return { error: [400, { ok: false, error: 'bad_kind', message: 'Kind is one of: ' + known.join(', ') + '. Only the person adds a new kind.' }] };
   return { kind };
 }
+const NON_DEV = ['pm', 'coo', 'security', 'manager', 'reviewer', 'relay'];
+const isDev = (agent) => !!agent && !agent.lead && !agent.reviewOf && !NON_DEV.includes(agent.role);
+const FOLLOW_UPS = /^follow-ups of PR #?(\d+)$/i;
+const followUpsTitle = (n) => 'Follow-ups of PR ' + n;
 const MAX_LABELS = 5;
 const labelsOf = (all) => [...new Set(all.flatMap((t) => (Array.isArray(t.labels) ? t.labels : [])))].sort();
 function labelsFrom(value, all, agent) {
@@ -141,8 +145,13 @@ async function create(channel, body, agent) {
   if (text.length > MAX_BODY) return [400, { ok: false, error: 'bad_body', message: 'Keep the body to ' + MAX_BODY + ' characters.' }];
   const missing = agent && agent.role === 'pm' ? partsMissing(text) : [];
   if (missing.length) return [400, { ok: false, error: 'bad_body', message: 'A PM ticket\'s body has the parts What to build, Acceptance criteria, Blocked by and Out of scope, each at the start of its own line, such as "Blocked by: none". Missing: ' + missing.join(', ') + '.' }];
+  const dev = isDev(agent);
+  if (dev && (body.priority === undefined || body.priority === null || body.priority === '')) return [400, { ok: false, error: 'bad_priority', message: 'A Dev gives a priority: --priority ' + PRIORITIES.join(', ') + '. A real bug or jam risk is normal or high. All other follow-ups of one PR go in one ticket titled "Follow-ups of PR <n>", priority low.' }];
+  if (dev && !clean(body.kind)) return [400, { ok: false, error: 'bad_kind', message: 'A Dev gives a kind: --kind ' + KINDS.join(', ') + '. A real bug or jam risk is kind bug or jam.' }];
   const priority = body.priority === undefined ? 'normal' : String(body.priority);
   if (!PRIORITIES.includes(priority)) return [400, { ok: false, error: 'bad_priority', message: 'Priority is one of: ' + PRIORITIES.join(', ') + '.' }];
+  const followUps = FOLLOW_UPS.exec(title);
+  if (dev && followUps && priority !== 'low') return [400, { ok: false, error: 'bad_priority', message: 'A "' + followUpsTitle(followUps[1]) + '" ticket is priority low. A real bug or jam risk gets its own ticket, with its own title.' }];
   const from = agent ? agent.cwd : terminal.expand(body.repo);
   let repo;
   try { repo = await tasks.mainCheckout(from); } catch (e) {
@@ -186,6 +195,9 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   const { shapes, error: badShapes } = shapesFrom(askedShapes, all, null);
   if (badShapes) return badShapes;
   const live = all.filter((t) => t.status !== 'done' && t.status !== 'rejected');
+  const followUps = FOLLOW_UPS.exec(title);
+  const first = agent && followUps && all.find((t) => t.repo === repo && t.status !== 'rejected' && (FOLLOW_UPS.exec(t.title) || [])[1] === followUps[1]);
+  if (first) return [409, { ok: false, error: 'follow_ups_exist', ticket: first.id, message: 'Ticket ' + first.id + ' already holds the follow-ups of PR ' + followUps[1] + '. Add yours as a note there: ticket.js note ' + first.id + ' --body - <<\'EOF\'.' }];
   const same = (agent ? all.filter((t) => t.status !== 'done') : live).find((t) => t.repo === repo && t.title.toLowerCase() === title.toLowerCase() && (!t.base || t.base === base));
   if (same) return [200, { ok: true, duplicate: true, ticket: await view(channel, same, all) }];
   const approvedOnes = agent ? shapes.filter((id) => all.find((t) => t.id === id).status !== 'triage') : [];

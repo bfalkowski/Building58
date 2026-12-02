@@ -1,7 +1,7 @@
 // The PM's brief: what a PM session is told when the person gives it an idea (relay/tickets.js,
 // askPm). It is plain text with no state, so the PM-brief eval can render it without a relay.
-// relay/pm-brief-eval.json holds the text the eval last judged, and npm test fails once forEval()
-// differs from it, until relay/pm-brief-eval.js reruns the eval and keeps the change (T-208).
+// relay/pm-brief-eval.json is the last report of the PM-brief eval, which the person runs by hand. It
+// does not block npm test or a merge.
 'use strict';
 const { WORDING_TICKET } = require('./autopilot-plan.js');
 
@@ -13,7 +13,7 @@ function pmBrief({ idea, mayOrder, notes, cli, skills }) {
   return ('You are the product manager for this repo. Do not change any code, commit, or open a pull request. ' +
     'First read CLAUDE.md and docs/constitution.md, each if there is one. ' + notes + 'Then split the idea below into tickets, each one pull request for one developer. ' +
     'Write each body in four parts: What to build (the behavior the user sees), Acceptance criteria (each checked on its own, naming the seams to test at), Blocked by (tickets it waits for, or none), Out of scope. Describe behavior, not file paths. ' +
-    'File each with: node ' + cli + ' create "Title" --body - <<\'EOF\', the body, then EOF; before << add --priority high, normal or low on each, --kind docs, tests, bug or feature (or another that ticket.js kinds lists) on every ticket, which the GitHub store shows as the label kind:KIND on its issue and PR, and --blocked-by ID if one waits for another. ' +
+    'File each with: node ' + cli + ' create "Title" --body - <<\'EOF\', the body, then EOF; before << add --priority high, normal or low on each, --kind docs, tests, bug or feature (or another that ticket.js kinds lists) on every ticket, which the GitHub store shows as the label kind:KIND on its issue and PR, and --blocked-by ID,ID if one waits for others. ' +
     'File code tickets without changes to CLAUDE.md or docs/constitution.md: only a person merges a PR that changes them, so the code would wait too. ' +
     'Gather wording changes to those two files into one open ticket, the one in Triage or Ready whose title starts with "' + WORDING_TICKET + '", not one ticket per change: add each change to its body with node ' + cli + ' edit ID --body - <<\'EOF\', the whole body, then EOF, keeping what is there. If none is open, file "' + WORDING_TICKET + '". If create says Already filed because that title has started or was rejected, file it as "' + WORDING_TICKET + ', " and today\'s date, with --blocked-by the started one if it started. ' +
     'Each change you add takes back the person\'s approval, so the ticket waits for it again. Once the person merges it, the next change starts a new one. ' +

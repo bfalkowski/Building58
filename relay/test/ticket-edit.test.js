@@ -30,7 +30,7 @@ test('who can edit a ticket, and in which state', async (t) => {
   assert.strictEqual((await R.call('POST', '/terminals/lead', { terminal: lead.id })).status, 200);
   const pm = await start({ role: 'pm', title: 'PM: an idea' });
   const leadT = await tokenOf(lead), workerT = await tokenOf(worker), reviewerT = await tokenOf(reviewer), pmT = await tokenOf(pm);
-  ids.T = (await R.call('POST', '/tickets', { title: 'In triage', body: 'From a worker.' }, workerT)).body.ticket.id;
+  ids.T = (await R.call('POST', '/tickets', { title: 'In triage', body: 'From a worker.', priority: 'normal', kind: 'feature' }, workerT)).body.ticket.id;
   const ticket = async (id) => (await R.call('GET', '/tickets/' + id)).body.ticket;
   const edit = (id, changes, who) => R.call('POST', '/tickets/' + id + '/edit', changes, who);
   const edits = async (id) => (await ticket(id)).history.filter((h) => h.stage === 'edited');

@@ -185,8 +185,9 @@ const SCHEMAS = {
       changeFailure: obj({ available: B, updates: N(), failed: N(), failures: N(), kinds: obj({ redMain: N(), rollback: N(), revert: N() }, ['redMain', 'rollback', 'revert']), ratePercent: orNull(N()) }, ['available', 'updates', 'failed', 'failures', 'kinds', 'ratePercent']),
       restore: obj({ available: B, count: N(), open: N(), medianMinutes: orNull(N()), longestMinutes: orNull(N()) }, ['available', 'count', 'open', 'medianMinutes', 'longestMinutes'])
     }, ['enough', 'minUpdates', 'recordSince', 'updatesKept', 'deployment', 'leadTime', 'changeFailure', 'restore']),
-    pm: obj({ available: B, days: list({ type: 'object' }) }, ['available', 'days'])
-  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'skills', 'pm', 'dora']),
+    pm: obj({ available: B, days: list({ type: 'object' }) }, ['available', 'days']),
+    briefEval: obj({ available: B, on: orNull(S()), passed: orNull(N()), total: orNull(N()), score: orNull(N()) }, ['available'])
+  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'skills', 'pm', 'briefEval', 'dora']),
   Command: obj({
     action: S({ minLength: 1, description: 'A command of the world, such as say or idle. GET /channels/{channel} lists them as unknown_action does.' }),
     wait: { type: ['boolean', 'string'], description: 'false sends it and answers at once with its id.' },

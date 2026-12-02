@@ -12,6 +12,7 @@
 // the tasks (relay/tasks.js). Like the terminal, it answers only the room page on this machine.
 'use strict';
 const fs = require('fs');
+const path = require('path');
 const os = require('os');
 const state = require('./state.js');
 const files = require('./store.js');
@@ -118,10 +119,14 @@ function notePm(channel, verdict) {
   save();
 }
 
+function briefEvalReport() {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'pm-brief-eval.json'), 'utf8')); } catch (e) { return null; }
+}
+
 function inputOf(channel, range, now) {
   const runs = Object.values(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, jams: jams.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
+  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, briefEval: briefEvalReport(), jams: jams.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {
