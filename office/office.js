@@ -1872,6 +1872,13 @@
     b.classList.toggle('long', long);
     w.bubbleUntil = performance.now() + window.OfficeBubbles.showSecs(text, secs, long) * 1000;
   }
+  const wallSpot = new THREE.Vector3();
+  function wallButtonSpots(W, H) {
+    return elevButtons.filter((b) => b.userData.on === floorNow()).map((b) => {
+      b.getWorldPosition(wallSpot).project(camera);
+      return { floor: b.userData.floor, x: (wallSpot.x + 1) / 2 * W, y: (1 - wallSpot.y) / 2 * H };
+    });
+  }
   function tickTags() {
     const rect = canvas.getBoundingClientRect(), W = rect.width, H = rect.height, now = performance.now(), shown = [];
     for (const w of people) {
@@ -1905,7 +1912,9 @@
       b.hidden = now > boss.bubbleUntil;
       placeAt(b, (proj.x * 0.5 + 0.5) * W, (-proj.y * 0.5 + 0.5) * H);
     }
+    const spots = wallButtonSpots(W, H);
     for (const t of shown) {
+      t.el.style.pointerEvents = window.OfficeBubbles.coversSpot(t, spots) ? 'none' : '';
       placeAt(t.el, t.x, t.y);
       if (!t.bub.hidden) placeAt(t.bub, t.x, t.y - window.OfficeBubbles.GAP);
     }
@@ -2690,7 +2699,7 @@
     roster: () => ACTIONS.roster.run().people,
     focus: (id) => { follow = id ? byId[id] || null : null; introCam = false; return !!follow; },
     view: (name) => setView(name),
-    level: () => ({ floor: floorNow(), camera: xyz(camera.position), target: controls ? xyz(controls.target) : null, doors: { x0: ELEV.x0, x1: ELEV.x1, wall: ELEV.wall }, buttons: elevButtons.filter((b) => b.userData.on === floorNow()).map((b) => { const r = canvas.getBoundingClientRect(), v = b.getWorldPosition(new THREE.Vector3()).project(camera); return { floor: b.userData.floor, x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }), open: +elev.open.toFixed(2) }),
+    level: () => ({ floor: floorNow(), camera: xyz(camera.position), target: controls ? xyz(controls.target) : null, doors: { x0: ELEV.x0, x1: ELEV.x1, wall: ELEV.wall }, buttons: (() => { const r = canvas.getBoundingClientRect(); return wallButtonSpots(r.width, r.height).map((b) => ({ floor: b.floor, x: r.left + b.x, y: r.top + b.y })); })(), open: +elev.open.toFixed(2) }),
     direct,
     where,
     clock: (t) => { if (filmDrawn == null) filmDrawn = t; filmAt = t; return t; },
