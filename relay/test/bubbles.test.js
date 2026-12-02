@@ -54,3 +54,20 @@ test('a tag behind a desk with a tall bubble is moved above the bubble, and not 
   stackTags([flat, near]);
   assert.ok(near.y > tall.y - tall.h, 'with a one-line bubble it stacks lower than it does for a tall one');
 });
+
+test('a tag that would cover a place that must stay clear moves off it, up by default and down at the top', () => {
+  const button = { x: 400, y: 340, hw: 8, hh: 8 };
+  const over = { x: 405, y: 350, w: 60, h: 22 };
+  stackTags([over], [button]);
+  assert.ok(over.y <= button.y - button.hh, 'the tag sits above the place: ' + over.y);
+  const beside = { x: 480, y: 350, w: 60, h: 22 };
+  stackTags([beside], [button]);
+  assert.strictEqual(beside.y, 350, 'a tag that does not reach it stays where it is');
+  const high = { x: 400, y: 30, w: 60, h: 22 };
+  stackTags([high], [{ x: 400, y: 20, hw: 8, hh: 8 }]);
+  assert.ok(high.y - high.h >= 28 && high.y >= high.h, 'at the top it goes below the place and stays on screen: ' + high.y);
+  const pair = [{ x: 405, y: 350, w: 60, h: 22 }, { x: 405, y: 346, w: 60, h: 22 }];
+  stackTags(pair, [button]);
+  for (const t of pair) assert.ok(t.y <= button.y - button.hh || t.y - t.h >= button.y + button.hh, 'both clear it: ' + t.y);
+  assert.ok(Math.abs(pair[0].y - pair[1].y) >= 22, 'and they still clear each other');
+});

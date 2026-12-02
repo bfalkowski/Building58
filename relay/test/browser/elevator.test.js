@@ -74,6 +74,42 @@ test.describe('the elevator, with WebGL, in software', () => {
     assert.deepStrictEqual(p.errors, []);
   }, SOFTWARE);
 
+  pageTest('a tag that would sit over a wall button moves off it, stays shown, and the click at the button rides the elevator', () => o, async (p) => {
+    await open(p);
+    await p.page.evaluate(() => window.run.ready());
+    const aimed = await p.page.evaluate(async () => {
+      window.run.cast();
+      window.run.do({ action: 'speed', value: 0 });
+      const button = [-2.71, 1.3, -4.915], head = window.run.where('lead').at, anchor = [head[0], head[1] + 0.3, head[2]];
+      const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const aim = async (rise) => {
+        const through = [anchor[0], anchor[1] + rise, anchor[2]];
+        const away = through.map((v, i) => v - button[i]), len = Math.hypot(...away);
+        window.run.direct({ pos: through.map((v, i) => v + 10 * away[i] / len), target: button });
+        await frames();
+        return len;
+      };
+      const len = await aim(0.08);
+      const [exec, main] = window.run.level().buttons;
+      const wall = Math.hypot(exec.x - main.x, exec.y - main.y) / 0.2, onHead = wall * (10 + len) / 10;
+      await aim(10 / onHead);
+      return { anchor, onHead };
+    });
+    await until(p, () => [...document.querySelectorAll('.tag')].some((t) => !t.hidden));
+    const seen = await p.page.evaluate(() => {
+      const b = window.run.level().buttons.find((x) => x.floor === 'exec');
+      const tags = [...document.querySelectorAll('.tag')].filter((t) => !t.hidden).map((t) => t.getBoundingClientRect());
+      const top = document.elementFromPoint(b.x, b.y);
+      return { x: b.x, y: b.y, shown: tags.length, covering: tags.filter((r) => b.x >= r.left && b.x <= r.right && b.y >= r.top && b.y <= r.bottom).length, top: top && top.tagName + '.' + top.className, canvas: !!top && top.id === 'world' };
+    });
+    assert.ok(seen.shown > 0, 'the tags are still shown: ' + JSON.stringify([seen, aimed]));
+    assert.strictEqual(seen.covering, 0, 'no tag covers the wall button: ' + JSON.stringify([seen, aimed]));
+    assert.ok(seen.canvas, 'the click lands on the scene: ' + seen.top);
+    await p.page.mouse.click(seen.x, seen.y);
+    await until(p, () => window.run.level().floor === 'exec');
+    assert.deepStrictEqual(p.errors, []);
+  }, SOFTWARE);
+
   pageTest('the Manager\'s office button and the floor buttons agree on one view', () => o, async (p) => {
     await p.page.goto(o.address);
     await p.page.locator('#floor-exec').waitFor();

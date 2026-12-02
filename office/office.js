@@ -1898,7 +1898,11 @@
       if (!T.w) { T.w = T.tag.offsetWidth; T.h = T.tag.offsetHeight; }
       shown.push({ el: T.tag, bub: T.bub, x: sx, y: sy, w: T.bub.hidden ? T.w : Math.max(T.w, T.bub.offsetWidth), h: T.bub.hidden ? T.h : Math.max(T.h, window.OfficeBubbles.GAP + T.bub.offsetHeight) });
     }
-    window.OfficeBubbles.stackTags(shown);
+    const keep = elevButtons.filter((b) => b.userData.on === floorNow()).map((b) => {
+      b.getWorldPosition(proj).project(camera);
+      return { x: (proj.x * 0.5 + 0.5) * W, y: (-proj.y * 0.5 + 0.5) * H, hw: 8, hh: 8 };
+    });
+    window.OfficeBubbles.stackTags(shown, keep);
     if (boss.present && !tagFor[boss.id].bub.hidden) {
       const b = tagFor[boss.id].bub;
       boss.fig.head.getWorldPosition(proj); proj.y += 0.3; proj.project(camera);
