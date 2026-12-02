@@ -466,18 +466,18 @@ async function conflictAsk(channel, task, rec, pr, dev) {
   const files = again ? await conflictText.conflictFiles(task.worktree) : [];
   const text = again ? conflictText.retry(task.pr, pr.headRefOid, task.branch, files, jobs) : 'Your PR ' + task.pr + ' was reviewed, but it conflicts with main.' + MERGE_MAIN;
   delivery.save(channel, { key: CONFLICT_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text,
-    on: (what) => { if (what === 'delivered' && rec.conflictAt === pr.headRefOid) { rec.conflictTypedAt = Date.now(); save(); } } });
-}
-function droppedAsk(rec, dev) {
-  if (!rec.conflictTypedAt) return false;
-  if (!dev || dev.exited) return true;
-  return dev.state === 'idle' && (dev.turnAt || 0) >= rec.conflictTypedAt;
+    on: (what) => {
+      if (rec.conflictAt !== pr.headRefOid) return;
+      if (what === 'delivered') { rec.conflictTypedAt = Date.now(); rec.conflictTurnAt = null; save(); }
+      else if (what === 'expired') { rec.conflictExpired = true; save(); }
+    } });
 }
 async function askToMergeMain(channel, task, rec, pr, dev) {
   const pending = delivery.pending(channel).some((d) => d.key === CONFLICT_KEY(task));
   const same = rec.conflictAt === pr.headRefOid;
   if (same && pending) { await conflictAsk(channel, task, rec, pr, dev); return false; }
-  const dropped = same && droppedAsk(rec, dev);
+  if (same && plan.ownTurn(rec, dev)) { rec.conflictTurnAt = dev.turnAt; save(); }
+  const dropped = same && plan.droppedAsk(rec, dev);
   if (same && dropped) {
     const fresh = await ghDoor.pr(task.pr, task.repo, { fresh: true }).catch(() => null);
     if (!fresh || fresh.headRefOid !== pr.headRefOid || fresh.mergeStateStatus !== 'DIRTY') return false;
@@ -499,7 +499,7 @@ async function askToMergeMain(channel, task, rec, pr, dev) {
   if (step.moved) note(channel, 'PR ' + number(task.pr) + ' conflicts again at ' + at + ' after its Dev merged main, since main moved. That is not counted against the Dev, so it was asked again.');
   else if (!step.first) note(channel, 'PR ' + number(task.pr) + ' still conflicts with main after its Dev\'s turn ended, so its Dev was asked once more.');
   else note(channel, 'PR ' + number(task.pr) + ' conflicts with main, so its Dev was asked to merge main.');
-  rec.conflictAt = pr.headRefOid; rec.conflictTypedAt = null; rec.apiSeq = chOf(channel).apiSeq || 0; save();
+  rec.conflictAt = pr.headRefOid; rec.conflictTypedAt = null; rec.conflictTurnAt = null; rec.conflictExpired = false; rec.apiSeq = chOf(channel).apiSeq || 0; save();
   await conflictAsk(channel, task, rec, pr, dev);
   return false;
 }
@@ -516,7 +516,7 @@ const REDBACK_KEY = (task) => 'autopilot-red-back ' + task.pr;
 const FIXBACK_KEY = (task) => 'autopilot-fix-back ' + task.pr;
 function tellAgain(channel, task, rec, d, pr) {
   const waiting = (key) => delivery.pending(channel).some((x) => x.key === key);
-  if (d.for === 'conflict' && rec.conflictAt === pr.headRefOid && !waiting(CONFLICT_KEY(task))) { rec.conflictTypedAt = null; save(); conflictAsk(channel, task, rec, pr); return; }
+  if (d.for === 'conflict' && rec.conflictAt === pr.headRefOid && !waiting(CONFLICT_KEY(task))) { rec.conflictTypedAt = null; rec.conflictTurnAt = null; rec.conflictExpired = false; save(); conflictAsk(channel, task, rec, pr); return; }
   if (d.for === 'red') { if (!waiting(REDBACK_KEY(task))) delivery.save(channel, { key: REDBACK_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text: pushHold.RED_CI_TEXT + ' PR: ' + task.pr + ' Run gh pr checks ' + task.pr + ' to see which check failed. Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' }); return; }
   const v = latest(rec), url = v && postOf(channel, v);
   if (d.for !== 'fix' || !url || waiting(FIXBACK_KEY(task))) return;
