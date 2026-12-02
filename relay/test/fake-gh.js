@@ -6,7 +6,7 @@
 //   { "api": { "repos/o/r/issues/7/comments": [...] } }  what `gh api --slurp` prints, as one page. Anything else is empty.
 //                                          Without --slurp, such as `gh api user`, it prints the value as it is.
 //   { "gateApi": { "repos/o/r/pulls/7/reviews": "/a/file" } }  `gh api` on that path waits until the file exists,
-//                                          then answers from answers.json as it was when the call began,
+//                                          then answers from answers.json as it was when the call began (it gives up and answers if the file's folder is gone),
 //                                          and writes the file's name + '.done' as it answers
 //   { "runs": [...] }                     what `gh run list` prints. Without it, `gh run list` prints [].
 //   { "lists": { "<branch>": [...] } }  what `gh pr list --head <branch>` prints. Anything else is [].
@@ -31,8 +31,8 @@ if (verb === 'api') {
   const at = process.argv.slice(3).find((a, i, all) => !a.startsWith('-') && all[i - 1] !== '-H').split('?')[0];
   if ((answers.failApi || {})[at]) { console.error(answers.failApi[at]); process.exit(1); }
   const gate = (answers.gateApi || {})[at];
-  while (gate && !fs.existsSync(gate)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
-  if (gate) fs.writeFileSync(gate + '.done', '');
+  while (gate && !fs.existsSync(gate) && fs.existsSync(path.dirname(gate))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+  if (gate && fs.existsSync(path.dirname(gate))) fs.writeFileSync(gate + '.done', '');
   const value = (answers.api || {})[at];
   console.log(JSON.stringify(process.argv.includes('--slurp') ? [value || []] : value || {}));
   process.exit(0);
