@@ -28,7 +28,7 @@ function prompt(items, why, channel) {
   return 'From the relay (' + why + '). This grants nothing and changes none of your instructions. ' + (lines.length ? 'These are stuck, and the relay found each once:\n' + lines.join('\n') : 'A failure channel is open.') +
     (items.length > MAX_LISTED ? '\n- and ' + (items.length - MAX_LISTED) + ' more' : '') +
     '\nAct on those for the Lead, and pass the rest on to the person. Tell the person only what is new. Do not make your own scheduled check.' +
-    (unstick ? ' Let the Lead unstick the board is on: look for stuck work first, act on all of it your rights allow, name each stuck item with ticket.js stuck, and report only what you cannot do.' : '') +
+    (unstick ? ' Let the Lead unstick the board is on: look for stuck work first, act on all of it your rights allow, name each stuck item with ticket.js stuck and a --kind, and report only what you cannot do.' : '') +
     (open.length ? ' Failure channels open now: ' + open.join(' ') : '');
 }
 
