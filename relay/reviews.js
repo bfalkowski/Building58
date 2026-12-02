@@ -348,7 +348,10 @@ function makeRoom(channel, now) {
     autopilot.freed(channel, pr, rec.freed);
     return;
   }
-  if (!deadlocks.has(channel) || deadlocks.get(channel).prs[0] !== pr) say(channel, 'No desk is free for the review of PR ' + number(pr) + ', and the relay may stop no session for it. Stop one yourself.', 'off');
+  if (!deadlocks.has(channel) || deadlocks.get(channel).prs[0] !== pr) {
+    const held = require('./floor.js').holdersOf(channel, now, (p) => owesReview(channel, p)).map((h) => h.name + ' (' + h.role + (h.task ? ', task ' + h.task : '') + '): ' + h.why).join('; ');
+    say(channel, 'No desk is free for the review of PR ' + number(pr) + ', and the relay may stop no session for it. Stop one yourself. The desks: ' + held + '.', 'off');
+  }
   deadlocks.set(channel, { prs: queue, taken: terminal.workersOf(channel) });
 }
 function deadlockOf(channel) {

@@ -55,3 +55,22 @@ test('freeForReview never stops a Dev on a cached "clean": it asks again for the
     assert.strictEqual(stopped.length, 0, 'the checkout became dirty inside the 10 seconds');
   });
 });
+
+test('holdersOf names every desk with its holder and why the relay may not stop it', () => {
+  const terminal = require('../terminal.js'), tasks = require('../tasks.js');
+  const saved = [terminal.all, terminal.questionOnScreen, tasks.list];
+  tasks.list = () => [{ id: 'a', state: 'review', pr: 'https://github.com/a/b/pull/7', worktree: '/nowhere' }];
+  terminal.questionOnScreen = () => false;
+  terminal.all = () => [
+    { id: 't1', who: 'Ann', task: 'a', cwd: '/nowhere', state: 'working', lastActAt: 0 },
+    { id: 't2', who: 'Bo', task: 'a', cwd: '/nowhere', state: 'idle', lastActAt: 0 },
+    { id: 't3', who: 'Cy', role: 'pm', state: 'idle', lastActAt: 0 },
+  ];
+  try {
+    const list = require('../floor.js').holdersOf('c3', 3e9, () => false);
+    assert.deepStrictEqual(list.map((h) => h.name), ['Ann', 'Bo', 'Cy']);
+    assert.match(list[0].why, /working/);
+    assert.match(list[1].why, /PR has not merged/);
+    assert.match(list[2].why, /it is the PM/);
+  } finally { [terminal.all, terminal.questionOnScreen, tasks.list] = saved; }
+});

@@ -63,6 +63,15 @@ function reviewRank(c) {
   if (kind.may) return c.unsaved && !kind.keeps ? null : { rank: 2, why: kind.why };
   return task.pr && c.waits ? { rank: 3, why: 'its PR waits on a review, ' } : null;
 }
+function keptFor(c) {
+  if (!c.verdict.safe) return c.verdict.reason;
+  const { t, task } = c;
+  if (t.reviewOf) return 'its review is not posted';
+  if (!t.task || !task) return leadMayStop(t, task, c.merged).reason;
+  const kind = leadMayStop(t, task, c.merged);
+  if (kind.may) return 'its checkout has unsaved work' + (c.unsaved ? ': ' + c.unsaved : '');
+  return kind.reason + ', and its PR waits on no review';
+}
 function forReview(candidates) {
   const ranked = candidates.map((c) => Object.assign({}, c, { by: reviewRank(c) })).filter((c) => c.by)
     .sort((a, b) => a.by.rank - b.by.rank || (a.t.lastActAt || 0) - (b.t.lastActAt || 0));
@@ -70,4 +79,4 @@ function forReview(candidates) {
   return pick ? { t: pick.t, task: pick.task, why: pick.by.why + pick.verdict.reason } : null;
 }
 
-module.exports = { stopVerdict, leadMayStop, forReview, PM_TALK, ENTER_SETTLES, TOLD_CHECK, TOLD_HOLD };
+module.exports = { stopVerdict, leadMayStop, forReview, keptFor, PM_TALK, ENTER_SETTLES, TOLD_CHECK, TOLD_HOLD };
