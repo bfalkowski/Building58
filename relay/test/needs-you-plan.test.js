@@ -165,6 +165,27 @@ test('a posted merge verdict after the hand-over: merge the PR, unless newer com
   assert.deepStrictEqual(old.link, { url: PR });
 });
 
+test('a handed-over verdict line is left out while a review of the newer commit runs', () => {
+  for (const current of [true, false, null]) {
+    for (const kind of ['merge', 'fix']) {
+      assert.deepStrictEqual(listOf({ tasks: [task({ state: 'waiting_on_you', pr: PR, handedOver: STALL, reviewRuns: true, reviewedSince: posted({ kind, current }) })] }), [], kind + ' ' + current);
+    }
+  }
+});
+
+test('a merge verdict does not say merge while the pipeline runs or fails', () => {
+  const [item] = listOf({ tasks: [task({ state: 'waiting_on_you', pr: PR, handedOver: STALL, pipelineWaits: true, reviewedSince: posted({ kind: 'merge' }) })] });
+  assert.strictEqual(item.kind, 'handed-over');
+  assert.strictEqual(item.line, 'Wait for the pipeline of PR #12 (T-5): the review of 0fdd14b says merge, but its pipeline is running or failing. ' + PR + '#issuecomment-9');
+  assert.deepStrictEqual(item.link, { url: PR });
+});
+
+test('a merge verdict does not say merge while the PR\'s latest commit is not known', () => {
+  const [item] = listOf({ tasks: [task({ state: 'waiting_on_you', pr: PR, handedOver: STALL, reviewedSince: posted({ kind: 'merge', current: null }) })] });
+  assert.doesNotMatch(item.line, /^Merge/);
+  assert.strictEqual(item.line, 'Get a review of PR #12 (T-5): the review of 0fdd14b says merge, but the relay does not know the PR\'s latest commit yet.');
+});
+
 test('with no review after the hand-over, the line keeps Autopilot\'s reason', () => {
   const [item] = listOf({ tasks: [task({ state: 'waiting_on_you', pr: PR, handedOver: STALL, reviewedSince: null })] });
   assert.strictEqual(item.line, 'Decide on PR #12 (T-5): ' + STALL);
