@@ -34,14 +34,19 @@ test('the chat board', async (t) => {
     assert.deepStrictEqual(r.body.rooms.map((x) => [x.name, x.kind]), [['office', 'office']]);
     assert.deepStrictEqual(await texts('office'), [], 'a new board has no news yet');
   });
-  await t.test('filing a ticket makes its chat channel, and starting it says so in #office', async () => {
+  await t.test('filing a ticket makes no chat channel, a read makes none, and starting it makes one and says so in #office', async () => {
     ticket = (await call('POST', '/tickets', { title: 'Chat about it', body: 'Do it.', repo })).body.ticket;
-    assert.deepStrictEqual(await rooms(), ['office', ticket.id], 'there before the ticket starts');
-    assert.match((await texts(ticket.id))[0], /chat channel for T-1: Chat about it\. When its PR merges or the ticket is done, it is archived: kept to read, with no new posts\.$/);
+    assert.deepStrictEqual(await rooms(), ['office'], 'none when the ticket is filed');
+    const empty = await call('GET', '/chat/' + ticket.id);
+    assert.strictEqual(empty.status, 200);
+    assert.deepStrictEqual(empty.body.posts, []);
+    assert.strictEqual(empty.body.room.name, ticket.id);
+    assert.deepStrictEqual(await rooms(), ['office'], 'a read makes none');
     const r = await call('POST', '/tickets/' + ticket.id + '/start', {});
     assert.strictEqual(r.status, 200, JSON.stringify(r.body));
     task = r.body.task;
-    assert.deepStrictEqual(await rooms(), ['office', ticket.id]);
+    assert.deepStrictEqual(await rooms(), ['office', ticket.id], 'made when it starts');
+    assert.match((await texts(ticket.id))[0], /chat channel for T-1: Chat about it\. When its PR merges or the ticket is done, it is archived: kept to read, with no new posts\.$/);
     assert.ok((await texts('office')).includes(ticket.id + ' started by you: Chat about it.'));
     assert.ok((await texts(ticket.id)).includes(ticket.id + ' started by you: Chat about it.'), 'the same chat channel, not a new one');
     worker = task.worker.terminal;
@@ -320,17 +325,53 @@ test('a ticket nobody started has a chat channel, archived when it is done or re
     assert.strictEqual((await R.call('POST', '/tickets/' + ticket.id + '/move', { to: 'done', pr: 'https://github.com/o/r/pull/9' })).status, 200);
     assert.strictEqual((await archived(ticket.id)).why, 'the ticket moved to Done');
   });
-  await t.test('an edited title shows on its chat channel', async () => {
+  await t.test('an edited title shows on its chat channel, and makes none', async () => {
     const other = (await R.call('POST', '/tickets', { title: 'Old name', repo })).body.ticket;
+    assert.strictEqual((await R.call('POST', '/tickets/' + other.id + '/edit', { title: 'Middle name' })).status, 200);
+    assert.ok(!(await R.call('GET', '/chat')).body.rooms.some((r) => r.name === other.id));
+    assert.strictEqual((await R.call('POST', '/chat/' + other.id, { text: 'Make it.' })).status, 201);
     assert.strictEqual((await R.call('POST', '/tickets/' + other.id + '/edit', { title: 'New name' })).status, 200);
     assert.strictEqual((await R.call('GET', '/chat/' + other.id)).body.room.title, 'New name');
   });
   await t.test('an open ticket with no chat channel gets one only when someone posts', async () => {
     const other = (await R.call('POST', '/tickets', { title: 'Deleted chat', repo })).body.ticket;
+    assert.strictEqual((await R.call('POST', '/chat/' + other.id, { text: 'First.' })).status, 201);
     assert.strictEqual((await R.call('POST', '/chat/' + other.id + '/delete', {})).status, 200);
     assert.ok(!(await R.call('GET', '/chat')).body.rooms.some((r) => r.name === other.id));
-    assert.strictEqual((await R.call('GET', '/chat/' + other.id)).status, 404);
+    const read = await R.call('GET', '/chat/' + other.id);
+    assert.deepStrictEqual([read.status, read.body.posts], [200, []]);
+    assert.ok(!(await R.call('GET', '/chat')).body.rooms.some((r) => r.name === other.id), 'a read makes none');
     assert.strictEqual((await R.call('POST', '/chat/' + other.id, { text: 'Back.' })).status, 201);
     assert.strictEqual((await R.call('GET', '/chat/' + ticket.id + 'x')).status, 404);
   });
+});
+
+// T-302: channels that hold only the welcome post of a ticket that has not started are removed once.
+test('the first run removes welcome-only channels of tickets that have not started, and nothing else', async (t) => {
+  const first = await relay();
+  const home = first.home;
+  const repo = makeRepo(home);
+  const idle = (await first.call('POST', '/tickets', { title: 'Idle', repo })).body.ticket;
+  const talked = (await first.call('POST', '/tickets', { title: 'Talked', repo })).body.ticket;
+  const going = (await first.call('POST', '/tickets', { title: 'Going', repo })).body.ticket;
+  assert.strictEqual((await first.call('POST', '/chat/' + talked.id, { text: 'A note.' })).status, 201);
+  assert.strictEqual((await first.call('POST', '/tickets/' + going.id + '/start', {})).status, 200);
+  await first.kill();
+  const file = path.join(home, '.office-world', 'chat.json');
+  const store = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const board = store.t;
+  const welcome = (id, title) => ({ name: id, kind: 'ticket', ticket: id, ticketAt: '', title, createdAt: '2026-11-01T00:00:00.000Z', createdBy: 'relay', seq: 1, archived: null, posts: [{ n: 1, at: '2026-11-01T00:00:00.000Z', from: 'office', by: 'relay', text: 'This is the chat channel for ' + id + ': ' + title + '.' }] });
+  board.rooms = board.rooms.filter((r) => r.kind !== 'ticket');
+  for (const [tk, text] of [[idle, null], [talked, 'A note.'], [going, null]]) {
+    const room = welcome(tk.id, tk.title);
+    room.ticketAt = tk.createdAt;
+    if (text) { room.posts.push({ n: 2, at: '2026-11-02T00:00:00.000Z', from: 'the person', by: 'person', text }); room.seq = 2; }
+    board.rooms.push(room);
+  }
+  fs.writeFileSync(file, JSON.stringify(store));
+  const S = await relay({ RELAY_CHAT_RETRY_MS: '5000' }, home);
+  t.after(async () => { await S.kill().catch(() => {}); await S.remove(); });
+  await until(async () => !(await S.call('GET', '/chat')).body.rooms.some((r) => r.name === idle.id), 'the welcome-only channel to go', 200);
+  const names = (await S.call('GET', '/chat')).body.rooms.map((r) => r.name);
+  assert.deepStrictEqual(names.sort(), ['office', going.id, talked.id].sort());
 });
