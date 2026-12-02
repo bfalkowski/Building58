@@ -176,7 +176,7 @@ test('the chat board', async (t) => {
     const shipped = (await call('GET', '/officers/coo/measures')).body.measures.shipped;
     assert.deepStrictEqual(shipped.map((x) => [x.ticket, x.at, x.card]), [[ticket.id, '2026-11-03T10:05:00.000Z', card.state]]);
     assert.ok((await texts('office')).includes('PR #7 merged: T-1 Chat about it.'));
-    assert.ok((await texts('office')).includes('Archived #T-1 because PR #7 merged. It is kept to read.'));
+    assert.ok(!(await texts('office')).some((x) => /^Archived #/.test(x)), 'the archive is news in the ticket\'s channel only');
     const kept = await texts(ticket.id);
     assert.ok(kept.includes('The pipeline failed on PR #7 for T-1 Chat about it.'), 'the posts are still there to read');
     assert.strictEqual(kept[kept.length - 1], 'Archived because PR #7 merged. It is kept to read, with no new posts.');
@@ -344,6 +344,36 @@ test('a ticket nobody started has a chat channel, archived when it is done or re
     assert.strictEqual((await R.call('POST', '/chat/' + other.id, { text: 'Back.' })).status, 201);
     assert.strictEqual((await R.call('GET', '/chat/' + ticket.id + 'x')).status, 404);
   });
+});
+
+test('relay starts in a row make one #office post with a count, and any other post starts a new line', async (t) => {
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-starts-')));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const startsOf = async (R) => {
+    const posts = (await R.call('GET', '/chat/office')).body.posts;
+    return posts.map((p) => p.text).filter((x) => /^The relay started/.test(x));
+  };
+  let R = await relay({}, home);
+  try {
+    const made = (await R.call('POST', '/tickets', { title: 'Make a channel', repo: makeRepo(home) })).body.ticket;
+    assert.strictEqual((await R.call('POST', '/chat/' + made.id, { text: 'First.' })).status, 201);
+    await R.kill();
+    R = await relay({}, home);
+    assert.deepStrictEqual(await startsOf(R), ['The relay started.']);
+    await R.kill();
+    R = await relay({}, home);
+    await R.kill();
+    R = await relay({}, home);
+    const starts = await startsOf(R);
+    assert.strictEqual(starts.length, 1, 'one post for three starts');
+    assert.match(starts[0], /^The relay started \(3 times since \d\d:\d\d UTC, last at \d\d:\d\d UTC\)\.$/);
+    const mine = (await R.call('GET', '/chat/office')).body.posts.find((p) => /^The relay started/.test(p.text));
+    assert.ok(mine.replaces > 0 && mine.replaces < mine.n, 'the page can swap the old line for the new one');
+    await R.call('POST', '/chat/office', { text: 'Something else.', from: 'person' });
+    await R.kill();
+    R = await relay({}, home);
+    assert.strictEqual((await startsOf(R)).length, 2, 'a start after another post adds a line');
+  } finally { await R.kill(); await R.remove(); }
 });
 
 // T-302: channels that hold only the welcome post of a ticket that has not started are removed once.

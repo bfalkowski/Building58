@@ -3,7 +3,8 @@
 //
 // Three kinds of chat channel:
 //   #office    the relay's own news: a ticket started, a PR opened, review comments, a pipeline that
-//              failed, a PR merged or closed, main moved on origin, a hand raised, the relay started.
+//              failed, a PR merged or closed, main moved on origin, a hand raised, the relay started
+//              (starts in a row are one post with a count). An archive notice goes only in the ticket's channel.
 //              Sessions cannot post here.
 //   ticket     one per ticket, such as #T-39, made when the ticket starts or when someone first posts
 //              in it, whichever comes first. A read makes none. It is archived when its
@@ -119,7 +120,7 @@ function archiveTicketRoom(channel, ticket, ticketAt, why) {
   add(room, { from: 'office', by: 'relay', text: 'Archived because ' + why + '. It is kept to read, with no new posts.' });
   room.archived = { at: new Date().toISOString(), why };
   delete room.closeWhy; delete room.closeTries;
-  announce(channel, 'Archived #' + room.name + ' because ' + why + '. It is kept to read.');
+  save();
   log('Archived chat #' + room.name + ': ' + why + '.');
   return true;
 }
@@ -403,7 +404,24 @@ function tick() {
 function announceAll(text) {
   for (const channel of new Set([...Object.keys(store), ...tasks.channels()])) announce(channel, text);
 }
-const started = () => announceAll('The relay started.');
+const hhmm = (iso) => iso.slice(11, 16);
+function announceStart(channel) {
+  const office = roomOf(channel, 'office') || boardOf(channel).rooms[0];
+  const last = office.posts[office.posts.length - 1], run = office.starts;
+  const now = new Date().toISOString();
+  if (last && run && last.n === run.n) {
+    run.count++;
+    last.replaces = last.n; last.n = ++office.seq; last.at = now;
+    last.text = 'The relay started (' + run.count + ' times since ' + hhmm(run.since) + ' UTC, last at ' + hhmm(now) + ' UTC).';
+    run.n = last.n;
+    save();
+    return;
+  }
+  const p = add(office, { from: 'office', by: 'relay', text: 'The relay started.' });
+  office.starts = { n: p.n, count: 1, since: now };
+  save();
+}
+const started = () => { for (const channel of new Set([...Object.keys(store), ...tasks.channels()])) announceStart(channel); };
 config.every('chatPollSeconds', poll, 5000);
 config.every('chatRetrySeconds', tick);
 
