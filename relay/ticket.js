@@ -271,10 +271,12 @@ async function main() {
     if (!f.bodyFrom) { console.error('Use: ticket.js note T-1 --body - <<\'EOF\' then the note and a last line of only EOF.'); return 1; }
     if (!(await readBody(f))) return 1;
     let id = args[0];
-    if (/^follow-ups of PR #?\d+$/i.test(id)) {
-      const found = ((await (await fetch(URL_, { headers })).json()).tickets || []).find((t) => t.status !== 'rejected' && t.title.toLowerCase() === id.replace('#', '').toLowerCase());
-      if (!found) { console.error('No ticket is titled "' + id + '". File it with ticket.js create "' + id + '" --priority low --kind tests --body -.'); return 1; }
-      id = found.id;
+    const asked = /^follow-ups of PR #?(\d+)$/i.exec(id);
+    if (asked) {
+      const same = ((await (await fetch(URL_, { headers })).json()).tickets || []).filter((t) => t.status !== 'rejected' && (/^follow-ups of PR #?(\d+)$/i.exec(t.title) || [])[1] === asked[1]);
+      if (!same.length) { console.error('No ticket is titled "Follow-ups of PR ' + asked[1] + '". File it with ticket.js create "Follow-ups of PR ' + asked[1] + '" --priority low --kind tests --body -.'); return 1; }
+      if (same.length > 1) { console.error('More than one repo has "Follow-ups of PR ' + asked[1] + '": ' + same.map((t) => t.id + ' (' + t.repo + ')').join(', ') + '. Use the id of the right one.'); return 1; }
+      id = same[0].id;
     }
     const r = await (await fetch(URL_ + '/' + encodeURIComponent(id) + '/note', { method: 'POST', headers, body: JSON.stringify({ text: f.body }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }

@@ -2,6 +2,8 @@
 // titled "Follow-ups of PR <n>", priority low. A second one is refused with the first one's id.
 // The person, the PM and other sessions keep the defaults.
 'use strict';
+const { spawnSync } = require('child_process');
+const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const H = require('./helpers.js');
@@ -13,6 +15,7 @@ test('a Dev files with a priority and a kind, and one follow-ups ticket for each
   const start = async (extra) => (await R.call('POST', '/terminals', { cwd: repo, ...extra })).body;
   const tokenOf = (s) => H.until(() => { try { return { 'X-Office-Token': H.sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the token');
   const dev = await tokenOf(await start()), pm = await tokenOf(await start({ role: 'pm', title: 'PM: an idea' }));
+  const reviewer = await tokenOf(await start({ role: 'reviewer', pr: 'https://github.com/o/r/pull/9', title: 'Review' }));
   const file = (body, token) => R.call('POST', '/tickets', { repo, body: 'Do it.', ...body }, token);
 
   await t.test('a Dev ticket with no priority or no kind is refused with the allowed values', async () => {
@@ -28,6 +31,7 @@ test('a Dev files with a priority and a kind, and one follow-ups ticket for each
   await t.test('the person and the PM file without them', async () => {
     assert.strictEqual((await file({ title: 'By the person' })).status, 201);
     const four = 'What to build: a thing.\n\nAcceptance criteria:\n- it works\n\nBlocked by: none\n\nOut of scope: the rest.';
+    assert.strictEqual((await file({ title: 'By a reviewer' }, reviewer)).status, 201);
     assert.strictEqual((await file({ title: 'By the PM', body: four }, pm)).status, 201);
   });
   await t.test('a second follow-ups ticket for one PR is refused with the first one\'s id', async () => {
@@ -43,5 +47,19 @@ test('a Dev files with a priority and a kind, and one follow-ups ticket for each
     const r = await file({ title: 'Follow-ups of PR 14', priority: 'high', kind: 'bug' }, dev);
     assert.strictEqual(r.status, 400);
     assert.match(r.body.message, /priority low/);
+  });
+  await t.test('ticket.js note finds the follow-ups ticket by its title, with or without a #', async () => {
+    const CLI = path.join(H.ROOT, 'relay', 'ticket.js');
+    const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: dev['X-Office-Token'] };
+    const note = (title, text) => spawnSync('node', [CLI, 'note', title, '--body', '-'], { env, input: text + '\n', encoding: 'utf8' });
+    const filed = (await file({ title: 'Follow-ups of PR #20', priority: 'low', kind: 'tests' }, dev)).body.ticket;
+    for (const title of ['Follow-ups of PR 20', 'Follow-ups of PR #20']) {
+      const r = note(title, 'One more thing.');
+      assert.strictEqual(r.status, 0, r.stderr);
+      assert.match(r.stdout, new RegExp('Noted: ' + filed.id));
+    }
+    const missing = note('Follow-ups of PR 99', 'Nothing here.');
+    assert.notStrictEqual(missing.status, 0);
+    assert.match(missing.stderr, /No ticket is titled "Follow-ups of PR 99"/);
   });
 });
