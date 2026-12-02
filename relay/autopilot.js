@@ -494,17 +494,19 @@ function askApiMain(channel, task, rec, pr) {
   note(channel, 'PR ' + number(task.pr) + ' changes the API version, and another PR that does merged first, so its Dev was asked to merge main before it merges.');
 }
 const WAITS_FOR_ROOM = ['wip_limit', 'full', 'running'];
+const REDBACK_KEY = (task) => 'autopilot-red-back ' + task.pr;
 const FIXBACK_KEY = (task) => 'autopilot-fix-back ' + task.pr;
 function tellAgain(channel, task, rec, d, pr) {
   const waiting = (key) => delivery.pending(channel).some((x) => x.key === key);
   if (d.for === 'conflict' && rec.conflictAt === pr.headRefOid && !waiting(CONFLICT_KEY(task))) { rec.conflictTypedAt = null; save(); conflictAsk(channel, task, rec, pr); return; }
+  if (d.for === 'red') { if (!waiting(REDBACK_KEY(task))) delivery.save(channel, { key: REDBACK_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text: pushHold.RED_CI_TEXT + ' PR: ' + task.pr + ' Run gh pr checks ' + task.pr + ' to see which check failed. Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' }); return; }
   const v = latest(rec), url = v && postOf(channel, v);
-  if (d.for !== 'fix' || !url || waiting(FIXBACK_KEY(task)) || (task.reviews && task.reviews.pending)) return;
+  if (d.for !== 'fix' || !url || waiting(FIXBACK_KEY(task))) return;
   delivery.save(channel, { key: FIXBACK_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
     text: 'Your PR ' + task.pr + ' was reviewed at ' + v.commit.slice(0, 7) + ', and the review says fix: ' + url + '. ' + prComments.FIX + ' Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' });
 }
 async function bringBack(channel, task, rec, d, commit, pr) {
-  const name = task.ticket || 'Task ' + task.id, what = { fix: 'the fixes the last review asks for', news: 'review news it was never told' }[d.for] || 'a merge of main';
+  const name = task.ticket || 'Task ' + task.id, what = { fix: 'the fixes the last review asks for', news: 'review news it was never told', red: 'the failed check' }[d.for] || 'a merge of main';
   const step = ' Press Bring back on its task, then move its card back to Autopilot.';
   const key = d.for + ' ' + commit;
   if (rec.broughtBack === key) { handOver(channel, task, rec, 'Its Dev was brought back once for ' + what + ' at ' + commit.slice(0, 7) + ', and is not running again.' + step, 'dev-gone', commit); return; }

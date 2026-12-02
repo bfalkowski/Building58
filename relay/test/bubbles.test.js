@@ -9,7 +9,7 @@ const vm = require('node:vm');
 
 const sandbox = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../office/bubbles.js'), 'utf8'), sandbox);
-const { GAP, showSecs, deck, stackTags } = sandbox.window.OfficeBubbles;
+const { GAP, showSecs, deck, stackTags, coversSpot } = sandbox.window.OfficeBubbles;
 
 const lines = ['a', 'b', 'c', 'd', 'e'];
 const seeded = (seed) => () => {
@@ -70,4 +70,13 @@ test('a tag that would cover a place that must stay clear moves off it, up by de
   stackTags(pair, [button]);
   for (const t of pair) assert.ok(t.y <= button.y - button.hh || t.y - t.h >= button.y + button.hh, 'both clear it: ' + t.y);
   assert.ok(Math.abs(pair[0].y - pair[1].y) >= 22, 'and they still clear each other');
+});
+
+test('a tag over a wall button spot lets the click through, and a tag beside it keeps it', () => {
+  const spots = [{ x: 410, y: 327 }];
+  assert.strictEqual(coversSpot({ x: 410, y: 340, w: 80, h: 25 }, spots), true, 'the spot is inside the tag');
+  assert.strictEqual(coversSpot({ x: 380, y: 335, w: 80, h: 25 }, spots), true, 'the spot is near the tag edge');
+  assert.strictEqual(coversSpot({ x: 410, y: 300, w: 80, h: 25 }, spots), false, 'the tag sits above the spot');
+  assert.strictEqual(coversSpot({ x: 600, y: 340, w: 80, h: 25 }, spots), false, 'the tag is off to the side');
+  assert.strictEqual(coversSpot({ x: 410, y: 340, w: 80, h: 25 }, []), false, 'no buttons on this floor');
 });
