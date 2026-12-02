@@ -62,7 +62,7 @@ const delivery = require('./delivery.js');
 const { claim } = require('./lockfile.js');
 const reviewHistory = require('./review-history.js');
 const prComments = require('./pr-comments.js');
-const { keepLines, oneLine } = require('./clean.js');
+const { keepLines } = require('./clean.js');
 const door = require('./gh.js');
 const conflictText = require('./conflict-text.js');
 const { PR_URL, prBrief, followBrief, followUps, followUpOwed } = require('../office/reviews.js');
@@ -349,7 +349,7 @@ function makeRoom(channel, now) {
     return;
   }
   if (!deadlocks.has(channel) || deadlocks.get(channel).prs[0] !== pr) {
-    const held = require('./floor.js').holdersOf(channel, now, (p) => owesReview(channel, p)).map((h) => h.name + ' (' + h.role + (h.task ? ', task ' + h.task : '') + '): ' + oneLine(h.why, 160)).join('; ');
+    const held = require('./floor.js').holdersOf(channel, now, (p) => owesReview(channel, p)).map((h) => h.name + ' (' + h.role + (h.task ? ', task ' + h.task : '') + '): ' + h.why).join('; ');
     say(channel, 'No desk is free for the review of PR ' + number(pr) + ', and the relay may stop no session for it. Stop one yourself. The desks: ' + (held || 'none') + '.', 'off');
   }
   deadlocks.set(channel, { prs: queue, taken: terminal.workersOf(channel) });

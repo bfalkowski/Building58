@@ -20,6 +20,7 @@ const pipeline = require('./pipeline.js');
 const mainCi = require('./main-ci.js');
 const stuck = require('./stuck.js');
 const { redMain } = require('./needs-you-plan.js');
+const { oneLine } = require('./clean.js');
 const { stopVerdict, leadMayStop, forReview, keptFor } = require('./stop-verdict.js');
 const { deskOf, pairReviewers, samePr } = require('./desk.js');
 const { livenessOf, jobWords, stuckJobsOf, stuckJobWords } = require('./liveness.js');
@@ -254,7 +255,7 @@ function holdersOf(channel, now, waits) {
     const task = taskOf(t), verdict = stopVerdict(t, task, now, terminal.questionOnScreen(t));
     const c = { t, task, verdict, merged: !!task && !!task.pr && merged(channel, task.pr), waits: !!(task && task.pr && waits(task.pr)) };
     if (verdict.safe && t.task && task && (task.state === 'done' || c.merged)) c.unsaved = unsavedLately(task.worktree || t.cwd, now);
-    return { name: nameOf(t), role: roleOf(t), task: (task && task.ticket) || t.task || null, why: keptFor(c) };
+    return { name: nameOf(t), role: roleOf(t), task: (task && task.ticket) || t.task || null, why: oneLine(keptFor(c), 160) };
   });
 }
 function freeForReview(channel, now, waits, purpose) {

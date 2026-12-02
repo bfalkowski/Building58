@@ -68,7 +68,7 @@ test('holdersOf names every desk with its holder and why the relay may not stop 
     { id: 't4', who: 'Di', lead: true, state: 'idle', lastActAt: 0 },
     { id: 't5', who: 'Ed', role: 'reviewer', reviewOf: 'https://github.com/a/b/pull/7', posted: true, state: 'idle', lastActAt: 0 },
     { id: 't6', who: 'Flo', role: 'reviewer', reviewOf: 'https://github.com/a/b/pull/7', state: 'idle', lastActAt: 0 },
-    { id: 't7', who: 'Gus', state: 'working', message: 'line one\nline two', lastActAt: 0 },
+    { id: 't7', who: 'Gus', state: 'waiting', message: 'line one\nline two', lastActAt: 0 },
   ];
   try {
     const list = require('../floor.js').holdersOf('c3', 3e9, () => false);
@@ -79,5 +79,33 @@ test('holdersOf names every desk with its holder and why the relay may not stop 
     assert.match(list[3].why, /it is the Lead/);
     assert.match(list[4].why, /review is posted/);
     assert.match(list[5].why, /review is not posted/);
+    assert.match(list[6].why, /line one line two/);
+    assert.ok(list.every((h) => !/\n/.test(h.why)));
   } finally { [terminal.all, terminal.questionOnScreen, tasks.list] = saved; }
+});
+
+test('holdersOf says what unsaved work a finished or merged Dev has, and nothing it did not find', () => {
+  const terminal = require('../terminal.js'), tasks = require('../tasks.js'), chat = require('../chat.js');
+  const saved = [terminal.all, terminal.questionOnScreen, tasks.list, chat.prMerged];
+  const pr = (n) => 'https://github.com/a/b/pull/' + n;
+  tasks.list = () => [
+    { id: 'd', state: 'done', pr: pr(1), worktree: '/done-dir' },
+    { id: 'm', state: 'review', pr: pr(2), worktree: '/merged-dir' },
+  ];
+  terminal.questionOnScreen = () => false;
+  chat.prMerged = (c, p) => p === pr(2);
+  terminal.all = () => [
+    { id: 'u1', who: 'Dee', task: 'd', cwd: '/done-dir', state: 'idle', lastActAt: 0 },
+    { id: 'u2', who: 'Mo', task: 'm', cwd: '/merged-dir', state: 'idle', lastActAt: 0 },
+  ];
+  try {
+    seat.answer = 'its checkout has uncommitted changes';
+    let list = require('../floor.js').holdersOf('c4', 4e9, () => false);
+    assert.match(list[0].why, /uncommitted changes/);
+    assert.match(list[1].why, /uncommitted changes/);
+    seat.answer = null;
+    list = require('../floor.js').holdersOf('c4', 5e9, () => false);
+    assert.match(list[0].why, /it may be stopped/);
+    assert.match(list[1].why, /it may be stopped/);
+  } finally { [terminal.all, terminal.questionOnScreen, tasks.list, chat.prMerged] = saved; }
 });
