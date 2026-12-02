@@ -18,7 +18,8 @@
 //     not stuck until RELAY_TOLD_CHECK_MS has passed (T-238). It is about to start, so wait, but only for
 //     RELAY_TOLD_HOLD_MS, the time delivery itself gives a note to start a turn before it types another.
 //   - Does its checkout hold uncommitted changes, or commits that are on no remote? Then the PR does
-//     not hold them.
+//     not hold them. Commits the PR's head on GitHub already has count as pushed, whatever the checkout's
+//     copies of the remote branches say: a push from outside the room leaves those stale.
 // holdOf(task, dev, now) -> null, or { act, why }, with a reason word when act is 'person'. act is 'wait'
 // while the Dev may still push, and 'person' when nothing will: the Dev is idle or gone with work its PR
 // does not hold.
@@ -31,10 +32,20 @@ const config = require('./config.js');
 const { TOLD_HOLD } = require('./stop-verdict.js');
 const pushHold = require('./push-hold.js');
 
-function unsavedWork(dir) {
+function onPrHead(git, head) {
+  try {
+    if (git('rev-parse', 'HEAD') === head) return true;
+    git('cat-file', '-e', head + '^{commit}');
+    git('merge-base', '--is-ancestor', 'HEAD', head);
+    return true;
+  } catch (e) { return false; }
+}
+
+function unsavedWork(dir, head = null) {
   const git = (...args) => execFileSync('git', ['-C', dir].concat(args), { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   try {
     if (git('status', '--porcelain')) return 'its checkout has uncommitted changes';
+    if (head && onPrHead(git, head)) return null;
     const n = Number(git('rev-list', '--count', 'HEAD', '--not', '--remotes'));
     return n ? 'its checkout has ' + n + ' commit' + (n === 1 ? '' : 's') + ' that ' + (n === 1 ? 'is' : 'are') + ' not pushed' : null;
   } catch (e) { return 'git could not say whether its checkout has work that is not pushed'; }
@@ -68,7 +79,7 @@ function holdOf(task, dev, now, unsaved = unsavedWork, head = null) {
   if (busy(lv, dev) && !(lv.state === 'job' && pushHeld(task, head))) return { act: 'wait', why: 'Its Dev ' + busy(lv, dev) + ', maybe still answering the latest review, so the PR may not hold every fix yet.' };
   if (!gone && toldSinceTurn(dev, now)) return { act: 'wait', why: 'Its Dev was told something and has not started on it yet, so the PR may not hold every fix yet.' };
   const dir = task.worktree || (dev && dev.cwd);
-  const left = dir && fs.existsSync(dir) ? unsaved(dir) : null;
+  const left = dir && fs.existsSync(dir) ? unsaved(dir, head) : null;
   if (left) return { act: 'person', reason: 'work-left-out', why: 'Its Dev ' + (gone ? 'has ended' : 'stopped') + ', but ' + left + ', so the PR does not hold all its work.' };
   if (news) return { act: 'person', reason: 'news-untold', why: 'There is review news its Dev was never told, and its session has ended.' };
   return null;

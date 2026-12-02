@@ -16,16 +16,9 @@ const { DIR } = update;
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
-async function askOptions() {
-  const env = Object.assign({}, process.env, { GIT_TERMINAL_PROMPT: '0' });
-  const chosen = env.GIT_SSH_COMMAND || env.GIT_SSH || await tasks.git(DIR, ['config', 'core.sshCommand']).catch(() => '');
-  if (!chosen) env.GIT_SSH_COMMAND = 'ssh -o BatchMode=yes';
-  return { timeout: 15000, env };
-}
-
 async function originHead() {
   let out;
-  try { out = await tasks.git(DIR, ['ls-remote', '--symref', 'origin', 'HEAD'], await askOptions()); } catch (e) { return { error: e.message }; }
+  try { out = await tasks.git(DIR, ['ls-remote', '--symref', 'origin', 'HEAD'], await tasks.askRemote(DIR)); } catch (e) { return { error: e.message }; }
   const ref = out.match(/^ref: refs\/heads\/(\S+)\tHEAD$/m), sha = out.match(/^([0-9a-f]{40,64})\tHEAD$/m);
   return ref && sha ? { branch: ref[1], sha: sha[1] } : { error: 'origin did not say which branch its HEAD is' };
 }
