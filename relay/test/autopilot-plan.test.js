@@ -287,3 +287,18 @@ test('a merge pulls into the relay folder only when the merged PR is in the rela
   assert.strictEqual(pullsRelay(project, relayDir), false, 'a project repo leaves the relay folder alone');
   assert.strictEqual(pullsRelay(null, relayDir), false);
 });
+
+// 812: PRs 794 and 803 failed CI on a red main while their Dev's session had ended. With no review, Autopilot waited, and with a merge verdict it
+// handed over, so the Lead brought each Dev back by hand ("Dev idle" jams).
+test('red CI on a PR whose Dev is not running brings the Dev back to fix it', () => {
+  const red = [{ name: 'browser', status: 'COMPLETED', conclusion: 'FAILURE' }];
+  const unreviewed = forPr(pr({ statusCheckRollup: red }), FILES, null, 0, 2, true);
+  assert.strictEqual(unreviewed.act, 'bring-back');
+  assert.strictEqual(unreviewed.for, 'red');
+  assert.match(unreviewed.why, /not running/);
+  assert.strictEqual(forPr(pr({ statusCheckRollup: red }), FILES, null, 0, 2, false).act, 'wait', 'a running Dev is told by the pipeline watch');
+  const reviewed = forPr(pr({ statusCheckRollup: red }), FILES, merge, 1, 2, true);
+  assert.strictEqual(reviewed.act, 'bring-back');
+  assert.strictEqual(reviewed.for, 'red');
+  assert.strictEqual(forPr(pr({ statusCheckRollup: red }), FILES, merge, 1, 2, false).act, 'person', 'a running Dev keeps the old hand over');
+});
