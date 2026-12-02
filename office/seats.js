@@ -16,6 +16,14 @@
     if (!full) return { text: '', full: '' };
     return { text: ' · ' + (chars.length > SHOWN ? chars.slice(0, SHOWN - 1).join('').trimEnd() + '…' : full), full };
   }
-  const api = { noteWork, titleBeside };
+  const ROLES = { lead: 'Lead', pm: 'PM', manager: 'Manager' }, WHAT = 36;
+  function shortTag(S) {
+    const w = S && S.work, role = (w && w.role) || (S && S.lead ? 'lead' : '');
+    if (ROLES[role]) return { role: ' · ' + ROLES[role], what: '', full: '' };
+    if (role !== 'reviewer' || !w.label) return null;
+    const full = String(w.label).replace(/^reviewing\s+/, '').replace(/\s+·\s+/, ' ').replace(/\s+/g, ' ').trim(), chars = Array.from(full);
+    return { role: '', what: chars.length > WHAT ? chars.slice(0, WHAT - 1).join('').trimEnd() + '…' : full, full };
+  }
+  const api = { noteWork, titleBeside, shortTag };
   if (typeof module !== 'undefined') module.exports = api; else window.OfficeSeats = api;
 })();

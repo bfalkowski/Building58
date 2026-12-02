@@ -23,6 +23,7 @@ test.describe('the office view, with WebGL, in software', () => {
     await p.page.goto(o.address);
     const btn = p.page.locator('#view-office');
     await btn.waitFor();
+    await p.page.evaluate(() => window.run.tags(true));
     const angles = () => p.page.evaluate(() => window.NavPad.pads[0].angles());
     await p.page.click('.navpad button[data-dir="home"]');  // stop the opening glide
     const home = await angles();
