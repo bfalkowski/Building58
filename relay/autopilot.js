@@ -93,6 +93,8 @@ function save() {
 const chOf = (channel) => store[channel] || (store[channel] = { on: false, only: null, day: null, merged: 0, prs: {}, notes: [] });
 const isOn = (channel) => !!(store[channel] && store[channel].on);
 const anyOn = () => Object.keys(store).some(isOn);
+const STALE = 'Autopilot is off, so nothing checks this PR now, and its last reason may be old. Look at its head and its CI before you merge.';
+const handedText = (channel, rec) => (rec.ready && !isOn(channel) ? STALE : rec.handedOver);
 const recOf = (channel, pr) => { const c = chOf(channel); return c.prs[pr] || (c.prs[pr] = { verdicts: [], conflictAt: null, handedOver: null }); };
 const today = () => new Date().toISOString().slice(0, 10);
 const runsOf = (channel) => { const c = chOf(channel); return c.runs || (c.runs = {}); };
@@ -365,20 +367,36 @@ function mergeTest(channel, task, rec, decide, head, dev = terminal.find(channel
 }
 function forPersonMerge(channel, task, rec, pr, locked) {
   const v = latest(rec);
-  return plan.forPersonMerge(pr, locked, v, mergeTest(channel, task, rec, (x, gone) => plan.forReviewed(pr, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr)), pr.headRefOid));
+  const d = mergeTest(channel, task, rec, (x, gone) => plan.forReviewed(pr, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr)), pr.headRefOid);
+  return { ...plan.forPersonMerge(pr, locked, v, d), d };
 }
 async function follow(channel, task) {
   const rec = recOf(channel, task.pr), got = await readPr(task, rec);
   if (!got) return;
+  if (!isOn(channel)) return;
   if (got.pr.state === 'MERGED') { markDone(channel, task); return; }
+  if (got.pr.state !== 'OPEN') return;
   const locked = plan.lockedOf(got.files);
-  if (got.pr.state !== 'OPEN' || !locked.length) return;
+  if (!locked.length) { giveBackUnlocked(channel, task, rec); return; }
   const f = forPersonMerge(channel, task, rec, got.pr, locked);
   if (f.why !== rec.handedOver) {
     rec.handedOver = f.why; save();
-    tasks.record(task, { type: 'note', note: 'Autopilot: ' + f.why }); tasks.save();
+    if (f.main && f.why !== rec.notedWhy) { rec.notedWhy = f.why; save(); tasks.record(task, { type: 'note', note: 'Autopilot: ' + f.why }); tasks.save(); }
   }
   readyNow(channel, task, rec, f);
+  const dev = terminal.find(channel, task.owner && task.owner.terminal);
+  if (f.d.act === 'conflict') await askToMergeMain(channel, task, rec, got.pr, dev);
+  else if (f.d.act === 'bring-back' && ['fix', 'conflict'].includes(f.d.for)) await bringBack(channel, task, rec, f.d, f.d.for === 'fix' ? latest(rec).commit : got.pr.headRefOid, got.pr);
+}
+function giveBackUnlocked(channel, task, rec) {
+  rec.ready = null;
+  const c = chOf(channel), s = c.stuck && c.stuck[task.id];
+  if (s) delete c.stuck[task.id];
+  dropHandOver(rec); save(); reviews.giveReview(channel, task.pr);
+  stuckLog.clear(channel, 'pr ' + task.pr);
+  const why = 'the PR no longer changes a file only a person merges';
+  if (task.state === 'waiting_on_you') tasks.setState(channel, task, (s && s.from) || 'in_review', BY, 'Autopilot: ' + why + ', so the task is back.');
+  note(channel, (task.ticket || 'Task ' + task.id) + ': PR ' + number(task.pr) + ' no longer changes a file only a person merges, so Autopilot looks at it like any other PR.');
 }
 function readyNow(channel, task, rec, f) {
   if (rec.ready === f.ready) return;
@@ -766,7 +784,7 @@ function view(channel) {
   const c = chOf(channel);
   const prs = tasks.list(channel).filter((t) => mineTask(t) && t.pr && c.prs[t.pr]).map((t) => {
     const r = c.prs[t.pr];
-    return { pr: t.pr, ticket: t.ticket, task: t.id, state: t.state, rounds: roundsOf(r), verdict: (latest(r) || {}).kind || null, act: r.act || null, why: r.handedOver || r.why || null, ready: (r.handedOver && r.ready) || null };
+    return { pr: t.pr, ticket: t.ticket, task: t.id, state: t.state, rounds: roundsOf(r), verdict: (latest(r) || {}).kind || null, act: r.act || null, why: handedText(channel, r) || r.why || null, ready: (r.handedOver && r.ready && isOn(channel) && r.ready) || null };
   });
   const all = Object.values(c.runs || {}).sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1));
   const record = { today: runs.dayOf(all, today()), keptDays: runs.KEEP_DAYS, recent: all.slice(-10).map(runs.viewOf) };
@@ -881,7 +899,7 @@ function begin(relayCtx) {
 function deskOf(channel, task) {
   const r = task && task.pr && store[channel] && store[channel].prs[task.pr];
   const v = r ? latest(r) : null;
-  const handed = r && r.handedOver && !handedBack(task, r) ? r.handedOver : null;
+  const handed = r && r.handedOver && !handedBack(task, r) ? handedText(channel, r) : null;
   const since = handed && handedReasonOf(r) === 'stalled' && r.verdicts.filter((x) => Date.parse(x.at) > Date.parse(r.handedOverAt) && postOf(channel, x)).pop();
   const reviewedSince = since ? { kind: since.kind, commit: since.commit, url: postOf(channel, since) } : null;
   return { on: isOn(channel), mine: !!task && mineTask(task), act: (r && r.act) || null, why: handed || (r && r.why) || null, verdict: v && v.posted ? v.kind : null, verdictAt: v && v.posted ? v.commit || null : null, handedOver: handed, devSaysBug: !!handed && handedReasonOf(r) === 'dev-says-bug', outOfReviews: !!handed && handedReasonOf(r) === 'rounds', reviewedSince, pushRefused: refusedOf(task, v) };
