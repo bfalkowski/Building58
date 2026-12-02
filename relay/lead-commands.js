@@ -12,6 +12,7 @@ const tasks = require('./tasks.js');
 const floor = require('./floor.js');
 const crypto = require('crypto');
 const { oneLine } = require('./clean.js');
+const { JAM_KINDS } = require('./metrics-plan.js');
 
 const MAY_HAND_BACK = ['stalled', 'dev-gone', 'conflict-dropped', 'main-kept-moving', 'merge-failed'];
 const COMMANDS = ['tell', 'bring-back', 'hand-back', 'stop-command'];
@@ -25,12 +26,13 @@ function log(channel, kind, fix, task) {
 function tell(channel, body) {
   const text = oneLine(body.text, 500);
   if (!text) return bad('"text" is what to tell the session, in one line.');
+  if (body.kind !== undefined && body.kind !== null && !Object.hasOwn(JAM_KINDS, body.kind)) return bad('"kind" is the jam this tell answers, one of: ' + Object.keys(JAM_KINDS).join(', ') + '. Leave it out to log no jam.');
   const [t, status, error, message] = floor.pick(channel, body.who);
   if (!t) return [status, { ok: false, error, message }];
   if (terminal.leadOf(channel) === t) return [409, { ok: false, error: 'is_lead', message: 'That is you. Tell the person instead.' }];
   const name = floor.nameOf(t);
   delivery.save(channel, { key: 'lead-tell ' + t.id + ' ' + crypto.createHash('sha256').update(text).digest('hex').slice(0, 12), terminal: t.id, sessionId: t.sessionId, expiresAt: Date.now() + TWELVE_HOURS, text: 'From the Lead: ' + text });
-  log(channel, 'other', 'Told ' + name + ': ' + text);
+  if (body.kind) log(channel, body.kind, 'Told ' + name + ': ' + text);
   return [200, { ok: true, told: { name, terminal: t.id }, message: 'Saved for ' + name + '. It is typed when the session is idle.' }];
 }
 

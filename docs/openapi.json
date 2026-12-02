@@ -1603,7 +1603,7 @@
           "Failures"
         ],
         "summary": "Lead tell",
-        "description": "The Lead only, while Let the Lead unstick the board is on, also while Autopilot is on (403 forbidden with the reason while it is off). {\"who\", \"text\"}: saves one line of up to 500 characters for the session called who (a Floor name, a session id or a task id), typed when it is idle, with From the Lead: in front. 404 no_session, 409 is_lead for the Lead itself, 400 bad_param for no text. Writes a jam by Lead. See The Lead unsticks the board.\n\nTokens: the relay key, and the token of the Lead. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "The Lead only, while Let the Lead unstick the board is on, also while Autopilot is on (403 forbidden with the reason while it is off). {\"who\", \"text\", \"kind\"}: saves one line of up to 500 characters for the session called who (a Floor name, a session id or a task id), typed when it is idle, with From the Lead: in front. 404 no_session, 409 is_lead for the Lead itself, 400 bad_param for no text or a kind that is not a jam kind (the answer lists them). kind is optional: with one, it writes a jam by Lead of that kind. Without one, it writes no jam, since the jam the tell answers is logged by the stuck report. See The Lead unsticks the board.\n\nTokens: the relay key, and the token of the Lead. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "leadTell",
         "x-tokens": [
           "the Lead"
@@ -3372,7 +3372,7 @@
           "Failures"
         ],
         "summary": "Report stuck",
-        "description": "The Lead only, while Let the Lead unstick the board is on. {\"item\", \"why\", \"kind\"}: names a stuck PR or ticket. The relay counts the passes in a row that name it with no action (a jam written with POST /jams for the same PR or ticket is the action). On the third, it is on Needs you with why, and the jam log gets a jam with outcome passed. Answers with passes and onNeedsYou. See The Lead unsticks the board.\n\nTokens: the relay key, and the token of the Lead. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "The Lead only, while Let the Lead unstick the board is on. {\"item\", \"why\", \"kind\"}: names a stuck PR or ticket. kind is required and is one of the jam kinds listed under logJam; 400 bad_param with the list for none or an unknown one. The relay counts the passes in a row that name it with no action (a jam written with POST /jams for the same PR or ticket is the action). On the third, it is on Needs you with why, and the jam log gets a jam with outcome passed. Answers with passes and onNeedsYou. See The Lead unsticks the board.\n\nTokens: the relay key, and the token of the Lead. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "reportStuck",
         "x-tokens": [
           "the Lead"
