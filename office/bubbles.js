@@ -1,5 +1,7 @@
 // Speech bubbles: how long one stays up, the order of the manager's lines, and where name tags go
-// so a bubble above a tag does not cover the tags behind it, and which tags sit over a wall button and let its click through. office.js uses them on the room page.
+// so a bubble above a tag does not cover the tags behind it, no tag covers a place in keep (a box with a centre x, y
+// and a half width hw and half height hh), such as an elevator wall button, and which tags sit over a wall button
+// and let its click through. office.js uses them on the room page.
 // relay/test/bubbles.test.js runs it in a context with a window of its own.
 (function () {
   'use strict';
@@ -14,10 +16,14 @@
     return cards;
   }
 
-  function stackTags(tags) {
+  function stackTags(tags, keep) {
     const clear = (t, placed, up) => {
       for (let moved = true; moved;) {
         moved = false;
+        for (const k of keep || []) {
+          if (Math.abs(t.x - k.x) >= t.w / 2 + k.hw || t.y <= k.y - k.hh || t.y - t.h >= k.y + k.hh) continue;
+          t.y = up ? k.y - k.hh - 2 : k.y + k.hh + t.h + 2; moved = true;
+        }
         for (let i = 0; i < placed; i++) {
           const p = tags[i];
           if (Math.abs(t.x - p.x) >= (t.w + p.w) / 2 + 4) continue;
