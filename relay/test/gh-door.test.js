@@ -166,3 +166,14 @@ test('a shared lookup is made once, and held while the limit is used up', async 
     assert.strictEqual(made, 1, 'a paused relay makes no call');
   } finally { Object.assign(door.budget, saved); }
 });
+
+test('a write to a PR drops the kept shared answers, and no PR is kept too', async () => {
+  let made = 0;
+  const look = async () => { made++; return null; };
+  await door.shared('k3', '', look);
+  await door.shared('k3', '', look);
+  assert.strictEqual(made, 1, 'null is kept');
+  await door.exec(['pr', 'comment', PR, '--body', 'x']);
+  await door.shared('k3', '', look);
+  assert.strictEqual(made, 2, 'a write makes the next ask look again');
+});

@@ -76,7 +76,7 @@ test('the free report', async (t) => {
   });
   await t.test('asks gh only when pressed, not on the page\'s polling', async () => {
     const n = calls().length;
-    assert.ok(n >= 1 && n < 4, 'sessions in one folder share one gh call');
+    assert.ok(n === 1, 'sessions in one folder share one gh call');
     await o.now(); await o.now();
     assert.strictEqual(calls().length, n);
   });

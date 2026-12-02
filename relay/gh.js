@@ -49,6 +49,7 @@ function dropAfterWrite(args) {
   if (args[0] !== 'pr' || !WRITES.includes(args[1]) || !args[2]) return;
   views.delete(args[2]);
   flights.delete(args[2]);
+  kept.clear();
 }
 function exec(args, { cwd, timeout = 30000, maxBuffer = 16 * 1024 * 1024, input, quiet, cmd } = {}) {
   if (!quiet) count(args);
@@ -113,7 +114,7 @@ async function shared(key, link, fetch) {
   if (paused()) return { held: 'GitHub\'s hourly limit is nearly used up, so the relay waits until ' + new Date(budget.reset).toISOString().slice(11, 16) + 'Z' };
   if (sharing.has(key)) return sharing.get(key);
   const p = fetch().then((value) => {
-    if (value && !value.failed) kept.set(key, { at: Date.now(), value });
+    if (value === null || (value && !value.failed)) kept.set(key, { at: Date.now(), value });
     return value;
   }).finally(() => { if (sharing.get(key) === p) sharing.delete(key); });
   sharing.set(key, p);
