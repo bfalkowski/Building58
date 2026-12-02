@@ -231,6 +231,15 @@ function freeDesks(channel, need, now, by, pick) {
   }
   return stopped;
 }
+const unsavedSeen = new Map();
+const UNSAVED_KEEP = 10000;
+function unsavedLately(dir, now) {
+  const seen = unsavedSeen.get(dir);
+  if (seen && now - seen.at < UNSAVED_KEEP) return seen.answer;
+  const answer = unsavedWork(dir);
+  unsavedSeen.set(dir, { at: now, answer });
+  return answer;
+}
 function freeForReview(channel, now, waits, purpose) {
   const taskOf = taskFinder(channel);
   const candidates = terminal.all(channel).filter((t) => !t.exited && !t.stopped).map((t) => {
@@ -238,7 +247,7 @@ function freeForReview(channel, now, waits, purpose) {
     if (!verdict.safe) return null;
     const isMerged = !!task && !!task.pr && merged(channel, task.pr);
     const finished = !!(t.task && task && (task.state === 'done' || isMerged));
-    return { t, task, verdict, merged: isMerged, unsaved: finished ? unsavedWork(task.worktree || t.cwd) : null, waits: !!(task && task.pr && waits(task.pr)) };
+    return { t, task, verdict, merged: isMerged, unsaved: finished ? unsavedLately(task.worktree || t.cwd, now) : null, waits: !!(task && task.pr && waits(task.pr)) };
   }).filter(Boolean);
   const pick = forReview(candidates);
   return pick ? stopForDesk(channel, pick.t, pick.task, 'The relay', pick.why, purpose) : null;

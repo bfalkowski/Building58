@@ -192,7 +192,7 @@ async function followUp(channel, pr, from) {
   if (!p.again) rec.count = Math.max(0, rec.count - 1);
   if (out.ok) { save(); say(channel, 'PR ' + number(pr) + ' has no new commits since its last review, so no follow-up review started.'); return; }
   if (out.error === 'unrelated') { save(); return; }
-  if (out.error === 'full') { needsDesk(channel, pr, rec, p); return; }
+  if (out.error === 'full') { if (!rec.pending) needsDesk(channel, pr, rec, p); return; }
   const tries = (p.tries || 0) + 1;
   if (tries >= MAX_TRIES) { gaveUp(channel, pr, rec, 'follow-up', out); return; }
   if (!rec.pending) rec.pending = Object.assign({}, p, { tries, notBefore: Date.now() + RETRY_MS() });
@@ -295,17 +295,29 @@ function firstReviews(channel, c) {
     if (!switchesOf(channel).auto) { delete c.prs[pr]; delivery.drop(channel, 'pipeline ' + pr); save(); continue; }
     if (r.first.desk ? !deskFree(channel) : Date.now() < (r.first.notBefore || 0)) continue;
     if (deskFree(channel) && autopilot.owed(channel)) continue;
+    if (r.first.desk && !deskTurn(channel, pr, r)) continue;
     if (!passes(channel, pr, r, r.first, null) || !r.first) continue;
     firstReview(channel, pr, r.first);
   }
 }
 
 const deskWaitOf = (r) => (r.first && r.first.desk ? r.first : r.pending && r.pending.desk ? r.pending : null);
+function followUpReady(channel, pr, r) {
+  if (!r.pending || r.first) return true;
+  const terms = terminal.all(channel).map((t) => ({ id: t.id, sessionId: t.sessionId, running: true, state: t.state, role: isReviewer(t) ? 'reviewer' : t.role, pr: t.reviewOf || t.pr }));
+  return followUps(new Map([[pr, r.pending]]), terms, { [pr]: r.count }, Date.now(), MAX_AUTO_REVIEWS()).start.length > 0;
+}
 function deskQueue(channel) {
   const c = store[channel];
   if (!c || !c.prs) return [];
-  return Object.entries(c.prs).filter(([pr, r]) => deskWaitOf(r) && !starting.has(channel + ' ' + pr))
+  return Object.entries(c.prs).filter(([pr, r]) => deskWaitOf(r) && !starting.has(channel + ' ' + pr) && followUpReady(channel, pr, r))
     .sort(([, a], [, b]) => (deskWaitOf(a).at || 0) - (deskWaitOf(b).at || 0)).map(([pr]) => pr);
+}
+function deskTurn(channel, pr, r) {
+  if (!deskWaitOf(r)) return true;
+  const free = terminal.WORKER_DESKS - terminal.workersOf(channel) - startingIn(channel);
+  const i = deskQueue(channel).indexOf(pr);
+  return i < 0 || i < free;
 }
 function waiting(channel) {
   const c = store[channel];
@@ -424,7 +436,7 @@ function tick() {
     for (const s of start) {
       const rec = c.prs[s.pr];
       if (!passes(channel, s.pr, rec, rec.pending, rec.pending.same ? null : rec.head) || !rec.pending) continue;
-      if (deskFree(channel)) followUp(channel, s.pr, s.from); else needsDesk(channel, s.pr, rec, rec.pending);
+      if (deskFree(channel) && deskTurn(channel, s.pr, rec)) followUp(channel, s.pr, s.from); else needsDesk(channel, s.pr, rec, rec.pending);
     }
   }
   for (const channel of Object.keys(store)) makeRoom(channel, Date.now());
