@@ -65,12 +65,19 @@ test('holdersOf names every desk with its holder and why the relay may not stop 
     { id: 't1', who: 'Ann', task: 'a', cwd: '/nowhere', state: 'working', lastActAt: 0 },
     { id: 't2', who: 'Bo', task: 'a', cwd: '/nowhere', state: 'idle', lastActAt: 0 },
     { id: 't3', who: 'Cy', role: 'pm', state: 'idle', lastActAt: 0 },
+    { id: 't4', who: 'Di', lead: true, state: 'idle', lastActAt: 0 },
+    { id: 't5', who: 'Ed', role: 'reviewer', reviewOf: 'https://github.com/a/b/pull/7', posted: true, state: 'idle', lastActAt: 0 },
+    { id: 't6', who: 'Flo', role: 'reviewer', reviewOf: 'https://github.com/a/b/pull/7', state: 'idle', lastActAt: 0 },
+    { id: 't7', who: 'Gus', state: 'working', message: 'line one\nline two', lastActAt: 0 },
   ];
   try {
     const list = require('../floor.js').holdersOf('c3', 3e9, () => false);
-    assert.deepStrictEqual(list.map((h) => h.name), ['Ann', 'Bo', 'Cy']);
+    assert.deepStrictEqual(list.map((h) => h.name), ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus']);
     assert.match(list[0].why, /working/);
     assert.match(list[1].why, /PR has not merged/);
     assert.match(list[2].why, /it is the PM/);
+    assert.match(list[3].why, /it is the Lead/);
+    assert.match(list[4].why, /review is posted/);
+    assert.match(list[5].why, /review is not posted/);
   } finally { [terminal.all, terminal.questionOnScreen, tasks.list] = saved; }
 });

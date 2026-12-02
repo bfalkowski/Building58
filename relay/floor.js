@@ -253,7 +253,7 @@ function holdersOf(channel, now, waits) {
   return terminal.all(channel).filter((t) => !t.exited && !t.stopped).map((t) => {
     const task = taskOf(t), verdict = stopVerdict(t, task, now, terminal.questionOnScreen(t));
     const c = { t, task, verdict, merged: !!task && !!task.pr && merged(channel, task.pr), waits: !!(task && task.pr && waits(task.pr)) };
-    if (verdict.safe && task && t.task && task.state === 'done') c.unsaved = unsavedLately(task.worktree || t.cwd, now);
+    if (verdict.safe && t.task && task && (task.state === 'done' || c.merged)) c.unsaved = unsavedLately(task.worktree || t.cwd, now);
     return { name: nameOf(t), role: roleOf(t), task: (task && task.ticket) || t.task || null, why: keptFor(c) };
   });
 }

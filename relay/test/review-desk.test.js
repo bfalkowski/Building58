@@ -87,7 +87,7 @@ test('reviews wait and no session may be stopped: nobody is stopped, Needs you n
   const item = (await o.needsYou()).find((x) => x.kind === 'desks');
   assert.strictEqual(item.pr, PR(2), 'the review that waited longest');
   assert.match(item.line, /^Stop a session to free a desk: the reviews of PR #2 and #1 wait for one\. All 6 desks are taken, and the relay may stop none of them\./);
-  assert.ok((await o.reviews()).news.some((x) => /^No desk is free for the review of PR #2, and the relay may stop no session for it\./.test(x.text)));
+  assert.ok((await o.reviews()).news.some((x) => /^No desk is free for the review of PR #2, and the relay may stop no session for it\. Stop one yourself\. The desks: .+\.$/.test(x.text)));
 
   await o.say(busy, 'Stop');
   await o.reviewerOf(PR(2));

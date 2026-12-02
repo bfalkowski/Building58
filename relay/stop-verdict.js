@@ -66,10 +66,11 @@ function reviewRank(c) {
 function keptFor(c) {
   if (!c.verdict.safe) return c.verdict.reason;
   const { t, task } = c;
-  if (t.reviewOf) return 'its review is not posted';
+  if (t.lead) return 'it is the Lead';
+  if (t.reviewOf) return t.posted ? 'its review is posted, so it may be stopped' : 'its review is not posted';
   if (!t.task || !task) return leadMayStop(t, task, c.merged).reason;
   const kind = leadMayStop(t, task, c.merged);
-  if (kind.may) return 'its checkout has unsaved work' + (c.unsaved ? ': ' + c.unsaved : '');
+  if (kind.may) return c.unsaved ? c.unsaved : 'it may be stopped';
   return kind.reason + ', and its PR waits on no review';
 }
 function forReview(candidates) {
