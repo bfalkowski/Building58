@@ -47,9 +47,11 @@ test('the wait advice does not name timeout', () => {
   assert.ok(!/\btimeout\b/.test(briefOf(repo('wait', {}))));
 });
 
-test('the brief tells the Dev a change under .github/workflows stops at a ready commit for the person to push', () => {
+test('the brief has the Dev push a workflow commit once, then stop for the person, and split mixed work', () => {
   const text = briefOf(repo('workflows', {}));
   assert.ok(text.includes('.github/workflows'));
-  assert.ok(text.includes('do not try to push it'));
-  assert.ok(text.includes('stop and say so'));
+  assert.ok(text.includes('run git push once'));
+  assert.ok(text.includes('and stop: say in your last message that the commit is ready'));
+  assert.ok(text.includes('the person pushes the branch and opens the PR'));
+  assert.ok(text.includes('put the workflow commit alone on a second branch'));
 });
