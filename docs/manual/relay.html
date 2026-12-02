@@ -32,6 +32,7 @@
     <a href="#office-api">The room's API</a>
     <a href="#routes">The room's routes</a>
     <a href="#ticket-js">ticket.js</a>
+    <a href="#wait-js">wait.js</a>
     <a href="#games">Games</a>
     <a href="#tunnel">Through a tunnel</a>
     <a href="#limits">Limits</a>
@@ -359,6 +360,9 @@
       <tr><td><code>end-job Theo [pid]</code></td><td class="plain">A Lead you let move the board, with <span class="ui">Let the Lead stop sessions</span> on, also while Autopilot is on</td><td>Ends one stuck job of a session, by the name the Floor shows or a task id. A <a href="roles.html#stuck-jobs">stuck job</a> had no CPU and no new output for 30 minutes. The session runs on. Give the process id when the session has more than one stuck job.</td></tr>
     </tbody>
   </table>
+
+  <h2 id="wait-js">The wait.js command</h2>
+  <p>A Dev's brief names <code>node relay/wait.js --limit &lt;seconds&gt; -- &lt;command&gt;</code> as the way to wait for a command, such as a test run, in place of a loop on a log line. It runs the command, passes its output and exit code on, and when the limit passes it ends the command and its children, says so on stderr, and exits 124. A call with no limit or no command exits 2.</p>
 
   <h2 id="games">Games</h2>
   <p>The room can act out a game from another repo for one round, from the <a href="running.html#games-panel">Games panel</a> or these routes. The room does not change, only the roles of the sessions in it. Set <code>GAMES_REPO</code> to a folder of games. A game is a folder in it with a <code>game.json</code>: <code>{"name", "version", "api": 1, "entry", "players": {"min", "max"}, "needs"}</code>, and if it likes <code>"about"</code>, what a round is in plain words, and <code>"metrics"</code>, <code>{"name": "what it means"}</code> for the numbers in its score. This relay can meet the needs <code>privateBriefs</code>, <code>ask</code> and <code>files</code>. No code in <code>relay/</code>, <code>office/</code> or <code>shared/</code> names a game, and <code>relay/test/games.test.js</code> checks that when <code>GAMES_REPO</code> is set.</p>
