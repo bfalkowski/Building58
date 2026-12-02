@@ -57,11 +57,13 @@ test('a PR only a person merges says where it is, and ready only when Autopilot 
   const why = (p, v) => forPersonMerge(p, lockedOf(['a.js', 'CLAUDE.md']), v, forReviewed(p, v, 1, 2));
   const only = 'It changes CLAUDE.md, which only a person merges. ';
   const ready = why(pr(), merge);
-  assert.deepStrictEqual(ready, { ready: HEAD, why: 'Ready for your merge: the review of aaaaaaa says merge, CI is green, and GitHub can merge it.' });
-  assert.deepStrictEqual(why(pr(), null), { ready: null, why: only + 'Waiting for its review.' });
+  assert.deepStrictEqual(ready, { ready: HEAD, main: true, why: 'Ready for your merge: the review of aaaaaaa says merge, CI is green, and GitHub can merge it.' });
+  assert.deepStrictEqual(why(pr(), null), { ready: null, main: true, why: only + 'Waiting for its review.' });
   assert.strictEqual(why(pr(), { ...merge, posted: false }).why, only + 'Waiting for its review.', 'a verdict counts once its review is posted');
   assert.strictEqual(why(pr(), { kind: 'fix', commit: HEAD, posted: true }).why, only + 'The review of aaaaaaa says fix, so its Dev fixes it first.');
-  assert.deepStrictEqual(why(pr({ headRefOid: 'b'.repeat(40) }), merge), { ready: null, why: only + 'Waiting for a review of the new commits.' }, 'a push after ready');
+  assert.deepStrictEqual(why(pr({ headRefOid: 'b'.repeat(40) }), merge), { ready: null, main: true, why: only + 'Waiting for a review of the new commits.' }, 'a push after ready');
+  assert.strictEqual(why(pr({ mergeStateStatus: 'BLOCKED' }), merge).main, false, 'a short GitHub state is not a main step');
+  assert.strictEqual(why(pr({ statusCheckRollup: [{ status: 'IN_PROGRESS', conclusion: '' }] }), merge).main, true, 'waiting for CI is a main step');
   assert.strictEqual(why(pr({ statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'FAILURE' }] }), merge).why, only + 'CI failed on the reviewed commit.');
   assert.strictEqual(why(pr({ statusCheckRollup: [{ status: 'IN_PROGRESS', conclusion: '' }] }), merge).why, only + 'Waiting for CI.');
   assert.strictEqual(why(pr({ mergeStateStatus: 'BLOCKED' }), merge).why, only + 'GitHub says the PR is blocked.');
