@@ -36,6 +36,7 @@ const oldRelays = require('./old-relays.js');
 const claudeVersion = require('./claude-version.js');
 const mainCi = require('./main-ci.js');
 const stuck = require('./stuck.js');
+const dismissed = require('./needs-dismissed.js');
 
 const FRESH_MS = 60 * 1000;
 const UNDELIVERED = Number(process.env.RELAY_UNDELIVERED_MS) > 0 ? Number(process.env.RELAY_UNDELIVERED_MS) : 15 * 60 * 1000;
@@ -108,22 +109,49 @@ function stateOf(channel, now, lastReport) {
   return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), behind: require('./relay-behind.js').behindOf(now), writes: require('./tickets.js').writeErrors(channel, now), unread: require('./tickets.js').unreadNotes(channel), changed: require('./tickets.js').changedOnGitHub(channel), claude: claudeVersion.current(), skills: require('./skills.js').lacking(), leadStuck: require('./lead-stuck.js').passedOf(channel), flakes: require('./flake.js').waitingOf(channel), managerNotes: require('./manager-watch.js').needsItems(channel) };
 }
 
+function itemsOf(channel, now, lastReport) {
+  const state = stateOf(channel, now, lastReport);
+  const all = listOf(state).map((i) => {
+    const task = i.task && state.tasks.find((t) => t.id === i.task), pr = i.pr || (task && task.pr), head = pr ? (pipeline.of(pr) || {}).head : null;
+    return Object.assign({}, i, { id: dismissed.idOf(i), cause: dismissed.causeOf(i, [task && task.state, head].filter(Boolean).join(' ')) });
+  });
+  return { state, all, shown: dismissed.visible(channel, all) };
+}
+
+function dismissIt(channel, body) {
+  const id = String((body && body.id) || ''), cause = String((body && body.cause) || '');
+  const now = itemsOf(channel, Date.now()).all.find((i) => i.id === id);
+  if (!now) return [404, { ok: false, error: 'gone', message: 'That item is not on Needs you now.' }];
+  if (now.cause !== cause) return [409, { ok: false, error: 'changed', message: 'That item changed after you read it. Read it again.' }];
+  dismissed.dismiss(channel, id, cause);
+  return [200, { ok: true, message: 'Dismissed. It comes back if its cause changes.' }];
+}
+
 async function handle(req, res, channel, rest, ctx) {
+  if (rest === '/needs-you/dismiss') {
+    const deny = terminal.localOnly(req, ctx.port);
+    if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
+    if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'Dismiss answers POST only.'); return true; }
+    if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person dismisses an item on Needs you.'); return true; }
+    const out = dismissIt(channel, await ctx.readJson(req));
+    ctx.send(res, out[0], out[1]);
+    return true;
+  }
   if (rest !== '/needs-you') return false;
   const deny = terminal.localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (req.method !== 'GET') { ctx.problem(res, 404, 'not_found', 'Needs you answers GET only.'); return true; }
   if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person reads Needs you.'); return true; }
   if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'Needs you needs the terminal. Start the relay with npm run office, or with RELAY_TERMINAL=1.'); return true; }
-  const items = listOf(stateOf(channel, Date.now()));
+  const items = itemsOf(channel, Date.now()).shown;
   ctx.send(res, 200, { ok: true, at: new Date().toISOString(), count: items.length, items });
   return true;
 }
 
 function boardOf(channel, now) {
   if (!terminal.ENABLED) return null;
-  const state = stateOf(channel, now), items = listOf(state);
+  const { state, shown: items } = itemsOf(channel, now);
   return new Map(state.tasks.map((t) => [t.id, { needsYou: (items.find((i) => i.task === t.id) || {}).kind || null, reviewRuns: t.reviewRuns }]));
 }
 
-module.exports = { handle, stateOf, boardOf, seatsOf };
+module.exports = { handle, stateOf, itemsOf, boardOf, seatsOf };

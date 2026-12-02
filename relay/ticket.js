@@ -36,7 +36,8 @@
 // note on Needs you, and reads the jam log and the day's numbers (docs/manual/roles.html#manager-session):
 //   node relay/ticket.js manager
 //   node relay/ticket.js manager lower --why 'what work cannot get past'
-//   node relay/ticket.js manager note --body - <<'EOF'   (what it saw, and what the person can do; a last line of only EOF)
+//   node relay/ticket.js manager note --ids 684,815 --body - <<'EOF'   (what it saw, and what the person can do; a last line of only EOF;
+//   --ids names the tickets and PRs it is about, or --key names the stall: the note leaves when they close or it clears)
 //   node relay/ticket.js jams [1d|7d|30d]
 //   node relay/ticket.js metrics [1d|7d|30d]
 // The Lead asks the relay how tired it is: how full its context is, from its status line (relay/lead-tired.js):
@@ -136,8 +137,10 @@ function flags(args) {
       out.bodyFrom = v === '-' ? 'stdin' : args[i - 1] === '--body-file' ? 'file' : 'text';
       out.body = v;
     }
+    else if (args[i] === '--ids') out.ids = String(args[++i] || '').split(',').map((x) => x.trim()).filter(Boolean);
     else if (args[i] === '--priority') out.priority = args[++i];
     else if (args[i] === '--title') out.title = args[++i];
+    else if (args[i] === '--key') out.key = args[++i];
     else if (args[i] === '--kind') out.kind = args[++i];
     else if (args[i] === '--label') out.labels = String(args[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
     else if (args[i] === '--blocked-by' || args[i] === '--shapes') {
@@ -332,7 +335,7 @@ async function main() {
       if (args[0] === 'note' && !(await readBody(f))) return 1;
       const text = args[0] === 'note' ? f.body : f.why;
       if (!text) { console.error(args[0] === 'note' ? 'Use: ticket.js manager note --body - (the words on the lines below, then EOF)' : 'Use: ticket.js manager lower --why \'what work cannot get past\''); return 1; }
-      const r = await (await fetch(at + '/' + args[0], { method: 'POST', headers, body: JSON.stringify(args[0] === 'note' ? { text } : { why: text }) })).json();
+      const r = await (await fetch(at + '/' + args[0], { method: 'POST', headers, body: JSON.stringify(args[0] === 'note' ? { text, key: f.key, ids: f.ids } : { why: text }) })).json();
       if (!r.ok) { console.error(r.message); return 1; }
       console.log(r.message);
       return 0;

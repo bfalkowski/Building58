@@ -1745,7 +1745,7 @@
           "Manager watch"
         ],
         "summary": "Post manager note",
-        "description": "Only the manager session's token. {\"text\", \"key\"}: a short note for Needs you, with what it saw and what the person can do. A note with the same key replaces the old one. It leaves after a day, or when the stall its key names is gone. At most 5 notes.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "Only the manager session's token. {\"text\", \"key\", \"ids\"}: a short note for Needs you, with what it saw and what the person can do. It needs a key (the stall it explains) or ids (the ticket ids and PR urls or numbers it is about), and is refused with 400 with neither. The relay also reads the tickets and PRs named in text (ticket 684, PR 815, a PR url). A note with the same key replaces the old one. It leaves when every ticket and PR it names is closed or merged (at the manager's next look), when the stall its key names is gone, or after a day. At most 5 notes. The answer lists the tickets and prs it recorded.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "postManagerNote",
         "x-tokens": [
           "the manager"
@@ -1836,7 +1836,7 @@
           "Needs you"
         ],
         "summary": "Get needs you",
-        "description": "Only with the relay key. count, and items: one for each thing that needs you, most urgent first, each with kind, who, terminal, task, ticket, pr, line and link (terminal, url, ticket or stop, fix, a task id, on a hand-over whose Dev says a finding is a bug, and done, a task id, on a merged line, whose PR merged on GitHub). A task's prMerged says the same for its card. Calls neither gh nor git. See Needs you.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "Only with the relay key. count, and items: one for each thing that needs you, most urgent first, each with kind, who, terminal, task, ticket, pr, line, id, cause (what POST /needs-you/dismiss takes) and link (terminal, url, ticket or stop, fix, a task id, on a hand-over whose Dev says a finding is a bug, and done, a task id, on a merged line, whose PR merged on GitHub). A task's prMerged says the same for its card. Calls neither gh nor git. See Needs you.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "getNeedsYou",
         "x-tokens": [],
         "responses": {
@@ -1866,6 +1866,55 @@
             }
           }
         ]
+      }
+    },
+    "/channels/{channel}/needs-you/dismiss": {
+      "post": {
+        "tags": [
+          "Needs you"
+        ],
+        "summary": "Post needs you dismiss",
+        "description": "Only with the relay key. {\"id\", \"cause\"}, both as GET /needs-you gave them: hides that item. It stays hidden while its cause (its words without the counts of time, its task's state and its PR's head) is the same, and shows again when the cause changes or the item leaves the list and comes back. 404 when the item is not on the list, 409 when its cause changed since it was read.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
+        "operationId": "postNeedsYouDismiss",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
       }
     },
     "/channels/{channel}/officers/{role}": {
