@@ -20,6 +20,7 @@ test('a closed ticket\'s chat channel is deleted after the time, once its summar
   const [old, recent, open] = [await file1('Old'), await file1('Recent'), await file1('Open')];
   assert.strictEqual((await first.call('POST', '/chat', { name: 'random' })).status, 201);
   await first.call('POST', '/chat/' + old.id, { text: 'Theo found it.' });
+  for (const x of [recent, open]) assert.strictEqual((await first.call('POST', '/chat/' + x.id, { text: 'Made on first use.' })).status, 201);
   for (const x of [old, recent]) assert.strictEqual((await first.call('POST', '/tickets/' + x.id + '/move', { to: 'rejected' })).status, 200);
   await first.kill();
 

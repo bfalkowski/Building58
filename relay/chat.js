@@ -3,9 +3,11 @@
 //
 // Three kinds of chat channel:
 //   #office    the relay's own news: a ticket started, a PR opened, review comments, a pipeline that
-//              failed, a PR merged or closed, main moved on origin, a hand raised, the relay started.
+//              failed, a PR merged or closed, main moved on origin, a hand raised, the relay started
+//              (starts in a row are one post with a count). An archive notice goes only in the ticket's channel.
 //              Sessions cannot post here.
-//   ticket     one per ticket, such as #T-39, made when the ticket is filed. It is archived when its
+//   ticket     one per ticket, such as #T-39, made when the ticket starts or when someone first posts
+//              in it, whichever comes first. A read makes none. It is archived when its
 //              PR merges, its task moves to Done, or the ticket is done or rejected: kept to read, with
 //              no new posts. When the person deletes it, a short summary goes on the ticket first.
 //   failure    one per failure that blocks two or more PRs, such as #failure-browser, made by the relay
@@ -118,7 +120,7 @@ function archiveTicketRoom(channel, ticket, ticketAt, why) {
   add(room, { from: 'office', by: 'relay', text: 'Archived because ' + why + '. It is kept to read, with no new posts.' });
   room.archived = { at: new Date().toISOString(), why };
   delete room.closeWhy; delete room.closeTries;
-  announce(channel, 'Archived #' + room.name + ' because ' + why + '. It is kept to read.');
+  save();
   log('Archived chat #' + room.name + ': ' + why + '.');
   return true;
 }
@@ -157,11 +159,34 @@ function archiveFailureRoom(channel, name, why) {
 let keepOnTicket = null, findTicket = null;
 const onTicketSummary = (fn) => { keepOnTicket = fn; };
 const onFindTicket = (fn) => { findTicket = fn; };
+async function openTicketOf(channel, name) {
+  if (!findTicket || !/^T-\d{1,9}$/i.test(name)) return null;
+  const t = await findTicket(channel, name.toUpperCase()).catch(() => null);
+  return t && OPEN.includes(t.status) ? t : null;
+}
 async function roomOrTicket(channel, name, make) {
   const room = roomOf(channel, name);
-  if (room || !make || !findTicket || !/^T-\d{1,9}$/i.test(name)) return room;
-  const t = await findTicket(channel, name.toUpperCase()).catch(() => null);
-  return t && OPEN.includes(t.status) ? openTicketRoom(channel, { ticket: t.id, ticketAt: t.createdAt, title: t.title }) || roomOf(channel, name) : null;
+  if (room || !make) return room;
+  const t = await openTicketOf(channel, name);
+  return t ? openTicketRoom(channel, { ticket: t.id, ticketAt: t.createdAt, title: t.title }) || roomOf(channel, name) : null;
+}
+const WELCOME = 'This is the chat channel for ';
+async function sweepWelcomeOnly() {
+  if (!findTicket) return;
+  for (const channel of Object.keys(store)) {
+    const board = boardOf(channel);
+    if (board.welcomeSwept) continue;
+    let answered = true;
+    for (const room of board.rooms.filter((r) => r.kind === 'ticket' && !r.archived && r.posts.length === 1 && r.posts[0].by === 'relay' && r.posts[0].text.startsWith(WELCOME))) {
+      const t = await findTicket(channel, room.ticket).catch(() => { answered = false; return null; });
+      if (t && ['triage', 'ready'].includes(t.status) && t.createdAt === room.ticketAt && board.rooms.includes(room) && room.posts.length === 1) {
+        board.rooms = board.rooms.filter((r) => r !== room);
+        log('Removed chat #' + room.name + ': it held only the welcome post and its ticket had not started.');
+      }
+    }
+    if (answered) board.welcomeSwept = true;
+    save();
+  }
 }
 const removing = new Set(), PERSON = 'the person deleted it';
 async function deleteTicketRoom(channel, room, why, due) {
@@ -268,7 +293,11 @@ function roomView(room) {
 }
 async function read(channel, name, url) {
   const room = await roomOrTicket(channel, name);
-  if (!room) return [404, { ok: false, error: 'no_chat', message: 'There is no chat channel #' + name + '.' }];
+  if (!room) {
+    const t = await openTicketOf(channel, name);
+    if (!t) return [404, { ok: false, error: 'no_chat', message: 'There is no chat channel #' + name + '.' }];
+    return [200, { ok: true, room: roomView(newRoom(t.id, 'ticket', 'relay', { ticket: t.id, ticketAt: t.createdAt, title: clean(t.title, 80), archived: null })), keep: KEEP(), posts: [] }];
+  }
   const since = Number(url.searchParams.get('since')) || 0;
   const limit = Math.min(KEEP(), Math.max(1, Number(url.searchParams.get('limit')) || KEEP()));
   return [200, { ok: true, room: roomView(room), keep: KEEP(), posts: room.posts.filter((p) => p.n > since).slice(-limit) }];
@@ -354,6 +383,7 @@ async function poll() {
 }
 const BACK_MS = 5 * 60 * 1000, began = Date.now();
 function tick() {
+  sweepWelcomeOnly().catch((e) => log('Chat: the welcome sweep failed: ' + e.message));
   for (const channel of Object.keys(store)) {
     const board = boardOf(channel);
     for (const room of board.rooms.filter((r) => r.closeWhy)) archiveTicketRoom(channel, room.ticket, room.ticketAt, room.closeWhy);
@@ -374,7 +404,24 @@ function tick() {
 function announceAll(text) {
   for (const channel of new Set([...Object.keys(store), ...tasks.channels()])) announce(channel, text);
 }
-const started = () => announceAll('The relay started.');
+const hhmm = (iso) => iso.slice(11, 16);
+function announceStart(channel) {
+  const office = roomOf(channel, 'office') || boardOf(channel).rooms[0];
+  const last = office.posts[office.posts.length - 1], run = office.starts;
+  const now = new Date().toISOString();
+  if (last && run && last.n === run.n) {
+    run.count++;
+    last.replaces = last.n; last.n = ++office.seq; last.at = now;
+    last.text = 'The relay started (' + run.count + ' times since ' + hhmm(run.since) + ' UTC, last at ' + hhmm(now) + ' UTC).';
+    run.n = last.n;
+    save();
+    return;
+  }
+  const p = add(office, { from: 'office', by: 'relay', text: 'The relay started.' });
+  office.starts = { n: p.n, count: 1, since: now };
+  save();
+}
+const started = () => { for (const channel of new Set([...Object.keys(store), ...tasks.channels()])) announceStart(channel); };
 config.every('chatPollSeconds', poll, 5000);
 config.every('chatRetrySeconds', tick);
 

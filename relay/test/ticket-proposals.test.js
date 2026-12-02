@@ -34,6 +34,7 @@ test('proposals to replace, merge, close or re-block a ticket wait for the perso
   const ticket = async (id) => (await R.call('GET', '/tickets/' + id)).body.ticket;
   const propose = (id, body, who) => R.call('POST', '/tickets/' + id + '/propose', body, who);
   const decide = (id, decision, who) => R.call('POST', '/tickets/' + id + '/proposal', { decision }, who);
+  for (const id of Object.values(ids)) await R.call('POST', '/chat/' + id, { text: 'Evidence.' });
   const archived = async (id) => (await R.call('GET', '/chat/' + id)).body.room.archived;
   const steps = async (id) => (await ticket(id)).history.filter((h) => /^proposal/.test(h.stage));
 

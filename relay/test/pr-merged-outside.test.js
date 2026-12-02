@@ -98,4 +98,21 @@ test('a PR merged or closed on GitHub shows in Needs you and on the card', async
     assert.strictEqual(ok.status, 200, JSON.stringify(ok.body));
     assert.strictEqual((await taskOf(review.task.id)).state, 'done');
   });
+
+  await t.test('a merged mark does not carry over to a later PR of the same task, and that PR\'s own merge counts', async () => {
+    const own = await started('Five', url(6));
+    const calls = () => fs.readFileSync(path.join(gh, 'calls.log'), 'utf8');
+    const merged = () => ({ state: 'MERGED', mergedAt: '2026-11-03T10:05:00Z', statusCheckRollup: [] });
+    answers({ prs: { [url(6)]: merged() } });
+    await until(async () => (await taskOf(own.task.id)).prMerged === true, 'the first PR to show merged');
+    answers({ prs: { [url(6)]: merged(), [url(7)]: { state: 'OPEN', statusCheckRollup: [] } } });
+    await hook({ sessionId: own.task.owner.sessionId }, { hook_event_name: 'PostToolUse', tool_name: 'Bash', pr_url: url(7) });
+    await until(async () => (await taskOf(own.task.id)).pr === url(7), 'the new PR link');
+    await until(() => calls().includes(url(7)), 'the relay to ask about the new PR');
+    assert.strictEqual((await taskOf(own.task.id)).prMerged, false);
+    assert.ok(!(await lines('merged')).some((i) => i.task === own.task.id));
+    answers({ prs: { [url(6)]: merged(), [url(7)]: merged() } });
+    await until(async () => (await taskOf(own.task.id)).prMerged === true, 'the second PR to show merged');
+    assert.ok((await lines('merged')).some((i) => i.task === own.task.id));
+  });
 });

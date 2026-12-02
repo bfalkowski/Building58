@@ -295,11 +295,12 @@ function moveBack(channel, task, note) {
   if (added) { task.movedBackByRelay = true; save(); }
 }
 function noteMerged(task, at) {
-  if ((task.history || []).some((x) => x.type === 'merged')) return;
+  if (mergedFor(task)) return;
   const when = at && !isNaN(Date.parse(at)) ? new Date(at).toISOString() : now();
   record(task, { type: 'merged', at: when, pr: task.pr }); save();
 }
-const prMerged = (channel, task) => (task.history || []).some((x) => x.type === 'merged') || require('./floor.js').merged(channel, task.pr);
+const mergedFor = (task) => (task.history || []).some((x) => x.type === 'merged' && x.pr === task.pr);
+const prMerged = (channel, task) => mergedFor(task) || require('./floor.js').merged(channel, task.pr);
 async function clean(channel, task, body) {
   if (task.state !== 'done') return [409, { ok: false, error: 'not_done', message: 'Only a finished task can be cleaned up.' }];
   if (terminal.find(channel, task.owner && task.owner.terminal)) return [409, { ok: false, error: 'running', message: 'Stop its worker first.' }];
