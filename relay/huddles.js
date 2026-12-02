@@ -56,6 +56,10 @@ function pipelineOf(checks) {
 const NO_PR = /no pull requests found|no git remotes|none of the git remotes|not a git repository|no default remote/i;
 async function prOf(cwd, known) {
   if (!fs.existsSync(cwd)) return { failed: 'its folder is gone' };
+  const got = await door.shared('huddle ' + (known || cwd), known || '', () => prLook(cwd, known));
+  return got && got.held ? { failed: got.held } : got;
+}
+async function prLook(cwd, known) {
   const args = ['pr', 'view'].concat(known ? [known] : [], ['--json', 'number,url,title,state,isDraft,reviewDecision,statusCheckRollup,comments,baseRefName,mergeable,files,changedFiles,headRefOid']);
   const r = await gh(args, cwd, GH_LIMIT);
   if (r.err) {

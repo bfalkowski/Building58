@@ -106,6 +106,19 @@ function pr(link, cwd, opts) {
   flights.set(link, p);
   return p;
 }
+const kept = new Map(), sharing = new Map();
+async function shared(key, link, fetch) {
+  const have = kept.get(key);
+  if (have && (Date.now() - have.at < freshMs(link) || paused())) return have.value;
+  if (paused()) return { held: 'GitHub\'s hourly limit is nearly used up, so the relay waits until ' + new Date(budget.reset).toISOString().slice(11, 16) + 'Z' };
+  if (sharing.has(key)) return sharing.get(key);
+  const p = fetch().then((value) => {
+    if (value && !value.failed) kept.set(key, { at: Date.now(), value });
+    return value;
+  }).finally(() => { if (sharing.get(key) === p) sharing.delete(key); });
+  sharing.set(key, p);
+  return p;
+}
 const SLOWER = 4;
 const due = (lastAt, everyMs, link) => Date.now() - (lastAt || 0) >= everyMs * (spacing() * (onPerson(link) ? SLOWER : 1) - 0.5);
 function forget(link) { views.delete(link); }
@@ -130,4 +143,4 @@ if (process.env.RELAY_GH_BUDGET !== 'off') {
   setInterval(report, REPORT_EVERY_MS).unref();
 }
 
-module.exports = { made: () => made, seed, due, count, exec, run, said, pr, forget, files, usage, spacing, paused, waiting, onPerson, readLimit, budget, FIELDS };
+module.exports = { made: () => made, seed, due, count, exec, run, said, pr, shared, forget, files, usage, spacing, paused, waiting, onPerson, readLimit, budget, FIELDS };
