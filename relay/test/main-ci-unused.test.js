@@ -1,5 +1,6 @@
 'use strict';
-// Main's CI polls only branches that an open task uses or that Autopilot asked about lately (T-397 follow-up).
+// Main's CI polls only branches that an open task uses, that a task finished on lately, or that Autopilot
+// asked about lately (T-397 follow-up).
 process.env.RELAY_MAIN_CI_POLL_SECONDS = '1';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -9,35 +10,67 @@ const mainCi = require('../main-ci.js');
 const stuck = require('../stuck.js');
 
 const realNow = Date.now;
-test.afterEach(() => { Date.now = realNow; });
+const start = realNow();
+let later = 0;
+const advance = (seconds) => { later += seconds * 1000; Date.now = () => start + later; };
+test.afterEach(() => { Date.now = realNow; later = 0; });
 
-test('a branch no task or ticket uses any more stops being asked about', async () => {
+const RED = JSON.stringify([{ databaseId: 1, workflowName: 'CI', status: 'completed', conclusion: 'failure', url: 'https://example.test/run/1', headSha: 'a'.repeat(40), event: 'push', createdAt: '2026-11-20T10:00:00Z' }]);
+const lineOf = (channel, repo) => stuck.list(channel).some((s) => s.id === 'main ' + repo + ' main');
+
+test('a ticket branch Autopilot stopped asking about, and an old done task, are dropped', async () => {
   const asked = [];
   door.exec = async (args) => { asked.push(args[3]); return { stdout: '[]' }; };
-  const all = [{ repo: '/nowhere/a', base: 'old', state: 'done' }, { repo: '/nowhere/a', base: 'open', state: 'building' }];
   tasks.channels = () => ['c'];
-  tasks.list = () => all;
+  tasks.list = () => [{ repo: '/nowhere/a', base: 'old', state: 'done' }, { repo: '/nowhere/a', base: 'open', state: 'building' }];
   await mainCi.check('c', '/nowhere/a', 'ready-ticket');
   await mainCi.poll();
-  assert.deepStrictEqual([...new Set(asked)].sort(), ['open', 'ready-ticket']);
-  const now = Date.now();
-  Date.now = () => now + 3200;
+  assert.deepStrictEqual([...new Set(asked)].sort(), ['open', 'ready-ticket'], 'a done task never seen open is not asked about');
+  advance(4);
   asked.length = 0;
   await mainCi.poll();
-  assert.deepStrictEqual([...new Set(asked)], ['open'], 'the done task and the unasked ticket are dropped');
+  assert.deepStrictEqual([...new Set(asked)], ['open']);
 });
 
-test('a red branch that nothing uses any more leaves Needs you', async () => {
-  const red = JSON.stringify([{ databaseId: 1, workflowName: 'CI', status: 'completed', conclusion: 'failure', url: 'https://example.test/run/1', headSha: 'a'.repeat(40), event: 'push', createdAt: '2026-11-20T10:00:00Z' }]);
-  door.exec = async () => ({ stdout: red });
+test('a red ticket branch leaves Needs you once Autopilot stops asking about it', async () => {
+  door.exec = async () => ({ stdout: RED });
+  tasks.channels = () => ['t'];
+  tasks.list = () => [{ repo: '/nowhere/t', base: 'main', state: 'building' }, { repo: '/nowhere/u', base: 'main', state: 'building' }];
+  await mainCi.check('t', '/nowhere/t', 'ticket-branch');
+  await mainCi.poll();
+  assert.strictEqual(mainCi.redOf('t').filter((m) => m.branch === 'ticket-branch').length, 1);
+  tasks.list = () => [];
+  advance(4);
+  await mainCi.poll();
+  assert.deepStrictEqual(mainCi.redOf('t'), []);
+});
+
+test('a branch stays asked about after its last task is done, so the merge\'s own CI run is seen', async () => {
   const open = { v: [{ repo: '/nowhere/b', base: 'main', state: 'building' }] };
+  let runs = '[]';
+  door.exec = async () => ({ stdout: runs });
   tasks.channels = () => ['d'];
   tasks.list = () => open.v;
   await mainCi.poll();
-  assert.strictEqual(mainCi.redOf('d').length, 1);
-  assert.ok(stuck.list('d').some((s) => s.id === 'main /nowhere/b main'));
+  assert.deepStrictEqual(mainCi.redOf('d'), []);
   open.v = [{ repo: '/nowhere/b', base: 'main', state: 'done' }];
+  runs = RED;
+  advance(10);
+  await mainCi.poll();
+  assert.strictEqual(mainCi.redOf('d').length, 1, 'the run that the merge started failed, and it shows');
+  assert.ok(lineOf('d', '/nowhere/b'));
+  advance(20);
   await mainCi.poll();
   assert.deepStrictEqual(mainCi.redOf('d'), []);
-  assert.ok(!stuck.list('d').some((s) => s.id === 'main /nowhere/b main'));
+  assert.ok(!lineOf('d', '/nowhere/b'), 'long after the merge, the line leaves Needs you');
+});
+
+test('a done task whose base an open task shares keeps it asked about', async () => {
+  const asked = [];
+  door.exec = async (args) => { asked.push(args[3]); return { stdout: '[]' }; };
+  tasks.channels = () => ['s'];
+  tasks.list = () => [{ repo: '/nowhere/s', base: 'main', state: 'done' }, { repo: '/nowhere/s', base: 'main', state: 'building' }];
+  advance(1000);
+  await mainCi.poll();
+  assert.deepStrictEqual([...new Set(asked)], ['main']);
 });

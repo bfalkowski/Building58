@@ -4,11 +4,12 @@
 //
 // Every mainCiPollSeconds (Settings, 120) the relay asks gh run list --branch <base> --event push once for
 // each repo and base branch that a task of this room uses, and for each one Autopilot is about to start a
-// ticket in. A task that is done, or a ticket Autopilot has not asked about for 3 intervals, is not asked
-// about, and its red line on Needs you clears. It keeps the last answer in memory, and asks again about a
-// branch only once that answer is mainCiPollSeconds old. For each workflow it takes the newest finished
-// run that a push started and that was not cancelled. Weekly and by-hand runs test more, such as Node 24
-// and 26, so they do not count. Main is
+// ticket in. A task that is done keeps its branch asked about for 15 intervals, so the run that its merge
+// starts is seen. After that, and for a ticket Autopilot has not asked about for 3 intervals, the branch is
+// not asked about, and its red line on Needs you clears. It keeps the last answer in memory, and asks
+// again about a branch only once that answer is mainCiPollSeconds old. For each workflow it takes the
+// newest finished run that a push started and that was not cancelled. Weekly and by-hand runs test more,
+// such as Node 24 and 26, so they do not count. Main is
 //   red      the newest such run of a workflow failed, timed out or could not start
 //   green    every workflow's newest such run passed, or was skipped or neutral
 //   none     there is no such run yet
@@ -47,6 +48,8 @@ const keyOf = (repo, branch) => repo + '\n' + branch;
 const seen = new Map();
 const wanted = new Map();
 const WANTED_INTERVALS = 3;
+const AFTER_DONE_INTERVALS = 15;
+const afterDone = new Map();
 const on = () => config.get('mainCiPollSeconds') > 0;
 
 async function list(repo, branch) {
@@ -63,7 +66,7 @@ function ask(repo, branch) {
     if (now.state === 'red' && (!was || was.state !== 'red')) console.log(new Date().toISOString().slice(11, 19), 'Main is red: ' + branch + ' in ' + repo + ', ' + now.run.workflow + ' ' + now.run.url);
     if (was && was.state === 'red' && now.state === 'green') console.log(new Date().toISOString().slice(11, 19), 'Main is green again: ' + branch + ' in ' + repo + '.');
     for (const channel of tasks.channels()) {
-      if (!tasks.list(channel).some((t) => t.repo === repo)) continue;
+      if (!reposOf(channel).has(key)) continue;
       if (now.state === 'red') stuck.raise(channel, { kind: 'main-red', id: 'main ' + repo + ' ' + branch, text: 'Main is red: ' + branch + ' in ' + repo + ', ' + now.run.workflow + ' ' + now.run.url });
       else if (now.state === 'green') stuck.clear(channel, 'main ' + repo + ' ' + branch);
     }
@@ -74,14 +77,15 @@ function ask(repo, branch) {
   return done;
 }
 
+const lived = (entry, intervals) => Date.now() - entry.at <= config.get('mainCiPollSeconds') * 1000 * intervals;
 function reposOf(channel) {
   const out = new Map();
-  for (const t of require('./tasks.js').list(channel)) if (t.repo && t.base && t.state !== 'done') out.set(keyOf(t.repo, t.base), [t.repo, t.base]);
-  const mine = wanted.get(channel);
-  for (const [key, entry] of mine || []) {
-    if (Date.now() - entry.at > config.get('mainCiPollSeconds') * 1000 * WANTED_INTERVALS) mine.delete(key);
-    else out.set(key, entry.pair);
+  for (const t of require('./tasks.js').list(channel)) {
+    if (!t.repo || !t.base) continue;
+    const key = keyOf(t.repo, t.base);
+    if (t.state !== 'done' || (afterDone.has(key) && lived(afterDone.get(key), AFTER_DONE_INTERVALS))) out.set(key, [t.repo, t.base]);
   }
+  for (const [key, entry] of wanted.get(channel) || []) if (lived(entry, WANTED_INTERVALS)) out.set(key, entry.pair);
   return out;
 }
 
@@ -100,7 +104,12 @@ async function poll() {
   polling = true;
   try {
     const all = new Map();
-    for (const channel of require('./tasks.js').channels()) for (const [key, pair] of reposOf(channel)) all.set(key, pair);
+    for (const channel of tasks.channels()) {
+      for (const t of tasks.list(channel)) if (t.repo && t.base && t.state !== 'done') afterDone.set(keyOf(t.repo, t.base), { at: Date.now() });
+      for (const [key, entry] of wanted.get(channel) || []) if (!lived(entry, WANTED_INTERVALS)) wanted.get(channel).delete(key);
+    }
+    for (const channel of tasks.channels()) for (const [key, pair] of reposOf(channel)) all.set(key, pair);
+    for (const [key, entry] of afterDone) if (!lived(entry, AFTER_DONE_INTERVALS)) afterDone.delete(key);
     for (const [key, was] of seen) {
       if (all.has(key)) continue;
       for (const channel of tasks.channels()) stuck.clear(channel, 'main ' + was.repo + ' ' + was.branch);
