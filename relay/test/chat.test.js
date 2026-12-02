@@ -354,6 +354,9 @@ test('the first run removes welcome-only channels of tickets that have not start
   const idle = (await first.call('POST', '/tickets', { title: 'Idle', repo })).body.ticket;
   const talked = (await first.call('POST', '/tickets', { title: 'Talked', repo })).body.ticket;
   const going = (await first.call('POST', '/tickets', { title: 'Going', repo })).body.ticket;
+  const rejected = (await first.call('POST', '/tickets', { title: 'Rejected', repo })).body.ticket;
+  const reused = (await first.call('POST', '/tickets', { title: 'Reused id', repo })).body.ticket;
+  assert.strictEqual((await first.call('POST', '/tickets/' + rejected.id + '/move', { to: 'rejected' })).status, 200);
   assert.strictEqual((await first.call('POST', '/chat/' + talked.id, { text: 'A note.' })).status, 201);
   assert.strictEqual((await first.call('POST', '/tickets/' + going.id + '/start', {})).status, 200);
   await first.kill();
@@ -362,9 +365,9 @@ test('the first run removes welcome-only channels of tickets that have not start
   const board = store.t;
   const welcome = (id, title) => ({ name: id, kind: 'ticket', ticket: id, ticketAt: '', title, createdAt: '2026-11-01T00:00:00.000Z', createdBy: 'relay', seq: 1, archived: null, posts: [{ n: 1, at: '2026-11-01T00:00:00.000Z', from: 'office', by: 'relay', text: 'This is the chat channel for ' + id + ': ' + title + '.' }] });
   board.rooms = board.rooms.filter((r) => r.kind !== 'ticket');
-  for (const [tk, text] of [[idle, null], [talked, 'A note.'], [going, null]]) {
+  for (const [tk, text] of [[idle, null], [talked, 'A note.'], [going, null], [rejected, null], [reused, null]]) {
     const room = welcome(tk.id, tk.title);
-    room.ticketAt = tk.createdAt;
+    room.ticketAt = tk === reused ? '2020-01-01T00:00:00.000Z' : tk.createdAt;
     if (text) { room.posts.push({ n: 2, at: '2026-11-02T00:00:00.000Z', from: 'the person', by: 'person', text }); room.seq = 2; }
     board.rooms.push(room);
   }
@@ -373,5 +376,5 @@ test('the first run removes welcome-only channels of tickets that have not start
   t.after(async () => { await S.kill().catch(() => {}); await S.remove(); });
   await until(async () => !(await S.call('GET', '/chat')).body.rooms.some((r) => r.name === idle.id), 'the welcome-only channel to go', 200);
   const names = (await S.call('GET', '/chat')).body.rooms.map((r) => r.name);
-  assert.deepStrictEqual(names.sort(), ['office', going.id, talked.id].sort());
+  assert.deepStrictEqual(names.sort(), ['office', going.id, talked.id, rejected.id, reused.id].sort());
 });

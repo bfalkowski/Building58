@@ -171,14 +171,15 @@ async function sweepWelcomeOnly() {
   for (const channel of Object.keys(store)) {
     const board = boardOf(channel);
     if (board.welcomeSwept) continue;
+    let answered = true;
     for (const room of board.rooms.filter((r) => r.kind === 'ticket' && !r.archived && r.posts.length === 1 && r.posts[0].by === 'relay' && r.posts[0].text.startsWith(WELCOME))) {
-      const t = await findTicket(channel, room.ticket).catch(() => null);
+      const t = await findTicket(channel, room.ticket).catch(() => { answered = false; return null; });
       if (t && ['triage', 'ready'].includes(t.status) && t.createdAt === room.ticketAt && board.rooms.includes(room) && room.posts.length === 1) {
         board.rooms = board.rooms.filter((r) => r !== room);
         log('Removed chat #' + room.name + ': it held only the welcome post and its ticket had not started.');
       }
     }
-    board.welcomeSwept = true;
+    if (answered) board.welcomeSwept = true;
     save();
   }
 }
