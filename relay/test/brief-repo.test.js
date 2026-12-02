@@ -46,3 +46,10 @@ test('a repo with a lint script names only the eslint files that exist', () => {
 test('the wait advice does not name timeout', () => {
   assert.ok(!/\btimeout\b/.test(briefOf(repo('wait', {}))));
 });
+
+test('the brief tells the Dev a change under .github/workflows stops at a ready commit for the person to push', () => {
+  const text = briefOf(repo('workflows', {}));
+  assert.ok(text.includes('.github/workflows'));
+  assert.ok(text.includes('do not try to push it'));
+  assert.ok(text.includes('stop and say so'));
+});
