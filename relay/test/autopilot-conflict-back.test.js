@@ -1,7 +1,7 @@
 'use strict';
-// 813: tellAgain in relay/autopilot.js types the conflict ask again when Autopilot brings back a Dev that already
-// heard it. That branch had no test. The ask must reach the Dev once, and neither the ask count nor the note
-// may double.
+// 813: A Dev that heard the conflict ask and ended is brought back by Autopilot. This guards the whole bring-back
+// path: the ask reaches the Dev that came back once, each ask has one note, and the task is not handed over.
+// It does not isolate the conflict branch of tellAgain (ticket 838).
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
