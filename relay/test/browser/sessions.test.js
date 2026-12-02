@@ -1,6 +1,6 @@
 // The Claude Code panel in a browser (relay/test/browser/page.js), with WebGL off: Add worker starts a
-// session in its own checkout, or in the folder itself with Use this folder. Clean up asks before it
-// deletes files git ignores. A reviewer that could not start says so, and the panel's refresh does not
+// session in its own checkout, or in the folder itself with Use this folder. Clean up
+// deletes files git ignores with no question. A reviewer that could not start says so, and the panel's refresh does not
 // replace that before you can read it.
 'use strict';
 const test = require('node:test');
@@ -145,7 +145,7 @@ pageTest('Use this folder starts the session in the folder itself', get, async (
   assert.deepStrictEqual(p.errors, []);
 });
 
-pageTest('Clean up asks before it deletes files git ignores, then removes the checkout', get, async (p) => {
+pageTest('Clean up deletes files git ignores with no question, and removes the checkout', get, async (p) => {
   const repo = makeRepo(o.R.home, 'clean-repo');
   fs.writeFileSync(path.join(repo, '.gitignore'), 'secret.env\n');
   execFileSync('git', ['add', '.gitignore'], { cwd: repo });

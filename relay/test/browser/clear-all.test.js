@@ -86,7 +86,7 @@ pageTest('one click clears each pile, rows with ignored files go with no questio
   const leftRow = (cwd) => p.page.locator('.cc-ask', { hasText: 'with nobody in it: ' + cwd });
   for (const c of plain.concat(kept, dirty)) await leftRow(c.cwd).waitFor();
   await p.page.locator('#office-notes').getByRole('button', { name: 'Clean up all' }).click();
-  await p.page.locator('#cc-status', { hasText: 'Clean up all removed 3 checkouts, 1 of them with files git ignores. Their branches are still there. Could not clean up: ' + dirty.cwd + ' (Git kept the checkout: ' }).waitFor();
+  await p.page.locator('#cc-status', { hasText: 'Clean up all removed 3 checkouts, 1 of them with files git ignores. Could not clean up: ' + dirty.cwd + ' (Git kept the checkout: ' }).waitFor();
   assert.strictEqual(await p.page.getAttribute('#cc-status', 'data-state'), 'off', 'a refused row makes the line a warning');
   assert.ok(fs.existsSync(path.join(dirty.cwd, 'a.txt')), 'the refused checkout is still there');
   await leftRow(dirty.cwd).getByRole('button', { name: 'Clean up' }).waitFor();

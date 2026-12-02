@@ -500,7 +500,7 @@
     syncLeftovers();
   }
   function pileLine(removed, noun, withIgnored, failed) {
-    return 'Clean up all removed ' + removed + ' ' + noun + (removed === 1 ? '' : 's') + (withIgnored ? ', ' + withIgnored + ' of them with files git ignores' : '') + '.' + (removed ? ' Their branches are still there.' : '') +
+    return 'Clean up all removed ' + removed + ' ' + noun + (removed === 1 ? '' : 's') + (withIgnored ? ', ' + withIgnored + ' of them with files git ignores' : '') + '.' +
       (failed.length ? ' Could not clean up: ' + failed.join('; ') + '.' : '');
   }
   function allRow(text, button) { const row = document.createElement('div'), label = document.createElement('span'); row.className = 'cc-ask'; label.textContent = text; row.append(label, button); return row; }
