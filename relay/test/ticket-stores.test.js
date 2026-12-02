@@ -339,7 +339,7 @@ test('github: an issue fixed on GitHub by hand clears its failed write at the ne
   await s.get('p', t.id);
   assert.strictEqual(s.writeErrors('p').length, 1, 'a read that shows the issue still open keeps the line while the write waits');
   s.onGithub((repo) => { const i = repo.issues.find((x) => String(x.number) === t.id); i.state = 'closed'; i.state_reason = 'completed'; });
-  assert.strictEqual((await s.list('p')).find((x) => x.id === t.id).status, 'done', 'the first list fetches from GitHub');
+  await until(async () => (await s.list('p')).find((x) => x.id === t.id).status === 'done', 'a list that shows the issue done');
   assert.deepStrictEqual(s.writeErrors('p'), [], 'GitHub shows what the write wanted, so nothing is left to fix');
 });
 
@@ -502,4 +502,26 @@ test('github: every call of the store is counted by the one door, and a paused b
     await new Promise((r) => setTimeout(r, 200));
     assert.strictEqual(fs.readFileSync(path.join(process.env.FAKE_GITHUB_DIR, 'calls.log'), 'utf8').split('\n').length, seen, 'no read while paused');
   } finally { Object.assign(door.budget, { remaining: null, limit: null, reset: null }); }
+});
+
+test('github: gets after a restart or a stale list share one list read and read no single issue', async (t) => {
+  const s = onGithub();
+  const f = { body: '', status: 'ready', priority: 'normal', blockedBy: [] };
+  const ids = [];
+  for (const title of ['A', 'B', 'C', 'D']) ids.push((await s.create('p', { ...f, title })).id);
+  const clock = { now: Date.now() };
+  t.mock.method(Date, 'now', () => clock.now);
+  const fresh = github.open({ repo: 'p=o/r', gh: fakeGh, cacheMs: 1000, keyFile: path.join(s.dir, 'key') });
+  const lines = () => fs.readFileSync(path.join(s.dir, 'calls.log'), 'utf8').split('\n').filter(Boolean);
+  const singles = () => lines().filter((l) => /GET \S+\/issues\/\d+( |$)/.test(l)).length;
+  const lists = () => lines().filter((l) => /issues\?state=all/.test(l)).length;
+  const before = singles(), listed = lists();
+  const got = await Promise.all(ids.map((id) => fresh.get('p', id)));
+  assert.deepStrictEqual(got.map((x) => x.title), ['A', 'B', 'C', 'D']);
+  assert.strictEqual(singles() - before, 0, 'a restart reads no single issue');
+  assert.strictEqual(lists() - listed, 1, 'a restart reads the list once');
+  clock.now += 5000;
+  await Promise.all(ids.map((id) => fresh.get('p', id)));
+  assert.strictEqual(singles() - before, 0, 'a stale list is read again, not each issue');
+  assert.strictEqual(lists() - listed, 2);
 });

@@ -442,6 +442,10 @@ function open(options) {
       if (!repo || !isNumber(id)) return null;
       const c = cacheOf(project);
       if (!(options && options.fresh) && c.tickets.has(String(id)) && (Date.now() - c.listedAt <= TTL_NOW() || Date.now() - (c.wroteAt.get(String(id)) || 0) <= TTL_NOW())) return shown(c, c.tickets.get(String(id)));
+      if (!(options && options.fresh)) {
+        try { await refresh(project, repo); } catch (e) { if (!c.tickets.has(String(id))) throw e; }
+        if (c.tickets.has(String(id))) return shown(c, c.tickets.get(String(id)));
+      }
       const t = await fetchOne(repo, id);
       if (t) { settle(project, t); return keep(project, t); }
       c.tickets.delete(String(id));
