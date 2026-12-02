@@ -95,8 +95,7 @@ let used = null;
 const inUse = new Map();
 function usedNames() {
   if (used) return used;
-  used = files.load(NAMES_FILE, {});
-  if (typeof used !== 'object' || Array.isArray(used)) used = {};
+  used = files.load(NAMES_FILE, {}, files.isRecord);
   return used;
 }
 function saveNames() {
@@ -149,7 +148,7 @@ function info(t) {
 
 const LEAD_FILE = state.file('lead.json', 'RELAY_LEAD_FILE');
 let leads = new Map();
-leads = new Map(Object.entries(files.load(LEAD_FILE, {})));
+leads = new Map(Object.entries(files.load(LEAD_FILE, {}, files.isRecord)));
 const offered = new Map(leads);
 const ownsLeadFile = claim(LEAD_FILE);
 function saveLeads() {
@@ -228,7 +227,7 @@ function rebriefLead(channel) {
 config.onChange((names) => { if (names.includes('leadOrder') || names.includes('leadUnstick')) for (const channel of channels.keys()) rebriefLead(channel); });
 const SESSIONS_FILE = state.file('sessions.json', 'RELAY_SESSIONS_FILE');
 let lastRun = {};
-lastRun = files.load(SESSIONS_FILE, {});
+lastRun = files.load(SESSIONS_FILE, {}, files.isRecord);
 const ownsSessionsFile = claim(SESSIONS_FILE);
 let closing = false, savedText = null;
 function keepOf(t) {
