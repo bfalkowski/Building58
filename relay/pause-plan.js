@@ -6,8 +6,10 @@
 //
 // The usage-limit wording is taken from what Claude Code prints and from public reports of it: "5-hour limit
 // reached ∙ resets 3pm", "Claude usage limit reached. Your limit will reset at 3pm (Europe/Berlin).",
-// "Weekly limit reached ∙ resets Dec 5, 10am" and the old "Claude AI usage limit reached|1760000000". No sample
-// from this room has been captured yet, and the message must start its line (a session that quotes it in a
+// "Weekly limit reached ∙ resets Dec 5, 10am" and the old "Claude AI usage limit reached|1760000000". Real
+// messages captured in this room's session logs: "You've hit your 5-hour limit · resets 7:10pm (UTC)", "You've hit
+// your weekly limit · resets 4am (UTC)" and "Usage limit reached · set to continue automatically at 7:10pm". A zone
+// in brackets is read; with none, the relay's own zone is used. The message must start its line (a session that quotes it in a
 // sentence or a file it reads does not pause the room), so a message in another wording does not pause the room.
 // See docs/manual/how-it-works.html#room-pause.
 'use strict';
@@ -43,8 +45,41 @@ function untilOf(value, now) {
   return { at };
 }
 
-const LIMIT = /(?:^|[\r\n])[^\w\r\n]{0,6}(?:claude\s*)?(?:5-hour|five-hour|weekly|opus|sonnet|session|usage)\s*limit\s*(?:reached|will\s*reset)[^\n]{0,60}?resets?(?:\s*at)?\s*([^\n(.]{1,30})/i;
+const LIMIT_NAMES = '(?:5-hour|five-hour|weekly|opus|sonnet|session|usage)';
+const LIMIT = new RegExp('(?:^|[\\r\\n])[^\\w\\r\\n]{0,6}(?:'
+  + '(?:claude\\s*)?' + LIMIT_NAMES + '\\s*limit\\s*(?:reached|will\\s*reset)[^\\n]{0,60}?resets?(?:\\s*at)?'
+  + '|you[\'’]?ve\\s*hit\\s*your\\s*' + LIMIT_NAMES + '\\s*limit[^\\n]{0,60}?resets?(?:\\s*at)?'
+  + '|usage\\s*limit\\s*reached[^\\n]{0,60}?continue\\s*automatically\\s*at'
+  + ')\\s*([^\\n(.]{1,30})(?:\\(([^)\\n]{1,40})\\))?', 'i');
 const OLD_LIMIT = /(?:^|[\r\n])[^\w\r\n]{0,6}(?:claude(?: ai)? )?usage limit reached\|(\d{10})/i;
+
+const zoneFormats = new Map();
+function parts(ms, zone) {
+  if (!zoneFormats.has(zone)) zoneFormats.set(zone, new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }));
+  const o = {};
+  for (const p of zoneFormats.get(zone).formatToParts(ms)) o[p.type] = Number(p.value);
+  return o;
+}
+function offsetAt(ms, zone) {
+  const o = parts(ms, zone);
+  return Date.UTC(o.year, o.month - 1, o.day, o.hour, o.minute, o.second) - Math.floor(ms / 1000) * 1000;
+}
+function wall(y, mo, d, c, zone) {
+  if (!zone) return new Date(y, mo, d, c.h, c.min, 0, 0).getTime();
+  const guess = Date.UTC(y, mo, d, c.h, c.min, 0, 0);
+  const first = guess - offsetAt(guess, zone);
+  return guess - offsetAt(first, zone);
+}
+function today(now, zone) {
+  if (!zone) { const d = new Date(now); return { y: d.getFullYear(), mo: d.getMonth(), d: d.getDate() }; }
+  const o = parts(now, zone);
+  return { y: o.year, mo: o.month - 1, d: o.day };
+}
+function nextWall(c, now, zone) {
+  const t = today(now, zone);
+  const at = wall(t.y, t.mo, t.d, c, zone);
+  return at > now ? at : wall(t.y, t.mo, t.d + 1, c, zone);
+}
 function usageLimit(text, now) {
   const plain = String(text || '');
   const old = OLD_LIMIT.exec(plain);
@@ -52,17 +87,23 @@ function usageLimit(text, now) {
   const m = LIMIT.exec(plain);
   if (!m) return null;
   const words = m[1].trim().replace(/\s+/g, ' ');
+  const zone = m[2] ? m[2].trim() : null;
+  try {
+    if (zone) parts(now, zone);
+  } catch {
+    return null;
+  }
   const dated = /^([a-z]{3})[a-z]*\.?\s*(\d{1,2}),?\s*(\d.*)$/i.exec(words);
   if (dated) {
     const month = MONTHS.indexOf(dated[1].toLowerCase()), c = clock(dated[3]);
     if (month < 0 || !c) return null;
-    const d = new Date(now);
-    d.setMonth(month, Number(dated[2])); d.setHours(c.h, c.min, 0, 0);
-    if (d.getTime() <= now) d.setFullYear(d.getFullYear() + 1);
-    return d.getTime() <= now + MAX_DAYS * DAY ? { at: d.getTime() } : null;
+    const t = today(now, zone);
+    let at = wall(t.y, month, Number(dated[2]), c, zone);
+    if (at <= now) at = wall(t.y + 1, month, Number(dated[2]), c, zone);
+    return at <= now + MAX_DAYS * DAY ? { at } : null;
   }
   const c = clock(words);
-  return c ? { at: nextAt(c, now) } : null;
+  return c ? { at: nextWall(c, now, zone) } : null;
 }
 
 function when(at, now) {
