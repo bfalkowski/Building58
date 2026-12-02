@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay } = require('./helpers.js');
+const { relay, until } = require('./helpers.js');
 
 // The relay closes a kept-alive connection after 5 idle seconds. A test that blocks for longer, as a few
 // execFileSync calls do on a busy machine, cannot see that close, and its next request used to fail
@@ -53,4 +53,27 @@ test('a relay is ready only once its session host has answered, so a session can
   t.after(async () => { await R.stop(); await host.stop(); });
   const r = await R.call('POST', '/terminals', { cwd: R.home });
   assert.strictEqual(r.status, 201, 'not ' + r.body.error + ': ' + r.body.message);
+});
+
+// A test file that is killed, or whose runner dies, never reaches its cleanup. The relay it started must
+// end anyway: the supervisor, the relay process and the session host (T-263).
+function family(root) {
+  const rows = execFileSync('ps', ['-A', '-o', 'pid=,ppid=']).toString().trim().split('\n').map((l) => l.trim().split(/\s+/).map(Number));
+  const all = new Set([root]);
+  for (let grew = true; grew;) { grew = false; for (const [pid, ppid] of rows) if (all.has(ppid) && !all.has(pid)) { all.add(pid); grew = true; } }
+  return [...all];
+}
+const running = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+
+test('a relay ends when the test file that started it is killed with SIGKILL', async (t) => {
+  const { spawn } = require('child_process');
+  const file = spawn(process.execPath, ['-e', 'require(' + JSON.stringify(path.join(__dirname, 'helpers.js')) + ').relay().then((R) => { console.log(JSON.stringify({ pid: R.child.pid, home: R.home })); setInterval(() => {}, 1000); })'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  let text = '';
+  file.stdout.on('data', (d) => { text += d; });
+  const { pid, home } = JSON.parse(await until(() => text.includes('\n') && text.split('\n')[0], 'the relay of the killed file', 300));
+  t.after(() => { for (const p of family(pid)) { try { process.kill(p, 'SIGKILL'); } catch (e) { /* gone */ } } try { file.kill('SIGKILL'); } catch (e) { /* gone */ } fs.rmSync(home, { recursive: true, force: true }); });
+  const started = family(pid);
+  assert.ok(started.length >= 3, 'supervisor, relay and session host were running: ' + started);
+  file.kill('SIGKILL');
+  await until(() => started.every((p) => !running(p)), 'the supervisor, relay and session host to end', 150);
 });
