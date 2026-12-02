@@ -447,7 +447,7 @@
           "Chat"
         ],
         "summary": "Read chat",
-        "description": "Its posts, oldest first. ?since=N gives only posts after number N, and ?limit=N the newest N. For a ticket with no chat channel, such as one you deleted or one filed before tickets had one, it answers 404 and makes nothing: only a post makes the chat channel. Each post has from, by (relay, person or session), text, and mention or note.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "Its posts, oldest first. ?since=N gives only posts after number N, and ?limit=N the newest N. A ticket's chat channel is made when the ticket starts or when someone first posts in it. For an open ticket (Triage, Ready or Started) with no chat channel yet, such as one not started or one you deleted, it answers 200 with no posts and makes nothing. For a ticket that is not open, or no ticket, it answers 404. Each post has from, by (relay, person or session), text, and mention or note.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "readChat",
         "x-tokens": [
           "any session"
@@ -495,7 +495,7 @@
           "Chat"
         ],
         "summary": "Post in chat",
-        "description": "{\"text\"}: a post, up to 500 characters. The relay takes control characters, zero-width characters and bidi controls out of a post first, as it does for a huddle answer and the COO's report, so no text can hide or reorder what prints after it, such as in the Lead's terminal. A session cannot post in #office, and posts at most once every 5 seconds in each ticket's chat channel and once a minute in each fun one. 409 archived in an archived chat channel, for the person too. It makes an open ticket's missing chat channel first.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "{\"text\"}: a post, up to 500 characters. The relay takes control characters, zero-width characters and bidi controls out of a post first, as it does for a huddle answer and the COO's report, so no text can hide or reorder what prints after it, such as in the Lead's terminal. A session cannot post in #office, and posts at most once every 5 seconds in each ticket's chat channel and once a minute in each fun one. 409 archived in an archived chat channel, for the person too. It makes an open ticket's missing chat channel first, so a first post makes it.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "postInChat",
         "x-tokens": [
           "any session"
@@ -1097,7 +1097,7 @@
           "Floor"
         ],
         "summary": "Get floor",
-        "description": "What the Lead sees of the Floor, and each session's desk: ticket, title, column, pr, ciWords, review, doing, next (text and owner) and stop (safe and reason). The Lead's row also has tired, and every other row has null there. A Dev's row has waitsOn while the PR watch is on and its task has an open PR: owner, minutes, why, late and words. Every other row has null there. Each row has seat: lead for the Lead, pm for the PM the room keeps running (the PM's seat), and null for the rest. A Dev's desk has rounds, how many times its PR was reviewed. Each row has menu: null, or, while a menu is open on its screen, text, choices and since (an ISO time). The answer also has pm: trust (the rung, 0 to 4), trustName, sortHours and nextSortAt, the time the PM next sorts the Board, or null when it does not. See What the Lead sees and What each desk says.\n\nTokens: the relay key, and the token of the Lead. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "What the Lead sees of the Floor, and each session's desk: ticket, title, column, pr, ciWords, review, doing, next (text and owner) and stop (safe and reason). The Lead's row also has tired, and every other row has null there. A Dev's row has waitsOn while the PR watch is on and its task has an open PR: owner, minutes, why, late and words. Every other row has null there. Each row has seat: lead for the Lead, pm for the PM the room keeps running (the PM's seat), and null for the rest. A Dev's desk has rounds, how many times its PR was reviewed. Each row has menu: null, or, while a menu is open on its screen, text, choices and since (an ISO time). The answer also has ended: one entry for each open task with a PR whose Dev is not running, with ticket, task, pr, title and mergeHold (a reason, or null). The answer also has pm: trust (the rung, 0 to 4), trustName, sortHours and nextSortAt, the time the PM next sorts the Board, or null when it does not. See What the Lead sees and What each desk says.\n\nTokens: the relay key, and the token of the Lead. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "getFloor",
         "x-tokens": [
           "the Lead"
@@ -6101,6 +6101,40 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FloorRow"
+            }
+          },
+          "ended": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ticket": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "task": {
+                  "type": "string"
+                },
+                "pr": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mergeHold": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [],
+              "additionalProperties": true
             }
           },
           "pm": {

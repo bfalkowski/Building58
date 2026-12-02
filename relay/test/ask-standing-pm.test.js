@@ -52,7 +52,12 @@ test('two ideas asked in a row both reach the standing PM, each once', async (t)
   assert.strictEqual((await roomCall(R, 'POST', '/tickets/ask', { idea: 'A radio', repo })).body.terminal, seat.id);
   assert.strictEqual((await roomCall(R, 'POST', '/tickets/ask', { idea: 'A clock', repo })).body.terminal, seat.id);
   const got = (screen, idea) => (screen.match(new RegExp('GOT\\[[^\\]]*The idea: ' + idea + '\\]', 'g')) || []).length;
-  const screen = await until(async () => { await turn(); const s = await screenOf(R, seat.id); return got(s, 'A radio') && got(s, 'A clock') && s; }, 'both ideas');
+  const seen = async () => { const s = await screenOf(R, seat.id); return { s, radio: got(s, 'A radio'), clock: got(s, 'A clock') }; };
+  let answered = 0;
+  const screen = await until(async () => { const v = await seen(); const typed = (v.s.match(/GOT\[/g) || []).length; if (typed > answered) { answered = typed; await turn(); } return v.radio && v.clock && v.s; }, 'both ideas', 150).catch(async (e) => {
+    const v = await seen();
+    throw new Error(e.message + ': radio on screen ' + v.radio + ' times, clock ' + v.clock + ' times; waiting for the PM seat: ' + JSON.stringify((await roomCall(R, 'GET', '/needs-you')).body) + '; screen: ' + JSON.stringify(v.s.slice(-1500)));
+  });
   assert.strictEqual(got(screen, 'A radio'), 1, 'the first idea went in once');
   assert.strictEqual(got(screen, 'A clock'), 1, 'the second idea went in once');
   assert.strictEqual((await running(R)).length, 1, 'still one PM');

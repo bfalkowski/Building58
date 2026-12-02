@@ -85,14 +85,14 @@ function handedStillHolds({ reason, head, pr, devRunning, review }) {
 
 function forPersonMerge(pr, locked, verdict, d) {
   const short = verdict && verdict.commit ? String(verdict.commit).slice(0, 7) : '';
-  if (d.act === 'merge') return { ready: pr.headRefOid, why: 'Ready for your merge: the review of ' + short + ' says merge, CI is green, and GitHub can merge it.' };
+  if (d.act === 'merge') return { ready: pr.headRefOid, main: true, why: 'Ready for your merge: the review of ' + short + ' says merge, CI is green, and GitHub can merge it.' };
   let now;
   if (!verdict || !verdict.posted) now = 'Waiting for its review.';
   else if (verdict.commit !== pr.headRefOid) now = 'Waiting for a review of the new commits.';
   else if (verdict.kind === 'fix') now = 'The review of ' + short + ' says fix, so its Dev fixes it first.';
   else if (d.act === 'conflict' || (d.act === 'bring-back' && d.for === 'conflict')) now = 'The review of ' + short + ' says merge, but it conflicts with main.';
   else now = d.why;
-  return { ready: null, why: onlyAPerson(locked) + ' ' + now };
+  return { ready: null, main: now !== d.why || /^(Waiting for CI|CI failed)/.test(now), why: onlyAPerson(locked) + ' ' + now };
 }
 
 const API_FILES = ['docs/manual/relay.html', 'docs/openapi.json', 'relay/api-schemas.js'];
@@ -192,4 +192,15 @@ const stalls = (x) => !x.devBusy && !x.reviewing && !x.waitsOnCi && !x.waitsForD
 const realOf = (f) => { try { return fs.realpathSync(f); } catch (e) { return path.resolve(String(f)); } };
 const pullsRelay = (taskRepo, relayDir) => !!taskRepo && realOf(taskRepo) === realOf(relayDir);
 
-module.exports = { pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, PROTECTED, WORDING_TICKET };
+function ownTurn(rec, dev) {
+  if (!rec.conflictTypedAt || rec.conflictTurnAt || !dev || dev.exited) return false;
+  return (dev.turnAt || 0) >= rec.conflictTypedAt && (dev.toldAt || 0) <= rec.conflictTypedAt;
+}
+function droppedAsk(rec, dev) {
+  if (rec.conflictExpired) return true;
+  if (!rec.conflictTypedAt) return false;
+  if (!dev || dev.exited) return true;
+  return !!rec.conflictTurnAt && dev.state === 'idle' && (dev.turnAt || 0) >= rec.conflictTurnAt;
+}
+
+module.exports = { droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, PROTECTED, WORDING_TICKET };

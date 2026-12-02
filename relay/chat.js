@@ -5,7 +5,8 @@
 //   #office    the relay's own news: a ticket started, a PR opened, review comments, a pipeline that
 //              failed, a PR merged or closed, main moved on origin, a hand raised, the relay started.
 //              Sessions cannot post here.
-//   ticket     one per ticket, such as #T-39, made when the ticket is filed. It is archived when its
+//   ticket     one per ticket, such as #T-39, made when the ticket starts or when someone first posts
+//              in it, whichever comes first. A read makes none. It is archived when its
 //              PR merges, its task moves to Done, or the ticket is done or rejected: kept to read, with
 //              no new posts. When the person deletes it, a short summary goes on the ticket first.
 //   failure    one per failure that blocks two or more PRs, such as #failure-browser, made by the relay
@@ -22,6 +23,8 @@
 //   4. Each chat channel keeps its newest KEEP posts, and drops older ones.
 //   5. The person can read and post from the page, and delete any chat channel.
 //   6. Nobody posts in an archived chat channel. It opens again when its ticket moves back.
+//   7. An archived ticket chat channel is deleted after chatDeleteDays days (0 keeps it), once its summary is
+//      on the ticket. The time is the archive time kept in the board, so a restart does not lose it.
 //
 // Like the terminal, this answers only while RELAY_TERMINAL=1.
 'use strict';
@@ -35,12 +38,14 @@ const files = require('./store.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const { summaryOf } = require('./chat-summary.js');
+const { expired } = require('./chat-expiry.js');
 const delivery = require('./delivery.js');
 const { claim } = require('./lockfile.js');
 
 const FILE = state.file('chat.json', 'RELAY_CHAT_FILE');
 const config = require('./config.js');
 const KEEP = () => config.get('chatKeep');
+const DELETE_DAYS = () => config.get('chatDeleteDays');
 const MAX_TEXT = 500, MAX_FUN = 10, CLOSED_EVERY = 10;
 const GAP = { ticket: 5 * 1000, failure: 5 * 1000, fun: 60 * 1000 };
 const MENTION_KEEP = 60 * 60 * 1000;
@@ -153,30 +158,55 @@ function archiveFailureRoom(channel, name, why) {
 let keepOnTicket = null, findTicket = null;
 const onTicketSummary = (fn) => { keepOnTicket = fn; };
 const onFindTicket = (fn) => { findTicket = fn; };
+async function openTicketOf(channel, name) {
+  if (!findTicket || !/^T-\d{1,9}$/i.test(name)) return null;
+  const t = await findTicket(channel, name.toUpperCase()).catch(() => null);
+  return t && OPEN.includes(t.status) ? t : null;
+}
 async function roomOrTicket(channel, name, make) {
   const room = roomOf(channel, name);
-  if (room || !make || !findTicket || !/^T-\d{1,9}$/i.test(name)) return room;
-  const t = await findTicket(channel, name.toUpperCase()).catch(() => null);
-  return t && OPEN.includes(t.status) ? openTicketRoom(channel, { ticket: t.id, ticketAt: t.createdAt, title: t.title }) || roomOf(channel, name) : null;
+  if (room || !make) return room;
+  const t = await openTicketOf(channel, name);
+  return t ? openTicketRoom(channel, { ticket: t.id, ticketAt: t.createdAt, title: t.title }) || roomOf(channel, name) : null;
 }
-const removing = new Set();
-async function deleteTicketRoom(channel, room) {
+const WELCOME = 'This is the chat channel for ';
+async function sweepWelcomeOnly() {
+  if (!findTicket) return;
+  for (const channel of Object.keys(store)) {
+    const board = boardOf(channel);
+    if (board.welcomeSwept) continue;
+    let answered = true;
+    for (const room of board.rooms.filter((r) => r.kind === 'ticket' && !r.archived && r.posts.length === 1 && r.posts[0].by === 'relay' && r.posts[0].text.startsWith(WELCOME))) {
+      const t = await findTicket(channel, room.ticket).catch(() => { answered = false; return null; });
+      if (t && ['triage', 'ready'].includes(t.status) && t.createdAt === room.ticketAt && board.rooms.includes(room) && room.posts.length === 1) {
+        board.rooms = board.rooms.filter((r) => r !== room);
+        log('Removed chat #' + room.name + ': it held only the welcome post and its ticket had not started.');
+      }
+    }
+    if (answered) board.welcomeSwept = true;
+    save();
+  }
+}
+const removing = new Set(), PERSON = 'the person deleted it';
+async function deleteTicketRoom(channel, room, why, due) {
   const key = channel + '/' + room.name;
   if (removing.has(key)) return 'busy';
   removing.add(key);
   try {
+    if (due && !due()) return false;
     let kept = false;
     if (keepOnTicket) {
-      try { kept = await keepOnTicket(channel, room.ticket, room.ticketAt, summaryOf(room, 'the person deleted it')) === true; } catch (e) {
+      try { kept = await keepOnTicket(channel, room.ticket, room.ticketAt, summaryOf(room, why)) === true; } catch (e) {
         log('Could not keep a summary of #' + room.name + ' on its ticket, so the chat channel stays: ' + e.message);
         return false;
       }
     }
+    if (due && !due()) return false;
     boardOf(channel).rooms = boardOf(channel).rooms.filter((r) => r !== room);
     save();
     const left = kept ? 'A short summary is on ' + room.ticket + '.' : keepOnTicket ? room.ticket + ' is gone, so nothing from it is kept.' : 'Nothing from it is kept.';
-    announce(channel, 'Deleted #' + room.name + ' because the person deleted it. ' + left);
-    log('Deleted chat #' + room.name + ': the person deleted it.');
+    announce(channel, 'Deleted #' + room.name + ' because ' + why + '. ' + left);
+    log('Deleted chat #' + room.name + ': ' + why + '.');
     return true;
   } finally { removing.delete(key); }
 }
@@ -248,7 +278,7 @@ async function remove(channel, name) {
   const room = roomOf(channel, name);
   if (!room) return [404, { ok: false, error: 'no_chat', message: 'There is no chat channel #' + name + '.' }];
   if (room.kind === 'ticket') {
-    const done = await deleteTicketRoom(channel, room);
+    const done = await deleteTicketRoom(channel, room, PERSON);
     if (done === 'busy') return [409, { ok: false, error: 'busy', message: 'The relay is deleting #' + room.name + ' already. Look again in a moment.' }];
     if (!done) return [502, { ok: false, error: 'store', message: 'Could not keep a summary on ' + room.ticket + ', so #' + room.name + ' stays. Try again.' }];
   } else { boardOf(channel).rooms = boardOf(channel).rooms.filter((r) => r !== room); save(); }
@@ -262,7 +292,11 @@ function roomView(room) {
 }
 async function read(channel, name, url) {
   const room = await roomOrTicket(channel, name);
-  if (!room) return [404, { ok: false, error: 'no_chat', message: 'There is no chat channel #' + name + '.' }];
+  if (!room) {
+    const t = await openTicketOf(channel, name);
+    if (!t) return [404, { ok: false, error: 'no_chat', message: 'There is no chat channel #' + name + '.' }];
+    return [200, { ok: true, room: roomView(newRoom(t.id, 'ticket', 'relay', { ticket: t.id, ticketAt: t.createdAt, title: clean(t.title, 80), archived: null })), keep: KEEP(), posts: [] }];
+  }
   const since = Number(url.searchParams.get('since')) || 0;
   const limit = Math.min(KEEP(), Math.max(1, Number(url.searchParams.get('limit')) || KEEP()));
   return [200, { ok: true, room: roomView(room), keep: KEEP(), posts: room.posts.filter((p) => p.n > since).slice(-limit) }];
@@ -348,9 +382,14 @@ async function poll() {
 }
 const BACK_MS = 5 * 60 * 1000, began = Date.now();
 function tick() {
+  sweepWelcomeOnly().catch((e) => log('Chat: the welcome sweep failed: ' + e.message));
   for (const channel of Object.keys(store)) {
     const board = boardOf(channel);
     for (const room of board.rooms.filter((r) => r.closeWhy)) archiveTicketRoom(channel, room.ticket, room.ticketAt, room.closeWhy);
+    for (const room of expired(board.rooms, Date.now(), DELETE_DAYS())) {
+      const due = () => boardOf(channel).rooms.includes(room) && expired([room], Date.now(), DELETE_DAYS()).length === 1;
+      deleteTicketRoom(channel, room, 'it was archived more than ' + DELETE_DAYS() + ' day' + (DELETE_DAYS() === 1 ? '' : 's') + ' ago', due).catch((e) => log('Could not delete #' + room.name + ': ' + e.message));
+    }
     let changed = false;
     const notes = new Set(delivery.pending(channel).map((d) => d.key));
     for (const sid of Object.keys(board.mentions || {})) if (!notes.has('chat-' + sid)) { delete board.mentions[sid]; changed = true; }

@@ -25,6 +25,8 @@ test('the brief says never merge unless the switch is on, and names the five con
   assert.ok(!/merge rung|Merge only/.test(off), 'off, it does not point to the rung at all');
   assert.strictEqual(merging(on), 'on');
   assert.ok(!on.includes(NEVER));
+  assert.ok(on.includes('ticket.js fix'), 'on, it names ticket.js fix for a hold the Lead agrees with');
+  assert.ok(!off.includes('ticket.js fix'), 'off, it does not name ticket.js fix');
   for (const b of [off, on]) assert.ok(Buffer.byteLength(b) < 1280, Buffer.byteLength(b) + ' bytes, from a checkout root of 120 characters');
 });
 
@@ -38,13 +40,11 @@ test('Let the Lead merge', async (t) => {
   const hook = async (s, event) => { await R.hook({ session_id: s.slice(0, 12), ...event }); await sleep(200); };
   const talk = async (s) => { await hook(s, { hook_event_name: 'UserPromptSubmit', title: '' }); await hook(s, { hook_event_name: 'Stop' }); };
   const terminal = async (id) => (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === id);
-  // A timeout names the briefs the screen showed. "Waiting for off, on, off, on, on" alone read as a
-  // brief gone missing (T-231), when the screen had an extra one: off, on, off, on, off, on.
   const told = async (id, list) => {
-    let seen = [];
+    let seen = [], read = false;
     try {
-      await until(async () => { seen = briefs(await R.screen(id)).map(merging); return JSON.stringify(seen) === JSON.stringify(list); }, 'briefs ' + list.join(', '));
-    } catch (e) { e.message += '; the screen showed ' + (seen.join(', ') || 'none'); throw e; }
+      await until(async () => { seen = briefs(await R.screen(id)).map(merging); read = true; return JSON.stringify(seen) === JSON.stringify(list); }, 'briefs ' + list.join(', '));
+    } catch (e) { if (read && e.message.startsWith('Timed out')) e.message += '; the screen showed ' + (seen.join(', ') || 'none'); throw e; }
   };
   const lead = (id, body) => R.call('POST', '/terminals/lead', { terminal: id, ...body });
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });

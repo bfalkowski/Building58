@@ -230,6 +230,18 @@ test('the floor names a merge hold for a Dev whose PR is open', async (t) => {
     const out = execFileSync('node', [CLI, 'floor'], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token }, encoding: 'utf8' });
     assert.ok(out.includes(' · merge hold: ' + why + ' · '), out);
   });
+  await t.test('once the Dev has ended, the Floor still shows the hold for its unpushed work', async () => {
+    require('child_process').execFileSync('git', ['-C', wt, 'add', '-A']);
+    require('child_process').execFileSync('git', ['-C', wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'unpushed fix']);
+    await R.call('POST', '/terminals/' + dev.id + '/stop', {});
+    const why = 'Its Dev has ended, but its checkout has 2 commits that are not pushed, so the PR does not hold all its work.';
+    const ended = await until(async () => { const r = (await R.call('GET', '/floor')).body; return !r.sessions.some((s) => s.terminal === dev.id) && r.ended.find((e) => e.task === task.id); }, 'the ended Dev on the Floor');
+    assert.strictEqual(ended.mergeHold, why);
+    assert.strictEqual(ended.pr, PR);
+    const token = sessionToken(lead.sessionId);
+    const out = execFileSync('node', [CLI, 'floor'], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token }, encoding: 'utf8' });
+    assert.ok(out.includes('merge hold: ' + why), out);
+  });
 });
 
 test('a seat whose trust answer was lost can be answered again when the question comes back', async (t) => {

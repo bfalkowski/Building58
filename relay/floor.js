@@ -121,6 +121,13 @@ function mergeHoldOf(channel, t, task, now) {
   const hold = holdOf(task, t, now);
   return hold ? hold.why : null;
 }
+function endedOf(channel, now) {
+  const running = new Set(terminal.all(channel).map((t) => t.id));
+  return tasks.list(channel).filter((task) => task.owner && !running.has(task.owner.terminal) && task.pr && task.state !== 'done' && !merged(channel, task.pr)).map((task) => {
+    const hold = holdOf(task, null, now);
+    return { ticket: task.ticket || null, task: task.id, pr: task.pr, title: task.title || null, mergeHold: hold ? hold.why : null };
+  });
+}
 function taskFinder(channel) {
   const taskList = tasks.list(channel);
   return (t) => (t.task && taskList.find((x) => x.id === t.task)) || taskList.find((x) => x.owner && x.owner.terminal === t.id) || null;
@@ -231,6 +238,16 @@ function freeDesks(channel, need, now, by, pick) {
   }
   return stopped;
 }
+const unsavedSeen = new Map();
+const UNSAVED_KEEP = 10000;
+function unsavedLately(dir, now, fresh) {
+  const seen = unsavedSeen.get(dir);
+  if (!fresh && seen && now - seen.at < UNSAVED_KEEP) return seen.answer;
+  const answer = unsavedWork(dir);
+  for (const [d, v] of unsavedSeen) if (now - v.at >= UNSAVED_KEEP) unsavedSeen.delete(d);
+  unsavedSeen.set(dir, { at: now, answer });
+  return answer;
+}
 function freeForReview(channel, now, waits, purpose) {
   const taskOf = taskFinder(channel);
   const candidates = terminal.all(channel).filter((t) => !t.exited && !t.stopped).map((t) => {
@@ -238,9 +255,17 @@ function freeForReview(channel, now, waits, purpose) {
     if (!verdict.safe) return null;
     const isMerged = !!task && !!task.pr && merged(channel, task.pr);
     const finished = !!(t.task && task && (task.state === 'done' || isMerged));
-    return { t, task, verdict, merged: isMerged, unsaved: finished ? unsavedWork(task.worktree || t.cwd) : null, waits: !!(task && task.pr && waits(task.pr)) };
+    const dir = task && (task.worktree || t.cwd);
+    return { t, task, verdict, merged: isMerged, finished, dir: finished ? dir : null, unsaved: finished ? unsavedLately(dir, now) : null, waits: !!(task && task.pr && waits(task.pr)) };
   }).filter(Boolean);
-  const pick = forReview(candidates);
+  let pick = forReview(candidates);
+  while (pick) {
+    const c = candidates.find((x) => x.t === pick.t);
+    if (!c.finished || c.fresh) break;
+    c.fresh = true;
+    c.unsaved = unsavedLately(c.task.worktree || c.t.cwd, now, true);
+    pick = forReview(candidates);
+  }
   return pick ? stopForDesk(channel, pick.t, pick.task, 'The relay', pick.why, purpose) : null;
 }
 
@@ -251,7 +276,7 @@ async function handle(req, res, channel, rest, ctx) {
   const deny = terminal.localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'The floor needs the terminal. Start the relay with npm run office, or with RELAY_TERMINAL=1.'); return true; }
-  if (isRead) { ctx.send(res, 200, { ok: true, sessions: floorOf(channel, Date.now()), pm: pmOf(Date.now()), manager: require('./manager-watch.js').seatView(channel, Date.now()), leadEnded: terminal.leadEndedOf(channel), mainRed: mainCi.redOf(channel).map((m) => ({ branch: m.branch, repo: m.name, url: m.run.url || null, says: 'Red: ' + redMain(m) })) }); return true; }
+  if (isRead) { ctx.send(res, 200, { ok: true, sessions: floorOf(channel, Date.now()), ended: endedOf(channel, Date.now()), pm: pmOf(Date.now()), manager: require('./manager-watch.js').seatView(channel, Date.now()), leadEnded: terminal.leadEndedOf(channel), mainRed: mainCi.redOf(channel).map((m) => ({ branch: m.branch, repo: m.name, url: m.run.url || null, says: 'Red: ' + redMain(m) })) }); return true; }
   const body = await ctx.readJson(req);
   if (isEnd) { const [code, answer] = endJob(channel, body, ctx, Date.now()); ctx.send(res, code, answer); return true; }
   const [status, out] = ctx.agent ? stopOne(channel, body.who, ctx, Date.now()) : personStop(channel, body, ctx, Date.now());
@@ -259,4 +284,4 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { reviewerOf, handle, floorOf, seatsOf, personStop, freeDesks, freeForReview, merged, LEAD_STOPS, pick, nameOf, endJob };
+module.exports = { reviewerOf, handle, floorOf, endedOf, seatsOf, personStop, freeDesks, freeForReview, merged, LEAD_STOPS, pick, nameOf, endJob };
