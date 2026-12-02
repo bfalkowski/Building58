@@ -72,6 +72,23 @@ test('uncommitted changes or unpushed commits with the Dev idle or gone go to th
   assert.strictEqual(holdOf(task(dir), dev('idle'), now), null, 'pushed now');
 });
 
+test('commits the PR head on GitHub has are pushed, though the remote copies are stale', (t) => {
+  const dir = checkout(t);
+  fs.writeFileSync(path.join(dir, 'a.txt'), 'two\n');
+  sh(dir, 'commit', '-qam', 'two');
+  const head = sh(dir, 'rev-parse', 'HEAD');
+  assert.strictEqual(holdOf(task(dir), dev('idle'), now, undefined, head), null, 'PR head equals HEAD');
+  fs.writeFileSync(path.join(dir, 'a.txt'), 'three\n');
+  sh(dir, 'commit', '-qam', 'three');
+  assert.strictEqual(holdOf(task(dir), dev('idle'), now, undefined, head).act, 'person', 'a local commit the PR head lacks still holds');
+  assert.strictEqual(unsavedWork(dir, sh(dir, 'rev-parse', 'HEAD')), null);
+  assert.match(unsavedWork(dir, sh(dir, 'rev-parse', 'HEAD~1')), /2 commits that are not pushed/);
+  assert.match(unsavedWork(dir, 'f'.repeat(40)), /2 commits/, 'a head this checkout does not have');
+  sh(dir, 'update-ref', 'refs/remotes/origin/pr', 'HEAD~1');
+  fs.writeFileSync(path.join(dir, 'a.txt'), 'four\n');
+  assert.match(unsavedWork(dir, sh(dir, 'rev-parse', 'HEAD')), /uncommitted/, 'uncommitted changes still hold');
+});
+
 test('a checkout that is gone holds nothing, and with no checkout on the task the Dev\'s folder counts', (t) => {
   const dir = checkout(t);
   assert.strictEqual(holdOf(task(path.join(dir, 'gone')), dev('idle'), now), null);
