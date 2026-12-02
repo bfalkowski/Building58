@@ -25,6 +25,8 @@ test('the brief says never merge unless the switch is on, and names the five con
   assert.ok(!/merge rung|Merge only/.test(off), 'off, it does not point to the rung at all');
   assert.strictEqual(merging(on), 'on');
   assert.ok(!on.includes(NEVER));
+  assert.ok(on.includes('ticket.js fix'), 'on, it names ticket.js fix for a hold the Lead agrees with');
+  assert.ok(!off.includes('ticket.js fix'), 'off, it does not name ticket.js fix');
   for (const b of [off, on]) assert.ok(Buffer.byteLength(b) < 1280, Buffer.byteLength(b) + ' bytes, from a checkout root of 120 characters');
 });
 
