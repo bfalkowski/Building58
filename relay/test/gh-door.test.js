@@ -149,3 +149,31 @@ test('a read of a PR is not a write', async () => {
   await door.run(['pr', 'view', PR]);
   assert.strictEqual((await door.pr(PR)).state, 'OPEN');
 });
+
+test('a shared lookup is made once, and held while the limit is used up', async () => {
+  let made = 0;
+  const look = async () => { made++; return { n: made }; };
+  const first = await Promise.all([door.shared('k1', PR, look), door.shared('k1', PR, look)]);
+  assert.strictEqual(made, 1);
+  assert.deepStrictEqual(first[1], { n: 1 });
+  assert.deepStrictEqual(await door.shared('k1', PR, look), { n: 1 }, 'kept for a few seconds');
+  const saved = Object.assign({}, door.budget);
+  Object.assign(door.budget, { remaining: 5, limit: 5000, reset: Date.now() + 60000 });
+  try {
+    assert.ok(door.paused());
+    assert.deepStrictEqual(await door.shared('k1', PR, look), { n: 1 }, 'what was kept answers while paused');
+    assert.match((await door.shared('k2', PR, look)).held, /hourly limit/);
+    assert.strictEqual(made, 1, 'a paused relay makes no call');
+  } finally { Object.assign(door.budget, saved); }
+});
+
+test('a write to a PR drops the kept shared answers, and no PR is kept too', async () => {
+  let made = 0;
+  const look = async () => { made++; return null; };
+  await door.shared('k3', '', look);
+  await door.shared('k3', '', look);
+  assert.strictEqual(made, 1, 'null is kept');
+  await door.exec(['pr', 'comment', PR, '--body', 'x']);
+  await door.shared('k3', '', look);
+  assert.strictEqual(made, 2, 'a write makes the next ask look again');
+});
