@@ -1,7 +1,7 @@
 // The PM's brief: what a PM session is told when the person gives it an idea (relay/tickets.js,
 // askPm). It is plain text with no state, so the PM-brief eval can render it without a relay.
-// relay/pm-brief-eval.json holds the text the eval last judged, and npm test fails once forEval()
-// differs from it, until relay/pm-brief-eval.js reruns the eval and keeps the change (T-208).
+// relay/pm-brief-eval.json is the last report of the PM-brief eval, which the person runs by hand. It
+// does not block npm test or a merge.
 'use strict';
 const { WORDING_TICKET } = require('./autopilot-plan.js');
 

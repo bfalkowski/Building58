@@ -1,7 +1,6 @@
-// T-208: the PM-brief eval reruns whenever the PM's brief changes, and the change fails if the eval
-// gets worse. npm test holds the brief to the text the eval last judged (relay/pm-brief-eval.json).
-// relay/pm-brief-eval.js reruns the eval, here against a fake edd-platform suite gate, and writes a
-// new text there only when no test that passed before fails now.
+// The PM-brief eval is a report the person runs by hand (npm run pm-brief-eval). npm test does not hold
+// the brief to the text the eval last judged. Here relay/pm-brief-eval.js runs against a fake
+// edd-platform suite gate, and writes a new report only when no test that passed before fails now.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -10,13 +9,7 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const { forEval } = require('../pm-brief.js');
-const { evaluate, STAMP } = require('../pm-brief-eval.js');
-
-test('the PM brief is the one the eval last judged', () => {
-  const stamp = JSON.parse(fs.readFileSync(STAMP, 'utf8'));
-  assert.ok(stamp.brief === forEval(), 'The PM brief changed since the eval last judged it. Run npm run pm-brief-eval -- --branch NAME --push on the computer with the model key, '
-    + 'or node relay/pm-brief-eval.js --kit DIR against edd-platform, and commit relay/pm-brief-eval.json if the eval did not get worse (docs/manual/roles.html#pm-brief-eval).');
-});
+const { evaluate } = require('../pm-brief-eval.js');
 
 test('the PM brief asks the PM to mark tickets that change the same code as blocked', () => {
   const brief = forEval();

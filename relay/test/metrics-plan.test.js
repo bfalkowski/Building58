@@ -258,3 +258,12 @@ test('Metrics counts Skill calls by role from session logs, in the answer and th
   assert.deepStrictEqual(plan.build({ now: NOW, range: '7d' }).skills.roles.dev, { sessions: 0, calls: 0 });
   assert.strictEqual(plan.shape({ skills: 'x' }).skills.length, 0);
 });
+
+test('Metrics shows the last PM-brief eval report as information, and says so when there is none', () => {
+  const report = { brief: 'x', judged: { on: '2026-11-29', passed: 0, total: 3, score: 12, tests: [] } };
+  const d = plan.build({ ...INPUT, briefEval: report });
+  assert.deepStrictEqual(d.briefEval, { available: true, on: '2026-11-29', passed: 0, total: 3, score: 12 });
+  assert.deepStrictEqual(plan.build({ ...INPUT }).briefEval, { available: false });
+  assert.deepStrictEqual(plan.build({ ...INPUT, briefEval: { brief: 'x' } }).briefEval, { available: false });
+  assert.match(plan.csv(d), /pm_brief_eval,2026-11-29,,score,12/);
+});
