@@ -340,3 +340,11 @@ test('the brief is never typed on a guess', async (t) => {
     await told(s.id, 1);
   });
 });
+
+test('the unstick prompt tells the Lead to send a kind with ticket.js stuck, which the relay now requires', () => {
+  const config = require('../config.js'), get = config.get;
+  config.get = (n) => (n === 'leadUnstick' ? true : get(n));
+  try {
+    assert.match(require('../lead-check.js').prompt([], 'x', 'office'), /ticket\.js stuck and a --kind/);
+  } finally { config.get = get; }
+});
