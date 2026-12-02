@@ -397,7 +397,7 @@ function owedFollowUps(channel, c, o = {}) {
       continue;
     }
     rec.pending = { from, dev: dev ? dev.id : null, session: dev ? dev.sessionId : null, at: Date.now(), tries: 0 };
-    rec.queued = seen.head; rec.why = null;
+    rec.queued = seen.head; rec.why = null; retried(channel, pr, rec);
     save();
   }
   return checks;
@@ -475,7 +475,7 @@ function noteHook(channel, ev) {
     if (rec) delete rec.replied;
     if (rec && rec.first) { rec.first.dev = t.id; save(); pipeline.soon(pr, t.cwd); }
     else if (rec && followsPushes(channel) && pipeline.on()) { rec.from = t.cwd; save(); pipeline.soon(pr, t.cwd); }
-    else if (rec && followsPushes(channel)) { rec.from = t.cwd; rec.pending = { from: t.cwd, dev: t.id, session: t.sessionId, at: Date.now(), tries: 0 }; rec.why = null; save(); }
+    else if (rec && followsPushes(channel)) { rec.from = t.cwd; rec.pending = { from: t.cwd, dev: t.id, session: t.sessionId, at: Date.now(), tries: 0 }; rec.why = null; retried(channel, pr, rec); save(); }
   }
   tick();
 }
@@ -573,6 +573,11 @@ function begin(relayCtx) {
   setInterval(tick, TICK).unref();
 }
 
+function retried(channel, pr, rec) {
+  if (!rec.failed) return;
+  delete rec.failed;
+  delivery.drop(channel, 'review-limit ' + pr);
+}
 function stateOf(channel, pr) {
   const r = recOf(channel, pr), running = reviewing(channel, pr);
   if (!r) return switchesOf(channel).auto ? (running ? { head: null, running } : null) : { head: null, running, off: true };

@@ -171,6 +171,9 @@ test('the relay starts the first review and the follow-ups, with no page open', 
     assert.strictEqual(item.task, task.id);
     assert.match(item.line, /^Get a review of PR #4 \(task \w+\): its automatic review could not start, and the relay stopped trying\. No remote of /);
     assert.deepStrictEqual(item.link, { terminal: d.id });
+    await pushes(d);
+    const queued = (await R.call('GET', '/needs-you')).body.items.find((i) => i.kind === 'review');
+    assert.strictEqual(queued, undefined, 'a push queues a new try, so the line does not say the relay stopped trying');
     await stop(d);
   });
 
