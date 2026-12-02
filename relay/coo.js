@@ -15,10 +15,11 @@
 // Like the terminal, this answers only the room page on this machine, while RELAY_TERMINAL=1.
 'use strict';
 const { keepLines, noHidden } = require('./clean.js');
-const fs = require('fs');
 const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const terminal = require('./terminal.js');
+const pause = require('./pause.js');
 const delivery = require('./delivery.js');
 const tasks = require('./tasks.js');
 const tickets = require('./tickets.js');
@@ -33,20 +34,12 @@ const ROOT = path.join(__dirname, '..');
 const CLI = path.join(__dirname, 'ticket.js');
 
 let store = {};
-try { store = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {
-  if (e.code !== 'ENOENT') {
-    const aside = FILE + '.unreadable-' + Date.now();
-    try { fs.renameSync(FILE, aside); console.error('Could not read ' + FILE + '. Kept it as ' + aside); } catch (e2) { /* nothing to keep */ }
-  }
-}
+store = files.load(FILE, {});
 const ownsFile = claim(FILE);
 function save() {
   if (!ownsFile) return;
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    const tmp = FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(store, null, 2) + '\n');
-    fs.renameSync(tmp, FILE);
+    files.save(FILE, store);
   } catch (e) { console.error('Could not save the COO\'s measures to ' + FILE + ': ' + e.message); }
 }
 function of(channel) {
@@ -98,6 +91,7 @@ function lookAt(channel, t, now, ending) {
   return true;
 }
 setInterval(() => {
+  if (pause.isPaused()) return;
   const now = Date.now(), changed = new Set();
   for (const t of terminal.everyone()) if (lookAt(t.channel, t, now, false)) changed.add(t.channel);
   if (changed.size) save();

@@ -9,7 +9,7 @@ const vm = require('node:vm');
 
 const sandbox = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../office/bubbles.js'), 'utf8'), sandbox);
-const { GAP, showSecs, deck, stackTags } = sandbox.window.OfficeBubbles;
+const { GAP, showSecs, deck, stackTags, coversSpot } = sandbox.window.OfficeBubbles;
 
 const lines = ['a', 'b', 'c', 'd', 'e'];
 const seeded = (seed) => () => {
@@ -53,4 +53,13 @@ test('a tag behind a desk with a tall bubble is moved above the bubble, and not 
   const near = { x: 100, y: 290, w: 80, h: 25 };
   stackTags([flat, near]);
   assert.ok(near.y > tall.y - tall.h, 'with a one-line bubble it stacks lower than it does for a tall one');
+});
+
+test('a tag over a wall button spot lets the click through, and a tag beside it keeps it', () => {
+  const spots = [{ x: 410, y: 327 }];
+  assert.strictEqual(coversSpot({ x: 410, y: 340, w: 80, h: 25 }, spots), true, 'the spot is inside the tag');
+  assert.strictEqual(coversSpot({ x: 380, y: 335, w: 80, h: 25 }, spots), true, 'the spot is near the tag edge');
+  assert.strictEqual(coversSpot({ x: 410, y: 300, w: 80, h: 25 }, spots), false, 'the tag sits above the spot');
+  assert.strictEqual(coversSpot({ x: 600, y: 340, w: 80, h: 25 }, spots), false, 'the tag is off to the side');
+  assert.strictEqual(coversSpot({ x: 410, y: 340, w: 80, h: 25 }, []), false, 'no buttons on this floor');
 });

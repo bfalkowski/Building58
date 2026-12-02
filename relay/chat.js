@@ -31,6 +31,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const { summaryOf } = require('./chat-summary.js');
@@ -52,19 +53,11 @@ const clean = (v, n) => oneLine(noHidden(v).replace(/[«»]/g, '"'), n);
 
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) try { store = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {
-  if (e.code !== 'ENOENT') {
-    const aside = FILE + '.unreadable-' + Date.now();
-    try { fs.renameSync(FILE, aside); console.error('Could not read ' + FILE + '. Kept it as ' + aside); } catch (e2) { /* nothing to keep */ }
-  }
-}
+if (ownsFile) store = files.load(FILE, {});
 function save() {
   if (!ownsFile) return;
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    const tmp = FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(store, null, 2) + '\n', { mode: 0o600 });
-    fs.renameSync(tmp, FILE);
+    files.save(FILE, store);
   } catch (e) { console.error('Could not save the chat board to ' + FILE + ': ' + e.message); }
 }
 function boardOf(channel) {
@@ -160,9 +153,9 @@ function archiveFailureRoom(channel, name, why) {
 let keepOnTicket = null, findTicket = null;
 const onTicketSummary = (fn) => { keepOnTicket = fn; };
 const onFindTicket = (fn) => { findTicket = fn; };
-async function roomOrTicket(channel, name) {
+async function roomOrTicket(channel, name, make) {
   const room = roomOf(channel, name);
-  if (room || !findTicket || !/^T-\d{1,9}$/i.test(name)) return room;
+  if (room || !make || !findTicket || !/^T-\d{1,9}$/i.test(name)) return room;
   const t = await findTicket(channel, name.toUpperCase()).catch(() => null);
   return t && OPEN.includes(t.status) ? openTicketRoom(channel, { ticket: t.id, ticketAt: t.createdAt, title: t.title }) || roomOf(channel, name) : null;
 }
@@ -220,7 +213,7 @@ function mention(channel, t, room) {
 
 const lastPost = new Map();
 async function post(channel, name, body, agent) {
-  const room = await roomOrTicket(channel, name);
+  const room = await roomOrTicket(channel, name, true);
   if (!room) return [404, { ok: false, error: 'no_chat', message: 'There is no chat channel #' + name + '.' }];
   if (room.archived) return [409, { ok: false, error: 'archived', message: '#' + room.name + ' was archived because ' + room.archived.why + '. It is kept to read, with no new posts.' }];
   const text = clean(body.text, MAX_TEXT + 1);

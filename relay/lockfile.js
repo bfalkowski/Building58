@@ -29,7 +29,7 @@ function holdOnExit(lock) {
 }
 function create(file) {
   const temp = file + '.' + process.pid + '.tmp';
-  fs.writeFileSync(temp, String(process.pid));
+  fs.writeFileSync(temp, String(process.pid), { mode: 0o600 });
   try { fs.linkSync(temp, file); } finally { quietly(() => fs.unlinkSync(temp)); }
 }
 function takeOver(lock) {
@@ -52,7 +52,7 @@ function takeOver(lock) {
 }
 function claim(file) {
   const lock = file + '.lock';
-  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   for (let tries = 0; tries < 2; tries++) {
     try {
       create(lock);

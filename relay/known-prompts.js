@@ -3,13 +3,13 @@
 // in every session once 5 auto mode denials are counted in the shared config. The room holds every message
 // behind a menu, so it must tell Claude Code's own prompts from a question a Dev asks.
 //
-// A known prompt has a text to match on the screen with its spaces taken out (screenOf in relay/terminal.js),
+// A known prompt has a text to match on the rows in view (relay/screen.js) with their spaces taken out,
 // and a list of keys to try, safest first. Each key chooses what dismisses the prompt for good, or for now,
 // and none of them chooses Yes. A prompt not in the list is never answered: menuText gives its text and its
 // choices for Needs you and the Lead's look. Plain functions, so the tests run them without a relay.
 // See docs/manual/how-it-works.html#known-prompts.
 //
-//   identify(screen) -> { id, label, answer, keys } or null, for the last known prompt in a screen
+//   identify(rows) -> { id, label, answer, keys } or null, for the last known prompt in the rows of a screen
 //   menuText(plain) -> { text, choices }, the words of the menu at the end of a terminal's text, its escapes taken out
 'use strict';
 const { oneLine } = require('./clean.js');
@@ -18,7 +18,8 @@ const KNOWN = [
   { id: 'auto-mode-environment', label: 'Teach auto mode about your environment?', answer: 'Don\'t show again', match: /Teachautomodeaboutyourenvironment/i, keys: ['3', '\x1b'] },
 ];
 
-function identify(screen) {
+function identify(rows) {
+  const screen = rows.replace(/\s+/g, '');
   let found = null, at = -1;
   for (const k of KNOWN) {
     const m = new RegExp(k.match.source, 'ig');

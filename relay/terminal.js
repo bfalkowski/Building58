@@ -19,12 +19,16 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const hook = require('./office-hook.js');
 const { heldCommit } = require('./on-main.js');
 const leadTired = require('./lead-tired.js');
 const { replayOf } = require('./replay.js');
 const STATUS_LINE = { type: 'command', command: 'node ' + JSON.stringify(path.join(__dirname, 'status-line.js')), padding: 0 };
 const link = require('./host-link.js');
+const screens = require('./screen.js');
+const pause = require('./pause.js');
+const pausePlan = require('./pause-plan.js');
 
 const ENABLED = process.env.RELAY_TERMINAL === '1';
 const CLAUDE = process.env.CLAUDE_CMD || 'claude';
@@ -91,16 +95,12 @@ let used = null;
 const inUse = new Map();
 function usedNames() {
   if (used) return used;
-  try { used = JSON.parse(fs.readFileSync(NAMES_FILE, 'utf8')) || {}; } catch (e) { used = {}; }
-  if (typeof used !== 'object' || Array.isArray(used)) used = {};
+  used = files.load(NAMES_FILE, {}, files.isRecord);
   return used;
 }
 function saveNames() {
   try {
-    fs.mkdirSync(path.dirname(NAMES_FILE), { recursive: true });
-    const tmp = NAMES_FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(used, null, 2) + '\n', { mode: 0o600 });
-    fs.renameSync(tmp, NAMES_FILE);
+    files.save(NAMES_FILE, used);
   } catch (e) { console.error('Could not save the names used: ' + e.message); }
 }
 const held = new Map();
@@ -148,15 +148,12 @@ function info(t) {
 
 const LEAD_FILE = state.file('lead.json', 'RELAY_LEAD_FILE');
 let leads = new Map();
-try { leads = new Map(Object.entries(JSON.parse(fs.readFileSync(LEAD_FILE, 'utf8')))); } catch (e) { leads = new Map(); }
+leads = new Map(Object.entries(files.load(LEAD_FILE, {}, files.isRecord)));
 const offered = new Map(leads);
 const ownsLeadFile = claim(LEAD_FILE);
 function saveLeads() {
   if (!ownsLeadFile) return;
-  fs.mkdirSync(path.dirname(LEAD_FILE), { recursive: true });
-  const tmp = LEAD_FILE + '.' + process.pid + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(leads), null, 2) + '\n', { mode: 0o600 });
-  fs.renameSync(tmp, LEAD_FILE);
+  files.save(LEAD_FILE, Object.fromEntries(leads));
 }
 const LEAD_STOP_SAYS = 'That session is the Lead, so it was not stopped. A stop loses its turn in progress, and it comes back as the Lead only with Bring back. To make a slow Lead fresh, use Refresh the Lead. To stop it anyway, send lead: true.';
 const ENDED_SAYS = { stopped: 'The Lead\'s session was stopped.', ended: 'The Lead\'s session ended.', crashed: 'The Lead\'s session ended with an error.' };
@@ -230,7 +227,7 @@ function rebriefLead(channel) {
 config.onChange((names) => { if (names.includes('leadOrder') || names.includes('leadUnstick')) for (const channel of channels.keys()) rebriefLead(channel); });
 const SESSIONS_FILE = state.file('sessions.json', 'RELAY_SESSIONS_FILE');
 let lastRun = {};
-try { lastRun = JSON.parse(fs.readFileSync(SESSIONS_FILE, 'utf8')); } catch (e) { lastRun = {}; }
+lastRun = files.load(SESSIONS_FILE, {}, files.isRecord);
 const ownsSessionsFile = claim(SESSIONS_FILE);
 let closing = false, savedText = null;
 function keepOf(t) {
@@ -274,10 +271,7 @@ function saveSessions() {
   const text = JSON.stringify(all, null, 2) + '\n';
   if (text === savedText) return;
   try {
-    fs.mkdirSync(path.dirname(SESSIONS_FILE), { recursive: true });
-    const tmp = SESSIONS_FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, text, { mode: 0o600 });
-    fs.renameSync(tmp, SESSIONS_FILE);
+    files.save(SESSIONS_FILE, all);
     savedText = text;
   } catch (e) { console.error('Could not save the sessions to ' + SESSIONS_FILE + ': ' + e.message); }
 }
@@ -359,6 +353,7 @@ function sse(res, event, data) { res.write('event: ' + event + '\ndata: ' + JSON
 
 function start(channel, body, ctx, onExit, own) {
   const kept = own && own.kept;
+  if (pause.isPaused() && !restoring && (body.task || body.role || (own && own.newLead))) return { status: 409, body: { ok: false, error: 'paused', message: pause.view().reason + ' Resume the room to start work.' } };
   const terms = termsOf(channel), running = [...terms.values()].filter((t) => !t.exited);
   const seat = !!(own && (own.standing || own.newLead || (kept && (kept.lead || kept.standing)))) || (body.lead === true && !!body.resume) || body.role === 'pm' || body.role === 'manager';
   if (running.length >= MAX_TERMINALS) return { status: 409, body: { ok: false, error: 'full', message: 'All ' + MAX_TERMINALS + ' desks are taken. Stop a session first.' } };
@@ -388,7 +383,7 @@ function start(channel, body, ctx, onExit, own) {
   if (fresh) clearSavedGrants(channel);
   if (resume) forgetFailed(channel, resume);
   const talked = adopted ? !!adopted.talked : !!resume;
-  const t = { id, channel, cwd, from: body.from || null, title: body.title ? String(body.title).slice(0, 80) : null, task: body.task || null, role: body.role || null, pr: body.pr || null, token, lead, standing: !!(own && own.standing) || !!(kept && kept.standing), board, merge, starts, startsLeft, talked, spoke: adopted ? !!(adopted.spoke || adopted.talked) : talked, state: 'idle', message: null, drafting: false, sinceKey: null, lastEnterAt: 0, lastActAt: Date.now(), lastOutAt: 0, tail: '', sessionId, startedAt: new Date().toISOString(), hooks: global ? 'global' : 'session', cols, rows,
+  const t = { id, channel, cwd, from: body.from || null, title: body.title ? String(body.title).slice(0, 80) : null, task: body.task || null, role: body.role || null, pr: body.pr || null, token, lead, standing: !!(own && own.standing) || !!(kept && kept.standing), board, merge, starts, startsLeft, talked, spoke: adopted ? !!(adopted.spoke || adopted.talked) : talked, state: 'idle', message: null, drafting: false, sinceKey: null, screen: screens.open(cols, rows), lastEnterAt: 0, lastActAt: Date.now(), lastOutAt: 0, tail: '', sessionId, startedAt: new Date().toISOString(), hooks: global ? 'global' : 'session', cols, rows,
     io: null, out: [], outSize: 0, viewers: new Set(), exited: false, exitCode: null, pendingOut: [], flush: null, reviewOf: (own && own.reviewOf) || null, round: (own && own.round) || null, posted: null, ending: null };
   if (restoring && resume && !adopted) { t.restoredAt = Date.now(); t.tries = restoring.tries || 0; }
   if (restoring) {
@@ -410,7 +405,9 @@ function start(channel, body, ctx, onExit, own) {
   const emitOut = (buf) => {
     t.out.push(buf); t.outSize += buf.length;
     t.lastOutAt = Date.now(); t.tail = (t.tail + buf.toString('latin1')).slice(-TAIL);
+    if (t.screen) screens.feed(t.screen, buf);
     if (t.trustAnswered && !onTrustQuestion(screenOf(t))) t.trustAnswered = false;
+    noteUsageLimit(channel, t, buf);
     if (t.redrawing) widthBack(t);
     if (t.sinceKey !== null) t.sinceKey = (t.sinceKey + buf.toString('latin1')).slice(-TAIL);
     while (t.outSize > KEEP && t.out.length > 1) t.outSize -= t.out.shift().length;
@@ -430,6 +427,7 @@ function start(channel, body, ctx, onExit, own) {
       flushOut(t);
       for (const v of t.viewers) sse(v, 'exit', { code: t.exitCode, stopped: !!t.stopped });
       terms.delete(id);
+      screens.close(t.screen); t.screen = null;
     }, 30);
     ctx.log('Claude Code in ' + cwd + (t.stopped ? ' was stopped' : ' ended (' + code + ')'));
     if (t.restoredAt && !t.stopped && !closing && code !== 0 && !t.typedAt && Date.now() - t.restoredAt < FAIL_WITHIN) {
@@ -443,7 +441,7 @@ function start(channel, body, ctx, onExit, own) {
   if (adopted) {
     const got = link.adopt(id, { out: emitOut, exit: ended });
     t.io = got.io;
-    if (got.out.length) { t.out.push(got.out); t.outSize = got.out.length; t.tail = got.out.toString('latin1').slice(-TAIL); }
+    if (got.out.length) { t.out.push(got.out); t.outSize = got.out.length; t.tail = got.out.toString('latin1').slice(-TAIL); screens.feed(t.screen, got.out); }
     t.lastOutAt = Date.now();
   } else {
     const args = resume ? ['--resume', sessionId] : ['--session-id', sessionId];
@@ -484,6 +482,22 @@ let updating = () => false, restarting = () => false, holding = () => false;
 const holdWhileUpdating = (fns) => { ({ updating, restarting, holding } = fns); };
 const heldForUpdate = (t, brief) => (brief === 'prompt' ? restarting() : holding() && !t.refresh);
 
+const LIMIT_SEEN = 400;
+const LINE_BREAKING = /^\x1b\[[0-9;?]*[ABEFHJKf]$/;
+function noteUsageLimit(channel, t, buf) {
+  t.limitTail = ((t.limitTail || '') + buf.toString('utf8').replace(ANSI, (s) => (LINE_BREAKING.test(s) ? '\n' : ''))).slice(-LIMIT_SEEN);
+  checkUsageLimit(channel, t);
+}
+function checkUsageLimit(channel, t) {
+  if (t.state === 'working' || !t.limitTail) return;
+  const found = pausePlan.usageLimit(t.limitTail, Date.now());
+  if (found && pause.fromUsageLimit(channel, found.at, plainName(t.who) || 'a session')) t.limitTail = '';
+}
+pause.onPause((p, fresh) => {
+  if (!p.now || !fresh) return;
+  for (const t of everyone()) if (t.state === 'working' && !t.stopped) t.io.write('\x1b');
+});
+
 function owePrompt(t, text) {
   t.owesPrompt = text || null;
   if (!closing) saveSessions();
@@ -509,7 +523,7 @@ function questionOnScreen(t) {
 }
 
 const knownPrompts = require('./known-prompts.js');
-const MENU_LOOK = 1500, MENU_TEXT = 4000, KNOWN_RETRY = 2000;
+const MENU_TEXT = 4000, KNOWN_RETRY = 2000;
 const MENU_WAIT = Number(process.env.RELAY_MENU_WAIT_MS) > 0 ? Number(process.env.RELAY_MENU_WAIT_MS) : 5 * 60 * 1000;
 const answeredFns = [];
 const onPromptAnswered = (fn) => { answeredFns.push(fn); };
@@ -536,23 +550,27 @@ function promptClosed(t, known) {
 function lookAtMenu(t) {
   if (!t || t.exited || t.stopped) return;
   clearTimeout(t.menuLook); t.menuLook = null;
+  screens.rows(t.screen, (shown) => { if (!t.exited && !t.stopped) lookAtMenuOn(t, shown); });
+}
+function lookAtMenuOn(t, shown) {
   const pending = t.knownPending;
   if (pending) {
     t.knownPending = null;
-    const gone = t.lastOutAt > pending.at && !knownPrompts.identify(screenOf({ tail: sinceKeyOf(t) }).slice(-MENU_LOOK));
+    const gone = t.lastOutAt > pending.at && !knownPrompts.identify(shown);
     if (gone) { promptClosed(t, pending.known); return; }
     t.sinceKey = (pending.before + (t.sinceKey || '')).slice(-TAIL);
   }
   const open = questionOnScreen(t) === 'menu';
   if (!open) { t.menuSince = null; t.knownTries = 0; return; }
   if (!t.menuSince) t.menuSince = Date.now();
-  const known = knownPrompts.identify(screenOf({ tail: sinceKeyOf(t) }).slice(-MENU_LOOK));
+  const known = knownPrompts.identify(shown);
   if (known && (t.knownTries || 0) < known.keys.length) { closeKnown(t, known); return; }
   if (!known) t.knownTries = 0;
 }
 
 function notSafeToType(t, brief) {
   if (!t || t.exited || t.stopped) return 'ended';
+  if (pause.isPaused()) return 'paused';
   if (heldForUpdate(t, brief)) return 'restarting';
   if (t.posted) return 'leaving';
   if (t.state === 'working') return 'working';
@@ -590,14 +608,18 @@ function typeIfSafe(t, text, wanted, done, brief) {
 }
 
 const REDRAW_BACK = 1000;
+function resizeTo(t, cols, rows) {
+  t.io.resize(cols, rows);
+  if (t.screen) screens.resize(t.screen, cols, rows);
+}
 function widthBack(t) {
   clearTimeout(t.redrawing); t.redrawing = null;
-  if (!t.exited && !t.stopped) t.io.resize(t.cols, t.rows);
+  if (!t.exited && !t.stopped) resizeTo(t, t.cols, t.rows);
 }
 function redraw(t) {
   if (!t || t.exited || t.stopped || t.redrawing) return;
   t.redrawing = setTimeout(() => widthBack(t), REDRAW_BACK);
-  t.io.resize(t.cols + 1, t.rows);
+  resizeTo(t, t.cols + 1, t.rows);
 }
 
 const NOTE_SEEN = 30;
@@ -672,7 +694,7 @@ function noteHook(channel, ev) {
   if (['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop'].includes(name)) t.movedAt = Date.now();
   if (name === 'UserPromptSubmit' || (name === 'PreToolUse' && !ev.agent_id)) { t.state = 'working'; t.message = null; t.turnAt = Date.now(); t.stuck = null; t.onMain = null; }
   else if (name === 'PreToolUse') { if (t.state === 'waiting') { t.state = 'working'; t.message = null; } }
-  else if (name === 'Stop' || name === 'StopFailure' || name === 'SessionEnd') { t.state = 'idle'; t.message = null; if (name === 'Stop') t.onMain = heldCommit(ev); }
+  else if (name === 'Stop' || name === 'StopFailure' || name === 'SessionEnd') { t.state = 'idle'; t.message = null; if (name === 'Stop') t.onMain = heldCommit(ev); checkUsageLimit(channel, t); }
   else if (name === 'Notification' && asksQuestion(ev)) { if (t.state !== 'waiting') t.waitingAt = Date.now(); t.answeredAt = null; t.state = 'waiting'; t.message = ev.message || null; }
   if (name === 'PreToolUse' && !ev.agent_id) t.toolAt = Date.now();
   else if (['PostToolUse', 'PostToolUseFailure', 'UserPromptSubmit', 'Stop', 'StopFailure', 'SessionEnd'].includes(name) && !(name === 'PostToolUse' && ev.agent_id)) t.toolAt = null;
@@ -685,7 +707,7 @@ function noteHook(channel, ev) {
 const leadRefresh = require('./lead-refresh.js');
 const refreshView = (t) => t && { lead: !!t.lead, running: !t.exited && !t.stopped, state: t.state, owesBrief: !!t.owesBrief, sessionId: t.sessionId };
 let refreshRuns = 0;
-const NOT_NOW = { typing: 'You have text typed in the Lead\'s prompt. Send it or clear it first.', menu: 'A menu is open in the Lead\'s session. Close it first.', no_hooks: 'No hooks reach this relay from the Lead, so it cannot tell when a turn ends.', settling: 'The Lead\'s screen is still changing. Try again in a few seconds.', working: 'The Lead is busy. Try again when its turn ends.' };
+const NOT_NOW = { paused: 'The room is paused. Resume it first.', typing: 'You have text typed in the Lead\'s prompt. Send it or clear it first.', menu: 'A menu is open in the Lead\'s session. Close it first.', no_hooks: 'No hooks reach this relay from the Lead, so it cannot tell when a turn ends.', settling: 'The Lead\'s screen is still changing. Try again in a few seconds.', working: 'The Lead is busy. Try again when its turn ends.' };
 function startRefresh(channel) {
   const t = leadOf(channel);
   if (t && t.refresh) return [409, { ok: false, error: 'refreshing', message: 'The Lead is already being refreshed.' }];
@@ -899,7 +921,7 @@ async function handle(req, res, channel, rest, ctx) {
   if (req.method === 'POST' && verb === 'resize') {
     const body = await ctx.readJson(req);
     const cols = Math.min(400, Math.max(20, Number(body.cols) || 0)), rows = Math.min(200, Math.max(5, Number(body.rows) || 0));
-    if (!t.exited) { t.io.resize(cols, rows); t.cols = cols; t.rows = rows; saveSessions(); }
+    if (!t.exited) { resizeTo(t, cols, rows); t.cols = cols; t.rows = rows; saveSessions(); }
     ctx.send(res, 200, { ok: true, cols, rows }); return true;
   }
   if (req.method === 'POST' && verb === 'stop') {
@@ -958,4 +980,4 @@ function agentFor(req) {
 const all = (channel) => [...termsOf(channel).values()].filter((t) => !t.exited);
 const everyone = () => [...channels.values()].flatMap((terms) => [...terms.values()].filter((t) => !t.exited));
 
-module.exports = { setLead, screenOf, isClosing: () => closing, isUpdating: () => updating(), DESKS: MAX_TERMINALS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
+module.exports = { noteUsageLimit, checkUsageLimit, setLead, screenOf, isClosing: () => closing, isUpdating: () => updating(), DESKS: MAX_TERMINALS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };

@@ -1,7 +1,7 @@
 // The elevator (office/office.js) on the room page. Doors in the back wall of the loft have two floor
 // buttons, and pressing one takes the view to that floor: the executive floor sits above the loft, and
 // the Main floor button brings back the first view. Nobody walks through the elevator's wall, and without
-// WebGL there are no buttons. The wall test counts each person once they have been at their spot: a stay at the
+// WebGL there are no buttons. The no-WebGL test counts each person once they have been at their spot: a stay at the
 // fridge lasts 4 seconds of room time, half a second at the speed 8 the test sets, so waiting for everyone at once to be at a spot could never come.
 'use strict';
 const test = require('node:test');
@@ -21,18 +21,10 @@ test.describe('the elevator, with WebGL, in software', () => {
     await p.page.click('.navpad button[data-dir="home"]');
   };
   const level = (p) => p.page.evaluate(() => window.run.level());
-  const still = (p) => until(p, () => { const k = JSON.stringify(window.run.level().camera), same = window.stillAt === k; window.stillAt = k; return same; });
-  const wall = async (p, floor) => {
-    await p.page.evaluate(() => window.run.tags(false));
-    await still(p);
-    const b = await p.page.evaluate((f) => {
-      const hit = window.run.level().buttons.find((x) => x.floor === f);
-      const top = hit && document.elementFromPoint(hit.x, hit.y);
-      return hit && { ...hit, top: top ? top.tagName + '#' + top.id + '.' + top.className : null, canvas: !!top && top.id === 'world' };
-    }, floor);
-    if (b) assert.ok(b.canvas, 'the ' + floor + ' wall button at ' + Math.round(b.x) + ',' + Math.round(b.y) + ' is covered by ' + b.top);
-    return b;
-  };
+  const covered = (p) => p.page.evaluate(() => window.run.level().buttons.map((b) => {
+    const top = document.elementFromPoint(b.x, b.y);
+    return { floor: b.floor, x: Math.round(b.x), y: Math.round(b.y), top: top ? top.tagName + '#' + top.id + '.' + top.className : null, canvas: !!top && top.id === 'world' };
+  }));
 
   pageTest('the floor buttons take the view up to the executive floor and back to the first view', () => o, async (p) => {
     await open(p);
@@ -70,16 +62,31 @@ test.describe('the elevator, with WebGL, in software', () => {
     assert.deepStrictEqual(p.errors, []);
   }, SOFTWARE);
 
-  pageTest('a click on each wall button rides to its floor', () => o, async (p) => {
+  pageTest('on each floor the click lands on the wall button and not on a name tag over it', () => o, async (p) => {
     await open(p);
-    const upButton = await wall(p, 'exec');
-    assert.ok(upButton, 'the wall has a button for the executive floor');
-    await p.page.mouse.click(upButton.x, upButton.y);
+    const main = await covered(p);
+    assert.ok(main.some((b) => b.floor === 'exec'), 'the main floor has a wall button for the executive floor: ' + JSON.stringify(main));
+    await p.page.locator('#floor-exec').click();
     await until(p, () => window.run.level().floor === 'exec');
-    const downButton = await wall(p, 'main');
-    assert.ok(downButton, 'the executive floor has a button for the main floor');
-    await p.page.mouse.click(downButton.x, downButton.y);
-    await until(p, () => window.run.level().floor === 'main');
+    const exec = await covered(p);
+    assert.ok(exec.some((b) => b.floor === 'main'), 'the executive floor has a wall button for the main floor: ' + JSON.stringify(exec));
+    for (const b of [...main, ...exec]) assert.ok(b.canvas, 'the ' + b.floor + ' wall button at ' + b.x + ',' + b.y + ' is covered by ' + b.top);
+    assert.deepStrictEqual(p.errors, []);
+  }, SOFTWARE);
+
+  pageTest('a click on a wall button rides to its floor, on each floor', () => o, async (p) => {
+    await open(p);
+    const click = (floor) => p.page.evaluate((to) => {
+      const b = window.run.level().buttons.find((x) => x.floor === to);
+      const canvas = document.getElementById('world');
+      const at = { clientX: b.x, clientY: b.y, bubbles: true };
+      canvas.dispatchEvent(new PointerEvent('pointerdown', at));
+      canvas.dispatchEvent(new MouseEvent('click', at));
+      return window.run.level().floor;
+    }, floor);
+    assert.strictEqual(await click('exec'), 'exec', 'the wall button on the main floor rides up');
+    assert.strictEqual(await p.page.locator('#floor-exec').getAttribute('aria-pressed'), 'true');
+    assert.strictEqual(await click('main'), 'main', 'the wall button on the executive floor rides down');
     assert.strictEqual(await p.page.locator('#floor-main').getAttribute('aria-pressed'), 'true');
     assert.deepStrictEqual(p.errors, []);
   }, SOFTWARE);

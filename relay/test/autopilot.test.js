@@ -871,7 +871,6 @@ test('two rounds that say fix hand the task to the person, and a later merge ver
   await push(false);
   await review(await reviewer(), 'fix');
   await until(async () => (await task()).state === 'waiting_on_you', 'Waiting on you after 2 rounds');
-  // The hand-off note, wherever it is: on node 18 CI once saw another entry land after it (PR 60).
   assert.ok((await task()).history.some((h) => /Review 2 still asks for fixes/.test(h.note || '')), 'the hand-off says why');
   assert.strictEqual((await R.call('POST', '/settings', { values: { maxAutoReviews: 3 } })).status, 200);
   await push(false);
@@ -1043,6 +1042,7 @@ test('a Dev whose turn ends without merging main is asked once more, then the pe
   await turnsUntil(1, 'the first ask to merge main');
   const screen = await turnsUntil(2, 'one more ask, at once, after a turn that ended at the same head');
   assert.match(screen, new RegExp('GOT\\[Your PR ' + PR + ' still conflicts with main at ' + head.slice(0, 7) + ', and your last turn ended without a merge of main\\.'));
+  assert.ok(screen.includes('git merge origin/main --no-edit') && screen.includes('git push origin '), 'the second ask gives the exact commands');
   assert.notStrictEqual((await task()).state, 'waiting_on_you', 'not the person yet');
   assert.ok((await ap()).notes.some((n) => /PR #7 still conflicts with main after its Dev's turn ended, so its Dev was asked once more\./.test(n.text)), JSON.stringify((await ap()).notes));
 

@@ -1,5 +1,5 @@
 // Speech bubbles: how long one stays up, the order of the manager's lines, and where name tags go
-// so a bubble above a tag does not cover the tags behind it. office.js uses them on the room page.
+// so a bubble above a tag does not cover the tags behind it, and which tags sit over a wall button and let its click through. office.js uses them on the room page.
 // relay/test/bubbles.test.js runs it in a context with a window of its own.
 (function () {
   'use strict';
@@ -33,5 +33,10 @@
     tags.forEach((t, i) => { t.y = Math.max(t.y, t.h); clear(t, i, false); });
   }
 
-  window.OfficeBubbles = { GAP, showSecs, deck, stackTags };
+  const SPOT_PAD = 6;
+  function coversSpot(t, spots) {
+    return spots.some((s) => s.x >= t.x - t.w / 2 - SPOT_PAD && s.x <= t.x + t.w / 2 + SPOT_PAD && s.y >= t.y - t.h - SPOT_PAD && s.y <= t.y + SPOT_PAD);
+  }
+
+  window.OfficeBubbles = { GAP, showSecs, deck, stackTags, coversSpot };
 })();

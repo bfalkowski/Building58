@@ -54,6 +54,7 @@ test('the chat board', async (t) => {
     assert.match(screen, /Start the PR title with T-1 and a colon, as in "T-1: Chat about it"\./);
     // T-239: a Dev cannot edit the grouped wording ticket, so it posts on the grouped ticket's own channel (T-196).
     assert.match(screen, /ticket\.js post with its id, which posts on its own channel, and a text in single quotes that starts with @Lead and names this ticket and the PR/);
+    assert.match(screen, /If a command is denied, do not change any permission or settings file and do not look for a way around it\. Run node \S+ticket\.js post T-1 with a text in single quotes that starts with @Lead and names the denied command, then wait for the Lead\./);
     task = (await call('GET', '/tasks/' + task.id)).body.task;
     agent = { 'X-Office-Token': sessionToken(task.owner.sessionId) };
   });
@@ -324,10 +325,11 @@ test('a ticket nobody started has a chat channel, archived when it is done or re
     assert.strictEqual((await R.call('POST', '/tickets/' + other.id + '/edit', { title: 'New name' })).status, 200);
     assert.strictEqual((await R.call('GET', '/chat/' + other.id)).body.room.title, 'New name');
   });
-  await t.test('an open ticket with no chat channel gets one when someone posts or reads', async () => {
+  await t.test('an open ticket with no chat channel gets one only when someone posts', async () => {
     const other = (await R.call('POST', '/tickets', { title: 'Deleted chat', repo })).body.ticket;
     assert.strictEqual((await R.call('POST', '/chat/' + other.id + '/delete', {})).status, 200);
     assert.ok(!(await R.call('GET', '/chat')).body.rooms.some((r) => r.name === other.id));
+    assert.strictEqual((await R.call('GET', '/chat/' + other.id)).status, 404);
     assert.strictEqual((await R.call('POST', '/chat/' + other.id, { text: 'Back.' })).status, 201);
     assert.strictEqual((await R.call('GET', '/chat/' + ticket.id + 'x')).status, 404);
   });

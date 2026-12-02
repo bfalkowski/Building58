@@ -1,7 +1,6 @@
 'use strict';
-const fs = require('fs');
-const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const skills = require('./skills.js');
 
 const FILE = state.file('settings.json', 'RELAY_SETTINGS_FILE');
@@ -131,7 +130,7 @@ const SETTINGS = [
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));
 
 let saved = {};
-try { saved = JSON.parse(fs.readFileSync(FILE, 'utf8')) || {}; } catch { saved = {}; }
+saved = files.load(FILE, {}, files.isRecord);
 const switchedOn = saved.pmOrder === true && !Object.prototype.hasOwnProperty.call(saved, 'pmTrust');
 if (Object.prototype.hasOwnProperty.call(saved, 'pmOrder')) {
   if (switchedOn) saved.pmTrust = 3;
@@ -139,9 +138,7 @@ if (Object.prototype.hasOwnProperty.call(saved, 'pmOrder')) {
 }
 function save() {
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', JSON.stringify(saved, null, 2) + '\n');
-    fs.renameSync(FILE + '.tmp', FILE);
+    files.save(FILE, saved);
   } catch (e) { console.error('Could not save the settings to ' + FILE + ': ' + e.message); }
 }
 

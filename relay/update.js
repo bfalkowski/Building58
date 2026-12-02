@@ -18,7 +18,6 @@
 // and only while RELAY_TERMINAL=1.
 'use strict';
 const { execFileSync } = require('child_process');
-const fs = require('fs');
 const path = require('path');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
@@ -32,6 +31,7 @@ const steps = require('./update-steps.js');
 const { installIfLockChanged } = require('./install-deps.js');
 const config = require('./config.js');
 const state = require('./state.js');
+const files = require('./store.js');
 const { livenessOf, jobsOf } = require('./liveness.js');
 const noteForCoo = (channel, kind, detail) => { if (channel) coo.noteEvent(channel, kind, detail); };
 
@@ -48,7 +48,7 @@ function rolledBack() { const r = rollback.read().rollback; return r && LOADED &
 const FORCED_FILE = state.file('update-forced.json');
 const TOOL_WAIT_MS = 60000;
 const TOOL_STALE_MS = 10 * 60 * 1000;
-const lastForced = () => { try { return Date.parse(JSON.parse(fs.readFileSync(FORCED_FILE, 'utf8')).at) || 0; } catch (e) { return 0; } };
+const lastForced = () => Date.parse(files.load(FORCED_FILE, {}, files.isRecord).at) || 0;
 const WAIT_LIMIT = () => config.get('updateWaitMinutes') * 60 * 1000;
 const FORCED_EVERY = () => config.get('updateForcedMinutes') * 60 * 1000;
 const forceAt = (waitSince) => { const last = lastForced(); return Math.max(waitSince + WAIT_LIMIT(), last ? last + FORCED_EVERY() : 0); };
@@ -171,7 +171,7 @@ function restartNow(ctx, channel, forced) {
     if (forced) {
       const text = 'Forced restart after ' + minutesOf(waited) + ' minutes of waiting, to run ' + to.slice(0, 7) + '. Sessions in a turn: ' + terminal.everyone().filter((t) => t.state === 'working').length + '.';
       noteForCoo(job.channel || channel, 'update_forced', text);
-      try { fs.mkdirSync(path.dirname(FORCED_FILE), { recursive: true }); fs.writeFileSync(FORCED_FILE, JSON.stringify({ at: new Date().toISOString(), to, waitedMs: waited }) + '\n'); } catch (e) { ctx.log('Could not save the time of the forced restart: ' + e.message); }
+      try { files.save(FORCED_FILE, { at: new Date().toISOString(), to, waitedMs: waited }, { compact: true }); } catch (e) { ctx.log('Could not save the time of the forced restart: ' + e.message); }
     }
     if (job.steps) saveLoop(ctx);
     terminal.close(); process.exit(RESTART);

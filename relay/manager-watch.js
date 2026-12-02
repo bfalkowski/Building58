@@ -14,10 +14,10 @@
 // next look sees the same key and does nothing. When the sign is gone, the key is forgotten, so a problem that comes
 // back is new. Answers only the room page on this computer, with the person's key.
 'use strict';
-const fs = require('fs');
-const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const terminal = require('./terminal.js');
+const pause = require('./pause.js');
 const tasks = require('./tasks.js');
 const autopilot = require('./autopilot.js');
 const tickets = require('./tickets.js');
@@ -40,24 +40,16 @@ const MAX_FAILED_HEADS = 20;
 const EXPLAIN_MS = 24 * 3600 * 1000;
 const MAX_EXPLAINS = 5;
 const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
-const BUILDING = ['building', 'changes_requested'];
+const { BUILDING } = require('./building-states.js');
 const ON = () => config.get('managerWatchSeconds') > 0;
 
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) try { store = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {
-  if (e.code !== 'ENOENT') {
-    const aside = FILE + '.unreadable-' + Date.now();
-    try { fs.renameSync(FILE, aside); console.error('Could not read ' + FILE + '. Kept it as ' + aside); } catch (e2) { console.error('Could not keep ' + FILE + ': ' + e2.message); }
-  }
-}
+if (ownsFile) store = files.load(FILE, {});
 function save() {
   if (!ownsFile) return;
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    const tmp = FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(store, null, 2) + '\n');
-    fs.renameSync(tmp, FILE);
+    files.save(FILE, store);
   } catch (e) { console.error('Could not save the manager\'s watch to ' + FILE + ': ' + e.message); }
 }
 const chOf = (channel) => {
@@ -190,7 +182,7 @@ async function look(channel, now) {
   try { await jamReview.review(channel, now, log); } catch (e) { log('The jam review failed: ' + e.message); }
 }
 async function tick() {
-  if (looking || !ctx || !ON()) return;
+  if (looking || !ctx || !ON() || pause.isPaused()) return;
   looking = true;
   try {
     for (const channel of tasks.channels()) await look(channel, Date.now());

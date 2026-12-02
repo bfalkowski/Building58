@@ -2,7 +2,7 @@ name: CI
 
 # Each pull request, and each push to main. Two pull requests that each pass can break main when they
 # merge minutes apart, since neither was tested with the other, so main is tested after each merge. The
-# room shows a red main and Autopilot starts no new ticket until it passes (relay/main-ci.js). Node 18,
+# room shows a red main and Autopilot starts no new ticket until it passes (relay/main-ci.js). Node 24,
 # the oldest Node we support, runs once a week and on demand (Actions, CI, Run workflow), not on every
 # push. GitHub emails the repo's owner when a scheduled run fails.
 on:
@@ -59,7 +59,7 @@ jobs:
           echo "$files"
           if [ -n "$files" ] && [ "$files" != unknown ] && ! echo "$files" | grep -qvE '^(docs/|design/)|\.md$'; then echo "Docs only."; echo "docs=true" >> "$GITHUB_OUTPUT"; exit 0; fi
 
-  # Lint and npm test. The weekly and by-hand runs also use Node 18, the oldest Node we support. A push
+  # Lint and npm test. The weekly and by-hand runs also use Node 24, the oldest Node we support. A push
   # to main runs what a pull request runs.
   # The browser tests run beside this job, not after it, so a pull request waits for the slowest
   # job, not for all of them in a row. Each job is an arm64 runner, which costs less a minute than
@@ -72,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && fromJSON('["lts/*"]') || fromJSON('["18", "lts/*"]') }}
+        node: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && fromJSON('["lts/*"]') || fromJSON('["24", "lts/*"]') }}
     steps:
       - uses: actions/checkout@v7
         with:

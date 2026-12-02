@@ -19,3 +19,16 @@ test('the second message names the files, and leaves them out when there are non
 test('no checkout means no files', async () => {
   assert.deepStrictEqual(await text.conflictFiles(''), []);
 });
+
+test('the second ask gives the exact commands for the branch, and the files when it has them', () => {
+  const m = text.retry(PR, HEAD, 'task/x', ['a.js'], []);
+  assert.match(m, /Your PR .*7 still conflicts with main at aaaaaaa, and your last turn ended without a merge of main\./);
+  for (const c of ['git fetch origin', 'git merge origin/main --no-edit', 'git status', 'git add <file>', 'git commit --no-edit', 'npm test', 'git push origin task/x']) assert.ok(m.includes(c), c);
+  assert.ok(m.includes('The conflicting files are: a.js.'));
+  assert.ok(!m.includes('stuck'));
+});
+
+test('the second ask names a stuck job of the Dev and says to end it first', () => {
+  const m = text.retry(PR, HEAD, 'task/x', [], [{ pid: 9, command: 'sleep 9999', minutes: 41 }]);
+  assert.match(m, /sleep 9999.*41 minutes.*end it first/);
+});

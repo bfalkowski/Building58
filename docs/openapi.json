@@ -91,6 +91,10 @@
       "description": "The PR watch, and each task with an open PR that it looks at."
     },
     {
+      "name": "Pause",
+      "description": "Pausing and resuming all Claude work in the room."
+    },
+    {
       "name": "Ready to merge",
       "description": "Marking a PR ready to merge."
     },
@@ -443,7 +447,7 @@
           "Chat"
         ],
         "summary": "Read chat",
-        "description": "Its posts, oldest first. ?since=N gives only posts after number N, and ?limit=N the newest N. For a ticket in Triage, Ready or Started with no chat channel, such as one filed before tickets had one, it makes the chat channel first. Each post has from, by (relay, person or session), text, and mention or note.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "Its posts, oldest first. ?since=N gives only posts after number N, and ?limit=N the newest N. For a ticket with no chat channel, such as one you deleted or one filed before tickets had one, it answers 404 and makes nothing: only a post makes the chat channel. Each post has from, by (relay, person or session), text, and mention or note.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "readChat",
         "x-tokens": [
           "any session"
@@ -491,7 +495,7 @@
           "Chat"
         ],
         "summary": "Post in chat",
-        "description": "{\"text\"}: a post, up to 500 characters. The relay takes control characters, zero-width characters and bidi controls out of a post first, as it does for a huddle answer and the COO's report, so no text can hide or reorder what prints after it, such as in the Lead's terminal. A session cannot post in #office, and posts at most once every 5 seconds in each ticket's chat channel and once a minute in each fun one. 409 archived in an archived chat channel, for the person too. Like the read, it makes an open ticket's missing chat channel first.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "{\"text\"}: a post, up to 500 characters. The relay takes control characters, zero-width characters and bidi controls out of a post first, as it does for a huddle answer and the COO's report, so no text can hide or reorder what prints after it, such as in the Lead's terminal. A session cannot post in #office, and posts at most once every 5 seconds in each ticket's chat channel and once a minute in each fun one. 409 archived in an archived chat channel, for the person too. It makes an open ticket's missing chat channel first.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "postInChat",
         "x-tokens": [
           "any session"
@@ -2240,6 +2244,91 @@
         }
       }
     },
+    "/channels/{channel}/pause": {
+      "get": {
+        "tags": [
+          "Pause"
+        ],
+        "summary": "Get pause",
+        "description": "Whether the room is paused (see Pause): paused, since, until (null until the person resumes), why (person or usage-limit), now and the reason in words. Only the person. A session's token gets 401.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
+        "operationId": "getPause",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Pause"
+        ],
+        "summary": "Pause room",
+        "description": "Pause the room: no session starts and nothing is typed into a session. {\"until\": \"18:00\"} resumes it by itself then (a clock time, or a full ISO time within 8 days), and {\"now\": true} also sends Esc to each session in a turn. Answers 400 bad_until for a time that is not one. Only the person.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
+        "operationId": "pauseRoom",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
     "/channels/{channel}/play": {
       "post": {
         "tags": [
@@ -2442,6 +2531,55 @@
         "summary": "Post command result",
         "description": "Used by the page: {\"id\", \"result\"}, the result of a command it ran. An unknown id gets 404 with unknown_command.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#calls.",
         "operationId": "postCommandResult",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/channels/{channel}/resume": {
+      "post": {
+        "tags": [
+          "Pause"
+        ],
+        "summary": "Resume room",
+        "description": "Resume the room. The messages that waited go in, once each, in the order they were saved. Answers 409 not_paused when it is not paused. Only the person.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
+        "operationId": "resumeRoom",
         "x-tokens": [],
         "responses": {
           "2XX": {
@@ -4260,7 +4398,7 @@
           "Tickets"
         ],
         "summary": "Edit ticket",
-        "description": "Changes any of a ticket's fields, saved together, or none when one is refused: title (1 to 80 characters) and body (up to 8000) of a Triage or Ready ticket; priority, high, normal or low, which puts it last in that priority; kind, a word, or \"\" to take it away (Kind); labels, up to 5, at any status, the list replacing the one there (Labels); mark, \"hold\", \"replaced\" with an optional replacedBy, or null to clear it (On hold, replaced, and design tickets); shapes, the tickets this design ticket shapes, while it is in Triage, Ready or Started; and base, another local branch to start from. Each field keeps its own error code, such as bad_title, bad_priority, bad_kind, bad_label, bad_mark, bad_shapes, bad_base or no_base. A jam ticket refuses any priority but high with 409 jam_priority, and giving a ticket that kind raises it to high. A field the ticket's state does not allow gets 409 not_ready, or 403 for a session's token, and a title or base another open ticket in the repo has on that branch gets 409 duplicate. For the PM and the Lead, a ticket you rejected counts too, as in filing. Only the fields that differ are written: the answer's edited lists them, and has unchanged when none do. The PM and the Lead send only title, body and priority, and priority only while you let them set the order (The PM sets the order, The Lead sets priority); anything else gets 403. Any other session's token gets 403. See Editing a ticket.\n\nTokens: the relay key, and the token of a PM, the Lead. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "Changes any of a ticket's fields, saved together, or none when one is refused: title (1 to 80 characters) and body (up to 8000) of a Triage or Ready ticket; priority, high, normal or low, which puts it last in that priority; kind, a word, or \"\" to take it away (Kind); labels, up to 5, at any status, the list replacing the one there (Labels); mark, \"hold\" or null to clear it (On hold and design tickets); \"replaced\" is refused with bad_mark, since replaced is a rejection; shapes, the tickets this design ticket shapes, while it is in Triage, Ready or Started; and base, another local branch to start from. Each field keeps its own error code, such as bad_title, bad_priority, bad_kind, bad_label, bad_mark, bad_shapes, bad_base or no_base. A jam ticket refuses any priority but high with 409 jam_priority, and giving a ticket that kind raises it to high. A field the ticket's state does not allow gets 409 not_ready, or 403 for a session's token, and a title or base another open ticket in the repo has on that branch gets 409 duplicate. For the PM and the Lead, a ticket you rejected counts too, as in filing. Only the fields that differ are written: the answer's edited lists them, and has unchanged when none do. The PM and the Lead send only title, body and priority, and priority only while you let them set the order (The PM sets the order, The Lead sets priority); anything else gets 403. Any other session's token gets 403. See Editing a ticket.\n\nTokens: the relay key, and the token of a PM, the Lead. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "editTicket",
         "x-tokens": [
           "a PM",
@@ -4321,7 +4459,7 @@
           "Tickets"
         ],
         "summary": "Move ticket",
-        "description": "{\"to\": ...}: move a ticket that has no task, as Approve, Reject, Back to Triage and Merged elsewhere do (with pr for done). Only the person can send ready for a started ticket, as Back to Ready does. It is refused while the ticket has a task or is starting, and it keeps the ticket's approval, priority and order.\n\nTokens: the relay key, and the token of a Lead you let move the board. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "{\"to\": ...}: move a ticket that has no task, as Approve, Reject, Back to Triage and Merged elsewhere do (with pr for done). Only the person can send ready for a started ticket, as Back to Ready does. It is refused while the ticket has a task or is starting, and it keeps the ticket's approval, priority and order. With to rejected, the person may add replacedBy, the id of another ticket that is not rejected: the ticket is rejected as replaced, with closedAs replaced and closedFor that id (400 bad_replaced otherwise, 403 for a session's token). With \"moveBlockers\": true as well, each ticket in Triage or Ready that waits for it waits for replacedBy instead, and the answer's movedBlockers lists them.\n\nTokens: the relay key, and the token of a Lead you let move the board. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "moveTicket",
         "x-tokens": [
           "a Lead you let move the board"
@@ -4332,7 +4470,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Ok"
+                  "$ref": "#/components/schemas/TicketMoved"
                 }
               }
             }
@@ -4364,12 +4502,11 @@
           }
         ],
         "requestBody": {
-          "required": false,
-          "description": "JSON. The fields are in the description.",
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "$ref": "#/components/schemas/TicketMove"
               }
             }
           }
@@ -4504,7 +4641,7 @@
           "Tickets"
         ],
         "summary": "Decide proposal",
-        "description": "{\"decision\": \"approve\"} or {\"decision\": \"decline\"}: answers the ticket's proposal. Approving a replace, merge or close rejects the ticket and sets closedAs (replaced, merged or closed) and closedFor (the ids). Approving blockers sets blockedBy. 409 when no proposal waits, or when it no longer fits the Board: then decline it. Only the person's key.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "{\"decision\": \"approve\"} or {\"decision\": \"decline\"}: answers the ticket's proposal. Approving a replace, merge or close rejects the ticket and sets closedAs (replaced, merged or closed) and closedFor (the ids). Approving blockers sets blockedBy. Approving a replace or merge with \"moveBlockers\": true also makes each ticket in Triage or Ready that waits for it wait for the proposal's tickets instead, skipping one that would then wait for itself, and the answer's movedBlockers lists the tickets changed (empty without it). 409 when no proposal waits, or when it no longer fits the Board: then decline it. Only the person's key.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "decideProposal",
         "x-tokens": [],
         "responses": {
@@ -4513,7 +4650,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Ok"
+                  "$ref": "#/components/schemas/TicketMoved"
                 }
               }
             }
@@ -4545,12 +4682,11 @@
           }
         ],
         "requestBody": {
-          "required": false,
-          "description": "JSON. The fields are in the description.",
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "$ref": "#/components/schemas/ProposalDecision"
               }
             }
           }
@@ -5103,7 +5239,7 @@
               "string",
               "null"
             ],
-            "description": "Why nothing starts it by itself: a hold, a replacement, a design ticket or a proposal."
+            "description": "Why nothing starts it by itself: a hold, a design ticket or a proposal."
           },
           "mark": {
             "type": [
@@ -5339,6 +5475,93 @@
           }
         ]
       },
+      "TicketMove": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string",
+            "enum": [
+              "triage",
+              "ready",
+              "started",
+              "done",
+              "rejected"
+            ]
+          },
+          "pr": {
+            "type": "string",
+            "description": "With \"to\": \"done\": the link of the PR that merged it."
+          },
+          "replacedBy": {
+            "type": "string",
+            "description": "The person only. With \"to\": \"rejected\": the ticket that replaces it, so it is rejected as replaced."
+          },
+          "moveBlockers": {
+            "type": "boolean",
+            "description": "With replacedBy: make the Triage and Ready tickets that wait for it wait for replacedBy instead."
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "additionalProperties": true,
+        "examples": [
+          {
+            "to": "rejected",
+            "replacedBy": "T-12",
+            "moveBlockers": true
+          }
+        ]
+      },
+      "ProposalDecision": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "decline"
+            ]
+          },
+          "moveBlockers": {
+            "type": "boolean",
+            "description": "With \"approve\" on a replace or merge: make the Triage and Ready tickets that wait for the ticket wait for the proposal's tickets instead."
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "additionalProperties": true,
+        "examples": [
+          {
+            "decision": "approve",
+            "moveBlockers": true
+          }
+        ]
+      },
+      "TicketMoved": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "ticket": {
+            "$ref": "#/components/schemas/Ticket"
+          },
+          "movedBlockers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "A ticket whose blocker moved."
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "ticket"
+        ],
+        "additionalProperties": true
+      },
       "NewTicketNote": {
         "type": "object",
         "properties": {
@@ -5405,14 +5628,9 @@
             ],
             "enum": [
               "hold",
-              "replaced",
               ""
             ],
             "description": "The person only. null or an empty string clears it."
-          },
-          "replacedBy": {
-            "type": "string",
-            "description": "With \"mark\": \"replaced\": the ticket that replaces it."
           },
           "shapes": {
             "type": "array",

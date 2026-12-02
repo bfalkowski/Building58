@@ -30,6 +30,9 @@
 // beforeTurn: a hook that says a turn began after it was saved, and before it was typed, drops it as
 // 'expired', since the session went on without it (the continue after a restart, relay/sessions.js).
 //
+// While the room is paused (relay/pause.js) nothing is typed and nothing expires: every saved message waits in
+// order, and when the room resumes each one's deadline moves later by the time it was paused.
+//
 // An update holds every first brief (a task's, the Lead's, and every first prompt) only while it
 // restarts, not while it waits for a quiet moment, which can take hours (T-147, T-299, T-198). Other
 // saved messages it holds while it waits only for RELAY_UPDATE_HOLD_MS (Settings) from when the wait
@@ -60,10 +63,10 @@
 // So when a saved message has waited REDRAW_AFTER on a screen with no prompt, the relay asks the session to
 // draw its screen again (terminal.redraw), at most once each REDRAW_EVERY for one session.
 'use strict';
-const fs = require('fs');
-const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const terminal = require('./terminal.js');
+const pause = require('./pause.js');
 const config = require('./config.js');
 const { claim } = require('./lockfile.js');
 const { TOLD_CHECK, TOLD_HOLD } = require('./stop-verdict.js');
@@ -74,19 +77,11 @@ const NEVER = 24 * 60 * 60 * 1000;
 
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) try { store = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {
-  if (e.code !== 'ENOENT') {
-    const aside = FILE + '.unreadable-' + Date.now();
-    try { fs.renameSync(FILE, aside); console.error('Could not read ' + FILE + '. Kept it as ' + aside); } catch (e2) { /* nothing to keep */ }
-  }
-}
+if (ownsFile) store = files.load(FILE, {});
 function persist() {
   if (!ownsFile) return;
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    const tmp = FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(store, null, 2) + '\n', { mode: 0o600 });
-    fs.renameSync(tmp, FILE);
+    files.save(FILE, store);
   } catch (e) { console.error('Could not save deliveries to ' + FILE + ': ' + e.message); }
 }
 const listOf = (channel) => store[channel] || (store[channel] = []);
@@ -94,7 +89,7 @@ const callbacks = new Map();
 
 function save(channel, { key, to, terminal: id, sessionId, text, expiresAt, on, first, untilTurn, beforeTurn, prompt }) {
   const same = listOf(channel).find((x) => x.key === key);
-  if (same && same.text === text && same.terminal === (id || null) && same.sessionId === (sessionId || null) && (same.to || null) === (to || null) && !!same.first === !!first && !!same.untilTurn === !!untilTurn && !!same.prompt === !!prompt) {
+  if (same && same.text === text && same.terminal === (id || null) && same.sessionId === (sessionId || null) && (same.to || null) === (to || null) && !!same.first === !!first && !!same.beforeTurn === !!beforeTurn && !!same.untilTurn === !!untilTurn && !!same.prompt === !!prompt) {
     if (on) callbacks.set(channel + '/' + key, on);
     return;
   }
@@ -143,7 +138,7 @@ const WHY = {
   no_prompt: 'its screen shows no prompt', no_hooks: 'no hook reaches the relay from it', settling: 'its screen keeps changing',
 };
 const WAITS = Object.assign({}, WHY, {
-  ended: 'its session is not running', restarting: 'an update is restarting the relay', leaving: 'it is ending', working: 'it is in a turn',
+  paused: 'the room is paused', ended: 'its session is not running', restarting: 'an update is restarting the relay', leaving: 'it is ending', working: 'it is in a turn',
   waiting: 'it waits on an answer', briefing: 'its first brief has not gone in yet', stuck: 'it is stuck on an earlier message',
   told: 'the last message the relay typed into it has not started a turn yet',
 });
@@ -164,12 +159,13 @@ function watch(channel, d, t, at) {
 }
 function unwatch(id) { const w = watching.get(id); if (w) clearTimeout(w.timer); watching.delete(id); }
 function later(t, w) { if (watching.get(t.id) === w) { w.timer = setTimeout(() => check(t, w), TOLD_CHECK); w.timer.unref(); } }
-const PASSING = new Set(['restarting', 'settling', 'briefing', 'working']);
+const PASSING = new Set(['restarting', 'settling', 'briefing', 'working', 'paused']);
 function check(t, w) {
   if (watching.get(t.id) !== w) return;
   if (t.exited || t.stopped || tookUp(t, w.at)) { unwatch(t.id); return; }
   const problem = terminal.notSafeToType(t, how(w.d));
   if (problem === 'ended' || problem === 'leaving') { unwatch(t.id); return; }
+  if (problem === 'paused') { w.until = Date.now() + 4 * TOLD_CHECK; later(t, w); return; }
   if (PASSING.has(problem) && Date.now() < w.until) { later(t, w); return; }
   if (w.tries >= (w.d.prompt ? PROMPT_TRIES : 1) || problem) { becameStuck(t, w, problem); return; }
   w.tries++; w.until = Date.now() + 4 * TOLD_CHECK;
@@ -225,10 +221,11 @@ function redrawIfBlank(t, seen) {
 
 const typing = new Set();
 function pump() {
-  const seen = new Set();
+  const seen = new Set(), paused = pause.isPaused();
   for (const channel of Object.keys(store)) {
     for (const d of listOf(channel).slice()) {
       const t = targetOf(channel, d);
+      if (paused) { if (t && d.untilTurn) landing(channel, d, t); continue; }
       if (Date.now() >= d.expiresAt) { remove(channel, d); tell(channel, d.key, 'expired', terminal.notSafeToType(t)); continue; }
       if (d.readyBy && !d.typedAt && Date.now() >= d.readyBy) {
         remove(channel, d); tell(channel, d.key, 'expired', 'the session was not ready after ' + Math.round(READY_LIMIT() / 60000) + ' minutes'); continue;
@@ -260,6 +257,10 @@ function type(channel, d, t, done) {
   }, how(d));
 }
 setInterval(pump, EVERY).unref();
+pause.onResume((p, heldMs) => {
+  for (const channel of Object.keys(store)) for (const d of listOf(channel)) { d.expiresAt += heldMs; if (d.readyBy) d.readyBy += heldMs; }
+  persist();
+});
 function sendNow(channel, key, done) {
   const d = listOf(channel).find((x) => x.key === key);
   if (!d) return 'gone';

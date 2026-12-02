@@ -19,9 +19,8 @@
 // A mark whose label gh could not add stays watched, so the Lead's retry adds the label and posts nothing.
 // Marking and the watch take turns on one queue, so a mark made while the watch reads that PR is not undone.
 'use strict';
-const fs = require('fs');
-const path = require('path');
 const state = require('./state.js');
+const files = require('./store.js');
 const config = require('./config.js');
 const chat = require('./chat.js');
 const terminal = require('./terminal.js');
@@ -46,16 +45,11 @@ const log = (text) => { if (ctx) ctx.log(text); };
 
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) try { store = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {
-  if (e.code !== 'ENOENT') console.error('Could not read ' + FILE + ', so no PR is watched for its ready to merge label: ' + e.message);
-}
+if (ownsFile) store = files.load(FILE, {});
 function save() {
   if (!ownsFile) return;
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    const tmp = FILE + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(store, null, 2) + '\n', { mode: 0o600 });
-    fs.renameSync(tmp, FILE);
+    files.save(FILE, store);
   } catch (e) { console.error('Could not save ' + FILE + ': ' + e.message); }
 }
 

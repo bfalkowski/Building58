@@ -974,8 +974,10 @@ list below needs a reason that a person can defend to someone else.
   a dev dependency at the same version, so `npm audit` checks what the page runs.
 - ESLint and its friends are dev dependencies. They do not need to be on the list.
 
-The runtime packages today. The list is empty, and a package joins it in the pull request that adds
+The runtime packages today. A package joins the list in the pull request that adds
 it, as one line of the form ``- `name`: what it does, and why a package is better than our own code.``
+
+- `@xterm/headless`: the terminal parser of `@xterm/xterm`, which the room page already runs, without a display. It keeps the rows a session's screen shows now, so the relay reads a prompt from them and not from the bytes the session wrote. Escape codes, cursor moves, wide letters and redraws are the hard part of a terminal, and a few regexes over raw bytes get them wrong.
 
 *Enforced by:* `relay/test/install-free.test.js`, in `npm test`: it fails when a runtime dependency
 in `package.json` is not on the list above, is not at an exact version that `package-lock.json`
