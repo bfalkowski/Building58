@@ -36,7 +36,8 @@ test('Ask the PM gives the idea to the standing PM and starts no second PM', asy
   assert.strictEqual(r.body.terminal, seat.id, 'the answer names the standing PM');
   const turn = async () => { await hook(R, { hook_event_name: 'UserPromptSubmit', session_id: seat.sessionId }); await hook(R, { hook_event_name: 'Stop', session_id: seat.sessionId }); };
   assert.ok(!(await screenOf(R, seat.id)).includes('The idea: A radio'), 'the idea waits behind the standing brief');
-  const screen = await until(async () => { await turn(); const s = await screenOf(R, seat.id); return /GOT\[[^\]\r\n]*A radio\]/.test(s) && s; }, 'the idea');
+  let answered = 0;
+  const screen = await until(async () => { const s = await screenOf(R, seat.id); const typed = (s.match(/GOT\[/g) || []).length; if (typed > answered) { answered = typed; await turn(); } return /GOT\[[^\]\r\n]*A radio\]/.test(s) && s; }, 'the idea');
   assert.match(screen, /new idea[\s\S]*Triage[\s\S]*What to build[\s\S]*The idea: A radio/);
   assert.ok(screen.includes('the repo at ' + repo), 'the text names the repo it is for');
   assert.strictEqual((await running(R)).length, 1, 'still one PM');
