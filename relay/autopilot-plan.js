@@ -42,11 +42,14 @@ function heldWhy(pr) {
   const names = failedOf(pr.statusCheckRollup).map((f) => f.name);
   return heldBy(names.length ? names : ['pipeline']) + '.';
 }
+const redFor = (pr, devGone) => (devGone && ciOf(pr.statusCheckRollup) === 'red'
+  ? { act: 'bring-back', for: 'red', why: 'A check failed on the PR (' + heldWhy(pr).replace(/^held: /, '').replace(/\.$/, '') + '), but its Dev is not running, so Autopilot brings it back to fix it.' }
+  : null);
 const conflictFor = (devGone, owed) => devGone
   ? { act: 'bring-back', for: 'conflict', why: 'It conflicts with main' + owed + ', but its Dev is not running, so Autopilot brings it back to merge main.' }
   : { act: 'conflict', why: 'It conflicts with main' + owed + '.' };
 function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview) {
-  if (!verdict) return pr.mergeStateStatus === 'DIRTY' ? conflictFor(devGone, ', so no review starts until it is merged') : { act: 'wait', why: heldWhy(pr) || WAITS_FOR_REVIEW };
+  if (!verdict) return pr.mergeStateStatus === 'DIRTY' ? conflictFor(devGone, ', so no review starts until it is merged') : redFor(pr, devGone) || { act: 'wait', why: heldWhy(pr) || WAITS_FOR_REVIEW };
   if (!verdict.posted) return { act: 'wait', why: 'Waiting for the reviewer to post the review.' };
   if (verdict.kind === 'fix') {
     if (rounds >= maxRounds) return { act: 'person', reason: 'rounds', why: 'Review ' + rounds + ' still asks for fixes, and Autopilot stops at ' + maxRounds + ' rounds.' };
@@ -61,7 +64,7 @@ function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview)
   if (verdict.commit !== pr.headRefOid) return { act: 'wait', why: 'There are commits after the review said merge, so a follow-up review checks them first.' };
   if (pr.mergeStateStatus === 'DIRTY') return conflictFor(devGone, '');
   const ci = ciOf(pr.statusCheckRollup);
-  if (ci === 'red') return { act: 'person', reason: 'ci-red', why: 'CI failed on the reviewed commit.' };
+  if (ci === 'red') return redFor(pr, devGone) || { act: 'person', reason: 'ci-red', why: 'CI failed on the reviewed commit.' };
   if (ci === 'pending') return { act: 'wait', why: 'Waiting for CI.' };
   if (!['CLEAN', 'BEHIND', 'HAS_HOOKS'].includes(pr.mergeStateStatus)) return { act: 'wait', why: 'GitHub says the PR is ' + String(pr.mergeStateStatus || 'not ready').toLowerCase() + '.' };
   const held = exhibitStep(pr, exhibit);
@@ -82,14 +85,14 @@ function handedStillHolds({ reason, head, pr, devRunning, review }) {
 
 function forPersonMerge(pr, locked, verdict, d) {
   const short = verdict && verdict.commit ? String(verdict.commit).slice(0, 7) : '';
-  if (d.act === 'merge') return { ready: pr.headRefOid, why: 'Ready for your merge: the review of ' + short + ' says merge, CI is green, and GitHub can merge it.' };
+  if (d.act === 'merge') return { ready: pr.headRefOid, main: true, why: 'Ready for your merge: the review of ' + short + ' says merge, CI is green, and GitHub can merge it.' };
   let now;
   if (!verdict || !verdict.posted) now = 'Waiting for its review.';
   else if (verdict.commit !== pr.headRefOid) now = 'Waiting for a review of the new commits.';
   else if (verdict.kind === 'fix') now = 'The review of ' + short + ' says fix, so its Dev fixes it first.';
   else if (d.act === 'conflict' || (d.act === 'bring-back' && d.for === 'conflict')) now = 'The review of ' + short + ' says merge, but it conflicts with main.';
   else now = d.why;
-  return { ready: null, why: onlyAPerson(locked) + ' ' + now };
+  return { ready: null, main: now !== d.why || /^(Waiting for CI|CI failed)/.test(now), why: onlyAPerson(locked) + ' ' + now };
 }
 
 const API_FILES = ['docs/manual/relay.html', 'docs/openapi.json', 'relay/api-schemas.js'];
@@ -189,4 +192,15 @@ const stalls = (x) => !x.devBusy && !x.reviewing && !x.waitsOnCi && !x.waitsForD
 const realOf = (f) => { try { return fs.realpathSync(f); } catch (e) { return path.resolve(String(f)); } };
 const pullsRelay = (taskRepo, relayDir) => !!taskRepo && realOf(taskRepo) === realOf(relayDir);
 
-module.exports = { pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, PROTECTED, WORDING_TICKET };
+function ownTurn(rec, dev) {
+  if (!rec.conflictTypedAt || rec.conflictTurnAt || !dev || dev.exited) return false;
+  return (dev.turnAt || 0) >= rec.conflictTypedAt && (dev.toldAt || 0) <= rec.conflictTypedAt;
+}
+function droppedAsk(rec, dev) {
+  if (rec.conflictExpired) return true;
+  if (!rec.conflictTypedAt) return false;
+  if (!dev || dev.exited) return true;
+  return !!rec.conflictTurnAt && dev.state === 'idle' && (dev.turnAt || 0) >= rec.conflictTurnAt;
+}
+
+module.exports = { droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, PROTECTED, WORDING_TICKET };

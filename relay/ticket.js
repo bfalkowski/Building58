@@ -312,6 +312,7 @@ async function main() {
     for (const m of r.mainRed || []) console.log(m.says);
     if (!r.sessions.length) console.log('No sessions are running.');
     for (const s of r.sessions) console.log(floorLine(s));
+    for (const e of r.ended || []) if (e.mergeHold) console.log(['Dev ended', e.ticket, 'PR ' + String(e.pr).replace(/^.*\/pull\//, ''), 'merge hold: ' + e.mergeHold].filter(Boolean).join(' · '));
     return 0;
   }
   if (cmd === 'manager') {

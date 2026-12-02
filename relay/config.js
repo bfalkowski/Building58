@@ -96,6 +96,8 @@ const SETTINGS = [
     what: 'Autopilot is on, and a ticket in Ready has had a rejected ticket among its blockers for this long, so Autopilot will never start it.' },
   { name: 'chatKeep', group: 'Chat and huddles', tab: 'chat', label: 'Posts kept in each chat channel', unit: 'posts', env: 'RELAY_CHAT_KEEP', def: 200, min: 10, max: 5000,
     what: 'How many posts each chat channel keeps. The relay deletes older posts.' },
+  { name: 'chatDeleteDays', group: 'Chat and huddles', tab: 'chat', label: 'Delete closed chat channels after', unit: 'days', env: 'RELAY_CHAT_DELETE_DAYS', def: 7, min: 0, max: 365, zero: true,
+    what: 'A ticket\'s chat channel is deleted this many days after it is archived (when its PR merges, its task moves to Done, or its ticket is done or rejected), once a short summary of it is on the ticket. A ticket that moves back before then keeps its channel. 0 keeps closed chat channels for ever. #office and fun channels are never deleted by this.' },
   { name: 'chatPollSeconds', group: 'Chat and huddles', tab: 'advanced', label: 'Check GitHub for the chat every', unit: 'seconds', env: 'RELAY_CHAT_POLL_SECONDS', def: 60, min: 0, max: 3600, zero: true,
     what: 'How often the relay asks GitHub about PRs, to post their news on the chat board. 0 stops it.' },
   { name: 'mainPollSeconds', group: 'Chat and huddles', tab: 'advanced', label: 'Check whether main moved every', unit: 'seconds', env: 'RELAY_MAIN_POLL_SECONDS', def: 60, min: 0, max: 3600, zero: true,
@@ -130,7 +132,7 @@ const SETTINGS = [
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));
 
 let saved = {};
-saved = files.load(FILE, {});
+saved = files.load(FILE, {}, files.isRecord);
 const switchedOn = saved.pmOrder === true && !Object.prototype.hasOwnProperty.call(saved, 'pmTrust');
 if (Object.prototype.hasOwnProperty.call(saved, 'pmOrder')) {
   if (switchedOn) saved.pmTrust = 3;

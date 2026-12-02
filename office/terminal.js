@@ -103,7 +103,7 @@
       if (wasLead) {
         const how = 'The Lead\'s session ' + (e.stopped ? 'was stopped' : 'ended' + (e.code ? ' (exit ' + e.code + ')' : '')) + '. No session is the Lead now. ';
         tell(how, 'off');
-        sync().then((r) => tell(how + (r && r.restore ? 'To return it as the Lead, press Bring back as the Lead.' : 'It had no saved conversation, so it cannot come back. Make another session the Lead with Make this the Lead.'), 'off'));
+        sync().then((r) => tell(how + (!r || !r.ok ? 'The relay did not answer. Bring back as the Lead shows once it does.' : r.restore ? 'To return it as the Lead, press Bring back as the Lead.' : 'It had no saved conversation, so it cannot come back. Make another session the Lead with Make this the Lead.'), 'off'));
       }
       else say((e.stopped ? 'Stopped' : 'Ended' + (e.code ? ' (exit ' + e.code + ')' : '')) + '. Click a worker, or add one.', 'off');
       term.write('\r\n\x1b[2m[Claude Code ' + (e.stopped ? 'stopped' : 'ended') + ']\x1b[0m\r\n');
@@ -471,45 +471,42 @@
   const leftovers = document.createElement('div');
   notes.append(leftovers);
   let leftoversDrawn = '', lastLeftovers = [];
-  const asking = new Map();
   function leftoverButton(text, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = text; b.addEventListener('click', fn); return b; }
-  async function cleanOne(c, ignored) {
-    const r = await api('/' + c.id + '/clean', { ignored }, '/checkouts');
-    asking.delete(c.id);
-    if (r.error === 'ignored') asking.set(c.id, r.ignored);
+  async function cleanOne(c) {
+    let r = await api('/' + c.id + '/clean', { ignored: [] }, '/checkouts'), sent = 0;
+    while (r.error === 'ignored' && sent < 2) { sent++; r = await api('/' + c.id + '/clean', { ignored: r.ignored }, '/checkouts'); r.deleted = true; }
     return r;
   }
-  async function cleanLeftover(c, ignored) {
-    const r = await cleanOne(c, ignored);
-    if (r.error !== 'ignored') tell(r.ok ? 'Removed ' + home(c.path) + '.' + (r.branches.length ? ' Still there: ' + r.branches.join(', ') + '.' : '') : r.message, r.ok ? '' : 'off');
+  async function cleanLeftover(c) {
+    const r = await cleanOne(c);
+    tell(r.ok ? 'Removed ' + home(c.path) + '.' + (r.branches.length ? ' Still there: ' + r.branches.join(', ') + '.' : '') : r.message, r.ok ? '' : 'off');
     drawLeftovers(lastLeftovers);
     syncLeftovers();
   }
   let cleaningAll = false;
-  const leftoverPile = (list) => list.filter((c) => !c.running && !asking.has(c.id));
+  const leftoverPile = (list) => list.filter((c) => !c.running);
   async function cleanAllLeftovers() {
     const list = leftoverPile(lastLeftovers);
     cleaningAll = true; drawLeftovers(lastLeftovers);
-    let removed = 0, asked = 0;
+    let removed = 0, withIgnored = 0;
     const failed = [];
     for (const c of list) {
       const r = await cleanOne(c);
-      if (r.ok) removed++; else if (r.error === 'ignored') asked++; else failed.push(home(c.path) + ' (' + r.message + ')');
+      if (r.ok) { removed++; if (r.deleted) withIgnored++; } else failed.push(home(c.path) + ' (' + r.message + ')');
     }
     cleaningAll = false;
-    tell(pileLine(removed, 'checkout', asked, failed), failed.length ? 'off' : '');
+    tell(pileLine(removed, 'checkout', withIgnored, failed), failed.length ? 'off' : '');
     drawLeftovers(lastLeftovers);
     syncLeftovers();
   }
-  function pileLine(removed, noun, asked, failed) {
-    return 'Clean up all removed ' + removed + ' ' + noun + (removed === 1 ? '' : 's') + '.' +
-      (asked ? ' ' + asked + (asked === 1 ? ' holds files git ignores and asks' : ' hold files git ignores and ask') + ' before it deletes them.' : '') +
+  function pileLine(removed, noun, withIgnored, failed) {
+    return 'Clean up all removed ' + removed + ' ' + noun + (removed === 1 ? '' : 's') + (withIgnored ? ', ' + withIgnored + ' of them with files git ignores' : '') + '.' +
       (failed.length ? ' Could not clean up: ' + failed.join('; ') + '.' : '');
   }
   function allRow(text, button) { const row = document.createElement('div'), label = document.createElement('span'); row.className = 'cc-ask'; label.textContent = text; row.append(label, button); return row; }
   function drawLeftovers(list) {
     lastLeftovers = list;
-    const waiting = list.filter((c) => !c.running), text = JSON.stringify([waiting, [...asking], cleaningAll]);
+    const waiting = list.filter((c) => !c.running), text = JSON.stringify([waiting, cleaningAll]);
     if (text === leftoversDrawn) return;
     leftoversDrawn = text;
     leftovers.textContent = '';
@@ -520,17 +517,12 @@
       leftovers.append(allRow(pile.length + ' checkouts with nobody in them.', all));
     }
     for (const c of waiting) {
-      const row = document.createElement('div'), label = document.createElement('span'), ignored = asking.get(c.id);
+      const row = document.createElement('div'), label = document.createElement('span');
       row.className = 'cc-ask';
-      if (ignored) {
-        label.textContent = home(c.path) + ' holds files git ignores, and Clean up would delete them: ' + ignored.slice(0, 8).join(', ') + (ignored.length > 8 ? ' and ' + (ignored.length - 8) + ' more' : '');
-        row.append(label, leftoverButton('Delete them too', () => cleanLeftover(c, ignored)), leftoverButton('Keep', () => { asking.delete(c.id); drawLeftovers(lastLeftovers); }));
-      } else {
-        label.textContent = 'Checkout' + (c.owner ? ' for ' + c.owner : '') + ' with nobody in it: ' + home(c.path) + (c.branch ? ' on ' + c.branch : '') + (c.left ? '. ' + c.left : '');
-        const one = leftoverButton('Clean up', () => cleanLeftover(c));
-        one.disabled = cleaningAll;
-        row.append(label, one);
-      }
+      label.textContent = 'Checkout' + (c.owner ? ' for ' + c.owner : '') + ' with nobody in it: ' + home(c.path) + (c.branch ? ' on ' + c.branch : '') + (c.left ? '. ' + c.left : '');
+      const one = leftoverButton('Clean up', () => cleanLeftover(c));
+      one.disabled = cleaningAll;
+      row.append(label, one);
       leftovers.append(row);
     }
   }

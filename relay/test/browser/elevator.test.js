@@ -74,6 +74,23 @@ test.describe('the elevator, with WebGL, in software', () => {
     assert.deepStrictEqual(p.errors, []);
   }, SOFTWARE);
 
+  pageTest('a click on a wall button rides to its floor, on each floor', () => o, async (p) => {
+    await open(p);
+    const click = (floor) => p.page.evaluate((to) => {
+      const b = window.run.level().buttons.find((x) => x.floor === to);
+      const canvas = document.getElementById('world');
+      const at = { clientX: b.x, clientY: b.y, bubbles: true };
+      canvas.dispatchEvent(new PointerEvent('pointerdown', at));
+      canvas.dispatchEvent(new MouseEvent('click', at));
+      return window.run.level().floor;
+    }, floor);
+    assert.strictEqual(await click('exec'), 'exec', 'the wall button on the main floor rides up');
+    assert.strictEqual(await p.page.locator('#floor-exec').getAttribute('aria-pressed'), 'true');
+    assert.strictEqual(await click('main'), 'main', 'the wall button on the executive floor rides down');
+    assert.strictEqual(await p.page.locator('#floor-main').getAttribute('aria-pressed'), 'true');
+    assert.deepStrictEqual(p.errors, []);
+  }, SOFTWARE);
+
   pageTest('the Manager\'s office button and the floor buttons agree on one view', () => o, async (p) => {
     await p.page.goto(o.address);
     await p.page.locator('#floor-exec').waitFor();

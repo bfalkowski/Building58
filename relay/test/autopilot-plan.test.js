@@ -57,11 +57,13 @@ test('a PR only a person merges says where it is, and ready only when Autopilot 
   const why = (p, v) => forPersonMerge(p, lockedOf(['a.js', 'CLAUDE.md']), v, forReviewed(p, v, 1, 2));
   const only = 'It changes CLAUDE.md, which only a person merges. ';
   const ready = why(pr(), merge);
-  assert.deepStrictEqual(ready, { ready: HEAD, why: 'Ready for your merge: the review of aaaaaaa says merge, CI is green, and GitHub can merge it.' });
-  assert.deepStrictEqual(why(pr(), null), { ready: null, why: only + 'Waiting for its review.' });
+  assert.deepStrictEqual(ready, { ready: HEAD, main: true, why: 'Ready for your merge: the review of aaaaaaa says merge, CI is green, and GitHub can merge it.' });
+  assert.deepStrictEqual(why(pr(), null), { ready: null, main: true, why: only + 'Waiting for its review.' });
   assert.strictEqual(why(pr(), { ...merge, posted: false }).why, only + 'Waiting for its review.', 'a verdict counts once its review is posted');
   assert.strictEqual(why(pr(), { kind: 'fix', commit: HEAD, posted: true }).why, only + 'The review of aaaaaaa says fix, so its Dev fixes it first.');
-  assert.deepStrictEqual(why(pr({ headRefOid: 'b'.repeat(40) }), merge), { ready: null, why: only + 'Waiting for a review of the new commits.' }, 'a push after ready');
+  assert.deepStrictEqual(why(pr({ headRefOid: 'b'.repeat(40) }), merge), { ready: null, main: true, why: only + 'Waiting for a review of the new commits.' }, 'a push after ready');
+  assert.strictEqual(why(pr({ mergeStateStatus: 'BLOCKED' }), merge).main, false, 'a short GitHub state is not a main step');
+  assert.strictEqual(why(pr({ statusCheckRollup: [{ status: 'IN_PROGRESS', conclusion: '' }] }), merge).main, true, 'waiting for CI is a main step');
   assert.strictEqual(why(pr({ statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'FAILURE' }] }), merge).why, only + 'CI failed on the reviewed commit.');
   assert.strictEqual(why(pr({ statusCheckRollup: [{ status: 'IN_PROGRESS', conclusion: '' }] }), merge).why, only + 'Waiting for CI.');
   assert.strictEqual(why(pr({ mergeStateStatus: 'BLOCKED' }), merge).why, only + 'GitHub says the PR is blocked.');
@@ -286,4 +288,19 @@ test('a merge pulls into the relay folder only when the merged PR is in the rela
   assert.strictEqual(pullsRelay(link, relayDir), true, 'a link to the same folder is the same repo');
   assert.strictEqual(pullsRelay(project, relayDir), false, 'a project repo leaves the relay folder alone');
   assert.strictEqual(pullsRelay(null, relayDir), false);
+});
+
+// 812: PRs 794 and 803 failed CI on a red main while their Dev's session had ended. With no review, Autopilot waited, and with a merge verdict it
+// handed over, so the Lead brought each Dev back by hand ("Dev idle" jams).
+test('red CI on a PR whose Dev is not running brings the Dev back to fix it', () => {
+  const red = [{ name: 'browser', status: 'COMPLETED', conclusion: 'FAILURE' }];
+  const unreviewed = forPr(pr({ statusCheckRollup: red }), FILES, null, 0, 2, true);
+  assert.strictEqual(unreviewed.act, 'bring-back');
+  assert.strictEqual(unreviewed.for, 'red');
+  assert.match(unreviewed.why, /not running/);
+  assert.strictEqual(forPr(pr({ statusCheckRollup: red }), FILES, null, 0, 2, false).act, 'wait', 'a running Dev is told by the pipeline watch');
+  const reviewed = forPr(pr({ statusCheckRollup: red }), FILES, merge, 1, 2, true);
+  assert.strictEqual(reviewed.act, 'bring-back');
+  assert.strictEqual(reviewed.for, 'red');
+  assert.strictEqual(forPr(pr({ statusCheckRollup: red }), FILES, merge, 1, 2, false).act, 'person', 'a running Dev keeps the old hand over');
 });

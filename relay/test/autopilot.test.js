@@ -504,6 +504,11 @@ test('a Dev reply with the hold mark sends a merge-verdict PR to the person, eve
   assert.strictEqual(merged(), '', 'no merge on the verdict the Dev disputed');
   const decisions = async () => (await R.call('GET', '/needs-you')).body.items.filter((i) => i.kind === 'handed-over').map((i) => i.line);
   assert.deepStrictEqual(await decisions(), ['Decide on PR #7 (' + ticket.id + '): Its Dev says a finding the review marked non-blocking is a bug: ' + PR + '#issuecomment-102']);
+  // A move to Changes requested means fix first: the hold stays and the old verdict does not merge.
+  await R.call('POST', '/tasks/' + x.id + '/move', { to: 'changes_requested' });
+  await sleep(1500);
+  assert.strictEqual(merged(), '', 'a move to Changes requested does not give the card back');
+  assert.strictEqual((await decisions()).length, 1, 'the hand-over still waits');
   // The person turns Autopilot off and gives the task back: no tick clears the hand-over now, and it is answered all the same.
   await R.call('POST', '/autopilot', { on: false });
   await R.call('POST', '/tasks/' + x.id + '/move', { to: 'in_review' });
@@ -715,6 +720,66 @@ test('the person\'s Fix it lifts the push hold, a later review counts, and the L
   });
 });
 
+test('Fix it on a PR handed over for a protected file lifts the push hold and keeps the hand-over and the card', async (t) => {
+  const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
+  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '0' });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
+  const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
+  sh(R.home, 'init', '-q', '--bare', origin);
+  fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
+  sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
+  sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
+  sh(repo, 'config', 'core.hooksPath', path.resolve(__dirname, '..', '..', '.githooks'));
+  const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
+  const say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  const task = async () => (await R.call('GET', '/tasks')).body.tasks[0];
+  const tokenOf = (s) => until(() => { try { return { 'X-Office-Token': sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'its token');
+  const ticket = (await R.call('POST', '/tickets', { title: 'Make a.txt say hello', repo })).body.ticket;
+  await R.call('POST', '/autopilot', { on: true, only: ticket.id });
+  const x = await until(task, 'the task'), wt = x.worktree;
+  const dev = (await terminals()).find((y) => y.id === x.worker.terminal);
+  let head = null, comments = [], n = 0;
+  const answer = () => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }, { filename: 'CLAUDE.md' }], 'repos/acme/widgets/issues/7/comments': comments } }));
+  const commit = () => {
+    fs.writeFileSync(path.join(wt, 'a.txt'), 'hello ' + (++n) + '\n');
+    sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello ' + n);
+    return sh(wt, 'rev-parse', 'HEAD');
+  };
+  // A plain git push, so the pre-push hook runs, as it does in a Dev's checkout.
+  const push = () => {
+    const r = require('child_process').spawnSync('git', ['push', origin, 'HEAD:refs/pull/7/head'], { cwd: wt, encoding: 'utf8' });
+    if (r.status === 0) { sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD'); head = sh(wt, 'rev-parse', 'HEAD'); answer(); }
+    return { ok: r.status === 0, out: r.stdout + r.stderr };
+  };
+  const review = async (id) => {
+    const got = await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: prBrief(PR) }), r = got.body;
+    assert.strictEqual(got.status, 201, JSON.stringify(r));
+    assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind: 'merge' }, await tokenOf(r))).status, 200);
+    await say(r, 'UserPromptSubmit');
+    await say(r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-' + id } });
+    await say(r, 'Stop');
+    await until(async () => !(await terminals()).some((y) => y.id === r.id), 'the reviewer to leave');
+    await until(async () => !(await R.call('GET', '/checkouts')).body.checkouts.some((c) => c.id === r.checkout.id), 'its checkout to go');
+  };
+  const reviewed = commit();
+  assert.ok(push().ok, 'no mark yet, so the first push goes through');
+  await say(dev, 'UserPromptSubmit');
+  await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
+  await review(101);
+  assert.deepStrictEqual(await until(() => markOf(wt), 'the push hold'), { pr: PR, commit: reviewed, base: 'main' });
+  await say(dev, 'Stop');
+  await until(async () => (await task()).state === 'waiting_on_you', 'the hand-over');
+  assert.ok(markOf(wt), 'the push hold stands');
+  const r = await R.call('POST', '/autopilot/fix', { task: x.id });
+  assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+  assert.strictEqual(markOf(wt), null, 'the push hold is lifted');
+  assert.strictEqual((await task()).state, 'waiting_on_you', 'the card does not move');
+  const now = await task();
+  assert.ok(!now.history.some((h) => h.type === 'moved' && h.to === 'changes_requested'), 'it never went to Changes requested');
+  const handed = (await R.call('GET', '/needs-you')).body.items.find((i) => i.kind === 'handed-over');
+  assert.ok(handed, 'Needs you still lists the hand-over');
+});
+
 test('a PR that changes CLAUDE.md waits on the person, and is done once the person merges it', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300' });
@@ -769,9 +834,9 @@ test('a PR only a person merges follows its review, CI and GitHub, and says once
     await until(async () => !(await terminals()).some((x) => x.id === r.id), 'the reviewer to leave');
   };
   // The reason, as the Autopilot view and the task's history both show it.
-  const reason = async (text) => {
+  const reason = async (text, inHistory = true) => {
     await until(async () => { const p = (await ap()).prs[0]; return p && p.why === text && p; }, 'the reason: ' + text).catch(async (e) => { console.log('VIEW:', JSON.stringify((await ap()).prs)); throw e; });
-    assert.ok((await task()).history.some((h) => (h.note || '').endsWith(text)), 'the task history says: ' + text);
+    assert.strictEqual((await task()).history.some((h) => (h.note || '').endsWith(text)), inHistory, 'the task history ' + (inHistory ? 'says' : 'does not say') + ': ' + text);
     assert.strictEqual((await task()).state, 'waiting_on_you');
     return (await ap()).prs[0];
   };
@@ -810,9 +875,10 @@ test('a PR only a person merges follows its review, CI and GitHub, and says once
 
   // GitHub flips back and forth: the reason follows, and the ready note is said once for this head.
   answer(h2, { mergeStateStatus: 'BLOCKED' });
-  await reason(only + 'GitHub says the PR is blocked.');
+  await reason(only + 'GitHub says the PR is blocked.', false);
   answer(h2);
   await reason(ready);
+  assert.strictEqual((await task()).history.filter((h) => (h.note || '').endsWith(ready)).length, 1, 'a flip back to ready adds no second note');
   await sleep(1000);
   const told = (await ap()).notes.filter((note) => note.text.includes('Ready for your merge'));
   assert.deepStrictEqual(told.map((note) => note.text), [ticket.id + ', PR #7: ' + ready], 'said once for this head');
@@ -826,6 +892,37 @@ test('a PR only a person merges follows its review, CI and GitHub, and says once
   assert.strictEqual((await ap()).notes.filter((note) => note.text.includes('Ready for your merge')).length, 2, 'said again for the new head');
   await sleep(1000);
   assert.ok(!calls().includes('pr merge'), 'Autopilot never merges it');
+
+  // A conflict on a handed-over PR asks its Dev to merge main, as for any other PR.
+  answer(h3, { mergeStateStatus: 'DIRTY' });
+  await until(async () => (await ap()).notes.some((n) => /^PR #7 conflicts with main, so its Dev was asked to merge main/.test(n.text)), 'the ask to merge main');
+  answer(h3);
+  await reason('Ready for your merge: the review of ' + h3.slice(0, 7) + ' says merge, CI is green, and GitHub can merge it.');
+
+  // With Autopilot off nothing follows the PR, so a push must not leave the ready line on a head nobody reviewed.
+  await R.call('POST', '/autopilot', { on: false });
+  await push(false);
+  const off = (await ap()).prs[0];
+  assert.strictEqual(off.ready, null, 'no ready head while Autopilot is off');
+  assert.ok(!off.why.includes('Ready for your merge') && /Autopilot is off/.test(off.why), 'the card says the reason may be old: ' + off.why);
+  const stale = (await R.call('GET', '/needs-you')).body.items.find((i) => i.kind === 'handed-over');
+  assert.ok(stale && !stale.line.includes('Ready for your merge'), 'Needs you does not say ready: ' + (stale && stale.line));
+  assert.ok(!(await task()).desk || !JSON.stringify((await task()).desk).includes('Ready for your merge'), 'the task desk does not say ready');
+
+  // A push that drops the protected file: the ready line goes and the task goes back to Autopilot.
+  await R.call('POST', '/autopilot', { on: true, only: ticket.id });
+  const h5 = await push(false);
+  await reason(only + 'Waiting for a review of the new commits.');
+  answer(h5);
+  await review(await reviewer(), 'merge');
+  await reason('Ready for your merge: the review of ' + h5.slice(0, 7) + ' says merge, CI is green, and GitHub can merge it.');
+  const h6 = await push(false);
+  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: h6, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  await until(async () => (await task()).state !== 'waiting_on_you', 'the task back with Autopilot');
+  const back = (await ap()).prs[0];
+  assert.strictEqual(back.ready, null, 'ready is cleared');
+  assert.ok(!back.why.includes('Ready for your merge'), back.why);
+  assert.ok((await ap()).notes.some((note) => /no longer changes a file only a person merges/.test(note.text)), 'a note says why');
 });
 
 test('two rounds that say fix hand the task to the person, and a later merge verdict does not merge it', async (t) => {
@@ -871,7 +968,6 @@ test('two rounds that say fix hand the task to the person, and a later merge ver
   await push(false);
   await review(await reviewer(), 'fix');
   await until(async () => (await task()).state === 'waiting_on_you', 'Waiting on you after 2 rounds');
-  // The hand-off note, wherever it is: on node 18 CI once saw another entry land after it (PR 60).
   assert.ok((await task()).history.some((h) => /Review 2 still asks for fixes/.test(h.note || '')), 'the hand-off says why');
   assert.strictEqual((await R.call('POST', '/settings', { values: { maxAutoReviews: 3 } })).status, 200);
   await push(false);
@@ -990,6 +1086,48 @@ test('a fix verdict whose Dev is not running brings the Dev back to fix it', asy
   const a = await ap();
   assert.ok(a.notes.some((n) => /its Dev was not running, so Autopilot brought it back for the fixes the last review asks for/.test(n.text)), JSON.stringify(a.notes));
   assert.notStrictEqual((await task()).state, 'waiting_on_you', 'nothing went to the person');
+});
+
+test('a fix verdict on a PR only a person merges brings its Dev back when none runs, and the task stays with the person', async (t) => {
+  const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
+  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, null, { autoReview: true });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
+  const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
+  sh(R.home, 'init', '-q', '--bare', origin);
+  fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
+  sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
+  sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
+  const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
+  const say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  const task = async () => (await R.call('GET', '/tasks')).body.tasks[0];
+  const ap = async () => (await R.call('GET', '/autopilot')).body;
+  const ticket = (await R.call('POST', '/tickets', { title: 'Fix after a stop', repo })).body.ticket;
+  await R.call('POST', '/autopilot', { on: true, only: ticket.id });
+  const x = await until(task, 'the task'), wt = x.worktree;
+  const dev = (await terminals()).find((y) => y.id === x.worker.terminal);
+  await until(async () => /GOT\[Your task is to build/.test(await R.screen(dev.id)), 'the brief');
+  await say(dev, 'UserPromptSubmit');
+  await until(async () => (await task()).history.some((h) => h.type === 'briefed'), 'the brief to land');
+  fs.writeFileSync(path.join(wt, 'a.txt'), 'change\n');
+  sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'change');
+  pushPr(wt, origin);
+  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: sh(wt, 'rev-parse', 'HEAD'), mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }, { filename: 'CLAUDE.md' }] } }));
+  await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
+  await say(dev, 'Stop');
+  const r = await until(async () => (await terminals()).find((y) => y.role === 'reviewer' && y.pr === PR), 'a reviewer');
+  await R.call('POST', '/terminals/' + dev.id + '/stop', {});
+  await until(async () => !(await terminals()).some((y) => y.id === dev.id), 'the Dev to stop');
+  const token = { 'X-Office-Token': await until(() => { try { return sessionToken(r.sessionId); } catch (e) { return null; } }, 'its token') };
+  assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind: 'fix' }, token)).status, 200);
+  await say(r, 'UserPromptSubmit');
+  await say(r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-101' } });
+  await say(r, 'Stop');
+  const back = await until(async () => { const y = await task(); return y.worker && y.worker.terminal !== dev.id && y; }, 'the Dev brought back');
+  assert.ok(back.history.some((h) => h.type === 'resumed' && h.by === 'Autopilot'), 'Autopilot brought it back: ' + JSON.stringify(back.history));
+  await until(async () => (await R.screen(back.worker.terminal)).includes('--resume'), 'the same conversation');
+  const a = await ap();
+  assert.ok(a.notes.some((n) => /its Dev was not running, so Autopilot brought it back for the fixes the last review asks for/.test(n.text)), JSON.stringify(a.notes));
+  assert.strictEqual((await task()).state, 'waiting_on_you', 'the person still merges it');
 });
 
 // T-353: on 2026-11-19 PR #29 got a merge verdict, but GitHub said it conflicts with main. Autopilot asked

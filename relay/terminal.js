@@ -23,6 +23,7 @@ const files = require('./store.js');
 const hook = require('./office-hook.js');
 const { heldCommit } = require('./on-main.js');
 const leadTired = require('./lead-tired.js');
+const actTime = require('./act-time.js');
 const { replayOf } = require('./replay.js');
 const STATUS_LINE = { type: 'command', command: 'node ' + JSON.stringify(path.join(__dirname, 'status-line.js')), padding: 0 };
 const link = require('./host-link.js');
@@ -95,8 +96,7 @@ let used = null;
 const inUse = new Map();
 function usedNames() {
   if (used) return used;
-  used = files.load(NAMES_FILE, {});
-  if (typeof used !== 'object' || Array.isArray(used)) used = {};
+  used = files.load(NAMES_FILE, {}, files.isRecord);
   return used;
 }
 function saveNames() {
@@ -149,7 +149,7 @@ function info(t) {
 
 const LEAD_FILE = state.file('lead.json', 'RELAY_LEAD_FILE');
 let leads = new Map();
-leads = new Map(Object.entries(files.load(LEAD_FILE, {})));
+leads = new Map(Object.entries(files.load(LEAD_FILE, {}, files.isRecord)));
 const offered = new Map(leads);
 const ownsLeadFile = claim(LEAD_FILE);
 function saveLeads() {
@@ -228,13 +228,13 @@ function rebriefLead(channel) {
 config.onChange((names) => { if (names.includes('leadOrder') || names.includes('leadUnstick')) for (const channel of channels.keys()) rebriefLead(channel); });
 const SESSIONS_FILE = state.file('sessions.json', 'RELAY_SESSIONS_FILE');
 let lastRun = {};
-lastRun = files.load(SESSIONS_FILE, {});
+lastRun = files.load(SESSIONS_FILE, {}, files.isRecord);
 const ownsSessionsFile = claim(SESSIONS_FILE);
 let closing = false, savedText = null;
 function keepOf(t) {
   return { sessionId: t.sessionId, seat: t.seat || undefined, who: t.who || undefined, talked: !!t.talked, cwd: t.cwd, from: t.from, title: t.title, customTitle: t.customTitle || undefined, task: t.task, role: t.role, pr: t.pr,
     lead: !!t.lead, standing: t.standing || undefined, board: !!t.board, merge: !!t.merge, starts: t.starts || 0, startsLeft: t.startsLeft || 0, owesBrief: !!t.owesBrief, owesPrompt: t.owesPrompt || undefined, reviewOf: t.reviewOf || undefined, round: t.round || undefined, posted: t.posted || undefined, cols: t.cols, rows: t.rows,
-    terminal: t.id, state: t.state, message: t.message || undefined, waitingAt: t.state === 'waiting' ? t.waitingAt : undefined, hooked: !!t.hooked, heard: !!t.heard, spoke: !!t.spoke, hookAt: t.hookAt || undefined, actAt: t.lastActAt || undefined };
+    terminal: t.id, state: t.state, message: t.message || undefined, waitingAt: t.state === 'waiting' ? t.waitingAt : undefined, hooked: !!t.hooked, heard: !!t.heard, spoke: !!t.spoke, hookAt: t.hookAt || undefined, actAt: actTime.savedActAt(t) };
 }
 const FAIL_WITHIN = 10 * 1000, MAX_TRIES = 3;
 const failed = new Map();
@@ -395,7 +395,7 @@ function start(channel, body, ctx, onExit, own) {
     if (h) delete h['saved ' + restoring.sessionId];
     if (n) delete n['saved ' + restoring.sessionId];
   }
-  if (adopted) { t.state = ['working', 'waiting'].includes(adopted.state) ? adopted.state : 'idle'; t.message = adopted.message || null; if (t.state === 'waiting') t.waitingAt = adopted.waitingAt || Date.now(); t.hooked = !!adopted.hooked; t.heard = !!adopted.heard; t.hookAt = Number(adopted.hookAt) || 0; t.lastActAt = Number(adopted.actAt) || t.hookAt || t.lastActAt; }
+  if (adopted) { t.state = ['working', 'waiting'].includes(adopted.state) ? adopted.state : 'idle'; t.message = adopted.message || null; if (t.state === 'waiting') t.waitingAt = adopted.waitingAt || Date.now(); t.hooked = !!adopted.hooked; t.heard = !!adopted.heard; t.hookAt = Number(adopted.hookAt) || 0; t.lastActAt = actTime.takenBackActAt(adopted, t.lastActAt); }
   if (kept && kept.posted && t.reviewOf) {
     t.posted = kept.posted;
     t.ending = setTimeout(() => { t.ending = null; reviewDone(channel, t); }, REVIEW_GRACE());
@@ -484,9 +484,13 @@ const holdWhileUpdating = (fns) => { ({ updating, restarting, holding } = fns); 
 const heldForUpdate = (t, brief) => (brief === 'prompt' ? restarting() : holding() && !t.refresh);
 
 const LIMIT_SEEN = 400;
+const LINE_BREAKING = /^\x1b\[[0-9;?]*[ABEFHJKf]$/;
 function noteUsageLimit(channel, t, buf) {
-  t.limitTail = ((t.limitTail || '') + buf.toString('utf8').replace(ANSI, '')).slice(-LIMIT_SEEN);
-  if (t.state === 'working') return;
+  t.limitTail = ((t.limitTail || '') + buf.toString('utf8').replace(ANSI, (s) => (LINE_BREAKING.test(s) ? '\n' : ''))).slice(-LIMIT_SEEN);
+  checkUsageLimit(channel, t);
+}
+function checkUsageLimit(channel, t) {
+  if (t.state === 'working' || !t.limitTail) return;
   const found = pausePlan.usageLimit(t.limitTail, Date.now());
   if (found && pause.fromUsageLimit(channel, found.at, plainName(t.who) || 'a session')) t.limitTail = '';
 }
@@ -691,7 +695,7 @@ function noteHook(channel, ev) {
   if (['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop'].includes(name)) t.movedAt = Date.now();
   if (name === 'UserPromptSubmit' || (name === 'PreToolUse' && !ev.agent_id)) { t.state = 'working'; t.message = null; t.turnAt = Date.now(); t.stuck = null; t.onMain = null; }
   else if (name === 'PreToolUse') { if (t.state === 'waiting') { t.state = 'working'; t.message = null; } }
-  else if (name === 'Stop' || name === 'StopFailure' || name === 'SessionEnd') { t.state = 'idle'; t.message = null; if (name === 'Stop') t.onMain = heldCommit(ev); }
+  else if (name === 'Stop' || name === 'StopFailure' || name === 'SessionEnd') { t.state = 'idle'; t.message = null; if (name === 'Stop') t.onMain = heldCommit(ev); checkUsageLimit(channel, t); }
   else if (name === 'Notification' && asksQuestion(ev)) { if (t.state !== 'waiting') t.waitingAt = Date.now(); t.answeredAt = null; t.state = 'waiting'; t.message = ev.message || null; }
   if (name === 'PreToolUse' && !ev.agent_id) t.toolAt = Date.now();
   else if (['PostToolUse', 'PostToolUseFailure', 'UserPromptSubmit', 'Stop', 'StopFailure', 'SessionEnd'].includes(name) && !(name === 'PostToolUse' && ev.agent_id)) t.toolAt = null;
@@ -977,4 +981,4 @@ function agentFor(req) {
 const all = (channel) => [...termsOf(channel).values()].filter((t) => !t.exited);
 const everyone = () => [...channels.values()].flatMap((terms) => [...terms.values()].filter((t) => !t.exited));
 
-module.exports = { setLead, screenOf, isClosing: () => closing, isUpdating: () => updating(), DESKS: MAX_TERMINALS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
+module.exports = { noteUsageLimit, checkUsageLimit, setLead, screenOf, isClosing: () => closing, isUpdating: () => updating(), DESKS: MAX_TERMINALS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };

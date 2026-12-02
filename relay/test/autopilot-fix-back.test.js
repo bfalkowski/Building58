@@ -113,3 +113,18 @@ test('a look that is reading the PR when Autopilot is turned off does not bring 
   assert.strictEqual(x.worker, null, 'the Dev was not brought back');
   assert.ok(!x.history.some((h) => h.type === 'resumed'), 'nothing resumed it: ' + JSON.stringify(x.history.map((h) => h.type)));
 });
+
+// 812: PRs 794 and 803 went red on main's old tests after their Dev had ended, and the Lead brought each Dev back by hand.
+test('CI goes red on a PR whose Dev ended: Autopilot brings the Dev back once and tells it the check failed', async (t) => {
+  const o = await office(t);
+  await o.R.call('POST', '/autopilot', { on: false });
+  const answers = path.join(o.ghDir, 'answers.json'), held = JSON.parse(fs.readFileSync(answers, 'utf8'));
+  held.prs[PR].statusCheckRollup = [{ name: 'browser', status: 'COMPLETED', conclusion: 'FAILURE' }];
+  fs.writeFileSync(answers, JSON.stringify(held));
+  await o.R.call('POST', '/autopilot', { on: true, only: null });
+  const back = await until(async () => { const y = (await o.tasks())[0]; return y.worker && y.worker.terminal !== o.dev.id && y; }, 'the Dev back');
+  assert.ok(back.history.some((h) => h.type === 'resumed' && h.by === 'Autopilot'));
+  const a = await o.ap();
+  assert.ok(a.notes.some((n) => /brought it back for the failed check/.test(n.text)), JSON.stringify(a.notes));
+  assert.notStrictEqual(back.state, 'waiting_on_you');
+});

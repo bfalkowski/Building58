@@ -514,7 +514,15 @@ async function sessionIn(R, cwd) {
 }
 // The fake claude echoes the brief as GOT[...] on one line, so wait for its closing ] and the line's end,
 // not just GOT[, or a check on the end of the brief can read it half drawn.
-const briefOf = (R, task) => until(async () => { const s = await R.screen(task.worker.terminal); return /GOT\[[^\r\n]*\]\r?\n/.test(s) && s; }, 'the brief');
+async function briefOf(R, task) {
+  const seen = { screen: '' };
+  try {
+    return await until(async () => { seen.screen = await R.screen(task.worker.terminal); return /GOT\[[^\r\n]*\]\r?\n/.test(seen.screen) && seen.screen; }, 'the brief', 150);
+  } catch (e) {
+    const at = seen.screen.indexOf('GOT[');
+    throw new Error('The brief never showed whole on the screen after 15 seconds. The screen held ' + Buffer.byteLength(seen.screen) + ' bytes, ' + (at < 0 ? 'with no GOT[ in it' : 'and GOT[ began ' + Buffer.byteLength(seen.screen.slice(at)) + ' bytes from its end, with no closing ] and line end') + '. The Dev brief is held to a size by relay/test/brief-size.test.js.');
+  }
+}
 
 test('a ticket filed from a linked worktree starts from that branch, not the main folder\'s', async (t) => {
   const R = await relay(); t.after(R.stop);

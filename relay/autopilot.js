@@ -93,6 +93,8 @@ function save() {
 const chOf = (channel) => store[channel] || (store[channel] = { on: false, only: null, day: null, merged: 0, prs: {}, notes: [] });
 const isOn = (channel) => !!(store[channel] && store[channel].on);
 const anyOn = () => Object.keys(store).some(isOn);
+const STALE = 'Autopilot is off, so nothing checks this PR now, and its last reason may be old. Look at its head and its CI before you merge.';
+const handedText = (channel, rec) => (rec.ready && !isOn(channel) ? STALE : rec.handedOver);
 const recOf = (channel, pr) => { const c = chOf(channel); return c.prs[pr] || (c.prs[pr] = { verdicts: [], conflictAt: null, handedOver: null }); };
 const today = () => new Date().toISOString().slice(0, 10);
 const runsOf = (channel) => { const c = chOf(channel); return c.runs || (c.runs = {}); };
@@ -270,7 +272,8 @@ const roundsOf = (rec) => Math.max(0, postedOf(rec).length - (rec.roundsFrom || 
 
 const mineTask = (task) => task.by === BY;
 const HAND_BACK = 'Handed back to Autopilot by the Lead.';
-const handedBack = (task, rec) => (task.history || []).some((h) => h.type === 'moved' && h.at > rec.handedOverAt && (h.by === 'you' || (h.by === 'Lead' && h.note === HAND_BACK)));
+const fixFirst = (rec, h) => handedReasonOf(rec) === 'dev-says-bug' && h.by === 'you' && BUILDING.includes(h.to);
+const handedBack = (task, rec) => (task.history || []).some((h) => h.type === 'moved' && h.at > rec.handedOverAt && !fixFirst(rec, h) && (h.by === 'you' || (h.by === 'Lead' && h.note === HAND_BACK)));
 const ANSWERED_BY_REVIEW = ['dev-says-bug', 'ci-red'];
 const OLD_REASONS = [[/^Its Dev says a finding the review marked non-blocking is a bug/, 'dev-says-bug'], [/^CI failed on the reviewed commit/, 'ci-red']];
 const handedReasonOf = (rec) => rec.handedReason || (OLD_REASONS.find(([text]) => text.test(rec.handedOver || '')) || [])[1] || null;
@@ -365,20 +368,36 @@ function mergeTest(channel, task, rec, decide, head, dev = terminal.find(channel
 }
 function forPersonMerge(channel, task, rec, pr, locked) {
   const v = latest(rec);
-  return plan.forPersonMerge(pr, locked, v, mergeTest(channel, task, rec, (x, gone) => plan.forReviewed(pr, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr)), pr.headRefOid));
+  const d = mergeTest(channel, task, rec, (x, gone) => plan.forReviewed(pr, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr)), pr.headRefOid);
+  return { ...plan.forPersonMerge(pr, locked, v, d), d };
 }
 async function follow(channel, task) {
   const rec = recOf(channel, task.pr), got = await readPr(task, rec);
   if (!got) return;
+  if (!isOn(channel)) return;
   if (got.pr.state === 'MERGED') { markDone(channel, task); return; }
+  if (got.pr.state !== 'OPEN') return;
   const locked = plan.lockedOf(got.files);
-  if (got.pr.state !== 'OPEN' || !locked.length) return;
+  if (!locked.length) { giveBackUnlocked(channel, task, rec); return; }
   const f = forPersonMerge(channel, task, rec, got.pr, locked);
   if (f.why !== rec.handedOver) {
     rec.handedOver = f.why; save();
-    tasks.record(task, { type: 'note', note: 'Autopilot: ' + f.why }); tasks.save();
+    if (f.main && f.why !== rec.notedWhy) { rec.notedWhy = f.why; save(); tasks.record(task, { type: 'note', note: 'Autopilot: ' + f.why }); tasks.save(); }
   }
   readyNow(channel, task, rec, f);
+  const dev = terminal.find(channel, task.owner && task.owner.terminal);
+  if (f.d.act === 'conflict') await askToMergeMain(channel, task, rec, got.pr, dev);
+  else if (f.d.act === 'bring-back' && ['fix', 'conflict'].includes(f.d.for)) await bringBack(channel, task, rec, f.d, f.d.for === 'fix' ? latest(rec).commit : got.pr.headRefOid, got.pr);
+}
+function giveBackUnlocked(channel, task, rec) {
+  rec.ready = null;
+  const c = chOf(channel), s = c.stuck && c.stuck[task.id];
+  if (s) delete c.stuck[task.id];
+  dropHandOver(rec); save(); reviews.giveReview(channel, task.pr);
+  stuckLog.clear(channel, 'pr ' + task.pr);
+  const why = 'the PR no longer changes a file only a person merges';
+  if (task.state === 'waiting_on_you') tasks.setState(channel, task, (s && s.from) || 'in_review', BY, 'Autopilot: ' + why + ', so the task is back.');
+  note(channel, (task.ticket || 'Task ' + task.id) + ': PR ' + number(task.pr) + ' no longer changes a file only a person merges, so Autopilot looks at it like any other PR.');
 }
 function readyNow(channel, task, rec, f) {
   if (rec.ready === f.ready) return;
@@ -448,18 +467,18 @@ async function conflictAsk(channel, task, rec, pr, dev) {
   const files = again ? await conflictText.conflictFiles(task.worktree) : [];
   const text = again ? conflictText.retry(task.pr, pr.headRefOid, task.branch, files, jobs) : 'Your PR ' + task.pr + ' was reviewed, but it conflicts with main.' + MERGE_MAIN;
   delivery.save(channel, { key: CONFLICT_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text,
-    on: (what) => { if (what === 'delivered' && rec.conflictAt === pr.headRefOid) { rec.conflictTypedAt = Date.now(); save(); } } });
-}
-function droppedAsk(rec, dev) {
-  if (!rec.conflictTypedAt) return false;
-  if (!dev || dev.exited) return true;
-  return dev.state === 'idle' && (dev.turnAt || 0) >= rec.conflictTypedAt;
+    on: (what) => {
+      if (rec.conflictAt !== pr.headRefOid) return;
+      if (what === 'delivered') { rec.conflictTypedAt = Date.now(); rec.conflictTurnAt = null; save(); }
+      else if (what === 'expired') { rec.conflictExpired = true; save(); }
+    } });
 }
 async function askToMergeMain(channel, task, rec, pr, dev) {
   const pending = delivery.pending(channel).some((d) => d.key === CONFLICT_KEY(task));
   const same = rec.conflictAt === pr.headRefOid;
   if (same && pending) { await conflictAsk(channel, task, rec, pr, dev); return false; }
-  const dropped = same && droppedAsk(rec, dev);
+  if (same && plan.ownTurn(rec, dev)) { rec.conflictTurnAt = dev.turnAt; save(); }
+  const dropped = same && plan.droppedAsk(rec, dev);
   if (same && dropped) {
     const fresh = await ghDoor.pr(task.pr, task.repo, { fresh: true }).catch(() => null);
     if (!fresh || fresh.headRefOid !== pr.headRefOid || fresh.mergeStateStatus !== 'DIRTY') return false;
@@ -481,7 +500,7 @@ async function askToMergeMain(channel, task, rec, pr, dev) {
   if (step.moved) note(channel, 'PR ' + number(task.pr) + ' conflicts again at ' + at + ' after its Dev merged main, since main moved. That is not counted against the Dev, so it was asked again.');
   else if (!step.first) note(channel, 'PR ' + number(task.pr) + ' still conflicts with main after its Dev\'s turn ended, so its Dev was asked once more.');
   else note(channel, 'PR ' + number(task.pr) + ' conflicts with main, so its Dev was asked to merge main.');
-  rec.conflictAt = pr.headRefOid; rec.conflictTypedAt = null; rec.apiSeq = chOf(channel).apiSeq || 0; save();
+  rec.conflictAt = pr.headRefOid; rec.conflictTypedAt = null; rec.conflictTurnAt = null; rec.conflictExpired = false; rec.apiSeq = chOf(channel).apiSeq || 0; save();
   await conflictAsk(channel, task, rec, pr, dev);
   return false;
 }
@@ -494,17 +513,19 @@ function askApiMain(channel, task, rec, pr) {
   note(channel, 'PR ' + number(task.pr) + ' changes the API version, and another PR that does merged first, so its Dev was asked to merge main before it merges.');
 }
 const WAITS_FOR_ROOM = ['wip_limit', 'full', 'running'];
+const REDBACK_KEY = (task) => 'autopilot-red-back ' + task.pr;
 const FIXBACK_KEY = (task) => 'autopilot-fix-back ' + task.pr;
 function tellAgain(channel, task, rec, d, pr) {
   const waiting = (key) => delivery.pending(channel).some((x) => x.key === key);
-  if (d.for === 'conflict' && rec.conflictAt === pr.headRefOid && !waiting(CONFLICT_KEY(task))) { rec.conflictTypedAt = null; save(); conflictAsk(channel, task, rec, pr); return; }
+  if (d.for === 'conflict' && rec.conflictAt === pr.headRefOid && !waiting(CONFLICT_KEY(task))) { rec.conflictTypedAt = null; rec.conflictTurnAt = null; rec.conflictExpired = false; save(); conflictAsk(channel, task, rec, pr); return; }
+  if (d.for === 'red') { if (!waiting(REDBACK_KEY(task))) delivery.save(channel, { key: REDBACK_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text: pushHold.RED_CI_TEXT + ' PR: ' + task.pr + ' Run gh pr checks ' + task.pr + ' to see which check failed. Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' }); return; }
   const v = latest(rec), url = v && postOf(channel, v);
-  if (d.for !== 'fix' || !url || waiting(FIXBACK_KEY(task)) || (task.reviews && task.reviews.pending)) return;
+  if (d.for !== 'fix' || !url || waiting(FIXBACK_KEY(task))) return;
   delivery.save(channel, { key: FIXBACK_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
     text: 'Your PR ' + task.pr + ' was reviewed at ' + v.commit.slice(0, 7) + ', and the review says fix: ' + url + '. ' + prComments.FIX + ' Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' });
 }
 async function bringBack(channel, task, rec, d, commit, pr) {
-  const name = task.ticket || 'Task ' + task.id, what = { fix: 'the fixes the last review asks for', news: 'review news it was never told' }[d.for] || 'a merge of main';
+  const name = task.ticket || 'Task ' + task.id, what = { fix: 'the fixes the last review asks for', news: 'review news it was never told', red: 'the failed check' }[d.for] || 'a merge of main';
   const step = ' Press Bring back on its task, then move its card back to Autopilot.';
   const key = d.for + ' ' + commit;
   if (rec.broughtBack === key) { handOver(channel, task, rec, 'Its Dev was brought back once for ' + what + ' at ' + commit.slice(0, 7) + ', and is not running again.' + step, 'dev-gone', commit); return; }
@@ -764,7 +785,7 @@ function view(channel) {
   const c = chOf(channel);
   const prs = tasks.list(channel).filter((t) => mineTask(t) && t.pr && c.prs[t.pr]).map((t) => {
     const r = c.prs[t.pr];
-    return { pr: t.pr, ticket: t.ticket, task: t.id, state: t.state, rounds: roundsOf(r), verdict: (latest(r) || {}).kind || null, act: r.act || null, why: r.handedOver || r.why || null, ready: (r.handedOver && r.ready) || null };
+    return { pr: t.pr, ticket: t.ticket, task: t.id, state: t.state, rounds: roundsOf(r), verdict: (latest(r) || {}).kind || null, act: r.act || null, why: handedText(channel, r) || r.why || null, ready: (r.handedOver && r.ready && isOn(channel) && r.ready) || null };
   });
   const all = Object.values(c.runs || {}).sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1));
   const record = { today: runs.dayOf(all, today()), keptDays: runs.KEEP_DAYS, recent: all.slice(-10).map(runs.viewOf) };
@@ -821,16 +842,18 @@ function decideFix(channel, task, by) {
   const v = rec && postedOf(rec).slice(-1)[0];
   if (!task || !task.pr || task.state === 'done') return [409, { ok: false, error: 'no_pr', message: 'Only a task with an open PR has a push hold to lift.' }];
   if (!v || v.kind !== 'merge' || !v.commit) return [409, { ok: false, error: 'no_merge_verdict', message: 'The latest posted verdict on PR ' + number(task.pr) + ' does not say merge, so there is no push hold to lift.' }];
+  const keep = handedReasonOf(rec) === 'protected-file';
   const who = by === 'you' ? 'You' : 'The Lead', held = handedReasonOf(rec) === 'dev-says-bug' ? (String(rec.handedOver || '').match(HELD_URL) || [])[0] : null;
   rec.verdicts.push({ kind: 'fix', commit: v.commit, by, sessionId: null, at: new Date().toISOString(), posted: 'decided by ' + by });
-  dropHandOver(rec); rec.roundsFrom = postedOf(rec).length; rec.act = 'wait'; rec.why = null;
+  if (!keep) dropHandOver(rec);
+  rec.roundsFrom = postedOf(rec).length; rec.act = 'wait'; rec.why = null;
   reviews.giveReview(channel, task.pr);
   const none = reviews.noReview(channel, task.pr), after = none ? ' No follow-up review will start, since ' + none + '. Start one with Get a review.' : ' A follow-up review checks the fix.';
   if (chOf(channel).stuck) delete chOf(channel).stuck[task.id];
   save();
   holdPushes(channel, task);
   const why = who + ' decided a finding on PR ' + number(task.pr) + ' must be fixed, so the review of ' + v.commit.slice(0, 7) + ' counts as fix.';
-  if (task.state === 'changes_requested') tasks.record(task, { type: 'note', note: why }); else tasks.setState(channel, task, 'changes_requested', by, why);
+  if (keep || task.state === 'changes_requested') tasks.record(task, { type: 'note', note: why }); else tasks.setState(channel, task, 'changes_requested', by, why);
   tasks.save();
   delivery.save(channel, { key: 'autopilot-fix ' + task.pr, terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
     text: (by === 'you' ? 'The person' : 'The Lead') + ' decided that a finding on your PR ' + task.pr + ' must be fixed in this PR' + (held ? ', as you said in ' + oneLine(held, 200) : '') + '. Fix it, run the tests, and push. The push hold is lifted.' + after });
@@ -879,7 +902,7 @@ function begin(relayCtx) {
 function deskOf(channel, task) {
   const r = task && task.pr && store[channel] && store[channel].prs[task.pr];
   const v = r ? latest(r) : null;
-  const handed = r && r.handedOver && !handedBack(task, r) ? r.handedOver : null;
+  const handed = r && r.handedOver && !handedBack(task, r) ? handedText(channel, r) : null;
   const since = handed && handedReasonOf(r) === 'stalled' && r.verdicts.filter((x) => Date.parse(x.at) > Date.parse(r.handedOverAt) && postOf(channel, x)).pop();
   const reviewedSince = since ? { kind: since.kind, commit: since.commit, url: postOf(channel, since) } : null;
   return { on: isOn(channel), mine: !!task && mineTask(task), act: (r && r.act) || null, why: handed || (r && r.why) || null, verdict: v && v.posted ? v.kind : null, verdictAt: v && v.posted ? v.commit || null : null, handedOver: handed, devSaysBug: !!handed && handedReasonOf(r) === 'dev-says-bug', outOfReviews: !!handed && handedReasonOf(r) === 'rounds', reviewedSince, pushRefused: refusedOf(task, v) };

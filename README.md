@@ -101,13 +101,15 @@ once (`TEST_JOBS` sets it), and all runs on one computer share one test slot for
 (`TEST_SLOTS` sets the number, `0` turns the limit off, and a value that is not a whole number counts as
 the number of cores). So on a 10-core computer, when four checkouts run the suite together, 10 files run at once,
 not 24. Sessions the room starts take the same slots for the test files of every repo they work in
-(see Given to sessions in `docs/manual/settings.html`). A run that finds every slot taken prints `waiting for a test slot` once, and when a slot
-frees, the run that started first takes it. A run killed while it held or waited for a slot
-blocks no one for more than 30 seconds. A file that has not ended after
-10 minutes (`TEST_FILE_SECONDS` sets it) is stopped with everything it started, and fails, so one
-stuck file cannot hang the run. A file that has ended, but whose output a process it started
-still holds 5 seconds later, also fails at once, with a message that says so. A file you run with `node --test`
-yourself gets your own home folder.
+(see Given to sessions in `docs/manual/settings.html`). A run that finds every slot taken
+prints `waiting for a test slot` once, and when a slot frees, the run that started first takes it.
+A run killed while it held or waited for a slot blocks no one for more than 30 seconds. A run
+that was frozen for more than 30 seconds, for example while the computer slept, writes its wait
+file again, takes back a slot nobody else took, and waits for a new slot when another run took
+its slot. A file that has not ended after 10 minutes (`TEST_FILE_SECONDS` sets it) is stopped with
+everything it started, and fails, so one stuck file cannot hang the run. A file that has ended, but
+whose output a process it started still holds 5 seconds later, also fails at once, with a message
+that says so. A file you run with `node --test` yourself gets your own home folder.
 
 The browser tests open the room page in a headless Chromium, against a real relay. They need
 Node 24 or later. Install that browser once, then run them:
