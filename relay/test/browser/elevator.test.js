@@ -18,6 +18,7 @@ test.describe('the elevator, with WebGL, in software', () => {
   const open = async (p) => {
     await p.page.goto(o.address);
     await p.page.locator('#floor-exec').waitFor();
+    await p.page.evaluate(() => window.run.tags(true));
     await p.page.click('.navpad button[data-dir="home"]');
   };
   const level = (p) => p.page.evaluate(() => window.run.level());

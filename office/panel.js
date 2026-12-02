@@ -78,6 +78,7 @@
 
   $('finish').addEventListener('click', () => run.do({ action: 'done', all: true, source: 'viewer' }));
   const tagsBtn = $('tags-btn');
+  tagsBtn.setAttribute('aria-pressed', String(run.tags('state')));
   tagsBtn.addEventListener('click', () => tagsBtn.setAttribute('aria-pressed', String(run.tags())));
   $('time').addEventListener('change', (ev) => run.time(ev.target.value));
   const decorBtn = $('decor-btn'), holidaySel = $('holiday');
