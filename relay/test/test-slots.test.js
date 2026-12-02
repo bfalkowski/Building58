@@ -132,6 +132,47 @@ test('a run that waits keeps its wait file fresh, so the order holds while it wa
   (await next)();
 });
 
+test('a run that was frozen past the stale time writes its wait file again, takes a removed slot back, and knows when another run took its slot', async (t) => {
+  const dir = tempDir(t);
+  const holder = slots({ dir, size: 2 });
+  t.after(holder.close);
+  const a = await holder.take(), b = await holder.take();
+  const old = new Date(Date.now() - 60000);
+  const slotA = path.join(dir, 'slot-0'), slotB = path.join(dir, 'slot-1');
+  fs.unlinkSync(slotA);
+  fs.writeFileSync(slotB, '1');
+  fs.utimesSync(slotB, old, old);
+  assert.ok(a.held() && b.held());
+  await until(() => !b.held(), 'the heartbeat to see that another run took the slot');
+  assert.strictEqual(a.held(), true, 'a removed slot that is free is taken back');
+  assert.strictEqual(fs.readFileSync(slotA, 'utf8'), String(process.pid));
+  assert.strictEqual(fs.readFileSync(slotB, 'utf8'), '1', 'the other run keeps its slot');
+});
+
+test('a run whose slot folder was removed does not crash, and has its slot file again after a beat', async (t) => {
+  const dir = tempDir(t);
+  const holder = slots({ dir, size: 1 });
+  t.after(holder.close);
+  const held = await holder.take();
+  fs.rmSync(dir, { recursive: true, force: true });
+  await until(() => fs.existsSync(path.join(dir, 'slot-0')), 'the run to write its slot file again');
+  assert.strictEqual(held.held(), true);
+  held();
+});
+
+test('a waiting run whose wait file was removed writes it again', async (t) => {
+  const dir = tempDir(t);
+  const holder = slots({ dir, size: 1 }), waiter = slots({ dir, size: 1, started: 1000 });
+  t.after(() => { holder.close(); waiter.close(); });
+  const held = await holder.take();
+  const next = waiter.take();
+  const file = path.join(dir, 'wait-000000000001000-' + process.pid);
+  fs.unlinkSync(file);
+  await until(() => fs.existsSync(file), 'the waiting run to write its wait file again');
+  held();
+  (await next)();
+});
+
 test('the pool is as big as the computer has cores, unless TEST_SLOTS says otherwise', () => {
   const { sizeOf } = require('./slots.js');
   assert.strictEqual(sizeOf(undefined), os.availableParallelism());

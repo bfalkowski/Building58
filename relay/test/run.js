@@ -97,11 +97,11 @@ function runOne(file) {
     told = true;
     process.stdout.write('# waiting for a test slot: other runs on this computer hold all ' + SLOTS + ' slots (TEST_SLOTS), or started first and wait too. The slots are files in ' + (process.env.TEST_SLOTS_DIR || DIR) + '\n');
   };
-  const slot = () => (pool ? pool.take(tell) : Promise.resolve(() => {}));
+  const slot = () => (pool ? pool.take(tell) : Promise.resolve(Object.assign(() => {}, { held: () => true })));
   const worker = async () => {
     let release = null;
     for (let file = queue.shift(); file; file = queue.shift()) {
-      if (!release) release = await slot();
+      if (!release || !release.held()) release = await slot();
       const r = await runOne(file);
       process.stdout.write('\n# ' + path.basename(r.file) + ' (' + r.seconds + 's, ' + (r.ok ? 'pass' : 'FAIL') + ')\n' + r.out);
       if (!r.ok) failed.push(path.basename(r.file));
