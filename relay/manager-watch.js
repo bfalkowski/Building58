@@ -239,6 +239,7 @@ function explain(channel, body) {
   const asked = body && Array.isArray(body.ids) ? body.ids.map((x) => oneLine(x, 120)).filter(Boolean) : [];
   if (!key && !asked.length) return [400, { ok: false, error: 'bad_note', message: 'A note needs a key (the stall it explains) or ids (the tickets and PRs it is about), so it can leave when they are closed.' }];
   const refs = noteRefs.refsOf(text, asked);
+  if (!key && !(refs.tickets.length + refs.prs.length)) return [400, { ok: false, error: 'bad_note', message: 'None of the ids names a ticket or a PR. A ticket id has a digit, and a PR is its url, PR 12 or #12.' }];
   c.explains = c.explains.filter((x) => !key || x.key !== key);
   c.xseq = (c.xseq || 0) + 1;
   c.explains.push({ id: 'note-' + c.xseq, at: Date.now(), text, key: key || null, tied: !!(key && c.open[key]), tickets: refs.tickets, prs: refs.prs });

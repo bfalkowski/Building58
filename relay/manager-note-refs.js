@@ -19,11 +19,11 @@ function refsOf(text, ids) {
   for (const m of bare.matchAll(/\btickets?\s+#?([\w.-]*\d[\w.-]*)(?:\s*(?:,|and|&)\s*#?([\w.-]*\d[\w.-]*))*/gi)) for (const n of m[0].replace(/^tickets?\s+/i, '').split(/\s*(?:,|and|&)\s*/i)) add(tickets, trim(n.replace(/^#/, '')));
   for (const raw of Array.isArray(ids) ? ids : []) {
     const id = String(raw == null ? '' : raw).trim();
-    if (PR_URL.test(id)) { PR_URL.lastIndex = 0; add(prs, id); continue; }
-    PR_URL.lastIndex = 0;
+    const url = id.match(PR_URL);
+    if (url && url[0] === id) { add(prs, id); continue; }
     const pr = /^PR\s*#?(\d+)$/i.exec(id) || /^#(\d+)$/.exec(id);
     if (pr) add(prs, pr[1]);
-    else if (/^[\w.-]{1,20}$/.test(id)) add(tickets, id);
+    else if (/^[\w.-]{1,20}$/.test(id) && /\d/.test(id)) add(tickets, trim(id));
   }
   return { tickets, prs };
 }

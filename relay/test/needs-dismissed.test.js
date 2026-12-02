@@ -20,6 +20,8 @@ test('a manager note leaves when its ticket closes, is refused with no key or id
   assert.strictEqual(refused.status, 400);
   assert.strictEqual(refused.body.error, 'bad_note');
 
+  assert.strictEqual((await note({ text: 'Look at it.', ids: ['stall'] })).status, 400);
+
   const ok = await note({ text: 'Ticket ' + ticket.id + ' is stuck. Look at it.', ids: [ticket.id] });
   assert.strictEqual(ok.status, 200);
   assert.deepStrictEqual(ok.body.tickets, [ticket.id]);

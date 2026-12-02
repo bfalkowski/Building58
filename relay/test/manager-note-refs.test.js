@@ -31,3 +31,8 @@ test('the manager\'s brief and the CLI hint tell it a note needs --ids or --key'
   assert.match(brief, /--key/);
   assert.match(require('fs').readFileSync(require('path').join(__dirname, '..', 'ticket.js'), 'utf8'), /Use: ticket\.js manager note --ids \S+ \(or --key STALL\)/);
 });
+
+test('an id with no digit, or a PR url with more after it, is not recorded as something that can close', () => {
+  assert.deepStrictEqual(refsOf('x', ['stall', 'https://github.com/o/r/pull/9 x']), { tickets: [], prs: [] });
+  assert.deepStrictEqual(refsOf('x', ['https://github.com/o/r/pull/9']), { tickets: [], prs: ['https://github.com/o/r/pull/9'] });
+});
