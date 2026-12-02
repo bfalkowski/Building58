@@ -54,7 +54,7 @@
     return li;
   }
   function postItem(p) {
-    const li = document.createElement('li'); li.dataset.by = p.by;
+    const li = document.createElement('li'); li.dataset.by = p.by; li.dataset.n = p.n;
     const t = document.createElement('time'); t.dateTime = p.at; t.textContent = new Date(p.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const body = document.createElement('div');
     const who = document.createElement('b'); who.textContent = p.by === 'person' ? 'you' : p.from; who.title = 'Sent by ' + (BY[p.by] || 'someone');
@@ -83,7 +83,10 @@
     text.placeholder = r.room.archived ? 'Archived: kept to read' : 'Post as you';
     const atEnd = postsList.scrollHeight - postsList.scrollTop - postsList.clientHeight < 24;
     if (fresh) { postsList.textContent = ''; shown = want; }
-    for (const p of r.posts) { postsList.append(postItem(p)); lastN = p.n; }
+    for (const p of r.posts) {
+      if (p.replaces) { const old = postsList.querySelector('li[data-n="' + p.replaces + '"]'); if (old) old.remove(); }
+      postsList.append(postItem(p)); lastN = p.n;
+    }
     while (postsList.children.length > r.keep) postsList.firstChild.remove();
     if (!postsList.children.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'No posts yet.'; postsList.append(li); }
     else { const e = postsList.querySelector('.empty'); if (e) e.remove(); }
