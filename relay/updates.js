@@ -67,6 +67,7 @@ async function note(dir, info) {
   try {
     const entry = make(Object.assign({ endedAt: Date.now() }, info));
     if (!entry) return null;
+    if (entry.result === 'done' && entry.from && entry.from === entry.to) return null;
     if (entry.result !== 'refused') Object.assign(entry, await describe(dir, entry.from, entry.to));
     store.updates.push(entry);
     prune(Date.now());

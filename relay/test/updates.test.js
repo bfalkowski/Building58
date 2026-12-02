@@ -51,6 +51,13 @@ test('a refused Update is kept with its result, and a bad result is not kept', a
   assert.strictEqual(updates.updatesList().length, before + 1);
 });
 
+test('an Update that pulled nothing new, from and to the same commit, is not kept as done', async () => {
+  const before = updates.updatesList().length;
+  const same = 'c'.repeat(40);
+  assert.strictEqual(await updates.note(home, { startedAt: Date.now() - 1000, from: same, to: same, result: 'done' }), null);
+  assert.strictEqual(updates.updatesList().length, before);
+});
+
 test('entries older than 90 days go', async () => {
   const old = Date.now() - 91 * 24 * 3600000;
   await updates.note(home, { startedAt: old - 1000, endedAt: old, result: 'refused' });
