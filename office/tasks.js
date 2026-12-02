@@ -27,14 +27,13 @@
     return window.run.state().workers.find((w) => w.session && w.session.terminal === task.worker.terminal) || null;
   }
   let lastDrawn = '', lastTasks = [], selectFocusAt = 0;
-  const asking = new Map();
   const SELECT_HOLD = 15000;
   rows.addEventListener('focusin', (ev) => { if (ev.target.tagName === 'SELECT') selectFocusAt = Date.now(); });
   function draw(tasks) {
     const el = document.activeElement;
     if (el && el.tagName === 'SELECT' && el.closest('#task-rows') && Date.now() - selectFocusAt < SELECT_HOLD) return;
     lastTasks = tasks;
-    const text = JSON.stringify([tasks, [...asking], cleaningAll]);
+    const text = JSON.stringify([tasks, cleaningAll]);
     if (text === lastDrawn) return;
     lastDrawn = text;
     rows.textContent = '';
@@ -66,13 +65,7 @@
       sel.addEventListener('change', async () => { const r = await api('/' + task.id + '/move', { to: sel.value }); sel.blur(); if (!r.ok) { say(r.message, true); lastDrawn = ''; } refresh(); });
       li.append(sel);
       if (!task.worker && task.state !== 'done') li.append(button('Bring back', () => act(task, 'resume')));
-      const ignored = asking.get(task.id);
-      if (task.state === 'done' && !task.worker && ignored) {
-        const ask = document.createElement('small'); ask.className = 'task-review';
-        ask.textContent = 'Its checkout holds files git ignores, and Clean up would delete them: ' + ignored.slice(0, 8).join(', ') + (ignored.length > 8 ? ' and ' + (ignored.length - 8) + ' more' : '');
-        main.append(ask);
-        li.append(button('Delete them too', () => clean(task, ignored)), button('Keep', () => { asking.delete(task.id); draw(lastTasks); }));
-      } else if (task.state === 'done' && !task.worker) { const one = button('Clean up', () => clean(task)); one.disabled = cleaningAll; li.append(one); }
+      if (task.state === 'done' && !task.worker) { const one = button('Clean up', () => clean(task)); one.disabled = cleaningAll; li.append(one); }
       rows.append(li);
     }
   }
@@ -91,32 +84,30 @@
     say(r.ok ? '' : r.message, !r.ok);
     refresh();
   }
-  async function cleanOne(task, ignored) {
-    const r = await api('/' + task.id + '/clean', { ignored: ignored || [] });
-    asking.delete(task.id);
-    if (r.error === 'ignored') asking.set(task.id, r.ignored);
+  async function cleanOne(task) {
+    let r = await api('/' + task.id + '/clean', { ignored: [] }), sent = 0;
+    while (r.error === 'ignored' && sent < 2) { sent++; r = await api('/' + task.id + '/clean', { ignored: r.ignored }); r.deleted = true; }
     return r;
   }
-  async function clean(task, ignored) {
-    const r = await cleanOne(task, ignored);
-    if (r.error === 'ignored') say(''); else say(r.ok ? 'Removed its checkout. Branch ' + task.branch + ' is still there.' : r.message, !r.ok);
+  async function clean(task) {
+    const r = await cleanOne(task);
+    say(r.ok ? 'Removed its checkout. Branch ' + task.branch + ' is still there.' : r.message, !r.ok);
     lastDrawn = '';
     refresh();
   }
   let cleaningAll = false;
-  const cleanPile = (tasks) => tasks.filter((t) => t.state === 'done' && !t.worker && !asking.has(t.id));
+  const cleanPile = (tasks) => tasks.filter((t) => t.state === 'done' && !t.worker);
   async function cleanAll() {
     const pile = cleanPile(lastTasks);
     cleaningAll = true; lastDrawn = ''; draw(lastTasks);
-    let removed = 0, asked = 0;
+    let removed = 0, withIgnored = 0;
     const failed = [];
     for (const task of pile) {
       const r = await cleanOne(task);
-      if (r.ok) removed++; else if (r.error === 'ignored') asked++; else failed.push(task.title + ' (' + r.message + ')');
+      if (r.ok) { removed++; if (r.deleted) withIgnored++; } else failed.push(task.title + ' (' + r.message + ')');
     }
     cleaningAll = false;
-    say('Clean up all removed ' + removed + ' task' + (removed === 1 ? '' : 's') + '.' + (removed ? ' Their branches are still there.' : '') +
-      (asked ? ' ' + asked + (asked === 1 ? ' holds files git ignores and asks' : ' hold files git ignores and ask') + ' before it deletes them.' : '') +
+    say('Clean up all removed ' + removed + ' task' + (removed === 1 ? '' : 's') + (withIgnored ? ', ' + withIgnored + ' of them with files git ignores' : '') + '.' + (removed ? ' Their branches are still there.' : '') +
       (failed.length ? ' Could not clean up: ' + failed.join('; ') + '.' : ''), failed.length > 0);
     lastDrawn = '';
     refresh();
