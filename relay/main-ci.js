@@ -4,8 +4,9 @@
 //
 // Every mainCiPollSeconds (Settings, 120) the relay asks gh run list --branch <base> --event push once for
 // each repo and base branch that a task of this room uses, and for each one Autopilot is about to start a
-// ticket in. A task that is done, or a ticket Autopilot has not asked about for 3 intervals, is not asked about. It keeps the last answer in memory, and asks again about a branch only once that answer is
-// mainCiPollSeconds old. For each workflow it takes the newest finished run that a push started and that
+// ticket in. A task that is done, or a ticket Autopilot has not asked about for 3 intervals, is not asked
+// about, and its red line on Needs you clears. It keeps the last answer in memory, and asks again about a
+// branch only once that answer is mainCiPollSeconds old. For each workflow it takes the newest finished run that a push started and that
 // was not cancelled. Weekly and by-hand runs test more, such as Node 24 and 26, so they do not count. Main is
 //   red      the newest such run of a workflow failed, timed out or could not start
 //   green    every workflow's newest such run passed, or was skipped or neutral
@@ -99,7 +100,11 @@ async function poll() {
   try {
     const all = new Map();
     for (const channel of require('./tasks.js').channels()) for (const [key, pair] of reposOf(channel)) all.set(key, pair);
-    for (const key of seen.keys()) if (!all.has(key)) seen.delete(key);
+    for (const [key, was] of seen) {
+      if (all.has(key)) continue;
+      for (const channel of tasks.channels()) stuck.clear(channel, 'main ' + was.repo + ' ' + was.branch);
+      seen.delete(key);
+    }
     for (const [key, [repo, branch]] of all) if (!fresh(key)) await ask(repo, branch);
   } finally { polling = false; }
 }
