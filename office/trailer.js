@@ -127,7 +127,7 @@
   };
   const speed = (value) => () => run.speed({ value });
   const CUES = [
-    [0, () => { run.tags(false); run.time('night'); run.cast(); run.speed({ value: 8 });
+    [0, () => { run.tags(false, false); run.time('night'); run.cast(); run.speed({ value: 8 });
       workers.forEach((who) => run.work({ who, label: who === 'lead' ? 'Ship the room' : 'PR' }));
       for (const who in lines) lines[who].forEach(([text, kind]) => run.activity({ who, text, kind })); }],
     [1, () => { run.idle({ who: 'sam', do: 'window' }); run.idle({ who: 'june', do: 'couch' }); }],

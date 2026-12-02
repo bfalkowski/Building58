@@ -1894,7 +1894,7 @@
       const short = window.OfficeSeats.shortTag(seated);
       const what = short ? short.what : seated && seated.customTitle && said === seated.customTitle ? seated.project || '' : said;
       const sub = w.waiting ? 'needs you' + (what ? ' · ' + what : '') : what;
-      const subFull = short && short.full && !w.waiting ? short.full : sub;
+      const subFull = short && short.full ? (w.waiting ? 'needs you · ' : '') + short.full : sub;
       if (T.span.textContent !== sub || T.span.title !== subFull) { T.span.textContent = sub; T.span.title = subFull; T.w = 0; }
       const named = short ? { text: short.role, full: '' } : window.OfficeSeats.titleBeside(seated && seated.customTitle);
       if (T.named.textContent !== named.text) { T.named.textContent = named.text; T.named.title = named.full; T.w = 0; }
@@ -2718,7 +2718,7 @@
     clock: (t) => { if (filmDrawn == null) filmDrawn = t; filmAt = t; return t; },
     cast: () => { people.forEach((w) => { w.extra = false; if (!w.present) { w.present = true; w.fig.root.visible = true; placeAway(w); } }); return people.length; },
     managerGone: () => { if (boss.present) bossLeft(); bossHome(); return true; },
-    tags: (on) => { if (on === 'state') return showTags; showTags = on == null ? !showTags : !!on; storage.set('office.tags', showTags ? 'on' : 'off'); return showTags; },
+    tags: (on, keep) => { if (on === 'state') return showTags; showTags = on == null ? !showTags : !!on; if (keep !== false) storage.set('office.tags', showTags ? 'on' : 'off'); return showTags; },
     time: setTime,
     holiday: setHoliday,
     debug: (id) => { const w = id === boss.id ? boss : byId[id]; return w && { floor: floorOfWorker(w), pos: [+w.pos.x.toFixed(2), +w.pos.z.toFixed(2)], yaw: +w.yaw.toFixed(2), spot: w.spot, seated: w.seated, fidget: w.fidget, swivel: +w.swivel.toFixed(2), phone: w.phone.visible, hat: w.hat.visible, step: w.step && { t: w.step.t, key: w.step.key, el: +(w.step.el || 0).toFixed(1), left: w.step.path ? w.step.path.length : null }, steps: w.steps.map((s) => s.t + (s.key ? ':' + s.key : '')), ...(w === boss ? { door: +door.rotation.y.toFixed(2) } : {}) }; }
