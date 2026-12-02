@@ -6103,6 +6103,40 @@
               "$ref": "#/components/schemas/FloorRow"
             }
           },
+          "ended": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ticket": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "task": {
+                  "type": "string"
+                },
+                "pr": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mergeHold": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [],
+              "additionalProperties": true
+            }
+          },
           "pm": {
             "type": "object",
             "properties": {
