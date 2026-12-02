@@ -6,8 +6,9 @@
 // each repo and base branch that a task of this room uses, and for each one Autopilot is about to start a
 // ticket in. A task that is done, or a ticket Autopilot has not asked about for 3 intervals, is not asked
 // about, and its red line on Needs you clears. It keeps the last answer in memory, and asks again about a
-// branch only once that answer is mainCiPollSeconds old. For each workflow it takes the newest finished run that a push started and that
-// was not cancelled. Weekly and by-hand runs test more, such as Node 24 and 26, so they do not count. Main is
+// branch only once that answer is mainCiPollSeconds old. For each workflow it takes the newest finished
+// run that a push started and that was not cancelled. Weekly and by-hand runs test more, such as Node 24
+// and 26, so they do not count. Main is
 //   red      the newest such run of a workflow failed, timed out or could not start
 //   green    every workflow's newest such run passed, or was skipped or neutral
 //   none     there is no such run yet
