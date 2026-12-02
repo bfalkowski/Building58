@@ -28,7 +28,7 @@ async function room(env) {
       const w = await R.start({ cwd: repo });
       worker = await H.until(() => { try { return { 'X-Office-Token': H.sessionToken(w.sessionId) }; } catch (e) { return null; } }, 'the worker token');
     }
-    return (await R.call('POST', '/tickets', { title, body: 'Do ' + title + '.' }, worker)).body.ticket.id;
+    return (await R.call('POST', '/tickets', { title, body: 'Do ' + title + '.', priority: 'normal', kind: 'feature' }, worker)).body.ticket.id;
   };
   const pmSeat = async () => {
     const pm = await R.start({ cwd: repo, role: 'pm', title: 'PM: an idea' });

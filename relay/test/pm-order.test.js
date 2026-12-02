@@ -28,7 +28,7 @@ test('the PM sets priority and order only with the switch on, only in Triage or 
   // A worker files one, which waits in Triage.
   const worker = await start(), reviewer = await start({ role: 'reviewer', pr: PR, title: 'Review' });
   const workerT = await tokenOf(worker), reviewerT = await tokenOf(reviewer);
-  ids.T = (await R.call('POST', '/tickets', { title: 'In triage', priority: 'normal' }, workerT)).body.ticket.id;
+  ids.T = (await R.call('POST', '/tickets', { title: 'In triage', priority: 'normal', kind: 'feature' }, workerT)).body.ticket.id;
   const pm = await start({ role: 'pm', title: 'PM: an idea' });
   const pmT = await tokenOf(pm);
   const ticket = async (id) => (await R.call('GET', '/tickets/' + id)).body.ticket;
