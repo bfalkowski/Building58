@@ -130,7 +130,7 @@ const SETTINGS = [
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));
 
 let saved = {};
-saved = files.load(FILE, {});
+saved = files.load(FILE, {}, files.isRecord);
 const switchedOn = saved.pmOrder === true && !Object.prototype.hasOwnProperty.call(saved, 'pmTrust');
 if (Object.prototype.hasOwnProperty.call(saved, 'pmOrder')) {
   if (switchedOn) saved.pmTrust = 3;
