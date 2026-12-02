@@ -10,6 +10,9 @@
 // took after the run died, which would otherwise look alive and block every younger run. The folder is watched, so a
 // waiting run takes a slot as soon as one frees. A killed run leaves no event, so a waiting run also
 // looks again every few seconds.
+// A run that was frozen, for example while the computer slept, may find its files removed or taken. The heartbeat
+// writes its wait file again, takes a removed slot back, and counts a slot that holds another pid as lost: the
+// function take gives out has held(), false once the slot is lost, and the run takes a new slot for its next file.
 // takeSync waits by blocking instead, for relay/test/slot-gate.js, which must hold a slot before the
 // test file it runs in loads. sizeOf turns TEST_SLOTS into the pool's size: a whole number, 0 for no
 // limit, and otherwise the number of cores, so the files that run at once match what the computer has.
@@ -44,9 +47,16 @@ function slots({ dir = DIR, size, started = Date.now() } = {}) {
   const waiters = [];
   let watcher = null, timer = null, waiting = false;
   const touch = (file) => { const now = new Date(); try { fs.utimesSync(file, now, now); } catch (e) { /* removed */ } };
+  const keep = (n) => {
+    const file = path.join(dir, 'slot-' + n);
+    const pid = pidIn(file);
+    if (pid === process.pid) { touch(file); return; }
+    if (!pid) { try { fs.writeFileSync(file, me, { flag: 'wx' }); return; } catch (e) { if (e.code !== 'EEXIST') throw e; } }
+    held.delete(n);
+  };
   const heartbeat = setInterval(() => {
-    for (const n of held) touch(path.join(dir, 'slot-' + n));
-    if (waiting) touch(waitFile);
+    for (const n of [...held]) keep(n);
+    if (waiting) { if (fs.existsSync(waitFile)) touch(waitFile); else fs.writeFileSync(waitFile, me); }
   }, RECHECK_MS);
   heartbeat.unref();
 
@@ -68,6 +78,7 @@ function slots({ dir = DIR, size, started = Date.now() } = {}) {
     const file = path.join(dir, 'slot-' + n);
     if (pidIn(file) === process.pid) { try { fs.unlinkSync(file); } catch (e) { /* already gone */ } }
   };
+  const giver = (n) => { const give = () => release(n); give.held = () => held.has(n); return give; };
   const stopWaiting = () => {
     if (watcher) { watcher.close(); watcher = null; }
     if (timer) { clearInterval(timer); timer = null; }
@@ -78,7 +89,7 @@ function slots({ dir = DIR, size, started = Date.now() } = {}) {
     while (waiters.length) {
       const n = grab();
       if (n < 0) return;
-      waiters.shift()(() => release(n));
+      waiters.shift()(giver(n));
     }
     stopWaiting();
   };
@@ -94,7 +105,7 @@ function slots({ dir = DIR, size, started = Date.now() } = {}) {
   const take = (onWait) => {
     if (!waiters.length) {
       const n = grab();
-      if (n >= 0) return Promise.resolve(() => release(n));
+      if (n >= 0) return Promise.resolve(giver(n));
     }
     startWaiting();
     if (onWait) onWait();
@@ -116,7 +127,7 @@ function slots({ dir = DIR, size, started = Date.now() } = {}) {
       waiting = false;
       try { fs.unlinkSync(waitFile); } catch (e) { /* not there */ }
     }
-    return () => release(n);
+    return giver(n);
   };
   const olderWaiting = () => olderWaits().length > 0;
   return { take, takeSync, close, olderWaiting };

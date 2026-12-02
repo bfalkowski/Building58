@@ -101,7 +101,7 @@ function runOne(file) {
   const worker = async () => {
     let release = null;
     for (let file = queue.shift(); file; file = queue.shift()) {
-      if (!release) release = await slot();
+      if (!release || !release.held()) release = await slot();
       const r = await runOne(file);
       process.stdout.write('\n# ' + path.basename(r.file) + ' (' + r.seconds + 's, ' + (r.ok ? 'pass' : 'FAIL') + ')\n' + r.out);
       if (!r.ok) failed.push(path.basename(r.file));
