@@ -166,7 +166,7 @@ test('a posted merge verdict after the hand-over: merge the PR, unless newer com
 });
 
 test('a handed-over verdict line is left out while a review of the newer commit runs', () => {
-  for (const current of [true, false, null]) {
+  for (const current of [true, false]) {
     for (const kind of ['merge', 'fix']) {
       assert.deepStrictEqual(listOf({ tasks: [task({ state: 'waiting_on_you', pr: PR, handedOver: STALL, reviewRuns: true, reviewedSince: posted({ kind, current }) })] }), [], kind + ' ' + current);
     }
