@@ -21,19 +21,37 @@ test('deskQueue leaves out a follow-up that has to wait for its Dev or for notBe
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('freeForReview asks for a checkout\'s unsaved work once in 10 seconds', () => {
-  const hold = require('../merge-hold.js');
-  let calls = 0;
-  hold.unsavedWork = () => { calls += 1; return 'its checkout has 1 uncommitted file'; };
-  const terminal = require('../terminal.js');
-  const floor = require('../floor.js');
-  const tasks = require('../tasks.js'), wasList = tasks.list;
+const seat = { calls: 0, answer: 'its checkout has 1 uncommitted file' };
+require('../merge-hold.js').unsavedWork = () => { seat.calls += 1; return seat.answer; };
+function withDev(run) {
+  const terminal = require('../terminal.js'), tasks = require('../tasks.js');
+  const chat = require('../chat.js');
+  const saved = [terminal.all, terminal.questionOnScreen, terminal.stop, tasks.list, tasks.record, tasks.save, chat.announce];
+  const stopped = [];
   tasks.list = () => [{ id: 'x', state: 'done', worktree: '/nowhere' }];
-  const was = terminal.all, wasQ = terminal.questionOnScreen;
   terminal.questionOnScreen = () => false;
   terminal.all = () => [{ id: 't', task: 'x', cwd: '/nowhere', exited: false, stopped: false, lastActAt: 0 }];
-  try {
-    for (let i = 0; i < 3; i++) floor.freeForReview('c', 1e9 + i * 1000, () => false, 'for a test');
-  } finally { tasks.list = wasList; terminal.all = was; terminal.questionOnScreen = wasQ; }
-  assert.ok(calls <= 1, 'asked ' + calls + ' times');
+  tasks.record = () => {}; tasks.save = () => {}; chat.announce = () => {};
+  terminal.stop = (...a) => { stopped.push(a); return { ok: true }; };
+  try { run(require('../floor.js'), stopped); } finally { [terminal.all, terminal.questionOnScreen, terminal.stop, tasks.list, tasks.record, tasks.save, chat.announce] = saved; }
+}
+
+test('freeForReview asks for a checkout\'s unsaved work once in 10 seconds', () => {
+  seat.calls = 0; seat.answer = 'its checkout has 1 uncommitted file';
+  withDev((floor) => { for (let i = 0; i < 3; i++) floor.freeForReview('c', 1e9 + i * 1000, () => false, 'for a test'); });
+  assert.strictEqual(seat.calls, 1, 'asked ' + seat.calls + ' times');
+});
+
+test('freeForReview never stops a Dev on a cached "clean": it asks again for the one it would stop', () => {
+  seat.answer = 'its checkout has 1 uncommitted file';
+  withDev((floor, stopped) => {
+    seat.answer = null;
+    const now = 2e9;
+    floor.freeForReview('c2', now, () => false, 'for a test');
+    assert.strictEqual(stopped.length, 1, 'a clean checkout is stopped');
+    stopped.length = 0;
+    seat.answer = 'its checkout has 1 uncommitted file';
+    assert.strictEqual(floor.freeForReview('c2', now + 1000, () => false, 'for a test'), null);
+    assert.strictEqual(stopped.length, 0, 'the checkout became dirty inside the 10 seconds');
+  });
 });
