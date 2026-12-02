@@ -47,6 +47,7 @@
 //   merged       a task's PR merged on GitHub, whoever merged it, and its task is not Done: the line has a Done button
 //   closed       a task's PR was closed on GitHub without a merge: the line has no Done button
 //   merge        an open PR that only the person may merge
+//   relay-behind the relay runs code more than an hour behind main (relay/relay-behind.js)
 //   lead-stuck   an item the Lead named on three passes in a row and did not act on, with the Lead's reason
 //                (relay/lead-stuck.js), while Let the Lead unstick the board is on
 //   workflow-push a task's Dev committed a workflow file that GitHub refuses the room's App to push: Push this as you, with the
@@ -76,7 +77,7 @@
 const { oneLine, keepLines } = require('./clean.js');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'permission', 'question', 'desks', 'main', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone'];
+const KINDS = ['relay', 'permission', 'question', 'desks', 'main', 'relay-behind', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone'];
 const { BUILDING } = require('./building-states.js');
 const BUSY = ['working', 'quiet', 'job'];
 const PERMISSION = /permission/i;
@@ -207,6 +208,11 @@ function listOf(input) {
     if (!m || !m.run) continue;
     const url = oneLine(m.run.url, 300);
     items.push({ kind: 'main', who: 'CI', terminal: null, task: null, ticket: null, pr: null, line: 'Look at the failed CI run on ' + redMain(m), link: url ? { url } : {} });
+  }
+  const behind = input && input.behind;
+  if (behind && behind.running) {
+    const merges = Number(behind.merges) > 0 ? ', ' + Number(behind.merges) + (Number(behind.merges) === 1 ? ' merge' : ' merges') + ' behind main' : ', behind main';
+    items.push({ kind: 'relay-behind', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: 'The relay runs ' + oneLine(behind.running, 40).slice(0, 7) + ' from ' + oneLine(behind.date, 40) + merges + '. Press Update in the room bar.', link: {} });
   }
   for (const x of (input && input.leadStuck) || []) {
     if (!x || !x.item) continue;
