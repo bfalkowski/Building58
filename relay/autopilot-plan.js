@@ -192,4 +192,15 @@ const stalls = (x) => !x.devBusy && !x.reviewing && !x.waitsOnCi && !x.waitsForD
 const realOf = (f) => { try { return fs.realpathSync(f); } catch (e) { return path.resolve(String(f)); } };
 const pullsRelay = (taskRepo, relayDir) => !!taskRepo && realOf(taskRepo) === realOf(relayDir);
 
-module.exports = { pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, PROTECTED, WORDING_TICKET };
+function ownTurn(rec, dev) {
+  if (!rec.conflictTypedAt || rec.conflictTurnAt || !dev || dev.exited) return false;
+  return (dev.turnAt || 0) >= rec.conflictTypedAt && (dev.toldAt || 0) <= rec.conflictTypedAt;
+}
+function droppedAsk(rec, dev) {
+  if (rec.conflictExpired) return true;
+  if (!rec.conflictTypedAt) return false;
+  if (!dev || dev.exited) return true;
+  return !!rec.conflictTurnAt && dev.state === 'idle' && (dev.turnAt || 0) >= rec.conflictTurnAt;
+}
+
+module.exports = { droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, PROTECTED, WORDING_TICKET };
