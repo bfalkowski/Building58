@@ -1,6 +1,7 @@
 // The one place the relay reads and writes a state file (a JSON file in the state folder, see state.js).
-// load: the parsed file, or the empty value when there is none. A file that cannot be read, or that fails the
-// optional isShape check, is set aside as <file>.unreadable-<time> and the caller starts empty, with a line in the log. A file that is there
+// load: the parsed file, or the empty value when there is none. A file that cannot be read, or that
+// fails the optional isShape check, is set aside as <file>.unreadable-<time> and the caller starts
+// empty, with a line in the log that says why. A file that is there
 // is made 0600.
 // save: the file is written to a temporary file (0600), fsynced, renamed over the old one, and the folder
 // is fsynced, so a power loss leaves the old file or the new one, never an empty one. A new folder is 0700.
@@ -22,7 +23,7 @@ function load(file, empty, isShape) {
   } catch (e) {
     if (e.code === 'ENOENT') return empty;
     const aside = file + '.unreadable-' + Date.now();
-    try { fs.renameSync(file, aside); console.error('Could not read ' + file + '. Kept it as ' + aside); } catch (e2) { console.error('Could not read ' + file + ' or keep it: ' + e.message); }
+    try { fs.renameSync(file, aside); console.error('Could not read ' + file + ': ' + e.message + '. Kept it as ' + aside); } catch (e2) { console.error('Could not read ' + file + ' or keep it: ' + e.message); }
     return empty;
   }
 }
