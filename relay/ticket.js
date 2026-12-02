@@ -7,6 +7,8 @@
 //   (a design ticket: while it is open, Autopilot and the Lead start none of the tickets it shapes, which must be in Triage)
 //   node relay/ticket.js create "Title" --kind docs --body - <<'EOF'
 //   (kind is docs, tests, bug, feature, or one the person added; ticket.js kinds lists them. A PM gives one on every ticket it files; other callers may leave it out)
+//   (a Dev must give --priority and --kind. A real bug or jam risk is its own ticket, priority normal or high, kind bug or jam. All other follow-ups of one PR go in one
+//   ticket titled "Follow-ups of PR 12", priority low, as a checklist. A second one is refused with the first's id: add a note with node relay/ticket.js note "Follow-ups of PR 12" --body - <<'EOF')
 //   (kind jam is for stuck work: a jam, a stall, a flaky test, a red main, anything that holds other PRs. The relay files it at
 //   high priority, first in High, whoever files it, and refuses a lower priority for it)
 //   --label flaky,follow-up adds labels that tickets have already; ticket.js labels lists them
@@ -268,7 +270,13 @@ async function main() {
     if (f.rest.length) { console.error('Unknown words: ' + f.rest.join(' ') + '. Put the note in --body - with a heredoc, or --body-file path.'); return 1; }
     if (!f.bodyFrom) { console.error('Use: ticket.js note T-1 --body - <<\'EOF\' then the note and a last line of only EOF.'); return 1; }
     if (!(await readBody(f))) return 1;
-    const r = await (await fetch(URL_ + '/' + encodeURIComponent(args[0]) + '/note', { method: 'POST', headers, body: JSON.stringify({ text: f.body }) })).json();
+    let id = args[0];
+    if (/^follow-ups of PR #?\d+$/i.test(id)) {
+      const found = ((await (await fetch(URL_, { headers })).json()).tickets || []).find((t) => t.status !== 'rejected' && t.title.toLowerCase() === id.replace('#', '').toLowerCase());
+      if (!found) { console.error('No ticket is titled "' + id + '". File it with ticket.js create "' + id + '" --priority low --kind tests --body -.'); return 1; }
+      id = found.id;
+    }
+    const r = await (await fetch(URL_ + '/' + encodeURIComponent(id) + '/note', { method: 'POST', headers, body: JSON.stringify({ text: f.body }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     console.log('Noted: ' + r.ticket.id + '  ' + r.ticket.title + '  (' + r.ticket.notes.length + (r.ticket.notes.length === 1 ? ' note' : ' notes') + ')');
     return 0;

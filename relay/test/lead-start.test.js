@@ -173,7 +173,7 @@ test('the Lead starts only what a person approved, and only when every blocker i
   const repo = makeRepo(R.home);
   const start = async () => (await R.call('POST', '/terminals', { cwd: repo })).body;
   const talk = async (s) => { await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: s.slice(0, 12), title: '' }); await sleep(200); };
-  const file = async (title, headers, extra) => (await R.call('POST', '/tickets', { title, repo, ...extra }, headers)).body.ticket;
+  const file = async (title, headers, extra) => (await R.call('POST', '/tickets', { title, repo, priority: 'normal', kind: 'feature', ...extra }, headers)).body.ticket;
   const move = (id, to, headers) => R.call('POST', '/tickets/' + id + '/move', { to }, headers);
   const startAs = (id, headers) => R.call('POST', '/tickets/' + id + '/start', {}, headers);
   const lead = await start(), worker = await start();
