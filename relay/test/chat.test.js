@@ -122,6 +122,45 @@ test('the chat board', async (t) => {
     assert.strictEqual(await told(worker), 1);
     assert.strictEqual(await told(other.id), 0);
   });
+  await t.test('a role word mentions the session that holds the role, in any of its spellings, and a word of nobody answers with the list', async () => {
+    assert.strictEqual((await call('POST', '/chat', { name: 'roles' })).status, 201);
+    const list = async () => (await call('GET', '/terminals')).body.terminals;
+    const seat = {};
+    for (const role of ['pm', 'manager', 'coo', 'security']) seat[role] = (await call('POST', '/terminals', { cwd: repo, role })).body;
+    const nameOfId = async (id) => (await list()).find((x) => x.id === id).who;
+    const words = {
+      pm: ['PM', 'pm', 'PM:', 'PMs', 'PM\u2019s', 'product-manager', 'productmanager', 'product_manager', 'the-pm'],
+      manager: ['Manager', 'mgr', 'eng-manager'],
+      coo: ['COO', 'ops'],
+      security: ['Security', 'sec', 'security-officer']
+    };
+    for (const [role, spellings] of Object.entries(words)) {
+      const name = await nameOfId(seat[role].id);
+      for (const w of spellings) {
+        const r = await call('POST', '/chat/roles', { text: 'Question for @' + w + ' about the plan' });
+        assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+        assert.strictEqual(r.body.post.mention, name, '@' + w + ' reaches the ' + role);
+        assert.strictEqual(r.body.post.note, undefined, '@' + w + ' is no mistake');
+        await sleep(5100);
+      }
+    }
+    await until(async () => (await told(seat.pm.id)) === 1, 'one pointer for the PM, though it was mentioned many times');
+    await sleep(1500);
+    assert.strictEqual(await told(seat.pm.id), 1, 'the PM is typed once');
+    const lead = await call('POST', '/chat/roles', { text: '@tech-lead, anyone there?' });
+    assert.match(lead.body.post.note, /@tech-lead.*@Lead \(not running\)/, 'a lead word with no Lead running says so');
+  });
+  await t.test('an @word that matches no session gets a note and the list, and types nothing', async () => {
+    const before = await told(worker);
+    const r = await call('POST', '/chat/roles', { text: '@Nobody can you help?' });
+    assert.strictEqual(r.status, 201);
+    assert.match(r.body.post.note, /^Nobody is called @Nobody\. The sessions are: .*@\w+ \(PM\).*@\w+ \(Manager\)/);
+    assert.strictEqual(r.body.post.mention, undefined);
+    await sleep(2500);
+    assert.strictEqual(await told(worker), before);
+    const second = await call('POST', '/chat/roles', { text: 'mail me at x@example.com' });
+    assert.strictEqual(second.body.post.note, undefined, 'an address is no mention');
+  });
   await t.test('a raised hand goes in #office and the ticket\'s chat channel', async () => {
     await R.hook({ hook_event_name: 'Notification', session_id: task.owner.sessionId.slice(0, 12), message: 'Claude needs your permission to use Bash' });
     await until(async () => (await texts('office')).includes(a + ' raised a hand on T-1: Claude needs your permission to use Bash.'), 'the hand');
