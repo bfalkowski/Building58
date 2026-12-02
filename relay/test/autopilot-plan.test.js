@@ -318,3 +318,15 @@ test('red CI on a PR whose Dev is not running brings the Dev back to fix it', ()
   assert.strictEqual(reviewed.for, 'red');
   assert.strictEqual(forPr(pr({ statusCheckRollup: red }), FILES, merge, 1, 2, false).act, 'person', 'a running Dev keeps the old hand over');
 });
+test('a stale verdict with a red head brings a gone Dev back, since the red gate holds the follow-up review', () => {
+  const red = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' }];
+  const moved = pr({ headRefOid: 'b'.repeat(40), statusCheckRollup: red });
+  const fix = { kind: 'fix', commit: HEAD, posted: true };
+  for (const verdict of [merge, fix]) {
+    const gone = forPr(moved, FILES, verdict, 1, 5, true);
+    assert.strictEqual(gone.act, 'bring-back');
+    assert.strictEqual(gone.for, 'red');
+    assert.strictEqual(forPr(moved, FILES, verdict, 1, 5, false).act, 'wait', 'a running Dev is left to fix it');
+    assert.strictEqual(forPr({ ...moved, statusCheckRollup: green }, FILES, verdict, 1, 5, true).act, 'wait', 'with green CI the follow-up review is awaited');
+  }
+});
