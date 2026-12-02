@@ -20,7 +20,8 @@ const FAILED = run({ databaseId: 42, conclusion: 'failure', url: RUN, headSha: '
 test('what main\'s runs say', () => {
   assert.strictEqual(stateOf([]).state, 'none');
   assert.strictEqual(stateOf([run()]).state, 'green');
-  assert.deepStrictEqual(stateOf([FAILED, run()]).run, { workflow: 'CI', sha: 'b'.repeat(40), url: RUN, conclusion: 'failure' });
+  assert.deepStrictEqual(stateOf([FAILED, run()]).run, { at: '2026-11-20T11:00:00Z', workflow: 'CI', sha: 'b'.repeat(40), url: RUN, conclusion: 'failure' });
+  assert.strictEqual(stateOf([run()]).at, '2026-11-20T10:00:00.000Z', 'a green main says when its newest run began, for the time to restore');
   assert.strictEqual(stateOf([run({ createdAt: '2026-11-20T12:00:00Z' }), FAILED]).state, 'green', 'a newer run that passed clears it');
   assert.strictEqual(stateOf([run({ status: 'in_progress', conclusion: '', createdAt: '2026-11-20T12:00:00Z' }), FAILED]).state, 'red', 'a run still going changes nothing');
   assert.strictEqual(stateOf([run({ conclusion: 'cancelled', createdAt: '2026-11-20T12:00:00Z' }), FAILED]).state, 'red', 'a cancelled run is not a pass');

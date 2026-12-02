@@ -30,6 +30,7 @@ const rollback = require('./rollback.js');
 const steps = require('./update-steps.js');
 const { installIfLockChanged } = require('./install-deps.js');
 const config = require('./config.js');
+const updates = require('./updates.js');
 const state = require('./state.js');
 const files = require('./store.js');
 const { livenessOf, jobsOf } = require('./liveness.js');
@@ -54,6 +55,8 @@ const FORCED_EVERY = () => config.get('updateForcedMinutes') * 60 * 1000;
 const forceAt = (waitSince) => { const last = lastForced(); return Math.max(waitSince + WAIT_LIMIT(), last ? last + FORCED_EVERY() : 0); };
 const toolOpen = () => terminal.everyone().some((t) => t.toolAt && Date.now() - t.toolAt < TOOL_STALE_MS);
 const minutesOf = (ms) => Math.max(0, Math.round(ms / 60000));
+const logUpdate = (info) => updates.note(DIR, info);
+const refusedAt = (startedAt, from, to) => logUpdate({ startedAt, from, to, result: 'refused' });
 let job = null;
 let pulling = false;
 let lastNote = null, noteAt = null;
@@ -137,7 +140,7 @@ async function fastForward(to) {
 
 function restartWhenQuiet(ctx, channel) {
   clearInterval(job.timer);
-  job.waitSince = job.waitSince || Date.now(); job.forcing = 0; job.fetching = false;
+  job.waitSince = job.waitSince || Date.now(); job.stepWaitSince = job.stepWaitSince || Date.now(); job.forcing = 0; job.fetching = false;
   job.timer = setInterval(() => {
     if (!job || job.state !== 'waiting' || pulling || job.fetching) return;
     if (!whoIsBusy().length) return restartNow(ctx, channel, false);
@@ -164,6 +167,7 @@ function restartNow(ctx, channel, forced) {
       return restartWhenQuiet(ctx, channel);
     }
     try { await fastForward(to); } catch (e) {
+      await refusedAt(job.steps ? job.stepStartedAt : Date.parse(job.startedAt), job.steps ? stepFrom() : job.from, to);
       if (job.steps) return endLoop(ctx, stoppedBefore('the relay\'s folder could not fast-forward to ' + to.slice(0, 7) + ': ' + e.message), 'update_failed');
       note(ctx, 'The restart was called off, since the relay\'s folder could not fast-forward to ' + to.slice(0, 7) + ': ' + e.message + (e.moved ? ' The folder is now on ' + to.slice(0, 7) + ' and the relay was not restarted. Run npm ci there by hand, then press Update.' : ' The folder is as it was.'), channel, 'update_failed');
       job = null; return;
@@ -174,6 +178,7 @@ function restartNow(ctx, channel, forced) {
       try { files.save(FORCED_FILE, { at: new Date().toISOString(), to, waitedMs: waited }, { compact: true }); } catch (e) { ctx.log('Could not save the time of the forced restart: ' + e.message); }
     }
     if (job.steps) saveLoop(ctx);
+    else await logUpdate({ startedAt: Date.parse(job.startedAt), from: job.from, to, waitedMs: waited, result: 'done' });
     terminal.close(); process.exit(RESTART);
   }, 300);
 }
@@ -197,10 +202,11 @@ async function update(body, ctx, channel) {
 }
 async function pullAndPlan(ctx, channel) {
   lastNote = null; noteAt = null;
+  const startedAt = Date.now();
   const refused = await refusal();
-  if (refused) return refused;
+  if (refused) { await refusedAt(startedAt); return refused; }
   const fetched = await fetchMain();
-  if (fetched.refused) { noteForCoo(channel, 'update_failed', fetched.refused[1].message); return fetched.refused; }
+  if (fetched.refused) { await refusedAt(startedAt); noteForCoo(channel, 'update_failed', fetched.refused[1].message); return fetched.refused; }
   const { from, to } = fetched;
   const diff = async (a) => (a === to ? [] : (await tasks.git(DIR, ['diff', '--name-only', a, to])).split('\n').filter(Boolean));
   const files = await diff(from);
@@ -211,8 +217,10 @@ async function pullAndPlan(ctx, channel) {
   const pullNow = async () => {
     try { await fastForward(to); } catch (e) {
       noteForCoo(channel, 'update_failed', 'git merge --ff-only failed: ' + e.message);
+      await refusedAt(startedAt, from, to);
       return [409, { ok: false, error: 'pull_failed', message: 'Could not fast-forward ' + DIR + ' to ' + to.slice(0, 7) + ': ' + e.message }];
     }
+    await logUpdate({ startedAt, from, to, result: 'done' });
     return null;
   };
   const pulled = from === to ? fetchedWords : 'Pulled ' + from.slice(0, 7) + '..' + to.slice(0, 7) + '.';
@@ -272,6 +280,7 @@ const waiting = () => !!job && !job.steps && (job.state === 'waiting' || job.sta
 
 const onceWords = (once) => (once && once.length ? ' ' + once.join(' and ') + (once.length > 1 ? ' changed too. They run' : ' changed too. It runs') + ' until you stop the relay yourself, so stop and start it once to use the new code.' : '');
 const onceIn = (files) => LOADED_ONCE.filter((f) => files.includes(f));
+const stepFrom = () => (job.at ? job.steps[job.at - 1].sha : job.from);
 const stepWords = () => (job.at + 1) + ' of ' + job.steps.length + ', ' + steps.name(job.steps[job.at]);
 const waits = (n) => (n > 1 ? ' wait' : ' waits');
 function whereItStands(i, pass) {
@@ -294,7 +303,7 @@ function saveLoop(ctx) {
   job.onceBefore = job.once || [];
   job.once = [...new Set(job.onceBefore.concat(onceIn(job.files)))];
   try {
-    steps.write({ dir: DIR, channel: job.channel || null, from: job.from, to: job.to, steps: job.steps, at: job.at, later: job.later, once: job.once, onceBefore: job.onceBefore, startedAt: job.startedAt, restartAt: new Date().toISOString() });
+    steps.write({ stepFrom: stepFrom(), stepStartedAt: job.stepStartedAt, waitedMs: Date.now() - (job.stepWaitSince || Date.now()), dir: DIR, channel: job.channel || null, from: job.from, to: job.to, steps: job.steps, at: job.at, later: job.later, once: job.once, onceBefore: job.onceBefore, startedAt: job.startedAt, restartAt: new Date().toISOString() });
   } catch (e) { ctx.log('Could not save the Update loop, so it ends with this step: ' + e.message); }
 }
 const stepFailed = (ctx) => (e) => endLoop(ctx, 'Update stopped at ' + stepWords() + ': ' + e.message, 'update_failed');
@@ -316,7 +325,7 @@ async function nextStep(ctx) {
   if (job.stop) return endLoop(ctx, 'Update stopped after ' + job.at + ' of ' + all + ', as asked.' + whereItStands(job.at, true), null);
   if (job.at >= all) return endLoop(ctx, 'Update is done: ' + all + (all === 1 ? ' merge' : ' merges') + ' in, one at a time, and each passed its check.' + (job.later ? ' ' + job.later + ' more' + waits(job.later) + ' for the next Update.' : ''), null);
   const step = job.steps[job.at];
-  job.next = step.sha; job.state = 'stepping';
+  job.next = step.sha; job.state = 'stepping'; job.stepStartedAt = Date.now(); job.stepWaitSince = null;
   const relayFiles = LOADED ? (await tasks.git(DIR, ['diff', '--name-only', LOADED, step.sha])).split('\n').filter(isRelayFile) : null;
   if (!job) return;
   if (relayFiles && !relayFiles.length) return pageStep(ctx, step);
@@ -327,7 +336,7 @@ async function nextStep(ctx) {
 
 async function pageStep(ctx, step) {
   ctx.log('Update: ' + stepWords() + ' changes no relay file, so it goes in with no restart.');
-  try { await fastForward(step.sha); } catch (e) { return endLoop(ctx, stoppedBefore('the relay\'s folder could not fast-forward to ' + step.sha.slice(0, 7) + ': ' + e.message), 'update_failed'); }
+  try { await fastForward(step.sha); } catch (e) { await refusedAt(job.stepStartedAt, stepFrom(), step.sha); return endLoop(ctx, stoppedBefore('the relay\'s folder could not fast-forward to ' + step.sha.slice(0, 7) + ': ' + e.message), 'update_failed'); }
   if (!job) return;
   job.reloads++;
   const r = await pageCheck(ctx.port);
@@ -339,9 +348,11 @@ async function pageStep(ctx, step) {
       if (e.moved) back = 'Update went back to ' + prev.slice(0, 7) + ', but its packages do not match: ' + e.message + ' Run npm ci in the relay\'s folder.';
       else back = 'Update could not go back to ' + prev.slice(0, 7) + ', so the folder is on ' + step.sha.slice(0, 7) + ': ' + e.message;
     }
+    await logUpdate({ startedAt: job.stepStartedAt, from: prev, to: step.sha, result: 'rolled_back' });
     return endLoop(ctx, 'Update stopped at ' + stepWords() + ' (' + step.sha.slice(0, 7) + '): it failed its check, since ' + r.why + '. ' + back + whereItStands(job.at, false) + ' Fix it on main, check out main in the relay\'s folder, and press Update.', 'update_failed');
   }
   rollback.passed(step.sha);
+  await logUpdate({ startedAt: job.stepStartedAt, from: stepFrom(), to: step.sha, result: 'done' });
   job.at++;
   return nextStep(ctx);
 }
@@ -375,6 +386,7 @@ function begin(ctx) {
   if (r.go === 'drop') { job.once = []; endLoop(ctx, 'An Update going through merges one at a time ended, since ' + r.why + '.', null); return; }
   if (r.go === 'failed') {
     job.once = loop.onceBefore || [];
+    logUpdate({ startedAt: loop.stepStartedAt, from: loop.stepFrom, to: r.step.sha, waitedMs: loop.waitedMs, result: 'rolled_back' });
     endLoop(ctx, 'Update stopped at ' + stepWords() + ' (' + r.step.sha.slice(0, 7) + '): the new relay failed its check, since ' + r.why + '. Update went back to ' + String(back.running).slice(0, 7) + ', so only that merge is out.' + whereItStands(job.at, false) + ' Fix it on main, check out main in the relay\'s folder, and press Update.', 'update_failed');
     return;
   }
@@ -387,6 +399,7 @@ function begin(ctx) {
     if (g.commit === LOADED && Date.parse(g.at) >= Date.parse(loop.restartAt)) {
       clearInterval(job.timer); steps.clear();
       ctx.log('Update: ' + stepWords() + ' passed its check.');
+      logUpdate({ startedAt: loop.stepStartedAt, from: loop.stepFrom, to: loop.steps[loop.at].sha, waitedMs: loop.waitedMs, result: 'done' });
       job.at++;
       nextStep(ctx).catch(stepFailed(ctx));
     } else if (Date.now() > end) {
