@@ -149,6 +149,17 @@ test('a run that was frozen past the stale time writes its wait file again, take
   assert.strictEqual(fs.readFileSync(slotB, 'utf8'), '1', 'the other run keeps its slot');
 });
 
+test('a run whose slot folder was removed does not crash, and has its slot file again after a beat', async (t) => {
+  const dir = tempDir(t);
+  const holder = slots({ dir, size: 1 });
+  t.after(holder.close);
+  const held = await holder.take();
+  fs.rmSync(dir, { recursive: true, force: true });
+  await until(() => fs.existsSync(path.join(dir, 'slot-0')), 'the run to write its slot file again');
+  assert.strictEqual(held.held(), true);
+  held();
+});
+
 test('a waiting run whose wait file was removed writes it again', async (t) => {
   const dir = tempDir(t);
   const holder = slots({ dir, size: 1 }), waiter = slots({ dir, size: 1, started: 1000 });
