@@ -98,4 +98,16 @@ test('a PR merged or closed on GitHub shows in Needs you and on the card', async
     assert.strictEqual(ok.status, 200, JSON.stringify(ok.body));
     assert.strictEqual((await taskOf(review.task.id)).state, 'done');
   });
+
+  await t.test('a merged mark does not carry over to a later PR of the same task', async () => {
+    assert.strictEqual((await taskOf(waiting.task.id)).prMerged, true);
+    const prs = Object.fromEntries([1, 2, 3, 4].map((n) => [url(n), { state: 'MERGED', mergedAt: '2026-11-03T10:05:00Z', statusCheckRollup: [] }]));
+    prs[url(5)] = { state: 'OPEN', statusCheckRollup: [] };
+    answers({ prs });
+    await hook({ sessionId: waiting.task.owner.sessionId }, { hook_event_name: 'PostToolUse', tool_name: 'Bash', pr_url: url(5) });
+    await until(async () => (await taskOf(waiting.task.id)).pr === url(5), 'the new PR link');
+    await sleep(2500);
+    assert.strictEqual((await taskOf(waiting.task.id)).prMerged, false);
+    assert.ok(!(await lines('merged')).some((i) => i.task === waiting.task.id));
+  });
 });
