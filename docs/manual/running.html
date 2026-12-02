@@ -135,6 +135,7 @@ docker compose up -d</code></pre>
     <li>If your branch is only behind, the task starts from the remote's commit, since that is what the PR goes against.</li>
     <li>If your branch has commits the remote does not, the task keeps them, and the brief says the PR will show them.</li>
     <li>If the base was never pushed, or the remote cannot be reached, the task starts from your branch, and the brief says so.</li>
+    <li>If git fails on the base fetch with <code>bad object refs/…</code> because of a copy of a ref that iCloud or Finder made, such as <code>refs/stash 2</code>, the relay takes the copy away the same way as for a review (see <a href="roles.html#auto-review">Automatic review</a>) and tries the fetch again, so the task starts from the current base.</li>
     <li>In a repo with no remote, the task starts from your branch, and the brief says nothing about it.</li>
   </ul>
   <h3 id="task-copy">A task</h3>

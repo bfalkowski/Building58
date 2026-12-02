@@ -4,7 +4,6 @@
 // Like the terminal, this runs commands on this computer, so it answers only the room page on
 // this machine, and only while RELAY_TERMINAL=1.
 'use strict';
-const { execFile } = require('child_process');
 const { EventEmitter } = require('events');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -21,6 +20,7 @@ const { WORDING_TICKET } = require('./autopilot-plan.js');
 const history = require('./ticket-history.js');
 const stubEnv = require('./stub-env.js');
 const worktrees = require('./worktrees.js');
+const { git, mending } = require('./ref-mend.js');
 
 const FILE = state.file('tasks.json', 'RELAY_TASKS_FILE');
 const STATES = ['building', 'in_review', 'changes_requested', 'waiting_on_you', 'done'];
@@ -49,13 +49,6 @@ function record(task, entry) {
   task.updatedAt = now();
 }
 
-function git(cwd, args, options) {
-  return new Promise((resolve, reject) => {
-    execFile('git', args, Object.assign({ cwd, timeout: 30000 }, options), (err, stdout, stderr) => {
-      if (err) reject(Object.assign(new Error(String(stderr || err.message).trim()), { git: true, code: err.code })); else resolve(stdout.trim());
-    });
-  });
-}
 function slugOf(title) {
   return String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'task';
 }
@@ -106,7 +99,7 @@ async function checkRemote(top, base) {
   let theirs;
   try {
     theirs = (await git(top, ['ls-remote', '--exit-code', '--heads', remote, ref], ASK_REMOTE)).split(/\s/)[0];
-    await git(top, ['fetch', '--quiet', '--no-tags', remote, '+' + ref + ':refs/remotes/' + remote + '/' + base], ASK_REMOTE);
+    await mending(top, ['fetch', '--quiet', '--no-tags', remote, '+' + ref + ':refs/remotes/' + remote + '/' + base], ASK_REMOTE, () => {});
   } catch (e) {
     return { start: base, remote, state: e.code === 2 ? 'unpushed' : 'unreachable' };
   }

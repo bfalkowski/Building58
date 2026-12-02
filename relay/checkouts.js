@@ -21,6 +21,7 @@ const files = require('./store.js');
 const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const tasks = require('./tasks.js');
+const { mending } = require('./ref-mend.js');
 const gh = require('./gh.js');
 const { oneLine } = require('./clean.js');
 const { git, linkModules, writeStubEnv, mainCheckout } = tasks;
@@ -182,62 +183,6 @@ function quietEnv(env) {
 }
 const NO_PROMPT = { timeout: 30000, env: quietEnv(process.env) };
 const unsecret = (text) => String(text).replace(/(\/\/)[^/@\s]+@/g, '$1');
-const COPY = / \d+$/, BAD_REF = /bad object (refs\/[^\n]+?)\s*$/m, MENDS = 5;
-async function refFile(top, ref) {
-  const common = path.resolve(top, await git(top, ['rev-parse', '--git-common-dir']));
-  const file = path.resolve(common, ref);
-  return file.startsWith(path.join(common, 'refs') + path.sep) ? file : null;
-}
-const HASH = /^[0-9a-f]{40}([0-9a-f]{24})?$/, RESCUED = 'refs/office/rescued/';
-const reachedElsewhere = (top, held) => git(top, ['for-each-ref', '--contains', held, '--format=%(refname)'])
-  .then((out) => out.split('\n').some((r) => r && !/\s/.test(r) && !r.startsWith('refs/office/review/')), () => false);
-async function rescue(top, ref, held) {
-  const name = RESCUED + ref.slice('refs/'.length).replace(/\s+/g, '-');
-  for (const to of [name, name + '-' + held.slice(0, 7)]) {
-    if (await git(top, ['update-ref', to, held, '']).then(() => true, () => false)) return to;
-  }
-  return null;
-}
-async function mendCopy(top, message, log, rescued) {
-  const ref = (String(message).match(BAD_REF) || [])[1];
-  if (!ref || !COPY.test(ref)) return false;
-  const file = await refFile(top, ref);
-  const held = file && (() => { try { return fs.lstatSync(file).isFile() && fs.readFileSync(file, 'utf8').trim(); } catch (e) { return null; } })();
-  if (held === null || held === false || !file) return false;
-  const why = 'a copy of a ref that iCloud or Finder made, since git cannot read a ref with a space in its name';
-  if (!HASH.test(held)) {
-    if (held && !held.startsWith('ref: ')) return false;
-    fs.unlinkSync(file);
-    log('Removed ' + file + ', ' + why + '. It held ' + (held || 'nothing') + ', no commit of its own.');
-    return true;
-  }
-  const missing = await git(top, ['cat-file', '-e', held]).then(() => false, () => true);
-  if (missing || await reachedElsewhere(top, held)) {
-    fs.unlinkSync(file);
-    log('Removed ' + file + ', ' + why + '. It held ' + held + (missing ? ', which this repo does not have.' : ', which another ref already reaches.'));
-    return true;
-  }
-  const to = await rescue(top, ref, held);
-  if (!to) return false;
-  fs.unlinkSync(file);
-  rescued.push(file + ' to ' + to);
-  log('Moved ' + file + ', ' + why + ', to ' + to + '. It held ' + held + ', which no other ref reaches, so the commit is kept there.');
-  return true;
-}
-async function named(top, e, rescued) {
-  const ref = (String(e.message).match(BAD_REF) || [])[1], file = ref && await refFile(top, ref).catch(() => null);
-  if (file) e.message += ' The broken ref is the file ' + file + '. Remove it if nothing needs it, then press Get a review.';
-  if (rescued.length) e.message += ' The relay moved ' + rescued.join(', ') + ', so their commits are kept.';
-  return e;
-}
-async function mending(top, args, opts, log) {
-  const rescued = [];
-  for (let left = MENDS; ; left--) {
-    try { return await git(top, args, opts); } catch (e) {
-      if (!(left > 0 && await mendCopy(top, e.message, log, rescued).catch(() => false))) throw await named(top, e, rescued);
-    }
-  }
-}
 const hasCommits = (top) => git(top, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']).then(() => true, () => false);
 const PR_VIEW = 'headRefName,headRefOid,headRepository,headRepositoryOwner';
 async function fetchRef(top, source, refspec, pr, owner, name, log) {
