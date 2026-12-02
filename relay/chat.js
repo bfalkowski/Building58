@@ -373,7 +373,7 @@ function announceStart(channel) {
   if (last && run && last.n === run.n) {
     run.count++;
     last.replaces = last.n; last.n = ++office.seq; last.at = now;
-    last.text = 'The relay started (' + run.count + ' times since ' + hhmm(run.since) + ', last at ' + hhmm(now) + ').';
+    last.text = 'The relay started (' + run.count + ' times since ' + hhmm(run.since) + ' UTC, last at ' + hhmm(now) + ' UTC).';
     run.n = last.n;
     save();
     return;

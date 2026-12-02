@@ -354,7 +354,7 @@ test('relay starts in a row make one #office post with a count, and any other po
     R = await relay({}, home);
     const starts = await startsOf(R);
     assert.strictEqual(starts.length, 1, 'one post for three starts');
-    assert.match(starts[0], /^The relay started \(3 times since \d\d:\d\d, last at \d\d:\d\d\)\.$/);
+    assert.match(starts[0], /^The relay started \(3 times since \d\d:\d\d UTC, last at \d\d:\d\d UTC\)\.$/);
     const mine = (await R.call('GET', '/chat/office')).body.posts.find((p) => /^The relay started/.test(p.text));
     assert.ok(mine.replaces > 0 && mine.replaces < mine.n, 'the page can swap the old line for the new one');
     await R.call('POST', '/chat/office', { text: 'Something else.', from: 'person' });

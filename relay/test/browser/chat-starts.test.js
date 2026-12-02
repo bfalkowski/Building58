@@ -23,10 +23,10 @@ pageTest('an updated start post replaces its old line on the page with no reload
   await p.open();
   const lines = () => p.page.locator('#chat-posts li').allInnerTexts();
   await p.page.waitForFunction(() => document.getElementById('chat-posts').textContent.includes('The relay started.'));
-  served = [post(2, 'The relay started (3 times since 09:10, last at 10:42).', 1)];
+  served = [post(2, 'The relay started (3 times since 09:10 UTC, last at 10:42 UTC).', 1)];
   await p.page.waitForFunction(() => /3 times since 09:10/.test(document.getElementById('chat-posts').textContent));
   const after = await lines();
   assert.strictEqual(after.length, 1, 'the old line is gone: ' + JSON.stringify(after));
-  assert.match(after[0], /The relay started \(3 times since 09:10, last at 10:42\)\./);
+  assert.match(after[0], /The relay started \(3 times since 09:10 UTC, last at 10:42 UTC\)\./);
   assert.deepStrictEqual(errorsBut(p, 0, ''), []);
 });
