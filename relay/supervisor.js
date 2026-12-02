@@ -13,6 +13,9 @@
 // While RELAY_ROLLBACK=1, it checks each relay it starts, and goes back to the last commit that
 // passed when the relay fails on an Update's new code (relay/rollback.js).
 //
+// With RELAY_EXIT_WITH_STDIN=1 it stops, as on SIGTERM, when its standard input closes. The test helper
+// (relay/test/helpers.js) holds the other end, so a test file that is killed still ends its relay (T-263).
+//
 // Only the relay it starts gets the key. This takes the key out of its own environment, so the git it
 // runs for a rollback and the session host never see it.
 //
@@ -83,7 +86,9 @@ function supervise(file) {
       finish(code === null ? (signal === 'SIGTERM' || signal === 'SIGINT' ? 0 : 1) : code);
     });
   }
-  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { stopping = true; if (child && child.exitCode === null) child.kill('SIGTERM'); });
+  const stop = () => { stopping = true; if (child && child.exitCode === null) child.kill('SIGTERM'); };
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, stop);
+  if (env.RELAY_EXIT_WITH_STDIN === '1') { delete env.RELAY_EXIT_WITH_STDIN; process.stdin.on('end', stop).on('error', stop).resume(); }
   run(false, false);
 }
 
