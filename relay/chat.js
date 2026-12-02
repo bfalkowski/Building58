@@ -164,11 +164,12 @@ async function roomOrTicket(channel, name, make) {
   return t && OPEN.includes(t.status) ? openTicketRoom(channel, { ticket: t.id, ticketAt: t.createdAt, title: t.title }) || roomOf(channel, name) : null;
 }
 const removing = new Set(), PERSON = 'the person deleted it';
-async function deleteTicketRoom(channel, room, why) {
+async function deleteTicketRoom(channel, room, why, due) {
   const key = channel + '/' + room.name;
   if (removing.has(key)) return 'busy';
   removing.add(key);
   try {
+    if (due && !due()) return false;
     let kept = false;
     if (keepOnTicket) {
       try { kept = await keepOnTicket(channel, room.ticket, room.ticketAt, summaryOf(room, why)) === true; } catch (e) {
@@ -176,7 +177,7 @@ async function deleteTicketRoom(channel, room, why) {
         return false;
       }
     }
-    if (why !== PERSON && !room.archived) return false;
+    if (due && !due()) return false;
     boardOf(channel).rooms = boardOf(channel).rooms.filter((r) => r !== room);
     save();
     const left = kept ? 'A short summary is on ' + room.ticket + '.' : keepOnTicket ? room.ticket + ' is gone, so nothing from it is kept.' : 'Nothing from it is kept.';
@@ -357,7 +358,8 @@ function tick() {
     const board = boardOf(channel);
     for (const room of board.rooms.filter((r) => r.closeWhy)) archiveTicketRoom(channel, room.ticket, room.ticketAt, room.closeWhy);
     for (const room of expired(board.rooms, Date.now(), DELETE_DAYS())) {
-      deleteTicketRoom(channel, room, 'its ticket was closed more than ' + DELETE_DAYS() + ' day' + (DELETE_DAYS() === 1 ? '' : 's') + ' ago').catch((e) => log('Could not delete #' + room.name + ': ' + e.message));
+      const due = () => boardOf(channel).rooms.includes(room) && expired([room], Date.now(), DELETE_DAYS()).length === 1;
+      deleteTicketRoom(channel, room, 'it was archived more than ' + DELETE_DAYS() + ' day' + (DELETE_DAYS() === 1 ? '' : 's') + ' ago', due).catch((e) => log('Could not delete #' + room.name + ': ' + e.message));
     }
     let changed = false;
     const notes = new Set(delivery.pending(channel).map((d) => d.key));

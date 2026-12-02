@@ -25,3 +25,11 @@ test('with the setting at 0 nothing is due', () => {
 test('an archive time that cannot be read is not due', () => {
   assert.deepStrictEqual(names([room('T-1', 'ticket', { at: 'nonsense', why: 'x' })], 7), []);
 });
+test('a channel that was reopened and archived again counts from its new archive time', () => {
+  const r = room('T-1', 'ticket', archivedAgo(30));
+  assert.deepStrictEqual(names([r], 7), ['T-1']);
+  r.archived = archivedAgo(0);
+  assert.deepStrictEqual(names([r], 7), []);
+  r.archived = null;
+  assert.deepStrictEqual(names([r], 7), []);
+});

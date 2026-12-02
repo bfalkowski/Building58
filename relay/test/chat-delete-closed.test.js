@@ -38,8 +38,8 @@ test('a closed ticket\'s chat channel is deleted after the time, once its summar
   await until(async () => !(await rooms()).includes(old.id), 'the old channel to be deleted');
   assert.deepStrictEqual((await rooms()).sort(), ['office', 'random', recent.id, open.id].sort());
   const summary = (await R.call('GET', '/tickets/' + old.id)).body.ticket.chatSummary;
-  assert.match(summary, new RegExp('^Chat #' + old.id + ' was deleted .* UTC because its ticket was closed more than 7 days ago\\. It had 1 post from the person'));
+  assert.match(summary, new RegExp('^Chat #' + old.id + ' was deleted .* UTC because it was archived more than 7 days ago\\. It had 1 post from the person'));
   assert.strictEqual((await R.call('GET', '/tickets/' + recent.id)).body.ticket.chatSummary, undefined);
   const office = (await R.call('GET', '/chat/office')).body.posts.map((p) => p.text);
-  assert.ok(office.includes('Deleted #' + old.id + ' because its ticket was closed more than 7 days ago. A short summary is on ' + old.id + '.'));
+  assert.ok(office.includes('Deleted #' + old.id + ' because it was archived more than 7 days ago. A short summary is on ' + old.id + '.'));
 });
