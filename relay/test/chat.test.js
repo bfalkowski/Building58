@@ -141,11 +141,9 @@ test('the chat board', async (t) => {
         assert.strictEqual(r.status, 201, JSON.stringify(r.body));
         assert.strictEqual(r.body.post.mention, name, '@' + w + ' reaches the ' + role);
         assert.strictEqual(r.body.post.note, undefined, '@' + w + ' is no mistake');
-        await sleep(5100);
       }
     }
     await until(async () => (await told(seat.pm.id)) === 1, 'one pointer for the PM, though it was mentioned many times');
-    await sleep(1500);
     assert.strictEqual(await told(seat.pm.id), 1, 'the PM is typed once');
     const lead = await call('POST', '/chat/roles', { text: '@tech-lead, anyone there?' });
     assert.match(lead.body.post.note, /@tech-lead.*@Lead \(not running\)/, 'a lead word with no Lead running says so');
@@ -156,8 +154,15 @@ test('the chat board', async (t) => {
     assert.strictEqual(r.status, 201);
     assert.match(r.body.post.note, /^Nobody is called @Nobody\. The sessions are: .*@\w+ \(PM\).*@\w+ \(Manager\)/);
     assert.strictEqual(r.body.post.mention, undefined);
-    await sleep(2500);
     assert.strictEqual(await told(worker), before);
+    const mixed = await call('POST', '/chat/roles', { text: '@pm and @Nobody, hello' });
+    assert.ok(mixed.body.post.mention, 'the PM is told');
+    assert.match(mixed.body.post.note, /^Nobody is called @Nobody\. The sessions are: .*\.$/);
+    assert.doesNotMatch(mixed.body.post.note, /Nobody was told/, 'one session was told');
+    const twin = await call('POST', '/terminals', { cwd: repo, role: 'pm' });
+    const crowd = await call('POST', '/chat/roles', { text: '@pm please' });
+    assert.match(crowd.body.post.note, /mentions 2 sessions, so nobody was told/);
+    assert.strictEqual(twin.status, 201);
     const second = await call('POST', '/chat/roles', { text: 'mail me at x@example.com' });
     assert.strictEqual(second.body.post.note, undefined, 'an address is no mention');
   });

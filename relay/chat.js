@@ -246,20 +246,21 @@ function mentionReport(channel, text) {
   return { found: [...found], nobody };
 }
 function whoCanBeMentioned(channel) {
-  const out = [];
+  const out = [], running = new Set();
   for (const t of terminal.all(channel)) {
     const roles = Object.entries(ROLE_WORDS).filter(([, r]) => r.is(t)).map(([k]) => k);
+    roles.forEach((k) => running.add(k));
     const rw = reviewerWord(t);
     if (rw) roles.push('Reviewer');
     if (t.who) out.push('@' + t.who + (roles.length ? ' (' + roles.join(', ') + ')' : ''));
     else for (const k of roles) out.push('@' + k);
     if (rw) out.push('@' + rw);
   }
-  for (const r of Object.keys(ROLE_WORDS)) if (!out.some((o) => o.includes(r))) out.push('@' + r + ' (not running)');
+  for (const r of Object.keys(ROLE_WORDS)) if (!running.has(r)) out.push('@' + r + ' (not running)');
   return out;
 }
-function nobodyNote(channel, nobody) {
-  return 'Nobody is called ' + nobody.map((w) => '@' + w).join(' or ') + '. The sessions are: ' + whoCanBeMentioned(channel).join(', ') + '. Nobody was told.';
+function nobodyNote(channel, nobody, told) {
+  return 'Nobody is called ' + nobody.map((w) => '@' + w).join(' or ') + '. The sessions are: ' + whoCanBeMentioned(channel).join(', ') + '.' + (told ? '' : ' Nobody was told.');
 }
 function mentionText(rooms) {
   return 'The room chat board has new posts that mention you, in ' + rooms.map((r) => '#' + r).join(' and ') +
@@ -297,7 +298,7 @@ async function post(channel, name, body, agent) {
   const p = add(room, { from, by: agent ? 'session' : 'person', text });
   if (targets.length === 1) { p.mention = nameOf(targets[0]); mention(channel, targets[0], room); }
   else if (targets.length > 1) p.note = 'It mentions ' + targets.length + ' sessions, so nobody was told. Mention one at a time.';
-  if (report.nobody.length) p.note = (p.note ? p.note + ' ' : '') + clean(nobodyNote(channel, report.nobody), MAX_TEXT);
+  if (report.nobody.length) p.note = (p.note ? p.note + ' ' : '') + clean(nobodyNote(channel, report.nobody, targets.length === 1), MAX_TEXT);
   save();
   return [201, { ok: true, post: p, room: roomView(room) }];
 }
