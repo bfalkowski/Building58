@@ -23,9 +23,10 @@ const items = (channel) => store.get(channel) || store.set(channel, new Map()).g
 
 function report(channel, body) {
   const b = body && typeof body === 'object' ? body : {};
-  const item = oneLine(b.item, 120), why = oneLine(b.why, 300), kind = Object.hasOwn(JAM_KINDS, b.kind) ? b.kind : 'other';
+  const item = oneLine(b.item, 120), why = oneLine(b.why, 300), kind = Object.hasOwn(JAM_KINDS, b.kind) ? b.kind : null;
   if (!item) return [400, { ok: false, error: 'bad_param', message: '"item" names the stuck PR or ticket.' }];
   if (!why) return [400, { ok: false, error: 'bad_param', message: '"why" says what you saw, or why you cannot act.' }];
+  if (!kind) return [400, { ok: false, error: 'bad_param', message: '"kind" is the jam kind, one of: ' + Object.keys(JAM_KINDS).join(', ') + '. Use other only when none fits.' }];
   const list = items(channel), now = Date.now();
   let x = list.get(item);
   if (!x) {

@@ -60,14 +60,18 @@ test('with Autopilot on and the rung on, tell, stop-command, bring-back and reru
   assert.strictEqual((await R.call('POST', '/autopilot', { on: true, only: [] })).status, 200);
   assert.strictEqual((await R.call('POST', '/settings', { values: { leadUnstick: true } })).status, 200);
 
-  const told = await R.call('POST', '/lead/tell', { who: dev.id, text: 'Please rebase on main' }, token);
+  const told = await R.call('POST', '/lead/tell', { who: dev.id, text: 'Please rebase on main', kind: 'no-new-commit' }, token);
+  const badKind = await R.call('POST', '/lead/tell', { who: dev.id, text: 'Nope', kind: 'made-up' }, token);
+  assert.deepStrictEqual([badKind.status, badKind.body.error], [400, 'bad_param']);
+  assert.match(badKind.body.message, /no-new-commit/);
   assert.strictEqual(told.status, 200, JSON.stringify(told.body));
   await until(async () => /GOT\[From the Lead: Please rebase on main\]/.test(await R.screen(dev.id)) || null, 'the Dev to be told when idle');
   assert.strictEqual((await R.call('POST', '/lead/tell', { who: dev.id, text: '  ' }, token)).status, 400, 'no empty text');
   const self = await R.call('POST', '/lead/tell', { who: o.lead.id, text: 'hello me' }, token);
   assert.deepStrictEqual([self.status, self.body.error], [409, 'is_lead']);
-  await R.call('POST', '/lead/tell', { who: dev.id, text: 'First line' }, token);
-  await R.call('POST', '/lead/tell', { who: dev.id, text: 'Second line' }, token);
+  await R.call('POST', '/lead/tell', { who: dev.id, text: 'First line', kind: 'dev-asks' }, token);
+  await R.call('POST', '/lead/tell', { who: dev.id, text: 'Second line', kind: 'dev-asks' }, token);
+  await R.call('POST', '/lead/tell', { who: dev.id, text: 'No kind, so no jam' }, token);
   await until(async () => { const sc = await R.screen(dev.id); return /GOT\[From the Lead: First line\]/.test(sc) && /GOT\[From the Lead: Second line\]/.test(sc) || null; }, 'both tells to arrive, none replaced');
   assert.strictEqual((await R.call('POST', '/lead/tell', { who: 'Nobody', text: 'hi' }, token)).status, 404);
 
@@ -96,7 +100,7 @@ test('with Autopilot on and the rung on, tell, stop-command, bring-back and reru
   assert.strictEqual(rerun.status, 404, 'rerun is not refused by Autopilot: it answers for the PR, which is no task here: ' + JSON.stringify(rerun.body));
 
   const jams = (await R.call('GET', '/jams')).body.jams.filter((j) => j.by === 'Lead');
-  assert.deepStrictEqual(jams.map((j) => [j.by, j.kind]), [['Lead', 'other'], ['Lead', 'other'], ['Lead', 'other'], ['Lead', 'stuck-job'], ['Lead', 'dev-idle']]);
+  assert.deepStrictEqual(jams.map((j) => [j.by, j.kind]), [['Lead', 'no-new-commit'], ['Lead', 'dev-asks'], ['Lead', 'dev-asks'], ['Lead', 'stuck-job'], ['Lead', 'dev-idle']]);
   assert.match(jams[0].fix, /^Told .*: Please rebase on main$/);
   assert.deepStrictEqual(jams.slice(1, 3).map((j) => j.fix.replace(/^Told .*: /, '')), ['First line', 'Second line']);
 });
