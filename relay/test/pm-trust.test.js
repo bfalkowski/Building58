@@ -28,7 +28,7 @@ async function room(env) {
       const w = await R.start({ cwd: repo });
       worker = await H.until(() => { try { return { 'X-Office-Token': H.sessionToken(w.sessionId) }; } catch (e) { return null; } }, 'the worker token');
     }
-    return (await R.call('POST', '/tickets', { title, body: 'Do ' + title + '.' }, worker)).body.ticket.id;
+    return (await R.call('POST', '/tickets', { title, body: 'Do ' + title + '.', priority: 'normal', kind: 'feature' }, worker)).body.ticket.id;
   };
   const pmSeat = async () => {
     const pm = await R.start({ cwd: repo, role: 'pm', title: 'PM: an idea' });
@@ -271,6 +271,34 @@ test('a room with Let the PM set the order on reads as rung 3, and one with it o
     } finally { await R.stop(); }
   }
   t.diagnostic('four rooms checked');
+});
+
+test('the sort interval defaults to 6 hours at rung 3 or 4, unless the person set one, and 0 stays off', async () => {
+  const home = () => fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-test-pmsort-')));
+  const write = (h, settings) => { const f = path.join(h, '.office-world', 'settings.json'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(settings)); };
+  const cases = [[{ pmTrust: 4 }, 6], [{ pmTrust: 3 }, 6], [{ pmTrust: 2 }, 0], [{ pmTrust: 1 }, 0], [{ pmTrust: 0 }, 0], [{}, 0], [{ pmTrust: 4, pmSortHours: 0 }, 0], [{ pmTrust: 4, pmSortHours: 2 }, 2]];
+  for (const [settings, want] of cases) {
+    const h = home();
+    write(h, settings);
+    const R = await H.relay({}, h);
+    try {
+      assert.strictEqual((await setting(R, 'pmSortHours')).value, want, JSON.stringify(settings));
+    } finally { await R.stop(); }
+  }
+});
+
+test('raising the rung to 4 turns the sort on, and lowering it turns the sort off again', async (t) => {
+  const { R } = await room({});
+  t.after(R.stop);
+  assert.strictEqual((await setting(R, 'pmSortHours')).value, 0);
+  assert.strictEqual((await rung(R, 4)).status, 200);
+  const on = await setting(R, 'pmSortHours');
+  assert.strictEqual(on.value, 6);
+  assert.strictEqual(on.def, 6);
+  assert.strictEqual((await R.call('POST', '/settings', { values: { pmSortHours: 0 } })).status, 200);
+  assert.strictEqual((await setting(R, 'pmSortHours')).value, 0, 'the person\'s 0 wins');
+  assert.strictEqual((await rung(R, 1)).status, 200);
+  assert.strictEqual((await setting(R, 'pmSortHours')).value, 0);
 });
 
 test('the scheduled sort runs at its interval, writes its summary brief, and never while a start is in progress', async (t) => {

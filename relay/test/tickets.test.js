@@ -57,7 +57,7 @@ for (const [name, store] of [['local', ''], ['memory', path.join(__dirname, 'mem
     const agent = agentHeaders(await until(() => { try { return sessionToken(worker.sessionId); } catch (e) { return null; } }, 'the session'));
     let filed;
     await t.test('an agent files to Triage, under its own name', async () => {
-      const r = await call('POST', '/tickets', { title: 'From an agent', body: 'Found this.', status: 'ready', createdBy: 'you' }, agent);
+      const r = await call('POST', '/tickets', { title: 'From an agent', body: 'Found this.', status: 'ready', createdBy: 'you', priority: 'normal', kind: 'feature' }, agent);
       assert.strictEqual(r.status, 201);
       filed = r.body.ticket;
       assert.strictEqual(filed.status, 'triage');
@@ -65,9 +65,9 @@ for (const [name, store] of [['local', ''], ['memory', path.join(__dirname, 'mem
       assert.strictEqual(filed.repo, repo);
     });
     await t.test('an agent cannot refile what you rejected, but you can', async () => {
-      const a = (await call('POST', '/tickets', { title: 'Turned down', repo }, agent)).body.ticket;
+      const a = (await call('POST', '/tickets', { title: 'Turned down', repo, priority: 'normal', kind: 'feature' }, agent)).body.ticket;
       await call('POST', '/tickets/' + a.id + '/move', { to: 'rejected' });
-      const again = await call('POST', '/tickets', { title: 'turned down' }, agent);
+      const again = await call('POST', '/tickets', { title: 'turned down', priority: 'normal', kind: 'feature' }, agent);
       assert.strictEqual(again.body.duplicate, true);
       assert.strictEqual(again.body.ticket.id, a.id);
       assert.strictEqual(again.body.ticket.status, 'rejected');
@@ -88,7 +88,7 @@ for (const [name, store] of [['local', ''], ['memory', path.join(__dirname, 'mem
     });
     await t.test('the command line tool files a ticket', async () => {
       const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: agent['X-Office-Token'] };
-      const out = execFileSync('node', [path.join(ROOT, 'relay', 'ticket.js'), 'create', 'From', 'the', 'tool', '--body', 'Details', '--priority', 'low'], { env, encoding: 'utf8' });
+      const out = execFileSync('node', [path.join(ROOT, 'relay', 'ticket.js'), 'create', 'From', 'the', 'tool', '--kind', 'feature', '--body', 'Details', '--priority', 'low'], { env, encoding: 'utf8' });
       assert.match(out, /Filed: \S+ {2}From the tool {2}\(waiting in triage\)/);
       assert.match(execFileSync('node', [path.join(ROOT, 'relay', 'ticket.js'), 'list'], { env, encoding: 'utf8' }), /From the tool/);
     });
@@ -100,12 +100,12 @@ for (const [name, store] of [['local', ''], ['memory', path.join(__dirname, 'mem
       const body = 'What to build: a "quoted" word, a `backtick` and $(echo ran) stay as written.\n\nAcceptance criteria:\n- \'single\' quotes, a \\ backslash and $HOME too\n\nOut of scope: none';
       const stored = async (out) => (await call('GET', '/tickets/' + out.match(/Filed: (\S+)/)[1])).body.ticket.body;
       // The command a brief tells a session to type, run by a real shell.
-      const piped = execFileSync('/bin/sh', ['-c', 'node "$CLI" create "Body on stdin" --body - <<\'EOF\'\n' + body + '\nEOF\n'], { env: { ...env, CLI }, encoding: 'utf8' });
+      const piped = execFileSync('/bin/sh', ['-c', 'node "$CLI" create "Body on stdin" --priority normal --kind feature --body - <<\'EOF\'\n' + body + '\nEOF\n'], { env: { ...env, CLI }, encoding: 'utf8' });
       assert.strictEqual(await stored(piped), body);
       const file = path.join(R.home, 'body.md');
       fs.writeFileSync(file, body + '\n');
-      assert.strictEqual(await stored(execFileSync('node', [CLI, 'create', 'Body in a file', '--body-file', file], { env, encoding: 'utf8' })), body);
-      assert.strictEqual(await stored(execFileSync('node', [CLI, 'create', 'Body file on stdin', '--body-file', '-'], { env, input: body, encoding: 'utf8' })), body);
+      assert.strictEqual(await stored(execFileSync('node', [CLI, 'create', 'Body in a file', '--priority', 'normal', '--kind', 'feature', '--body-file', file], { env, encoding: 'utf8' })), body);
+      assert.strictEqual(await stored(execFileSync('node', [CLI, 'create', 'Body file on stdin', '--priority', 'normal', '--kind', 'feature', '--body-file', '-'], { env, input: body, encoding: 'utf8' })), body);
       const fails = (args, input) => { try { execFileSync('node', [CLI, 'create', ...args], { env, input, encoding: 'utf8', stdio: 'pipe' }); } catch (e) { return e.stderr; } assert.fail('it filed: ' + args.join(' ')); };
       assert.match(fails(['Twice', '--body', 'a', '--body-file', file]), /Give the body once/);
       assert.match(fails(['No file', '--body-file', path.join(R.home, 'nope.md')]), /Could not read the body file .*nope\.md: ENOENT/);
@@ -120,7 +120,7 @@ for (const [name, store] of [['local', ''], ['memory', path.join(__dirname, 'mem
     });
     await t.test('a Triage or Ready ticket whose work merged outside the room is done with its PR', async () => {
       const ready = (await call('POST', '/tickets', { title: 'Merged by hand', repo })).body.ticket;
-      const triage = (await call('POST', '/tickets', { title: 'Also merged by hand' }, agent)).body.ticket;
+      const triage = (await call('POST', '/tickets', { title: 'Also merged by hand', priority: 'normal', kind: 'feature' }, agent)).body.ticket;
       const waiting = (await call('POST', '/tickets', { title: 'Waits on it', repo, blockedBy: [ready.id] })).body.ticket;
       for (const pr of [undefined, '', 'not a link', 'http://github.com/o/r/pull/3', 'https://github.com/o/r/issues/3', 'https://github.com/o/r/pull/3/files',
         'https://github.com/o/r/pull/0', 'https://github.com.evil.example/o/r/pull/3', 'https://example.com/o/r/pull/3', 'javascript:alert(1)', 'https://github.com/o/r/pull/3?x=1']) {
@@ -185,7 +185,7 @@ for (const [name, store] of [['local', ''], ['memory', path.join(__dirname, 'mem
     await t.test('a session in a task checkout files against the repo', async () => {
       const inTask = (await call('POST', '/terminals', { cwd: task.worktree })).body;
       const headers = agentHeaders(await until(() => { try { return sessionToken(inTask.sessionId); } catch (e) { return null; } }, 'the session'));
-      const r = await call('POST', '/tickets', { title: 'Found mid task' }, headers);
+      const r = await call('POST', '/tickets', { title: 'Found mid task', priority: 'normal', kind: 'feature' }, headers);
       assert.strictEqual(r.body.ticket.repo, repo);
       await call('POST', '/terminals/' + inTask.id + '/stop', {});
     });
@@ -228,16 +228,16 @@ for (const [name, store] of [['local', ''], ['memory', path.join(__dirname, 'mem
       assert.match((await call('POST', '/tickets/' + b.id + '/edit', { mark: 'hold' })).body.ticket.heldBack, /^On hold/);
       assert.strictEqual((await call('POST', '/tickets/' + b.id + '/edit', { mark: 'hold' }, agent)).status, 403, 'only the person marks a ticket');
       assert.strictEqual((await call('POST', '/tickets/' + a.id + '/edit', { shapes: [] }, agent)).status, 403);
-      const ready = await call('POST', '/tickets', { title: 'Agent design on Ready', shapes: [a.id] }, agent);
+      const ready = await call('POST', '/tickets', { title: 'Agent design on Ready', shapes: [a.id], priority: 'normal', kind: 'feature' }, agent);
       assert.strictEqual(ready.status, 403, 'a session cannot make a ticket the person approved wait');
       assert.strictEqual(ready.body.error, 'bad_shapes');
       assert.match(ready.body.message, new RegExp(a.id + ' left Triage'));
-      const triaged = (await call('POST', '/tickets', { title: 'Agent idea in Triage', body: 'x' }, agent)).body.ticket;
-      const design = await call('POST', '/tickets', { title: 'Agent design on Triage', shapes: [triaged.id] }, agent);
+      const triaged = (await call('POST', '/tickets', { title: 'Agent idea in Triage', body: 'x', priority: 'normal', kind: 'feature' }, agent)).body.ticket;
+      const design = await call('POST', '/tickets', { title: 'Agent design on Triage', shapes: [triaged.id], priority: 'normal', kind: 'feature' }, agent);
       assert.strictEqual(design.status, 201, 'a session may name a ticket still in Triage');
       assert.deepStrictEqual(design.body.ticket.shapes, [triaged.id]);
       assert.strictEqual((await call('POST', '/tickets/' + triaged.id + '/move', { to: 'ready' })).status, 200);
-      const again = await call('POST', '/tickets', { title: 'Agent design on Triage', shapes: [triaged.id] }, agent);
+      const again = await call('POST', '/tickets', { title: 'Agent design on Triage', shapes: [triaged.id], priority: 'normal', kind: 'feature' }, agent);
       assert.strictEqual(again.status, 200, 'filing the same design ticket again after its ticket was approved is a duplicate, not bad_shapes (T-300)');
       assert.strictEqual(again.body.duplicate, true);
       assert.strictEqual(again.body.ticket.id, design.body.ticket.id);
@@ -565,13 +565,13 @@ test('a session files against the repo\'s default branch, not its task\'s base o
   assert.strictEqual(task.base, 'feature');
   const headers = await sessionIn(R, task.worktree);
 
-  const filed = (await R.call('POST', '/tickets', { title: 'Found mid task', base: 'feature' }, headers)).body.ticket;
+  const filed = (await R.call('POST', '/tickets', { title: 'Found mid task', base: 'feature', priority: 'normal', kind: 'feature' }, headers)).body.ticket;
   assert.strictEqual(filed.repo, R.repo);
   assert.strictEqual(filed.base, 'main', 'not the task\'s base, and what it asks for does not count');
 
   gitIn(task.worktree, 'checkout', '-q', '--detach');
-  assert.strictEqual((await R.call('POST', '/tickets', { title: 'Found while detached' }, headers)).body.ticket.base, 'main');
-  assert.strictEqual((await R.call('POST', '/tickets', { title: 'From a plain session' }, await sessionIn(R, wt))).body.ticket.base, 'main');
+  assert.strictEqual((await R.call('POST', '/tickets', { title: 'Found while detached', priority: 'normal', kind: 'feature' }, headers)).body.ticket.base, 'main');
+  assert.strictEqual((await R.call('POST', '/tickets', { title: 'From a plain session', priority: 'normal', kind: 'feature' }, await sessionIn(R, wt))).body.ticket.base, 'main');
 
   await R.call('POST', '/tickets/' + filed.id + '/move', { to: 'ready' });
   const next = (await R.call('POST', '/tickets/' + filed.id + '/start', {})).body.task;
@@ -589,7 +589,7 @@ test('the default branch is the one the remote names, even when the main folder 
   gitIn(R.repo, 'fetch', '-q', 'origin');
   gitIn(R.repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk');
   gitIn(R.repo, 'checkout', '-q', '-b', 'old');
-  const r = await R.call('POST', '/tickets', { title: 'From the Lead' }, await sessionIn(R, R.repo));
+  const r = await R.call('POST', '/tickets', { title: 'From the Lead', priority: 'normal', kind: 'feature' }, await sessionIn(R, R.repo));
   assert.strictEqual(r.body.ticket.base, 'trunk');
 });
 // T-5: the PM asked from a linked worktree works there, not in the main folder, and files against its branch.
@@ -609,7 +609,7 @@ test('the PM asked from a linked worktree reads that branch and files against it
   assert.strictEqual(filed.repo, R.repo, 'the ticket still belongs to the repo');
   assert.strictEqual(filed.createdBy, 'PM');
   // A plain session in the same folder still files against the default branch.
-  assert.strictEqual((await R.call('POST', '/tickets', { title: 'From a worker' }, await sessionIn(R, wt))).body.ticket.base, 'main');
+  assert.strictEqual((await R.call('POST', '/tickets', { title: 'From a worker', priority: 'normal', kind: 'feature' }, await sessionIn(R, wt))).body.ticket.base, 'main');
   gitIn(wt, 'checkout', '-q', '-b', 'fix#12');
   const later = (await R.call('POST', '/tickets', { title: 'Later from the PM', body: PM_BODY }, agentHeaders(sessionToken(pm.sessionId)))).body.ticket;
   assert.strictEqual(later.base, 'feature', 'the branch is read when you ask, so switching the folder later does not change it');
@@ -695,7 +695,7 @@ test('a PM that leaves a file keeps its checkout, and the checkouts route names 
 test('with no remote and no main or master, a session files against the main folder\'s branch', async (t) => {
   const R = await relay(); t.after(R.stop);
   gitIn(R.repo, 'branch', '-m', 'main', 'develop');
-  const r = await R.call('POST', '/tickets', { title: 'Odd repo' }, await sessionIn(R, R.repo));
+  const r = await R.call('POST', '/tickets', { title: 'Odd repo', priority: 'normal', kind: 'feature' }, await sessionIn(R, R.repo));
   assert.strictEqual(r.body.ticket.base, 'develop');
 });
 test('a person can change a ticket\'s base before it starts, and the brief follows', async (t) => {
@@ -704,7 +704,7 @@ test('a person can change a ticket\'s base before it starts, and the brief follo
   const filed = (await R.call('POST', '/tickets', { title: 'Wrong base', repo: wt })).body.ticket;
   assert.strictEqual(filed.base, 'feature');
   const agent = await sessionIn(R, wt);
-  const triaged = (await R.call('POST', '/tickets', { title: 'From an agent' }, agent)).body.ticket;
+  const triaged = (await R.call('POST', '/tickets', { title: 'From an agent', priority: 'normal', kind: 'feature' }, agent)).body.ticket;
 
   for (const [base, error] of [['', 'bad_base'], ['fix#12', 'bad_base'], ['nope', 'no_base']]) {
     const r = await R.call('POST', '/tickets/' + filed.id + '/edit', { base });
@@ -749,18 +749,18 @@ for (const [name, store] of [['local', ''], ['github', path.join(__dirname, '..'
     assert.strictEqual(bad.body.error, 'bad_kind');
 
     // A session files with one of the kinds there are, and cannot add one.
-    assert.match(cli('create', 'A flaky test', '--kind', 'tests', '--body', 'Fix it'), /Filed: \S+ {2}A flaky test/);
+    assert.match(cli('create', 'A flaky test', '--kind', 'tests', '--priority', 'normal', '--body', 'Fix it'), /Filed: \S+ {2}A flaky test/);
     const fromCli = (await R.call('GET', '/tickets')).body.tickets.find((x) => x.title === 'A flaky test');
     assert.strictEqual(fromCli.kind, 'tests');
     assert.strictEqual(fromCli.status, 'triage');
     assert.match(cli('list'), /A flaky test {2}\(kind tests\)/);
-    assert.throws(() => cli('create', 'A chore', '--kind', 'chore', '--body', 'Tidy'), /Only the person adds a new kind/);
+    assert.throws(() => cli('create', 'A chore', '--kind', 'chore', '--priority', 'normal', '--body', 'Tidy'), /Only the person adds a new kind/);
     // The person adds one by giving it, and then a session can use it too.
     const chore = await R.call('POST', '/tickets', { title: 'Tidy the logs', repo: R.repo, kind: 'chore' });
     assert.strictEqual(chore.status, 201, JSON.stringify(chore.body));
     assert.deepStrictEqual((await R.call('GET', '/tickets')).body.kinds, ['docs', 'tests', 'bug', 'feature', 'jam', 'chore']);
     assert.match(cli('kinds'), /^docs\ntests\nbug\nfeature\njam\nchore\n$/);
-    assert.match(cli('create', 'Another chore', '--kind', 'chore', '--body', 'Tidy'), /Filed:/);
+    assert.match(cli('create', 'Another chore', '--kind', 'chore', '--priority', 'normal', '--body', 'Tidy'), /Filed:/);
 
     // Only the person changes it: a session's token cannot.
     assert.strictEqual((await R.call('POST', '/tickets/' + docs.id + '/edit', { kind: 'bug' }, agent)).status, 403, 'not a session');
@@ -792,7 +792,7 @@ for (const [name, store] of [['local', ''], ['github', path.join(__dirname, '..'
 
     const first = (await R.call('POST', '/tickets', { title: 'Lay the floor', body: 'Tiles first.', repo: R.repo, priority: 'high' })).body.ticket;
     const body = 'What to build: a "quoted" word and a `backtick`.\n\nAcceptance criteria:\n- it shows';
-    const filed = cli('create', 'Paint the walls', '--priority', 'low', '--blocked-by', first.id, '--body', body).match(/Filed: (\S+)/)[1];
+    const filed = cli('create', 'Paint the walls', '--priority', 'low', '--blocked-by', first.id, '--kind', 'feature', '--body', body).match(/Filed: (\S+)/)[1];
     const by = (await R.call('GET', '/tickets/' + filed)).body.ticket.createdBy;
 
     const out = cli('show', filed);
@@ -837,13 +837,13 @@ for (const [name, store] of [['local', ''], ['github', path.join(__dirname, '..'
     assert.deepStrictEqual((await R.call('GET', '/tickets')).body.labels, ['flaky', 'tests'], 'the labels in use, A to Z');
 
     // A session files with labels there are, and cannot add one.
-    assert.match(cli('create', 'Another flaky test', '--label', 'flaky', '--body', 'Fix it'), /Filed:/);
+    assert.match(cli('create', 'Another flaky test', '--label', 'flaky', '--priority', 'normal', '--kind', 'feature', '--body', 'Fix it'), /Filed:/);
     const fromCli = (await R.call('GET', '/tickets')).body.tickets.find((x) => x.title === 'Another flaky test');
     assert.deepStrictEqual(fromCli.labels, ['flaky']);
-    assert.match(cli('list'), /Another flaky test {2}\(labels flaky\)/);
+    assert.match(cli('list'), /Another flaky test {2}\(kind feature\) {2}\(labels flaky\)/);
     assert.match(cli('labels'), /^flaky\ntests\n$/);
-    assert.throws(() => cli('create', 'A chore', '--label', 'chore', '--body', 'Tidy'), /Only the person adds a new label/);
-    assert.throws(() => cli('create', 'A manager note', '--label', 'manager', '--body', 'Look'), /Only the person adds a new label/, 'the manager\'s own label is not open to a session');
+    assert.throws(() => cli('create', 'A chore', '--label', 'chore', '--priority', 'normal', '--kind', 'feature', '--body', 'Tidy'), /Only the person adds a new label/);
+    assert.throws(() => cli('create', 'A manager note', '--label', 'manager', '--priority', 'normal', '--kind', 'feature', '--body', 'Look'), /Only the person adds a new label/, 'the manager\'s own label is not open to a session');
 
     // Only the person changes them: a session's token cannot.
     assert.strictEqual((await R.call('POST', '/tickets/' + flaky.id + '/edit', { labels: ['tests'] }, agent)).status, 403, 'not a session');
@@ -975,7 +975,7 @@ test('the same title is a duplicate only on the same branch', async (t) => {
   const onMain = await R.call('POST', '/tickets', { title: 'Fix login', repo: R.repo });
   await R.call('POST', '/tickets/' + onMain.body.ticket.id + '/move', { to: 'rejected' });
   const agent = await sessionIn(R, a);
-  const fromAgent = (await R.call('POST', '/tickets', { title: 'Fix login' }, agent)).body;
+  const fromAgent = (await R.call('POST', '/tickets', { title: 'Fix login', priority: 'normal', kind: 'feature' }, agent)).body;
   assert.strictEqual(fromAgent.ticket.id, onMain.body.ticket.id, 'an agent files on main, wherever it is');
   assert.strictEqual(fromAgent.ticket.status, 'rejected', 'and a rejection still holds on its own branch');
 });
