@@ -217,13 +217,50 @@ function nameOf(t) {
   const work = terminal.workOfTerm(t);
   return clean(t.who, 40) || (t.lead ? 'Lead' : work && work.ticket ? (work.role === 'reviewer' ? 'Reviewer of ' : 'Worker on ') + work.ticket : 'Session ' + t.sessionId.slice(0, 8));
 }
-function mentioned(channel, text) {
-  const found = new Set();
+const ROLE_WORDS = {
+  Lead: { words: ['lead', 'tech-lead', 'techlead', 'team-lead'], is: (t) => !!t.lead },
+  PM: { words: ['pm', 'product-manager', 'productmanager', 'product_manager', 'the-pm'], is: (t) => t.role === 'pm' },
+  Manager: { words: ['manager', 'mgr', 'eng-manager'], is: (t) => t.role === 'manager' },
+  COO: { words: ['coo', 'ops'], is: (t) => t.role === 'coo' },
+  Security: { words: ['security', 'sec', 'security-officer'], is: (t) => t.role === 'security' }
+};
+const reviewerWord = (t) => {
+  const work = t.role === 'reviewer' && terminal.workOfTerm(t);
+  return work && work.ticket ? 'reviewer-' + String(work.ticket).toLowerCase() : null;
+};
+function sessionMatches(t, word) {
+  if (t.who && t.who.toLowerCase() === word) return true;
+  if (reviewerWord(t) === word) return true;
+  return Object.values(ROLE_WORDS).some((r) => r.words.includes(word) && r.is(t));
+}
+function mentionReport(channel, text) {
+  const found = new Set(), nobody = [];
+  const all = terminal.all(channel);
   for (const m of text.matchAll(MENTION)) {
     const word = m[2].replace(/[.-]+$/, '').toLowerCase();
-    for (const t of terminal.all(channel)) if ((t.who && t.who.toLowerCase() === word) || (word === 'lead' && t.lead)) found.add(t);
+    let hit = all.filter((t) => sessionMatches(t, word));
+    if (!hit.length && word.endsWith('s')) hit = all.filter((t) => sessionMatches(t, word.slice(0, -1)));
+    if (hit.length) hit.forEach((t) => found.add(t));
+    else if (!nobody.includes(m[2])) nobody.push(m[2]);
   }
-  return [...found];
+  return { found: [...found], nobody };
+}
+function whoCanBeMentioned(channel) {
+  const out = [], running = new Set();
+  for (const t of terminal.all(channel)) {
+    const roles = Object.entries(ROLE_WORDS).filter(([, r]) => r.is(t)).map(([k]) => k);
+    roles.forEach((k) => running.add(k));
+    const rw = reviewerWord(t);
+    if (rw) roles.push('Reviewer');
+    if (t.who) out.push('@' + t.who + (roles.length ? ' (' + roles.join(', ') + ')' : ''));
+    else for (const k of roles) out.push('@' + k);
+    if (rw) out.push('@' + rw);
+  }
+  for (const r of Object.keys(ROLE_WORDS)) if (!running.has(r)) out.push('@' + r + ' (not running)');
+  return out;
+}
+function nobodyNote(channel, nobody, told) {
+  return 'Nobody is called ' + nobody.map((w) => '@' + w).join(' or ') + '. The sessions are: ' + whoCanBeMentioned(channel).join(', ') + '.' + (told ? '' : ' Nobody was told.');
 }
 function mentionText(rooms) {
   return 'The room chat board has new posts that mention you, in ' + rooms.map((r) => '#' + r).join(' and ') +
@@ -257,10 +294,11 @@ async function post(channel, name, body, agent) {
     lastPost.set(gapKey, Date.now());
   }
   const from = agent ? nameOf(agent) + (agent.lead && agent.who ? ' (Lead)' : '') : 'the person';
-  const targets = mentioned(channel, text).filter((t) => t !== agent);
+  const report = mentionReport(channel, text), targets = report.found.filter((t) => t !== agent);
   const p = add(room, { from, by: agent ? 'session' : 'person', text });
   if (targets.length === 1) { p.mention = nameOf(targets[0]); mention(channel, targets[0], room); }
   else if (targets.length > 1) p.note = 'It mentions ' + targets.length + ' sessions, so nobody was told. Mention one at a time.';
+  if (report.nobody.length) p.note = (p.note ? p.note + ' ' : '') + clean(nobodyNote(channel, report.nobody, targets.length === 1), MAX_TEXT);
   save();
   return [201, { ok: true, post: p, room: roomView(room) }];
 }
