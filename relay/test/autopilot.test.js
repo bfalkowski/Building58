@@ -715,6 +715,66 @@ test('the person\'s Fix it lifts the push hold, a later review counts, and the L
   });
 });
 
+test('Fix it on a PR handed over for a protected file lifts the push hold and keeps the hand-over and the card', async (t) => {
+  const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
+  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '0' });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
+  const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
+  sh(R.home, 'init', '-q', '--bare', origin);
+  fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
+  sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
+  sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
+  sh(repo, 'config', 'core.hooksPath', path.resolve(__dirname, '..', '..', '.githooks'));
+  const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
+  const say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  const task = async () => (await R.call('GET', '/tasks')).body.tasks[0];
+  const tokenOf = (s) => until(() => { try { return { 'X-Office-Token': sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'its token');
+  const ticket = (await R.call('POST', '/tickets', { title: 'Make a.txt say hello', repo })).body.ticket;
+  await R.call('POST', '/autopilot', { on: true, only: ticket.id });
+  const x = await until(task, 'the task'), wt = x.worktree;
+  const dev = (await terminals()).find((y) => y.id === x.worker.terminal);
+  let head = null, comments = [], n = 0;
+  const answer = () => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }, { filename: 'CLAUDE.md' }], 'repos/acme/widgets/issues/7/comments': comments } }));
+  const commit = () => {
+    fs.writeFileSync(path.join(wt, 'a.txt'), 'hello ' + (++n) + '\n');
+    sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello ' + n);
+    return sh(wt, 'rev-parse', 'HEAD');
+  };
+  // A plain git push, so the pre-push hook runs, as it does in a Dev's checkout.
+  const push = () => {
+    const r = require('child_process').spawnSync('git', ['push', origin, 'HEAD:refs/pull/7/head'], { cwd: wt, encoding: 'utf8' });
+    if (r.status === 0) { sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD'); head = sh(wt, 'rev-parse', 'HEAD'); answer(); }
+    return { ok: r.status === 0, out: r.stdout + r.stderr };
+  };
+  const review = async (id) => {
+    const got = await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: prBrief(PR) }), r = got.body;
+    assert.strictEqual(got.status, 201, JSON.stringify(r));
+    assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind: 'merge' }, await tokenOf(r))).status, 200);
+    await say(r, 'UserPromptSubmit');
+    await say(r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-' + id } });
+    await say(r, 'Stop');
+    await until(async () => !(await terminals()).some((y) => y.id === r.id), 'the reviewer to leave');
+    await until(async () => !(await R.call('GET', '/checkouts')).body.checkouts.some((c) => c.id === r.checkout.id), 'its checkout to go');
+  };
+  const reviewed = commit();
+  assert.ok(push().ok, 'no mark yet, so the first push goes through');
+  await say(dev, 'UserPromptSubmit');
+  await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
+  await review(101);
+  assert.deepStrictEqual(await until(() => markOf(wt), 'the push hold'), { pr: PR, commit: reviewed, base: 'main' });
+  await say(dev, 'Stop');
+  await until(async () => (await task()).state === 'waiting_on_you', 'the hand-over');
+  assert.ok(markOf(wt), 'the push hold stands');
+  const r = await R.call('POST', '/autopilot/fix', { task: x.id });
+  assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+  assert.strictEqual(markOf(wt), null, 'the push hold is lifted');
+  assert.strictEqual((await task()).state, 'waiting_on_you', 'the card does not move');
+  const now = await task();
+  assert.ok(!now.history.some((h) => h.type === 'moved' && h.to === 'changes_requested'), 'it never went to Changes requested');
+  const run = (await R.call('GET', '/autopilot')).body.runs.recent.concat((await R.call('GET', '/autopilot')).body.runs.active || []).find((y) => y.task === x.id);
+  assert.ok(!run || !run.handed || run.handed.reason === 'protected-file', 'the hand-over reason is unchanged');
+});
+
 test('a PR that changes CLAUDE.md waits on the person, and is done once the person merges it', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300' });

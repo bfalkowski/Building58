@@ -841,16 +841,18 @@ function decideFix(channel, task, by) {
   const v = rec && postedOf(rec).slice(-1)[0];
   if (!task || !task.pr || task.state === 'done') return [409, { ok: false, error: 'no_pr', message: 'Only a task with an open PR has a push hold to lift.' }];
   if (!v || v.kind !== 'merge' || !v.commit) return [409, { ok: false, error: 'no_merge_verdict', message: 'The latest posted verdict on PR ' + number(task.pr) + ' does not say merge, so there is no push hold to lift.' }];
+  const keep = handedReasonOf(rec) === 'protected-file';
   const who = by === 'you' ? 'You' : 'The Lead', held = handedReasonOf(rec) === 'dev-says-bug' ? (String(rec.handedOver || '').match(HELD_URL) || [])[0] : null;
   rec.verdicts.push({ kind: 'fix', commit: v.commit, by, sessionId: null, at: new Date().toISOString(), posted: 'decided by ' + by });
-  dropHandOver(rec); rec.roundsFrom = postedOf(rec).length; rec.act = 'wait'; rec.why = null;
+  if (!keep) dropHandOver(rec);
+  rec.roundsFrom = postedOf(rec).length; rec.act = 'wait'; rec.why = null;
   reviews.giveReview(channel, task.pr);
   const none = reviews.noReview(channel, task.pr), after = none ? ' No follow-up review will start, since ' + none + '. Start one with Get a review.' : ' A follow-up review checks the fix.';
   if (chOf(channel).stuck) delete chOf(channel).stuck[task.id];
   save();
   holdPushes(channel, task);
   const why = who + ' decided a finding on PR ' + number(task.pr) + ' must be fixed, so the review of ' + v.commit.slice(0, 7) + ' counts as fix.';
-  if (task.state === 'changes_requested') tasks.record(task, { type: 'note', note: why }); else tasks.setState(channel, task, 'changes_requested', by, why);
+  if (keep || task.state === 'changes_requested') tasks.record(task, { type: 'note', note: why }); else tasks.setState(channel, task, 'changes_requested', by, why);
   tasks.save();
   delivery.save(channel, { key: 'autopilot-fix ' + task.pr, terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
     text: (by === 'you' ? 'The person' : 'The Lead') + ' decided that a finding on your PR ' + task.pr + ' must be fixed in this PR' + (held ? ', as you said in ' + oneLine(held, 200) : '') + '. Fix it, run the tests, and push. The push hold is lifted.' + after });

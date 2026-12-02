@@ -91,4 +91,15 @@ test('Autopilot reads a merge verdict as covering a skipped merge of main, and a
   assert.strictEqual(forPr(pr(head), ['relay/x.js'], seen(), 1, 6).act, 'merge');
   assert.strictEqual(forPr(pr('b'.repeat(40)), ['relay/x.js'], seen(), 1, 6).act, 'wait');
 });
+test('a fix verdict on the reviewed commit brings the Dev back after the Dev merged main and its session ended', async () => {
+  const r = repo(), rec = ready(r);
+  r.sh('merge', '-q', '--no-edit', 'main');
+  const head = r.sh('rev-parse', 'HEAD');
+  await Promise.all(owed(r, rec, head));
+  const green = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
+  const pr = { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: green };
+  const verdict = { kind: 'fix', commit: r.reviewed, posted: true };
+  const seen = mainMerge.coveredVerdict(verdict, reviews.coveredHead('c', PR, verdict.commit));
+  assert.strictEqual(forPr(pr, ['relay/x.js'], seen, 1, 6, true).act, 'bring-back');
+});
 test.after(() => setImmediate(() => process.exit(process.exitCode || 0)));

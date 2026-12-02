@@ -22,6 +22,6 @@ function coveredHead(rec, commit) {
   for (let i = 0; rec && rec.covers && rec.covers[at] && i < 1000; i++) at = rec.covers[at];
   return at;
 }
-const coveredVerdict = (v, head) => (v && v.kind === 'merge' && head && head !== v.commit ? Object.assign({}, v, { commit: head }) : v);
+const coveredVerdict = (v, head) => (v && ['merge', 'fix'].includes(v.kind) && head && head !== v.commit ? Object.assign({}, v, { commit: head }) : v);
 
 module.exports = { coveredHead, coveredVerdict, sameOwnChanges, noteMerge, roundsLine };
