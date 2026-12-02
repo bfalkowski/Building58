@@ -56,6 +56,7 @@ const toolOpen = () => terminal.everyone().some((t) => t.toolAt && Date.now() - 
 const minutesOf = (ms) => Math.max(0, Math.round(ms / 60000));
 let job = null;
 let pulling = false;
+let HOME_CTX = null;
 let lastNote = null, noteAt = null;
 let lastReloads = 0;
 const HOLD = () => config.get('updateHoldMinutes') * 60 * 1000;
@@ -366,6 +367,7 @@ async function pageCheck(port) {
 }
 
 function begin(ctx) {
+  HOME_CTX = ctx;
   const loop = steps.read(DIR);
   if (!loop) return;
   if (!STEPPING()) { steps.clear(); note(ctx, 'An Update going through merges one at a time ended, since this relay runs without RELAY_ROLLBACK=1.', loop.channel, null); return; }
@@ -416,4 +418,4 @@ async function pullMoreSteps(ctx) {
   } finally { pulling = false; }
 }
 
-module.exports = { handle, isRelayFile, run, updating, restarting, waiting, begin, DIR };
+module.exports = { handle, isRelayFile, run, updating, restarting, waiting, begin, DIR, BRANCH, loaded: () => LOADED, ctxOf: () => HOME_CTX };

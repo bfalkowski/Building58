@@ -151,7 +151,7 @@
       <tr><td><span class="ui">Check every</span></td><td class="plain">20 seconds</td><td><code>RELAY_AUTOPILOT_TICK_MS</code></td><td>How often Autopilot checks its PRs and the Ready column.</td></tr>
       <tr><td><span class="ui">Watch PRs every</span></td><td class="plain">120 seconds</td><td><code>RELAY_PR_WATCH_SECONDS</code></td><td>How often the PR watch reads each open task PR.</td></tr>
       <tr><td><span class="ui">Check GitHub for the chat every</span></td><td class="plain">60 seconds</td><td><code>RELAY_CHAT_POLL_SECONDS</code></td><td>How often the relay asks GitHub about PRs, to post their news on the chat board.</td></tr>
-      <tr><td><span class="ui">Check whether main moved every</span></td><td class="plain">60 seconds</td><td><code>RELAY_MAIN_POLL_SECONDS</code></td><td>How often the relay asks origin where its default branch points, with git ls-remote in the relay's folder, to say in #office when it moved.</td></tr>
+      <tr><td><span class="ui">Check whether main moved every</span></td><td class="plain">60 seconds</td><td><code>RELAY_MAIN_POLL_SECONDS</code></td><td>How often the relay asks origin where its default branch points, with git ls-remote in the relay's folder, to say in #office when it moved. Each look also starts an <a href="running.html#update-starts">Update</a> when the relay does not run origin's main, through the checks the Update button uses. At <code>0</code> it does neither.</td></tr>
     </tbody>
   </table>
 

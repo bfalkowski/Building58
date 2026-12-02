@@ -190,7 +190,12 @@ function reviewPostFor(comments, { login, since, commit, kind }) {
 const stalls = (x) => !x.devBusy && !x.reviewing && !x.waitsOnCi && !x.waitsForDesk && !x.waitsOnPerson && !x.bringBack;
 
 const realOf = (f) => { try { return fs.realpathSync(f); } catch (e) { return path.resolve(String(f)); } };
-const pullsRelay = (taskRepo, relayDir) => !!taskRepo && realOf(taskRepo) === realOf(relayDir);
+const pullsRelay = (taskRepo, relayDir, taskBase, relayBranch) => {
+  if (!taskRepo) return false;
+  if (realOf(taskRepo) === realOf(relayDir)) return true;
+  const { githubOf } = require('./github-repo.js'), mine = githubOf(relayDir);
+  return !!mine && githubOf(taskRepo) === mine && (taskBase || 'main') === (relayBranch || 'main');
+};
 
 function ownTurn(rec, dev) {
   if (!rec.conflictTypedAt || rec.conflictTurnAt || !dev || dev.exited) return false;

@@ -228,7 +228,7 @@ test('the most urgent kind comes first, and every kind has a rule', () => {
   const dev = seat({ task: 'k1' }), asker = seat({ terminal: 'bbbbbbbbbbbb', who: 'Bo', live: 'waiting', message: 'Claude needs your permission to use Bash' });
   const items = listOf({ seats: [dev, asker], tasks: [task({ owner: dev.terminal }), task({ id: 'k2', ticket: 'T-6', state: 'in_review', pr: PR, prOpen: true, onlyYouMerge: 'only you' })] });
   assert.deepStrictEqual(kinds(items), ['permission', 'merge', 'prompt']);
-  assert.deepStrictEqual(KINDS, ['relay', 'permission', 'question', 'desks', 'main', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone']);
+  assert.deepStrictEqual(KINDS, ['relay', 'permission', 'question', 'desks', 'main', 'relay-behind', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone']);
 });
 
 // T-374: reviews waited for a desk, and every desk was held by a session the relay may not stop.
@@ -311,4 +311,12 @@ test('a PR handed over because no review can start offers Get a review', () => {
   const [item] = listOf({ seats: [], tasks: [task({ state: 'waiting_on_you', pr: PR, prOpen: true, repo: '/work/repo', handedOver: why, outOfReviews: true })] });
   assert.strictEqual(item.kind, 'handed-over');
   assert.deepStrictEqual(item.link, { url: PR, review: { pr: PR, from: '/work/repo' } });
+});
+
+test('a relay behind main says what it runs and how far behind, and a relay that is not behind says nothing', () => {
+  const line = (behind) => listOf({ behind }).filter((i) => i.kind === 'relay-behind').map((i) => i.line);
+  assert.deepStrictEqual(line({ running: '4996344abcdef', date: '2026-11-29 19:12 UTC', merges: 7 }), ['The relay runs 4996344 from 2026-11-29 19:12 UTC, 7 merges behind main. Press Update in the room bar.']);
+  assert.match(line({ running: '4996344abcdef', date: '2026-11-29 19:12 UTC', merges: 1 })[0], /, 1 merge behind main\./);
+  assert.match(line({ running: '4996344abcdef', date: 'an earlier commit', merges: 0 })[0], /, behind main\./);
+  assert.deepStrictEqual(line(null), []);
 });

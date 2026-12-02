@@ -560,7 +560,7 @@ function markDone(channel, task) {
   const w = terminal.find(channel, task.owner && task.owner.terminal);
   if (w && !w.exited && w.state !== 'working' && w.state !== 'waiting') terminal.stop(w);
   note(channel, (task.ticket || 'Task ' + task.id) + ' is done: PR ' + number(task.pr) + ' merged.');
-  if (plan.pullsRelay(task.repo, update.DIR)) pullMain(channel);
+  if (plan.pullsRelay(task.repo, update.DIR, task.base, update.BRANCH)) pullMain(channel);
 }
 async function mergedYet(channel, task) {
   let pr;
