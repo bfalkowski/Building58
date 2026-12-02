@@ -59,11 +59,12 @@ function slots({ dir = DIR, size, started = Date.now() } = {}) {
       fs.mkdirSync(dir, { recursive: true });
       for (const n of [...held]) keep(n);
       if (waiting) { if (fs.existsSync(waitFile)) touch(waitFile); else fs.writeFileSync(waitFile, me); }
-    } catch (e) { /* the folder or a file is gone or unwritable: try again at the next beat */ }
+    } catch (e) { /* retry at the next beat */ }
   }, RECHECK_MS);
   heartbeat.unref();
 
-  const olderWaits = () => (fs.mkdirSync(dir, { recursive: true }), fs.readdirSync(dir)).filter((f) => f.startsWith('wait-') && f < waitName).filter((f) => {
+  const waitFiles = () => { fs.mkdirSync(dir, { recursive: true }); return fs.readdirSync(dir); };
+  const olderWaits = () => waitFiles().filter((f) => f.startsWith('wait-') && f < waitName).filter((f) => {
     removeIfDead(path.join(dir, f));
     return fs.existsSync(path.join(dir, f));
   });

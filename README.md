@@ -106,8 +106,8 @@ prints `waiting for a test slot` once, and when a slot frees, the run that start
 A run killed while it held or waited for a slot blocks no one for more than 30 seconds. A run
 that was frozen for more than 30 seconds, for example while the computer slept, writes its wait
 file again, takes back a slot nobody else took, and waits for a new slot when another run took
-its slot. A file that has not ended after 10 minutes (`TEST_FILE_SECONDS` sets it) is stopped with everything it started, and fails, so one
-stuck file cannot hang the run. A file that has ended, but whose output a process it started
+its slot. A file that has not ended after 10 minutes (`TEST_FILE_SECONDS` sets it) is stopped
+with everything it started, and fails, so one stuck file cannot hang the run. A file that has ended, but whose output a process it started
 still holds 5 seconds later, also fails at once, with a message that says so. A file you run with `node --test`
 yourself gets your own home folder.
 
