@@ -1,0 +1,50 @@
+// Starts an Update when origin's main is ahead of the code this relay runs, and keeps what Needs you says
+// about it. main-moves.js calls check on each look at origin. An update that Autopilot or a person starts
+// is left to finish, and one the same target sees twice in a row starts here, so a merge in a clone of
+// another folder, or one made while the relay was down, still reaches the room. It tries each target once
+// every RETRY_MS. See docs/manual/running.html#update.
+'use strict';
+const tasks = require('./tasks.js');
+const update = require('./update.js');
+
+const BEHIND_MS = 60 * 60 * 1000;
+const RETRY_MS = 10 * 60 * 1000;
+let seen = null, tried = null, measured = null;
+
+const dateOf = (sec) => new Date(sec * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+
+async function measure(running, target) {
+  const dir = update.DIR;
+  try {
+    await tasks.git(dir, ['cat-file', '-e', target + '^{commit}']);
+    const ran = Number(await tasks.git(dir, ['log', '-1', '--format=%ct', running]));
+    const between = (await tasks.git(dir, ['log', '--first-parent', '--reverse', '--format=%ct', running + '..' + target])).split('\n').filter(Boolean).map(Number);
+    const changed = (await tasks.git(dir, ['diff', '--name-only', running, target])).split('\n').filter(Boolean);
+    return { running, target, date: dateOf(ran), merges: between.length, since: (between[0] || ran) * 1000, relay: changed.some(update.isRelayFile) };
+  } catch (e) { return null; }
+}
+
+async function check(target, now = Date.now()) {
+  const running = update.loaded();
+  if (!running || !target || running === target) { seen = null; measured = null; return null; }
+  if (update.updating()) return null;
+  measured = (await measure(running, target)) || measured || { running, target, date: 'an earlier commit', merges: 0, since: now };
+  if (measured.running !== running) measured = { running, target, date: 'an earlier commit', merges: 0, since: now };
+  const again = seen && seen.target === target;
+  seen = { target, at: seen && again ? seen.at : now };
+  if (!again || (tried && tried.target === target && now - tried.at < RETRY_MS)) return null;
+  tried = { target, at: now };
+  const ctx = update.ctxOf();
+  if (!ctx) return null;
+  ctx.log('The relay runs ' + running.slice(0, 7) + ' and origin\'s main is at ' + target.slice(0, 7) + ', so the main poll starts an update.');
+  const [status, out] = await update.run(ctx).catch((e) => [500, { message: e.message }]);
+  measured = (await measure(running, target)) || measured;
+  return { status, message: out.message };
+}
+
+function behindOf(now = Date.now()) {
+  return measured && measured.relay !== false && now - measured.since > BEHIND_MS ? { running: measured.running, date: measured.date, merges: measured.merges } : null;
+}
+const reset = () => { seen = null; tried = null; measured = null; };
+
+module.exports = { check, behindOf, reset, BEHIND_MS };

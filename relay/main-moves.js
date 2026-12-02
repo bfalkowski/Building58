@@ -8,7 +8,9 @@
 const config = require('./config.js');
 const tasks = require('./tasks.js');
 const chat = require('./chat.js');
-const { DIR } = require('./update.js');
+const update = require('./update.js');
+const behind = require('./relay-behind.js');
+const { DIR } = update;
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
@@ -41,8 +43,9 @@ async function look() {
     failing = false;
     const was = seen;
     seen = now;
-    if (!was || was.branch !== now.branch) { log('Watching ' + now.branch + ' on origin at ' + now.sha.slice(0, 7) + '.'); return; }
-    if (was.sha !== now.sha) chat.announceAll(now.branch + ' moved on origin, from ' + was.sha.slice(0, 7) + ' to ' + now.sha.slice(0, 7) + '.');
+    if (!was || was.branch !== now.branch) log('Watching ' + now.branch + ' on origin at ' + now.sha.slice(0, 7) + '.');
+    else if (was.sha !== now.sha) chat.announceAll(now.branch + ' moved on origin, from ' + was.sha.slice(0, 7) + ' to ' + now.sha.slice(0, 7) + '.');
+    if (now.branch === update.BRANCH) await behind.check(now.sha).catch((e) => log('Could not check whether the relay is behind main: ' + e.message));
   } finally { looking = false; }
 }
 config.every('mainPollSeconds', look, 5000);

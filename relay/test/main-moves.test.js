@@ -74,3 +74,18 @@ test('when origin cannot be asked, the log says so once, and again when it answe
   assert.ok(R.output().includes('Origin answers again.'));
   assert.strictEqual(cannot(), 1);
 });
+
+test('a relay behind origin starts its own update, and says so in the log', async (t) => {
+  const R0 = await relay({});
+  const home = R0.home;
+  await R0.kill();
+  const src = makeRepo(home, 'src'), origin = path.join(home, 'origin.git'), dir = path.join(home, 'relay-folder');
+  sh(home, 'clone', '-q', '--bare', src, origin); sh(home, 'clone', '-q', origin, dir); sh(src, 'remote', 'add', 'origin', origin);
+  const R = await relay({ RELAY_UPDATE_DIR: dir, RELAY_MAIN_POLL_SECONDS: '1' }, home);
+  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
+  await watching(R, sh(src, 'rev-parse', 'HEAD'));
+  const next = push(src, 'one');
+  await until(() => R.output().includes('so the main poll starts an update.'), 'the poll to start an update');
+  await until(() => sh(dir, 'rev-parse', 'HEAD') === next, 'the relay\'s folder to take the merge');
+  assert.ok(R.output().includes('origin\'s main is at ' + next.slice(0, 7)));
+});
