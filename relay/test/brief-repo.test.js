@@ -47,15 +47,14 @@ test('the wait advice does not name timeout', () => {
   assert.ok(!/\btimeout\b/.test(briefOf(repo('wait', {}))));
 });
 
-test('the brief has the Dev split mixed work first, push the workflow branch once, then stop', () => {
+test('the brief has the Dev split mixed work first, push the workflow branch once, return to the task branch, then stop', () => {
   const text = briefOf(repo('workflows', {}));
   const at = (part) => text.indexOf(part);
   assert.ok(at('.github/workflows') >= 0);
   assert.ok(at('so decide before you commit') > 0);
-  assert.ok(at('git switch -c on a second branch') > at('so decide before you commit'));
-  assert.ok(at('so this branch never holds it and nothing is reset') > at('git switch -c'));
-  assert.ok(at('then check out the second branch') > at('open the PR for the other work'));
-  assert.ok(at('Run git push once on the branch that holds the workflow commit') > at('then check out the second branch'));
-  assert.ok(at('and stop: say in your last message that the commit is ready') > at('Run git push once'));
-  assert.ok(text.includes('the person pushes the branch and opens the PR'));
+  assert.ok(at('open the PR for it') > at('so decide before you commit'));
+  assert.ok(at('started from origin/main, so it holds the workflow change alone') > at('open the PR for it'));
+  assert.ok(at('run git push once on that branch') > at('started from origin/main'));
+  assert.ok(at('then check out task/t again') > at('run git push once on that branch'));
+  assert.ok(at('Then stop: say in your last message that the commit is ready, which branch holds it') > at('then check out task/t again'));
 });
