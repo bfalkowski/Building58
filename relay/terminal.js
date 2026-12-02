@@ -484,7 +484,7 @@ const holdWhileUpdating = (fns) => { ({ updating, restarting, holding } = fns); 
 const heldForUpdate = (t, brief) => (brief === 'prompt' ? restarting() : holding() && !t.refresh);
 
 const LIMIT_SEEN = 400;
-const LINE_BREAKING = /^\x1b\[[0-9;?]*[A-HJKf]$/;
+const LINE_BREAKING = /^\x1b\[[0-9;?]*[ABEFHJKf]$/;
 function noteUsageLimit(channel, t, buf) {
   t.limitTail = ((t.limitTail || '') + buf.toString('utf8').replace(ANSI, (s) => (LINE_BREAKING.test(s) ? '\n' : ''))).slice(-LIMIT_SEEN);
   checkUsageLimit(channel, t);
