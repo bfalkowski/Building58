@@ -15,10 +15,10 @@ const tasks = require('../tasks.js');
 const WAIT = path.join(__dirname, '..', 'wait.js');
 const run = (args) => spawnSync(process.execPath, [WAIT, ...args], { encoding: 'utf8', timeout: 20000 });
 
-test('the Dev brief names wait.js and the limit, and no open until loop', () => {
+test('the Dev brief names wait.js and the limit, and no loop on a log line', () => {
   const text = tasks.briefing({ title: 'T', worktree: home, branch: 'task/t', base: 'main', ticket: '1' });
   assert.ok(text.includes('node ' + WAIT + ' --limit'), 'the brief names wait.js with --limit');
-  assert.match(text, /Never write an until or while loop/);
+  assert.match(text, /Never loop on a log line/);
 });
 
 test('wait.js passes the output and the exit code of a command that ends', () => {
