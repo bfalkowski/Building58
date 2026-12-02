@@ -4,7 +4,7 @@
 //
 // Every mainCiPollSeconds (Settings, 120) the relay asks gh run list --branch <base> --event push once for
 // each repo and base branch that a task of this room uses, and for each one Autopilot is about to start a
-// ticket in. It keeps the last answer in memory, and asks again about a branch only once that answer is
+// ticket in. A task that is done, or a ticket Autopilot has not asked about for 3 intervals, is not asked about. It keeps the last answer in memory, and asks again about a branch only once that answer is
 // mainCiPollSeconds old. For each workflow it takes the newest finished run that a push started and that
 // was not cancelled. Weekly and by-hand runs test more, such as Node 24 and 26, so they do not count. Main is
 //   red      the newest such run of a workflow failed, timed out or could not start
@@ -44,6 +44,7 @@ function stateOf(runs) {
 const keyOf = (repo, branch) => repo + '\n' + branch;
 const seen = new Map();
 const wanted = new Map();
+const WANTED_INTERVALS = 3;
 const on = () => config.get('mainCiPollSeconds') > 0;
 
 async function list(repo, branch) {
@@ -73,8 +74,12 @@ function ask(repo, branch) {
 
 function reposOf(channel) {
   const out = new Map();
-  for (const t of require('./tasks.js').list(channel)) if (t.repo && t.base) out.set(keyOf(t.repo, t.base), [t.repo, t.base]);
-  for (const [key, pair] of wanted.get(channel) || []) out.set(key, pair);
+  for (const t of require('./tasks.js').list(channel)) if (t.repo && t.base && t.state !== 'done') out.set(keyOf(t.repo, t.base), [t.repo, t.base]);
+  const mine = wanted.get(channel);
+  for (const [key, entry] of mine || []) {
+    if (Date.now() - entry.at > config.get('mainCiPollSeconds') * 1000 * WANTED_INTERVALS) mine.delete(key);
+    else out.set(key, entry.pair);
+  }
   return out;
 }
 
@@ -83,7 +88,7 @@ async function check(channel, repo, branch) {
   if (!on() || !repo || !branch) return null;
   const key = keyOf(repo, branch);
   if (!wanted.has(channel)) wanted.set(channel, new Map());
-  wanted.get(channel).set(key, [repo, branch]);
+  wanted.get(channel).set(key, { pair: [repo, branch], at: Date.now() });
   return fresh(key) || ask(repo, branch);
 }
 
