@@ -48,7 +48,7 @@ function rolledBack() { const r = rollback.read().rollback; return r && LOADED &
 const FORCED_FILE = state.file('update-forced.json');
 const TOOL_WAIT_MS = 60000;
 const TOOL_STALE_MS = 10 * 60 * 1000;
-const lastForced = () => Date.parse(files.load(FORCED_FILE, {}).at) || 0;
+const lastForced = () => Date.parse(files.load(FORCED_FILE, {}, files.isRecord).at) || 0;
 const WAIT_LIMIT = () => config.get('updateWaitMinutes') * 60 * 1000;
 const FORCED_EVERY = () => config.get('updateForcedMinutes') * 60 * 1000;
 const forceAt = (waitSince) => { const last = lastForced(); return Math.max(waitSince + WAIT_LIMIT(), last ? last + FORCED_EVERY() : 0); };

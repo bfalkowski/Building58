@@ -71,6 +71,36 @@ test('load sets an unreadable file aside and starts empty', () => {
   removeDir(root);
 });
 
+test('load sets a wrong-shaped file aside and starts empty', () => {
+  for (const text of ['0', '"x"', '[]', '[1]']) {
+    const root = dirOf();
+    const file = path.join(root, 's.json');
+    fs.writeFileSync(file, text);
+    const log = console.error; console.error = () => {};
+    try { assert.deepStrictEqual(store.load(file, {}, store.isRecord), {}); } finally { console.error = log; }
+    assert.ok(!fs.existsSync(file));
+    const aside = fs.readdirSync(root).filter((f) => f.startsWith('s.json.unreadable-'));
+    assert.strictEqual(aside.length, 1);
+    assert.strictEqual(fs.readFileSync(path.join(root, aside[0]), 'utf8'), text);
+    removeDir(root);
+  }
+});
+
+test('isRecord accepts only a plain object', () => {
+  assert.strictEqual(store.isRecord({}), true);
+  assert.strictEqual(store.isRecord({ a: 1 }), true);
+  for (const v of [null, [], [1], 0, 'x', true]) assert.strictEqual(store.isRecord(v), false);
+});
+
+test('load keeps a file that has the right shape', () => {
+  const root = dirOf();
+  const file = path.join(root, 's.json');
+  fs.writeFileSync(file, '{"a":1}');
+  assert.deepStrictEqual(store.load(file, {}, store.isRecord), { a: 1 });
+  assert.ok(fs.existsSync(file));
+  removeDir(root);
+});
+
 test('secure makes the state folder 0700 and the files in it 0600', () => {
   const root = dirOf();
   fs.chmodSync(root, 0o755);
