@@ -151,7 +151,7 @@ test('review comments reach the Dev', async (t) => {
     assert.match(await R.screen(task.worker.terminal), /#issuecomment-105/);
     await until(async () => (await get(task.id)).state === 'changes_requested', 'Changes requested');
   });
-  await t.test('a task that is done is left alone', async () => {
+  await t.test('a task that is done is left alone (counts on issue comments being asked before reviews)', async () => {
     // A check that began before the move may ask gh after it, even seconds later on a loaded machine. So the test
     // holds one check at its reviews call, a gate the fake gh keeps closed until a file exists. Checks of one task
     // run one at a time, so no other can begin, and the move comes after that check asked about comments.
