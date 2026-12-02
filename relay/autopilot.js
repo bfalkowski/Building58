@@ -272,7 +272,8 @@ const roundsOf = (rec) => Math.max(0, postedOf(rec).length - (rec.roundsFrom || 
 
 const mineTask = (task) => task.by === BY;
 const HAND_BACK = 'Handed back to Autopilot by the Lead.';
-const handedBack = (task, rec) => (task.history || []).some((h) => h.type === 'moved' && h.at > rec.handedOverAt && (h.by === 'you' || (h.by === 'Lead' && h.note === HAND_BACK)));
+const fixFirst = (rec, h) => handedReasonOf(rec) === 'dev-says-bug' && h.by === 'you' && BUILDING.includes(h.to);
+const handedBack = (task, rec) => (task.history || []).some((h) => h.type === 'moved' && h.at > rec.handedOverAt && !fixFirst(rec, h) && (h.by === 'you' || (h.by === 'Lead' && h.note === HAND_BACK)));
 const ANSWERED_BY_REVIEW = ['dev-says-bug', 'ci-red'];
 const OLD_REASONS = [[/^Its Dev says a finding the review marked non-blocking is a bug/, 'dev-says-bug'], [/^CI failed on the reviewed commit/, 'ci-red']];
 const handedReasonOf = (rec) => rec.handedReason || (OLD_REASONS.find(([text]) => text.test(rec.handedOver || '')) || [])[1] || null;
