@@ -12,6 +12,10 @@ Object.assign(process.env, {
   RELAY_TASKS_FILE: path.join(scratch, 'tasks.json'), RELAY_TICKET_HISTORY_FILE: path.join(scratch, 'ticket-history.json'),
   RELAY_DELIVERIES_FILE: path.join(scratch, 'deliveries.json'), RELAY_SETTINGS_FILE: path.join(scratch, 'settings.json'),
 });
+const fake = {
+  all: () => [], leadOf: () => null, notSafeToType: () => 'ended', onWork: () => {}, onEnd: () => {}, find: () => null, typeIfSafe: () => {},
+};
+require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
 const tasks = require('../tasks.js');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim();
