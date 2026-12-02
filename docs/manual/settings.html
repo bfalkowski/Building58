@@ -131,6 +131,7 @@
     <thead><tr><th>Setting</th><th>Default</th><th>Variable</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><span class="ui">Posts kept in each chat channel</span></td><td class="plain">200 posts</td><td><code>RELAY_CHAT_KEEP</code></td><td>How many posts each chat channel keeps.</td></tr>
+      <tr><td><span class="ui">Delete closed chat channels after</span></td><td class="plain">7 days</td><td><code>RELAY_CHAT_DELETE_DAYS</code></td><td>A ticket's chat channel is deleted this many days after the ticket is done or rejected, once a short summary of it is on the ticket. A ticket that moves back before then keeps its channel. 0 keeps them for ever. See <a href="roles.html#chat-archive">the chat</a>.</td></tr>
       <tr><td><span class="ui">Try a chat mention again after</span></td><td class="plain">30 seconds</td><td><code>RELAY_CHAT_RETRY_MS</code></td><td>If a session was busy when someone mentioned it in the chat, the relay tries again to give it the mention after this long.</td></tr>
       <tr><td><span class="ui">Wait for huddle answers for</span></td><td class="plain">180 seconds</td><td><code>RELAY_HUDDLE_ANSWER_SECONDS</code></td><td>How long a huddle waits for each session to answer.</td></tr>
       <tr><td><span class="ui">Send each status report to the Lead</span></td><td class="plain">on</td><td>none</td><td>Kept in this browser. See <a href="roles.html#huddle-lead">Telling the Lead</a>.</td></tr>
