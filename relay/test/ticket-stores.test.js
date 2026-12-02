@@ -525,3 +525,27 @@ test('github: gets after a restart or a stale list share one list read and read 
   assert.strictEqual(singles() - before, 0, 'a stale list is read again, not each issue');
   assert.strictEqual(lists() - listed, 2);
 });
+
+test('github: a get of an id the fresh list lacks, a get with fresh, and a get while the list read fails each read the one issue', async (t) => {
+  const s = onGithub();
+  const a = await s.create('p', { body: '', status: 'ready', priority: 'normal', blockedBy: [], title: 'A' });
+  const clock = { now: Date.now() };
+  t.mock.method(Date, 'now', () => clock.now);
+  const fresh = github.open({ repo: 'p=o/r', gh: fakeGh, cacheMs: 1000, keyFile: path.join(s.dir, 'key') });
+  const lines = () => fs.readFileSync(path.join(s.dir, 'calls.log'), 'utf8').split('\n').filter(Boolean);
+  const singles = () => lines().filter((l) => /GET \S+\/issues\/\d+( |$)/.test(l)).length;
+  const lists = () => lines().filter((l) => /issues\?state=all/.test(l)).length;
+  await fresh.get('p', a.id);
+  const [s0, l0] = [singles(), lists()];
+  assert.strictEqual(await fresh.get('p', '9999'), null);
+  assert.deepStrictEqual([singles() - s0, lists() - l0], [1, 0], 'an unknown id on a fresh list costs one single read and no list read');
+  await fresh.get('p', a.id, { fresh: true });
+  assert.deepStrictEqual([singles() - s0, lists() - l0], [2, 0], 'fresh reads the issue itself');
+  const b = await s.create('p', { body: '', status: 'ready', priority: 'normal', blockedBy: [], title: 'B' });
+  clock.now += 5000;
+  const before = singles();
+  fs.writeFileSync(path.join(s.dir, 'fail.json'), JSON.stringify({ fail: 'Server Error', match: 'issues?state=all' }));
+  const got = await quiet(() => fresh.get('p', b.id));
+  assert.strictEqual(got && got.title, 'B', 'a failed list read falls back to the one issue');
+  assert.ok(singles() > before);
+});
