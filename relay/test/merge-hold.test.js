@@ -83,6 +83,10 @@ test('commits the PR head on GitHub has are pushed, though the remote copies are
   assert.strictEqual(holdOf(task(dir), dev('idle'), now, undefined, head).act, 'person', 'a local commit the PR head lacks still holds');
   assert.strictEqual(unsavedWork(dir, sh(dir, 'rev-parse', 'HEAD')), null);
   assert.match(unsavedWork(dir, sh(dir, 'rev-parse', 'HEAD~1')), /2 commits that are not pushed/);
+  const ahead = sh(dir, 'rev-parse', 'HEAD');
+  sh(dir, 'reset', '-q', '--hard', 'HEAD~1');
+  assert.strictEqual(unsavedWork(dir, ahead), null, 'HEAD is behind the PR head');
+  sh(dir, 'reset', '-q', '--hard', ahead);
   assert.match(unsavedWork(dir, 'f'.repeat(40)), /2 commits/, 'a head this checkout does not have');
   sh(dir, 'update-ref', 'refs/remotes/origin/pr', 'HEAD~1');
   fs.writeFileSync(path.join(dir, 'a.txt'), 'four\n');
