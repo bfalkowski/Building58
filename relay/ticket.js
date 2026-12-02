@@ -334,7 +334,7 @@ async function main() {
       const f = flags(args.slice(1));
       if (args[0] === 'note' && !(await readBody(f))) return 1;
       const text = args[0] === 'note' ? f.body : f.why;
-      if (!text) { console.error(args[0] === 'note' ? 'Use: ticket.js manager note --body - (the words on the lines below, then EOF)' : 'Use: ticket.js manager lower --why \'what work cannot get past\''); return 1; }
+      if (!text) { console.error(args[0] === 'note' ? 'Use: ticket.js manager note --ids 684,815 (or --key STALL) --body - (the words on the lines below, then EOF)' : 'Use: ticket.js manager lower --why \'what work cannot get past\''); return 1; }
       const r = await (await fetch(at + '/' + args[0], { method: 'POST', headers, body: JSON.stringify(args[0] === 'note' ? { text, key: f.key, ids: f.ids } : { why: text }) })).json();
       if (!r.ok) { console.error(r.message); return 1; }
       console.log(r.message);

@@ -18,12 +18,13 @@ function save() {
 }
 const of = (channel) => store[channel] || (store[channel] = {});
 
-const idOf = (i) => i.id || [i.kind, i.terminal, i.task, i.ticket, i.pr].map((x) => x || '').join('|');
+const idOf = (i) => i.id || [i.kind, i.terminal, i.task, i.ticket, i.pr].map((x) => x || '').join('|') + (i.terminal || i.task || i.ticket || i.pr ? '' : '|' + timeless(i.line).slice(0, 80));
 const timeless = (line) => String(line || '').replace(/\b\d+ (seconds?|minutes?|hours?|days?)\b/g, 'N $1');
 const causeOf = (i, extra) => [timeless(i.line), extra || ''].join('|');
 
 function dismiss(channel, id, cause) {
   const mine = of(channel);
+  delete mine[id];
   mine[id] = cause;
   for (const k of Object.keys(mine).slice(0, Math.max(0, Object.keys(mine).length - KEPT))) delete mine[k];
   save();

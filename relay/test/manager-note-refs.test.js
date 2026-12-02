@@ -24,3 +24,10 @@ test('a note naming ticket 684 and PR 815 leaves when 684 closes and 815 merges,
 test('a note that names nothing never settles by itself', () => {
   assert.strictEqual(settled({ tickets: [], prs: [] }, { ticketClosed: () => true, prClosed: () => true }), false);
 });
+
+test('the manager\'s brief and the CLI hint tell it a note needs --ids or --key', () => {
+  const brief = require('../manager-brief.js').managerBrief({ cli: 'relay/ticket.js', skills: '' });
+  assert.match(brief, /manager note --ids \S+ --body/);
+  assert.match(brief, /--key/);
+  assert.match(require('fs').readFileSync(require('path').join(__dirname, '..', 'ticket.js'), 'utf8'), /Use: ticket\.js manager note --ids \S+ \(or --key STALL\)/);
+});
