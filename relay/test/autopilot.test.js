@@ -504,6 +504,11 @@ test('a Dev reply with the hold mark sends a merge-verdict PR to the person, eve
   assert.strictEqual(merged(), '', 'no merge on the verdict the Dev disputed');
   const decisions = async () => (await R.call('GET', '/needs-you')).body.items.filter((i) => i.kind === 'handed-over').map((i) => i.line);
   assert.deepStrictEqual(await decisions(), ['Decide on PR #7 (' + ticket.id + '): Its Dev says a finding the review marked non-blocking is a bug: ' + PR + '#issuecomment-102']);
+  // A move to Changes requested means fix first: the hold stays and the old verdict does not merge.
+  await R.call('POST', '/tasks/' + x.id + '/move', { to: 'changes_requested' });
+  await sleep(1500);
+  assert.strictEqual(merged(), '', 'a move to Changes requested does not give the card back');
+  assert.strictEqual((await decisions()).length, 1, 'the hand-over still waits');
   // The person turns Autopilot off and gives the task back: no tick clears the hand-over now, and it is answered all the same.
   await R.call('POST', '/autopilot', { on: false });
   await R.call('POST', '/tasks/' + x.id + '/move', { to: 'in_review' });
