@@ -1,6 +1,8 @@
 // Says in #office when the default branch on origin moves. Every RELAY_MAIN_POLL_SECONDS it asks
 // origin where its HEAD points, with git ls-remote in the relay's folder, the one Update pulls into
 // (relay/update.js). That changes nothing in the folder, not even its remote branches.
+// When origin's main is not the commit the relay runs, it also starts an Update through the same
+// checks as the button (relay/relay-behind.js), and that can move the folder.
 // The first answer is where this relay starts from, so it is not news, even if main moved while no
 // relay ran. Each later answer that differs is one post. Other branches are not watched.
 // See docs/manual/roles.html#chat.

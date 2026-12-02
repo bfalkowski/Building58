@@ -39,6 +39,7 @@ async function check(target, now = Date.now()) {
   ctx.log('The relay runs ' + running.slice(0, 7) + ' and origin\'s main is at ' + target.slice(0, 7) + ', so the main poll starts an update.');
   const [status, out] = await update.run(ctx).catch((e) => [500, { message: e.message }]);
   measured = (await measure(running, target)) || measured;
+  if (status >= 400) ctx.log('The main poll\'s update did not start: ' + out.message);
   return { status, message: out.message };
 }
 

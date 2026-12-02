@@ -89,3 +89,22 @@ test('a relay behind origin starts its own update, and says so in the log', asyn
   await until(() => sh(dir, 'rev-parse', 'HEAD') === next, 'the relay\'s folder to take the merge');
   assert.ok(R.output().includes('origin\'s main is at ' + next.slice(0, 7)));
 });
+
+test('the poll starts nothing when the relay runs origin\'s main, and leaves a folder with local changes alone', async (t) => {
+  const R0 = await relay({});
+  const home = R0.home;
+  await R0.kill();
+  const src = makeRepo(home, 'src'), origin = path.join(home, 'origin.git'), dir = path.join(home, 'relay-folder');
+  sh(home, 'clone', '-q', '--bare', src, origin); sh(home, 'clone', '-q', origin, dir); sh(src, 'remote', 'add', 'origin', origin);
+  const R = await relay({ RELAY_UPDATE_DIR: dir, RELAY_MAIN_POLL_SECONDS: '1' }, home);
+  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
+  const start = sh(src, 'rev-parse', 'HEAD');
+  await watching(R, start);
+  await sleep(2500);
+  assert.ok(!R.output().includes('the main poll starts an update'), 'nothing starts while the relay runs origin\'s main');
+  fs.appendFileSync(path.join(dir, 'a.txt'), 'by hand\n');
+  push(src, 'one');
+  await until(() => R.output().includes('The main poll\'s update did not start'), 'the refusal');
+  assert.strictEqual(sh(dir, 'rev-parse', 'HEAD'), start, 'the folder did not move');
+  assert.ok(fs.readFileSync(path.join(dir, 'a.txt'), 'utf8').includes('by hand'));
+});
