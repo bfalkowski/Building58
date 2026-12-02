@@ -8,6 +8,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, until } = require('./helpers.js');
+const { VERSION } = require('../session-host.js');
 
 // The relay closes a kept-alive connection after 5 idle seconds. A test that blocks for longer, as a few
 // execFileSync calls do on a busy machine, cannot see that close, and its next request used to fail
@@ -36,8 +37,9 @@ function slowHost(ms) {
       pending += d;
       const lines = pending.split('\n'); pending = lines.pop();
       for (const line of lines) {
-        if (JSON.parse(line).op !== 'list') continue;
-        const t = setTimeout(() => { timers.delete(t); if (!c.destroyed) c.write(JSON.stringify({ op: 'list', version: require('../session-host.js').VERSION, sessions: [] }) + '\n'); }, ms);
+        let m; try { m = JSON.parse(line); } catch (e) { continue; }
+        if (m.op !== 'list') continue;
+        const t = setTimeout(() => { timers.delete(t); if (!c.destroyed) c.write(JSON.stringify({ op: 'list', version: VERSION, sessions: [] }) + '\n'); }, ms);
         timers.add(t);
       }
     });
