@@ -197,7 +197,6 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   const rank = kind === JAM ? firstRank(all, priority, Date.now()) : lastRank(all, priority, Date.now());
   const ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, shapes.length ? { shapes } : {}, kind ? { kind } : {}, labels.length ? { labels } : {}, { status: agent ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent ? {} : { approvedBy: 'you' }));
   history.add(channel, ticket, { stage: 'filed', by: ticket.createdBy }, agent || null);
-  chat.openTicketRoom(channel, chatOf(ticket));
   filed(channel, ticket, agent, ticket.createdAt);
   return [201, { ok: true, ticket: await view(channel, ticket, all.concat(ticket)), likely: likelyTwins(ticket, live) }];
 }
@@ -241,7 +240,7 @@ async function move(channel, ticket, body, agent) {
     const changes = Object.assign({ status: to }, now.proposal && (to === 'rejected' || to === 'done') ? { proposal: null } : {}, now.closedAs && to === 'triage' ? { closedAs: null, closedFor: null } : {}, replacedBy ? { closedAs: 'replaced', closedFor: [replacedBy] } : {}, to === 'done' ? { pr } : {}, to === 'ready' && now.status === 'started' ? {} : to === 'ready' ? { approvedBy: agent ? 'Lead' : 'you' } : now.status === 'ready' ? { approvedBy: 'none' } : {});
     const moved = await store.update(channel, now.id, changes, { person: !agent });
     if (to === 'done' || to === 'rejected') chat.archiveTicketRoom(channel, now.id, now.createdAt, to === 'done' ? 'the ticket moved to Done' : 'the ticket was rejected');
-    else if (now.status === 'rejected') chat.openTicketRoom(channel, chatOf(moved));
+    else if (now.status === 'rejected' && chat.roomOf(channel, now.id)) chat.openTicketRoom(channel, chatOf(moved));
     history.add(channel, now, to === 'ready' && now.status !== 'started' ? { stage: 'approved', by: agent ? 'Lead' : 'you' } : { stage: 'moved', from: now.status, to, by: agent ? 'Lead' : 'you' }, agent || null);
     const movedBlockers = replacedBy && body.moveBlockers === true ? await moveBlockers(channel, all, now.id, [replacedBy]) : [];
     const fresh = movedBlockers.length ? await listAll(channel) : all;
@@ -805,7 +804,7 @@ async function edit(channel, ticket, body, agent) {
     const approvalTaken = !!agent && now.status === 'ready' && personApproved(now) && (what.includes('title') || what.includes('body'));
     if (approvalTaken) changes.approvedBy = 'none';
     const edited = await store.update(channel, now.id, changes);
-    if (what.includes('title')) chat.openTicketRoom(channel, chatOf(edited));
+    if (what.includes('title') && chat.roomOf(channel, edited.id)) chat.openTicketRoom(channel, chatOf(edited));
     if (what.includes('kind')) filed(channel, edited, null, new Date().toISOString());
     if (what.some((k) => ['title', 'body', 'priority'].includes(k))) history.add(channel, now, { stage: 'edited', by: !agent ? 'you' : agent.lead ? 'Lead' : 'PM', what: what.filter((k) => ['title', 'body', 'priority'].includes(k)) }, agent || null);
     return [200, Object.assign({ ok: true, edited: what, ticket: await view(channel, edited, all.map((t) => (t.id === now.id ? edited : t))) }, approvalTaken ? { approvalTaken } : {})];
