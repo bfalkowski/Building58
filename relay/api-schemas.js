@@ -37,6 +37,7 @@ const SCHEMAS = {
     base: orNull(S({ description: 'The branch a start makes its branch from.' })),
     kind: orNull(S({ pattern: WORD })),
     labels: list(S({ pattern: WORD })),
+    alert: { type: 'object', description: 'Only on a ticket the manager\'s watch filed: the problem it is about, as its key and kind, and the tasks, tickets and PRs it names. The watch closes the ticket when the cause is gone.' },
     blockedBy: list(S()),
     waitingFor: list(S()),
     rejectedBlockers: list(S()),

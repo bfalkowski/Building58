@@ -83,3 +83,49 @@ test('a quiet room has no findings, and a finding has the same key on the next l
   const b = board({ tasks: [task({ movedAt: NOW - 70 * MIN })] });
   assert.deepStrictEqual(findings(b).map((f) => f.key), findings(Object.assign({}, b, { now: NOW + 5 * MIN })).map((f) => f.key));
 });
+
+const { clears } = require('../manager-watch-plan.js');
+const alertOf = (f, o) => Object.assign({ id: 'T-9', status: 'triage', alert: { key: f.key, kind: f.kind, tasks: f.about.tasks, tickets: f.about.tickets, prs: f.about.prs } }, o);
+
+test('each finding records the tasks, tickets and PRs it is about', () => {
+  const [f] = findings(board({ tasks: [task({ pr: 'https://github.com/a/b/pull/7', checks: [{ name: 'pipeline', heads: 3 }] })] }));
+  assert.deepStrictEqual(f.about, { tasks: ['t1'], tickets: ['T-1'], prs: ['https://github.com/a/b/pull/7'] });
+  const runs = ['t1', 't2', 't3'].map((id, i) => ({ task: id, ticket: 'T-' + (i + 1), repo: '/r', outcome: 'handed' }));
+  const [h] = findings(board({ runs }));
+  assert.deepStrictEqual(h.about.tasks, ['t1', 't2', 't3']);
+  const [s] = findings(board({ ready: [{ id: 'T-5', title: 'x', repo: '/r', rejected: ['T-4'], since: NOW - 40 * MIN }] }));
+  assert.deepStrictEqual(s.about, { tasks: [], tickets: ['T-5'], prs: [] });
+});
+
+test('an alert clears when every task it names is done', () => {
+  const [f] = findings(board({ tasks: [task({ movedAt: NOW - 70 * MIN })] }));
+  const a = alertOf(f);
+  assert.deepStrictEqual(clears(board({ tasks: [task({ movedAt: NOW - 70 * MIN })] }), [a]), [], 'still building');
+  const out = clears(board({ done: ['t1'] }), [a]);
+  assert.strictEqual(out.length, 1);
+  assert.strictEqual(out[0].ticket, 'T-9');
+  assert.match(out[0].why, /t1 is done/);
+  const [h] = findings(board({ runs: ['t1', 't2', 't3'].map((id) => ({ task: id, ticket: id, repo: '/r', outcome: 'handed' })) }));
+  assert.deepStrictEqual(clears(board({ done: ['t1', 't2'] }), [alertOf(h)]), [], 'one of three is not enough');
+  assert.strictEqual(clears(board({ done: ['t1', 't2', 't3'] }), [alertOf(h)]).length, 1);
+});
+
+test('a slot alert clears when the task has a Dev again, and a check alert when its PR is green', () => {
+  const held = task({ dev: 'gone', terminal: null, since: NOW - 11 * MIN });
+  const [slot] = findings(board({ tasks: [held] }));
+  assert.deepStrictEqual(clears(board({ tasks: [held] }), [alertOf(slot)]), []);
+  const back = clears(board({ tasks: [task({ dev: 'live' })] }), [alertOf(slot)]);
+  assert.match(back[0].why, /has a Dev again/);
+  const [check] = findings(board({ tasks: [task({ pr: 'https://github.com/a/b/pull/7', checks: [{ name: 'pipeline', heads: 3 }] })] }));
+  assert.deepStrictEqual(clears(board({ tasks: [task({ ciGreen: false })] }), [alertOf(check)]), []);
+  assert.match(clears(board({ tasks: [task({ ciGreen: true })] }), [alertOf(check)])[0].why, /CI is green/);
+  assert.deepStrictEqual(clears(board({ tasks: [task({ dev: 'live', ciGreen: true })] }), [alertOf(slot)]).length, 1, 'a slot alert is not tied to CI');
+});
+
+test('a skip alert clears when the ticket is not in Ready any more, and an alert with nothing recorded never clears', () => {
+  const ready = { id: 'T-5', title: 'x', repo: '/r', rejected: ['T-4'], since: NOW - 40 * MIN };
+  const [s] = findings(board({ ready: [ready] }));
+  assert.deepStrictEqual(clears(board({ ready: [ready], statuses: { 'T-5': 'ready' } }), [alertOf(s)]), []);
+  assert.strictEqual(clears(board({ statuses: { 'T-5': 'started' } }), [alertOf(s)]).length, 1);
+  assert.deepStrictEqual(clears(board({ done: ['t1'] }), [{ id: 'T-9', status: 'triage', alert: { key: 'x', kind: 'quiet', tasks: [], tickets: [], prs: [] } }, { id: 'T-8', status: 'triage' }]), []);
+});

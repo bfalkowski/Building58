@@ -2,22 +2,29 @@
 // builds from what the relay already keeps. Plain functions with no side effects, so the tests can give each
 // sign a fake board. See docs/manual/roles.html#manager-watch.
 //
-//   findings(board) -> [{ key, kind, ticket, task, terminal, repo, title, reason, say }]
+//   findings(board) -> [{ key, kind, ticket, task, terminal, repo, title, reason, say, about: { tasks, tickets, prs } }]
+//   clears(board, alerts) -> [{ ticket, why }]: the open alert tickets whose cause is gone
 //
 // board:
 //   now, limits { buildingMs, checkFails, briefMs, slotMs, handoffs, skipMs }
-//   tasks   [{ id, ticket, title, repo, state, slot, terminal, dev: 'live' | 'waiting' | 'gone' | null, movedAt, since, checks: [{ name, heads }] }]
+//   tasks   [{ id, ticket, title, repo, pr, state, slot, terminal, dev: 'live' | 'waiting' | 'gone' | null, movedAt, since, checks: [{ name, heads }], ciGreen }]
 //           slot: the task counts toward the WIP limit. movedAt: the latest hook, push or PR change. since: when the task last changed.
 //   seats   [{ terminal, role: 'Dev' | 'reviewer', task, ticket, repo, who, startedAt, briefed }]
 //   runs    [{ task, ticket, repo, outcome: 'handed' | 'merged' }], oldest first
 //   ready   [{ id, title, repo, rejected: [ids], since }]
+//   done    ids of the tasks that are done
+//   statuses  { ticket id: status } for the tickets a skip alert names
+// alerts: [{ id, status, alert: { key, kind, tasks, tickets, prs } }], the open tickets the watch filed.
 // key says which problem it is, so a problem that lasts is one problem: the same key on the next look is the
 // same finding. reason is the full words for Activity and the ticket, say is the short line in the manager's bubble.
 'use strict';
 
 const minutes = (ms) => Math.max(1, Math.round(ms / 60000));
 const who = (t) => t.ticket || 'Task ' + t.id;
-const finding = (key, kind, t, reason, say) => ({ key, kind, ticket: t.ticket || null, task: t.id || t.task || null, terminal: t.terminal || null, repo: t.repo || null, title: t.title || null, reason, say });
+const finding = (key, kind, t, reason, say, about) => ({
+  key, kind, ticket: t.ticket || null, task: t.id || t.task || null, terminal: t.terminal || null, repo: t.repo || null, title: t.title || null, reason, say,
+  about: about || { tasks: t.id || t.task ? [t.id || t.task] : [], tickets: t.ticket ? [t.ticket] : [], prs: t.pr ? [t.pr] : [] }
+});
 
 function quiet(board) {
   return board.tasks.filter((t) => t.state === 'building' && t.dev !== 'waiting' && t.movedAt && board.now - t.movedAt >= board.limits.buildingMs).map((t) => {
@@ -59,7 +66,9 @@ function handoffs(board) {
   if (streak.length < board.limits.handoffs) return [];
   const names = streak.map((r) => r.ticket || 'Task ' + r.task);
   const last = streak[streak.length - 1];
-  return [finding('handoffs', 'handoffs', { ticket: null, id: last.task, repo: last.repo }, 'Autopilot handed ' + streak.length + ' tasks in a row to Waiting on you: ' + names.join(', ') + '.', 'Autopilot has given ' + streak.length + ' tasks in a row to you.')];
+  return [finding('handoffs', 'handoffs', { ticket: null, id: last.task, repo: last.repo }, 'Autopilot handed ' + streak.length + ' tasks in a row to Waiting on you: ' + names.join(', ') + '.', 'Autopilot has given ' + streak.length + ' tasks in a row to you.', {
+    tasks: streak.map((r) => r.task).filter(Boolean), tickets: streak.map((r) => r.ticket).filter(Boolean), prs: []
+  })];
 }
 function skipped(board) {
   return board.ready.filter((r) => r.rejected.length && r.since && board.now - r.since >= board.limits.skipMs).map((r) => {
@@ -73,4 +82,24 @@ function findings(board) {
   return [].concat(quiet(board).filter((f) => !heldTasks.has(f.task)), checks(board), unbriefed(board), held, handoffs(board), skipped(board));
 }
 
-module.exports = { findings };
+const DONE_WORDS = (ids) => (ids.length === 1 ? ids[0] + ' is done' : ids.join(', ') + ' are done');
+function whyCleared(board, a) {
+  const named = a.alert, done = new Set(board.done || []), tasksNamed = named.tasks || [];
+  if (tasksNamed.length && tasksNamed.every((id) => done.has(id))) return 'The task it names is done: ' + DONE_WORDS(tasksNamed) + '.';
+  const live = tasksNamed.map((id) => board.tasks.find((t) => t.id === id)).filter(Boolean);
+  if (named.kind === 'slot' && live.length && live.every((t) => t.dev === 'live' || t.dev === 'waiting')) return who(live[0]) + ' has a Dev again.';
+  if (named.kind === 'check' && live.length && live.every((t) => t.ciGreen)) return 'CI is green on the PR of ' + who(live[0]) + '.';
+  if (named.kind === 'skip' && (named.tickets || []).length && (named.tickets || []).every((id) => board.statuses && board.statuses[id] && board.statuses[id] !== 'ready')) return named.tickets.join(', ') + ' is not in Ready any more.';
+  return null;
+}
+function clears(board, alerts) {
+  const out = [];
+  for (const a of alerts) {
+    if (!a.alert || (a.status !== 'triage' && a.status !== 'ready')) continue;
+    const why = whyCleared(board, a);
+    if (why) out.push({ ticket: a.id, why });
+  }
+  return out;
+}
+
+module.exports = { findings, clears };
