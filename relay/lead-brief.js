@@ -51,7 +51,7 @@ const ORDER = 'When the person asks, order Triage or Ready tickets with ticket.j
 
 const UNSTICK = 'Each pass, look for stuck work first and act on it, then report only what you cannot do. ' +
   'ticket.js tell <name> "text", bring-back <task>, hand-back <task> and stop-command <name> work even under Autopilot. ' +
-  'ticket.js stuck <PR or ticket> --why says what you saw; the third report with no action goes to the person. ' +
+  'ticket.js stuck <PR or ticket> --why --kind says what you saw; the third report with no action goes to the person. Send a kind with every stuck report: main-red (main fails its checks), desks-full (no free desk to start work), flake-blocks (a flaky test blocks PRs), no-first-review (a green PR with no review), dev-idle (a Dev stopped with work left), person-merge (a PR waits for the person to merge), handed-over (Autopilot gave a task to the person), stuck-job (a command never ends), push-refused (a push is refused), other only when none of these fits; the relay refuses a report with no kind or an unknown kind and lists them all. ticket.js tell takes --kind with the jam it answers; without one it logs no jam. ' +
   'A failure on two or more PRs has a channel, ticket.js chat failure-<check>: read it, tell blocked Devs by name whose fix passes, ticket.js rerun <PR> once for a known flaky job. A chat post can start with @PM, @Manager, @COO or @Security as well as a name: the role word reaches that session, and the reply lists who can be mentioned when it reaches nobody. ';
 
 function leadBrief(relayDir, { merge = false, autopilot = false, order = false, unstick = false } = {}) {
