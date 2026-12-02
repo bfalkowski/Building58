@@ -82,6 +82,8 @@ function findings(board) {
   return [].concat(quiet(board).filter((f) => !heldTasks.has(f.task)), checks(board), unbriefed(board), held, handoffs(board), skipped(board));
 }
 
+const PASSED = ['SUCCESS', 'SKIPPED', 'NEUTRAL'];
+const green = (rollup, failing, head) => !!head && failing === 0 && rollup.length > 0 && rollup.every((x) => PASSED.includes(String(x.conclusion || x.state || '').toUpperCase()));
 const DONE_WORDS = (ids) => (ids.length === 1 ? ids[0] + ' is done' : ids.join(', ') + ' are done');
 function whyCleared(board, a) {
   const named = a.alert, done = new Set(board.done || []), tasksNamed = named.tasks || [];
@@ -102,4 +104,4 @@ function clears(board, alerts) {
   return out;
 }
 
-module.exports = { findings, clears };
+module.exports = { findings, clears, green };

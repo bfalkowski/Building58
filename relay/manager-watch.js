@@ -5,11 +5,14 @@
 // What it reads: each task (relay/tasks.js), its Dev's session and the reviewers' sessions (relay/terminal.js,
 // relay/liveness.js), each open task PR's checks from the shared lookup (relay/gh.js), Autopilot's finished runs
 // (relay/autopilot.js) and the tickets in Ready (relay/tickets.js). It changes no status, session or PR. Its only
-// writes are its own file, RELAY_MANAGER_WATCH_FILE, one ticket in Triage for each new problem, labelled manager, filed
-// with relay/tickets.js and carrying the tasks, tickets and PRs it is about in its alert field, one note on an open alert
-// when its cause comes back, the close of an alert whose cause is gone (every task it names is done, the slot has a Dev
-// again, the PR's CI is green), as not needed with one note, and, only while Let the manager lower the trust level is on and a stall that work cannot get
-// past lasts, one step down the trust level (relay/trust-brake.js).
+// writes are its own file, RELAY_MANAGER_WATCH_FILE, and these:
+//   - One ticket in Triage for each new problem, labelled manager, filed with relay/tickets.js. It carries the
+//     tasks, tickets and PRs it is about in its alert field.
+//   - One note on an open alert when its cause comes back.
+//   - The close of an alert whose cause is gone, as not needed, with one note. A cause is gone when every task
+//     the alert names is done, the slot has a Dev again, or the PR's CI is green.
+//   - Only while Let the manager lower the trust level is on and a stall that work cannot get past lasts, one
+//     step down the trust level (relay/trust-brake.js).
 //
 // Each problem is one note, kept with a sequence number. The room page reads them (GET /manager), puts each new one
 // in Activity, and walks the manager to the desk it is about. A problem that lasts is one note and one ticket: the
@@ -43,6 +46,7 @@ const EXPLAIN_MS = 24 * 3600 * 1000;
 const MAX_EXPLAINS = 5;
 const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
 const { BUILDING } = require('./building-states.js');
+const OPEN = ['triage', 'ready', 'started'];
 const ON = () => config.get('managerWatchSeconds') > 0;
 
 const ownsFile = claim(FILE);
@@ -68,7 +72,6 @@ const limits = () => ({
 });
 const checkName = (c) => oneLine(c.name || c.context || '', 60);
 
-const PASSED = ['SUCCESS', 'SKIPPED', 'NEUTRAL'];
 async function failedChecks(channel, task) {
   const c = chOf(channel).checks;
   if (!PR_URL.test(task.pr || '') || gh.paused()) return { failing: [], green: false };
@@ -88,8 +91,7 @@ async function failedChecks(channel, task) {
     } else if (result === 'SUCCESS') delete mine[name];
   }
   const rollup = (view && view.statusCheckRollup) || [];
-  const green = !!head && rollup.length > 0 && !Object.keys(mine).length && rollup.every((x) => PASSED.includes(String(x.conclusion || x.state || '').toUpperCase()));
-  return { failing: Object.entries(mine).map(([name, heads]) => ({ name, heads: heads.length })), green };
+  return { failing: Object.entries(mine).map(([name, heads]) => ({ name, heads: heads.length })), green: plan.green(rollup, Object.keys(mine).length, head) };
 }
 
 async function boardOf(channel, now, every) {
@@ -151,7 +153,6 @@ async function file(channel, f) {
 
 const looked = new Map();
 let looking = false;
-const OPEN = ['triage', 'ready', 'started'];
 async function look(channel, now) {
   const c = chOf(channel);
   let every = [];
@@ -175,7 +176,7 @@ async function look(channel, now) {
     const open = !rec.ticket && mine.find((t) => t.alert.key === f.key && OPEN.includes(t.status) && !closed.has(t.id));
     if (open) {
       rec.ticket = open.id;
-      try { await tickets.noteAsManager(channel, open.id, 'The cause is back: ' + f.reason); } catch (e) { log('Could not note ' + open.id + ': ' + e.message); }
+      try { if (isNew) await tickets.noteAsManager(channel, open.id, 'The cause is back: ' + f.reason); } catch (e) { log('Could not note ' + open.id + ': ' + e.message); }
     }
     if (!rec.ticket && rec.tries < 3 && filedNow < FILE_PER_LOOK) {
       rec.tries++; filedNow++;

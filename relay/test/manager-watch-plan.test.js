@@ -129,3 +129,14 @@ test('a skip alert clears when the ticket is not in Ready any more, and an alert
   assert.strictEqual(clears(board({ statuses: { 'T-5': 'started' } }), [alertOf(s)]).length, 1);
   assert.deepStrictEqual(clears(board({ done: ['t1'] }), [{ id: 'T-9', status: 'triage', alert: { key: 'x', kind: 'quiet', tasks: [], tickets: [], prs: [] } }, { id: 'T-8', status: 'triage' }]), []);
 });
+
+test('a PR is green only when it has checks, none failed, and every one passed', () => {
+  const { green } = require('../manager-watch-plan.js');
+  const ok = { conclusion: 'SUCCESS' };
+  assert.strictEqual(green([ok, { conclusion: 'SKIPPED' }, { state: 'NEUTRAL' }], 0, 'abc'), true);
+  assert.strictEqual(green([], 0, 'abc'), false, 'no checks yet');
+  assert.strictEqual(green([ok, { conclusion: '' }], 0, 'abc'), false, 'a check still pending');
+  assert.strictEqual(green([ok, { conclusion: 'FAILURE' }], 1, 'abc'), false);
+  assert.strictEqual(green([ok], 1, 'abc'), false, 'a failure still on record');
+  assert.strictEqual(green([ok], 0, ''), false, 'no head');
+});
