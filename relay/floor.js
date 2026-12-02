@@ -121,6 +121,13 @@ function mergeHoldOf(channel, t, task, now) {
   const hold = holdOf(task, t, now);
   return hold ? hold.why : null;
 }
+function endedOf(channel, now) {
+  const running = new Set(terminal.all(channel).map((t) => t.id));
+  return tasks.list(channel).filter((task) => task.owner && !running.has(task.owner.terminal) && task.pr && task.state !== 'done' && !merged(channel, task.pr)).map((task) => {
+    const hold = holdOf(task, null, now);
+    return { ticket: task.ticket || null, task: task.id, pr: task.pr, title: task.title || null, mergeHold: hold ? hold.why : null };
+  });
+}
 function taskFinder(channel) {
   const taskList = tasks.list(channel);
   return (t) => (t.task && taskList.find((x) => x.id === t.task)) || taskList.find((x) => x.owner && x.owner.terminal === t.id) || null;
@@ -269,7 +276,7 @@ async function handle(req, res, channel, rest, ctx) {
   const deny = terminal.localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'The floor needs the terminal. Start the relay with npm run office, or with RELAY_TERMINAL=1.'); return true; }
-  if (isRead) { ctx.send(res, 200, { ok: true, sessions: floorOf(channel, Date.now()), pm: pmOf(Date.now()), manager: require('./manager-watch.js').seatView(channel, Date.now()), leadEnded: terminal.leadEndedOf(channel), mainRed: mainCi.redOf(channel).map((m) => ({ branch: m.branch, repo: m.name, url: m.run.url || null, says: 'Red: ' + redMain(m) })) }); return true; }
+  if (isRead) { ctx.send(res, 200, { ok: true, sessions: floorOf(channel, Date.now()), ended: endedOf(channel, Date.now()), pm: pmOf(Date.now()), manager: require('./manager-watch.js').seatView(channel, Date.now()), leadEnded: terminal.leadEndedOf(channel), mainRed: mainCi.redOf(channel).map((m) => ({ branch: m.branch, repo: m.name, url: m.run.url || null, says: 'Red: ' + redMain(m) })) }); return true; }
   const body = await ctx.readJson(req);
   if (isEnd) { const [code, answer] = endJob(channel, body, ctx, Date.now()); ctx.send(res, code, answer); return true; }
   const [status, out] = ctx.agent ? stopOne(channel, body.who, ctx, Date.now()) : personStop(channel, body, ctx, Date.now());
@@ -277,4 +284,4 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { reviewerOf, handle, floorOf, seatsOf, personStop, freeDesks, freeForReview, merged, LEAD_STOPS, pick, nameOf, endJob };
+module.exports = { reviewerOf, handle, floorOf, endedOf, seatsOf, personStop, freeDesks, freeForReview, merged, LEAD_STOPS, pick, nameOf, endJob };

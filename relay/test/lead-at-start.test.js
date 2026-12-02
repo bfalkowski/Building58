@@ -87,7 +87,7 @@ test('a saved Lead that cannot come back gives way to a new Lead, with no permis
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'))[CHANNEL];
   assert.deepStrictEqual([saved.board, saved.merge, saved.starts], [false, false, 0], 'the old grants are not kept for the next Lead');
   assert.strictEqual((await leads(R)).length, 1);
-  await new Promise((r) => setTimeout(r, 300));
+  await until(async () => !(await room(R)).terminals.some((x) => x.sessionId === sid), 'the failed session to leave the list');
   assert.strictEqual((await room(R)).restore, null, 'a new Lead runs, so the one that failed is not offered back (T-225)');
 });
 
