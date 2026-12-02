@@ -771,8 +771,8 @@ test('Fix it on a PR handed over for a protected file lifts the push hold and ke
   assert.strictEqual((await task()).state, 'waiting_on_you', 'the card does not move');
   const now = await task();
   assert.ok(!now.history.some((h) => h.type === 'moved' && h.to === 'changes_requested'), 'it never went to Changes requested');
-  const run = (await R.call('GET', '/autopilot')).body.runs.recent.concat((await R.call('GET', '/autopilot')).body.runs.active || []).find((y) => y.task === x.id);
-  assert.ok(!run || !run.handed || run.handed.reason === 'protected-file', 'the hand-over reason is unchanged');
+  const handed = (await R.call('GET', '/needs-you')).body.items.find((i) => i.kind === 'handed-over');
+  assert.ok(handed && /CLAUDE\.md, which only a person merges/.test(handed.line), 'Needs you still lists the hand-over: ' + JSON.stringify(handed));
 });
 
 test('a PR that changes CLAUDE.md waits on the person, and is done once the person merges it', async (t) => {
