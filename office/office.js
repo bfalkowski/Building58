@@ -1879,6 +1879,7 @@
       return { floor: b.userData.floor, x: (wallSpot.x + 1) / 2 * W, y: (1 - wallSpot.y) / 2 * H };
     });
   }
+  const BUTTON_R = 0.06, BUTTON_PAD = 4;
   function tickTags() {
     const rect = canvas.getBoundingClientRect(), W = rect.width, H = rect.height, now = performance.now(), shown = [];
     for (const w of people) {
@@ -1905,10 +1906,16 @@
       if (!T.w) { T.w = T.tag.offsetWidth; T.h = T.tag.offsetHeight; }
       shown.push({ el: T.tag, bub: T.bub, x: sx, y: sy, w: T.bub.hidden ? T.w : Math.max(T.w, T.bub.offsetWidth), h: T.bub.hidden ? T.h : Math.max(T.h, window.OfficeBubbles.GAP + T.bub.offsetHeight) });
     }
-    const keep = elevButtons.filter((b) => b.userData.on === floorNow()).map((b) => {
+    const keep = [];
+    for (const b of elevButtons) {
+      if (b.userData.on !== floorNow()) continue;
       b.getWorldPosition(proj).project(camera);
-      return { x: (proj.x * 0.5 + 0.5) * W, y: (-proj.y * 0.5 + 0.5) * H, hw: 8, hh: 8 };
-    });
+      if (proj.z >= 1) continue;
+      const x = (proj.x * 0.5 + 0.5) * W, y = (-proj.y * 0.5 + 0.5) * H;
+      b.getWorldPosition(proj); proj.y += BUTTON_R; proj.project(camera);
+      const half = Math.abs((-proj.y * 0.5 + 0.5) * H - y) + BUTTON_PAD;
+      keep.push({ x, y, hw: half, hh: half });
+    }
     window.OfficeBubbles.stackTags(shown, keep);
     if (boss.present && !tagFor[boss.id].bub.hidden) {
       const b = tagFor[boss.id].bub;

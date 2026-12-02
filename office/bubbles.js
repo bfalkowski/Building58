@@ -1,7 +1,7 @@
 // Speech bubbles: how long one stays up, the order of the manager's lines, and where name tags go
-// so a bubble above a tag does not cover the tags behind it, no tag covers a place in keep (a box with a centre x, y and a
-// half width hw and half height hh), such as an elevator wall button, and which tags sit over a wall button and let its click
-// through. office.js uses them on the room page.
+// so a bubble above a tag does not cover the tags behind it, no tag covers a place in keep (a box with a centre x, y
+// and a half width hw and half height hh), such as an elevator wall button, and which tags sit over a wall button
+// and let its click through. office.js uses them on the room page.
 // relay/test/bubbles.test.js runs it in a context with a window of its own.
 (function () {
   'use strict';
