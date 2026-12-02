@@ -501,7 +501,7 @@ function tellAgain(channel, task, rec, d, pr) {
   if (d.for === 'conflict' && rec.conflictAt === pr.headRefOid && !waiting(CONFLICT_KEY(task))) { rec.conflictTypedAt = null; save(); conflictAsk(channel, task, rec, pr); return; }
   if (d.for === 'red') { if (!waiting(REDBACK_KEY(task))) delivery.save(channel, { key: REDBACK_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text: pushHold.RED_CI_TEXT + ' PR: ' + task.pr + ' Run gh pr checks ' + task.pr + ' to see which check failed. Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' }); return; }
   const v = latest(rec), url = v && postOf(channel, v);
-  if (d.for !== 'fix' || !url || waiting(FIXBACK_KEY(task)) || (task.reviews && task.reviews.pending)) return;
+  if (d.for !== 'fix' || !url || waiting(FIXBACK_KEY(task))) return;
   delivery.save(channel, { key: FIXBACK_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
     text: 'Your PR ' + task.pr + ' was reviewed at ' + v.commit.slice(0, 7) + ', and the review says fix: ' + url + '. ' + prComments.FIX + ' Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' });
 }
