@@ -17,6 +17,7 @@
 // never merge. While it is on, it names the merge rung's five conditions and sends the Lead to the
 // constitution for the rest. The second condition also asks for no merge hold on ticket.js floor: the
 // Dev may still be answering the review, or have fixes its PR does not hold (relay/merge-hold.js, T-203).
+// A last sentence names ticket.js fix, which lifts a Dev's push hold the Lead agrees with (T-385).
 // The path is said relative to ticket.js, whose full path is already in the brief.
 //
 // The Lead marks a PR ready to merge with ticket.js ready (relay/ready.js, T-107). Run bare, it prints what
@@ -56,7 +57,7 @@ const UNSTICK = 'Each pass, look for stuck work first and act on it, then report
 function leadBrief(relayDir, { merge = false, autopilot = false, order = false, unstick = false } = {}) {
   const cli = JSON.stringify(path.join(relayDir, 'ticket.js'));
   const merging = autopilot ? AUTOPILOT : merge
-    ? 'Read the merge rung in docs/constitution.md of ticket.js\'s repo; merge only if: the head has a posted review, blocking findings are fixed and checked in code with no floor merge hold, its pipeline is green, base main merges cleanly, no decision is left to the person. '
+    ? 'Read the merge rung in docs/constitution.md of ticket.js\'s repo; merge only if: the head has a posted review, blocking findings are fixed and checked in code with no floor merge hold, its pipeline is green, base main merges cleanly, no decision is left to the person. If a Dev\'s push hold is right, ticket.js fix <PR> lifts it. '
     : 'Never merge a pull request: merging stays with the person. ';
   return 'You are the Lead of this room. Your first job is to keep work moving: on every pass find stuck work, fix what your rungs allow, then report only what you could not fix and why. ' +
     'You take no ticket work. File stuck work with ticket.js create --kind jam. ' +
