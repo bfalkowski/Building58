@@ -85,6 +85,9 @@ test('a check that fails on three commits in a row is a note, and a pass starts 
   assert.strictEqual((await call('GET', '/manager')).body.open.length, 1);
   await seen('f'.repeat(40), 0, 'SUCCESS');
   assert.strictEqual((await call('GET', '/manager')).body.open.length, 0, 'a pass ends it');
+  const checkAlert = await until(async () => (await call('GET', '/tickets')).body.tickets.find((x) => (x.labels || []).includes('manager') && x.alert && x.alert.kind === 'check' && x.status === 'rejected'), 'the check alert closing itself');
+  assert.deepStrictEqual(checkAlert.alert.prs, [PR]);
+  assert.match(checkAlert.notes[0].text, /CI is green/);
   await seen('1'.repeat(40), 1);
   await seen('2'.repeat(40), 2);
   assert.strictEqual((await notes()).length, 1, 'two failures after a pass are not three');
@@ -95,4 +98,50 @@ test('a check that fails on three commits in a row is a note, and a pass starts 
   await seen('3'.repeat(40), 0, 'ABSENT');
   await seen('4'.repeat(40), 1);
   assert.strictEqual((await notes()).length, 1, 'a check absent from a commit that has other checks starts the count again');
+});
+
+test('an alert about a task closes itself with one note when the task is done, and is never in Ready', async (t) => {
+  const R = await relay(ENV), { call } = R, repo = makeRepo(R.home);
+  t.after(R.stop);
+  const alerts = async () => (await call('GET', '/tickets')).body.tickets.filter((x) => (x.labels || []).includes('manager'));
+
+  const ticket = (await call('POST', '/tickets', { title: 'Make a.txt say hello', body: 'Change a.txt.', repo })).body.ticket;
+  const task = (await call('POST', '/tickets/' + ticket.id + '/start', {})).body.task;
+  const alert = await until(async () => (await alerts()).find((x) => /moved/.test(x.title)), 'the alert about the quiet task');
+  assert.strictEqual(alert.status, 'triage');
+  assert.deepStrictEqual(alert.alert.tasks, [task.id]);
+  assert.deepStrictEqual(alert.alert.tickets, [ticket.id]);
+  assert.strictEqual(alert.alert.kind, 'quiet');
+
+  const looks = (await call('GET', '/manager')).body.looks;
+  await until(async () => (await call('GET', '/manager')).body.looks >= looks + 2, 'two more looks');
+  const still = (await alerts()).find((x) => x.id === alert.id);
+  assert.strictEqual(still.status, 'triage', 'the task is not done, so the alert stays');
+  assert.strictEqual(still.notes.length, 0);
+
+  assert.strictEqual((await call('POST', '/tasks/' + task.id + '/move', { to: 'done' })).status, 200);
+  const closed = await until(async () => (await alerts()).find((x) => x.id === alert.id && x.status === 'rejected'), 'the alert closing itself');
+  assert.strictEqual(closed.closedAs, 'closed');
+  assert.strictEqual(closed.notes.length, 1, 'one note');
+  assert.strictEqual(closed.notes[0].by, 'Manager');
+  assert.match(closed.notes[0].text, new RegExp(task.id + ' is done'));
+  assert.ok((await alerts()).every((x) => x.status !== 'ready'), 'no alert is in Ready');
+});
+
+test('a cause that comes back while its alert is open is a note on that alert, not a second ticket', async (t) => {
+  const R = await relay(Object.assign({}, ENV, { RELAY_MANAGER_BUILDING_MS: '5000' })), { call } = R, repo = makeRepo(R.home);
+  t.after(R.stop);
+  const alerts = async () => (await call('GET', '/tickets')).body.tickets.filter((x) => (x.labels || []).includes('manager'));
+  const open = async () => (await call('GET', '/manager')).body.open;
+
+  const ticket = (await call('POST', '/tickets', { title: 'Make a.txt say hello', body: 'Change a.txt.', repo })).body.ticket;
+  const task = (await call('POST', '/tickets/' + ticket.id + '/start', {})).body.task;
+  const alert = await until(async () => (await alerts())[0], 'the alert about the quiet task', 20000);
+  const sid = task.worker.sessionId || (await call('GET', '/terminals')).body.terminals.find((x) => x.id === task.worker.terminal).sessionId;
+  await R.hook({ hook_event_name: 'PostToolUse', session_id: sid.slice(0, 12) });
+  await until(async () => (await open()).length === 0, 'the sign going away');
+  await until(async () => (await open()).length === 1, 'the sign coming back', 20000);
+  const noted = await until(async () => { const a = (await alerts()).find((x) => x.id === alert.id); return a.notes.length && a; }, 'the note on the open alert');
+  assert.match(noted.notes[0].text, /^The cause is back: /);
+  assert.strictEqual((await alerts()).length, 1, 'no second ticket');
 });

@@ -5,14 +5,19 @@
 // What it reads: each task (relay/tasks.js), its Dev's session and the reviewers' sessions (relay/terminal.js,
 // relay/liveness.js), each open task PR's checks from the shared lookup (relay/gh.js), Autopilot's finished runs
 // (relay/autopilot.js) and the tickets in Ready (relay/tickets.js). It changes no status, session or PR. Its only
-// writes are its own file, RELAY_MANAGER_WATCH_FILE, one ticket in Triage for each new problem, labelled manager, filed
-// with relay/tickets.js, and, only while Let the manager lower the trust level is on and a stall that work cannot get
-// past lasts, one step down the trust level (relay/trust-brake.js).
+// writes are its own file, RELAY_MANAGER_WATCH_FILE, and these:
+//   - One ticket in Triage for each new problem, labelled manager, filed with relay/tickets.js. It carries the
+//     tasks, tickets and PRs it is about in its alert field.
+//   - One note on an open alert when its cause comes back.
+//   - The close of an alert whose cause is gone, as not needed, with one note. A cause is gone when every task
+//     the alert names is done, the slot has a Dev again, or the PR's CI is green.
+//   - Only while Let the manager lower the trust level is on and a stall that work cannot get past lasts, one
+//     step down the trust level (relay/trust-brake.js).
 //
 // Each problem is one note, kept with a sequence number. The room page reads them (GET /manager), puts each new one
 // in Activity, and walks the manager to the desk it is about. A problem that lasts is one note and one ticket: the
 // next look sees the same key and does nothing. When the sign is gone, the key is forgotten, so a problem that comes
-// back is new. Answers only the room page on this computer, with the person's key.
+// back is new, and it is a note on the open alert for that problem, not a second ticket. Answers only the room page on this computer, with the person's key.
 'use strict';
 const state = require('./state.js');
 const files = require('./store.js');
@@ -42,6 +47,7 @@ const EXPLAIN_MS = 24 * 3600 * 1000;
 const MAX_EXPLAINS = 5;
 const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
 const { BUILDING } = require('./building-states.js');
+const OPEN = ['triage', 'ready', 'started'];
 const ON = () => config.get('managerWatchSeconds') > 0;
 
 const ownsFile = claim(FILE);
@@ -69,9 +75,9 @@ const checkName = (c) => oneLine(c.name || c.context || '', 60);
 
 async function failedChecks(channel, task) {
   const c = chOf(channel).checks;
-  if (!PR_URL.test(task.pr || '') || gh.paused()) return [];
+  if (!PR_URL.test(task.pr || '') || gh.paused()) return { failing: [], green: false };
   let view;
-  try { view = await gh.pr(task.pr, task.repo); } catch (e) { return []; }
+  try { view = await gh.pr(task.pr, task.repo); } catch (e) { return { failing: [], green: false }; }
   const head = String((view && view.headRefOid) || '');
   const mine = c[task.pr] || (c[task.pr] = {});
   const present = new Set(((view && view.statusCheckRollup) || []).map(checkName));
@@ -85,21 +91,24 @@ async function failedChecks(channel, task) {
       if (heads.length > MAX_FAILED_HEADS) heads.splice(0, heads.length - MAX_FAILED_HEADS);
     } else if (result === 'SUCCESS') delete mine[name];
   }
-  return Object.entries(mine).map(([name, heads]) => ({ name, heads: heads.length }));
+  const rollup = (view && view.statusCheckRollup) || [];
+  return { failing: Object.entries(mine).map(([name, heads]) => ({ name, heads: heads.length })), green: plan.green(rollup, Object.keys(mine).length, head) };
 }
 
-async function boardOf(channel, now) {
+async function boardOf(channel, now, every) {
   const c = chOf(channel), all = tasks.list(channel).filter((t) => t.state !== 'done');
   const terminals = terminal.all(channel);
-  const out = { now, limits: limits(), tasks: [], seats: [], runs: [], ready: [] };
+  const out = { now, limits: limits(), tasks: [], seats: [], runs: [], ready: [], done: tasks.list(channel).filter((t) => t.state === 'done').map((t) => t.id), statuses: {} };
+  for (const x of every) out.statuses[x.id] = x.status;
   for (const t of all) {
+    const seen = t.state !== 'done' && t.pr ? await failedChecks(channel, t) : { failing: [], green: false };
     const dev = terminal.find(channel, t.owner && t.owner.terminal), lv = dev ? livenessOf(dev, now) : null;
     const p = t.pr ? pipeline.of(t.pr) : null;
     out.tasks.push({
-      id: t.id, ticket: t.ticket || null, title: t.title || null, repo: t.repo || null, state: t.state, slot: BUILDING.includes(t.state) && !t.movedBackByRelay,
+      id: t.id, ticket: t.ticket || null, title: t.title || null, repo: t.repo || null, pr: t.pr || null, state: t.state, slot: BUILDING.includes(t.state) && !t.movedBackByRelay,
       terminal: dev && !dev.exited ? dev.id : null, dev: !lv ? null : lv.state === 'gone' ? 'gone' : lv.state === 'waiting' ? 'waiting' : 'live',
       movedAt: Math.max(ms(t.createdAt), ms(t.updatedAt), dev ? dev.lastActAt || 0 : 0, p ? p.since || 0 : 0), since: ms(t.updatedAt) || ms(t.createdAt),
-      checks: t.state !== 'done' && t.pr ? await failedChecks(channel, t) : []
+      checks: seen.failing, ciGreen: seen.green
     });
   }
   for (const pr of Object.keys(c.checks)) if (!all.some((t) => t.pr === pr)) delete c.checks[pr];
@@ -112,7 +121,6 @@ async function boardOf(channel, now) {
   if (autopilot.isOn(channel)) {
     const repoOf = (id) => (tasks.list(channel).find((x) => x.id === id) || {}).repo || null;
     out.runs = autopilot.endedRuns(channel).map((r) => ({ task: r.task, ticket: r.ticket, repo: repoOf(r.task), outcome: r.outcome }));
-    const every = await tickets.listAll(channel);
     const seen = new Set();
     for (const t of every.filter((x) => x.status === 'ready' && x.repo && !tasks.ofTicket(channel, x))) {
       const rejected = (t.blockedBy || []).filter((id) => (every.find((x) => x.id === id) || {}).status === 'rejected');
@@ -132,15 +140,15 @@ function ticketFor(f) {
   const body = keepLines([
     f.reason, '',
     f.title ? 'Ticket: ' + oneLine(f.title, 120) : '',
-    'What to do: look at it, and fix the cause. If it is already fixed, close this ticket.',
-    'Filed by the manager\'s watch (relay/manager-watch.js). It files one ticket for each new problem, and none again while the problem lasts.'
+    'What to do: look at it, and fix the cause. The manager closes this ticket by itself when the cause is gone: the task is done, the slot has a Dev again, or the PR\'s CI is green.',
+    'Filed by the manager\'s watch (relay/manager-watch.js). It files one ticket for each new problem, and none again while the problem lasts. It is for a person to read, so it stays in Triage.'
   ].filter((l, i, a) => l || a[i - 1] !== '').join('\n'));
   return { title, body };
 }
 async function file(channel, f) {
   const repo = f.repo || (tasks.list(channel).find((t) => t.repo) || {}).repo;
   if (!repo) return null;
-  const [status, out] = await tickets.fileAsManager(channel, Object.assign({ repo }, ticketFor(f)));
+  const [status, out] = await tickets.fileAsManager(channel, Object.assign({ repo, alert: Object.assign({ key: f.key, kind: f.kind }, f.about) }, ticketFor(f)));
   return status < 300 && out.ticket ? out.ticket.id : null;
 }
 
@@ -165,7 +173,17 @@ const looked = new Map();
 let looking = false;
 async function look(channel, now) {
   const c = chOf(channel);
-  const found = plan.findings(await boardOf(channel, now));
+  let every = [];
+  try { every = await tickets.listAll(channel); } catch (e) { log('Could not read the tickets: ' + e.message); }
+  const board = await boardOf(channel, now, every);
+  const found = plan.findings(board);
+  const closed = new Set();
+  const mine = every.filter((t) => (t.labels || []).includes('manager') && t.alert && t.alert.key);
+  for (const gone of plan.clears(board, mine)) {
+    try {
+      if (await tickets.closeAlert(channel, gone.ticket, gone.why)) { closed.add(gone.ticket); log('Closed ' + gone.ticket + ': ' + gone.why); }
+    } catch (e) { log('Could not close ' + gone.ticket + ': ' + e.message); }
+  }
   const keys = new Set(found.map((f) => f.key));
   let filedNow = 0;
   for (const key of Object.keys(c.open)) if (!keys.has(key)) delete c.open[key];
@@ -173,6 +191,11 @@ async function look(channel, now) {
     let rec = c.open[f.key];
     const isNew = !rec;
     if (isNew) rec = c.open[f.key] = { at: now, ticket: null, tries: 0 };
+    const open = !rec.ticket && mine.find((t) => t.alert.key === f.key && OPEN.includes(t.status) && !closed.has(t.id));
+    if (open) {
+      rec.ticket = open.id;
+      try { if (isNew) await tickets.noteAsManager(channel, open.id, 'The cause is back: ' + f.reason); } catch (e) { log('Could not note ' + open.id + ': ' + e.message); }
+    }
     if (!rec.ticket && rec.tries < 3 && filedNow < FILE_PER_LOOK) {
       rec.tries++; filedNow++;
       try { rec.ticket = (await file(channel, f)) || null; } catch (e) { log('Could not file a ticket for ' + f.key + ': ' + e.message); }

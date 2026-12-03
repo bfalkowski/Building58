@@ -167,14 +167,33 @@ async function outsideWarning(channel, repo) {
   if (repo === await ownRepo() || (await listAll(channel)).some((t) => t.repo === repo)) return null;
   return 'This ticket names ' + repo + ', the folder you work in. The room has no other ticket for that repo, and it is not the room\'s own repo. If the work is for another repo, the ticket will start in the wrong one: run ticket.js from a session in the right repo, or tell the person.';
 }
-async function fileAsManager(channel, { title, body, repo }) {
+const idsOf = (list) => (Array.isArray(list) ? list : []).map((x) => clean(x).slice(0, 200)).filter(Boolean).slice(0, 20);
+const alertOf = (a) => (a && a.key ? { key: clean(a.key).slice(0, 200), kind: clean(a.kind).slice(0, 24), tasks: idsOf(a.tasks), tickets: idsOf(a.tickets), prs: idsOf(a.prs) } : null);
+async function fileAsManager(channel, { title, body, repo, alert }) {
   const main = await tasks.mainCheckout(repo);
   const base = await tasks.defaultBranch(main);
-  return inTurn(channel, () => file(channel, { title: clean(title).replace(/\s+/g, ' ').slice(0, MAX_TITLE), text: clean(body).slice(0, MAX_BODY), priority: 'normal', repo: main, base, labels: ['manager'] }, { role: 'manager', cwd: main }));
+  return inTurn(channel, () => file(channel, { title: clean(title).replace(/\s+/g, ' ').slice(0, MAX_TITLE), text: clean(body).slice(0, MAX_BODY), priority: 'normal', repo: main, base, labels: ['manager'], alert: alertOf(alert) }, { role: 'manager', cwd: main }));
+}
+async function closeAlert(channel, id, why) {
+  const text = oneLine(why, MAX_WHY);
+  const made = await inTurn(channel, async () => {
+    const all = await listAll(channel), now = all.find((t) => t.id === id);
+    if (!now || !ORDERABLE.includes(now.status) || starting.has(channel + '/' + id)) return null;
+    const proposal = { action: 'close', ids: [], why: text, by: 'Manager', at: new Date().toISOString() };
+    await store.update(channel, id, { proposal });
+    history.add(channel, now, { stage: 'proposal', by: 'Manager', action: 'close', ids: [], why: text }, MANAGER);
+    return now;
+  });
+  if (!made) return false;
+  const decided = await decide(channel, made, { decision: 'approve' }, 'Manager');
+  if (!decided[1].ok) return false;
+  await addNote(channel, made, { text: 'The manager closed this alert as not needed: ' + text + ' To bring it back, move it to Triage.' }, MANAGER);
+  changed(channel);
+  return true;
 }
 const MANAGER = { role: 'manager', cwd: '' };
 const noteAsManager = (channel, id, text) => addNote(channel, { id }, { text }, MANAGER);
-async function file(channel, { title, text, priority, repo, base, blockedBy: asked, shapes: askedShapes, kind: askedKind, labels: askedLabels }, agent) {
+async function file(channel, { title, text, priority, repo, base, blockedBy: asked, shapes: askedShapes, kind: askedKind, labels: askedLabels, alert }, agent) {
   const all = await listAll(channel);
   const { kind, error } = kindFrom(askedKind, all, agent);
   if (error) return error;
@@ -200,7 +219,7 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   }
   if (kind === JAM) priority = 'high';
   const rank = kind === JAM ? firstRank(all, priority, Date.now()) : lastRank(all, priority, Date.now());
-  const ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, shapes.length ? { shapes } : {}, kind ? { kind } : {}, labels.length ? { labels } : {}, { status: agent ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent ? {} : { approvedBy: 'you' }));
+  const ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, shapes.length ? { shapes } : {}, kind ? { kind } : {}, labels.length ? { labels } : {}, alert ? { alert } : {}, { status: agent ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent ? {} : { approvedBy: 'you' }));
   history.add(channel, ticket, { stage: 'filed', by: ticket.createdBy }, agent || null);
   filed(channel, ticket, agent, ticket.createdAt);
   return [201, { ok: true, ticket: await view(channel, ticket, all.concat(ticket)), likely: likelyTwins(ticket, live) }];
@@ -895,5 +914,5 @@ async function noteAsRelay(channel, id, text) {
   const ticket = (await listAll(channel)).find((t) => t.id === id);
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
-module.exports = { storeName: store.name, noteAsRelay, closeForFailure, seatPm, handle, fileAsManager, noteAsManager, listAll, writeErrors, changedOnGitHub, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+module.exports = { storeName: store.name, noteAsRelay, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 require('./kind-label.js').begin(module.exports);
