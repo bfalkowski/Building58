@@ -45,7 +45,7 @@ const INPUT = {
   events: [{ kind: 'stall', who: 'Dev', at: iso(ago(8)), endedAt: iso(ago(6)), ended: 'went on' }, { kind: 'quiet', who: 'Dev', at: iso(ago(7)), endedAt: iso(ago(6.9)) }],
   reviews: REVIEWS,
   desks: [SAMPLE(180, 4, 2, 1, 0, 2), SAMPLE(175, 5, 2, 1, 1, 0, 1), SAMPLE(170, 5, 2, 1, 1, 0, 1), SAMPLE(165, 3, 3, 0, 0, 3)],
-  room: [[ago(3), 50, 1048576 * 100, 1048576 * 1000], [ago(2.9), 70, 1048576 * 300, 1048576 * 1000]],
+  room: [[ago(3), 50, 1048576 * 100, 1048576 * 1000, 20], [ago(2.9), 70, 1048576 * 300, 1048576 * 1000, 60], [ago(2.8), 70, 1048576 * 300, 1048576 * 1000]],
   pm: []
 };
 
@@ -166,7 +166,8 @@ test('desks and room load come in buckets of 5 minutes for a day, an hour for 7 
   assert.strictEqual(week.desks.points[0].working, 4.3);
   assert.ok(month.desks.points.length >= 1);
   assert.deepStrictEqual([day.bucketMinutes, week.bucketMinutes, month.bucketMinutes], [5, 60, 360]);
-  assert.deepStrictEqual(week.load.points.map((p) => [p.cpu, p.memoryMb, p.limitMb]), [[60, 200, 1000]]);
+  assert.deepStrictEqual(week.load.points.map((p) => [p.cpu, p.memoryMb, p.limitMb]), [[63.3, 233.3, 1000]]);
+  assert.deepStrictEqual(week.load.delay.points.map((p) => p.delayMs), [40], 'a sample with no delay is left out, not counted as zero');
 });
 
 test('PM verdicts show once they exist', () => {
@@ -186,12 +187,13 @@ test('an empty room answers zeros and no data, not an error', () => {
 
 test('samples are taken every 5 minutes, and nothing older than 90 days is kept', () => {
   const store = plan.blank(), at = Date.parse('2026-01-01T00:00:00.000Z');
-  const row = [1, 0, 0, 0, 8, 0], room = { cpu: 10, memory: 1, limit: 2 };
+  const row = [1, 0, 0, 0, 8, 0], room = { cpu: 10, memory: 1, limit: 2, delayMs: 7 };
   assert.strictEqual(plan.take(store, at, { c: row }, room), true);
   assert.strictEqual(plan.take(store, at + 4 * 60000, { c: row }, room), false, 'four minutes later is too soon');
   assert.strictEqual(plan.take(store, at + 5 * 60000, { c: row }, room), true);
   assert.strictEqual(store.desks.c.length, 2);
   assert.strictEqual(store.room.length, 2);
+  assert.strictEqual(store.room[0][4], 7);
   plan.noteReview(store, PR(1), 1, at);
   plan.noteReview(store, PR(1), 1, at + 1000);
   assert.strictEqual(store.reviews.length, 1, 'a review is noted once');
@@ -274,4 +276,37 @@ test('Metrics shows the last PM-brief eval report as information, and says so wh
   assert.deepStrictEqual(plan.build({ ...INPUT }).briefEval, { available: false });
   assert.deepStrictEqual(plan.build({ ...INPUT, briefEval: { brief: 'x' } }).briefEval, { available: false });
   assert.match(plan.csv(d), /pm_brief_eval,2026-11-29,,score,12/);
+});
+
+function stalled(id, ticket, history, extra) {
+  const at = iso(ago(10));
+  return { run: run(id, ticket, 12, { blocked: { reason: 'stalled', at } }), task: task(id, ticket, 12, [{ at: iso(ago(12)), type: 'created' }, ...history], extra) };
+}
+const nothingMoved = (pair) => plan.build({ ...INPUT, runs: [pair.run], tasks: [pair.task], events: [] }).stalls.kinds.find((k) => k.kind === 'nothing-moved');
+
+test('a stalled nudge that works counts only until the work moved again', () => {
+  const k = nothingMoved(stalled('s1', 'T-5', [moved(ago(9.5), 'in_review'), { at: iso(ago(2)), type: 'merged', pr: PR(5) }]));
+  assert.deepStrictEqual([k.label, k.detected.count, k.detected.hours], ['Nothing moved it', 1, 0.5]);
+});
+
+test('a stalled task done with no PR counts until done, not until now', () => {
+  const k = nothingMoved(stalled('s2', 'T-6', [moved(ago(8), 'done', 'you')], { state: 'done', pr: null }));
+  assert.strictEqual(k.detected.hours, 2);
+});
+
+test('a stall still open counts to now', () => {
+  const k = nothingMoved(stalled('s3', 'T-7', []));
+  assert.strictEqual(k.detected.hours, 10);
+});
+
+test('a done move from before the block does not end it, and a review note is not a move', () => {
+  const k = nothingMoved(stalled('s4', 'T-8', [moved(ago(11), 'done', 'you'), { at: iso(ago(9)), type: 'review', pr: PR(8) }]));
+  assert.strictEqual(k.detected.hours, 10);
+});
+
+test('a block that is not stalled ends at the next move too', () => {
+  const pair = stalled('s5', 'T-9', [moved(ago(7), 'in_review')]);
+  pair.run.blocked.reason = 'dev-gone';
+  const k = plan.build({ ...INPUT, runs: [pair.run], tasks: [pair.task], events: [] }).stalls.kinds.find((x) => x.kind === 'dev-stopped');
+  assert.strictEqual(k.detected.hours, 3);
 });

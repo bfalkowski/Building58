@@ -28,9 +28,10 @@ const JAM_KINDS = {
   'flake-blocks': 'Flaky test blocks', 'check-blocks': 'A check blocks PRs', 'push-hold-red-ci': 'Push hold on red CI', 'update-waits': 'Update waits',
   other: 'Other'
 };
-const STALLS = Object.assign({}, JAM_KINDS, { 'dev-stopped': 'Dev stopped with no PR', silent: 'Session silent', 'not-started': 'Not started on its brief', 'brief-lost': 'Brief not delivered' });
-const BLOCKED_KIND = { 'reviewer-not-started': 'no-first-review', 'dev-gone': 'dev-stopped', 'brief-not-delivered': 'brief-lost', 'conflict-dropped': 'other' };
+const STALLS = Object.assign({}, JAM_KINDS, { 'dev-stopped': 'Dev stopped with no PR', silent: 'Session silent', 'not-started': 'Not started on its brief', 'brief-lost': 'Brief not delivered', 'nothing-moved': 'Nothing moved it' });
+const BLOCKED_KIND = { 'reviewer-not-started': 'no-first-review', 'dev-gone': 'dev-stopped', 'brief-not-delivered': 'brief-lost', 'conflict-dropped': 'other', stalled: 'nothing-moved' };
 
+const MOVES = ['moved', 'pr', 'merged'];
 const PAUSE_NOTE = /^pause:/;
 const counted = (j) => Object.hasOwn(JAM_KINDS, j.kind) && !PAUSE_NOTE.test(j.fix || '');
 const AUTOPILOT = 'autopilot';
@@ -78,7 +79,7 @@ function take(store, now, desks, room) {
   if (now - store.at < EVERY_MS) return false;
   store.at = now;
   for (const [channel, row] of Object.entries(desks)) (store.desks[channel] || (store.desks[channel] = [])).push([now, ...row]);
-  if (room) store.room.push([now, room.cpu, room.memory, room.limit]);
+  if (room) store.room.push([now, room.cpu, room.memory, room.limit, room.delayMs]);
   prune(store, now);
   return true;
 }
@@ -207,10 +208,16 @@ function stallsOf(input, from, now) {
     else if (e.kind === 'not_started') add('not-started', at, end - at);
     else if (e.kind === 'crash') add('other', at, 0);
   }
+  const taskOf = new Map((input.tasks || []).map((t) => [t.id, t]));
+  const blockEnd = (run) => {
+    const end = ms(run.mergedAt || (run.handed && run.handed.at) || iso(now)), task = taskOf.get(run.task), from = ms(run.blocked.at);
+    if (!task) return end;
+    const hist = task.history || [], moved = hist.find((x) => MOVES.includes(x.type) && ms(x.at) > from);
+    if (moved) return Math.min(end, ms(moved.at));
+    return end;
+  };
   for (const run of runs) {
-    const end = ms(run.mergedAt || (run.handed && run.handed.at) || iso(now));
-    if (run.blocked && BLOCKED_KIND[run.blocked.reason]) add(BLOCKED_KIND[run.blocked.reason], ms(run.blocked.at), end - ms(run.blocked.at));
-    else if (run.blocked && ['stalled'].includes(run.blocked.reason)) add('other', ms(run.blocked.at), end - ms(run.blocked.at));
+    if (run.blocked && BLOCKED_KIND[run.blocked.reason]) add(BLOCKED_KIND[run.blocked.reason], ms(run.blocked.at), blockEnd(run) - ms(run.blocked.at));
     if (run.handed && run.handed.reason === 'news-untold') {
       const last = (run.verdicts || []).map((v) => ms(v.at)).sort((a, b) => b - a)[0] || ms(run.handed.at);
       add('news-untold', ms(run.handed.at), ms(run.handed.at) - last);
@@ -314,7 +321,7 @@ function build(input) {
     waits: { reasons: WAIT_REASONS, days: waitDays, items: waits.slice(-MAX_ITEMS).map((w) => ({ at: iso(w.at), minutes: round1(Math.max(0, w.millis) / 60000), reason: w.reason })) },
     rounds: { prs: [{ rounds: '1', count: rounds[1] }, { rounds: '2', count: rounds[2] }, { rounds: '3 or more', count: rounds[3] }] },
     desks: { points: bucketed(desks, from, size.bucket, ['working', 'idle', 'waiting', 'stuck', 'free']) },
-    load: { points: bucketed((input.room || []).map((r) => [r[0], r[1], r[2] / 1048576, r[3] / 1048576]), from, size.bucket, ['cpu', 'memoryMb', 'limitMb']) },
+    load: { points: bucketed((input.room || []).map((r) => [r[0], r[1], r[2] / 1048576, r[3] / 1048576]), from, size.bucket, ['cpu', 'memoryMb', 'limitMb']), delay: { points: bucketed((input.room || []).filter((r) => Number.isFinite(r[4])).map((r) => [r[0], r[4]]), from, size.bucket, ['delayMs']) } },
     lead: leadOf(input.jams, from),
     skills: skillsOf(input.skills, from),
     dora: dora.build({ now, from, days: size.days, updates: input.updates, reds: input.reds, tickets }),
@@ -346,6 +353,7 @@ function csv(data) {
   for (const r of data.rounds.prs) add('review_rounds', '', r.rounds, 'prs', r.count);
   for (const p of data.desks.points) for (const s of ['working', 'idle', 'waiting', 'stuck', 'free']) add('desks', p.at, '', s, p[s]);
   for (const p of data.load.points) { add('room_load', p.at, '', 'cpu_percent_of_one_core', p.cpu); add('room_load', p.at, '', 'memory_mb', p.memoryMb); }
+  for (const p of data.load.delay.points) add('relay_delay', p.at, '', 'p99_ms', p.delayMs);
   const lead = data.lead;
   add('lead', '', '', 'minutes_to_act_median', lead.timeToAct.medianMinutes);
   for (const x of lead.timeToAct.slowest) add('lead_slowest', '', (x.pr || x.ticket || '') + ' ' + x.kind, 'minutes', x.minutes);

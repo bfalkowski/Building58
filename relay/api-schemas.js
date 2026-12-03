@@ -167,7 +167,7 @@ const SCHEMAS = {
     waits: obj({ reasons: { type: 'object' }, days: list({ type: 'object' }), items: list(obj({ at: S(), minutes: N(), reason: S() }, ['at', 'minutes', 'reason'])) }, ['days', 'items']),
     rounds: obj({ prs: list(obj({ rounds: S(), count: N() }, ['rounds', 'count'])) }, ['prs']),
     desks: obj({ points: list(obj({ at: S(), working: N(), idle: N(), waiting: N(), stuck: N(), free: N() }, ['at'])) }, ['points']),
-    load: obj({ points: list(obj({ at: S(), cpu: N(), memoryMb: N(), limitMb: N() }, ['at'])) }, ['points']),
+    load: obj({ points: list(obj({ at: S(), cpu: N(), memoryMb: N(), limitMb: N() }, ['at'])), delay: obj({ points: list(obj({ at: S(), delayMs: N() }, ['at', 'delayMs'])) }, ['points']) }, ['points', 'delay']),
     lead: obj({
       available: B,
       timeToAct: obj({ count: N(), medianMinutes: orNull(N()), slowest: list(obj({ ticket: orNull(S()), pr: orNull(S()), kind: S(), minutes: N() }, ['kind', 'minutes'])) }, ['count', 'slowest']),

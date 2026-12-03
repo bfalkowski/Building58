@@ -25,6 +25,7 @@ const notes = require('./ticket-notes.js');
 const trust = require('./pm-trust.js');
 const pmCheck = require('./pm-check.js');
 const { ANSWERS } = require('./pm-check-brief.js');
+const parts = require('./parts.js');
 
 const STATUSES = ['triage', 'ready', 'started', 'done', 'rejected'];
 const PRIORITIES = ['high', 'normal', 'low'];
@@ -71,11 +72,29 @@ const store = openStore();
 
 const notNeededOf = (t) => !!(t && t.proposal && t.proposal.commit);
 
+const partsHeld = new Map(), prTexts = new Map();
+async function partsOwed(channel, task, ticket) {
+  const key = channel + '/' + ticket.id;
+  const link = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d{0,9}$/.test(task.pr || '') ? task.pr : null;
+  if (!link) { partsHeld.delete(key); return null; }
+  if (!prTexts.has(link)) {
+    const got = await gh(['pr', 'view', link, '--json', 'title,body'], task.repo);
+    let text = null;
+    try { text = got.out ? parts.prText(JSON.parse(got.out)) : null; } catch (e) { text = null; }
+    if (text === null) return null;
+    prTexts.set(link, text);
+  }
+  const line = parts.owed(ticket, await store.list(channel), prTexts.get(link));
+  if (line) partsHeld.set(key, line); else partsHeld.delete(key);
+  return line;
+}
+const closeStatus = async (channel, task, ticket) => (task.state === 'done' && !(await partsOwed(channel, task, ticket)) ? 'done' : 'started');
+
 tasks.events.on('state', async (channel, task) => {
   if (!task.ticket) return;
   try {
     const t = await store.get(channel, task.ticket);
-    if (t && t.createdAt === task.ticketAt && !(task.state === 'done' && notNeededOf(t))) await store.update(channel, t.id, { status: task.state === 'done' ? 'done' : 'started' });
+    if (t && t.createdAt === task.ticketAt && !(task.state === 'done' && notNeededOf(t))) await store.update(channel, t.id, { status: await closeStatus(channel, task, t) });
   } catch (e) { if (!e.waits) console.error('Ticket store (' + store.name + '): ' + e.message); }
 });
 
@@ -116,13 +135,13 @@ async function view(channel, ticket, all, needs) {
   const board = task && task.state !== 'done' && (needs === undefined ? needsYouOf(channel) : needs);
   const look = board ? board.get(task.id) || { needsYou: null, reviewRuns: false } : null;
   const failed = writeErrors(channel, Date.now()).find((w) => w.id === ticket.id);
-  return Object.assign({}, ticket, { writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), assignee, history: steps, approved: personApproved(ticket), notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
+  return Object.assign({}, ticket, { writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), assignee, history: steps, approved: personApproved(ticket), notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: partsHeld.get(channel + '/' + ticket.id) || heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
 }
 async function followTasks(channel, list) {
   for (const t of list) {
     if (t.status !== 'started' && t.status !== 'done') continue;
     const task = tasks.ofTicket(channel, t);
-    const should = task && (task.state === 'done' && !notNeededOf(t) ? 'done' : 'started');
+    const should = task && (task.state === 'done' && !notNeededOf(t) ? (t.status === 'started' ? await closeStatus(channel, task, t) : 'done') : 'started');
     if (!should || should === t.status) continue;
     try { Object.assign(t, await store.update(channel, t.id, { status: should })); } catch (e) { if (!e.waits) console.error('Ticket store (' + store.name + ') could not move ' + t.id + ' to ' + should + ': ' + e.message); }
   }
@@ -711,7 +730,7 @@ async function askPm(channel, body, ctx) {
   if (bad) return [bad, ground];
   const { top, base, repo } = ground;
   const pmSkills = require('./skills.js'), first = pmSkills.slash('pm', 'to-tickets');
-  const args = { idea, mayOrder: trust.may(trust.ORDER), notes: pmNotes.brief(repo), cli: CLI, skills: pmSkills.brief('pm', first) + require('./rules.js').brief() };
+  const args = { idea, mayOrder: trust.may(trust.ORDER), notes: pmNotes.brief(repo), cli: CLI, skills: pmSkills.brief('pm', { started: first }) + require('./rules.js').brief() };
   const seat = terminal.all(channel).find((t) => t.role === 'pm' && t.standing && !t.exited && !t.stopped);
   if (seat) {
     ideaSeq += 1;

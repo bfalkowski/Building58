@@ -116,7 +116,7 @@ test('slash names a person-only skill on the role\'s list, and startWith puts it
   assert.strictEqual(skills.slash('reviewer', 'implement'), null, 'only a skill on the role\'s own list');
   assert.strictEqual(skills.startWith('mattpocock-skills:implement', 'Your task.'), '/mattpocock-skills:implement Your task.');
   assert.strictEqual(skills.startWith(null, 'Your task.'), 'Your task.');
-  assert.ok(!skills.brief('dev', 'mattpocock-skills:implement').includes('implement'), 'the paragraph leaves out the skill the relay typed');
+  assert.ok(!skills.brief('dev', { started: 'mattpocock-skills:implement' }).includes('implement'), 'the paragraph leaves out the skill the relay typed');
   assert.ok(skills.brief('dev').includes('implement'), 'and keeps it for a role that was not started with it');
   config.set({ values: { devSkills: 'mattpocock-skills:tdd' } });
   assert.strictEqual(skills.slash('dev', 'implement'), null, 'a skill taken off the list is not typed');
