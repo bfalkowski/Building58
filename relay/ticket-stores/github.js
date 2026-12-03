@@ -65,7 +65,7 @@
 // and so does a read of the issue that shows what the write wanted, such as an issue closed by hand, or that comes
 // after the wait. The tries are kept until a write goes through, so the next failure waits longer still.
 'use strict';
-const { keepLines, oneLine } = require('../clean.js');
+const { keepLines, oneLine, noHidden } = require('../clean.js');
 const { execFileSync } = require('child_process');
 const door = require('../gh.js');
 const crypto = require('crypto');
@@ -490,7 +490,7 @@ function open(options) {
       let issue;
       try { issue = await api('GET', '/repos/' + repo + '/issues/' + id); } catch (e) { if (gone(e)) return null; throw e; }
       if (!isTicket(issue)) return null;
-      const by = oneLine(note.by, 60), text = clean(note.text).trim().slice(0, MAX_NOTE);
+      const by = oneLine(note.by, 60), text = noHidden(clean(note.text)).trim().slice(0, MAX_NOTE);
       const mark = JSON.stringify({ by, sig: noteSign(by, text, issue.number) }).replace(/>/g, '\\u003e');
       await api('POST', '/repos/' + repo + '/issues/' + issue.number + '/comments', { body: '<!-- office-note ' + mark + ' -->\n' + text.replace(MENTION, '@\u200b') });
       issue = await api('GET', '/repos/' + repo + '/issues/' + issue.number);

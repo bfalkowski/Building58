@@ -408,6 +408,15 @@ test('github: an @name in a note does not notify, and the note reads back as wri
   assert.deepStrictEqual((await fresh.get('p', t.id, { fresh: true })).notes.map((n) => n.text), [text], 'a later read gives the same text');
 });
 
+test('github: a note that already holds a hidden space after an @ is still read back', async () => {
+  const s = onGithub();
+  const t = await s.create('p', { title: 'A', body: 'Do it.', status: 'ready', priority: 'normal', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] });
+  const noted = await s.addNote('p', t.id, { by: 'Dev', text: 'Ask @\u200bocto and @octocat.' });
+  assert.deepStrictEqual(noted.notes.map((n) => n.text), ['Ask @octo and @octocat.'], 'the hidden mark is dropped, and the note is kept');
+  const fresh = github.open({ repo: 'p=o/r', gh: fakeGh, folder: '/home/repo', keyFile: path.join(s.dir, 'key') });
+  assert.strictEqual((await fresh.get('p', t.id, { fresh: true })).notes.length, 1, 'a later read still finds the note');
+});
+
 test('github: a note is an issue comment the relay signed, and it reads back as a note', async () => {
   const s = onGithub();
   const t = await s.create('p', { title: 'A', body: 'Do it.', status: 'ready', priority: 'normal', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] });
