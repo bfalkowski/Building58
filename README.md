@@ -179,7 +179,7 @@ are in [CLAUDE.md](CLAUDE.md) and [docs/constitution.md](docs/constitution.md).
 `docs/manual/settings.html` and the code in `relay/config.js` differ. Each setting needs one row with
 its label, default, range, variable and the first sentences of its `what` text, word for word, and
 each row must be a setting. To fix a failure, change the row (or the setting) until the message
-goes. A row for something the settings file does not hold gets `class="kept"`.
+goes. The per-role model and skills settings are not in these tables: one row, "Each role", points to Models and skills. A row for something the settings file does not hold gets `class="kept"`.
 
 ## License
 
