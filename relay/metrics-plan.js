@@ -40,6 +40,7 @@ const AUTOPILOT = 'autopilot';
 const LEAD = 'Lead';
 const ROOM = 'room';
 const RELAY = 'the relay';
+const byHand = (j) => counted(j) && j.by !== AUTOPILOT && j.by !== LEAD && j.by !== ROOM && j.by !== RELAY;
 const SLOWEST = 3;
 const idOf = (x) => (typeof x === 'string' && /^[\w.:/#-]{1,200}$/.test(x) ? x : null);
 const ms = (iso) => Date.parse(iso);
@@ -403,7 +404,7 @@ function build(input) {
     numbers: {
       merged: items.length, medianMinutes: median(items.map((x) => x.minutes)), waitingOnYouHours: hours(waits.reduce((a, w) => a + w.millis, 0)),
       stalledHours: round1(stalls.reduce((a, s) => a + s.hours, 0)),
-      jamsFixedByHand: (input.jams || []).filter((j) => ms(j.at) >= from && counted(j) && j.by !== AUTOPILOT && j.by !== LEAD && j.by !== ROOM && j.by !== RELAY).length,
+      jamsFixedByHand: (input.jams || []).filter((j) => ms(j.at) >= from && byHand(j)).length,
       noHelpShare: withRun.length ? round1((withRun.filter((x) => runsOf.outcomeOf(x.run) === 'success').length / withRun.length) * 100) : null
     },
     merged: { days: mergedDays },
@@ -449,6 +450,7 @@ function csv(data) {
   for (const p of data.desks.points) for (const s of ['working', 'idle', 'waiting', 'stuck', 'free']) add('desks', p.at, '', s, p[s]);
   for (const p of data.load.points) { add('room_load', p.at, '', 'cpu_percent_of_one_core', p.cpu); add('room_load', p.at, '', 'memory_mb', p.memoryMb); }
   for (const p of data.load.delay.points) add('relay_delay', p.at, '', 'p99_ms', p.delayMs);
+  for (const m of data.improving ? data.improving.measures : []) for (const w of ['first', 'last', 'now']) add('improving', w, m.name, m.key, m[w]);
   const lead = data.lead;
   add('lead', '', '', 'minutes_to_act_median', lead.timeToAct.medianMinutes);
   for (const x of lead.timeToAct.slowest) add('lead_slowest', '', (x.pr || x.ticket || '') + ' ' + x.kind, 'minutes', x.minutes);
@@ -480,4 +482,4 @@ function csv(data) {
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
-module.exports = { JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
+module.exports = { shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };

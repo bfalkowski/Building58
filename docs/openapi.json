@@ -7467,6 +7467,121 @@
             ],
             "additionalProperties": true
           },
+          "improving": {
+            "type": "object",
+            "properties": {
+              "available": {
+                "type": "boolean"
+              },
+              "since": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "daysKept": {
+                "type": "number"
+              },
+              "weeks": {
+                "type": "object"
+              },
+              "measures": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "better": {
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down"
+                      ]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "first": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "last": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "now": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "arrow": {
+                      "type": "string"
+                    },
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "better",
+                        "worse",
+                        "same",
+                        "unknown"
+                      ]
+                    },
+                    "sinceFirst": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "firstDays": {
+                      "type": "number"
+                    },
+                    "lastDays": {
+                      "type": "number"
+                    },
+                    "nowDays": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "name",
+                    "first",
+                    "last",
+                    "now",
+                    "arrow",
+                    "verdict",
+                    "line"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "available",
+              "measures",
+              "labels"
+            ],
+            "additionalProperties": true
+          },
           "pm": {
             "type": "object",
             "properties": {
@@ -7542,7 +7657,8 @@
           "spend",
           "pm",
           "briefEval",
-          "dora"
+          "dora",
+          "improving"
         ],
         "additionalProperties": true
       },
