@@ -53,7 +53,7 @@ function plan({ rooms, prs, now }) {
     const done = fixedBy && room.prs.every((pr) => cleared(by.get(pr), room.key));
     const gone = (pr) => !by.get(pr) || by.get(pr).closed || by.get(pr).merged;
     const passed = !fixedBy && room.prs.every((pr) => cleared(by.get(pr), room.key)) && !room.prs.every(gone);
-    if (passed) out.push({ do: 'archive', key: room.key, why: 'every PR it blocked passed the check and no fix merged, so it was likely a flaky run' });
+    if (passed) out.push({ do: 'archive', key: room.key, why: 'every PR it blocked passed the check and no fix merged, so it was likely a flaky run', flaky: true });
     else if (done) out.push({ do: 'archive', key: room.key, why: 'the fix merged and every PR it blocked has merged, closed or passed the check' });
     else if (now - room.lastAt >= QUIET_MS) out.push({ do: 'archive', key: room.key, why: 'it had no post for 24 hours' });
   }

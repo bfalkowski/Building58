@@ -89,3 +89,12 @@ test('The manual', async (t) => {
     assert.deepStrictEqual(broken(file, moved), []);
   });
 });
+
+test('the jam kinds the manual lists are the kinds of JAM_KINDS', () => {
+  const { JAM_KINDS } = require('../metrics-plan.js');
+  const html = read(path.join(MANUAL, 'relay.html'));
+  const row = html.split('\n').find((l) => l.includes('<code>logJam</code></td><td><code>POST /jams</code>'));
+  const listed = [...row.match(/<code>kind<\/code> is one of (.*?), and <code>fix<\/code>/)[1].matchAll(/<code>([\w-]+)<\/code>/g)].map((m) => m[1]);
+  const wanted = Object.keys(JAM_KINDS).filter((k) => !['menu-open', 'pm-idle'].includes(k));
+  assert.deepStrictEqual([...listed].sort(), wanted.sort());
+});
