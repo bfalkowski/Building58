@@ -159,13 +159,13 @@ test('more problems than the cap in one look file only the cap, with one summary
   }
   assert.ok(started.length >= 4, 'the room let ' + started.length + ' tasks start');
   assert.strictEqual((await call('POST', '/settings', { values: { managerWatchSeconds: 10 } })).status, 200);
-  const cap = await until(async () => (await notes()).find((n) => n.kind === 'cap'), 'the summary note', 40000);
+  const cap = await until(async () => (await notes()).find((n) => n.kind === 'cap'), 'the summary note', 400);
   assert.match(cap.say, /^\d+ more problems found/);
   const left = (await notes()).filter((n) => n.kind === 'quiet' && !n.filed);
   assert.strictEqual(left.length, Number(cap.say.match(/^\d+/)[0]), 'each capped problem has its own note and no ticket');
   for (const n of left) assert.ok(cap.reason.includes(n.key), 'the summary names ' + n.key);
   const looks = (await call('GET', '/manager')).body.looks;
-  await until(async () => (await call('GET', '/manager')).body.looks >= looks + 1, 'one more look', 40000);
+  await until(async () => (await call('GET', '/manager')).body.looks >= looks + 1, 'one more look', 400);
   assert.strictEqual((await alerts()).length, 3, 'only the cap is filed');
   assert.strictEqual((await notes()).filter((n) => n.kind === 'cap').length, 1, 'one summary note');
 });
