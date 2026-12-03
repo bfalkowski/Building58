@@ -30,6 +30,7 @@
 'use strict';
 const { oneLine } = require('./clean.js');
 const path = require('path');
+const { execFile } = require('child_process');
 const tasks = require('./tasks.js');
 const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
@@ -102,6 +103,24 @@ function endSession(channel, w, why) {
   delivery.drop(channel, KEY(w));
   log('Stopped watching ' + w.pr + ' for ' + whose(w) + ': ' + why + '.');
 }
+async function touchedOf(task, a, b) {
+  if (!task.worktree) return null;
+  return new Promise((resolve) => execFile('git', ['-C', task.worktree, 'diff', '--name-only', a, b], { timeout: 10000 }, (err, out) => resolve(err ? null : String(out).split('\n').filter(Boolean))));
+}
+async function noteFindings(task, items) {
+  try {
+    const rounds = require('./review-history.js').roundsOf(items);
+    if (!rounds.length) return;
+    const pairs = new Map();
+    for (let i = 1; i < rounds.length; i++) pairs.set(rounds[i - 1].commit + ' ' + rounds[i].commit, await touchedOf(task, rounds[i - 1].commit, rounds[i].commit));
+    require('./metrics.js').noteFindings({ pr: task.pr, ticket: task.ticket, rounds, touchedOf: (a, b) => pairs.get(a + ' ' + b) || null, reviewerOf: (round) => reviewerOf(task.pr, round.at) });
+  } catch (e) { log('Could not keep the findings of ' + task.pr + ': ' + e.message); }
+}
+function reviewerOf(pr, at) {
+  const mine = terminal.everyone().filter((t) => t.reviewOf === pr && t.sessionId && (!at || Date.parse(t.startedAt) <= at + CLOCK_MARGIN));
+  const last = mine.sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0];
+  return last ? last.sessionId.slice(0, 8) : null;
+}
 async function check(channel, task) {
   const r = stateOf(task);
   if (r.owesPost) await postTold(task);
@@ -145,6 +164,7 @@ async function check(channel, task) {
     r.comments++;
     if (item.kind === 'r' && item.state === 'CHANGES_REQUESTED') r.blocking++;
   }
+  await noteFindings(task, got.items);
   if (news.length) tell(channel, task, task.pr, news.map((n) => n.url), { times: Object.fromEntries(news.map((n) => [n.url, n.at])), before: news.every((n) => n.at !== null && n.at < since - CLOCK_MARGIN), blocks: news.some((n) => n.kind === 'r' && n.state === 'CHANGES_REQUESTED') });
   else saveOf(task);
   return true;
