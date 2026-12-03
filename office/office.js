@@ -1904,9 +1904,9 @@ window.createOfficeRoom = function (host) {
       const what = short ? short.what : seated && seated.customTitle && said === seated.customTitle ? seated.project || '' : said;
       const sub = w.waiting ? 'needs you' + (what ? ' · ' + what : '') : what;
       const subFull = short && short.full ? (w.waiting ? 'needs you · ' : '') + short.full : sub;
-      if (T.span.textContent !== sub || T.span.title !== subFull) { T.span.textContent = sub; T.span.title = subFull; T.w = 0; }
+      if (T.span.textContent !== sub || T.span.title !== subFull) { T.span.textContent = sub; T.span.title = subFull; }
       const named = short ? { text: short.role, full: '' } : window.OfficeSeats.titleBeside(seated && seated.customTitle);
-      if (T.named.textContent !== named.text) { T.named.textContent = named.text; T.named.title = named.full; T.w = 0; }
+      if (T.named.textContent !== named.text) { T.named.textContent = named.text; T.named.title = named.full; }
       T.tag.hidden = !showTags || !vis || !w.present || (lookFrom === 'desk' && !inOffice(w.pos));
       if (!w.present) continue;
       if (!T.bub.hidden) {
@@ -1914,8 +1914,8 @@ window.createOfficeRoom = function (host) {
         placeAt(T.bub, sx, sy - window.OfficeBubbles.GAP);
       }
       if (T.tag.hidden) continue;
-      if (!T.w) { T.w = T.tag.offsetWidth; T.h = T.tag.offsetHeight; }
-      shown.push({ el: T.tag, bub: T.bub, x: sx, y: sy, w: T.bub.hidden ? T.w : Math.max(T.w, T.bub.offsetWidth), h: T.bub.hidden ? T.h : Math.max(T.h, window.OfficeBubbles.GAP + T.bub.offsetHeight) });
+      const tw = T.tag.offsetWidth, th = T.tag.offsetHeight;
+      shown.push({ el: T.tag, bub: T.bub, x: sx, y: sy, w: T.bub.hidden ? tw : Math.max(tw, T.bub.offsetWidth), h: T.bub.hidden ? th : Math.max(th, window.OfficeBubbles.GAP + T.bub.offsetHeight) });
     }
     const keep = [];
     for (const b of elevButtons) {
@@ -1942,7 +1942,6 @@ window.createOfficeRoom = function (host) {
     }
   }
   function placeAt(el, x, y) { el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%, -100%)'; }
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { Object.values(tagFor).forEach((T) => { T.w = 0; }); });
 
   const sessions = shared.sessions;
   function session(id) {

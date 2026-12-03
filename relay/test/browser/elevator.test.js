@@ -75,39 +75,67 @@ test.describe('the elevator, with WebGL, in software', () => {
     assert.deepStrictEqual(p.errors, []);
   }, SOFTWARE);
 
+  const aimTagAtButton = (p) => p.page.evaluate(async () => {
+    window.run.cast();
+    window.run.do({ action: 'speed', value: 0 });
+    const button = [-2.71, 1.3, -4.915], head = window.run.where('lead').at, anchor = [head[0], head[1] + 0.3, head[2]];
+    const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const aim = async (rise) => {
+      const through = [anchor[0], anchor[1] + rise, anchor[2]];
+      const away = through.map((v, i) => v - button[i]), len = Math.hypot(...away);
+      window.run.direct({ pos: through.map((v, i) => v + 10 * away[i] / len), target: button });
+      await frames();
+      return len;
+    };
+    const len = await aim(0.08);
+    const [exec, main] = window.run.level().buttons;
+    const wall = Math.hypot(exec.x - main.x, exec.y - main.y) / 0.2, onHead = wall * (10 + len) / 10;
+    await aim(10 / onHead);
+    return { anchor, onHead, wall };
+  });
+  const coveringNow = (p) => p.page.evaluate(() => {
+    const b = window.run.level().buttons.find((x) => x.floor === 'exec');
+    const tags = [...document.querySelectorAll('.tag')].filter((t) => !t.hidden).map((t) => t.getBoundingClientRect());
+    const top = document.elementFromPoint(b.x, b.y);
+    return { x: b.x, y: b.y, shown: tags.length, covering: tags.filter((r) => b.x >= r.left && b.x <= r.right && b.y >= r.top && b.y <= r.bottom).length, top: top && top.tagName + '.' + top.className, canvas: !!top && top.id === 'world' };
+  });
+
+
   pageTest('a tag that would sit over a wall button moves off it, stays shown, and the click at the button rides the elevator', () => o, async (p) => {
     await open(p);
     await p.page.evaluate(() => window.run.ready());
-    const aimed = await p.page.evaluate(async () => {
-      window.run.cast();
-      window.run.do({ action: 'speed', value: 0 });
-      const button = [-2.71, 1.3, -4.915], head = window.run.where('lead').at, anchor = [head[0], head[1] + 0.3, head[2]];
-      const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
-      const aim = async (rise) => {
-        const through = [anchor[0], anchor[1] + rise, anchor[2]];
-        const away = through.map((v, i) => v - button[i]), len = Math.hypot(...away);
-        window.run.direct({ pos: through.map((v, i) => v + 10 * away[i] / len), target: button });
-        await frames();
-        return len;
-      };
-      const len = await aim(0.08);
-      const [exec, main] = window.run.level().buttons;
-      const wall = Math.hypot(exec.x - main.x, exec.y - main.y) / 0.2, onHead = wall * (10 + len) / 10;
-      await aim(10 / onHead);
-      return { anchor, onHead };
-    });
+    const aimed = await aimTagAtButton(p);
     await until(p, () => [...document.querySelectorAll('.tag')].some((t) => !t.hidden));
-    const seen = await p.page.evaluate(() => {
-      const b = window.run.level().buttons.find((x) => x.floor === 'exec');
-      const tags = [...document.querySelectorAll('.tag')].filter((t) => !t.hidden).map((t) => t.getBoundingClientRect());
-      const top = document.elementFromPoint(b.x, b.y);
-      return { x: b.x, y: b.y, shown: tags.length, covering: tags.filter((r) => b.x >= r.left && b.x <= r.right && b.y >= r.top && b.y <= r.bottom).length, top: top && top.tagName + '.' + top.className, canvas: !!top && top.id === 'world' };
-    });
+    const seen = await coveringNow(p);
     assert.ok(seen.shown > 0, 'the tags are still shown: ' + JSON.stringify([seen, aimed]));
     assert.strictEqual(seen.covering, 0, 'no tag covers the wall button: ' + JSON.stringify([seen, aimed]));
     assert.ok(seen.canvas, 'the click lands on the scene: ' + seen.top);
     await p.page.mouse.click(seen.x, seen.y);
     await until(p, () => window.run.level().floor === 'exec');
+    assert.deepStrictEqual(p.errors, []);
+  }, SOFTWARE);
+
+  pageTest('a tag that grows after it was first drawn, as when its web font arrives, still keeps off a wall button', () => o, async (p) => {
+    await open(p);
+    await p.page.evaluate(() => window.run.ready());
+    const aimed = await aimTagAtButton(p);
+    await until(p, () => [...document.querySelectorAll('.tag')].some((t) => !t.hidden));
+    await p.page.evaluate(() => { const css = document.createElement('style'); css.textContent = '.tag { font-size: 30px; }'; document.head.append(css); });
+    const covered = await p.page.evaluate(async (a) => {
+      const l = window.run.level(), button = [-2.71, 1.3, -4.915], found = []; let fewest = Infinity;
+      for (let px = -180; px <= 120; px += 12) {
+        const d = px / a.wall;
+        window.run.direct({ pos: [l.camera[0] + d, l.camera[1], l.camera[2]], target: [button[0] + d, button[1], button[2]] });
+        await new Promise((r) => requestAnimationFrame(r));
+        fewest = Math.min(fewest, [...document.querySelectorAll('.tag')].filter((t) => !t.hidden).length);
+        const b = window.run.level().buttons.find((x) => x.floor === 'exec');
+        const top = document.elementFromPoint(b.x, b.y);
+        if (!top || top.id !== 'world') found.push({ px, x: Math.round(b.x), y: Math.round(b.y), top: top && top.tagName + '.' + top.className });
+      }
+      return { found, fewest };
+    }, aimed);
+    assert.ok(covered.fewest > 0, 'tags are shown at every step of the sweep: ' + JSON.stringify(covered));
+    assert.deepStrictEqual(covered.found, [], 'the wall button is never under a tag: ' + JSON.stringify(aimed));
     assert.deepStrictEqual(p.errors, []);
   }, SOFTWARE);
 
