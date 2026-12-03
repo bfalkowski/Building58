@@ -72,6 +72,19 @@ function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview)
   return { act: 'merge', why: 'Reviewed with no blocking findings, CI is green, and GitHub can merge it' + (exhibit ? ', and Exhibit says meets_policy.' : '.') };
 }
 
+const NO_CHECK_MS = 15 * 60 * 1000;
+function noCheckStep({ pr, rec, now }) {
+  const clear = { noCheckHead: null, noCheckSince: null, reopenedHead: null };
+  if (!pr || pr.state !== 'OPEN' || pr.isDraft || stateOf(pr.statusCheckRollup) !== 'none') return { act: 'wait', track: clear };
+  const head = pr.headRefOid, same = rec && rec.noCheckHead === head && rec.noCheckSince;
+  const since = same ? rec.noCheckSince : now, reopened = same && rec.reopenedHead === head;
+  const track = { noCheckHead: head, noCheckSince: since, reopenedHead: reopened ? head : null };
+  if (now - since <= NO_CHECK_MS) return { act: 'wait', track };
+  const mins = Math.floor((now - since) / 60000), at = String(head || '').slice(0, 7);
+  if (!reopened) return { act: 'reopen', track: { ...track, noCheckSince: now, reopenedHead: head }, why: 'The head ' + at + ' has had no check for ' + mins + ' min, so Autopilot closes and reopens the PR once to start CI.' };
+  return { act: 'person', track, reason: 'no-ci', why: 'The head ' + at + ' still has no check ' + mins + ' min after a close and reopen, so CI did not start.' };
+}
+
 const BACK_REASONS = ['stalled', 'ci-red', 'conflict-dropped', 'dev-gone'];
 function handedStillHolds({ reason, head, pr, devRunning, review }) {
   if (!BACK_REASONS.includes(reason) || !pr || pr.state !== 'OPEN') return null;
@@ -208,4 +221,4 @@ function droppedAsk(rec, dev) {
   return !!rec.conflictTurnAt && dev.state === 'idle' && (dev.turnAt || 0) >= rec.conflictTurnAt;
 }
 
-module.exports = { droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, PROTECTED, WORDING_TICKET };
+module.exports = { noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, PROTECTED, WORDING_TICKET };
