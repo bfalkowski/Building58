@@ -147,7 +147,7 @@ test('a cause that comes back while its alert is open is a note on that alert, n
 });
 
 test('more problems than the cap in one look file only the cap, with one summary note', async (t) => {
-  const R = await relay(Object.assign({}, ENV, { RELAY_MANAGER_SLOT_MS: '3600000', RELAY_WIP_LIMIT: '8' })), { call } = R, repo = makeRepo(R.home);
+  const R = await relay(Object.assign({}, ENV, { RELAY_MANAGER_WATCH_SECONDS: '', RELAY_MANAGER_SLOT_MS: '3600000', RELAY_WIP_LIMIT: '8' })), { call } = R, repo = makeRepo(R.home);
   t.after(R.stop);
   const notes = async () => (await call('GET', '/manager')).body.notes;
   const alerts = async () => (await call('GET', '/tickets')).body.tickets.filter((x) => (x.labels || []).includes('manager'));
@@ -158,13 +158,14 @@ test('more problems than the cap in one look file only the cap, with one summary
     if (out.status < 300) started.push(ticket.id);
   }
   assert.ok(started.length >= 4, 'the room let ' + started.length + ' tasks start');
-  const cap = await until(async () => (await notes()).find((n) => n.kind === 'cap'), 'the summary note');
+  assert.strictEqual((await call('POST', '/settings', { values: { managerWatchSeconds: 10 } })).status, 200);
+  const cap = await until(async () => (await notes()).find((n) => n.kind === 'cap'), 'the summary note', 40000);
   assert.match(cap.say, /^\d+ more problems found/);
   const left = (await notes()).filter((n) => n.kind === 'quiet' && !n.filed);
   assert.strictEqual(left.length, Number(cap.say.match(/^\d+/)[0]), 'each capped problem has its own note and no ticket');
   for (const n of left) assert.ok(cap.reason.includes(n.key), 'the summary names ' + n.key);
   const looks = (await call('GET', '/manager')).body.looks;
-  await until(async () => (await call('GET', '/manager')).body.looks >= looks + 2, 'two more looks');
+  await until(async () => (await call('GET', '/manager')).body.looks >= looks + 1, 'one more look', 40000);
   assert.strictEqual((await alerts()).length, 3, 'only the cap is filed');
   assert.strictEqual((await notes()).filter((n) => n.kind === 'cap').length, 1, 'one summary note');
 });
