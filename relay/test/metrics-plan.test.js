@@ -45,7 +45,7 @@ const INPUT = {
   events: [{ kind: 'stall', who: 'Dev', at: iso(ago(8)), endedAt: iso(ago(6)), ended: 'went on' }, { kind: 'quiet', who: 'Dev', at: iso(ago(7)), endedAt: iso(ago(6.9)) }],
   reviews: REVIEWS,
   desks: [SAMPLE(180, 4, 2, 1, 0, 2), SAMPLE(175, 5, 2, 1, 1, 0, 1), SAMPLE(170, 5, 2, 1, 1, 0, 1), SAMPLE(165, 3, 3, 0, 0, 3)],
-  room: [[ago(3), 50, 1048576 * 100, 1048576 * 1000], [ago(2.9), 70, 1048576 * 300, 1048576 * 1000]],
+  room: [[ago(3), 50, 1048576 * 100, 1048576 * 1000, 20], [ago(2.9), 70, 1048576 * 300, 1048576 * 1000, 60], [ago(2.8), 70, 1048576 * 300, 1048576 * 1000]],
   pm: []
 };
 
@@ -166,7 +166,8 @@ test('desks and room load come in buckets of 5 minutes for a day, an hour for 7 
   assert.strictEqual(week.desks.points[0].working, 4.3);
   assert.ok(month.desks.points.length >= 1);
   assert.deepStrictEqual([day.bucketMinutes, week.bucketMinutes, month.bucketMinutes], [5, 60, 360]);
-  assert.deepStrictEqual(week.load.points.map((p) => [p.cpu, p.memoryMb, p.limitMb]), [[60, 200, 1000]]);
+  assert.deepStrictEqual(week.load.points.map((p) => [p.cpu, p.memoryMb, p.limitMb]), [[63.3, 233.3, 1000]]);
+  assert.deepStrictEqual(week.load.delay.points.map((p) => p.delayMs), [40], 'a sample with no delay is left out, not counted as zero');
 });
 
 test('PM verdicts show once they exist', () => {
@@ -186,12 +187,13 @@ test('an empty room answers zeros and no data, not an error', () => {
 
 test('samples are taken every 5 minutes, and nothing older than 90 days is kept', () => {
   const store = plan.blank(), at = Date.parse('2026-01-01T00:00:00.000Z');
-  const row = [1, 0, 0, 0, 8, 0], room = { cpu: 10, memory: 1, limit: 2 };
+  const row = [1, 0, 0, 0, 8, 0], room = { cpu: 10, memory: 1, limit: 2, delayMs: 7 };
   assert.strictEqual(plan.take(store, at, { c: row }, room), true);
   assert.strictEqual(plan.take(store, at + 4 * 60000, { c: row }, room), false, 'four minutes later is too soon');
   assert.strictEqual(plan.take(store, at + 5 * 60000, { c: row }, room), true);
   assert.strictEqual(store.desks.c.length, 2);
   assert.strictEqual(store.room.length, 2);
+  assert.strictEqual(store.room[0][4], 7);
   plan.noteReview(store, PR(1), 1, at);
   plan.noteReview(store, PR(1), 1, at + 1000);
   assert.strictEqual(store.reviews.length, 1, 'a review is noted once');
