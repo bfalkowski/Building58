@@ -940,46 +940,6 @@
       }
     },
     "/channels/{channel}/failures": {
-      "get": {
-        "tags": [
-          "Failures"
-        ],
-        "summary": "List failures",
-        "description": "The shared failure channels, open and archived: each with name, check, prs, tickets (linked to it), fixedBy (the PR that merged the fix), openedAt and archived (why, or null). The person and any session on this computer read it. See Shared failure channels.\n\nTokens: the relay key, and the token of any session, the COO, the security officer. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
-        "operationId": "listFailures",
-        "x-tokens": [
-          "any session",
-          "the COO",
-          "the security officer"
-        ],
-        "responses": {
-          "2XX": {
-            "description": "Done.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Ok"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        },
-        "parameters": [
-          {
-            "name": "channel",
-            "in": "path",
-            "required": true,
-            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
-            "schema": {
-              "type": "string",
-              "pattern": "^[\\w-]{1,64}$"
-            }
-          }
-        ]
-      },
       "post": {
         "tags": [
           "Failures"
@@ -1796,7 +1756,7 @@
           "Metrics"
         ],
         "summary": "Get metrics",
-        "description": "Only with the relay key, and only from the room page on this computer. The numbers behind the Metrics page. ?range= is 1d, 7d (the default) or 30d, and anything else is 400 bad_param. ?format=csv answers the same numbers as CSV, with the columns chart, when, label, series and value, as a download. The JSON has numbers (merged, medianMinutes, waitingOnYouHours, stalledHours, noHelpShare), and one part for each chart: merged, perTicket, where, outcomes, stalls, waits, rounds, desks, load (with delay, the relay's event-loop delay in milliseconds, the 99th percentile of each sample), lead (time to act, what the Lead fixed, passed to the person and never acted on, by kind, and the shared failure channels), findings (total, fixNowShare, labels with the count, fix-now count, false alarms and fixed of each label, days and files), skills (calls and sessions in all, and for each role in roles, from the Skill calls in the sessions' logs) pm, briefEval (the date, passed, total and score of the last PM-brief eval report, or only available: false when there is none) and dora (the four DORA measures: deployment, leadTime with ticketToMerge, changeFailure and restore, each with available, and enough for all four, which stay false until the Update record holds minUpdates Updates). The CSV has the same measures as dora rows. It holds only ids, times, counts, states and reason words: no ticket title or body, no prompt and no key.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "Only with the relay key, and only from the room page on this computer. The numbers behind the Metrics page. ?range= is 1d, 7d (the default) or 30d, and anything else is 400 bad_param. ?format=csv answers the same numbers as CSV, with the columns chart, when, label, series and value, as a download. The JSON has numbers (merged, medianMinutes, waitingOnYouHours, stalledHours, noHelpShare), and one part for each chart: merged, perTicket, where, outcomes, stalls, waits, rounds, desks, load (with delay, the relay's event-loop delay in milliseconds, the 99th percentile of each sample), lead (time to act, what the Lead fixed, passed to the person and never acted on, by kind, and the shared failure channels), findings (total, fixNowShare, labels with the count, fix-now count, false alarms and fixed of each label, days and files), skills (calls and sessions in all, and for each role in roles, from the Skill calls in the sessions' logs), spend (the estimated cost, see Cost per ticket and per role), pm, briefEval (the date, passed, total and score of the last PM-brief eval report, or only available: false when there is none) and dora (the four DORA measures: deployment, leadTime with ticketToMerge, changeFailure and restore, each with available, and enough for all four, which stay false until the Update record holds minUpdates Updates). The CSV has the same measures as dora rows. It holds only ids, times, counts, states and reason words: no ticket title or body, no prompt and no key.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "getMetrics",
         "x-tokens": [
           "the manager"
@@ -7160,6 +7120,90 @@
             ],
             "additionalProperties": true
           },
+          "spend": {
+            "type": "object",
+            "properties": {
+              "estimate": {
+                "type": "boolean"
+              },
+              "roles": {
+                "type": "object"
+              },
+              "usd": {
+                "type": "number"
+              },
+              "tokens": {
+                "type": "number"
+              },
+              "noTicket": {
+                "type": "number"
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "medianUsd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "mostExpensive": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "ticket": {
+                      "type": "string"
+                    },
+                    "tokens": {
+                      "type": "number"
+                    },
+                    "usd": {
+                      "type": "number"
+                    },
+                    "roles": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "ticket",
+                    "tokens",
+                    "usd",
+                    "roles"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "mergedTickets": {
+                "type": "number"
+              },
+              "tokensPerMerged": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "usdPerMerged": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "estimate",
+              "roles",
+              "usd",
+              "tokens",
+              "noTicket",
+              "days",
+              "mostExpensive"
+            ],
+            "additionalProperties": true
+          },
           "dora": {
             "type": "object",
             "properties": {
@@ -7452,6 +7496,7 @@
           "lead",
           "skills",
           "findings",
+          "spend",
           "pm",
           "briefEval",
           "dora"

@@ -7,6 +7,8 @@
 //   when each review's session started, for the time a PR waited for its review
 //   the PM's verdicts, once something writes them (notePm)
 //   each session's Skill calls and its role, counted from Claude Code's transcript of the session
+//   each session's tokens and estimated cost (list prices, relay/seat-steps.js), with its role and its ticket
+//     if it had one, so a ticket's cost stays after its task is cleaned up
 // The DORA measures come from the Update record (relay/updates.js), made by relay/dora.js.
 // It reads the rest from Autopilot's run records (relay/autopilot.js), the COO's store (relay/coo.js) and
 // the tasks (relay/tasks.js). Like the terminal, it answers only the room page on this machine.
@@ -98,6 +100,11 @@ function watchReviews() {
   for (const t of terminal.everyone()) if (t.reviewOf) changed = plan.noteReview(store, t.reviewOf, t.round, Date.parse(t.startedAt) || Date.now()) || changed;
   if (changed) save();
 }
+function ticketOf(t) {
+  const list = tasks.list(t.channel);
+  const own = t.task ? list.find((x) => x.id === t.task) : t.reviewOf ? list.find((x) => x.pr === t.reviewOf) : null;
+  return own && own.ticket ? own.ticket : null;
+}
 const seen = new Map();
 function watchSkills() {
   let changed = false;
@@ -109,7 +116,9 @@ function watchSkills() {
     try { size = fs.statSync(file).size; } catch (e) { continue; }
     if (seen.get(file) === size) continue;
     seen.set(file, size);
-    changed = plan.noteSkills(store, t.sessionId, role, Date.parse(t.startedAt) || Date.now(), seatSteps.read(file, { steps: false }).skills) || changed;
+    const at = Date.parse(t.startedAt) || Date.now(), got = seatSteps.read(file, { steps: false });
+    changed = plan.noteSkills(store, t.sessionId, role, at, got.skills) || changed;
+    changed = plan.noteSpend(store, t.sessionId, role, ticketOf(t), at, got.tokens, got.usd) || changed;
   }
   if (changed) save();
 }
@@ -139,7 +148,7 @@ function briefEvalReport() {
 function inputOf(channel, range, now) {
   const runs = Object.values(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, briefEval: briefEvalReport(), jams: jams.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
+  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, briefEval: briefEvalReport(), jams: jams.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {
