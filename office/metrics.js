@@ -213,6 +213,29 @@
     tiles.innerHTML = list.map(function (t) { return '<div class="tile"><div class="k">' + esc(t[0]) + '</div><div class="v">' + esc(t[1]) + '</div><div class="d">' + esc(t[2]) + '</div></div>'; }).join('');
   }
 
+  function drawImproving(d) {
+    var x = d.improving;
+    var c = card('improving', 'Improving', x && x.available ? 'The room week by week: this week, the week before, and the first week recorded, since ' + x.since + '. A week is the last 7 days.' : 'The room week by week. It fills in as the room merges tickets.', true);
+    if (!x || !x.available) return empty(c);
+    var box = document.createElement('div');
+    box.className = 'improving';
+    box.innerHTML = x.measures.map(function (m) {
+      var first = m.first === null ? 'no number' : m.first + m.unit;
+      return '<div class="tile improve ' + esc(m.verdict) + '"><div class="k">' + esc(m.name) + '</div><div class="v">' + esc(m.arrow) + ' ' + esc(m.now === null ? 'none' : m.now + m.unit) + '</div><div class="d">' + esc(m.line) + '</div><div class="how">First week recorded: ' + esc(first) + '.</div></div>';
+    }).join('');
+    c.appendChild(box);
+    if (x.labels.length) {
+      var h = document.createElement('p');
+      h.className = 'q';
+      h.textContent = 'Fix-now findings per PR, and false alarms, by label: this week, and the week before.';
+      c.appendChild(h);
+      table(c, ['Label', 'Fix now per PR', 'Last week', 'False alarms', 'Last week'], x.labels.map(function (l) { return [l.label, l.fixNowPerPr === null ? '' : l.fixNowPerPr, l.lastFixNowPerPr === null ? '' : l.lastFixNowPerPr, l.falseAlarms, l.lastFalseAlarms]; }));
+      var t = c.querySelector('table.data');
+      t.hidden = false;
+      c.querySelector('.tbl-btn').hidden = true;
+    } else table(c, ['Measure', 'First week', 'Last week', 'This week'], x.measures.map(function (m) { return [m.name, m.first === null ? '' : m.first, m.last === null ? '' : m.last, m.now === null ? '' : m.now]; }));
+  }
+
   function drawDora(d) {
     var x = d.dora, c = card('dora', 'DORA: how fast and how safely changes reach the room', 'The four DORA measures for the range, from the record of each Update. Each tile says how its number is counted.', true);
     var NO = 'not enough data';
@@ -393,7 +416,7 @@
     hideTip();
     if (!data) return;
     drawTiles(data);
-    [drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawFindings, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
+    [drawImproving, drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawFindings, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
     document.body.dataset.drawn = range;
   }
 

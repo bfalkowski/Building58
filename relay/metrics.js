@@ -7,6 +7,8 @@
 //   when each review's session started, for the time a PR waited for its review
 //   the PM's verdicts, once something writes them (notePm)
 //   each session's Skill calls and its role, counted from Claude Code's transcript of the session
+//   each day's numbers for the Improving card, in RELAY_IMPROVING_FILE (improving.json), never pruned
+//     (relay/improving-plan.js)
 //   each session's tokens and estimated cost (list prices, relay/seat-steps.js), with its role and its ticket
 //     if it had one, so a ticket's cost stays after its task is cleaned up
 // The DORA measures come from the Update record (relay/updates.js), made by relay/dora.js.
@@ -26,6 +28,7 @@ const mainCi = require('./main-ci.js');
 const { livenessOf } = require('./liveness.js');
 const { claim } = require('./lockfile.js');
 const plan = require('./metrics-plan.js');
+const improving = require('./improving-plan.js');
 const findingsPlan = require('./findings-plan.js');
 const { loopDelay, resetLoopDelay } = require('./loop-delay.js');
 const jams = require('./jams.js');
@@ -34,6 +37,7 @@ const skills = require('./skills.js');
 const updates = require('./updates.js');
 
 const FILE = state.file('metrics.json', 'RELAY_METRICS_FILE');
+const IMPROVING_FILE = state.file('improving.json', 'RELAY_IMPROVING_FILE');
 const WATCH_MS = 10 * 1000;
 const CGROUP = '/sys/fs/cgroup';
 
@@ -45,6 +49,18 @@ function save() {
   try {
     files.save(FILE, store, { compact: true });
   } catch (e) { console.error('Could not save the metrics to ' + FILE + ': ' + e.message); }
+}
+
+let progress = improving.shape(files.load(IMPROVING_FILE, improving.blank()));
+const ownsProgress = claim(IMPROVING_FILE);
+function saveProgress() {
+  if (!ownsProgress) return;
+  try {
+    files.save(IMPROVING_FILE, progress, { compact: true });
+  } catch (e) { console.error('Could not save the Improving numbers to ' + IMPROVING_FILE + ': ' + e.message); }
+}
+function noteProgress(channel, now) {
+  if (improving.record(progress, channel, inputOf(channel, '30d', now), now)) saveProgress();
 }
 
 const channels = new Set(Object.keys(store.desks));
@@ -128,6 +144,7 @@ function start(channel) {
   setInterval(() => tick(Date.now()), 60 * 1000).unref();
   setInterval(watchReviews, WATCH_MS).unref();
   setInterval(watchSkills, 60 * 1000).unref();
+  setInterval(() => { for (const c of channels) noteProgress(c, Date.now()); }, 10 * 60 * 1000).unref();
 }
 function noteFindings(input) {
   if (plan.noteRounds(store, input)) save();
@@ -162,7 +179,10 @@ async function handle(req, res, channel, rest, ctx) {
   if (!range) { ctx.problem(res, 400, 'bad_param', 'range is 1d, 7d or 30d.'); return true; }
   if (!['json', 'csv'].includes(format)) { ctx.problem(res, 400, 'bad_param', 'format is json or csv.'); return true; }
   channels.add(channel);
-  const data = plan.build(inputOf(channel, range, Date.now()));
+  const now = Date.now();
+  noteProgress(channel, now);
+  const data = plan.build(inputOf(channel, range, now));
+  data.improving = improving.view(progress, channel, now);
   if (format === 'csv') ctx.send(res, 200, plan.csv(data), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="building58-metrics-' + range + '.csv"' });
   else ctx.send(res, 200, data);
   return true;

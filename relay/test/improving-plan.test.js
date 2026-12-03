@@ -1,0 +1,119 @@
+// The Improving card's week-by-week numbers (relay/improving-plan.js), from a small set of made-up merges,
+// findings, jams and red spells, and the file that keeps them across a restart (relay/metrics.js).
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const plan = require('../improving-plan.js');
+const { relay, until } = require('./helpers.js');
+
+const DAY = 86400000;
+const NOW = Date.parse('2026-12-03T12:00:00.000Z');
+const ago = (days) => NOW - days * DAY;
+const iso = (at) => new Date(at).toISOString();
+let n = 0;
+
+function merged(daysAgo, minutes, fixes) {
+  const id = 'm' + (++n), end = ago(daysAgo), start = end - minutes * 60000, pr = 'https://github.com/o/r/pull/' + n;
+  const history = [{ at: iso(start), type: 'created' }];
+  for (let i = 0; i < fixes; i++) history.push({ at: iso(start + (i + 1) * 1000), type: 'moved', to: 'changes_requested', by: 'Lead' });
+  history.push({ at: iso(end), type: 'merged', pr });
+  return { id, ticket: 'T-' + n, state: 'done', pr, createdAt: iso(start), history };
+}
+const finding = (daysAgo, label, weight, state) => ({ at: ago(daysAgo), label, weight, state: state || 'open', pr: 'p', commit: 'c' });
+const jam = (daysAgo, by) => ({ at: iso(ago(daysAgo)), kind: 'main-red', by });
+const red = (daysAgo) => ({ since: iso(ago(daysAgo)), restoredAt: null });
+
+const THIS = [merged(0.2, 60, 0), merged(1, 40, 0), merged(2, 80, 1)];
+const BEFORE = [merged(8, 100, 2), merged(9, 120, 1), merged(10, 90, 0), merged(11, 110, 2)];
+const INPUT = {
+  now: NOW, range: '30d', runs: [], hands: [], events: [], reviews: [],
+  tasks: THIS.concat(BEFORE),
+  findings: [finding(1, 'test-weak', 'fix-now'), finding(2, 'test-weak', 'fix-now', 'false-alarm'), finding(9, 'test-weak', 'fix-now'), finding(9, 'test-weak', 'fix-now'), finding(10, 'test-weak', 'fix-now'), finding(10, 'test-weak', 'fix-now'), finding(10, 'test-weak', 'fix-now')],
+  jams: [jam(1, 'person'), jam(9, 'person'), jam(9, 'person'), jam(9, 'person'), jam(3, 'autopilot')],
+  reds: [red(10), red(9), red(1)]
+};
+
+test('week by week: this week, last week and the first week, each measure with its arrow and plain words', () => {
+  const store = plan.blank();
+  assert.strictEqual(plan.record(store, 't', INPUT, NOW), true);
+  const v = plan.view(store, 't', NOW), by = (k) => v.measures.find((m) => m.key === k);
+  assert.strictEqual(v.available, true);
+  assert.strictEqual(v.since, '2026-11-22');
+  assert.deepStrictEqual([by('merged').last, by('merged').now], [4, 3]);
+  assert.deepStrictEqual([by('roundsPerPr').last, by('roundsPerPr').now], [2.3, 1.3]);
+  assert.strictEqual(by('roundsPerPr').arrow, '↓');
+  assert.strictEqual(by('roundsPerPr').verdict, 'better');
+  assert.strictEqual(by('roundsPerPr').line, 'Review rounds per PR: 2.3 a week ago, 1.3 now, better.');
+  assert.deepStrictEqual([by('medianMinutes').last, by('medianMinutes').now], [105, 60]);
+  assert.deepStrictEqual([by('fixNowPerPr').last, by('fixNowPerPr').now], [1.3, 0.7]);
+  assert.deepStrictEqual([by('firstTryShare').last, by('firstTryShare').now], [25, 67]);
+  assert.strictEqual(by('firstTryShare').verdict, 'better', 'a higher share of first tries is better');
+  assert.strictEqual(by('merged').verdict, 'worse', 'fewer tickets merged is worse');
+  assert.deepStrictEqual([by('jamsByHand').last, by('jamsByHand').now], [3, 1], 'a jam the Autopilot fixed is not fixed by hand');
+  assert.deepStrictEqual([by('mainRed').last, by('mainRed').now], [2, 1]);
+  assert.deepStrictEqual(v.labels.map((l) => [l.label, l.fixNowPerPr, l.falseAlarms]), [['test-weak', 0.7, 1]]);
+});
+
+test('the first week recorded stays the baseline, and a day that has closed does not change', () => {
+  const store = plan.blank();
+  plan.record(store, 't', INPUT, NOW);
+  const first = plan.view(store, 't', NOW).measures.find((m) => m.key === 'roundsPerPr').first;
+  assert.strictEqual(first, 2.3);
+  const later = NOW + 20 * DAY, quiet = { ...INPUT, now: later, tasks: [], findings: [], jams: [], reds: [] };
+  plan.record(store, 't', quiet, later);
+  const v = plan.view(store, 't', later);
+  assert.strictEqual(v.measures.find((m) => m.key === 'roundsPerPr').first, 2.3, 'the data is gone from the inputs, and the baseline stays');
+  assert.strictEqual(v.since, '2026-11-22');
+  assert.strictEqual(plan.record(store, 't', quiet, later), false, 'a second record with the same data changes nothing');
+});
+
+test('a week with no number says so in words, and a quiet room has no card yet', () => {
+  const store = plan.blank();
+  assert.strictEqual(plan.record(store, 't', { ...INPUT, tasks: [], findings: [], jams: [], reds: [] }, NOW), false);
+  assert.strictEqual(plan.view(store, 't', NOW).available, false);
+  plan.record(store, 't', { ...INPUT, tasks: THIS, jams: [], reds: [], findings: [] }, NOW);
+  const m = plan.view(store, 't', NOW).measures.find((x) => x.key === 'roundsPerPr');
+  assert.strictEqual(m.verdict, 'unknown');
+  assert.match(m.line, /no number a week ago yet\.$/);
+});
+
+test('a number that did not move reads no change', () => {
+  const same = [merged(8, 60, 0), merged(0.5, 60, 0)];
+  const store = plan.blank();
+  plan.record(store, 't', { ...INPUT, tasks: same, findings: [], jams: [], reds: [] }, NOW);
+  const m = plan.view(store, 't', NOW).measures.find((x) => x.key === 'medianMinutes');
+  assert.strictEqual(m.line, 'Median minutes from start to merge: 60 minutes a week ago, 60 minutes now, no change.');
+  assert.strictEqual(m.arrow, '→');
+});
+
+test('shape drops what is not a day row', () => {
+  const s = plan.shape({ days: { t: { '2026-12-01': { merged: 1 }, nope: { merged: 2 }, '2026-12-02': 5 }, u: 3 } });
+  assert.deepStrictEqual(Object.keys(s.days.t), ['2026-12-01']);
+  assert.deepStrictEqual(plan.shape(null), { days: {} });
+});
+
+test('the numbers file outlives a restart: the card on the new relay still has the first week', async (t) => {
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-improving-')));
+  const dir = path.join(home, '.office-world');
+  fs.mkdirSync(dir, { recursive: true });
+  const now = Date.now(), at = (d) => iso(now - d * DAY);
+  const task = { id: 'a1', ticket: 'T-1', title: 'x', state: 'done', pr: 'https://github.com/o/r/pull/1', createdAt: at(2.1), history: [{ at: at(2.1), type: 'created' }, { at: at(2), type: 'merged', pr: 'x' }] };
+  fs.writeFileSync(path.join(dir, 'tasks.json'), JSON.stringify({ t: [task] }));
+  const R = await relay({}, home);
+  t.after(async () => { await R.kill(); await R.remove(); });
+  const first = await R.call('GET', '/metrics');
+  assert.strictEqual(first.body.improving.available, true);
+  const since = first.body.improving.since;
+  const file = path.join(dir, 'improving.json');
+  await until(() => fs.existsSync(file), 'the numbers file');
+  await R.kill();
+  fs.writeFileSync(path.join(dir, 'tasks.json'), JSON.stringify({ t: [] }));
+  const R2 = await relay({}, home);
+  t.after(async () => { await R2.kill(); });
+  const again = await R2.call('GET', '/metrics');
+  assert.strictEqual(again.body.improving.since, since);
+  assert.strictEqual(again.body.improving.measures.find((m) => m.key === 'merged').first, 1);
+});
