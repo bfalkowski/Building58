@@ -28,6 +28,7 @@ const { claim } = require('./lockfile.js');
 const FILE = state.file('coo.json', 'RELAY_COO_FILE');
 const config = require('./config.js');
 const { livenessOf } = require('./liveness.js');
+const stuckLog = require('./stuck.js');
 const GRACE = () => config.get('cooGraceSeconds') * 1000;
 const MAX_HANDS = 500, MAX_EVENTS = 200, MAX_REPORTS = 20, MAX_REPORT = 20000, RECENT = 10;
 const ROOT = path.join(__dirname, '..');
@@ -78,10 +79,12 @@ function lookAt(channel, t, now, ending) {
     const still = lv.state === 'stuck' ? now - lv.since : 0;
     if (spell) spell.still = Math.max(spell.still, still);
     else spells.set(t.id, { at: t.lastActAt, still });
+    if (lv.state === 'stuck') stuckLog.raise(channel, { kind: 'dev-idle', id: 'session ' + t.id, text: nameOf(t) + ' is stuck: no hook and no output for ' + Math.round(still / 60000) + ' min.', since: lv.since });
     return false;
   }
   if (!spell || (lv.state === 'gone' && !ending)) return false;
   spells.delete(t.id);
+  stuckLog.clear(channel, 'session ' + t.id);
   const mins = (ms) => Math.round(ms / 60000);
   const ended = lv.state === 'gone' ? 'the session ended'
     : 'went on after ' + mins(now - spell.at) + ' min with no hook' + (spell.still ? ', and no output for ' + mins(spell.still) + ' min of it' : ', its screen still moving');
