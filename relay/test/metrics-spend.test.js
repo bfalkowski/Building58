@@ -105,3 +105,14 @@ test('a session older than 90 days is dropped, and the answer holds no title or 
   assert.deepStrictEqual(plan.shape({ spend: 'x' }).spend, []);
   assert.match(plan.csv(plan.build({ now: NOW, range: '7d', spend: store.spend })), /estimated_cost_usd,,dev,usd,1/);
 });
+
+test('a later read with no ticket keeps the ticket the session had, and a ticket merged twice counts once', () => {
+  const store = plan.blank();
+  note(store, 'dev-1', 'dev', 'T-1', 3, tok(1000, 0), 1);
+  assert.strictEqual(note(store, 'dev-1', 'dev', null, 3, tok(2000, 0), 2), true);
+  assert.strictEqual(store.spend[0].ticket, 'T-1');
+  const twice = [shippedRun('a1', 'T-1', 2), shippedRun('a2', 'T-1', 1)];
+  const s = spendOf(store, { runs: twice, tasks: [] });
+  assert.deepStrictEqual([s.mergedTickets, s.tokensPerMerged, s.usdPerMerged], [1, 2000, 2]);
+  assert.strictEqual(s.days.find((d) => d.day === '2026-11-24').merged, 2);
+});

@@ -113,8 +113,9 @@ function noteSpend(store, session, role, ticket, at, tokens, usd) {
   if (!id || !SKILL_ROLES.includes(role) || !Number.isFinite(at)) return false;
   const t = {};
   for (const k of TOKEN_KINDS) t[k] = Math.max(0, Math.floor(Number(tokens && tokens[k]) || 0));
-  const cost = Math.max(0, Number(usd) || 0), tk = idOf(ticket);
+  const cost = Math.max(0, Number(usd) || 0);
   const was = store.spend.find((x) => x.id === id);
+  const tk = idOf(ticket) || (was ? was.ticket : null);
   if (was) {
     if (was.role === role && was.ticket === tk && was.usd === cost && TOKEN_KINDS.every((k) => was.tokens[k] === t[k])) return false;
     Object.assign(was, { role, ticket: tk, tokens: t, usd: cost });
