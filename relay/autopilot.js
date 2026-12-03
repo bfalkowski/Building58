@@ -67,6 +67,7 @@ const { holdOf } = require('./merge-hold.js');
 const runs = require('./autopilot-runs.js');
 const pushHold = require('./push-hold.js');
 const pipeline = require('./pipeline.js');
+const noCheckRun = require('./no-check.js');
 const { oneLine } = require('./clean.js');
 const conflictText = require('./conflict-text.js');
 
@@ -409,6 +410,14 @@ function readyNow(channel, task, rec, f) {
   note(channel, (task.ticket || 'Task ' + task.id) + ', PR ' + number(task.pr) + ': ' + f.why);
 }
 const exhibitOf = (task, pr) => (config.get('autopilotExhibit') && pr.state === 'OPEN' ? exhibit.read(task.pr, task.repo, pr.headRefOid) : Promise.resolve(undefined));
+function noCheck(channel, task, rec, pr) {
+  const who = (task.ticket || 'Task ' + task.id) + ', PR ' + number(task.pr);
+  return noCheckRun.run(plan.noCheckStep({ pr, rec, now: Date.now() }), rec, {
+    close: () => gh(['pr', 'close', task.pr], task.repo), reopen: () => gh(['pr', 'reopen', task.pr], task.repo),
+    save, number: number(task.pr), stamp: () => new Date().toISOString(), note: (text) => note(channel, who + ': ' + text),
+    handOver: (why, reason) => handOver(channel, task, rec, why, reason, pr.headRefOid),
+  });
+}
 async function lookAtPersons(channel, task) {
   const rec = recOf(channel, task.pr);
   const dev = terminal.find(channel, task.owner && task.owner.terminal);
@@ -428,6 +437,7 @@ async function lookAt(channel, task) {
   const { pr, files } = got;
   if (files) { rec.apiFiles = plan.touchesApi(files); if (rec.apiSeq === undefined) rec.apiSeq = chOf(channel).apiSeq || 0; }
   if (pr.state === 'OPEN' && rec.mergedHead === pr.headRefOid) { rec.why = 'Merged, but GitHub still shows the PR open.'; rec.act = 'wait'; return; }
+  if (await noCheck(channel, task, rec, pr)) return;
   const v = latest(rec);
   let d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr)), pr.headRefOid, dev);
   if (d.act === 'merge') {

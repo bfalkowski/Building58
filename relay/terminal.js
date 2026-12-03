@@ -67,7 +67,7 @@ function localOnly(req, port) {
   const origin = req.headers.origin;
   if (origin && origin !== 'null') {
     let o; try { o = new URL(origin); } catch (e) { return 'Bad Origin.'; }
-    if (!LOCAL_HOSTS.has(o.hostname) || String(o.port || 80) !== String(port)) return 'The terminal only answers the room page served by this relay.';
+    if (o.protocol !== 'http:' || !LOCAL_HOSTS.has(o.hostname) || String(o.port || 80) !== String(port)) return 'The terminal only answers the room page served by this relay.';
   }
   if (site && site !== 'same-origin' && site !== 'none') return 'The terminal only answers the room page served by this relay.';
   return null;
