@@ -27,3 +27,15 @@ test('a saved Dev session id follows its live terminal at start', (t) => {
   assert.strictEqual(owner('cccccc'), OLD, 'a task with no live terminal stays');
   assert.strictEqual(JSON.parse(fs.readFileSync(process.env.RELAY_TASKS_FILE, 'utf8')).room[0].owner.sessionId, NEW, 'and written to disk');
 });
+
+test('tasks.begin runs it, and a done task with a leftover owner is harmless', (t) => {
+  const live = { moved: { id: 'moved', sessionId: NEW } };
+  const real = terminal.find;
+  terminal.find = (channel, id) => live[id] || null;
+  t.after(() => { terminal.find = real; });
+  const one = tasks.list('room').find((x) => x.id === 'bbbbbb');
+  one.owner = { terminal: 'moved', sessionId: OLD };
+  one.state = 'done';
+  tasks.begin({ log: () => {} });
+  assert.strictEqual(one.owner.sessionId, NEW, 'begin follows the live session');
+});
