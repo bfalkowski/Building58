@@ -80,6 +80,19 @@ test('with a session always in a turn, the update restarts after the limit and t
   });
 });
 
+test('a forced restart that could not fetch the newest commit says so in the log', async (t) => {
+  const { R, home, dir, session, busy, push, run } = await room(t, { RELAY_UPDATE_WAIT_MS: '2000', RELAY_UPDATE_FORCED_MS: '600000' });
+  const s = await session();
+  await busy(s);
+  const first = push('2\n');
+  const before = await run();
+  assert.strictEqual((await R.call('POST', '/update', {})).status, 202);
+  fs.renameSync(path.join(home, 'origin.git'), path.join(home, 'origin-gone.git'));
+  await waitFor(async () => (await run()) !== before, 'the forced restart');
+  assert.strictEqual(sh(dir, 'rev-parse', 'HEAD'), first, 'it ran the older commit');
+  assert.match(R.output(), /restarts the relay anyway to run [0-9a-f]{7}.* It could not fetch the newest commit first \(git fetch in .* failed.*\).*origin's main may be newer/);
+});
+
 test('merges every few seconds with sessions always busy: forced restarts keep the batch gap, and each runs the newest commit', async (t) => {
   const { R, home, dir, session, busy, push, run } = await room(t, { RELAY_UPDATE_WAIT_MS: '2000', RELAY_UPDATE_FORCED_MS: '14000' });
   const s = await session();

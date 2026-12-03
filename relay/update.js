@@ -25,6 +25,7 @@ const checkouts = require('./checkouts.js');
 const huddles = require('./huddles.js');
 const { RESTART } = require('./supervisor.js');
 const coo = require('./coo.js');
+const { oneLine } = require('./clean.js');
 const hostLink = require('./host-link.js');
 const rollback = require('./rollback.js');
 const steps = require('./update-steps.js');
@@ -149,7 +150,12 @@ function restartWhenQuiet(ctx, channel) {
     job.forcing = job.forcing || Date.now();
     if (toolOpen() && Date.now() - job.forcing < TOOL_WAIT_MS()) return;
     job.fetching = true;
-    run(ctx).catch(() => {}).then(() => { if (job) { job.fetching = false; if (job.state === 'waiting') restartNow(ctx, channel, true); } });
+    run(ctx).then((r) => (r[0] === 200 ? '' : oneLine(r[1].message, 300)), (e) => oneLine(e.message, 300)).then((refusedWhy) => {
+      if (!job) return;
+      job.fetching = false;
+      job.staleWhy = refusedWhy;
+      if (job.state === 'waiting') restartNow(ctx, channel, true);
+    });
   }, 500);
 }
 function restartNow(ctx, channel, forced) {
@@ -157,7 +163,8 @@ function restartNow(ctx, channel, forced) {
   job.state = 'restarting';
   const to = job.next || job.to;
   const waited = Date.now() - job.waitSince;
-  ctx.log((forced ? 'The update has waited ' + minutesOf(waited) + ' minutes, so it restarts the relay anyway to run ' : 'Restarting the relay to run ') + to.slice(0, 7) + (job.steps ? ', ' + stepWords() : '') + '. Every session keeps running, and the new relay takes it back.');
+  const stale = forced && job.staleWhy ? ' It could not fetch the newest commit first (' + job.staleWhy + '), so origin\'s main may be newer. The next update picks up the rest.' : '';
+  ctx.log((forced ? 'The update has waited ' + minutesOf(waited) + ' minutes, so it restarts the relay anyway to run ' : 'Restarting the relay to run ') + to.slice(0, 7) + (job.steps ? ', ' + stepWords() : '') + '. Every session keeps running, and the new relay takes it back.' + stale);
   setTimeout(async () => {
     const busy = forced ? [] : whoIsBusy();
     if (busy.length) {
@@ -174,7 +181,7 @@ function restartNow(ctx, channel, forced) {
       job = null; return;
     }
     if (forced) {
-      const text = 'Forced restart after ' + minutesOf(waited) + ' minutes of waiting, to run ' + to.slice(0, 7) + '. Sessions in a turn: ' + terminal.everyone().filter((t) => t.state === 'working').length + '.';
+      const text = 'Forced restart after ' + minutesOf(waited) + ' minutes of waiting, to run ' + to.slice(0, 7) + '. Sessions in a turn: ' + terminal.everyone().filter((t) => t.state === 'working').length + '.' + stale;
       noteForCoo(job.channel || channel, 'update_forced', text);
       try { files.save(FORCED_FILE, { at: new Date().toISOString(), to, waitedMs: waited }, { compact: true }); } catch (e) { ctx.log('Could not save the time of the forced restart: ' + e.message); }
     }
