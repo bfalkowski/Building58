@@ -145,3 +145,23 @@ test('a cause that comes back while its alert is open is a note on that alert, n
   assert.match(noted.notes[0].text, /^The cause is back: /);
   assert.strictEqual((await alerts()).length, 1, 'no second ticket');
 });
+
+test('more problems than the cap in one look file only the cap, with one summary note', async (t) => {
+  const R = await relay(Object.assign({}, ENV, { RELAY_MANAGER_SLOT_MS: '3600000', RELAY_WIP_LIMIT: '8' })), { call } = R, repo = makeRepo(R.home);
+  t.after(R.stop);
+  const notes = async () => (await call('GET', '/manager')).body.notes;
+  const alerts = async () => (await call('GET', '/tickets')).body.tickets.filter((x) => (x.labels || []).includes('manager'));
+  const started = [];
+  for (let i = 0; i < 5; i++) {
+    const ticket = (await call('POST', '/tickets', { title: 'Change file ' + i, body: 'Change it.', repo })).body.ticket;
+    const out = await call('POST', '/tickets/' + ticket.id + '/start', {});
+    if (out.status < 300) started.push(ticket.id);
+  }
+  assert.ok(started.length >= 4, 'the room let ' + started.length + ' tasks start');
+  const cap = await until(async () => (await notes()).find((n) => n.kind === 'cap'), 'the summary note');
+  assert.match(cap.say, /^\d+ more problems found/);
+  const looks = (await call('GET', '/manager')).body.looks;
+  await until(async () => (await call('GET', '/manager')).body.looks >= looks + 2, 'two more looks');
+  assert.strictEqual((await alerts()).length, 3, 'only the cap is filed');
+  assert.strictEqual((await notes()).filter((n) => n.kind === 'cap').length, 1, 'one summary note');
+});
