@@ -6,7 +6,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { office, pageTest, SOFTWARE, until, watch } = require('./page.js');
+const { office, pageTest, SOFTWARE, until, watch, frames } = require('./page.js');
 
 const LOFT_HEIGHT = 4.6;
 
@@ -22,10 +22,10 @@ test.describe('the elevator, with WebGL, in software', () => {
     await p.page.click('.navpad button[data-dir="home"]');
   };
   const level = (p) => p.page.evaluate(() => window.run.level());
-  const covered = (p) => p.page.evaluate(() => window.run.level().buttons.map((b) => {
+  const covered = async (p) => { await frames(p); return p.page.evaluate(() => window.run.level().buttons.map((b) => {
     const top = document.elementFromPoint(b.x, b.y);
     return { floor: b.floor, x: Math.round(b.x), y: Math.round(b.y), top: top ? top.tagName + '#' + top.id + '.' + top.className : null, canvas: !!top && top.id === 'world' };
-  }));
+  })); };
 
   pageTest('the floor buttons take the view up to the executive floor and back to the first view', () => o, async (p) => {
     await open(p);
