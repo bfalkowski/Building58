@@ -148,8 +148,20 @@ function setFor(repo, want) {
 const state = (n) => { const s = installed().skills.get(n); return { name: n, installed: !!s || !n.includes(':'), manual: !!(s && s.manual) }; };
 const aboutOf = (role) => (v) => ({ skills: (names(v) || []).map(state), coded: coded(role).map(state) });
 
-function brief(role, opts) {
+const IMPLEMENT = 'mattpocock-skills:implement', TO_TICKETS = 'mattpocock-skills:to-tickets';
+function slash(role, full, opts) {
+  const skill = full.split(':').pop();
   const { repo, set } = opts || {};
+  const have = new Map([...installed().skills, ...repoSkills(repo)]);
+  const name = wanted(role).find((n) => n === full);
+  const to = setFor(repo, set).steps[role + '.' + skill];
+  const use = name && to && have.has(to) ? to : name;
+  return use && have.has(use) && have.get(use).manual ? use : null;
+}
+const startWith = (name, text) => (name ? '/' + name + ' ' : '') + text;
+
+function brief(role, opts) {
+  const { repo, set, started } = opts || {};
   const here = repoSkills(repo);
   const have = new Map([...installed().skills, ...here]);
   const swaps = setFor(repo, set).steps;
@@ -162,12 +174,13 @@ function brief(role, opts) {
     return { st, name, use: name && to && have.has(to) ? to : name };
   }).filter((x) => x.name);
   const stepped = new Set(steps.map((x) => x.name));
+  steps.splice(0, steps.length, ...steps.filter((x) => x.use !== started));
   const groups = [];
   for (const { st, use } of steps) {
     const g = groups.find((x) => x.when === st.when) || groups[groups.push({ when: st.when, items: [] }) - 1];
     g.items.push(label(use) + (st.note || ''));
   }
-  const fits = list.filter((n) => !stepped.has(n) && !steps.some((x) => x.use === n));
+  const fits = list.filter((n) => !stepped.has(n) && !steps.some((x) => x.use === n) && n !== started);
   const word = (n) => { const why = role === 'dev' && FOR[short(n)]; return why ? n + ' (for ' + why + ')' : n; };
   const called = fits.filter((n) => !have.get(n).manual).map(word);
   const read = fits.filter((n) => have.get(n).manual).map((n) => word(n) + ' at ' + have.get(n).file);
@@ -231,4 +244,4 @@ function modelArgs(role) {
 
 const setName = (repo, set) => setFor(repo, set).name;
 
-module.exports = { BUILT_IN, repoSkills, repoSets, setName, STEPS, coded, wanted, migrate, ROLES, MODEL, modelOk, skillsOk, names, installed, aboutOf, brief, missingText, lacking, notice, roleOf, modelArgs };
+module.exports = { IMPLEMENT, TO_TICKETS, slash, startWith, BUILT_IN, repoSkills, repoSets, setName, STEPS, coded, wanted, migrate, ROLES, MODEL, modelOk, skillsOk, names, installed, aboutOf, brief, missingText, lacking, notice, roleOf, modelArgs };
