@@ -1,5 +1,5 @@
 // The PM-brief eval is a report the person runs by hand (npm run pm-brief-eval). npm test does not hold
-// the brief to the text the eval last judged. Here relay/pm-brief-eval.js runs against a fake
+// the briefs (idea, check and sort) to the text the eval last judged. Here relay/pm-brief-eval.js runs against a fake
 // edd-platform suite gate, and writes a new report only when no test that passed before fails now.
 'use strict';
 const test = require('node:test');
@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const { forEval } = require('../pm-brief.js');
-const { evaluate } = require('../pm-brief-eval.js');
+const { evaluate, BRIEFS } = require('../pm-brief-eval.js');
 
 test('the PM brief asks the PM to mark tickets that change the same code as blocked', () => {
   const brief = forEval();
@@ -36,7 +36,7 @@ test('the judged brief holds nothing from this computer', () => {
 });
 
 function fakeEdd(passes) {
-  const calls = [], versions = {}, scenarios = [], runs = {};
+  const calls = [], versions = {}, scenarios = [], runs = {}, owner = {}, agents = [];
   let n = 0;
   const server = http.createServer((req, res) => {
     let body = '';
@@ -46,20 +46,20 @@ function fakeEdd(passes) {
       calls.push(req.method + ' ' + route.replace(/[a-z]+_\d+/g, 'ID'));
       const send = (x) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(x)); };
       const id = (p) => p + '_' + (++n);
-      if (route === '/agent-designs') return send({ agent: { id: id('agent') } });
+      if (route === '/agent-designs') { agents.push(b.name); return send({ agent: { id: id('agent') } }); }
       if (route === '/eval-contracts') return send({ id: id('contract') });
-      if (route === '/scenarios') { const s = { id: id('scenario') }; scenarios.push(s.id); return send(s); }
+      if (route === '/scenarios') { const s = { id: id('scenario') }; scenarios.push(s.id); owner[s.id] = b.agent_design_id; return send(s); }
       if (/\/versions$/.test(route)) { const v = { id: id('version'), label: b.version_label, instructions: b.instructions }; versions[v.id] = v; return send(v); }
       const run = /\/versions\/([^/]+)\/suite-runs$/.exec(route);
-      const suiteOf = (vid, at) => {
+      const suiteOf = (vid, at, agent) => {
         const set = passes[versions[vid].label];
         const pass = Array.isArray(set[0]) ? set[at % set.length] : set;
-        const tests = scenarios.map((s, i) => ({ scenario_id: s, eval_result: { passed: pass[i] === true || pass[i] >= 8, score: typeof pass[i] === 'number' ? pass[i] : pass[i] ? 8 : 5, ...(passes.rules && !(pass[i] === true || pass[i] >= 8) ? { [passes.key || 'check_results']: passes.rules } : {}) } }));
+        const tests = scenarios.filter((s) => !agent || owner[s] === agent).map((s, i) => ({ scenario_id: s, eval_result: { passed: pass[i] === true || pass[i] >= 8, score: typeof pass[i] === 'number' ? pass[i] : pass[i] ? 8 : 5, ...(passes.rules && !(pass[i] === true || pass[i] >= 8) ? { [passes.key || 'check_results']: passes.rules } : {}) } }));
         return { passed: tests.filter((t) => t.eval_result.passed).length, total: tests.length, tests };
       };
-      if (run) { runs[run[1]] = (runs[run[1]] || 0) + 1; return send(suiteOf(run[1], runs[run[1]] - 1)); }
+      if (run) { runs[run[1]] = (runs[run[1]] || 0) + 1; return send(suiteOf(run[1], runs[run[1]] - 1, /agent-designs\/([^/]+)/.exec(route)[1])); }
       if (route === '/comparisons/suite') {
-        const a = suiteOf(b.baseline_version_id, 0).tests, c = suiteOf(b.candidate_version_id, 0).tests;
+        const a = suiteOf(b.baseline_version_id, 0, owner[scenarios[scenarios.length - 1]]).tests, c = suiteOf(b.candidate_version_id, 0, owner[scenarios[scenarios.length - 1]]).tests;
         const tests = c.map((t, i) => ({ scenario_id: t.scenario_id, outcome: [['still_failing', 'fixed'], ['regressed', 'still_passing']][+a[i].eval_result.passed][+t.eval_result.passed] }));
         const totals = { total: tests.length };
         for (const k of ['fixed', 'regressed', 'still_passing', 'still_failing']) totals[k] = tests.filter((t) => t.outcome === k).length;
@@ -69,7 +69,7 @@ function fakeEdd(passes) {
       send({ detail: 'Not Found' });
     });
   });
-  return new Promise((done) => server.listen(0, '127.0.0.1', () => done({ calls, versions, api: 'http://127.0.0.1:' + server.address().port + '/api', stop: () => server.close() })));
+  return new Promise((done) => server.listen(0, '127.0.0.1', () => done({ calls, versions, agents, api: 'http://127.0.0.1:' + server.address().port + '/api', stop: () => server.close() })));
 }
 
 function setup(t, stamp) {
@@ -77,9 +77,10 @@ function setup(t, stamp) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const kit = path.join(dir, 'kit');
   fs.mkdirSync(kit);
-  for (const f of ['harness_note', 'repo_notes', 'rubric_v2', 'idea_a', 'idea_b', 'idea_c', 'board_empty', 'board_b', 'board_c']) fs.writeFileSync(path.join(kit, f + '.txt'), f + '\n');
+  for (const f of ['harness_note', 'repo_notes', 'rubric_v2', 'rubric_check', 'rubric_sort', 'idea_a', 'idea_b', 'idea_c', 'board_empty', 'board_b', 'board_c']) fs.writeFileSync(path.join(kit, f + '.txt'), f + '\n');
   const file = path.join(dir, 'pm-brief-eval.json');
-  if (stamp) fs.writeFileSync(file, JSON.stringify(stamp));
+  const others = Object.fromEntries(BRIEFS.slice(1).map((b) => [b.key, { brief: b.brief(), judged: {} }]));
+  if (stamp !== undefined) fs.writeFileSync(file, JSON.stringify({ ...others, ...stamp }));
   const lines = [];
   return { kit, file, lines, log: (l) => lines.push(l), read: () => fs.readFileSync(file, 'utf8') };
 }
@@ -252,4 +253,50 @@ test('each failed check is named once with how many runs it failed in', async (t
   t.after(edd.stop);
   await evaluate(opts(s, edd), s.log);
   assert.match(s.lines.join('\n'), /A: failed[^\n]*\n {2}failed no_em_dash: Found one\. \(3 of 3 runs\)/);
+});
+
+test('a changed check brief or sort brief is judged by its own agent and tests, and the idea brief is left alone', async (t) => {
+  for (const key of ['check', 'sort']) {
+    const s = setup(t, { brief: forEval(), judged: { passed: 3 }, [key]: { brief: 'the old ' + key + ' brief', judged: {} } });
+    const edd = await fakeEdd({ judged: [4, 4, 4], changed: [4, 5, 4] });
+    t.after(edd.stop);
+    assert.strictEqual(await evaluate(opts(s, edd), s.log), 0);
+    assert.deepStrictEqual(edd.agents, ['PM brief eval ' + key]);
+    const labels = Object.values(edd.versions).map((v) => [v.label, v.instructions]);
+    assert.deepStrictEqual(labels, [['judged', 'the old ' + key + ' brief'], ['changed', BRIEFS.find((b) => b.key === key).brief()]]);
+    assert.match(s.lines.join('\n'), new RegExp(key + ' B: failed, score 5 .*was 4'));
+    const out = JSON.parse(s.read());
+    assert.strictEqual(out[key].brief, BRIEFS.find((b) => b.key === key).brief());
+    assert.strictEqual(out.brief, forEval());
+    assert.strictEqual(out.judged.passed, 3, 'the idea brief\'s judgment is kept');
+  }
+});
+
+test('a check brief that gets worse stops the eval and the file stays', async (t) => {
+  const s = setup(t, { brief: forEval(), judged: {}, check: { brief: 'old check', judged: {} } });
+  const before = s.read();
+  const edd = await fakeEdd({ judged: [5, 5, 5], changed: [5, 5, 3] });
+  t.after(edd.stop);
+  assert.strictEqual(await evaluate(opts(s, edd), s.log), 1);
+  assert.strictEqual(s.read(), before);
+  assert.match(s.lines.join('\n'), /The eval got worse: check C mean score dropped from 5 to 3/);
+});
+
+test('with no judgment of the check and sort briefs yet, each runs alone and is written', async (t) => {
+  const s = setup(t, { brief: forEval(), judged: {}, check: undefined, sort: undefined });
+  const edd = await fakeEdd({ changed: [true, true, true] });
+  t.after(edd.stop);
+  assert.strictEqual(await evaluate(opts(s, edd), s.log), 0);
+  assert.deepStrictEqual(edd.agents, ['PM brief eval check', 'PM brief eval sort']);
+  const out = JSON.parse(s.read());
+  assert.strictEqual(out.check.judged.passed, 3);
+  assert.strictEqual(out.sort.brief, BRIEFS[2].brief());
+});
+
+test('the check and sort briefs held in the eval hold nothing from this computer', () => {
+  for (const b of BRIEFS.slice(1)) {
+    const text = b.brief();
+    assert.ok(!text.includes(os.homedir()) && !text.includes(__dirname), b.key);
+    assert.ok(text.includes('node relay/ticket.js advise'), b.key);
+  }
 });
