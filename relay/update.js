@@ -48,7 +48,7 @@ let LOADED = null;
 try { LOADED = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: DIR, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { /* not a git folder: Update says so when pressed */ }
 function rolledBack() { const r = rollback.read().rollback; return r && LOADED && (r.running === LOADED || r.running === rollback.head()) && !rollback.onBranch() ? r : null; }
 const FORCED_FILE = state.file('update-forced.json');
-const TOOL_WAIT_MS = 60000;
+const TOOL_WAIT_MS = () => (Number(process.env.RELAY_UPDATE_TOOL_WAIT_MS) >= 1 ? Number(process.env.RELAY_UPDATE_TOOL_WAIT_MS) : 60000);
 const TOOL_STALE_MS = 10 * 60 * 1000;
 const lastForced = () => Date.parse(files.load(FORCED_FILE, {}, files.isRecord).at) || 0;
 const WAIT_LIMIT = () => config.get('updateWaitMinutes') * 60 * 1000;
@@ -148,7 +148,7 @@ function restartWhenQuiet(ctx, channel) {
     if (!whoIsBusy().length) return restartNow(ctx, channel, false);
     if (Date.now() < forceAt(job.waitSince)) return;
     job.forcing = job.forcing || Date.now();
-    if (toolOpen() && Date.now() - job.forcing < TOOL_WAIT_MS) return;
+    if (toolOpen() && Date.now() - job.forcing < TOOL_WAIT_MS()) return;
     job.fetching = true;
     const underWay = pulling;
     run(ctx).then((r) => (r[0] === 200 ? '' : oneLine(r[1].message, 300)), (e) => oneLine(e.message, 300)).then((refusedWhy) => {

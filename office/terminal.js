@@ -160,6 +160,9 @@
   }
   settingsBtn.addEventListener('click', () => openSettings());
   $('settings-close').addEventListener('click', () => settingsDlg.close());
+  $('settings-signout').addEventListener('click', () => {
+    fetch(location.origin + '/sign-out', { method: 'POST' }).then((r) => r.json()).then((j) => tell(j.ok ? 'Signed out. Open the link with the key again to sign back in.' : (j.message || 'Could not sign out.'), j.ok ? '' : 'off'), () => tell('The relay did not answer.', 'off'));
+  });
   let settingsPressed = false;
   settingsDlg.addEventListener('pointerdown', (ev) => { settingsPressed = ev.target === settingsDlg; });
   settingsDlg.addEventListener('click', (ev) => { if (ev.target === settingsDlg && settingsPressed) settingsDlg.close(); });
