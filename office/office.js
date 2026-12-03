@@ -1155,7 +1155,8 @@ window.createOfficeRoom = function (host) {
       const partner = people.find((p) => p !== w && p.present && !p.lead && p.mode === 'idle' && !p.pingpong && p.step && p.step.t === 'act' && p.seated);
       if (partner) add(1.0, () => startPingPong(w, partner));
     }
-    let total = opts.reduce((s, o) => s + o[0], 0), r = Math.random() * total;
+    const total = opts.reduce((s, o) => s + o[0], 0);
+    let r = Math.random() * total;
     for (const [weight, fn] of opts) { if ((r -= weight) <= 0) { fn(); return; } }
     if (opts.length) opts[0][1]();
   }
@@ -1723,7 +1724,8 @@ window.createOfficeRoom = function (host) {
     else if (w.route.L || w.route.R) w.route = {};
     towards(p, aim, k);
     const f = w.fig, tt = worldT;
-    let py = p.py, lean = p.lean, sLx = p.sLx, sRx = p.sRx, eL = p.eL, eR = p.eR, hipL = p.hipL, hipR = p.hipR, kL = p.kL, kR = p.kR, hx = p.hx, hy = p.hy + w.gaze, sRz = p.sRz, sLz = p.sLz;
+    const hx = p.hx, sLz = p.sLz;
+    let py = p.py, lean = p.lean, sLx = p.sLx, sRx = p.sRx, eL = p.eL, eR = p.eR, hipL = p.hipL, hipR = p.hipR, kL = p.kL, kR = p.kR, hy = p.hy + w.gaze, sRz = p.sRz;
     if (w.moving) {
       const ph = w.walkPhase, sw = Math.sin(ph);
       hipL += sw * 0.42; hipR -= sw * 0.42;

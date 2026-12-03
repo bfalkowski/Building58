@@ -134,6 +134,16 @@ the same check on what each pull request adds, so a secret that gets past the ho
 the commit when lint fails. In a Dev's worktree it finds ESLint in the main checkout. With no ESLint
 installed, it lets the commit through and says so. See [Guards at each boundary](docs/manual/how-it-works.html#guards).
 
+### Code standards enforced by lint
+
+- `prefer-const`, everywhere: a variable that is never reassigned is declared with `const`.
+  `npx eslint --fix` fixes most hits.
+- `local/no-comments`: see below.
+
+To suppress a rule on one line, in `relay/test/` or `office/`, write `// eslint-disable-next-line <rule> -- <reason>`.
+The reason after ` -- ` is required. Code in `relay/` outside the tests cannot switch a rule off for a line.
+`eslint-suppressions.json` records hits that exist now, and its counts may only go down.
+
 ### Comments in product code
 
 Lint fails on a new comment in `relay/`, `office/` and `shared/`, but not in `relay/test/`. The

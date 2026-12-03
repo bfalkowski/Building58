@@ -28,7 +28,7 @@ test('an update that waits restarts first, and the ticket ready to start starts 
   commit(src, 'relay/x.js', '1\n', 'relay file');
   sh(home, 'clone', '-q', '--bare', src, relayOrigin); sh(home, 'clone', '-q', relayOrigin, dir); sh(src, 'remote', 'add', 'origin', relayOrigin);
   const repo = makeRepo(home);
-  let R = await relay({ RELAY_UPDATE_DIR: dir, RELAY_RESUME: '1', RELAY_AUTOPILOT_TICK_MS: '300' }, home);
+  const R = await relay({ RELAY_UPDATE_DIR: dir, RELAY_RESUME: '1', RELAY_AUTOPILOT_TICK_MS: '300' }, home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const say = (sid, event) => R.hook({ hook_event_name: event, session_id: sid.slice(0, 12) });
   const tasksNow = async () => (await R.call('GET', '/tasks')).body.tasks;
@@ -70,7 +70,7 @@ test('a restart called off by a start waits again by itself, counting from its f
   const exited = new Promise((resolve) => { process.exit = (code) => resolve(code); });
   const logs = [];
   const ctx = { log: (m) => logs.push(m), problem() {}, send() {} };
-  let at = realNow();
+  const at = realNow();
   Date.now = () => at;
   t.after(() => { Date.now = realNow; });
 

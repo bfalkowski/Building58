@@ -738,7 +738,8 @@ test('Fix it on a PR handed over for a protected file lifts the push hold and ke
   await R.call('POST', '/autopilot', { on: true, only: ticket.id });
   const x = await until(task, 'the task'), wt = x.worktree;
   const dev = (await terminals()).find((y) => y.id === x.worker.terminal);
-  let head = null, comments = [], n = 0;
+  const comments = [];
+  let head = null, n = 0;
   const answer = () => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }, { filename: 'CLAUDE.md' }], 'repos/acme/widgets/issues/7/comments': comments } }));
   const commit = () => {
     fs.writeFileSync(path.join(wt, 'a.txt'), 'hello ' + (++n) + '\n');
