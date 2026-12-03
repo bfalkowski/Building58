@@ -278,6 +278,32 @@ test('Metrics shows the last PM-brief eval report as information, and says so wh
   assert.match(plan.csv(d), /pm_brief_eval,2026-11-29,,score,12/);
 });
 
+test('a cleaned-up task still counts its wait on you and its fixing time, from its run record', () => {
+  const t = task('e5', 'T-5', 10, [
+    { at: iso(ago(10)), type: 'created' }, { at: iso(ago(9)), type: 'pr', pr: PR(5) }, moved(ago(9), 'in_review'),
+    moved(ago(8), 'changes_requested'), moved(ago(7), 'in_review'), moved(ago(6), 'waiting_on_you', 'Autopilot'),
+    { at: iso(ago(4)), type: 'merged', pr: PR(5) }, moved(ago(4), 'done', 'you')
+  ]);
+  const r = run('e5', 'T-5', 10, { pr: PR(5), prAt: iso(ago(9)), mergedAt: iso(ago(4)), mergedBy: 'person' });
+  assert.strictEqual(runs.keepMoves(r, t), true);
+  assert.deepStrictEqual(Object.keys(r.moves[0]).sort(), ['at', 'by', 'note', 'state']);
+  const d = plan.build({ ...INPUT, runs: [r], tasks: [] });
+  const one = d.perTicket.tickets.find((x) => x.ticket === 'T-5');
+  assert.strictEqual(one.parts.fixing, 60);
+  assert.strictEqual(one.parts.waiting_you, 120);
+  assert.ok(d.where.minutes.fixing >= 60 && d.where.minutes.waiting_you >= 120);
+});
+
+test('a run record keeps at most 100 moves, and drops them after 30 days', () => {
+  const r = run('f6', 'T-6', 1);
+  const history = Array.from({ length: 150 }, (_, i) => moved(ago(1) + i, i % 2 ? 'in_review' : 'building'));
+  runs.keepMoves(r, { history });
+  assert.strictEqual(r.moves.length, 100);
+  const old = Object.assign(runs.start({ task: 'g7', ticket: 'T-7', kind: 'bug', at: NOW - 40 * DAY }), { moves: r.moves });
+  assert.strictEqual(runs.prune({ old }, NOW), true);
+  assert.strictEqual(old.moves, null);
+});
+
 function stalled(id, ticket, history, extra) {
   const at = iso(ago(10));
   return { run: run(id, ticket, 12, { blocked: { reason: 'stalled', at } }), task: task(id, ticket, 12, [{ at: iso(ago(12)), type: 'created' }, ...history], extra) };

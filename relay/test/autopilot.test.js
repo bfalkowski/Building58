@@ -1343,3 +1343,31 @@ test('a red CI hand-over ends on a merge review of a newer commit with green CI,
   await until(() => k.merged().includes(PR + ' --merge --match-head-commit ' + k.head), 'the merge of the new commit');
   assert.deepStrictEqual(await k.decisions(), []);
 });
+
+test('Clean up copies the task\'s moves into its run record, and a task with no record cleans up with nothing copied', async (t) => {
+  const R = await relay({ RELAY_AUTOPILOT_TICK_MS: '300' });
+  t.after(() => R.stop());
+  const repo = makeRepo(R.home);
+  const stopAndClean = async (task) => {
+    await R.call('POST', '/terminals/' + task.worker.terminal + '/stop', {});
+    await until(async () => !(await R.call('GET', '/terminals')).body.terminals.some((x) => x.id === task.worker.terminal), 'its Dev to stop');
+    assert.strictEqual((await R.call('POST', '/tasks/' + task.id + '/move', { to: 'waiting_on_you' })).status, 200);
+    assert.strictEqual((await R.call('POST', '/tasks/' + task.id + '/move', { to: 'done' })).status, 200);
+    return R.call('POST', '/tasks/' + task.id + '/clean', {});
+  };
+  const ticket = (await R.call('POST', '/tickets', { title: 'Make a.txt say hello', repo })).body.ticket;
+  await R.call('POST', '/autopilot', { on: true, only: ticket.id });
+  const mine = await until(async () => (await R.call('GET', '/tasks')).body.tasks[0], 'the task');
+  assert.strictEqual((await stopAndClean(mine)).status, 200);
+  const file = path.join(R.home, '.office-world', 'autopilot.json');
+  const runs = () => Object.values(Object.values(JSON.parse(fs.readFileSync(file, 'utf8')))[0].runs);
+  const kept = await until(() => runs().find((x) => x.task === mine.id && x.moves), 'its moves in the run record');
+  assert.deepStrictEqual(kept.moves.map((m) => m.state).slice(-2), ['waiting_on_you', 'done']);
+  assert.deepStrictEqual(Object.keys(kept.moves[0]).sort(), ['at', 'by', 'note', 'state']);
+  assert.ok(!(await R.call('GET', '/autopilot')).body.runs.recent.some((x) => x.moves), 'GET /autopilot leaves the moves out');
+
+  await R.call('POST', '/autopilot', { on: false });
+  const other = (await R.call('POST', '/tasks', { title: 'By hand', repo })).body.task;
+  assert.strictEqual((await stopAndClean(other)).status, 200);
+  assert.ok(!runs().some((x) => x.task === other.id), 'a task Autopilot did not start gets no record');
+});
