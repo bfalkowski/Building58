@@ -1796,7 +1796,7 @@
           "Metrics"
         ],
         "summary": "Get metrics",
-        "description": "Only with the relay key, and only from the room page on this computer. The numbers behind the Metrics page. ?range= is 1d, 7d (the default) or 30d, and anything else is 400 bad_param. ?format=csv answers the same numbers as CSV, with the columns chart, when, label, series and value, as a download. The JSON has numbers (merged, medianMinutes, waitingOnYouHours, stalledHours, noHelpShare), and one part for each chart: merged, perTicket, where, outcomes, stalls, waits, rounds, desks, load, lead (time to act, what the Lead fixed, passed to the person and never acted on, by kind, and the shared failure channels), skills (calls and sessions in all, and for each role in roles, from the Skill calls in the sessions' logs) pm and briefEval (the date, passed, total and score of the last PM-brief eval report, or only available: false when there is none). It holds only ids, times, counts, states and reason words: no ticket title or body, no prompt and no key.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "Only with the relay key, and only from the room page on this computer. The numbers behind the Metrics page. ?range= is 1d, 7d (the default) or 30d, and anything else is 400 bad_param. ?format=csv answers the same numbers as CSV, with the columns chart, when, label, series and value, as a download. The JSON has numbers (merged, medianMinutes, waitingOnYouHours, stalledHours, noHelpShare), and one part for each chart: merged, perTicket, where, outcomes, stalls, waits, rounds, desks, load, lead (time to act, what the Lead fixed, passed to the person and never acted on, by kind, and the shared failure channels), skills (calls and sessions in all, and for each role in roles, from the Skill calls in the sessions' logs) pm, briefEval (the date, passed, total and score of the last PM-brief eval report, or only available: false when there is none) and dora (the four DORA measures: deployment, leadTime with ticketToMerge, changeFailure and restore, each with available, and enough for all four, which stay false until the Update record holds minUpdates Updates). The CSV has the same measures as dora rows. It holds only ids, times, counts, states and reason words: no ticket title or body, no prompt and no key.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "getMetrics",
         "x-tokens": [
           "the manager"
@@ -7038,6 +7038,226 @@
             ],
             "additionalProperties": true
           },
+          "dora": {
+            "type": "object",
+            "properties": {
+              "enough": {
+                "type": "boolean"
+              },
+              "minUpdates": {
+                "type": "number"
+              },
+              "recordSince": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updatesKept": {
+                "type": "number"
+              },
+              "deployment": {
+                "type": "object",
+                "properties": {
+                  "available": {
+                    "type": "boolean"
+                  },
+                  "count": {
+                    "type": "number"
+                  },
+                  "perDay": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "available",
+                  "count",
+                  "perDay"
+                ],
+                "additionalProperties": true
+              },
+              "leadTime": {
+                "type": "object",
+                "properties": {
+                  "available": {
+                    "type": "boolean"
+                  },
+                  "count": {
+                    "type": "number"
+                  },
+                  "medianMinutes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "slowest": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "pr": {
+                          "type": "number"
+                        },
+                        "minutes": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "pr",
+                        "minutes"
+                      ],
+                      "additionalProperties": true
+                    }
+                  },
+                  "ticketToMerge": {
+                    "type": "object",
+                    "properties": {
+                      "count": {
+                        "type": "number"
+                      },
+                      "medianMinutes": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "slowest": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "ticket": {
+                              "type": "string"
+                            },
+                            "minutes": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "ticket",
+                            "minutes"
+                          ],
+                          "additionalProperties": true
+                        }
+                      }
+                    },
+                    "required": [
+                      "count",
+                      "medianMinutes",
+                      "slowest"
+                    ],
+                    "additionalProperties": true
+                  }
+                },
+                "required": [
+                  "available",
+                  "count",
+                  "medianMinutes",
+                  "slowest",
+                  "ticketToMerge"
+                ],
+                "additionalProperties": true
+              },
+              "changeFailure": {
+                "type": "object",
+                "properties": {
+                  "available": {
+                    "type": "boolean"
+                  },
+                  "updates": {
+                    "type": "number"
+                  },
+                  "failed": {
+                    "type": "number"
+                  },
+                  "failures": {
+                    "type": "number"
+                  },
+                  "kinds": {
+                    "type": "object",
+                    "properties": {
+                      "redMain": {
+                        "type": "number"
+                      },
+                      "rollback": {
+                        "type": "number"
+                      },
+                      "revert": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "redMain",
+                      "rollback",
+                      "revert"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "ratePercent": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "available",
+                  "updates",
+                  "failed",
+                  "failures",
+                  "kinds",
+                  "ratePercent"
+                ],
+                "additionalProperties": true
+              },
+              "restore": {
+                "type": "object",
+                "properties": {
+                  "available": {
+                    "type": "boolean"
+                  },
+                  "count": {
+                    "type": "number"
+                  },
+                  "open": {
+                    "type": "number"
+                  },
+                  "medianMinutes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "longestMinutes": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "available",
+                  "count",
+                  "open",
+                  "medianMinutes",
+                  "longestMinutes"
+                ],
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "enough",
+              "minUpdates",
+              "recordSince",
+              "updatesKept",
+              "deployment",
+              "leadTime",
+              "changeFailure",
+              "restore"
+            ],
+            "additionalProperties": true
+          },
           "pm": {
             "type": "object",
             "properties": {
@@ -7110,7 +7330,8 @@
           "lead",
           "skills",
           "pm",
-          "briefEval"
+          "briefEval",
+          "dora"
         ],
         "additionalProperties": true
       },
