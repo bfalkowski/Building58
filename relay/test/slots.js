@@ -141,14 +141,14 @@ function slots({ dir = DIR, size, started = Date.now() } = {}) {
     const out = [];
     for (let n = 0; n < size; n++) {
       const [pid, cwd, since] = lines(path.join(dir, 'slot-' + n));
-      if (Number(pid) > 0 && Number(pid) !== process.pid) out.push({ pid: Number(pid), cwd: cwd || 'unknown folder', seconds: Math.max(0, Math.round((Date.now() - (Number(since) || Date.now())) / 1000)) });
+      if (Number(pid) > 0 && Number(pid) !== process.pid) out.push({ pid: Number(pid), cwd: cwd || 'unknown folder', seconds: Number(since) > 0 ? Math.max(0, Math.round((Date.now() - Number(since)) / 1000)) : null });
     }
     return out;
   };
   const waitNote = (what) => {
     const by = new Map();
     for (const h of holders()) by.set(h.pid, h);
-    const who = [...by.values()].map((h) => h.cwd + ' (pid ' + h.pid + ', running ' + h.seconds + 's)').join('; ') || 'no live holder found, a slot may free soon';
+    const who = [...by.values()].map((h) => h.cwd + ' (pid ' + h.pid + ', ' + (h.seconds === null ? 'age unknown' : 'running ' + h.seconds + 's') + ')').join('; ') || 'no live holder found, a slot may free soon';
     return '# waiting for a test slot: ' + what + ' Held by: ' + who + '. Runs go first in, first out, and a full run holds slots until its last file ends, so a wait of many minutes is normal. This run is not stuck. The slots are files in ' + dir + '\n';
   };
   return { take, takeSync, close, olderWaiting, holders, waitNote };

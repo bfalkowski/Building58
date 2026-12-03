@@ -108,6 +108,16 @@ test('a run that waits says who holds the slots and that a long wait is normal',
   assert.match(out, /a wait of many minutes is normal\. This run is not stuck/);
 });
 
+test('a slot file with only a pid, from an older run, shows no age', async (t) => {
+  const dir = tempDir(t);
+  const holder = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+  t.after(() => holder.kill('SIGKILL'));
+  fs.writeFileSync(path.join(dir, 'slot-0'), String(holder.pid));
+  const p = slots({ dir, size: 1 }); t.after(p.close);
+  assert.deepStrictEqual(p.holders(), [{ pid: holder.pid, cwd: 'unknown folder', seconds: null }]);
+  assert.match(p.waitNote('x'), new RegExp('unknown folder \\(pid ' + holder.pid + ', age unknown\\)'));
+});
+
 test('a run knows when an older run waits, so it lets its slot go after the file it runs now', async (t) => {
   const dir = tempDir(t);
   const younger = slots({ dir, size: 1, started: 2000 }), older = slots({ dir, size: 1, started: 1000 });
