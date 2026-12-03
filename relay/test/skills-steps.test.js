@@ -104,21 +104,27 @@ test('the sampler counts a running session\'s Skill calls by its role, and skips
 });
 
 test('slash names a person-only skill on the role\'s list, and startWith puts its command before the text', (t) => {
-  const dir = fakeClaude({ 'mattpocock-skills@claude-plugins-official': ['implement', 'tdd', 'triage'] });
+  const dir = fakeClaude({ 'mattpocock-skills@claude-plugins-official': ['implement', 'tdd', 'triage'], 'other@elsewhere': ['implement'] });
   const was = process.env.CLAUDE_CONFIG_DIR;
   process.env.CLAUDE_CONFIG_DIR = dir;
   t.after(() => { if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was; fs.rmSync(dir, { recursive: true, force: true }); });
   const skills = require('../skills.js'), config = require('../config.js');
   config.set({ reset: ['devSkills', 'reviewerSkills'] });
-  assert.strictEqual(skills.slash('dev', 'implement'), 'mattpocock-skills:implement');
-  assert.strictEqual(skills.slash('dev', 'tdd'), null, 'a skill a session can call is not typed');
-  assert.strictEqual(skills.slash('dev', 'retro'), null, 'one that is not installed is not typed, so the text goes in as it was');
-  assert.strictEqual(skills.slash('reviewer', 'implement'), null, 'only a skill on the role\'s own list');
+  assert.strictEqual(skills.slash('dev', 'mattpocock-skills:implement'), 'mattpocock-skills:implement');
+  assert.strictEqual(skills.slash('dev', 'mattpocock-skills:tdd'), null, 'a skill a session can call is not typed');
+  assert.strictEqual(skills.slash('dev', 'mattpocock-skills:retro'), null, 'one that is not installed is not typed, so the text goes in as it was');
+  assert.strictEqual(skills.slash('reviewer', 'mattpocock-skills:implement'), null, 'only a skill on the role\'s own list');
   assert.strictEqual(skills.startWith('mattpocock-skills:implement', 'Your task.'), '/mattpocock-skills:implement Your task.');
   assert.strictEqual(skills.startWith(null, 'Your task.'), 'Your task.');
   assert.ok(!skills.brief('dev', { started: 'mattpocock-skills:implement' }).includes('implement'), 'the paragraph leaves out the skill the relay typed');
   assert.ok(skills.brief('dev').includes('implement'), 'and keeps it for a role that was not started with it');
+  config.set({ values: { devSkills: 'other:implement, mattpocock-skills:implement' } });
+  assert.strictEqual(skills.slash('dev', 'mattpocock-skills:implement'), 'mattpocock-skills:implement', 'another plugin\'s implement ahead of it is not typed in its place');
+  config.set({ values: { devSkills: 'other:implement' } });
+  assert.strictEqual(skills.slash('dev', 'mattpocock-skills:implement'), null, 'a skill with the same short name from another plugin does not count');
   config.set({ values: { devSkills: 'mattpocock-skills:tdd' } });
-  assert.strictEqual(skills.slash('dev', 'implement'), null, 'a skill taken off the list is not typed');
+  assert.strictEqual(skills.slash('dev', 'mattpocock-skills:implement'), null, 'a skill taken off the list is not typed');
+  assert.ok(skills.brief('dev', { started: null }).includes('run mattpocock-skills:tdd'), 'a callable skill is not typed, so its paragraph stays');
+  assert.ok(skills.brief('dev', { started: skills.slash('dev', 'mattpocock-skills:tdd') }).includes('run mattpocock-skills:tdd'), 'and a null start leaves the paragraph whole');
   config.set({ reset: ['devSkills'] });
 });

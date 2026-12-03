@@ -729,7 +729,7 @@ async function askPm(channel, body, ctx) {
   const [bad, ground] = await pmGround(terminal.expand(body.repo));
   if (bad) return [bad, ground];
   const { top, base, repo } = ground;
-  const pmSkills = require('./skills.js'), first = pmSkills.slash('pm', 'to-tickets');
+  const pmSkills = require('./skills.js'), first = pmSkills.slash('pm', pmSkills.TO_TICKETS);
   const args = { idea, mayOrder: trust.may(trust.ORDER), notes: pmNotes.brief(repo), cli: CLI, skills: pmSkills.brief('pm', { started: first }) + require('./rules.js').brief() };
   const seat = terminal.all(channel).find((t) => t.role === 'pm' && t.standing && !t.exited && !t.stopped);
   if (seat) {

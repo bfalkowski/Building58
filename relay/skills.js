@@ -140,10 +140,12 @@ function setFor(repo, want) {
 
 const about = (v) => ({ skills: (names(v) || []).map((n) => { const s = installed().skills.get(n); return { name: n, installed: !!s || !n.includes(':'), manual: !!(s && s.manual) }; }) });
 
-function slash(role, skill, opts) {
+const IMPLEMENT = 'mattpocock-skills:implement', TO_TICKETS = 'mattpocock-skills:to-tickets';
+function slash(role, full, opts) {
+  const skill = full.split(':').pop();
   const { repo, set } = opts || {};
   const have = new Map([...installed().skills, ...repoSkills(repo)]);
-  const name = (names(require('./config.js').get(role + 'Skills')) || []).find((n) => n.split(':').pop() === skill);
+  const name = (names(require('./config.js').get(role + 'Skills')) || []).find((n) => n === full);
   const to = setFor(repo, set).steps[role + '.' + skill];
   const use = name && to && have.has(to) ? to : name;
   return use && have.has(use) && have.get(use).manual ? use : null;
@@ -236,4 +238,4 @@ function modelArgs(role) {
 
 const setName = (repo, set) => setFor(repo, set).name;
 
-module.exports = { slash, startWith, BUILT_IN, repoSkills, repoSets, setName, STEPS, ROLES, MODEL, modelOk, skillsOk, names, installed, about, brief, missingText, lacking, notice, roleOf, modelArgs };
+module.exports = { IMPLEMENT, TO_TICKETS, slash, startWith, BUILT_IN, repoSkills, repoSets, setName, STEPS, ROLES, MODEL, modelOk, skillsOk, names, installed, about, brief, missingText, lacking, notice, roleOf, modelArgs };
