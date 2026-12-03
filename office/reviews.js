@@ -3,9 +3,21 @@
 (function () {
   'use strict';
   const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
+  const LABELS = [
+    ['docs-drift', 'the manual, Settings text or PR description is out of step with the code', 'manual or PR text out of step'],
+    ['test-missing', 'a change or a failure path has no test', ''],
+    ['test-weak', 'a test that cannot fail, or checks the wrong thing', 'cannot fail'],
+    ['test-timing', 'a fixed wait or a clock check in a test or in code', 'fixed waits'],
+    ['error-path', 'a failure leaves state half done, or is swallowed', 'failure half done or swallowed'],
+    ['dead-code', 'code nothing reaches or uses', ''],
+    ['logic', 'wrong behavior', ''],
+    ['scope', 'the change does not match the ticket', 'not the ticket'],
+    ['security', 'a way in, a leak, or a missing check', ''],
+    ['other', 'anything else', '']
+  ];
   const NO_CHANGES = 'Do not change any code, commit, or merge anything.';
   const workBrief = 'Review the work in this folder that is not merged yet, using git status, git diff, and this branch\'s commits compared to the branch it came from. Other sessions may share this folder. Look for bugs, and flag anything a person has to check by hand. Report your findings here. ' + NO_CHANGES;
-  const prBrief = (u) => 'Review ' + u + ' using gh pr view and gh pr diff. This folder is your own checkout of its latest commit. Look for bugs and for anything that does not match the description, and flag anything a person has to check by hand. If there is a CODING_STANDARDS.md at the root of this checkout, read it, judge the diff against it, and cite the rule by its name in each finding that breaks one. Post your findings as a PR comment. Tag each finding technical or functional. Mark a finding fix now only for a bug or a real risk: a missing edge test, style or wording is a follow-up. ' + NO_CHANGES;
+  const prBrief = (u) => 'Review ' + u + ' using gh pr view and gh pr diff. This folder is your own checkout of its latest commit. Look for bugs and for anything that does not match the description, and flag anything a person has to check by hand. If there is a CODING_STANDARDS.md at the root of this checkout, read it, judge the diff against it, and cite the rule by its name in each finding that breaks one. Post your findings as a PR comment. Start each finding with its label, weight and side, as in "- [test-timing] fix now, technical: text (file:line)". Labels: ' + LABELS.map((l) => l[0] + (l[2] ? ' (' + l[2] + ')' : '')).join(', ') + '. Mark a finding fix now only for a bug or a real risk: a missing edge test, style or wording is a follow-up. ' + NO_CHANGES;
 
   function manualReview(t, knownPr) {
     const reviewer = t.role === 'reviewer' || (t.work && t.work.role === 'reviewer');
@@ -41,6 +53,6 @@
     return 'review';
   }
 
-  const api = { PR_URL, prBrief, followBrief, manualReview, followUps, followUpOwed, MAX_AUTO_REVIEWS };
+  const api = { LABELS, PR_URL, prBrief, followBrief, manualReview, followUps, followUpOwed, MAX_AUTO_REVIEWS };
   if (typeof module !== 'undefined') module.exports = api; else window.OfficeReviews = api;
 })();

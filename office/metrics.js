@@ -350,6 +350,18 @@
       table(mem, ['Time', 'Memory MB', 'Limit MB'], pts.map(function (p, i) { return [xs[i], p.memoryMb, p.limitMb]; }));
     }
   }
+  function drawFindings(d) {
+    var f = d.findings, c = card('findings', 'Review findings by label', f.total ? f.total + ' findings. ' + (f.fixNowShare === null ? '' : f.fixNowShare + '% are fix now.') : 'What reviewers found, by label, with the share to fix now and the false alarms.', true);
+    if (!f.total) return empty(c);
+    var shown = f.labels.filter(function (l) { return l.count; }).sort(function (a, b) { return b.count - a.count; });
+    var names = shown.slice(0, 5).map(function (l) { return l.label; });
+    var series = names.map(function (n) { return { name: n, vals: f.days.map(function (x) { return x.counts[n] || 0; }) }; });
+    series.push({ name: 'rest', vals: f.days.map(function (x) { return Object.keys(x.counts).filter(function (k) { return names.indexOf(k) < 0; }).reduce(function (a, k) { return a + x.counts[k]; }, 0); }) });
+    legend(c, series.map(function (x) { return x.name; }));
+    stackedBars(c, f.days.map(function (x) { return dayText(x.day); }), series, String, { whole: true });
+    table(c, ['Label', 'Findings', 'Fix now', 'False alarms', 'Fixed'], f.labels.map(function (l) { return [l.label, l.count, l.fixNow, l.falseAlarms, l.fixed]; }));
+    table(c, ['File', 'Findings'], f.files.map(function (x) { return [x.file, x.count]; }));
+  }
   function drawPm(d) {
     var c = card('pm', 'PM', 'Tickets the PM checked, and the hours of building its holds, closes and merges saved.', true);
     if (!d.pm.available) return empty(c, 'No data yet. This fills in once the PM keeps its verdicts.');
@@ -381,7 +393,7 @@
     hideTip();
     if (!data) return;
     drawTiles(data);
-    [drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
+    [drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawFindings, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
     document.body.dataset.drawn = range;
   }
 
