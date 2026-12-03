@@ -20,7 +20,8 @@ const pipeline = require('./pipeline.js');
 const mainCi = require('./main-ci.js');
 const stuck = require('./stuck.js');
 const { redMain } = require('./needs-you-plan.js');
-const { stopVerdict, leadMayStop, forReview } = require('./stop-verdict.js');
+const { oneLine } = require('./clean.js');
+const { stopVerdict, leadMayStop, forReview, keptFor } = require('./stop-verdict.js');
 const { deskOf, pairReviewers, samePr } = require('./desk.js');
 const { livenessOf, jobWords, stuckJobsOf, stuckJobWords } = require('./liveness.js');
 const { tiredOf } = require('./lead-tired.js');
@@ -248,6 +249,15 @@ function unsavedLately(dir, now, fresh) {
   unsavedSeen.set(dir, { at: now, answer });
   return answer;
 }
+function holdersOf(channel, now, waits) {
+  const taskOf = taskFinder(channel);
+  return terminal.all(channel).filter((t) => !t.exited && !t.stopped).map((t) => {
+    const task = taskOf(t), verdict = stopVerdict(t, task, now, terminal.questionOnScreen(t));
+    const c = { t, task, verdict, merged: !!task && !!task.pr && merged(channel, task.pr), waits: !!(task && task.pr && waits(task.pr)) };
+    if (verdict.safe && t.task && task && (task.state === 'done' || c.merged)) c.unsaved = unsavedLately(task.worktree || t.cwd, now);
+    return { name: nameOf(t), role: roleOf(t), task: (task && task.ticket) || t.task || null, why: oneLine(keptFor(c), 160) };
+  });
+}
 function freeForReview(channel, now, waits, purpose) {
   const taskOf = taskFinder(channel);
   const candidates = terminal.all(channel).filter((t) => !t.exited && !t.stopped).map((t) => {
@@ -284,4 +294,4 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { reviewerOf, handle, floorOf, endedOf, seatsOf, personStop, freeDesks, freeForReview, merged, LEAD_STOPS, pick, nameOf, endJob };
+module.exports = { reviewerOf, handle, floorOf, endedOf, seatsOf, personStop, freeDesks, freeForReview, holdersOf, merged, LEAD_STOPS, pick, nameOf, endJob };

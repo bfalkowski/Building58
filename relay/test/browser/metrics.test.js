@@ -26,7 +26,7 @@ function seeded() {
     a1b2c2: run('a1b2c2', 'T-2', 30, { prAt: iso(ago(29)), mergedAt: iso(ago(20)), mergedBy: 'person', handed: { reason: 'protected-file', at: iso(ago(28)) }, pr: PR(2) }),
     a1b2c3: run('a1b2c3', 'T-3', 3, { blocked: { reason: 'dev-gone', at: iso(ago(2)) } })
   };
-  const task = (id, ticket, from, to) => ({ id, ticket, title: 'A title', brief: 'A brief', state: 'done', pr: PR(Number(id.slice(-1))), createdAt: iso(ago(from)), history: [{ at: iso(ago(from)), type: 'created' }, { at: iso(ago(from - 1)), type: 'moved', to: 'in_review', by: 'relay' }, { at: iso(ago(to)), type: 'merged', pr: PR(1) }, { at: iso(ago(to)), type: 'moved', to: 'done', by: 'Autopilot' }] });
+  const task = (id, ticket, from, to) => ({ id, ticket, title: 'A title', brief: 'A brief', state: 'done', repo: '/r', pr: PR(Number(id.slice(-1))), createdAt: iso(ago(from)), history: [{ at: iso(ago(from)), type: 'created' }, { at: iso(ago(from - 1)), type: 'moved', to: 'in_review', by: 'relay' }, { at: iso(ago(to)), type: 'merged', pr: PR(1) }, { at: iso(ago(to)), type: 'moved', to: 'done', by: 'Autopilot' }] });
   fs.writeFileSync(path.join(dir, 'tasks.json'), JSON.stringify({ t: [task('a1b2c1', 'T-1', 6, 1), task('a1b2c2', 'T-2', 30, 20)] }));
   fs.writeFileSync(path.join(dir, 'autopilot.json'), JSON.stringify({ t: { on: false, only: null, day: null, merged: 0, prs: {}, notes: [], runs: made } }));
   fs.writeFileSync(path.join(dir, 'coo.json'), JSON.stringify({ t: { hands: [{ who: 'Dev', task: null, at: iso(ago(10)), endedAt: iso(ago(9.5)), how: 'answered' }], events: [{ kind: 'stall', who: 'Dev', at: iso(ago(8)), endedAt: iso(ago(6)), ended: 'went on' }], reports: [] } }));
@@ -35,6 +35,10 @@ function seeded() {
   for (let i = 0; i < 24; i++) { desks.push([at - i * 300000, 3 + (i % 3), 1, i % 2, 0, 4 - (i % 3), 0]); room.push([at - i * 300000, 20 + i, mb * (200 + i), mb * 2000]); }
   fs.writeFileSync(path.join(dir, 'jams.json'), JSON.stringify({ t: [{ at: iso(ago(1)), kind: 'no-first-review', ticket: null, pr: null, since: iso(ago(3)), fix: 'Pressed Get a review.', by: 'you' }] }));
   fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: desks }, room, reviews: [], pm: [{ at: ago(2), checked: 4, held: 1, closed: 1, merged: 1, moved: 1, hoursSaved: 5 }], at: 0 }));
+  const merge = (n, mergedAt, firstCommitAt) => ({ pr: n, sha: String(n).repeat(40).slice(0, 40), mergedAt: iso(mergedAt), firstCommitAt: iso(firstCommitAt), revert: null });
+  const update = (endedAt, prs) => ({ startedAt: iso(endedAt - 60000), endedAt: iso(endedAt), from: 'a'.repeat(40), to: 'b'.repeat(40), waitedMs: 0, result: 'done', commits: prs.map((x) => x.sha), prs });
+  const prs = [merge(1, ago(30), ago(34)), merge(2, ago(20), ago(21)), merge(3, ago(10), ago(12))];
+  fs.writeFileSync(path.join(dir, 'updates.json'), JSON.stringify({ updates: [update(ago(29), [prs[0]]), update(ago(19), [prs[1]]), update(ago(9), [prs[2]])], reds: [{ repo: '/r', branch: 'main', sha: prs[1].sha, since: iso(ago(20)), restoredAt: iso(ago(19)) }] }));
   return home;
 }
 
@@ -68,6 +72,27 @@ pageTest('with data, each of the 11 charts draws, with a legend where it has mor
   assert.deepStrictEqual(tiles, ['Merged', 'Median time per ticket', 'Waiting on you', 'Stalled', 'Jams fixed by hand', 'Merged with no help', 'Skill calls', 'PM-brief eval']);
   assert.strictEqual(await p.page.locator('#tiles .tile .v').first().innerText(), '2');
   assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('the DORA panel shows the four measures, each with how it is counted, and says not enough data on an empty record', () => full, async (p) => {
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const tiles = p.page.locator('#chart-dora .dora .tile');
+  assert.deepStrictEqual(await tiles.locator('.k').allTextContents(), ['Deployment frequency', 'Lead time for changes', 'Change failure rate', 'Time to restore']);
+  assert.strictEqual(await tiles.nth(0).locator('.v').innerText(), '3');
+  assert.strictEqual(await tiles.nth(2).locator('.v').innerText(), '33.3%');
+  assert.strictEqual(await tiles.nth(3).locator('.v').innerText(), '1 h');
+  for (const text of await tiles.locator('.how').allTextContents()) assert.ok(text.length > 20 && !text.includes('\n'), 'one line of how it is counted');
+  assert.match(await tiles.nth(2).innerText(), /1 red main, 0 rollback, 0 revert PR/);
+  await p.page.click('#chart-dora .tbl-btn');
+  assert.ok(await p.page.locator('#chart-dora table.data').isVisible());
+  assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('with fewer than three Updates kept, each DORA tile says not enough data', () => bare, async (p) => {
+  await metrics(bare, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  assert.deepStrictEqual(await p.page.locator('#chart-dora .dora .tile .v').allTextContents(), ['not enough data', 'not enough data', 'not enough data', 'not enough data']);
 });
 
 pageTest('a number shows on hover, and Table shows the same numbers as text', () => full, async (p) => {
