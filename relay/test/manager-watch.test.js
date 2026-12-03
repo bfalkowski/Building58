@@ -160,6 +160,9 @@ test('more problems than the cap in one look file only the cap, with one summary
   assert.ok(started.length >= 4, 'the room let ' + started.length + ' tasks start');
   const cap = await until(async () => (await notes()).find((n) => n.kind === 'cap'), 'the summary note');
   assert.match(cap.say, /^\d+ more problems found/);
+  const left = (await notes()).filter((n) => n.kind === 'quiet' && !n.filed);
+  assert.strictEqual(left.length, Number(cap.say.match(/^\d+/)[0]), 'each capped problem has its own note and no ticket');
+  for (const n of left) assert.ok(cap.reason.includes(n.key), 'the summary names ' + n.key);
   const looks = (await call('GET', '/manager')).body.looks;
   await until(async () => (await call('GET', '/manager')).body.looks >= looks + 2, 'two more looks');
   assert.strictEqual((await alerts()).length, 3, 'only the cap is filed');
