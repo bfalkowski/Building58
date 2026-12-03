@@ -37,6 +37,7 @@ test('a review of a PR with no refs/pull ref fetches its branch by name', async 
   const done = async (r) => {
     await R.call('POST', '/terminals/' + r.body.id + '/stop', {});
     await until(async () => !(await R.call('GET', '/terminals')).body.terminals.some((x) => x.id === r.body.id), 'it to stop');
+    await until(async () => !(await R.call('GET', '/checkouts')).body.checkouts.some((c) => c.path === r.body.cwd), 'its checkout to go');
   };
 
   await t.test('the branch is on the PR\'s repo: the review starts at its head', async () => {
