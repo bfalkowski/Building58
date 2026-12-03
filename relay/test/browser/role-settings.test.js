@@ -28,8 +28,8 @@ pageTest('a role\'s model saves from Settings, and its skills say which are miss
   assert.deepStrictEqual([pm.value, pm.from], ['sonnet', 'page']);
   // The test's Claude Code folder has no plugins, so every skill on the Dev's list is not found.
   const skills = page.locator('#set-cfg-roles input[aria-label="Devs: skills"]');
-  assert.match(await skills.inputValue(), /^mattpocock-skills:tdd, /);
+  assert.match(await skills.inputValue(), /^mattpocock-skills:implement, /);
   const row = page.locator('#set-cfg-roles .set-row', { has: page.locator('input[aria-label="Devs: skills"]') });
-  assert.match(await row.locator('.set-from').innerText(), /missing: mattpocock-skills:tdd, .*pstack:blast-radius/);
+  assert.match(await row.locator('.set-from').innerText(), /missing: mattpocock-skills:implement, .*pstack:blast-radius/);
   assert.deepStrictEqual(p.errors, []);
 });

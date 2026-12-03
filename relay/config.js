@@ -119,7 +119,7 @@ const SETTINGS = [
   { name: 'pmTalkMinutes', group: 'COO and PM', tab: 'roles', label: 'Keep the PM after you type for', unit: 'minutes', env: 'RELAY_PM_TALK_MINUTES', def: 30, min: 1, max: 600,
     what: 'After you type to the PM, nobody can stop the PM as idle for this long.' },
   ...[['lead', 'The Lead', 'pstack:recall'],
-    ['dev', 'Devs', 'mattpocock-skills:tdd, mattpocock-skills:diagnosing-bugs, mattpocock-skills:codebase-design, pstack:blast-radius, pstack:principle-prove-it-works, mattpocock-skills:pr'],
+    ['dev', 'Devs', 'mattpocock-skills:implement, mattpocock-skills:diagnosing-bugs, mattpocock-skills:codebase-design, pstack:blast-radius, pstack:principle-prove-it-works, mattpocock-skills:pr'],
     ['reviewer', 'Reviewers', 'mattpocock-skills:code-review, pstack:blast-radius'],
     ['pm', 'The PM', 'pstack:sharpen, mattpocock-skills:writing-for-agents'],
     ['coo', 'The COO', 'pstack:principle-explain-the-number'],
