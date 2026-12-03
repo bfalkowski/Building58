@@ -1,6 +1,7 @@
 // Requests from another site to a route that calls localOnly: the key alone is not enough. One route
 // from each module that calls it gets the same five refused requests. A module that calls localOnly
-// and is not in ROUTES fails the last test here.
+// and is not in ROUTES fails the last test here. The one exception is server.js: POST /sign-out is
+// outside /channels, and relay/test/key-cookie.test.js sends it the same refused requests.
 'use strict';
 const fs = require('fs');
 const http = require('http');
@@ -106,7 +107,7 @@ test('a route that runs commands starts nothing for another site, and the room p
 
 test('every module that answers 403 local_only has a route in ROUTES', () => {
   const dir = path.join(__dirname, '..');
-  const modules = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && fs.readFileSync(path.join(dir, f), 'utf8').includes("'local_only'")).map((f) => f.slice(0, -3));
+  const modules = fs.readdirSync(dir).filter((f) => f !== 'server.js' && f.endsWith('.js') && fs.readFileSync(path.join(dir, f), 'utf8').includes("'local_only'")).map((f) => f.slice(0, -3));
   assert.deepStrictEqual(modules.filter((m) => !ROUTES[m]), [], 'add a route to ROUTES');
   assert.deepStrictEqual(Object.keys(ROUTES).filter((m) => !modules.includes(m)), [], 'remove a module that is gone');
 });

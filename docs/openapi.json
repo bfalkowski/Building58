@@ -5073,6 +5073,43 @@
         },
         "security": []
       }
+    },
+    "/sign-out": {
+      "post": {
+        "tags": [
+          "Calls"
+        ],
+        "summary": "Sign out",
+        "description": "Sign out of the room page: the answer clears the relay key cookie (relay_key_<port>, with Max-Age=0), whether the cookie is right, wrong or missing. No key needed. It answers only the room page on this computer, so a request from another site or address gets 403 with local_only, and a GET gets 404. It does not stop a script that sends the key in a header or in the address. The room page's Sign out button in Settings calls it.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#calls.",
+        "operationId": "signOut",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5102,6 +5139,18 @@
     },
     "schemas": {
       "Ok": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": true
+      },
+      "SignedOut": {
         "type": "object",
         "properties": {
           "ok": {

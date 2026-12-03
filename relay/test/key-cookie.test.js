@@ -72,6 +72,34 @@ test('The relay key cookie', async (t) => {
     assert.strictEqual((await at('/channels/t?key=test-key', foreign)).status, 200);
     assert.strictEqual((await at('/channels/t', { Cookie: cookie, Origin: 'http://127.0.0.1:' + R.port })).status, 200);
   });
+  await t.test('POST /sign-out clears the cookie, right or wrong, and needs no key', async () => {
+    const out = (headers, method = 'POST') => fetch('http://127.0.0.1:' + R.port + '/sign-out', { method, headers });
+    for (const h of [{ Cookie: cookie }, { Cookie: name + '=old' }, {}]) {
+      const r = await out(h);
+      assert.strictEqual(r.status, 200);
+      assert.deepStrictEqual(await r.json(), { ok: true });
+      const clear = r.headers.get('set-cookie') || '';
+      assert.ok(clear.startsWith(name + '=;') && /;\s*Max-Age=0/.test(clear) && /;\s*HttpOnly/.test(clear) && /;\s*SameSite=Strict/.test(clear) && /;\s*Path=\//.test(clear));
+    }
+    assert.strictEqual((await out({ 'X-Forwarded-Proto': 'https' })).headers.get('set-cookie').includes('; Secure'), true);
+  });
+  await t.test('POST /sign-out refuses a request from another site or address, and a GET', async () => {
+    const out = (headers, method = 'POST') => fetch('http://127.0.0.1:' + R.port + '/sign-out', { method, headers });
+    for (const h of [{ Origin: 'http://localhost:9999' }, { Origin: 'https://example.com' }, { 'Sec-Fetch-Site': 'cross-site' }]) {
+      const r = await out(h);
+      assert.strictEqual(r.status, 403, JSON.stringify(h));
+      assert.strictEqual(r.headers.get('set-cookie'), null);
+    }
+    const odd = await new Promise((resolve) => {
+      const q = require('http').request({ host: '127.0.0.1', port: R.port, path: '/sign-out', method: 'POST', headers: { Host: 'example.com' } }, (r) => { r.resume(); resolve(r); });
+      q.end();
+    });
+    assert.strictEqual(odd.statusCode, 403);
+    assert.strictEqual(odd.headers['set-cookie'], undefined);
+    const get = await out({}, 'GET');
+    assert.strictEqual(get.status, 404);
+    assert.strictEqual(get.headers.get('set-cookie'), null);
+  });
   await t.test('?key= and the Bearer header still work', async () => {
     assert.strictEqual((await at('/channels/t?key=test-key')).status, 200);
     assert.strictEqual((await at('/channels/t', { Authorization: 'Bearer test-key' })).status, 200);

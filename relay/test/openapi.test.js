@@ -152,6 +152,8 @@ test('real answers fit their schemas: tickets, tasks, sessions, the Floor, event
   await R.call('POST', '/events', { events: [{ type: 'worker.doing', who: 'sam' }] });
   const events = fit('GET /events', await R.call('GET', '/events'));
   assert.strictEqual(events.events.length, 1, 'the event posted is in the list');
+  const out = await fetch('http://127.0.0.1:' + R.port + '/sign-out', { method: 'POST' });
+  fit('POST /sign-out', { status: out.status, body: await out.json() });
   const sent = await R.call('POST', '/commands', { action: 'state', wait: false });
   assert.deepStrictEqual([sent.status, sent.body.error], [503, 'no_page'], 'no page is open, so a command cannot be sent');
   assert.deepStrictEqual(wrong, [], 'answers that do not fit their schema');
