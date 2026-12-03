@@ -262,18 +262,26 @@ function failedIn(dir) {
 let restoring = null;
 function bringingBack(saved, fn) { restoring = saved; try { return fn(); } finally { restoring = null; } }
 
-function saveSessions() {
-  if (!ownsSessionsFile || closing) return;
-  const all = {};
+const LAZY_KEYS = ['state', 'message', 'waitingAt', 'hookAt', 'actAt'];
+const LAZY_MS = Math.max(0, Number(process.env.RELAY_SESSIONS_SAVE_MS || 2000));
+let savedSteady = null, lazyTimer = null;
+function saveSessions(now) {
+  if (!ownsSessionsFile || closing && !now) return;
+  const all = {}, steady = {};
   for (const channel of new Set([...channels.keys(), ...failed.keys()])) {
     const list = [...termsOf(channel).values()].filter((t) => !t.exited && UUID.test(t.sessionId)).map(keepOf).concat(failedOf(channel));
-    if (list.length) all[channel] = list;
+    if (list.length) { all[channel] = list; steady[channel] = list.map((x) => Object.assign({}, x, ...LAZY_KEYS.map((k) => ({ [k]: undefined })))); }
   }
-  const text = JSON.stringify(all, null, 2) + '\n';
+  const text = JSON.stringify(all, null, 2) + '\n', steadyText = JSON.stringify(steady);
   if (text === savedText) return;
+  if (!now && steadyText === savedSteady && savedText !== null) {
+    if (!lazyTimer) { lazyTimer = setTimeout(() => saveSessions(true), LAZY_MS); lazyTimer.unref(); }
+    return;
+  }
+  clearTimeout(lazyTimer); lazyTimer = null;
   try {
     files.save(SESSIONS_FILE, all);
-    savedText = text;
+    savedText = text; savedSteady = steadyText;
   } catch (e) { console.error('Could not save the sessions to ' + SESSIONS_FILE + ': ' + e.message); }
 }
 function takeLastRun() { const out = ownsSessionsFile ? lastRun : {}; lastRun = {}; return out; }
@@ -937,7 +945,7 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-function close() { if (savedText !== null) saveSessions(); closing = true; link.close(); }
+function close() { if (savedText !== null) saveSessions(true); closing = true; link.close(); }
 async function connectHost(log) {
   const supervised = process.env.RELAY_SUPERVISED === '1';
   link.onLost(() => {
