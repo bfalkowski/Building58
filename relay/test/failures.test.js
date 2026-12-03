@@ -18,7 +18,7 @@ const tokenOf = (s) => until(() => { try { return { 'X-Office-Token': sessionTok
 
 test('a failure on two PRs: one channel, both Devs told, the fix tells the other and closes the ticket, then it is archived', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_REVIEW_GRACE_MS: '600000', RELAY_CHAT_POLL_SECONDS: '1', RELAY_PIPELINE_POLL_SECONDS: '1', RELAY_LEAD_CHECK_MS: '3000', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
+  const R = await relay({ FAKE_CLAUDE_REPROMPT: '1', RELAY_WIP_LIMIT: '8', RELAY_REVIEW_GRACE_MS: '600000', RELAY_CHAT_POLL_SECONDS: '1', RELAY_PIPELINE_POLL_SECONDS: '1', RELAY_LEAD_CHECK_MS: '3000', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
   t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
@@ -114,7 +114,7 @@ test('a failure on two PRs: one channel, both Devs told, the fix tells the other
     const closed = (await R.call('GET', '/tickets/' + failureTicket.id)).body.ticket;
     assert.ok(closed.notes.some((n) => n.by === 'the relay' && /fixed by PR #2, which merged/.test(n.text) && /also blocked #1/.test(n.text)), JSON.stringify(closed.notes));
     const jams = (await R.call('GET', '/jams')).body.jams.filter((j) => j.by === 'room');
-    assert.deepStrictEqual(jams.map((j) => [j.kind, j.blocked, j.pr]), [['other', 2, url(2)]], 'one jam for the channel');
+    assert.deepStrictEqual(jams.map((j) => [j.kind, j.blocked, j.pr]), [['check-blocks', 2, url(2)]], 'one jam for the channel');
     assert.strictEqual((await R.call('GET', '/metrics')).body.lead.failures.channels, 1);
   });
 
@@ -152,6 +152,7 @@ test('a failure on two PRs: one channel, both Devs told, the fix tells the other
     await until(async () => (await chats()).find((r) => r.name === 'failure-lint').archived, 'the channel to be archived');
     const jam = (await R.call('GET', '/jams')).body.jams.filter((j) => j.by === 'room').pop();
     assert.match(jam.fix, /Every PR it blocked passed the check and no fix merged/);
+    assert.strictEqual(jam.kind, 'flake-blocks');
     assert.doesNotMatch(jam.fix, /24 hours/);
   });
 });

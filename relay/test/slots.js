@@ -13,6 +13,7 @@
 // A run that was frozen, for example while the computer slept, may find its files removed or taken. The heartbeat
 // writes its wait file again, takes a removed slot back, and counts a slot that holds another pid as lost: the
 // function take gives out has held(), false once the slot is lost, and the run takes a new slot for its next file.
+// A slot file holds the pid, the folder and the start time of the run, so a run that waits can say who holds the slots (waitNote).
 // takeSync waits by blocking instead, for relay/test/slot-gate.js, which must hold a slot before the
 // test file it runs in loads. sizeOf turns TEST_SLOTS into the pool's size: a whole number, 0 for no
 // limit, and otherwise the number of cores, so the files that run at once match what the computer has.
@@ -30,7 +31,8 @@ function alive(pid) {
   if (!(pid > 0)) return false;
   try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
 }
-const pidIn = (file) => { try { return Number(fs.readFileSync(file, 'utf8')); } catch (e) { return 0; } };
+const lines = (file) => { try { return fs.readFileSync(file, 'utf8').split('\n'); } catch (e) { return []; } };
+const pidIn = (file) => Number(lines(file)[0]) || 0;
 const touchedAt = (file) => { try { return fs.statSync(file).mtimeMs; } catch (e) { return Date.now(); } };
 const removeIfDead = (file) => {
   const pid = pidIn(file);
@@ -41,6 +43,7 @@ const removeIfDead = (file) => {
 function slots({ dir = DIR, size, started = Date.now() } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const me = String(process.pid);
+  const mark = [me, process.cwd().replace(/[\r\n]/g, ' '), String(started)].join('\n');
   const waitName = 'wait-' + String(started).padStart(15, '0') + '-' + me;
   const waitFile = path.join(dir, waitName);
   const held = new Set();
@@ -51,7 +54,7 @@ function slots({ dir = DIR, size, started = Date.now() } = {}) {
     const file = path.join(dir, 'slot-' + n);
     const pid = pidIn(file);
     if (pid === process.pid) { touch(file); return; }
-    if (!pid) { try { fs.writeFileSync(file, me, { flag: 'wx' }); return; } catch (e) { if (e.code !== 'EEXIST') throw e; } }
+    if (!pid) { try { fs.writeFileSync(file, mark, { flag: 'wx' }); return; } catch (e) { if (e.code !== 'EEXIST') throw e; } }
     held.delete(n);
   };
   const heartbeat = setInterval(() => {
@@ -73,7 +76,7 @@ function slots({ dir = DIR, size, started = Date.now() } = {}) {
     for (let n = 0; n < size; n++) {
       const file = path.join(dir, 'slot-' + n);
       removeIfDead(file);
-      try { fs.writeFileSync(file, me, { flag: 'wx' }); held.add(n); return n; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+      try { fs.writeFileSync(file, mark, { flag: 'wx' }); held.add(n); return n; } catch (e) { if (e.code !== 'EEXIST') throw e; }
     }
     return -1;
   };
@@ -134,7 +137,21 @@ function slots({ dir = DIR, size, started = Date.now() } = {}) {
     return giver(n);
   };
   const olderWaiting = () => olderWaits().length > 0;
-  return { take, takeSync, close, olderWaiting };
+  const holders = () => {
+    const out = [];
+    for (let n = 0; n < size; n++) {
+      const [pid, cwd, since] = lines(path.join(dir, 'slot-' + n));
+      if (Number(pid) > 0 && Number(pid) !== process.pid) out.push({ pid: Number(pid), cwd: cwd || 'unknown folder', seconds: Number(since) > 0 ? Math.max(0, Math.round((Date.now() - Number(since)) / 1000)) : null });
+    }
+    return out;
+  };
+  const waitNote = (what) => {
+    const by = new Map();
+    for (const h of holders()) by.set(h.pid, h);
+    const who = [...by.values()].map((h) => h.cwd + ' (pid ' + h.pid + ', ' + (h.seconds === null ? 'age unknown' : 'running ' + h.seconds + 's') + ')').join('; ') || 'no live holder found, a slot may free soon';
+    return '# waiting for a test slot: ' + what + ' Held by: ' + who + '. Runs go first in, first out, and a full run holds slots until its last file ends, so a wait of many minutes is normal. This run is not stuck. The slots are files in ' + dir + '\n';
+  };
+  return { take, takeSync, close, olderWaiting, holders, waitNote };
 }
 
 module.exports = { slots, sizeOf, DIR, STALE_MS };

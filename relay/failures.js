@@ -84,12 +84,12 @@ function join(channel, room, pr) {
   tell(channel, devOf(channel, pr), 'failure-' + f.key + '-' + pr, 'The check "' + f.key + '" fails on your PR as on ' + (f.prs.length - 1) + ' other PRs. The room opened #' + room.name + ' for it. ' + READ(room.name) + ' If the failure is outside your ticket, fix it in your PR as its own commit. Do not wait for another Dev, and do not file a ticket for it.');
 }
 
-function counted(channel, room, why) {
+function counted(channel, room, why, flaky) {
   const f = room.failure;
   if (f.jammed) return;
   f.jammed = true;
   const red = mainCi.redOf(channel).length > 0;
-  jams.record(channel, { kind: red ? 'main-red' : 'other', by: 'room', since: f.openedAt, pr: f.fixedBy || undefined, ticket: f.tickets[0], blocked: f.prs.length, fix: oneLine('The check ' + f.key + ' blocked ' + f.prs.length + ' PRs. ' + why, 200) });
+  jams.record(channel, { kind: red ? 'main-red' : flaky ? 'flake-blocks' : 'check-blocks', by: 'room', since: f.openedAt, pr: f.fixedBy || undefined, ticket: f.tickets[0], blocked: f.prs.length, fix: oneLine('The check ' + f.key + ' blocked ' + f.prs.length + ' PRs. ' + why, 200) });
 }
 
 async function fixed(channel, room, pr) {
@@ -117,7 +117,7 @@ async function apply(channel, action) {
   else if (action.do === 'fixed') await fixed(channel, room, action.pr);
   else if (action.do === 'archive') {
     const f = room.failure, took = Date.parse(f.fixedAt || new Date().toISOString()) - Date.parse(f.openedAt), hours = Math.max(0, Math.round(took / 360000) / 10);
-    if (!f.fixedBy) counted(channel, room, action.why.charAt(0).toUpperCase() + action.why.slice(1) + '.');
+    if (!f.fixedBy) counted(channel, room, action.why.charAt(0).toUpperCase() + action.why.slice(1) + '.', action.flaky);
     chat.sayIn(channel, room.name, 'Summary: the check "' + f.key + '" blocked ' + f.prs.length + ' PRs (' + f.prs.map(nameOfPr).join(', ') + '). ' + (f.fixedBy ? 'The fix merged in ' + nameOfPr(f.fixedBy) + ' after ' + hours + ' hours.' : 'No fix merged here.'));
     chat.archiveFailureRoom(channel, room.name, action.why);
     tell(channel, lead(channel), 'failure-closed-' + f.key, '#' + room.name + ' is archived: ' + action.why + '. The relay wrote its summary there. If you know the cause, note it on the ticket of the fix.');

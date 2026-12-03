@@ -164,10 +164,10 @@ test('the hook reports a post only for a gh command that ran and worked', () => 
   const { summarize } = require('../office-hook.js');
   const ok = { stdout: 'https://github.com/acme/widgets/pull/7#issuecomment-99\n' };
   const posted = (command, response) => summarize({ hook_event_name: 'PostToolUse', session_id: 's', tool_name: 'Bash', tool_input: { command }, tool_response: response || { stdout: '' } }).posted;
-  assert.deepStrictEqual(posted('gh pr comment 7 --body "a; b"', ok), { pr: 7, repo: 'acme/widgets', kind: 'comment', url: ok.stdout.trim() });
-  assert.deepStrictEqual(posted('cd x && gh pr review --request-changes -R acme/widgets 7 -b "x"'), { pr: 7, repo: 'acme/widgets', kind: 'request-changes', url: null });
-  assert.deepStrictEqual(posted('gh pr review 7 -R acme/widgets --approve', { stdout: 'https://github.com/acme/widgets/pull/7#pullrequestreview-55\n' }), { pr: 7, repo: 'acme/widgets', kind: 'approve', url: 'https://github.com/acme/widgets/pull/7#pullrequestreview-55' });
-  assert.deepStrictEqual(posted('gh pr review 7 --approve'), { pr: 7, repo: null, kind: 'approve', url: null }, 'the relay does not count a post with no repo');
+  assert.deepStrictEqual(posted('gh pr comment 7 --body "a; b"', ok), { pr: 7, repo: 'acme/widgets', kind: 'comment', url: ok.stdout.trim(), marked: false });
+  assert.deepStrictEqual(posted('cd x && gh pr review --request-changes -R acme/widgets 7 -b "x"'), { pr: 7, repo: 'acme/widgets', kind: 'request-changes', url: null, marked: false });
+  assert.deepStrictEqual(posted('gh pr review 7 -R acme/widgets --approve', { stdout: 'https://github.com/acme/widgets/pull/7#pullrequestreview-55\n' }), { pr: 7, repo: 'acme/widgets', kind: 'approve', url: 'https://github.com/acme/widgets/pull/7#pullrequestreview-55', marked: false });
+  assert.deepStrictEqual(posted('gh pr review 7 --approve'), { pr: 7, repo: null, kind: 'approve', url: null, marked: false }, 'the relay does not count a post with no repo');
   const reached = { stdout: '', gitOperation: { pr: { number: 7, url: 'https://github.com/acme/widgets/pull/7', action: 'reviewed' } } };
   assert.strictEqual(posted('gh pr review 7 --approve', reached).repo, 'acme/widgets');
   for (const shape of ['if true; then gh pr review 7 -a; fi', 'GH_DEBUG=1 gh pr review 7 -a', 'x=`gh pr review 7 -a`']) assert.strictEqual(posted(shape).pr, 7, shape);
@@ -187,7 +187,7 @@ test('the hook reports a post only for a gh command that ran and worked', () => 
   }
   assert.ok(posted('gh pr comment 7 -b x; echo done', ok), 'gh pr comment has its link to show it worked');
   // Lines joined with a backslash are one command.
-  assert.deepStrictEqual(posted('gh pr review 7 \\\n  --repo acme/widgets \\\n  --approve'), { pr: 7, repo: 'acme/widgets', kind: 'approve', url: null });
+  assert.deepStrictEqual(posted('gh pr review 7 \\\n  --repo acme/widgets \\\n  --approve'), { pr: 7, repo: 'acme/widgets', kind: 'approve', url: null, marked: false });
   // Two posts in one command: the last one counts.
   assert.strictEqual(posted('gh pr review 7 -R acme/widgets -c -b x && gh pr review 7 -R acme/widgets --request-changes -b y').kind, 'request-changes');
   assert.strictEqual(posted('gh pr review 7 -R acme/widgets -c -b x\ngh pr review 7 -R acme/widgets --approve -b y').kind, 'approve');
