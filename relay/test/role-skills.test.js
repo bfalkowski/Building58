@@ -131,3 +131,14 @@ test('an idea reaches the PM as the to-tickets slash command when that skill is 
   const ask2 = await R2.call('POST', '/tickets/ask', { idea: 'A radio', repo: makeRepo(R2.home) });
   assert.ok((await seen(R2, ask2.body.terminal)).startsWith('You are the product manager'), 'with the skill not installed the text goes in as before');
 });
+
+test('a Dev without the code-review skill installed is not told to write a Self-review line', (t) => {
+  const { 'engineering/code-review': gone, ...rest } = MATT.skills;
+  const dir = fakeClaude({ 'mattpocock-skills@claude-plugins-official': { skills: rest } });
+  const was = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = dir;
+  t.after(() => { if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was; fs.rmSync(dir, { recursive: true, force: true }); });
+  const dev = require('../skills.js').brief('dev');
+  assert.ok(dev.includes('Skills run: '), dev);
+  assert.ok(!dev.includes('Self-review') && !dev.includes('code-review'), dev);
+});
