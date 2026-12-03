@@ -133,6 +133,6 @@ function prune(store, now) {
   return changed;
 }
 
-const viewOf = (run) => Object.assign({}, run, { outcome: outcomeOf(run) });
+const viewOf = (run) => { const { moves, ...rest } = run; return Object.assign(rest, { outcome: outcomeOf(run) }); };
 
 module.exports = { start, fromTask, keepMoves, verdict, merged: mergedBy, names, hand, block, fixAfter, outcomeOf, dayOf, prune, viewOf, minutes, KEEP_DAYS, OUTCOMES, REASONS, BLOCKED, MANUAL, FIELDS };

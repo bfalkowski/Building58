@@ -334,7 +334,7 @@ async function clean(channel, task, body) {
       return [409, { ok: false, error: 'dirty', message: 'Git kept the checkout: ' + e.message }];
     }
   }
-  for (const fn of removers) fn(channel, task);
+  for (const fn of removers) { try { fn(channel, task); } catch (e) { console.error('Could not keep a removed task\'s moves: ' + e.message); } }
   store[channel] = tasksOf(channel).filter((t) => t !== task); save();
   delivery.drop(channel, BRIEF_KEY(task));
   return [200, { ok: true, removed: task.id, branch: task.branch }];
