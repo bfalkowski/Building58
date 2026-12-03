@@ -46,67 +46,67 @@
   <h3 id="tab-trust">Trust</h3>
   <p>The tab that opens first. The trust level and the switches for what the room may do without you, the Autopilot switch, what the Lead may do, PM trust and how often the PM sorts the Board.</p>
   <table>
-    <thead><tr><th>Setting</th><th>Default</th><th>Variable</th><th>Meaning</th></tr></thead>
+    <thead><tr><th>Setting</th><th>Default</th><th>Range</th><th>Variable</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><span class="ui">Let the Lead stop sessions</span></td><td class="plain">off</td><td><code>RELAY_LEAD_STOPS</code></td><td>The Lead can stop a session that is done or idle, with ticket.js stop.</td></tr>
-      <tr><td><span class="ui">Let the Lead set priority</span></td><td class="plain">off</td><td>none</td><td>The Lead can set the priority and the place in the work order of tickets in Triage or Ready, with ticket.js priority and ticket.js order.</td></tr>
-      <tr><td><span class="ui">Let the manager lower the trust level</span></td><td class="plain">off</td><td>none</td><td>While it is on and the manager's watch finds a stall that work cannot get past, the relay lowers the trust level by one, at most twice in 24 hours. It never raises it. See <a href="roles.html#manager-brake">The manager's brake</a>.</td></tr>
-      <tr><td><span class="ui">Let the Lead unstick the board</span></td><td class="plain">off</td><td>none</td><td>On each pass the Lead works through stuck work before anything else, and reports to you only what it cannot do.</td></tr>
-      <tr><td><span class="ui">Let the Lead start reviews</span></td><td class="plain">off</td><td>none</td><td>The Lead can ask the relay for a review of a task's PR, with ticket.js review, as you would with Get a review.</td></tr>
-      <tr><td><span class="ui">PM trust</span></td><td class="plain">1 rung</td><td><code>RELAY_PM_TRUST</code></td><td>How much the PM may do about the ticket Autopilot is about to start.</td></tr>
-      <tr><td><span class="ui">PM sorts the Board every</span></td><td class="plain">0 hours below rung 3, 6 hours at rung 3 or 4</td><td><code>RELAY_PM_SORT_HOURS</code></td><td>How often the relay asks the PM to look at every Triage and Ready ticket, do what its PM trust rung allows, and post a short summary in the chat. Until you set a value, rung 3 (Order) and rung 4 (Close and merge) turn it on at 6 hours. A value you set, 0 too, always wins.</td></tr>
-      <tr><td><span class="ui">Trust level</span>, <span class="ui">Autopilot</span>, <span class="ui">Let the Lead move the board</span>, <span class="ui">merge</span> and <span class="ui">start tickets</span></td><td class="plain">all off</td><td>none</td><td>The relay keeps these apart from the settings file. See <a href="roles.html#settings">Settings in the roles page</a>.</td></tr>
+      <tr><td><span class="ui">Let the Lead stop sessions</span></td><td class="plain">off</td><td class="plain">on or off</td><td><code>RELAY_LEAD_STOPS</code></td><td>The Lead can stop a session that is done or idle, with ticket.js stop.</td></tr>
+      <tr><td><span class="ui">Let the Lead set priority</span></td><td class="plain">off</td><td class="plain">on or off</td><td>none</td><td>The Lead can set the priority and the place in the work order of tickets in Triage or Ready, with ticket.js priority and ticket.js order.</td></tr>
+      <tr><td><span class="ui">Let the manager lower the trust level</span></td><td class="plain">off</td><td class="plain">on or off</td><td>none</td><td>While this is on and the manager's watch finds a stall that work cannot get past (the same check failing on commit after commit, or Autopilot handing task after task to you; one already there when you turn this on does not count), the relay lowers the trust level by one, for example from Autopilot (5) to the Lead merges (4). See <a href="roles.html#manager-brake">The manager's brake</a>.</td></tr>
+      <tr><td><span class="ui">Let the Lead unstick the board</span></td><td class="plain">off</td><td class="plain">on or off</td><td>none</td><td>On each pass the Lead works through stuck work before anything else, and reports to you only what it cannot do.</td></tr>
+      <tr><td><span class="ui">Let the Lead start reviews</span></td><td class="plain">off</td><td class="plain">on or off</td><td>none</td><td>The Lead can ask the relay for a review of a task's PR, with ticket.js review, as you would with Get a review.</td></tr>
+      <tr><td><span class="ui">PM trust</span></td><td class="plain">1 rung</td><td class="plain">0 to 4</td><td><code>RELAY_PM_TRUST</code></td><td>How much the PM may do about the ticket Autopilot is about to start.</td></tr>
+      <tr><td><span class="ui">PM sorts the Board every</span></td><td class="plain">0 hours below rung 3, 6 hours at rung 3 or 4</td><td class="plain">0 to 168</td><td><code>RELAY_PM_SORT_HOURS</code></td><td>How often the relay asks the PM to look at every Triage and Ready ticket, do what its PM trust rung allows, and post a short summary in the chat.</td></tr>
+      <tr class="kept"><td><span class="ui">Trust level</span>, <span class="ui">Autopilot</span>, <span class="ui">Let the Lead move the board</span>, <span class="ui">merge</span> and <span class="ui">start tickets</span></td><td class="plain">all off</td><td class="plain">none</td><td>none</td><td>The relay keeps these apart from the settings file. See <a href="roles.html#settings">Settings in the roles page</a>.</td></tr>
     </tbody>
   </table>
 
   <h3 id="tab-autopilot">Autopilot</h3>
   <p>How Autopilot runs: how many tickets it builds at once, the WIP limit, its merge limits, when it gives you a stuck task, and Level 6.</p>
   <table>
-    <thead><tr><th>Setting</th><th>Default</th><th>Variable</th><th>Meaning</th></tr></thead>
+    <thead><tr><th>Setting</th><th>Default</th><th>Range</th><th>Variable</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><span class="ui">WIP limit</span></td><td class="plain">3 tasks</td><td><code>RELAY_WIP_LIMIT</code></td><td>The most tasks that can be building at the same time.</td></tr>
-      <tr><td><span class="ui">Merge only when Exhibit passes</span></td><td class="plain">off</td><td>none</td><td>Level 6.</td></tr>
-      <tr><td><span class="ui">Merges a day</span></td><td class="plain">10 merges</td><td>none</td><td>The most PRs that Autopilot merges in one day.</td></tr>
-      <tr><td><span class="ui">Merges of main in a row</span></td><td class="plain">4 merges</td><td>none</td><td>A Dev that merges main as asked is not failing when main moves again and the PR conflicts again.</td></tr>
-      <tr><td><span class="ui">Tickets at once</span></td><td class="plain">1 tickets</td><td><code>RELAY_AUTOPILOT_AT_ONCE</code></td><td>How many tasks Autopilot works on at the same time.</td></tr>
-      <tr><td><span class="ui">Give you a stuck task after</span></td><td class="plain">30 minutes</td><td><code>RELAY_AUTOPILOT_STALL_MS</code></td><td>If an Autopilot task is stuck this long, Autopilot puts it in Waiting on you and can start the next ticket.</td></tr>
+      <tr><td><span class="ui">WIP limit</span></td><td class="plain">3 tasks</td><td class="plain">1 to 10</td><td><code>RELAY_WIP_LIMIT</code></td><td>The most tasks that can be building at the same time.</td></tr>
+      <tr><td><span class="ui">Merge only when Exhibit passes</span></td><td class="plain">off</td><td class="plain">on or off</td><td>none</td><td>Level 6.</td></tr>
+      <tr><td><span class="ui">Merges a day</span></td><td class="plain">10 merges</td><td class="plain">1 to 50</td><td>none</td><td>The most PRs that Autopilot merges in one day.</td></tr>
+      <tr><td><span class="ui">Merges of main in a row</span></td><td class="plain">4 merges</td><td class="plain">1 to 20</td><td>none</td><td>A Dev that merges main as asked is not failing when main moves again and the PR conflicts again.</td></tr>
+      <tr><td><span class="ui">Tickets at once</span></td><td class="plain">1 tickets</td><td class="plain">1 to 5</td><td><code>RELAY_AUTOPILOT_AT_ONCE</code></td><td>How many tasks Autopilot works on at the same time.</td></tr>
+      <tr><td><span class="ui">Give you a stuck task after</span></td><td class="plain">30 minutes</td><td class="plain">5 to 1440</td><td><code>RELAY_AUTOPILOT_STALL_MS</code></td><td>If an Autopilot task is stuck this long, Autopilot puts it in Waiting on you and can start the next ticket.</td></tr>
     </tbody>
   </table>
 
   <h3 id="tab-reviews">Reviews and PRs</h3>
   <p>The review switches, how many reviews a PR gets, when a reviewer leaves, and the PR watch.</p>
   <table>
-    <thead><tr><th>Setting</th><th>Default</th><th>Variable</th><th>Meaning</th></tr></thead>
+    <thead><tr><th>Setting</th><th>Default</th><th>Range</th><th>Variable</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><span class="ui">Automatic reviews per PR</span></td><td class="plain">6 reviews</td><td>none</td><td>The most reviews the relay starts for one PR: the automatic ones, the first one included, and those the Lead asks for. Autopilot hands a PR to you after this many reviews in a row that still ask for fixes. A merge of main that leaves the PR's own changes the same is not counted.</td></tr>
-      <tr><td><span class="ui">Review a PR with no checks after</span></td><td class="plain">120 seconds</td><td><code>RELAY_PIPELINE_NO_CHECKS_MS</code></td><td>GitHub can take a moment to start a PR's checks.</td></tr>
-      <tr><td><span class="ui">Try a review again after</span></td><td class="plain">60 seconds</td><td><code>RELAY_REVIEW_RETRY_MS</code></td><td>If a follow-up review cannot start, for example because all desks are full, the relay waits this long and tries again.</td></tr>
-      <tr><td><span class="ui">A reviewer leaves after</span></td><td class="plain">30 seconds</td><td><code>RELAY_REVIEW_GRACE_MS</code></td><td>After an automatic reviewer posts and its turn ends, the relay waits this long, then ends the session and frees its desk.</td></tr>
-      <tr><td><span class="ui">Watch each open PR</span></td><td class="plain">off</td><td>none</td><td>Every few minutes the relay reads each open task PR from GitHub and its Dev's session and checkout, and moves it to its next step: it asks for a review of a head no review read, tells the Dev once about blocking findings, a conflict with main, a failed check or commits it has not pushed, and tells the Lead when a PR is reviewed, green and clean.</td></tr>
-      <tr><td><span class="ui">Give you a PR that waits after</span></td><td class="plain">60 minutes</td><td><code>RELAY_PR_WATCH_WAIT_MS</code></td><td>A PR that has waited this long on its Dev, a reviewer, CI or the Lead shows as waiting on you, and the chat board says so once.</td></tr>
-      <tr><td><span class="ui">Review PRs automatically</span> and <span class="ui">Review again after each push</span></td><td class="plain">on, off</td><td>none</td><td>Kept in <code>RELAY_REVIEWS_FILE</code>. See <a href="#reviews">Reviews and huddles</a>.</td></tr>
+      <tr><td><span class="ui">Automatic reviews per PR</span></td><td class="plain">6 reviews</td><td class="plain">1 to 10</td><td>none</td><td>The most reviews the relay starts for one PR: the automatic ones, the first one included, and those the Lead asks for.</td></tr>
+      <tr><td><span class="ui">Review a PR with no checks after</span></td><td class="plain">120 seconds</td><td class="plain">10 to 3600</td><td><code>RELAY_PIPELINE_NO_CHECKS_MS</code></td><td>GitHub can take a moment to start a PR's checks.</td></tr>
+      <tr><td><span class="ui">Try a review again after</span></td><td class="plain">60 seconds</td><td class="plain">5 to 3600</td><td><code>RELAY_REVIEW_RETRY_MS</code></td><td>If a follow-up review cannot start, for example because all desks are full, the relay waits this long and tries again.</td></tr>
+      <tr><td><span class="ui">A reviewer leaves after</span></td><td class="plain">30 seconds</td><td class="plain">1 to 600</td><td><code>RELAY_REVIEW_GRACE_MS</code></td><td>After an automatic reviewer posts and its turn ends, the relay waits this long, then ends the session and frees its desk.</td></tr>
+      <tr><td><span class="ui">Watch each open PR</span></td><td class="plain">off</td><td class="plain">on or off</td><td>none</td><td>Every few minutes the relay reads each open task PR from GitHub and its Dev's session and checkout, and moves it to its next step: it asks for a review of a head no review read, tells the Dev once about blocking findings, a conflict with main, a failed check or commits it has not pushed, and tells the Lead when a PR is reviewed, green and clean.</td></tr>
+      <tr><td><span class="ui">Give you a PR that waits after</span></td><td class="plain">60 minutes</td><td class="plain">5 to 1440</td><td><code>RELAY_PR_WATCH_WAIT_MS</code></td><td>A PR that has waited this long on its Dev, a reviewer, CI or the Lead shows as waiting on you, and the chat board says so once.</td></tr>
+      <tr class="kept"><td><span class="ui">Review PRs automatically</span> and <span class="ui">Review again after each push</span></td><td class="plain">on, off</td><td class="plain">none</td><td>none</td><td>Kept in <code>RELAY_REVIEWS_FILE</code>. See <a href="#reviews">Reviews and huddles</a>.</td></tr>
     </tbody>
   </table>
 
   <h3 id="tab-roles">Roles</h3>
   <p>Each role's model and skills, the PM's settings, when the COO and the security officer leave, how many sessions the Lead may stop in an hour, and your standing rules.</p>
   <table>
-    <thead><tr><th>Setting</th><th>Default</th><th>Variable</th><th>Meaning</th></tr></thead>
+    <thead><tr><th>Setting</th><th>Default</th><th>Range</th><th>Variable</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><span class="ui">Lead stops an hour</span></td><td class="plain">6 stops</td><td><code>RELAY_LEAD_STOP_LIMIT</code></td><td>The most sessions that the Lead can stop in one hour, on each channel.</td></tr>
-      <tr><td><span class="ui">The COO leaves after</span></td><td class="plain">10 seconds</td><td><code>RELAY_COO_GRACE_MS</code></td><td>After the COO saves its report and its turn ends, the relay waits this long, then ends the COO's session.</td></tr>
-      <tr><td><span class="ui">The security officer leaves after</span></td><td class="plain">10 seconds</td><td><code>RELAY_SECURITY_GRACE_MS</code></td><td>After the security officer saves its report and its turn ends, the relay waits this long, then ends its session.</td></tr>
-      <tr><td><span class="ui">Wait for the PM's check for</span></td><td class="plain">10 minutes</td><td><code>RELAY_PM_CHECK_MS</code></td><td>How long Autopilot waits for the PM to answer its check of a ticket.</td></tr>
-      <tr><td><span class="ui">Keep the PM after you type for</span></td><td class="plain">30 minutes</td><td><code>RELAY_PM_TALK_MINUTES</code></td><td>After you type to the PM, nobody can stop the PM as idle for this long.</td></tr>
-      <tr><td><span class="ui">The manager looks for stuck work every</span></td><td class="plain">60 seconds</td><td><code>RELAY_MANAGER_WATCH_SECONDS</code></td><td>How often the relay looks for signs that work is stuck, from 10 to 3600 seconds. 0 stops the watch. See <a href="roles.html#manager-watch">The manager watches the room</a>.</td></tr>
-      <tr><td><span class="ui">A task in Building is stuck after</span></td><td class="plain">60 minutes</td><td><code>RELAY_MANAGER_BUILDING_MS</code></td><td>A task in Building with no hook, push or PR change for this long. A Dev that waits at a question is not counted.</td></tr>
-      <tr><td><span class="ui">The same check is failing after</span></td><td class="plain">3 commits</td><td><code>RELAY_MANAGER_CHECK_FAILS</code></td><td>The same check on one PR has failed on this many commits in a row.</td></tr>
-      <tr><td><span class="ui">A session never got its first prompt after</span></td><td class="plain">10 minutes</td><td><code>RELAY_MANAGER_BRIEF_MS</code></td><td>A Dev with no brief, or a reviewer with no first prompt, this long after the session started.</td></tr>
-      <tr><td><span class="ui">A building slot with no Dev is stuck after</span></td><td class="plain">10 minutes</td><td><code>RELAY_MANAGER_SLOT_MS</code></td><td>A task that holds a building slot while no Dev runs for it, for this long.</td></tr>
-      <tr><td><span class="ui">Autopilot hands you tasks in a row after</span></td><td class="plain">3 tasks</td><td><code>RELAY_MANAGER_HANDOFFS</code></td><td>Autopilot has put this many tasks in a row into Waiting on you, with no merge between them.</td></tr>
-      <tr><td><span class="ui">A Ready ticket is skipped for a rejected blocker after</span></td><td class="plain">30 minutes</td><td><code>RELAY_MANAGER_SKIP_MS</code></td><td>A Ready ticket that Autopilot will never start, because a blocker was rejected, for this long.</td></tr>
-      <tr><td><span class="ui">Each role: model</span> and <span class="ui">skills</span></td><td class="plain">see <a href="#models">Models and skills</a></td><td>none</td><td>For the Lead, Devs, reviewers, the PM, the COO and the security officer.</td></tr>
-      <tr><td><span class="ui">Standing rules</span></td><td class="plain">none</td><td>none</td><td>See <a href="#rules">Standing rules</a>.</td></tr>
+      <tr><td><span class="ui">Lead stops an hour</span></td><td class="plain">6 stops</td><td class="plain">1 to 60</td><td><code>RELAY_LEAD_STOP_LIMIT</code></td><td>The most sessions that the Lead can stop in one hour, on each channel.</td></tr>
+      <tr><td><span class="ui">The COO leaves after</span></td><td class="plain">10 seconds</td><td class="plain">1 to 600</td><td><code>RELAY_COO_GRACE_MS</code></td><td>After the COO saves its report and its turn ends, the relay waits this long, then ends the COO's session.</td></tr>
+      <tr><td><span class="ui">The security officer leaves after</span></td><td class="plain">10 seconds</td><td class="plain">1 to 600</td><td><code>RELAY_SECURITY_GRACE_MS</code></td><td>After the security officer saves its report and its turn ends, the relay waits this long, then ends its session.</td></tr>
+      <tr><td><span class="ui">Wait for the PM's check for</span></td><td class="plain">10 minutes</td><td class="plain">1 to 120</td><td><code>RELAY_PM_CHECK_MS</code></td><td>How long Autopilot waits for the PM to answer its check of a ticket.</td></tr>
+      <tr><td><span class="ui">Keep the PM after you type for</span></td><td class="plain">30 minutes</td><td class="plain">1 to 600</td><td><code>RELAY_PM_TALK_MINUTES</code></td><td>After you type to the PM, nobody can stop the PM as idle for this long.</td></tr>
+      <tr><td><span class="ui">The manager looks for stuck work every</span></td><td class="plain">60 seconds</td><td class="plain">10 to 3600</td><td><code>RELAY_MANAGER_WATCH_SECONDS</code></td><td>How often the relay looks for signs that work is stuck. See <a href="roles.html#manager-watch">The manager watches the room</a>.</td></tr>
+      <tr><td><span class="ui">A task in Building is stuck after</span></td><td class="plain">60 minutes</td><td class="plain">5 to 1440</td><td><code>RELAY_MANAGER_BUILDING_MS</code></td><td>A task in Building that has had no hook, push or PR change for this long.</td></tr>
+      <tr><td><span class="ui">The same check is failing after</span></td><td class="plain">3 commits</td><td class="plain">2 to 20</td><td><code>RELAY_MANAGER_CHECK_FAILS</code></td><td>The same check on one PR has failed on this many commits in a row.</td></tr>
+      <tr><td><span class="ui">A session never got its first prompt after</span></td><td class="plain">10 minutes</td><td class="plain">1 to 240</td><td><code>RELAY_MANAGER_BRIEF_MS</code></td><td>A Dev that has not got its brief, or a reviewer that has not got its first prompt, this long after the session started.</td></tr>
+      <tr><td><span class="ui">A building slot with no Dev is stuck after</span></td><td class="plain">10 minutes</td><td class="plain">1 to 240</td><td><code>RELAY_MANAGER_SLOT_MS</code></td><td>A task that holds a building slot while no Dev is running for it, for this long.</td></tr>
+      <tr><td><span class="ui">Autopilot hands you tasks in a row after</span></td><td class="plain">3 tasks</td><td class="plain">2 to 20</td><td><code>RELAY_MANAGER_HANDOFFS</code></td><td>Autopilot has put this many tasks in a row into Waiting on you, with no merge between them.</td></tr>
+      <tr><td><span class="ui">A Ready ticket is skipped for a rejected blocker after</span></td><td class="plain">30 minutes</td><td class="plain">1 to 1440</td><td><code>RELAY_MANAGER_SKIP_MS</code></td><td>Autopilot is on, and a ticket in Ready has had a rejected ticket among its blockers for this long, so Autopilot will never start it.</td></tr>
+      <tr class="kept"><td><span class="ui">Each role: model</span> and <span class="ui">skills</span></td><td class="plain">see <a href="#models">Models and skills</a></td><td class="plain">none</td><td>none</td><td>For the Lead, Devs, reviewers, the PM, the COO and the security officer.</td></tr>
+      <tr class="kept"><td><span class="ui">Standing rules</span></td><td class="plain">none</td><td class="plain">none</td><td>none</td><td>See <a href="#rules">Standing rules</a>.</td></tr>
     </tbody>
   </table>
 
@@ -114,44 +114,44 @@
   <p>Room view, then sessions and updates: when a session is stuck, how long a new session may take, keeping the computer awake, and how an update waits.</p>
   <p id="room-view"><b>Room view</b> holds two choices that this browser keeps, so the relay does not know them. <span class="ui">3D view</span> is <span class="ui">Live</span> (the default) or <span class="ui">Frozen</span>, which shows one picture of the room and frees the 3D room from memory while the Board, the panels and the sessions keep working (<a href="running.html#freeze">Freeze the 3D view</a>). <span class="ui">Show the camera pad</span> is on by default. Off hides the whole camera pad, with no button left over the scene, and the arrow keys, <kbd>+</kbd> and <kbd>-</kbd> still move the camera with the scene in focus (<a href="how-it-works.html#move-view">Moving the view</a>). The pad's own hide button changes the same choice.</p>
   <table>
-    <thead><tr><th>Setting</th><th>Default</th><th>Variable</th><th>Meaning</th></tr></thead>
+    <thead><tr><th>Setting</th><th>Default</th><th>Range</th><th>Variable</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><span class="ui">Wait for a new session for</span></td><td class="plain">10 minutes</td><td><code>RELAY_READY_LIMIT</code></td><td>How long the relay waits for a new session to be ready for its brief.</td></tr>
-      <tr><td><span class="ui">Hold messages for an update for</span></td><td class="plain">10 minutes</td><td><code>RELAY_UPDATE_HOLD_MS</code></td><td>While an update waits for a quiet moment, the relay types no saved message for this long, counted from when the wait began, so that sessions can finish their turns and the update can restart the relay.</td></tr>
-      <tr><td><span class="ui">Update waits at most</span></td><td class="plain">30 minutes</td><td><code>RELAY_UPDATE_WAIT_MS</code></td><td>An update that has fetched new relay code waits for a moment with no session in a turn.</td></tr>
-      <tr><td><span class="ui">Forced restarts at most every</span></td><td class="plain">60 minutes</td><td><code>RELAY_UPDATE_FORCED_MS</code></td><td>The most often an update restarts the relay before the room is quiet.</td></tr>
-      <tr><td><span class="ui">A session is stuck after</span></td><td class="plain">30 minutes</td><td><code>RELAY_STALL_MS</code></td><td>A session in a turn that sends no hook and prints nothing for this long is stuck.</td></tr>
-      <tr><td><span class="ui">Games</span></td><td class="plain">off</td><td><code>RELAY_GAMES</code></td><td>Rounds that act out a game or a simulation from another repo (<code>GAMES_REPO</code>), with a fresh session for each seat. They are not done yet, so this is off: the Games panel is hidden, and the relay starts no round and no seat session (<code>POST /rounds</code> answers 409 <code>games_off</code>). Turn it on to try a round. See <a href="running.html#games-panel">the Games panel</a>.</td></tr>
-      <tr><td><span class="ui">Keep the computer awake</span></td><td class="plain">on</td><td><code>RELAY_KEEP_AWAKE</code></td><td>While a task is building, has changes requested or is in review with its worker session running, or Autopilot is on, the relay keeps the Mac from sleeping, with its own caffeinate tool.</td></tr>
+      <tr><td><span class="ui">Wait for a new session for</span></td><td class="plain">10 minutes</td><td class="plain">1 to 60</td><td><code>RELAY_READY_LIMIT</code></td><td>How long the relay waits for a new session to be ready for its brief.</td></tr>
+      <tr><td><span class="ui">Hold messages for an update for</span></td><td class="plain">10 minutes</td><td class="plain">0 to 600</td><td><code>RELAY_UPDATE_HOLD_MS</code></td><td>While an update waits for a quiet moment, the relay types no saved message for this long, counted from when the wait began, so that sessions can finish their turns and the update can restart the relay.</td></tr>
+      <tr><td><span class="ui">Update waits at most</span></td><td class="plain">30 minutes</td><td class="plain">1 to 1440</td><td><code>RELAY_UPDATE_WAIT_MS</code></td><td>An update that has fetched new relay code waits for a moment with no session in a turn.</td></tr>
+      <tr><td><span class="ui">Forced restarts at most every</span></td><td class="plain">60 minutes</td><td class="plain">1 to 1440</td><td><code>RELAY_UPDATE_FORCED_MS</code></td><td>The most often an update restarts the relay before the room is quiet.</td></tr>
+      <tr><td><span class="ui">A session is stuck after</span></td><td class="plain">30 minutes</td><td class="plain">5 to 600</td><td><code>RELAY_STALL_MS</code></td><td>A session in a turn that sends no hook and prints nothing for this long is stuck.</td></tr>
+      <tr><td><span class="ui">Games</span></td><td class="plain">off</td><td class="plain">on or off</td><td><code>RELAY_GAMES</code></td><td>Rounds that act out a game or a simulation from another repo (GAMES_REPO), with a fresh session for each seat. See <a href="running.html#games-panel">the Games panel</a>.</td></tr>
+      <tr><td><span class="ui">Keep the computer awake</span></td><td class="plain">on</td><td class="plain">on or off</td><td><code>RELAY_KEEP_AWAKE</code></td><td>While a task is building, has changes requested or is in review with its worker session running, or Autopilot is on, the relay keeps the Mac from sleeping, with its own caffeinate tool.</td></tr>
     </tbody>
   </table>
 
   <h3 id="tab-chat">Chat</h3>
   <p>The chat board and huddles.</p>
   <table>
-    <thead><tr><th>Setting</th><th>Default</th><th>Variable</th><th>Meaning</th></tr></thead>
+    <thead><tr><th>Setting</th><th>Default</th><th>Range</th><th>Variable</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><span class="ui">Posts kept in each chat channel</span></td><td class="plain">200 posts</td><td><code>RELAY_CHAT_KEEP</code></td><td>How many posts each chat channel keeps.</td></tr>
-      <tr><td><span class="ui">Try a chat mention again after</span></td><td class="plain">30 seconds</td><td><code>RELAY_CHAT_RETRY_MS</code></td><td>If a session was busy when someone mentioned it in the chat, the relay tries again to give it the mention after this long.</td></tr>
-      <tr><td><span class="ui">Wait for huddle answers for</span></td><td class="plain">180 seconds</td><td><code>RELAY_HUDDLE_ANSWER_SECONDS</code></td><td>How long a huddle waits for each session to answer.</td></tr>
-      <tr><td><span class="ui">Send each status report to the Lead</span></td><td class="plain">on</td><td>none</td><td>Kept in this browser. See <a href="roles.html#huddle-lead">Telling the Lead</a>.</td></tr>
+      <tr><td><span class="ui">Posts kept in each chat channel</span></td><td class="plain">200 posts</td><td class="plain">10 to 5000</td><td><code>RELAY_CHAT_KEEP</code></td><td>How many posts each chat channel keeps.</td></tr>
+      <tr><td><span class="ui">Try a chat mention again after</span></td><td class="plain">30 seconds</td><td class="plain">5 to 600</td><td><code>RELAY_CHAT_RETRY_MS</code></td><td>If a session was busy when someone mentioned it in the chat, the relay tries again to give it the mention after this long.</td></tr>
+      <tr><td><span class="ui">Wait for huddle answers for</span></td><td class="plain">180 seconds</td><td class="plain">30 to 1800</td><td><code>RELAY_HUDDLE_ANSWER_SECONDS</code></td><td>How long a huddle waits for each session to answer.</td></tr>
+      <tr class="kept"><td><span class="ui">Send each status report to the Lead</span></td><td class="plain">on</td><td class="plain">none</td><td>none</td><td>Kept in this browser. See <a href="roles.html#huddle-lead">Telling the Lead</a>.</td></tr>
     </tbody>
   </table>
 
   <h3 id="tab-advanced">Advanced</h3>
   <p>How often the relay asks GitHub, git and the Lead. Few people should change these.</p>
   <table>
-    <thead><tr><th>Setting</th><th>Default</th><th>Variable</th><th>Meaning</th></tr></thead>
+    <thead><tr><th>Setting</th><th>Default</th><th>Range</th><th>Variable</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><span class="ui">Lead heartbeat every</span></td><td class="plain">60 minutes</td><td><code>RELAY_LEAD_CHECK_MS</code></td><td>How often the relay prompts the Lead again about items that are still stuck. New items prompt the Lead at once, and with nothing stuck the Lead gets nothing. 0 turns the heartbeat off.</td></tr>
-      <tr><td><span class="ui">GitHub pass every</span></td><td class="plain">60 seconds</td><td><code>RELAY_GITHUB_PASS_SECONDS</code></td><td>How often the one GitHub pass reads every open task PR, with one call for each repo.</td></tr>
-      <tr><td><span class="ui">Check PRs for comments every</span></td><td class="plain">60 seconds</td><td><code>RELAY_REVIEW_POLL_SECONDS</code></td><td>How often the relay asks GitHub for new comments on each PR, to send them to the Dev.</td></tr>
-      <tr><td><span class="ui">Check each PR's pipeline every</span></td><td class="plain">15 seconds</td><td><code>RELAY_PIPELINE_POLL_SECONDS</code></td><td>How often the relay asks GitHub for the checks on each open PR.</td></tr>
-      <tr><td><span class="ui">Check main's CI every</span></td><td class="plain">120 seconds</td><td><code>RELAY_MAIN_CI_POLL_SECONDS</code></td><td>How often the relay asks GitHub for the latest CI runs that a push to main started, once for each repo and base branch the room works on.</td></tr>
-      <tr><td><span class="ui">Check every</span></td><td class="plain">20 seconds</td><td><code>RELAY_AUTOPILOT_TICK_MS</code></td><td>How often Autopilot checks its PRs and the Ready column.</td></tr>
-      <tr><td><span class="ui">Watch PRs every</span></td><td class="plain">120 seconds</td><td><code>RELAY_PR_WATCH_SECONDS</code></td><td>How often the PR watch reads each open task PR.</td></tr>
-      <tr><td><span class="ui">Check GitHub for the chat every</span></td><td class="plain">60 seconds</td><td><code>RELAY_CHAT_POLL_SECONDS</code></td><td>How often the relay asks GitHub about PRs, to post their news on the chat board.</td></tr>
-      <tr><td><span class="ui">Check whether main moved every</span></td><td class="plain">60 seconds</td><td><code>RELAY_MAIN_POLL_SECONDS</code></td><td>How often the relay asks origin where its default branch points, with git ls-remote in the relay's folder, to say in #office when it moved. Each look also starts an <a href="running.html#update-starts">Update</a> when the relay does not run origin's main, through the checks the Update button uses. At <code>0</code> it does neither.</td></tr>
+      <tr><td><span class="ui">Lead heartbeat every</span></td><td class="plain">60 minutes</td><td class="plain">0 to 240</td><td><code>RELAY_LEAD_CHECK_MS</code></td><td>The relay prompts the Lead when something new is stuck that the Lead or the person owns: a jam, a hand-over, a red main, a Dev that went quiet.</td></tr>
+      <tr><td><span class="ui">GitHub pass every</span></td><td class="plain">60 seconds</td><td class="plain">10 to 3600</td><td><code>RELAY_GITHUB_PASS_SECONDS</code></td><td>How often the one GitHub pass reads every open task PR, with one call for each repo.</td></tr>
+      <tr><td><span class="ui">Check PRs for comments every</span></td><td class="plain">60 seconds</td><td class="plain">0 to 3600</td><td><code>RELAY_REVIEW_POLL_SECONDS</code></td><td>How often the relay asks GitHub for new comments on each PR, to send them to the Dev.</td></tr>
+      <tr><td><span class="ui">Check each PR's pipeline every</span></td><td class="plain">15 seconds</td><td class="plain">0 to 600</td><td><code>RELAY_PIPELINE_POLL_SECONDS</code></td><td>How often the relay asks GitHub for the checks on each open PR.</td></tr>
+      <tr><td><span class="ui">Check main's CI every</span></td><td class="plain">120 seconds</td><td class="plain">0 to 3600</td><td><code>RELAY_MAIN_CI_POLL_SECONDS</code></td><td>How often the relay asks GitHub for the latest CI runs that a push to main started, once for each repo and base branch the room works on.</td></tr>
+      <tr><td><span class="ui">Check every</span></td><td class="plain">20 seconds</td><td class="plain">5 to 600</td><td><code>RELAY_AUTOPILOT_TICK_MS</code></td><td>How often Autopilot checks its PRs and the Ready column.</td></tr>
+      <tr><td><span class="ui">Watch PRs every</span></td><td class="plain">120 seconds</td><td class="plain">30 to 3600</td><td><code>RELAY_PR_WATCH_SECONDS</code></td><td>How often the PR watch reads each open task PR.</td></tr>
+      <tr><td><span class="ui">Check GitHub for the chat every</span></td><td class="plain">60 seconds</td><td class="plain">0 to 3600</td><td><code>RELAY_CHAT_POLL_SECONDS</code></td><td>How often the relay asks GitHub about PRs, to post their news on the chat board.</td></tr>
+      <tr><td><span class="ui">Check whether main moved every</span></td><td class="plain">60 seconds</td><td class="plain">0 to 3600</td><td><code>RELAY_MAIN_POLL_SECONDS</code></td><td>How often the relay asks origin where its default branch points, with git ls-remote in the relay's folder, to say in #office when it moved.</td></tr>
     </tbody>
   </table>
 
