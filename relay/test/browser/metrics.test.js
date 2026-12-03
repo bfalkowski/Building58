@@ -14,7 +14,7 @@ const HOUR = 3600000, NOW = Date.now();
 const ago = (h) => NOW - h * HOUR;
 const iso = (at) => new Date(at).toISOString();
 const PR = (n) => 'https://github.com/o/r/pull/' + n;
-const CHARTS = ['merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'cpu', 'memory', 'pm'];
+const CHARTS = ['merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'cpu', 'delay', 'memory', 'pm'];
 
 function seeded() {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-metrics-page-')));

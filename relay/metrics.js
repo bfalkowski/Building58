@@ -14,6 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { monitorEventLoopDelay } = require('perf_hooks');
 const state = require('./state.js');
 const files = require('./store.js');
 const terminal = require('./terminal.js');
@@ -45,6 +46,13 @@ function save() {
 
 const channels = new Set(Object.keys(store.desks));
 const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (e) { return null; } };
+const loop = monitorEventLoopDelay({ resolution: 10 });
+loop.enable();
+const LOG_LOOP_MS = 100;
+function loopDelay() {
+  const p99 = loop.count ? Math.round(loop.percentile(99) / 1e4) / 100 : 0, max = Math.round(loop.max / 1e4) / 100;
+  return { p99, max };
+}
 let lastCpu = null;
 function cpuNow() {
   const stat = read(CGROUP + '/cpu.stat'), usage = stat && stat.match(/^usage_usec (\d+)/m);
@@ -66,7 +74,7 @@ function roomNow() {
   const total = (read('/proc/meminfo') || '').match(/^MemTotal:\s+(\d+) kB/m), free = (read('/proc/meminfo') || '').match(/^MemAvailable:\s+(\d+) kB/m);
   const limit = max > 0 && Number.isFinite(max) ? max : total ? Number(total[1]) * 1024 : os.totalmem();
   const memory = current > 0 ? current : total && free ? (Number(total[1]) - Number(free[1])) * 1024 : os.totalmem() - os.freemem();
-  return cpu === null ? null : { cpu: Math.round(cpu * 10) / 10, memory: Math.round(memory), limit: Math.round(limit) };
+  return cpu === null ? null : { cpu: Math.round(cpu * 10) / 10, memory: Math.round(memory), limit: Math.round(limit), delayMs: loopDelay().p99 };
 }
 
 function desksOf(channel, now) {
@@ -83,8 +91,12 @@ function tick(now) {
   const rows = {};
   for (const t of terminal.everyone()) channels.add(t.channel);
   for (const c of channels) rows[c] = desksOf(c, now);
-  const room = roomNow();
-  if (plan.take(store, now, rows, room)) save();
+  const room = roomNow(), delay = loopDelay();
+  if (plan.take(store, now, rows, room)) {
+    console.log('Relay event loop delay over the last sample: 99th percentile ' + delay.p99 + ' ms, longest ' + delay.max + ' ms' + (delay.max >= LOG_LOOP_MS ? ' (slow)' : ''));
+    loop.reset();
+    save();
+  }
 }
 function watchReviews() {
   let changed = false;
@@ -146,4 +158,4 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { handle, start, notePm, tick, watchReviews, watchSkills, inputOf, FILE };
+module.exports = { loopDelay, handle, start, notePm, tick, watchReviews, watchSkills, inputOf, FILE };

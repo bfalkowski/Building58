@@ -77,7 +77,7 @@ function take(store, now, desks, room) {
   if (now - store.at < EVERY_MS) return false;
   store.at = now;
   for (const [channel, row] of Object.entries(desks)) (store.desks[channel] || (store.desks[channel] = [])).push([now, ...row]);
-  if (room) store.room.push([now, room.cpu, room.memory, room.limit]);
+  if (room) store.room.push([now, room.cpu, room.memory, room.limit, room.delayMs]);
   prune(store, now);
   return true;
 }
@@ -313,7 +313,7 @@ function build(input) {
     waits: { reasons: WAIT_REASONS, days: waitDays, items: waits.slice(-MAX_ITEMS).map((w) => ({ at: iso(w.at), minutes: round1(Math.max(0, w.millis) / 60000), reason: w.reason })) },
     rounds: { prs: [{ rounds: '1', count: rounds[1] }, { rounds: '2', count: rounds[2] }, { rounds: '3 or more', count: rounds[3] }] },
     desks: { points: bucketed(desks, from, size.bucket, ['working', 'idle', 'waiting', 'stuck', 'free']) },
-    load: { points: bucketed((input.room || []).map((r) => [r[0], r[1], r[2] / 1048576, r[3] / 1048576]), from, size.bucket, ['cpu', 'memoryMb', 'limitMb']) },
+    load: { points: bucketed((input.room || []).map((r) => [r[0], r[1], r[2] / 1048576, r[3] / 1048576]), from, size.bucket, ['cpu', 'memoryMb', 'limitMb']), delay: { points: bucketed((input.room || []).filter((r) => Number.isFinite(r[4])).map((r) => [r[0], r[4]]), from, size.bucket, ['delayMs']) } },
     lead: leadOf(input.jams, from),
     skills: skillsOf(input.skills, from),
     dora: dora.build({ now, from, days: size.days, updates: input.updates, reds: input.reds, tickets }),
@@ -345,6 +345,7 @@ function csv(data) {
   for (const r of data.rounds.prs) add('review_rounds', '', r.rounds, 'prs', r.count);
   for (const p of data.desks.points) for (const s of ['working', 'idle', 'waiting', 'stuck', 'free']) add('desks', p.at, '', s, p[s]);
   for (const p of data.load.points) { add('room_load', p.at, '', 'cpu_percent_of_one_core', p.cpu); add('room_load', p.at, '', 'memory_mb', p.memoryMb); }
+  for (const p of data.load.delay.points) add('relay_delay', p.at, '', 'p99_ms', p.delayMs);
   const lead = data.lead;
   add('lead', '', '', 'minutes_to_act_median', lead.timeToAct.medianMinutes);
   for (const x of lead.timeToAct.slowest) add('lead_slowest', '', (x.pr || x.ticket || '') + ' ' + x.kind, 'minutes', x.minutes);

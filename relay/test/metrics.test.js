@@ -25,7 +25,7 @@ function seeded() {
   fs.writeFileSync(path.join(dir, 'autopilot.json'), JSON.stringify({ t: { on: false, only: null, day: null, merged: 0, prs: {}, notes: [], runs: { a1b2c3: run, a1b2c4: run2 } } }));
   fs.writeFileSync(path.join(dir, 'coo.json'), JSON.stringify({ t: { hands: [], events: [{ kind: 'stall', who: 'SECRET NAME', task: null, at: iso(ago(3)), endedAt: iso(ago(2)), ended: 'went on' }], reports: [] } }));
   const at = Math.floor(NOW / 300000) * 300000;
-  fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: [[at - 600000, 3, 1, 1, 0, 4, 0], [at - 300000, 4, 1, 0, 0, 4, 0]] }, room: [[at - 600000, 40, 1048576 * 200, 1048576 * 2000]], reviews: [], pm: [], at: 0 }));
+  fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: [[at - 600000, 3, 1, 1, 0, 4, 0], [at - 300000, 4, 1, 0, 0, 4, 0]] }, room: [[at - 600000, 40, 1048576 * 200, 1048576 * 2000, 30]], reviews: [], pm: [], at: 0 }));
   return home;
 }
 
@@ -114,4 +114,13 @@ test('with fewer than three Updates kept, the route says there is not enough dat
   assert.strictEqual(dora.deployment.available, false);
   const csv = await (await fetch(R.base + '/metrics?range=7d&format=csv', { headers: { Authorization: 'Bearer test-key' } })).text();
   assert.ok(csv.includes('dora,,deployment_frequency,updates,not enough data'));
+});
+
+test('the relay delay of each room sample comes back on load.delay and in the CSV', async (t) => {
+  const home = seeded();
+  const R = await relay({}, home);
+  t.after(async () => { await R.kill(); await R.remove(); });
+  assert.deepStrictEqual((await R.call('GET', '/metrics?range=1d')).body.load.delay.points.map((p) => p.delayMs), [30]);
+  const csv = await (await fetch(R.base + '/metrics?range=1d&format=csv', { headers: { Authorization: 'Bearer test-key' } })).text();
+  assert.ok(csv.includes('relay_delay,') && csv.includes(',p99_ms,30'));
 });
