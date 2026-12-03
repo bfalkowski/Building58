@@ -67,6 +67,7 @@ const { holdOf } = require('./merge-hold.js');
 const runs = require('./autopilot-runs.js');
 const pushHold = require('./push-hold.js');
 const pipeline = require('./pipeline.js');
+const noCheckRun = require('./no-check.js');
 const { oneLine } = require('./clean.js');
 const conflictText = require('./conflict-text.js');
 
@@ -409,22 +410,13 @@ function readyNow(channel, task, rec, f) {
   note(channel, (task.ticket || 'Task ' + task.id) + ', PR ' + number(task.pr) + ': ' + f.why);
 }
 const exhibitOf = (task, pr) => (config.get('autopilotExhibit') && pr.state === 'OPEN' ? exhibit.read(task.pr, task.repo, pr.headRefOid) : Promise.resolve(undefined));
-async function noCheck(channel, task, rec, pr) {
-  const step = plan.noCheckStep({ pr, rec, now: Date.now() });
-  Object.assign(rec, step.track); save();
+function noCheck(channel, task, rec, pr) {
   const who = (task.ticket || 'Task ' + task.id) + ', PR ' + number(task.pr);
-  if (step.act === 'reopen') {
-    try { await gh(['pr', 'close', task.pr], task.repo); } catch (e) { note(channel, who + ': closing it to start CI failed: ' + e.message); return false; }
-    try { await gh(['pr', 'reopen', task.pr], task.repo); } catch (e) {
-      const again = await gh(['pr', 'reopen', task.pr], task.repo).then(() => true, () => false);
-      if (!again) { handOver(channel, task, rec, 'Autopilot closed the PR to start CI and could not reopen it: ' + e.message + '. The PR is closed.', 'no-ci', pr.headRefOid); return true; }
-    }
-    rec.why = step.why; rec.act = 'wait'; save();
-    note(channel, who + ': ' + step.why);
-    return true;
-  }
-  if (step.act === 'person') { rec.act = 'person'; handOver(channel, task, rec, step.why + ' PR ' + number(task.pr) + ', ' + new Date().toISOString() + '.', step.reason, pr.headRefOid); return true; }
-  return false;
+  return noCheckRun.run(plan.noCheckStep({ pr, rec, now: Date.now() }), rec, {
+    close: () => gh(['pr', 'close', task.pr], task.repo), reopen: () => gh(['pr', 'reopen', task.pr], task.repo),
+    save, number: number(task.pr), stamp: () => new Date().toISOString(), note: (text) => note(channel, who + ': ' + text),
+    handOver: (why, reason) => handOver(channel, task, rec, why, reason, pr.headRefOid),
+  });
 }
 async function lookAtPersons(channel, task) {
   const rec = recOf(channel, task.pr);
