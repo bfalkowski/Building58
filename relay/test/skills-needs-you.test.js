@@ -18,7 +18,7 @@ test('with a role\'s skill missing Needs you shows the line with the install com
   const R = await relay({ CLAUDE_CONFIG_DIR: empty, RELAY_IN_CONTAINER: '1', RELAY_NEEDS_SKILLS: '1' });
   t.after(async () => { await R.stop(); fs.rmSync(empty, { recursive: true, force: true }); fs.rmSync(path.dirname(full), { recursive: true, force: true }); });
   const missing = await line(R);
-  assert.match(missing, /^Install the skills the briefs use\. Not installed, by role: Lead: pstack:recall; Devs: mattpocock-skills:tdd, /);
+  assert.match(missing, /^Install the skills the briefs use\. Not installed, by role: Lead: pstack:recall; Devs: mattpocock-skills:implement, /);
   assert.match(missing, /Reviewers: mattpocock-skills:code-review, pstack:blast-radius;/);
   assert.match(missing, /Run: docker compose exec room claude plugin /);
   for (const c of ['docker compose exec room claude plugin install mattpocock-skills@claude-plugins-official', 'docker compose exec room claude plugin marketplace add cursor/plugins', 'docker compose exec room claude plugin install pstack@cursor-plugins']) assert.ok(missing.includes(c), c);
