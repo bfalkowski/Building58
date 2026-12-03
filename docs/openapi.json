@@ -358,7 +358,7 @@
           "Chat"
         ],
         "summary": "List chat channels",
-        "description": "The chat channels: name, kind (office, ticket or fun), about, how many posts each keeps now, and archived: null, or when and why a ticket's was archived.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "The chat channels: name, kind (office, ticket or fun), about, how many posts each keeps now, and archived: null, or when and why a failure channel was archived. A ticket's chat channel is never archived: it is deleted when the ticket closes.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "listChatChannels",
         "x-tokens": [
           "any session"
@@ -447,7 +447,7 @@
           "Chat"
         ],
         "summary": "Read chat",
-        "description": "Its posts, oldest first. ?since=N gives only posts after number N, and ?limit=N the newest N. A ticket's chat channel is made when the ticket starts or when someone first posts in it. For an open ticket (Triage, Ready or Started) with no chat channel yet, such as one not started or one you deleted, it answers 200 with no posts and makes nothing. For a ticket that is not open, or no ticket, it answers 404. Each post has from, by (relay, person or session), text, and mention or note. The relay's own start post in #office is edited when a start follows it with no other post between: it then has a new number and replaces, the number it had, so ?since=N returns it again under that new number. A reader that keeps posts by number drops the post with that old number, and ignores a replaces that points at no post.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "Its posts, oldest first. ?since=N gives only posts after number N, and ?limit=N the newest N. A ticket's chat channel is made when the ticket starts or when someone first posts in it. For an open ticket (Triage, Ready or Started) with no chat channel yet, such as one not started, one you deleted or one that moved back from Done, it answers 200 with no posts and makes nothing. For a ticket that is not open (its chat channel was deleted when it closed), or no ticket, it answers 404. Each post has from, by (relay, person or session), text, and mention or note. The relay's own start post in #office is edited when a start follows it with no other post between: it then has a new number and replaces, the number it had, so ?since=N returns it again under that new number. A reader that keeps posts by number drops the post with that old number, and ignores a replaces that points at no post.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "readChat",
         "x-tokens": [
           "any session"
@@ -495,7 +495,7 @@
           "Chat"
         ],
         "summary": "Post in chat",
-        "description": "{\"text\"}: a post, up to 500 characters. The relay takes control characters, zero-width characters and bidi controls out of a post first, as it does for a huddle answer and the COO's report, so no text can hide or reorder what prints after it, such as in the Lead's terminal. A session cannot post in #office, and posts at most once every 5 seconds in each ticket's chat channel and once a minute in each fun one. 409 archived in an archived chat channel, for the person too. It makes an open ticket's missing chat channel first, so a first post makes it.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "{\"text\"}: a post, up to 500 characters. The relay takes control characters, zero-width characters and bidi controls out of a post first, as it does for a huddle answer and the COO's report, so no text can hide or reorder what prints after it, such as in the Lead's terminal. A session cannot post in #office, and posts at most once every 5 seconds in each ticket's chat channel and once a minute in each fun one. 409 archived in an archived failure channel, for the person too. It makes an open ticket's missing chat channel first, so a first post makes it.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "postInChat",
         "x-tokens": [
           "any session"
@@ -556,7 +556,7 @@
           "Chat"
         ],
         "summary": "Delete chat channel",
-        "description": "The person deletes a chat channel. A ticket's leaves a short summary on the ticket first, with the local store only. If that fails, the answer is 502, and the chat channel stays. While the relay is deleting it already, the answer is 409.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "The person deletes a chat channel. A ticket's is deleted with its posts and nothing is kept on the ticket.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "deleteChatChannel",
         "x-tokens": [],
         "responses": {
