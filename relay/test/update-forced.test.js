@@ -159,3 +159,52 @@ test('a forced restart goes back to the last good commit when the new code fails
   assert.strictEqual(await pidOf(home, s.sessionId), pid, 'the same session process');
   assert.ok(forcedLog(home), 'the restart was forced');
 });
+
+test('a forced restart waits for an open tool call, up to the tool wait, then goes ahead', async (t) => {
+  const { R, session, busy, push, run, say } = await room(t, { RELAY_UPDATE_WAIT_MS: '1000', RELAY_UPDATE_FORCED_MS: '600000', RELAY_UPDATE_TOOL_WAIT_MS: '5000' });
+  const s = await session();
+  await busy(s);
+  await say(s.sessionId, 'PreToolUse');
+  const before = await run();
+  push('2\n');
+  assert.strictEqual((await R.call('POST', '/update', {})).status, 202);
+  const startedAt = Date.parse((await R.call('GET', '/update')).body.update.startedAt);
+  await waitFor(() => Date.now() > startedAt + 3500, 'the limit and some of the tool wait to pass');
+  assert.strictEqual(await run(), before, 'the limit has passed, but the tool call holds the restart');
+  assert.strictEqual((await R.call('GET', '/update')).body.update.state, 'waiting');
+  await waitFor(async () => (await run()) !== before, 'the restart after the tool wait');
+  assert.ok(Date.now() >= startedAt + 5500, 'not before the limit plus the tool wait');
+});
+
+// Whether the update waits for a tool call shows whether a session's toolAt is set (relay/terminal.js).
+// A second session stays in a turn, so a Stop on the first does not make the room quiet.
+const openAfter = async (t, events) => {
+  const { R, session, busy, push, run } = await room(t, { RELAY_UPDATE_WAIT_MS: '1000', RELAY_UPDATE_FORCED_MS: '600000', RELAY_UPDATE_TOOL_WAIT_MS: '600000' });
+  const a = await session(), b = await session();
+  await busy(b);
+  await busy(a);
+  for (const [name, extra] of events) await R.hook(Object.assign({ hook_event_name: name, session_id: a.sessionId.slice(0, 12) }, extra));
+  const before = await run();
+  push('2\n');
+  assert.strictEqual((await R.call('POST', '/update', {})).status, 202);
+  const startedAt = Date.parse((await R.call('GET', '/update')).body.update.startedAt);
+  const restarted = await waitFor(async () => (await run()) !== before ? true : Date.now() > startedAt + 4000 && 'held', 'the restart or the hold', 20000);
+  return restarted !== 'held';
+};
+const AGENT = { agent_id: 'sub1' };
+const cases = [
+  ['PreToolUse sets it', [['PreToolUse']], false],
+  ['PostToolUse clears it', [['PreToolUse'], ['PostToolUse']], true],
+  ['PostToolUseFailure clears it', [['PreToolUse'], ['PostToolUseFailure']], true],
+  ['UserPromptSubmit clears it', [['PreToolUse'], ['UserPromptSubmit']], true],
+  ['Stop clears it', [['PreToolUse'], ['Stop']], true],
+  ['StopFailure clears it', [['PreToolUse'], ['StopFailure']], true],
+  ['SessionEnd clears it', [['PreToolUse'], ['SessionEnd']], true],
+  ['a subagent PreToolUse does not set it', [['PreToolUse', AGENT]], true],
+  ['a subagent PostToolUse does not clear it', [['PreToolUse'], ['PostToolUse', AGENT]], false]
+];
+for (const [name, events, goes] of cases) {
+  test('toolAt: ' + name + (goes ? ', so the forced restart does not wait' : ', so the forced restart waits'), async (t) => {
+    assert.strictEqual(await openAfter(t, events), goes);
+  });
+}
