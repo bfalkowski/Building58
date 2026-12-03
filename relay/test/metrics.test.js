@@ -124,3 +124,14 @@ test('the relay delay of each room sample comes back on load.delay and in the CS
   const csv = await (await fetch(R.base + '/metrics?range=1d&format=csv', { headers: { Authorization: 'Bearer test-key' } })).text();
   assert.ok(csv.includes('relay_delay,') && csv.includes(',p99_ms,30'));
 });
+
+test('an idle relay reports almost no event-loop delay, not the timer\'s own 10 ms, and a blocked one shows', async () => {
+  const { loopDelay, resetLoopDelay } = require('../loop-delay.js');
+  resetLoopDelay();
+  await new Promise((r) => setTimeout(r, 300));
+  assert.ok(loopDelay().p99 < 8, 'idle p99 was ' + loopDelay().p99);
+  const end = Date.now() + 200;
+  while (Date.now() < end);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.ok(loopDelay().max > 100, 'blocked max was ' + loopDelay().max);
+});

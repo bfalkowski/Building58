@@ -14,7 +14,6 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { monitorEventLoopDelay } = require('perf_hooks');
 const state = require('./state.js');
 const files = require('./store.js');
 const terminal = require('./terminal.js');
@@ -25,6 +24,7 @@ const mainCi = require('./main-ci.js');
 const { livenessOf } = require('./liveness.js');
 const { claim } = require('./lockfile.js');
 const plan = require('./metrics-plan.js');
+const { loopDelay, resetLoopDelay } = require('./loop-delay.js');
 const jams = require('./jams.js');
 const seatSteps = require('./seat-steps.js');
 const skills = require('./skills.js');
@@ -46,13 +46,7 @@ function save() {
 
 const channels = new Set(Object.keys(store.desks));
 const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (e) { return null; } };
-const loop = monitorEventLoopDelay({ resolution: 10 });
-loop.enable();
 const LOG_LOOP_MS = 100;
-function loopDelay() {
-  const p99 = loop.count ? Math.round(loop.percentile(99) / 1e4) / 100 : 0, max = Math.round(loop.max / 1e4) / 100;
-  return { p99, max };
-}
 let lastCpu = null;
 function cpuNow() {
   const stat = read(CGROUP + '/cpu.stat'), usage = stat && stat.match(/^usage_usec (\d+)/m);
@@ -94,7 +88,7 @@ function tick(now) {
   const room = roomNow(), delay = loopDelay();
   if (plan.take(store, now, rows, room)) {
     console.log('Relay event loop delay over the last sample: 99th percentile ' + delay.p99 + ' ms, longest ' + delay.max + ' ms' + (delay.max >= LOG_LOOP_MS ? ' (slow)' : ''));
-    loop.reset();
+    if (room) resetLoopDelay();
     save();
   }
 }
@@ -158,4 +152,4 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { loopDelay, handle, start, notePm, tick, watchReviews, watchSkills, inputOf, FILE };
+module.exports = { handle, start, notePm, tick, watchReviews, watchSkills, inputOf, FILE };
