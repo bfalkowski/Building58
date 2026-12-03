@@ -5,6 +5,13 @@
 // no --model flag, so the session runs on the person's own default. relay/terminal.js adds it only when
 // it starts a new session for that role, never on --resume.
 //
+// A person-only skill (disable-model-invocation) cannot be called by a session. So when the relay
+// starts a Dev with implement, or hands the PM an idea with to-tickets, the first message begins with
+// the skill's slash command, as the person would type it: slash() names the skill if it is on the
+// role's list and installed as person-only, startWith() puts the command in front of the text, and
+// brief(role, started) leaves that skill out of the paragraph. Claude Code loads the skill in full and
+// records the call. With no such skill the text goes in unchanged and the paragraph reads the file.
+//
 // A skills setting lists skills by their plugin name, such as mattpocock-skills:tdd. Each role's brief
 // gets one paragraph that names the skills on its list that are installed on this computer, each at the
 // step it belongs to (STEPS), the rest where they fit, and none
@@ -106,10 +113,17 @@ function installed() {
 
 const about = (v) => ({ skills: (names(v) || []).map((n) => { const s = installed().skills.get(n); return { name: n, installed: !!s, manual: !!(s && s.manual) }; }) });
 
-function brief(role) {
+function slash(role, skill) {
+  const have = installed().skills;
+  const name = (names(require('./config.js').get(role + 'Skills')) || []).find((n) => n.split(':').pop() === skill);
+  return name && have.has(name) && have.get(name).manual ? name : null;
+}
+const startWith = (name, text) => (name ? '/' + name + ' ' : '') + text;
+
+function brief(role, started) {
   const config = require('./config.js');
   const have = installed().skills;
-  const list = (names(config.get(role + 'Skills')) || []).filter((n) => have.has(n));
+  const list = (names(config.get(role + 'Skills')) || []).filter((n) => have.has(n) && n !== started);
   if (!list.length) return '';
   const short = (n) => n.split(':').pop();
   const label = (n) => (have.get(n).manual ? n + ' (it cannot be called, so read ' + have.get(n).file + ' and follow it)' : n);
@@ -183,4 +197,4 @@ function modelArgs(role) {
   return m && MODEL.test(m) ? ['--model', m] : [];
 }
 
-module.exports = { STEPS, ROLES, MODEL, modelOk, skillsOk, names, installed, about, brief, missingText, lacking, notice, roleOf, modelArgs };
+module.exports = { slash, startWith, STEPS, ROLES, MODEL, modelOk, skillsOk, names, installed, about, brief, missingText, lacking, notice, roleOf, modelArgs };

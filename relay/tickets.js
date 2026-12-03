@@ -710,19 +710,20 @@ async function askPm(channel, body, ctx) {
   const [bad, ground] = await pmGround(terminal.expand(body.repo));
   if (bad) return [bad, ground];
   const { top, base, repo } = ground;
-  const args = { idea, mayOrder: trust.may(trust.ORDER), notes: pmNotes.brief(repo), cli: CLI, skills: require('./skills.js').brief('pm') + require('./rules.js').brief() };
+  const pmSkills = require('./skills.js'), first = pmSkills.slash('pm', 'to-tickets');
+  const args = { idea, mayOrder: trust.may(trust.ORDER), notes: pmNotes.brief(repo), cli: CLI, skills: pmSkills.brief('pm', first) + require('./rules.js').brief() };
   const seat = terminal.all(channel).find((t) => t.role === 'pm' && t.standing && !t.exited && !t.stopped);
   if (seat) {
     ideaSeq += 1;
     const key = 'idea ' + seat.id + ' ' + ideaSeq;
     const lost = (why) => { const said = 'The standing PM did not get the idea "' + idea.slice(0, 60) + '": ' + why + '.'; ctx.log(said); require('./chat.js').announce(channel, said); };
     owedIdeas.set(key, { channel, terminal: seat.id, lost });
-    delivery.save(channel, { key, terminal: seat.id, sessionId: seat.sessionId, text: ideaForSeat({ ...args, repo }), on: (what, why) => { if (owedIdeas.delete(key) && what !== 'delivered') lost(why || what); } });
+    delivery.save(channel, { key, terminal: seat.id, sessionId: seat.sessionId, text: pmSkills.startWith(first, ideaForSeat({ ...args, repo })), on: (what, why) => { if (owedIdeas.delete(key) && what !== 'delivered') lost(why || what); } });
     return [201, { ok: true, terminal: seat.id }];
   }
   const [status, started] = await checkouts.forPm(channel, { top, base, title: 'PM: ' + idea.slice(0, 70), cols: body.cols, rows: body.rows }, ctx);
   if (status >= 400) return [status, started];
-  delivery.promptOnce(channel, started.id, pmBrief(args), (problem) => { if (problem) ctx.log('The PM was not briefed: ' + problem); });
+  delivery.promptOnce(channel, started.id, pmSkills.startWith(first, pmBrief(args)), (problem) => { if (problem) ctx.log('The PM was not briefed: ' + problem); });
   return [201, { ok: true, terminal: started.id }];
 }
 

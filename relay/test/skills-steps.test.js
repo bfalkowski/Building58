@@ -102,3 +102,23 @@ test('the sampler counts a running session\'s Skill calls by its role, and skips
     assert.strictEqual(stored()[0].calls, 3);
   } finally { terminal.everyone = was; delete process.env.CLAUDE_CONFIG_DIR; fs.rmSync(claude, { recursive: true, force: true }); }
 });
+
+test('slash names a person-only skill on the role\'s list, and startWith puts its command before the text', (t) => {
+  const dir = fakeClaude({ 'mattpocock-skills@claude-plugins-official': ['implement', 'tdd', 'triage'] });
+  const was = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = dir;
+  t.after(() => { if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was; fs.rmSync(dir, { recursive: true, force: true }); });
+  const skills = require('../skills.js'), config = require('../config.js');
+  config.set({ reset: ['devSkills', 'reviewerSkills'] });
+  assert.strictEqual(skills.slash('dev', 'implement'), 'mattpocock-skills:implement');
+  assert.strictEqual(skills.slash('dev', 'tdd'), null, 'a skill a session can call is not typed');
+  assert.strictEqual(skills.slash('dev', 'retro'), null, 'one that is not installed is not typed, so the text goes in as it was');
+  assert.strictEqual(skills.slash('reviewer', 'implement'), null, 'only a skill on the role\'s own list');
+  assert.strictEqual(skills.startWith('mattpocock-skills:implement', 'Your task.'), '/mattpocock-skills:implement Your task.');
+  assert.strictEqual(skills.startWith(null, 'Your task.'), 'Your task.');
+  assert.ok(!skills.brief('dev', 'mattpocock-skills:implement').includes('implement'), 'the paragraph leaves out the skill the relay typed');
+  assert.ok(skills.brief('dev').includes('implement'), 'and keeps it for a role that was not started with it');
+  config.set({ values: { devSkills: 'mattpocock-skills:tdd' } });
+  assert.strictEqual(skills.slash('dev', 'implement'), null, 'a skill taken off the list is not typed');
+  config.set({ reset: ['devSkills'] });
+});
