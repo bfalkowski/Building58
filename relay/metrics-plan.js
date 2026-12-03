@@ -82,7 +82,7 @@ function take(store, now, desks, room) {
   prune(store, now);
   return true;
 }
-const SKILL_ROLES = ['lead', 'dev', 'reviewer', 'pm', 'coo', 'security'];
+const SKILL_ROLES = ['lead', 'dev', 'reviewer', 'pm', 'manager', 'coo', 'security'];
 function noteSkills(store, session, role, at, calls) {
   const id = idOf(session);
   if (!id || !SKILL_ROLES.includes(role) || !Number.isFinite(at)) return false;
