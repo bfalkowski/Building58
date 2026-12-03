@@ -95,3 +95,18 @@ test('review news its Dev was never told, and no free desk: the PR waits for a d
   await told(o, back);
   assert.notStrictEqual((await o.task()).state, 'waiting_on_you');
 });
+
+test('a new untold comment at the same head brings the Dev back again', async (t) => {
+  const o = await office(t);
+  await mergeVerdict(o);
+  const first = await until(async () => { const y = await o.task(); return y.worker && y.worker.terminal !== o.dev.id && y; }, 'the Dev brought back');
+  const file = path.join(o.ghDir, 'answers.json'), edit = (f) => { const a = JSON.parse(fs.readFileSync(file, 'utf8')); f(a); fs.writeFileSync(file, JSON.stringify(a)); };
+  edit((a) => { a.prs[PR].mergeStateStatus = 'BLOCKED'; });
+  await told(o, first);
+  await o.R.call('POST', '/terminals/' + first.worker.terminal + '/stop', {});
+  await until(async () => !(await o.terminals()).some((y) => y.id === first.worker.terminal), 'the Dev to stop again');
+  const again = { id: 103, html_url: PR + '#issuecomment-103', body: 'One more thing.', created_at: new Date().toISOString(), user: { login: 'someone' } };
+  edit((a) => { a.prs[PR].mergeStateStatus = 'CLEAN'; a.api['repos/acme/widgets/issues/7/comments'].push(again); });
+  const second = await until(async () => { const y = await o.task(); return y.history.filter((h) => h.type === 'resumed' && h.by === 'Autopilot').length >= 2 && y; }, 'a second bring-back for the new comment');
+  assert.notStrictEqual(second.state, 'waiting_on_you', 'nothing went to the person');
+});
