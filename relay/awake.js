@@ -4,7 +4,7 @@
 //
 // The hold is one `caffeinate -i -w <relay pid>` (macOS's own tool, no install) that the relay runs while
 // the switch Keep the computer awake (Settings, keepAwake) is on and the room has work: a task that is
-// building, has changes requested or is in review, or Autopilot on for any channel. It ends when the work
+// building, has changes requested or is in review and whose worker session runs, or Autopilot on for any channel. It ends when the work
 // ends or the switch goes off. -w ties it to the relay's process, so it ends with the relay even when the
 // relay crashes and never runs its own clean-up. RELAY_CAFFEINATE names another tool that takes the same
 // arguments, for the tests, and makes the hold work on a system that is not a Mac. With neither, nothing is held.
@@ -34,7 +34,8 @@ const CARRY_ON = 'The computer went to sleep during your turn, so that turn was 
 const KEY = (sessionId) => 'carry on after sleep ' + sessionId;
 
 const tool = () => process.env.RELAY_CAFFEINATE || (process.platform === 'darwin' ? 'caffeinate' : null);
-const hasWork = () => autopilot.anyOn() || tasks.channels().some((c) => tasks.list(c).some((t) => WORKING.includes(t.state)));
+const running = (c, t) => { const w = terminal.find(c, t.owner && t.owner.terminal); return !!w && !w.exited && !w.stopped; };
+const hasWork = () => autopilot.anyOn() || tasks.channels().some((c) => tasks.list(c).some((t) => WORKING.includes(t.state) && running(c, t)));
 
 let log = () => {}, hold = null, broken = false, lastLook = Date.now(), watchUntil = 0;
 const noted = new Set(), before = new Map();
