@@ -38,7 +38,7 @@
   const fitWhenLaidOut = () => { try { fit.fit(); return true; } catch (e) { return false; } };
   fitWhenLaidOut();
 
-  let current = null, es = null, chunks = [], timer = null, replaying = false, sending = false;
+  let current = null, es = null, restored = false, chunks = [], timer = null, replaying = false, sending = false;
   const SOLO = new Set(['\r', '\n', '\u0003', '\u0015']);
   function flushKeys() {
     clearTimeout(timer); timer = null;
@@ -77,10 +77,11 @@
     else if (running && Date.now() >= heldUntil) say('Running in ' + home(t.cwd) + ' · session ' + short(t.sessionId), 'on');
   }
   function b64(s) { const bin = atob(s); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
-  function attach(id) {
-    if (current && current.id === id && es) return;
+  function attach(id, auto) {
+    if (current && current.id === id && es) { if (!auto) restored = false; return; }
     flushKeys();
     if (es) es.close();
+    restored = !!auto;
     current = { id, running: false }; store(sessionStorage, 'office.terminal', id);
     stopAsk.hidden = true;
     const stream = es = new EventSource(url('/' + id + '/stream'));
@@ -774,6 +775,12 @@
     if (!askYes.disabled) askYes.click();
   });
 
+  window.addEventListener('office:view3d', (ev) => {
+    if (ev.detail !== 'frozen' || !es || !restored) return;
+    flushKeys(); es.close(); es = null; current = null; restored = false;
+    store(sessionStorage, 'office.terminal', null); show();
+    say('The 3D view is frozen, so no terminal is open. Click a worker to open its session.', '');
+  });
   window.addEventListener('office:session', (ev) => {
     const id = ev.detail && ev.detail.terminal;
     if (!terms.some((t) => t.id === id && t.running)) { say('That session is not running any more.', 'off'); return; }
@@ -845,7 +852,8 @@
     const running = r.terminals.filter((t) => t.running), saved = store(sessionStorage, 'office.terminal');
     const lastSession = store(sessionStorage, 'office.session');
     const open = running.find((t) => t.id === saved) || running.find((t) => lastSession && t.sessionId === lastSession) || running[running.length - 1];
-    if (open) attach(open.id);
+    if (open && window.officeView3d && window.officeView3d.mode() === 'frozen') say('The 3D view is frozen, so no terminal is open. Click a worker to open its session.', '');
+    else if (open) attach(open.id, true);
     else {
       say('Ready. Pick a folder and add a worker.', '');
       term.write('\x1b[2mPick a folder, then press Add worker. Each session gets its own person in the room above. Click a person to see their session here.\x1b[0m\r\n');
