@@ -55,6 +55,10 @@ if [ -n "$FAKE_CLAUDE_SLOW_START" ]; then
   early="$early$piece"  # a newer bash keeps what came before the time ran out, with no newline
   [ -n "$early" ] && echo "EARLY[$early]"
 fi
+# With FAKE_CLAUDE_REPROMPT set, it draws its prompt again after each line it echoes, as a real one does after
+# each turn. Without it the one prompt it drew at start scrolls out of the relay's 16 KB screen tail once a
+# few long notes were typed, and the relay then waits for a prompt that is no longer shown (no_prompt). Notes
+# quote the checkout's path, so a Dev checkout under a long path reaches that sooner than CI does.
 # With FAKE_CLAUDE_NO_PROMPT set, it draws no prompt at start, as a relay that took a real one back after a
 # restart can keep only its status line. Like a real one, it draws its prompt when the terminal is resized,
 # and says REDRAWN so a test can count the redraws.
@@ -104,6 +108,7 @@ while IFS= read -r line; do
     printf '\xe2\x9d\xaf %s\n' "$line"; continue
   fi
   echo "${how}GOT[$line]"; [ "$line" = "/exit" ] && exit 0
+  [ -n "$FAKE_CLAUDE_REPROMPT" ] && printf '\xe2\x9d\xaf \n'
   if [ "$line" = "/still" ] && [ -n "$spin" ]; then kill "$spin" 2>/dev/null; spin=''; fi
   if [ "$line" = "/job" ] && [ -z "$job" ]; then
     bash -c 'source "$HOME/.claude/shell-snapshots/snapshot-bash-fake.sh" 2>/dev/null || true; sleep 60; :' &
