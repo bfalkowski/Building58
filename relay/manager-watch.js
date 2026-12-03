@@ -32,6 +32,7 @@ const plan = require('./manager-watch-plan.js');
 const brake = require('./trust-brake.js');
 const brakePlan = require('./trust-brake-plan.js');
 const jamReview = require('./manager-jams.js');
+const noteRefs = require('./manager-note-refs.js');
 
 const FILE = state.file('manager-watch.json', 'RELAY_MANAGER_WATCH_FILE');
 const NOTES_KEPT = 30;
@@ -143,6 +144,23 @@ async function file(channel, f) {
   return status < 300 && out.ticket ? out.ticket.id : null;
 }
 
+const CLOSED = new Set(['done', 'rejected']);
+function prClosed(channel, ref) {
+  const task = /^\d+$/.test(ref) ? tasks.list(channel).find((t) => t.pr && t.pr.endsWith('/pull/' + ref)) : null;
+  const url = task ? task.pr : ref;
+  if (!PR_URL.test(url)) return false;
+  const p = pipeline.of(url);
+  return chat.prMerged(channel, url) || chat.prClosed(channel, url) || !!(p && p.open === false) || !!(task && tasks.prMerged(channel, task));
+}
+async function sweep(channel, now) {
+  const c = chOf(channel);
+  const named = c.explains.some((x) => x.tickets && x.tickets.length);
+  let status = null;
+  if (named) { try { status = new Map((await tickets.listAll(channel)).map((t) => [String(t.id), t.status])); } catch (e) { status = null; } }
+  const closed = { ticketClosed: (id) => !!status && CLOSED.has(status.get(String(id))), prClosed: (ref) => prClosed(channel, ref) };
+  c.explains = c.explains.filter((x) => now - x.at < EXPLAIN_MS && (!x.tied || c.open[x.key]) && !noteRefs.settled({ tickets: x.tickets || [], prs: x.prs || [] }, closed));
+}
+
 const looked = new Map();
 let looking = false;
 async function look(channel, now) {
@@ -176,7 +194,7 @@ async function look(channel, now) {
       }
     }
   }
-  c.explains = c.explains.filter((x) => now - x.at < EXPLAIN_MS && (!x.tied || c.open[x.key]));
+  await sweep(channel, now);
   looked.set(channel, { at: now, count: ((looked.get(channel) || {}).count || 0) + 1 });
   save();
   try { await jamReview.review(channel, now, log); } catch (e) { log('The jam review failed: ' + e.message); }
@@ -211,19 +229,24 @@ function seatView(channel, now) {
   };
 }
 function needsItems(channel) {
-  return chOf(channel).explains.map((x) => ({ at: x.at, text: x.text, key: x.key || null, ticket: x.ticket || null }));
+  return chOf(channel).explains.map((x) => ({ id: x.key ? 'key-' + x.key : x.id || null, at: x.at, text: x.text, key: x.key || null, ticket: (x.tickets || [])[0] || null }));
 }
 
 function explain(channel, body) {
   const text = oneLine(body && body.text, 600);
   if (!text) return [400, { ok: false, error: 'bad_note', message: 'A note needs words: what you saw, and what the person can do.' }];
   const c = chOf(channel), key = body && typeof body.key === 'string' ? oneLine(body.key, 80) : '';
+  const asked = body && Array.isArray(body.ids) ? body.ids.map((x) => oneLine(x, 120)).filter(Boolean) : [];
+  if (!key && !asked.length) return [400, { ok: false, error: 'bad_note', message: 'A note needs a key (the stall it explains) or ids (the tickets and PRs it is about), so it can leave when they are closed.' }];
+  const refs = noteRefs.refsOf(text, asked);
+  if (!key && !(refs.tickets.length + refs.prs.length)) return [400, { ok: false, error: 'bad_note', message: 'None of the ids names a ticket or a PR. A ticket id has a digit, and a PR is its url, PR 12 or #12.' }];
   c.explains = c.explains.filter((x) => !key || x.key !== key);
-  c.explains.push({ at: Date.now(), text, key: key || null, tied: !!(key && c.open[key]) });
+  c.xseq = (c.xseq || 0) + 1;
+  c.explains.push({ id: 'note-' + c.xseq, at: Date.now(), text, key: key || null, tied: !!(key && c.open[key]), tickets: refs.tickets, prs: refs.prs });
   c.explains = c.explains.slice(-MAX_EXPLAINS);
   save();
   log('Put a note on Needs you: ' + text);
-  return [200, { ok: true, message: 'The note is on Needs you. It leaves after a day, or when the stall it names is gone.' }];
+  return [200, { ok: true, tickets: refs.tickets, prs: refs.prs, message: 'The note is on Needs you. It leaves after a day, when the stall it names is gone, or when every ticket and PR it names is closed.' }];
 }
 function lowerNow(channel, body) {
   if (!config.get('managerLowersTrust')) return [403, { ok: false, error: 'forbidden', message: 'The person has not let the manager lower the trust level. They turn it on with Let the manager lower the trust level in Settings.' }];
