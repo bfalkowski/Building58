@@ -9,6 +9,8 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { options, withoutSecrets, main } = require('../pm-brief-eval-run.js');
+const { forEval } = require('../pm-brief.js');
+const { BRIEFS } = require('../pm-brief-eval.js');
 
 const SHOWN = 'never-on-screen';
 const HERE = path.join(__dirname, '..', '..');
@@ -36,11 +38,16 @@ test('it starts the API, runs the eval on a brief already judged, and stops the 
   const port = probe.address().port;
   await new Promise((r) => probe.close(r));
   fs.writeFileSync(path.join(dir, 'api.js'), "require('http').createServer((q, s) => s.end('{}')).listen(" + port + ", '127.0.0.1');\n");
+  const here = path.join(dir, 'repo');
+  fs.mkdirSync(path.join(here, 'relay'), { recursive: true });
+  for (const f of fs.readdirSync(path.join(HERE, 'relay')).filter((n) => n.endsWith('.js'))) fs.copyFileSync(path.join(HERE, 'relay', f), path.join(here, 'relay', f));
+  const judged = { brief: forEval(), judged: {}, check: { brief: BRIEFS[1].brief(), judged: {} }, sort: { brief: BRIEFS[2].brief(), judged: {} } };
+  fs.writeFileSync(path.join(here, 'relay', 'pm-brief-eval.json'), JSON.stringify(judged));
   const logs = [], was = console.log;
   console.log = (l) => logs.push(l);
   let code;
   try {
-    code = await main(['--kit', dir, '--edd', dir, '--start', 'node api.js', '--api', 'http://127.0.0.1:' + port + '/api'], { PATH: process.env.PATH, ['FAKE_' + 'API_KEY']: SHOWN }, HERE);
+    code = await main(['--kit', dir, '--edd', dir, '--start', 'node api.js', '--api', 'http://127.0.0.1:' + port + '/api'], { PATH: process.env.PATH, ['FAKE_' + 'API_KEY']: SHOWN }, here);
   } finally { console.log = was; }
   assert.strictEqual(code, 0);
   const closed = await new Promise((r) => { const s = net.connect(port, '127.0.0.1'); s.once('connect', () => { s.destroy(); r(false); }); s.once('error', () => r(true)); });

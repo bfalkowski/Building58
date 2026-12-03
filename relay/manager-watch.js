@@ -6,8 +6,9 @@
 // relay/liveness.js), each open task PR's checks from the shared lookup (relay/gh.js), Autopilot's finished runs
 // (relay/autopilot.js) and the tickets in Ready (relay/tickets.js). It changes no status, session or PR. Its only
 // writes are its own file, RELAY_MANAGER_WATCH_FILE, and these:
-//   - One ticket in Triage for each new problem, labelled manager, filed with relay/tickets.js. It carries the
-//     tasks, tickets and PRs it is about in its alert field.
+//   - One ticket in Triage for each new problem, labelled manager, filed with relay/tickets.js, at most
+//     FILE_PER_LOOK in one look. A problem over the cap gets no ticket, and the look adds one summary note naming them.
+//     The ticket carries the tasks, tickets and PRs it is about in its alert field.
 //   - One note on an open alert when its cause comes back.
 //   - The close of an alert whose cause is gone, as not needed, with one note. A cause is gone when every task
 //     the alert names is done, the slot has a Dev again, or the PR's CI is green.
@@ -186,6 +187,7 @@ async function look(channel, now) {
   }
   const keys = new Set(found.map((f) => f.key));
   let filedNow = 0;
+  const over = [];
   for (const key of Object.keys(c.open)) if (!keys.has(key)) delete c.open[key];
   for (const f of found) {
     let rec = c.open[f.key];
@@ -196,7 +198,8 @@ async function look(channel, now) {
       rec.ticket = open.id;
       try { if (isNew) await tickets.noteAsManager(channel, open.id, 'The cause is back: ' + f.reason); } catch (e) { log('Could not note ' + open.id + ': ' + e.message); }
     }
-    if (!rec.ticket && rec.tries < 3 && filedNow < FILE_PER_LOOK) {
+    if (!rec.ticket && rec.tries < 3 && !rec.capped && filedNow >= FILE_PER_LOOK) { rec.capped = true; over.push(f); }
+    else if (!rec.ticket && rec.tries < 3 && !rec.capped) {
       rec.tries++; filedNow++;
       try { rec.ticket = (await file(channel, f)) || null; } catch (e) { log('Could not file a ticket for ' + f.key + ': ' + e.message); }
       if (rec.ticket) c.notes.filter((n) => n.key === f.key).forEach((n) => { n.filed = rec.ticket; });
@@ -216,6 +219,12 @@ async function look(channel, now) {
         log(out.entry.said);
       }
     }
+  }
+  if (over.length) {
+    const say = over.length + ' more problems found, and no ticket for them: the cap is ' + FILE_PER_LOOK + ' tickets a look.';
+    c.notes.push({ seq: ++c.seq, at: new Date(now).toISOString(), key: 'cap ' + now, kind: 'cap', ticket: null, task: null, terminal: null, reason: say + ' They are ' + over.map((f) => f.key).join(', ') + '. Look at the room.', say, filed: null });
+    c.notes = c.notes.slice(-NOTES_KEPT);
+    log(say);
   }
   await sweep(channel, now);
   looked.set(channel, { at: now, count: ((looked.get(channel) || {}).count || 0) + 1 });
