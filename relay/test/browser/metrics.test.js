@@ -32,7 +32,7 @@ function seeded() {
   fs.writeFileSync(path.join(dir, 'coo.json'), JSON.stringify({ t: { hands: [{ who: 'Dev', task: null, at: iso(ago(10)), endedAt: iso(ago(9.5)), how: 'answered' }], events: [{ kind: 'stall', who: 'Dev', at: iso(ago(8)), endedAt: iso(ago(6)), ended: 'went on' }], reports: [] } }));
   const at = Math.floor(NOW / 300000) * 300000, mb = 1048576;
   const desks = [], room = [];
-  for (let i = 0; i < 24; i++) { desks.push([at - i * 300000, 3 + (i % 3), 1, i % 2, 0, 4 - (i % 3), 0]); room.push([at - i * 300000, 20 + i, mb * (200 + i), mb * 2000]); }
+  for (let i = 0; i < 24; i++) { desks.push([at - i * 300000, 3 + (i % 3), 1, i % 2, 0, 4 - (i % 3), 0]); room.push([at - i * 300000, 20 + i, mb * (200 + i), mb * 2000, 5 + i]); }
   fs.writeFileSync(path.join(dir, 'jams.json'), JSON.stringify({ t: [{ at: iso(ago(1)), kind: 'no-first-review', ticket: null, pr: null, since: iso(ago(3)), fix: 'Pressed Get a review.', by: 'you' }] }));
   fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: desks }, room, reviews: [], pm: [{ at: ago(2), checked: 4, held: 1, closed: 1, merged: 1, moved: 1, hoursSaved: 5 }], at: 0 }));
   const merge = (n, mergedAt, firstCommitAt) => ({ pr: n, sha: String(n).repeat(40).slice(0, 40), mergedAt: iso(mergedAt), firstCommitAt: iso(firstCommitAt), revert: null });
@@ -57,7 +57,7 @@ pageTest('the room page links to Metrics with its channel, and the page reads th
   await p.page.waitForSelector('body[data-drawn="7d"]');
 });
 
-pageTest('with data, each of the 11 charts draws, with a legend where it has more than one series', () => full, async (p) => {
+pageTest('with data, each of the 12 charts draws, with a legend where it has more than one series', () => full, async (p) => {
   await metrics(full, p);
   await p.page.waitForSelector('body[data-drawn="7d"]');
   for (const id of CHARTS) {
