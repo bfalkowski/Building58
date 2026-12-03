@@ -125,6 +125,13 @@ function keyToCookie(req, res, url) {
   res.end();
   return true;
 }
+function signOut(req, res) {
+  if (req.method !== 'POST') { nothingHere(req, res); return; }
+  const deny = require('./terminal.js').localOnly(req, PORT);
+  if (deny) { problem(res, 403, 'local_only', deny); return; }
+  const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+  send(res, 200, { ok: true }, { 'Set-Cookie': COOKIE + '=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' + secure });
+}
 function readJson(req) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
@@ -252,6 +259,7 @@ async function handle(req, res) {
     send(res, 200, Object.assign({ ok: true, world: ONE ? ONE.dir : null, channels: [...channels.values()].map((c) => ({ channel: c.name, pages: c.pages.length, pagesVisible: visibleCount(c) })) }, restore));
     return;
   }
+  if (url.pathname === '/sign-out') { signOut(req, res); return; }
   if (foreignOrigin(req, url)) { problem(res, 403, 'forbidden', 'The cookie works only for the room page on this relay\'s own address. From a script, send the key as "Authorization: Bearer <key>".'); return; }
   const m = url.pathname.match(/^\/channels\/([^/]+)(\/[^?]*)?$/);
   if (!m) { if (req.method === 'GET') serveStatic(req, res, url); else nothingHere(req, res); return; }

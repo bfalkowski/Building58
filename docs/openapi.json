@@ -1654,7 +1654,7 @@
           "Manager watch"
         ],
         "summary": "Get manager",
-        "description": "With the relay key, or the manager session's token (the manager as a session). What the manager's watch found: on, how often it looks (every, seconds), how many times it has looked (looks) and when (lastLook), its limits, the checks it counts (pr, name and the commits that check failed on), the problems that open now (key, since and the ticket it filed), the room's trust level and its name (levelName), whether lowersTrust (Let the manager lower the trust level) is on, the trust levels he has lowered in the last notes (lowered: at, key, from, to (or null for no level), saw, said, say), and its last notes: seq, at, kind (brake for a lowering), ticket, task, terminal, reason, say and the ticket it filed.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "With the relay key, or the manager session's token (the manager as a session). What the manager's watch found: on, how often it looks (every, seconds), how many times it has looked (looks) and when (lastLook), its limits, the checks it counts (pr, name and the commits that check failed on), the problems that open now (key, since and the ticket it filed), the room's trust level and its name (levelName), whether lowersTrust (Let the manager lower the trust level) is on, the trust levels he has lowered in the last notes (lowered: at, key, from, to (or null for no level), saw, said, say), and its last notes: seq, at, kind (brake for a lowering, cap for the one summary note when a look found more problems than it may file tickets for), ticket, task, terminal, reason, say and the ticket it filed.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "getManager",
         "x-tokens": [
           "the manager"
@@ -5073,6 +5073,43 @@
         },
         "security": []
       }
+    },
+    "/sign-out": {
+      "post": {
+        "tags": [
+          "Calls"
+        ],
+        "summary": "Sign out",
+        "description": "Sign out of the room page: the answer clears the relay key cookie (relay_key_<port>, with Max-Age=0), whether the cookie is right, wrong or missing. No key needed. It answers only the room page on this computer, so a request from another site or address gets 403 with local_only, and a GET gets 404. It does not stop a script that sends the key in a header or in the address. The room page's Sign out button in Settings calls it.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#calls.",
+        "operationId": "signOut",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5102,6 +5139,18 @@
     },
     "schemas": {
       "Ok": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": true
+      },
+      "SignedOut": {
         "type": "object",
         "properties": {
           "ok": {

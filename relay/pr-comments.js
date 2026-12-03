@@ -141,6 +141,7 @@ async function check(channel, task) {
     if (item.body.startsWith(DEV_MARK) && item.body.includes(HOLD_MARK)) held(channel, task, item.url);
     if (!isNews(r, item)) continue;
     news.push(item);
+    r.newest = item.id;
     r.comments++;
     if (item.kind === 'r' && item.state === 'CHANGES_REQUESTED') r.blocking++;
   }
