@@ -34,9 +34,10 @@ const FOR = { tdd: 'new behavior, or a bug a test can catch', 'diagnosing-bugs':
 const RETRO = { skill: 'retro', plugin: 'mattpocock-skills', when: 'For a pattern ticket (the same jam more than once), run', note: ' on the session logs, and end with proposed checks, rules or brief changes, filed as tickets' };
 const STEPS = {
   dev: [
-    { skill: 'implement', plugin: 'mattpocock-skills', when: 'For the whole build, run', note: ' (it runs tdd at agreed seams, the full suite at the end, and code-review before the PR)' },
+    { skill: 'implement', plugin: 'mattpocock-skills', when: 'For the whole build, run', note: ' (it runs tdd at agreed seams, the full suite at the end)' },
     { skill: 'tdd', plugin: 'mattpocock-skills', optional: true, when: 'Before you write code, run', note: ' (for a code change)' },
     { skill: 'diagnosing-bugs', plugin: 'mattpocock-skills', when: 'When a test fails and the cause is not clear, run' },
+    { skill: 'code-review', plugin: 'mattpocock-skills', when: 'Before you open the PR, run', note: ' on your own diff against the ticket and CODING_STANDARDS.md' },
     { skill: 'blast-radius', plugin: 'pstack', when: 'Before you open the PR, run' },
     { skill: 'pr', plugin: 'mattpocock-skills', when: 'Before you open the PR, run', note: ' for the PR body' }
   ],
@@ -56,6 +57,7 @@ const STEPS = {
 };
 const coded = (role) => (STEPS[role] || []).filter((st) => !st.optional).map((st) => st.plugin + ':' + st.skill);
 const LINE = { dev: 'the PR body', reviewer: 'each review comment' };
+const SELF_REVIEW = ' Fix what it finds. Start another PR body line "Self-review: " with what you checked and fixed, or "nothing found".';
 
 const modelOk = (v) => typeof v === 'string' && (v === '' || MODEL.test(v));
 function names(v) {
@@ -188,6 +190,7 @@ function brief(role, opts) {
     (called.length ? ' Use these skills where they fit: ' + called.join(', ') + '.' : '') +
     (read.length ? ' These skills cannot be called, so read the file of each and follow it where it fits: ' + read.join('; ') + '.' : '') +
     (LINE[role] ? ' Put a line in ' + LINE[role] + ' that starts "Skills run: " and lists the skills you ran, or says "Skills run: none".' : '') +
+    (role === 'dev' && list.includes('mattpocock-skills:code-review') ? SELF_REVIEW : '') +
     ' If one is not installed or cannot be called or read, carry on without it. Where a skill and CLAUDE.md or the constitution differ, the repo\'s rules win. ';
 }
 
