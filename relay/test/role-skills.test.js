@@ -64,10 +64,10 @@ test('a brief names its installed skills, #office says once what is missing, and
   const office = async () => (await R.call('GET', '/chat/office')).body.posts.map((p) => p.text);
 
   // Settings marks each skill on a list as installed or not found.
-  const dev = (await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'devSkills');
+  const dev = (await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'devExtraSkills');
   assert.strictEqual(dev.kind, 'skills');
-  assert.deepStrictEqual(dev.skills.map((s) => s.name + ' ' + s.installed), ['mattpocock-skills:implement true', 'mattpocock-skills:diagnosing-bugs true', 'mattpocock-skills:codebase-design true',
-    'pstack:blast-radius false', 'pstack:principle-prove-it-works false', 'mattpocock-skills:pr true']);
+  assert.deepStrictEqual(dev.skills.map((s) => s.name + ' ' + s.installed), ['mattpocock-skills:codebase-design true', 'pstack:principle-prove-it-works false']);
+  assert.deepStrictEqual(dev.coded.map((s) => s.name + ' ' + s.installed), ['mattpocock-skills:implement true', 'mattpocock-skills:diagnosing-bugs true', 'pstack:blast-radius false', 'mattpocock-skills:pr true']);
 
   const first = await brief('First');
   assert.ok(first.startsWith('/mattpocock-skills:implement Your task is to build this now: First.'), 'a person-only implement starts the session as a slash command: ' + first.slice(0, 120));
@@ -84,10 +84,11 @@ test('a brief names its installed skills, #office says once what is missing, and
   assert.match(notices[0], /\/plugin marketplace add cursor\/plugins, then \/plugin install pstack@cursor-plugins/);
 
   // A bad list is refused, and an empty one leaves the paragraph out.
-  const bad = await R.call('POST', '/settings', { values: { devSkills: 'tdd; rm -rf /' } });
+  const bad = await R.call('POST', '/settings', { values: { devExtraSkills: 'tdd; rm -rf /' } });
   assert.deepStrictEqual([bad.status, bad.body.error], [400, 'bad_value']);
-  assert.strictEqual((await R.call('POST', '/settings', { values: { devSkills: '' } })).status, 200);
-  assert.ok(!/run mattpocock|Use these skills/.test(await brief('Third')), 'an empty list names no skills');
+  assert.strictEqual((await R.call('POST', '/settings', { values: { devExtraSkills: '' } })).status, 200);
+  const third = await brief('Third');
+  assert.ok(third.startsWith('/mattpocock-skills:implement ') && third.includes('mattpocock-skills:diagnosing-bugs') && !third.includes('Use these skills'), 'empty extras leave the coded skills and no others');
 });
 
 test('a skill only a person can run is named with its SKILL.md to read, and a callable one is not', async (t) => {
