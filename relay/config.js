@@ -62,7 +62,7 @@ const SETTINGS = [
     what: 'After an automatic reviewer posts and its turn ends, the relay waits this long, then ends the session and frees its desk.' },
   { name: 'autopilotExhibit', group: 'Autopilot', tab: 'autopilot', label: 'Merge only when Exhibit passes', kind: 'bool', def: false,
     what: 'Level 6. Autopilot also needs the verdict that the nightly Exhibit run stored for the PR\'s head commit (on the exhibit-data branch) to say meets_policy before it merges. It waits while none is stored for the current head, and hands the PR to you when Exhibit says needs_person or error. The nightly run must have checked the PR, or Autopilot never merges it. Off by default.' },
-  { name: 'autopilotMerges', group: 'Autopilot', tab: 'autopilot', label: 'Merges a day', unit: 'merges', def: 10, min: 1, max: 50,
+  { name: 'autopilotMerges', group: 'Autopilot', tab: 'autopilot', label: 'Merges a day', unit: 'merges', def: 10, min: 1, max: 200,
     what: 'The most PRs that Autopilot merges in one day. After that, a PR that is ready waits for you or for the next day.' },
   { name: 'autopilotMainMerges', group: 'Autopilot', tab: 'autopilot', label: 'Merges of main in a row', unit: 'merges', def: 4, min: 1, max: 20,
     what: 'A Dev that merges main as asked is not failing when main moves again and the PR conflicts again. Autopilot asks again. If this many merges of main in a row each conflicted again, it puts the task in Waiting on you and says main kept moving.' },

@@ -66,3 +66,22 @@ test('a bad value changes nothing, and no session can read or change the setting
   // From another site, refused.
   assert.strictEqual((await R.call('GET', '/settings', undefined, { Authorization: 'Bearer test-key', Origin: 'https://example.com' })).status, 403);
 });
+
+test('Merges a day takes 1 to 200 and keeps its default of 10', async (t) => {
+  const R = await relay({});
+  t.after(() => R.stop());
+  let r = await R.call('GET', '/settings');
+  const s = value(r.body, 'autopilotMerges');
+  assert.deepStrictEqual([s.value, s.def, s.min, s.max], [10, 10, 1, 200]);
+  for (const ok of [80, 200, 1]) {
+    r = await R.call('POST', '/settings', { values: { autopilotMerges: ok } });
+    assert.strictEqual(r.status, 200, `${ok} accepted`);
+    assert.strictEqual(value((await R.call('GET', '/settings')).body, 'autopilotMerges').value, ok);
+  }
+  for (const bad of [201, 0]) {
+    r = await R.call('POST', '/settings', { values: { autopilotMerges: bad } });
+    assert.strictEqual(r.status, 400, `${bad} refused`);
+    assert.strictEqual(r.body.error, 'bad_value');
+  }
+  assert.strictEqual(value((await R.call('GET', '/settings')).body, 'autopilotMerges').value, 1, 'a refused value changes nothing');
+});
