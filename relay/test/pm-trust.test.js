@@ -94,6 +94,24 @@ test('rung 2, Hold and propose: a duplicate answer files a proposal, the ticket 
   assert.strictEqual((await ticket(dup)).status, 'ready');
 });
 
+test('rung 2: an answer the proposal refuses still counts as given, so Autopilot does not wait out the limit', async (t) => {
+  const { R, ap, ticket, ready, triage, pmSeat, taskOf } = await room({ RELAY_PM_CHECK_MS: '600000' });
+  t.after(R.stop);
+  assert.strictEqual((await rung(R, 2)).status, 200);
+  const gone = await triage('Rejected work');
+  assert.strictEqual((await R.call('POST', '/tickets/' + gone + '/move', { to: 'rejected' })).status, 200);
+  const id = await ready('Work that repeats a rejected ticket');
+  const seat = await pmSeat();
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
+  await H.until(() => seat.asked(id), 'the check brief');
+  const r = await seat.advise(id, { answer: 'duplicate', of: gone, why: 'Same work.' });
+  assert.strictEqual(r.status, 400, JSON.stringify(r.body));
+  assert.match(r.body.message, /the proposal was refused/);
+  await H.until(() => taskOf(id), 'Autopilot to start it without waiting out the limit');
+  assert.strictEqual((await ticket(id)).status, 'started');
+  assert.doesNotMatch((await ap()).idle || '', /Waiting for the PM/);
+});
+
 test('rung 2: an "another first" answer makes Autopilot check the named ticket next', async (t) => {
   const { R, ticket, ready, pmSeat, taskOf } = await room({ RELAY_PM_CHECK_MS: '60000' });
   t.after(R.stop);

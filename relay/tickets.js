@@ -547,11 +547,17 @@ function advise(channel, ticket, body, agent) {
     let did = 'advised';
     if (rung >= trust.HOLD && HOLDS[advice.answer]) {
       const proposed = await propose(channel, now, { action: HOLDS[advice.answer], ids: advice.of ? [advice.of] : [], why: advice.why }, agent);
-      if (!proposed[1].ok) return [proposed[0], Object.assign({}, proposed[1], { message: 'Your advice is on the ticket, but the proposal was refused: ' + proposed[1].message })];
+      if (!proposed[1].ok) {
+        pmCheck.answered(channel, now.id, advice, 'advised');
+        return [proposed[0], Object.assign({}, proposed[1], { message: 'Your advice is on the ticket, but the proposal was refused: ' + proposed[1].message })];
+      }
       did = 'proposed';
       if (rung >= trust.MERGE) {
         const decided = await decide(channel, now, { decision: 'approve' }, 'PM');
-        if (!decided[1].ok) return [decided[0], Object.assign({}, decided[1], { message: 'Your advice is on the ticket and the proposal waits for the person, but carrying it out failed: ' + decided[1].message })];
+        if (!decided[1].ok) {
+          pmCheck.answered(channel, now.id, advice, 'proposed');
+          return [decided[0], Object.assign({}, decided[1], { message: 'Your advice is on the ticket and the proposal waits for the person, but carrying it out failed: ' + decided[1].message })];
+        }
         did = 'carried out';
         const carried = HOLDS[advice.answer] === 'merge' ? 'merged it into ' + advice.of : 'closed it';
         await addNote(channel, now, { text: 'PM trust is Close and merge, so the PM ' + carried + ': ' + advice.why + ' To bring it back, move it to Triage.' }, agent);
