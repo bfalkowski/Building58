@@ -122,18 +122,20 @@ test.describe('the elevator, with WebGL, in software', () => {
     await until(p, () => [...document.querySelectorAll('.tag')].some((t) => !t.hidden));
     await p.page.evaluate(() => { const css = document.createElement('style'); css.textContent = '.tag { font-size: 30px; }'; document.head.append(css); });
     const covered = await p.page.evaluate(async (a) => {
-      const l = window.run.level(), button = [-2.71, 1.3, -4.915], found = [];
+      const l = window.run.level(), button = [-2.71, 1.3, -4.915], found = []; let fewest = Infinity;
       for (let px = -180; px <= 120; px += 12) {
         const d = px / a.wall;
         window.run.direct({ pos: [l.camera[0] + d, l.camera[1], l.camera[2]], target: [button[0] + d, button[1], button[2]] });
         await new Promise((r) => requestAnimationFrame(r));
+        fewest = Math.min(fewest, [...document.querySelectorAll('.tag')].filter((t) => !t.hidden).length);
         const b = window.run.level().buttons.find((x) => x.floor === 'exec');
         const top = document.elementFromPoint(b.x, b.y);
         if (!top || top.id !== 'world') found.push({ px, x: Math.round(b.x), y: Math.round(b.y), top: top && top.tagName + '.' + top.className });
       }
-      return found;
+      return { found, fewest };
     }, aimed);
-    assert.deepStrictEqual(covered, [], 'the wall button is never under a tag: ' + JSON.stringify(aimed));
+    assert.ok(covered.fewest > 0, 'tags are shown at every step of the sweep: ' + JSON.stringify(covered));
+    assert.deepStrictEqual(covered.found, [], 'the wall button is never under a tag: ' + JSON.stringify(aimed));
     assert.deepStrictEqual(p.errors, []);
   }, SOFTWARE);
 
