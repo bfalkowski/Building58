@@ -38,7 +38,7 @@
   const fitWhenLaidOut = () => { try { fit.fit(); return true; } catch (e) { return false; } };
   fitWhenLaidOut();
 
-  let current = null, es = null, chunks = [], timer = null, replaying = false, sending = false;
+  let current = null, es = null, restored = false, chunks = [], timer = null, replaying = false, sending = false;
   const SOLO = new Set(['\r', '\n', '\u0003', '\u0015']);
   function flushKeys() {
     clearTimeout(timer); timer = null;
@@ -77,10 +77,11 @@
     else if (running && Date.now() >= heldUntil) say('Running in ' + home(t.cwd) + ' · session ' + short(t.sessionId), 'on');
   }
   function b64(s) { const bin = atob(s); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
-  function attach(id) {
-    if (current && current.id === id && es) return;
+  function attach(id, auto) {
+    if (current && current.id === id && es) { if (!auto) restored = false; return; }
     flushKeys();
     if (es) es.close();
+    restored = !!auto;
     current = { id, running: false }; store(sessionStorage, 'office.terminal', id);
     stopAsk.hidden = true;
     const stream = es = new EventSource(url('/' + id + '/stream'));
@@ -287,7 +288,7 @@
       label.append(input, ' ' + x.label);
     } else if (x.kind === 'text' || x.kind === 'skills') {
       input.type = 'text'; input.className = 'set-text'; input.spellcheck = false; input.autocomplete = 'off';
-      input.placeholder = x.kind === 'text' ? 'your default' : 'none';
+      input.placeholder = x.kind === 'text' ? 'your default' : 'no extra skills';
       if (x.kind === 'text') input.setAttribute('list', 'set-models');
       input.setAttribute('aria-label', x.label);
       const commit = () => { const v = input.value.trim(); if (v !== settingOf(x.name)) saveSettings({ values: { [x.name]: v } }); };
@@ -304,7 +305,12 @@
     }
     from.className = 'set-from';
     settingInputs.set(x.name, { input, from, reset });
-    return [label, from, reset];
+    if (x.kind !== 'skills') return [label, from, reset];
+    const coded = document.createElement('ul');
+    coded.className = 'set-coded';
+    coded.setAttribute('aria-label', x.label.replace(': extra skills', ': coded skills'));
+    settingInputs.get(x.name).coded = coded;
+    return [coded, label, from, reset];
   }
   function drawSettings(r) {
     if (!r || !r.ok) return;
@@ -330,6 +336,7 @@
       c.from.textContent = fromText(x) + (x.kind === 'skills' ? skillsText(x) : x.kind === 'bool' || x.kind === 'text' ? '' : ' · ' + x.min + ' to ' + x.max + (x.from === 'default' ? '' : ' · default ' + x.def))
         + (x.name === 'leadReviews' && !x.value && trust.autopilot && trust.autopilot.on ? ' · on while Autopilot runs' : '');
       c.reset.hidden = x.from !== 'page';
+      if (c.coded) c.coded.replaceChildren(...(x.coded || []).map((k) => { const li = document.createElement('li'); li.textContent = k.name + (k.installed ? k.manual ? ' (read from its file)' : '' : ' (missing, the brief leaves it out)'); return li; }));
       markRow(c.row, JSON.stringify(x.value) !== JSON.stringify(x.def));
     }
     drawLevels();
@@ -768,6 +775,12 @@
     if (!askYes.disabled) askYes.click();
   });
 
+  window.addEventListener('office:view3d', (ev) => {
+    if (ev.detail !== 'frozen' || !es || !restored) return;
+    flushKeys(); es.close(); es = null; current = null; restored = false;
+    store(sessionStorage, 'office.terminal', null); show();
+    say('The 3D view is frozen, so no terminal is open. Click a worker to open its session.', '');
+  });
   window.addEventListener('office:session', (ev) => {
     const id = ev.detail && ev.detail.terminal;
     if (!terms.some((t) => t.id === id && t.running)) { say('That session is not running any more.', 'off'); return; }
@@ -839,7 +852,8 @@
     const running = r.terminals.filter((t) => t.running), saved = store(sessionStorage, 'office.terminal');
     const lastSession = store(sessionStorage, 'office.session');
     const open = running.find((t) => t.id === saved) || running.find((t) => lastSession && t.sessionId === lastSession) || running[running.length - 1];
-    if (open) attach(open.id);
+    if (open && window.officeView3d && window.officeView3d.mode() === 'frozen') say('The 3D view is frozen, so no terminal is open. Click a worker to open its session.', '');
+    else if (open) attach(open.id, true);
     else {
       say('Ready. Pick a folder and add a worker.', '');
       term.write('\x1b[2mPick a folder, then press Add worker. Each session gets its own person in the room above. Click a person to see their session here.\x1b[0m\r\n');

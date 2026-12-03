@@ -6,6 +6,7 @@
 'use strict';
 
 const KEEP_DAYS = 90;
+const KEEP_MOVES_DAYS = 30, MAX_MOVES = 100;
 const OUTCOMES = ['success', 'flawed', 'blocked', 'manual'];
 const BLOCKED = {
   question: 'a session was at a question',
@@ -31,13 +32,14 @@ const MANUAL = {
   'merged-by-person': 'a person merged it'
 };
 const REASONS = Object.assign({}, BLOCKED, MANUAL);
-const FIELDS = ['task', 'ticket', 'kind', 'pr', 'startedAt', 'briefedAt', 'prAt', 'verdicts', 'mergedAt', 'mergedBy', 'handed', 'blocked', 'fixAfter'];
+const FIELDS = ['task', 'ticket', 'kind', 'pr', 'startedAt', 'briefedAt', 'prAt', 'verdicts', 'mergedAt', 'mergedBy', 'handed', 'blocked', 'fixAfter', 'moves'];
 
+const { oneLine } = require('./clean.js');
 const iso = (at) => new Date(at).toISOString();
 const id = (x) => (typeof x === 'string' && /^[\w.:/#-]{1,200}$/.test(x) ? x : null);
 
 function start({ task, ticket, kind, at }) {
-  return { task: id(task), ticket: id(ticket), kind: id(kind), pr: null, startedAt: iso(at), briefedAt: null, prAt: null, verdicts: [], mergedAt: null, mergedBy: null, handed: null, blocked: null, fixAfter: null };
+  return { task: id(task), ticket: id(ticket), kind: id(kind), pr: null, startedAt: iso(at), briefedAt: null, prAt: null, verdicts: [], mergedAt: null, mergedBy: null, handed: null, blocked: null, fixAfter: null, moves: null };
 }
 function once(run, field, value) {
   if (run[field] !== null && run[field] !== undefined) return false;
@@ -58,6 +60,13 @@ function fromTask(run, task, byAutopilot) {
   const lost = first((x) => x.type === 'note' && /was not delivered/.test(x.note || ''));
   if (lost) changed = block(run, 'brief-not-delivered', lost.at) || changed;
   return changed;
+}
+function keepMoves(run, task) {
+  const moves = ((task && task.history) || []).filter((x) => x.type === 'moved' && x.to && !isNaN(Date.parse(x.at)))
+    .slice(-MAX_MOVES).map((x) => ({ state: oneLine(x.to, 40), at: iso(x.at), by: oneLine(x.by, 40), note: oneLine(x.note, 200) }));
+  if (!moves.length) return false;
+  run.moves = moves;
+  return true;
 }
 function verdict(run, v) {
   if (!v || !['merge', 'fix'].includes(v.kind) || !v.at) return false;
@@ -116,10 +125,14 @@ function dayOf(runs, day) {
 function prune(store, now) {
   const from = now - KEEP_DAYS * 24 * 60 * 60 * 1000;
   let changed = false;
-  for (const [k, r] of Object.entries(store)) if (!(Date.parse(r.startedAt) >= from)) { delete store[k]; changed = true; }
+  const movesFrom = now - KEEP_MOVES_DAYS * 24 * 60 * 60 * 1000;
+  for (const [k, r] of Object.entries(store)) {
+    if (!(Date.parse(r.startedAt) >= from)) { delete store[k]; changed = true; }
+    else if (r.moves && !(Date.parse(r.startedAt) >= movesFrom)) { r.moves = null; changed = true; }
+  }
   return changed;
 }
 
-const viewOf = (run) => Object.assign({}, run, { outcome: outcomeOf(run) });
+const viewOf = (run) => { const { moves, ...rest } = run; return Object.assign(rest, { outcome: outcomeOf(run) }); };
 
-module.exports = { start, fromTask, verdict, merged: mergedBy, names, hand, block, fixAfter, outcomeOf, dayOf, prune, viewOf, minutes, KEEP_DAYS, OUTCOMES, REASONS, BLOCKED, MANUAL, FIELDS };
+module.exports = { start, fromTask, keepMoves, verdict, merged: mergedBy, names, hand, block, fixAfter, outcomeOf, dayOf, prune, viewOf, minutes, KEEP_DAYS, OUTCOMES, REASONS, BLOCKED, MANUAL, FIELDS };

@@ -58,19 +58,21 @@ test('a brief names its installed skills, #office says once what is missing, and
   const repo = makeRepo(R.home);
   const brief = async (title) => {
     const task = (await R.call('POST', '/tasks', { title, repo })).body.task;
-    const screen = await until(async () => { const s = await R.screen(task.owner.terminal); return /GOT\[Your task is to build[^\]\r\n]*\]/.test(s) && s; }, 'the whole brief');
-    return screen.match(/GOT\[(Your task is to build[^\]\r\n]*)\]/)[1];
+    const screen = await until(async () => { const s = await R.screen(task.owner.terminal); return /GOT\[[^\]\r\n]*Your task is to build[^\]\r\n]*\]/.test(s) && s; }, 'the whole brief');
+    return screen.match(/GOT\[([^\]\r\n]*Your task is to build[^\]\r\n]*)\]/)[1];
   };
   const office = async () => (await R.call('GET', '/chat/office')).body.posts.map((p) => p.text);
 
   // Settings marks each skill on a list as installed or not found.
-  const dev = (await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'devSkills');
+  const dev = (await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'devExtraSkills');
   assert.strictEqual(dev.kind, 'skills');
-  assert.deepStrictEqual(dev.skills.map((s) => s.name + ' ' + s.installed), ['mattpocock-skills:implement true', 'mattpocock-skills:diagnosing-bugs true', 'mattpocock-skills:codebase-design true',
-    'pstack:blast-radius false', 'pstack:principle-prove-it-works false', 'mattpocock-skills:pr true']);
+  assert.deepStrictEqual(dev.skills.map((s) => s.name + ' ' + s.installed), ['mattpocock-skills:codebase-design true', 'pstack:principle-prove-it-works false']);
+  assert.deepStrictEqual(dev.coded.map((s) => s.name + ' ' + s.installed), ['mattpocock-skills:implement true', 'mattpocock-skills:diagnosing-bugs true', 'pstack:blast-radius false', 'mattpocock-skills:pr true']);
 
   const first = await brief('First');
-  assert.ok(first.includes('For the whole build, run mattpocock-skills:implement (it cannot be called, so read ') && first.includes(' and follow it) (it runs tdd at agreed seams, the full suite at the end, and code-review before the PR). When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run mattpocock-skills:pr for the PR body. Use these skills where they fit: mattpocock-skills:codebase-design (for a change of structure).'), first);
+  assert.ok(first.startsWith('/mattpocock-skills:implement Your task is to build this now: First.'), 'a person-only implement starts the session as a slash command: ' + first.slice(0, 120));
+  assert.ok(!first.includes('For the whole build') && !first.includes('SKILL.md'), 'and the paragraph no longer sends the session to read its file');
+  assert.ok(first.includes('When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run mattpocock-skills:pr for the PR body. Use these skills where they fit: mattpocock-skills:codebase-design (for a change of structure).'), first);
   assert.ok(first.includes('Put a line in the PR body that starts "Skills run: " and lists the skills you ran, or says "Skills run: none".'), first);
   assert.ok(first.includes('Where a skill and CLAUDE.md or the constitution differ, the repo\'s rules win.'));
   assert.ok(!first.includes('pstack:'), 'a skill that is not installed stays out of the brief');
@@ -82,10 +84,11 @@ test('a brief names its installed skills, #office says once what is missing, and
   assert.match(notices[0], /\/plugin marketplace add cursor\/plugins, then \/plugin install pstack@cursor-plugins/);
 
   // A bad list is refused, and an empty one leaves the paragraph out.
-  const bad = await R.call('POST', '/settings', { values: { devSkills: 'tdd; rm -rf /' } });
+  const bad = await R.call('POST', '/settings', { values: { devExtraSkills: 'tdd; rm -rf /' } });
   assert.deepStrictEqual([bad.status, bad.body.error], [400, 'bad_value']);
-  assert.strictEqual((await R.call('POST', '/settings', { values: { devSkills: '' } })).status, 200);
-  assert.ok(!/run mattpocock|Use these skills/.test(await brief('Third')), 'an empty list names no skills');
+  assert.strictEqual((await R.call('POST', '/settings', { values: { devExtraSkills: '' } })).status, 200);
+  const third = await brief('Third');
+  assert.ok(third.startsWith('/mattpocock-skills:implement ') && third.includes('mattpocock-skills:diagnosing-bugs') && !third.includes('Use these skills'), 'empty extras leave the coded skills and no others');
 });
 
 test('a skill only a person can run is named with its SKILL.md to read, and a callable one is not', async (t) => {
@@ -95,10 +98,11 @@ test('a skill only a person can run is named with its SKILL.md to read, and a ca
   const repo = makeRepo(R.home);
   const file = path.join(dir, 'plugins', 'cache', 'cursor-plugins', 'pstack', '1.0.0', 'skills', 'blast-radius', 'SKILL.md');
   const task = (await R.call('POST', '/tasks', { title: 'Build it', repo })).body.task;
-  const screen = await until(async () => { const s = await R.screen(task.owner.terminal); return /GOT\[Your task is to build[^\]\r\n]*\]/.test(s) && s; }, 'the whole brief');
-  const brief = screen.match(/GOT\[(Your task is to build[^\]\r\n]*)\]/)[1];
+  const screen = await until(async () => { const s = await R.screen(task.owner.terminal); return /GOT\[[^\]\r\n]*Your task is to build[^\]\r\n]*\]/.test(s) && s; }, 'the whole brief');
+  const brief = screen.match(/GOT\[([^\]\r\n]*Your task is to build[^\]\r\n]*)\]/)[1];
   assert.ok(brief.includes('Before you open the PR, run pstack:blast-radius (it cannot be called, so read ' + file + ' and follow it), then mattpocock-skills:pr for the PR body.'), brief);
-  assert.strictEqual(brief.split('SKILL.md').length, 3, 'only the two person-only skills, implement and blast-radius, get a path');
+  assert.ok(brief.startsWith('/mattpocock-skills:implement Your task'), brief.slice(0, 80));
+  assert.strictEqual(brief.split('SKILL.md').length, 2, 'only blast-radius gets a path: implement is typed as its slash command');
   // The path is local: it stays out of Settings and #office.
   const settings = JSON.stringify((await R.call('GET', '/settings')).body.settings);
   assert.ok(!settings.includes(file), 'no path in Settings');
@@ -106,4 +110,23 @@ test('a skill only a person can run is named with its SKILL.md to read, and a ca
   const office = (await R.call('GET', '/chat/office')).body.posts.map((p) => p.text).join(' ');
   assert.match(office, /pstack:principle-prove-it-works/, 'the one still missing is said');
   assert.ok(!office.includes(dir), 'no path in #office');
+});
+
+test('an idea reaches the PM as the to-tickets slash command when that skill is person-only, and as plain text when it is not installed', async (t) => {
+  const seen = async (R, id) => { const s = await until(async () => { const x = await R.screen(id); return /GOT\[[^\]\r\n]*You are the product manager[^\]\r\n]*\]/.test(x) && x; }, 'the PM brief'); return s.match(/GOT\[([^\]\r\n]*You are the product manager[^\]\r\n]*)\]/)[1]; };
+  const have = fakeClaude({ 'mattpocock-skills@claude-plugins-official': { skills: { 'engineering/to-tickets': 'disable-model-invocation: true\n' } } });
+  const R = await relay({ CLAUDE_CONFIG_DIR: have });
+  t.after(async () => { await R.stop(); fs.rmSync(have, { recursive: true, force: true }); });
+  const repo = makeRepo(R.home);
+  const ask = await R.call('POST', '/tickets/ask', { idea: 'A radio', repo });
+  assert.strictEqual(ask.status, 201, JSON.stringify(ask.body));
+  const brief = await seen(R, ask.body.terminal);
+  assert.ok(brief.startsWith('/mattpocock-skills:to-tickets You are the product manager'), brief.slice(0, 100));
+  assert.ok(!brief.includes('When an idea becomes tickets'), 'the paragraph does not tell it to read the file as well');
+
+  const none = fakeClaude({ 'other@somewhere': { skills: { thing: '' } } });
+  const R2 = await relay({ CLAUDE_CONFIG_DIR: none });
+  t.after(async () => { await R2.stop(); fs.rmSync(none, { recursive: true, force: true }); });
+  const ask2 = await R2.call('POST', '/tickets/ask', { idea: 'A radio', repo: makeRepo(R2.home) });
+  assert.ok((await seen(R2, ask2.body.terminal)).startsWith('You are the product manager'), 'with the skill not installed the text goes in as before');
 });

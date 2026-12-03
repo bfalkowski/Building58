@@ -3,8 +3,9 @@
 // the side arrows take the camera around what it looks at, up and down raise and lower it, + and - zoom, and the house goes back
 // to the world's first view. Hold a button to keep going. With a pad button or the scene in focus,
 // the arrow keys, + and - do the same, and Home (or 0) goes back.
-// The button between - and + hides the pad, leaving one button that shows it again. This browser
-// keeps the choice, for every world. With the pad hidden, the keys still work on the scene.
+// The button between - and + hides the whole pad, with no button left over the scene. Show the camera pad
+// in Settings brings it back (NavPad.setShown). Both write one choice, which this browser keeps. With the
+// pad hidden, the keys still work on the scene.
 //
 // It moves the camera the way a drag does, then lets the controls apply the world's own limits,
 // and it tells the controls a move started, so the world stops its opening glide or a follow.
@@ -28,19 +29,15 @@
 .navpad svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .navpad button[data-pad="toggle"] { background: transparent; color: rgba(244, 241, 234, 0.7); }
 .navpad button[data-pad="toggle"]:hover { background: rgba(255, 255, 255, 0.14); color: #f4f1ea; }
-.navpad.navpad-hidden { grid-template-columns: 34px; grid-template-rows: 34px; grid-template-areas: "toggle"; padding: 4px; }
-.navpad.navpad-hidden button[data-dir] { display: none; }
-.navpad.navpad-hidden button[data-pad="toggle"] { background: rgba(255, 255, 255, 0.1); color: #f4f1ea; }
-@media (pointer: coarse) { .navpad { grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(4, 42px); } .navpad button { width: 42px; height: 42px; }
-  .navpad.navpad-hidden { grid-template-columns: 42px; grid-template-rows: 42px; } }
+.navpad.navpad-hidden { display: none; }
+@media (pointer: coarse) { .navpad { grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(4, 42px); } .navpad button { width: 42px; height: 42px; } }
 `;
   const ICON = {
     up: '<path d="M5 14l7-7 7 7"/>', down: '<path d="M5 10l7 7 7-7"/>',
     left: '<path d="M14 5l-7 7 7 7"/>', right: '<path d="M10 5l7 7-7 7"/>',
     in: '<path d="M12 5v14M5 12h14"/>', out: '<path d="M5 12h14"/>',
     home: '<path d="M4 11l8-7 8 7"/><path d="M6.5 9.5V19h11V9.5"/>',
-    hide: '<path d="M6 9l6 6 6-6"/>',
-    show: '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>'
+    hide: '<path d="M6 9l6 6 6-6"/>'
   };
   const HIDDEN_KEY = 'navpad-hidden';
   function keptHidden() { try { return localStorage.getItem(HIDDEN_KEY) === '1'; } catch (e) { return false; } }
@@ -114,17 +111,15 @@
     });
     const toggle = document.createElement('button');
     toggle.type = 'button'; toggle.dataset.pad = 'toggle'; toggle.style.gridArea = 'toggle';
-    function setHidden(on, keep) {
+    toggle.setAttribute('aria-label', 'Hide the pad'); toggle.title = 'Hide the pad. Show the camera pad in Settings brings it back.';
+    toggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON.hide + '</svg>';
+    function setHidden(on) {
       pad.classList.toggle('navpad-hidden', on);
-      const label = on ? 'Show the pad' : 'Hide the pad';
-      toggle.setAttribute('aria-label', label); toggle.title = label; toggle.setAttribute('aria-expanded', String(!on));
-      toggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[on ? 'show' : 'hide'] + '</svg>';
       if (on && held) stop();
-      if (keep) keepHidden(on);
     }
-    toggle.addEventListener('click', () => setHidden(!pad.classList.contains('navpad-hidden'), true));
+    toggle.addEventListener('click', () => setShown(false));
     pad.appendChild(toggle);
-    setHidden(keptHidden(), false);
+    setHidden(keptHidden());
     ['pointerdown', 'pointerup', 'click', 'wheel'].forEach((t) => pad.addEventListener(t, (e) => e.stopPropagation()));
     stage.appendChild(pad);
 
@@ -145,12 +140,24 @@
 
     const handle = {
       el: pad, press: (dir, secs) => move(dir, secs === undefined ? KEY_PRESS_SECONDS : secs),
-      hidden: () => pad.classList.contains('navpad-hidden'), setHidden: (on) => setHidden(!!on, true),
+      hidden: () => pad.classList.contains('navpad-hidden'), setHidden,
+      dispose() {
+        stop(); setHidden(true);
+        if (canvas) canvas.removeEventListener('keydown', onKey);
+        pad.remove();
+        const at = pads.indexOf(handle);
+        if (at >= 0) pads.splice(at, 1);
+      },
       angles: () => { offset.copy(camera.position).sub(controls.target); sph.setFromVector3(offset); return { theta: sph.theta, phi: sph.phi, radius: sph.radius }; }
     };
     pads.push(handle);
     return handle;
   }
 
-  window.NavPad = { attach, pads };
+  function setShown(on) {
+    keepHidden(!on);
+    for (const h of pads) h.setHidden(!on);
+    window.dispatchEvent(new CustomEvent('navpad:shown', { detail: !!on }));
+  }
+  window.NavPad = { attach, pads, shown: () => !keptHidden(), setShown };
 })();

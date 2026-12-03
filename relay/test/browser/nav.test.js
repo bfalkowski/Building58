@@ -1,6 +1,6 @@
 // The on-screen pad (shared/nav.js) in each world, drawn in software: holding an arrow takes the
 // camera around, a key does a step, + zooms in, and the house goes back to the first view. With
-// no WebGL there is no scene to move, so there is no pad.
+// no WebGL there is no scene to move, so there is no pad. Show the camera pad in Settings hides and shows it.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -55,16 +55,22 @@ test.describe('hiding the pad, with WebGL, in software', () => {
   test.before(async () => { o = await office({ webgl: true }); });
   test.after(() => o && o.stop());
 
-  pageTest('the pad hides and shows, this browser keeps the choice, and the keys still work', () => o, async (p) => {
-    const page = p.page, url = 'http://127.0.0.1:' + o.R.port + '/office/';
-    const toggle = page.locator('.navpad button[data-pad="toggle"]'), home = page.locator('.navpad button[data-dir="home"]');
-    await page.goto(url);
+  pageTest('the pad hides whole, Settings shows it again with one choice, this browser keeps it, and the keys still work', () => o, async (p) => {
+    const page = p.page;
+    const toggle = page.locator('.navpad button[data-pad="toggle"]'), home = page.locator('.navpad button[data-dir="home"]'), box = page.locator('#set-navpad');
+    const setting = async () => {
+      await page.click('#cc-settings');
+      await page.evaluate(() => window.settingsTabs.show('room'));
+    };
+    await p.open();
     await home.waitFor();
     assert.strictEqual(await toggle.getAttribute('aria-label'), 'Hide the pad');
+    await setting();
+    assert.strictEqual(await box.isChecked(), true, 'the pad is on by default');
+    await page.click('#settings-close');
     await toggle.click();
-    assert.ok(!(await home.isVisible()), 'hidden, the move buttons go');
-    assert.ok(await toggle.isVisible(), 'and one button stays');
-    assert.strictEqual(await toggle.getAttribute('aria-label'), 'Show the pad');
+    assert.strictEqual(await page.locator('.navpad').isVisible(), false, 'the whole pad goes');
+    assert.strictEqual(await page.locator('#stage button:visible').filter({ hasNotText: /./ }).count(), 0, 'no small button is left over the scene');
 
     const theta = () => page.evaluate(() => window.NavPad.pads[0].angles().theta);
     const before = await theta();
@@ -72,11 +78,16 @@ test.describe('hiding the pad, with WebGL, in software', () => {
     await page.keyboard.press('ArrowLeft');
     assert.ok(await theta() < before - 0.05, 'with the pad hidden, the arrow keys still turn the scene');
 
+    await setting();
+    assert.strictEqual(await box.isChecked(), false, 'Settings and the pad share the choice');
+    await page.click('#settings-close');
     await page.reload();
-    await toggle.waitFor();
-    assert.ok(!(await home.isVisible()), 'after a reload the pad is still hidden');
-    await toggle.click();
-    assert.ok(await home.isVisible(), 'the button shows it again');
+    await page.evaluate(() => window.run.ready());
+    assert.strictEqual(await page.locator('.navpad').isVisible(), false, 'after a reload the pad is still hidden');
+    await setting();
+    await box.check();
+    await page.click('#settings-close');
+    assert.strictEqual(await home.isVisible(), true, 'the setting shows the pad at once');
     await page.reload();
     await home.waitFor();
     assert.strictEqual(await toggle.getAttribute('aria-label'), 'Hide the pad', 'and that is kept too');
