@@ -39,3 +39,28 @@ test('a commit only on unpushed local main is refused, a pushed one is taken', a
   const taken = await propose(pushed);
   assert.deepStrictEqual([taken.status, taken.body.did], [200, 'proposed'], JSON.stringify(taken.body));
 });
+
+test('a base not on the remote yet, or a remote that is gone, is refused', async (t) => {
+  const R = await H.relay({});
+  t.after(R.stop);
+  const repo = H.makeRepo(R.home);
+  const bare = path.join(R.home, 'remote.git');
+  git(repo, 'init', '-q', '--bare', bare);
+  git(repo, 'remote', 'add', 'origin', bare);
+  const sha = commit(repo, 'work.txt');
+
+  const mine = (await R.call('POST', '/tickets', { title: 'Already done', repo })).body.ticket;
+  const task = (await R.call('POST', '/tickets/' + mine.id + '/start', {})).body.task;
+  const token = await H.until(() => { try { return { 'X-Office-Token': H.sessionToken(task.owner.sessionId) }; } catch (e) { return null; } }, 'the token');
+  const propose = () => R.call('POST', '/tickets/' + mine.id + '/propose', { action: 'close', commit: sha, why: 'x' }, token);
+
+  const unpushed = await propose();
+  assert.deepStrictEqual([unpushed.status, unpushed.body.error], [409, 'not_on_main']);
+  assert.match(unpushed.body.message, /main is not on origin yet/);
+
+  git(repo, 'push', '-q', 'origin', 'main');
+  fs.renameSync(bare, bare + '.gone');
+  const gone = await propose();
+  assert.deepStrictEqual([gone.status, gone.body.error], [409, 'not_on_main']);
+  assert.match(gone.body.message, /origin could not be reached/);
+});
