@@ -126,6 +126,8 @@ test('a count has no number for a week of fewer than 7 days, and the days of eac
   assert.strictEqual(by('merged').nowDays < 7, true);
   assert.strictEqual(by('medianMinutes').now, 60, 'a median is still read from a part week');
   assert.strictEqual(by('merged').firstDays, by('merged').nowDays);
+  assert.match(by('merged').note, /^The first week recorded has only 3 days kept\. A count needs 7 days in a week: this week has 3, the week before has 0\.$/);
+  assert.strictEqual(by('medianMinutes').note, 'The first week recorded has only 3 days kept.');
 });
 
 test('a merge 60 days old is backfilled on the first record', () => {

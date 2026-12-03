@@ -7538,6 +7538,18 @@
                     },
                     "line": {
                       "type": "string"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "firstDays": {
+                      "type": "number"
+                    },
+                    "lastDays": {
+                      "type": "number"
+                    },
+                    "nowDays": {
+                      "type": "number"
                     }
                   },
                   "required": [

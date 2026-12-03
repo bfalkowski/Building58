@@ -129,6 +129,13 @@ function lineOf(m, last, now, verdict) {
   return m.name + ': ' + text(m, last) + ' a week ago, ' + text(m, now) + ' now, ' + (verdict === 'same' ? 'no change' : verdict) + '.';
 }
 
+function noteOf(m, firstDays, lastDays, nowDays) {
+  const out = [];
+  if (firstDays && firstDays < WEEK) out.push('The first week recorded has only ' + firstDays + ' days kept.');
+  if (COUNTS.includes(m.key) && (lastDays < WEEK || nowDays < WEEK)) out.push('A count needs 7 days in a week: this week has ' + nowDays + ', the week before has ' + lastDays + '.');
+  return out.join(' ');
+}
+
 function view(store, channel, now) {
   const rows = store.days[channel] || {}, keys = Object.keys(rows).sort();
   const today = dayOf(now);
@@ -143,8 +150,9 @@ function view(store, channel, now) {
   const daysOf = (w) => (w ? w.days : 0);
   const measures = MEASURES.map((m) => {
     const last = get(windows.lastWeek, m.key), cur = get(windows.thisWeek, m.key), first = get(windows.firstWeek, m.key);
+    const days = [daysOf(windows.firstWeek), daysOf(windows.lastWeek), daysOf(windows.thisWeek)];
     const verdict = verdictOf(m, last, cur), sinceFirst = verdictOf(m, first, cur);
-    return { key: m.key, name: m.name, better: m.better, unit: m.unit, firstDays: daysOf(windows.firstWeek), lastDays: daysOf(windows.lastWeek), nowDays: daysOf(windows.thisWeek), first, last, now: cur, arrow: arrowOf(last, cur), verdict, sinceFirst, line: lineOf(m, last, cur, verdict) };
+    return { key: m.key, name: m.name, better: m.better, unit: m.unit, firstDays: daysOf(windows.firstWeek), lastDays: daysOf(windows.lastWeek), nowDays: daysOf(windows.thisWeek), note: noteOf(m, days[0], days[1], days[2]), first, last, now: cur, arrow: arrowOf(last, cur), verdict, sinceFirst, line: lineOf(m, last, cur, verdict) };
   });
   const names = findings.NAMES, label = (w, n, k) => (w && w.labels[n] ? w.labels[n][k] : 0);
   const per = (w, n) => (w && w.prs ? round1(label(w, n, 'fixNow') / w.prs) : null);
