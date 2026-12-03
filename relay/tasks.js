@@ -134,12 +134,12 @@ function lintLine(folder) {
 }
 
 const COMMON_FINDINGS = [
-  'The manual, the Settings text and the PR description say what the code now does.',
-  'Each new behavior has a test, with its edge cases and the wiring between parts, not only the pure function.',
-  'Each test can fail: it fails without your change, and the PR says you checked.',
-  'No test waits a fixed time or compares the clock: it waits for the event or a condition.',
-  'A step that can fail leaves nothing half done: set state after the call that can fail, or put it back.',
-  'No branch that can never run.',
+  'Manual, Settings, PR match the code.',
+  'Tests cover edges and wiring.',
+  'Each test fails without the change.',
+  'No fixed waits.',
+  'A failure leaves no half state.',
+  'No dead branch.',
 ];
 
 function briefing(task) {
@@ -161,7 +161,7 @@ function briefing(task) {
     ' If none is open, run node ' + cli + ' create "' + WORDING_TICKET + '" --body - <<\'EOF\' with a body naming ' + (task.ticket ? 'this ticket, ' : '') + 'the PR and the exact change.' +
     ' If it says Already filed with (triage) or (ready), post on that ticket as above. If it says (started) or (rejected), file the change as its own ticket titled "' + WORDING_TICKET + ' for ' + (task.ticket || task.branch) + '", with --blocked-by and that ticket\'s id if it started.' +
     ' Only if the code cannot ship without the wording, because the constitution must describe what the code does, put it in this PR and say why there: the PR then waits on the person.';
-  const common = ' Before you open the PR, check the problems reviewers find most often: ' + COMMON_FINDINGS.map((f, i) => (i + 1) + '. ' + f).join(' ');
+  const common = ' Check what reviewers find most often: ' + COMMON_FINDINGS.map((f, i) => (i + 1) + '. ' + f).join(' ');
   const notHere = ' File work your PR calls "not here" or "needs its own ticket" first, and link it. Write "part N of M" in a split PR\'s title.';
   const already = task.ticket ? ' If the work of this ticket is already on ' + task.base + ', do not ask the person and do not open a PR. Find the commit that did it, run the test that proves it, and run node ' + cli + ' not-needed ' + task.ticket + ' --commit <sha> --why \'one line\'. The relay checks the commit is on ' + task.base + ', ends your task and your session, and asks the person to approve closing the ticket.' : '';
   const leave = task.ticket ? ' If you find something the next session on this ticket needs, such as a cause, a trap or a test to run, add it as a note: node ' + cli + ' note ' + task.ticket + ' --body - <<\'EOF\' then the note on the lines below and a last line of only EOF. A note never changes the ticket.' : '';

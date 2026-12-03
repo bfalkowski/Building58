@@ -42,7 +42,7 @@ test('tasks', async (t) => {
     assert.match(out, /use the verify skill \(\.claude\/skills\/verify\/SKILL\.md\)/, 'the brief names the verify skill');
     assert.match(fs.readFileSync(path.join(ROOT, '.claude', 'skills', 'verify', 'SKILL.md'), 'utf8'), /^---\nname: verify\n/, 'the skill the brief names is in this repo');
     // T-387: the brief is one paste, so it stays under a size that Claude Code takes whole.
-    assert.ok(out.match(/GOT\[([^\]]*)\]/)[1].length < 7500, 'the brief is ' + out.match(/GOT\[([^\]]*)\]/)[1].length + ' characters');
+    assert.ok(out.match(/GOT\[([^\]]*)\]/)[1].length < 6500, 'the brief is ' + out.match(/GOT\[([^\]]*)\]/)[1].length + ' characters');
     await sleep(1200);
     assert.strictEqual((await call('GET', '/tasks/' + task.id)).body.task.briefed, false, 'typed is not in: no turn has begun');
     await talk(task.owner.sessionId);
