@@ -31,7 +31,7 @@ const JAM_KINDS = {
 const STALLS = Object.assign({}, JAM_KINDS, { 'dev-stopped': 'Dev stopped with no PR', silent: 'Session silent', 'not-started': 'Not started on its brief', 'brief-lost': 'Brief not delivered', 'nothing-moved': 'Nothing moved it' });
 const BLOCKED_KIND = { 'reviewer-not-started': 'no-first-review', 'dev-gone': 'dev-stopped', 'brief-not-delivered': 'brief-lost', 'conflict-dropped': 'other', stalled: 'nothing-moved' };
 
-const MOVES = ['moved', 'pr', 'merged', 'review', 'review_asked'];
+const MOVES = ['moved', 'pr', 'merged'];
 const PAUSE_NOTE = /^pause:/;
 const counted = (j) => Object.hasOwn(JAM_KINDS, j.kind) && !PAUSE_NOTE.test(j.fix || '');
 const AUTOPILOT = 'autopilot';
@@ -214,8 +214,7 @@ function stallsOf(input, from, now) {
     if (!task) return end;
     const hist = task.history || [], moved = hist.find((x) => MOVES.includes(x.type) && ms(x.at) > from);
     if (moved) return Math.min(end, ms(moved.at));
-    const done = hist.filter((x) => x.type === 'moved' && x.to === 'done').pop();
-    return done ? Math.min(end, Math.max(from, ms(done.at))) : end;
+    return end;
   };
   for (const run of runs) {
     if (run.blocked && BLOCKED_KIND[run.blocked.reason]) add(BLOCKED_KIND[run.blocked.reason], ms(run.blocked.at), blockEnd(run) - ms(run.blocked.at));

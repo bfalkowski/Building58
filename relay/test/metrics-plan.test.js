@@ -296,3 +296,15 @@ test('a stall still open counts to now', () => {
   const k = nothingMoved(stalled('s3', 'T-7', []));
   assert.strictEqual(k.detected.hours, 10);
 });
+
+test('a done move from before the block does not end it, and a review note is not a move', () => {
+  const k = nothingMoved(stalled('s4', 'T-8', [moved(ago(11), 'done', 'you'), { at: iso(ago(9)), type: 'review', pr: PR(8) }]));
+  assert.strictEqual(k.detected.hours, 10);
+});
+
+test('a block that is not stalled ends at the next move too', () => {
+  const pair = stalled('s5', 'T-9', [moved(ago(7), 'in_review')]);
+  pair.run.blocked.reason = 'dev-gone';
+  const k = plan.build({ ...INPUT, runs: [pair.run], tasks: [pair.task], events: [] }).stalls.kinds.find((x) => x.kind === 'dev-stopped');
+  assert.strictEqual(k.detected.hours, 3);
+});
