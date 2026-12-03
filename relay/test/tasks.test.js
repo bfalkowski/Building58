@@ -37,6 +37,7 @@ test('tasks', async (t) => {
     assert.match(out, /cannot ship without the wording/, 'unless the code cannot ship without it');
     // Review of T-239: Already filed also answers for a started or rejected ticket, which nobody can edit.
     assert.match(out, /If it says \(started\) or \(rejected\), file the change as its own ticket titled "CLAUDE\.md and constitution updates for /, 'a started or rejected wording ticket gets a ticket of its own');
+    assert.match(out, /If that post is refused because the ticket closed, file the change as its own ticket then\./, 'a refused post on a closed grouped ticket falls back to its own ticket');
     // T-296: a change to the room page or the routes is checked in a running room, with the repo's verify skill.
     assert.match(out, /use the verify skill \(\.claude\/skills\/verify\/SKILL\.md\)/, 'the brief names the verify skill');
     assert.match(fs.readFileSync(path.join(ROOT, '.claude', 'skills', 'verify', 'SKILL.md'), 'utf8'), /^---\nname: verify\n/, 'the skill the brief names is in this repo');
