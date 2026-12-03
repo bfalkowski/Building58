@@ -4,8 +4,9 @@
 //
 // The hold is one `caffeinate -i -w <relay pid>` (macOS's own tool, no install) that the relay runs while
 // the switch Keep the computer awake (Settings, keepAwake) is on and the room has work: a task that is
-// building, has changes requested or is in review and whose worker session runs, or Autopilot on for any channel. It ends when the work
-// ends or the switch goes off. -w ties it to the relay's process, so it ends with the relay even when the
+// building, has changes requested or is in review with its worker session running, or Autopilot on for any
+// channel. A task whose worker has ended holds nothing, even when a reviewer or Autopilot still works on it.
+// It ends when the work ends or the switch goes off. -w ties it to the relay's process, so it ends with the relay even when the
 // relay crashes and never runs its own clean-up. RELAY_CAFFEINATE names another tool that takes the same
 // arguments, for the tests, and makes the hold work on a system that is not a Mac. With neither, nothing is held.
 //
