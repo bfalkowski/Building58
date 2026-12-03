@@ -2,10 +2,12 @@
 // a model box saves what you type, and a skills list says which skills are not found here.
 'use strict';
 const assert = require('node:assert');
+const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const { office, pageTest } = require('./page.js');
+const { makeRepo, until } = require('../helpers.js');
 
 let o;
 test.before(async () => { o = await office({ env: { CLAUDE_CONFIG_DIR: path.join(os.tmpdir(), 'no-claude-' + process.pid) } }); });
@@ -27,9 +29,57 @@ pageTest('a role\'s model saves from Settings, and its skills say which are miss
   const pm = (await o.R.call('GET', '/settings')).body.settings.find((s) => s.name === 'pmModel');
   assert.deepStrictEqual([pm.value, pm.from], ['sonnet', 'page']);
   // The test's Claude Code folder has no plugins, so every skill on the Dev's list is not found.
-  const skills = page.locator('#set-cfg-roles input[aria-label="Devs: skills"]');
-  assert.match(await skills.inputValue(), /^mattpocock-skills:implement, /);
-  const row = page.locator('#set-cfg-roles .set-row', { has: page.locator('input[aria-label="Devs: skills"]') });
-  assert.match(await row.locator('.set-from').innerText(), /missing: mattpocock-skills:implement, .*pstack:blast-radius/);
+  const extra = page.locator('#set-cfg-roles input[aria-label="Devs: extra skills"]');
+  assert.strictEqual(await extra.inputValue(), 'mattpocock-skills:codebase-design, pstack:principle-prove-it-works');
+  const row = page.locator('#set-cfg-roles .set-row', { has: page.locator('input[aria-label="Devs: extra skills"]') });
+  assert.match(await row.locator('.set-from').innerText(), /missing: mattpocock-skills:codebase-design, pstack:principle-prove-it-works/);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+function installed(skillsByPlugin) {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-claude-')));
+  const list = {}, enabled = {};
+  for (const [id, names] of Object.entries(skillsByPlugin)) {
+    const at = path.join(dir, 'plugins', 'cache', id.split('@')[1], id.split('@')[0], '1.0.0');
+    for (const n of names) {
+      fs.mkdirSync(path.join(at, 'skills', n), { recursive: true });
+      fs.writeFileSync(path.join(at, 'skills', n, 'SKILL.md'), '---\nname: ' + n + '\ndescription: a skill\n---\n');
+    }
+    list[id] = [{ scope: 'user', installPath: at, version: '1.0.0' }];
+    enabled[id] = true;
+  }
+  fs.writeFileSync(path.join(dir, 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: list }));
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ enabledPlugins: enabled }));
+  return dir;
+}
+
+let withSkills, claudeDir;
+test.before(async () => {
+  claudeDir = installed({ 'mattpocock-skills@claude-plugins-official': ['implement', 'diagnosing-bugs', 'pr', 'code-review', 'codebase-design'], 'pstack@cursor-plugins': ['blast-radius', 'sharpen', 'recall'], 'extras@somewhere': ['zzz-extra'] });
+  withSkills = await office({ env: { CLAUDE_CONFIG_DIR: claudeDir, RELAY_WIP_LIMIT: '5' } });
+});
+test.after(async () => { if (withSkills) await withSkills.stop(); if (claudeDir) fs.rmSync(claudeDir, { recursive: true, force: true }); });
+
+pageTest('the coded skills show and cannot be removed, and an extra skill typed in the field reaches the brief', () => withSkills, async (p) => {
+  await p.open();
+  const page = p.page, R = withSkills.R;
+  await page.click('#cc-settings');
+  await page.locator('#settings[open]').waitFor();
+  await page.click('#set-tab-roles');
+  const list = page.locator('#set-cfg-roles ul[aria-label="Devs: coded skills"]');
+  assert.deepStrictEqual(await list.locator('li').allInnerTexts(), ['mattpocock-skills:implement', 'mattpocock-skills:diagnosing-bugs', 'pstack:blast-radius', 'mattpocock-skills:pr']);
+  assert.strictEqual(await list.locator('input, button, textarea, [contenteditable]').count(), 0, 'no way to edit or remove a coded skill');
+  assert.strictEqual(await page.locator('#set-cfg-roles ul[aria-label="Reviewers: coded skills"] li').count(), 2);
+  const extra = page.locator('#set-cfg-roles input[aria-label="Devs: extra skills"]');
+  await extra.fill('extras:zzz-extra');
+  await extra.press('Enter');
+  await page.locator('#settings-said', { hasText: 'Saved.' }).waitFor();
+  assert.strictEqual(await list.locator('li').count(), 4, 'a coded skill stays when the extras change');
+  assert.strictEqual((await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'devExtraSkills').value, 'extras:zzz-extra');
+  const task = (await R.call('POST', '/tasks', { title: 'Extra skill', repo: makeRepo(R.home) })).body.task;
+  const screen = await until(async () => { const v = await R.screen(task.owner.terminal); return /GOT\[Your task is to build[^\]\r\n]*\]/.test(v) && v; }, 'the whole brief');
+  const brief = screen.match(/GOT\[(Your task is to build[^\]\r\n]*)\]/)[1];
+  assert.match(brief, /Use these skills where they fit: [^.]*extras:zzz-extra/, brief);
+  assert.ok(brief.includes('run mattpocock-skills:implement'), 'the coded skills are still named');
   assert.deepStrictEqual(p.errors, []);
 });

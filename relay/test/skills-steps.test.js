@@ -40,7 +40,7 @@ test('with the default lists each role\'s brief names each skill at its step, a 
   assert.ok(of('dev').includes('For the whole build, run mattpocock-skills:implement (it cannot be called, so read ' + file + ' and follow it) (it runs tdd at agreed seams, the full suite at the end, and code-review before the PR). When a test fails'), of('dev'));
   assert.ok(!of('dev').includes('Before you write code'), 'tdd is not on the default list, implement runs it');
   assert.ok(of('reviewer').includes('mattpocock-skills:code-review with the ticket body as its spec (node ' + path.resolve(__dirname, '..', 'ticket.js') + ' show, then the number the PR title starts with)'), of('reviewer'));
-  config.set({ values: { devSkills: 'mattpocock-skills:tdd, ' + config.get('devSkills') } });
+  config.set({ values: { devExtraSkills: 'mattpocock-skills:tdd, ' + config.get('devExtraSkills') } });
   assert.ok(of('dev').includes('Before you write code, run mattpocock-skills:tdd (for a code change). When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run pstack:blast-radius, then mattpocock-skills:pr for the PR body.'), of('dev'));
   assert.ok(of('dev').includes('Use these skills where they fit: mattpocock-skills:codebase-design (for a change of structure), pstack:principle-prove-it-works.'), 'a skill with no step keeps where it fits');
   assert.ok(of('dev').includes('Put a line in the PR body that starts "Skills run: "'));
@@ -57,21 +57,21 @@ test('with the default lists each role\'s brief names each skill at its step, a 
   for (const role of ['lead', 'manager']) assert.ok(of(role).includes('For a pattern ticket (the same jam more than once), run ' + read('retro') + ' on the session logs, and end with proposed checks, rules or brief changes, filed as tickets.'), of(role));
   assert.ok(require('../manager-brief.js').managerBrief({ cli: 'x', skills: of('manager') }).includes('For a pattern ticket'), 'the manager session gets it');
   assert.ok(of('coo').includes('Use these skills where they fit: pstack:principle-explain-the-number.'));
-  config.set({ reset: ['devSkills'] });
+  config.set({ reset: ['devExtraSkills'] });
   const limits = { dev: 1000, reviewer: 600, pm: 1500, lead: 800, manager: 800, coo: 300, security: 300 };
   for (const role of skills.ROLES) assert.ok(Buffer.byteLength(of(role)) <= limits[role], role + ' brief is ' + Buffer.byteLength(of(role)) + ' bytes, over ' + limits[role]);
 
-  const base = config.get('devSkills');
-  config.set({ values: { devSkills: base.replace('mattpocock-skills:implement, ', '').replace(', pstack:blast-radius', '') } });
-  assert.ok(!of('dev').includes('tdd') && !of('dev').includes('blast-radius'), 'a skill taken off the list is not named');
-  assert.ok(of('dev').includes('When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run mattpocock-skills:pr for the PR body.'), of('dev'));
-  config.set({ values: { pmSkills: 'pstack:sharpen, mattpocock-skills:to-tickets, other:missing' } });
-  assert.ok(of('pm').includes('When you check a ticket, run pstack:sharpen on it. When an idea becomes tickets, run'), of('pm'));
-  assert.ok(!of('pm').includes('triage') && !of('pm').includes('to-spec') && !of('pm').includes('other:missing'), 'a skill the person lacks or took off the list is skipped, the rest stays');
-  config.set({ values: { managerSkills: 'other:missing' } });
-  assert.strictEqual(of('manager'), '', 'a list with no installed skill gives no paragraph');
-  config.set({ values: { reviewerSkills: 'pstack:recall' } });
-  assert.ok(!of('reviewer').includes('code-review'), 'the reviewer list decides, not the dev list');
+  config.set({ values: { devExtraSkills: '' } });
+  assert.ok(of('dev').includes('For the whole build, run mattpocock-skills:implement') && of('dev').includes('Before you open the PR, run pstack:blast-radius'), 'the coded skills stay when the extras are empty');
+  assert.ok(!of('dev').includes('codebase-design'), 'an extra taken off is not named');
+  config.set({ values: { pmExtraSkills: 'other:missing' } });
+  assert.ok(of('pm').includes('When you check a ticket, run pstack:sharpen on it.') && of('pm').includes('When an idea becomes tickets, run'), 'the PM keeps its coded skills');
+  assert.ok(!of('pm').includes('other:missing'), 'an extra the person lacks is skipped');
+  config.set({ values: { managerExtraSkills: 'other:missing' } });
+  assert.ok(of('manager').includes('For a pattern ticket') && !of('manager').includes('other:missing'), 'the manager keeps its coded skill');
+  config.set({ values: { reviewerExtraSkills: 'pstack:recall' } });
+  assert.ok(of('reviewer').includes('code-review') && of('reviewer').includes('pstack:recall'), 'the reviewer gets its coded skills and its own extras');
+  assert.ok(!of('dev').includes('recall'), 'the reviewer extras are not the dev\'s');
 });
 
 test('the sampler counts a running session\'s Skill calls by its role, and skips a log that did not grow', () => {

@@ -288,7 +288,7 @@
       label.append(input, ' ' + x.label);
     } else if (x.kind === 'text' || x.kind === 'skills') {
       input.type = 'text'; input.className = 'set-text'; input.spellcheck = false; input.autocomplete = 'off';
-      input.placeholder = x.kind === 'text' ? 'your default' : 'none';
+      input.placeholder = x.kind === 'text' ? 'your default' : 'no extra skills';
       if (x.kind === 'text') input.setAttribute('list', 'set-models');
       input.setAttribute('aria-label', x.label);
       const commit = () => { const v = input.value.trim(); if (v !== settingOf(x.name)) saveSettings({ values: { [x.name]: v } }); };
@@ -305,7 +305,12 @@
     }
     from.className = 'set-from';
     settingInputs.set(x.name, { input, from, reset });
-    return [label, from, reset];
+    if (x.kind !== 'skills') return [label, from, reset];
+    const coded = document.createElement('ul');
+    coded.className = 'set-coded';
+    coded.setAttribute('aria-label', x.label.replace(': extra skills', ': coded skills'));
+    settingInputs.get(x.name).coded = coded;
+    return [coded, label, from, reset];
   }
   function drawSettings(r) {
     if (!r || !r.ok) return;
@@ -331,6 +336,7 @@
       c.from.textContent = fromText(x) + (x.kind === 'skills' ? skillsText(x) : x.kind === 'bool' || x.kind === 'text' ? '' : ' · ' + x.min + ' to ' + x.max + (x.from === 'default' ? '' : ' · default ' + x.def))
         + (x.name === 'leadReviews' && !x.value && trust.autopilot && trust.autopilot.on ? ' · on while Autopilot runs' : '');
       c.reset.hidden = x.from !== 'page';
+      if (c.coded) c.coded.replaceChildren(...(x.coded || []).map((k) => { const li = document.createElement('li'); li.textContent = k.name + (k.installed ? k.manual ? ' (read from its file)' : '' : ' (missing, the brief leaves it out)'); return li; }));
       markRow(c.row, JSON.stringify(x.value) !== JSON.stringify(x.def));
     }
     drawLevels();

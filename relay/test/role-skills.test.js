@@ -64,10 +64,10 @@ test('a brief names its installed skills, #office says once what is missing, and
   const office = async () => (await R.call('GET', '/chat/office')).body.posts.map((p) => p.text);
 
   // Settings marks each skill on a list as installed or not found.
-  const dev = (await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'devSkills');
+  const dev = (await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'devExtraSkills');
   assert.strictEqual(dev.kind, 'skills');
-  assert.deepStrictEqual(dev.skills.map((s) => s.name + ' ' + s.installed), ['mattpocock-skills:implement true', 'mattpocock-skills:diagnosing-bugs true', 'mattpocock-skills:codebase-design true',
-    'pstack:blast-radius false', 'pstack:principle-prove-it-works false', 'mattpocock-skills:pr true']);
+  assert.deepStrictEqual(dev.skills.map((s) => s.name + ' ' + s.installed), ['mattpocock-skills:codebase-design true', 'pstack:principle-prove-it-works false']);
+  assert.deepStrictEqual(dev.coded.map((s) => s.name + ' ' + s.installed), ['mattpocock-skills:implement true', 'mattpocock-skills:diagnosing-bugs true', 'pstack:blast-radius false', 'mattpocock-skills:pr true']);
 
   const first = await brief('First');
   assert.ok(first.includes('For the whole build, run mattpocock-skills:implement (it cannot be called, so read ') && first.includes(' and follow it) (it runs tdd at agreed seams, the full suite at the end, and code-review before the PR). When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run mattpocock-skills:pr for the PR body. Use these skills where they fit: mattpocock-skills:codebase-design (for a change of structure).'), first);
@@ -82,10 +82,11 @@ test('a brief names its installed skills, #office says once what is missing, and
   assert.match(notices[0], /\/plugin marketplace add cursor\/plugins, then \/plugin install pstack@cursor-plugins/);
 
   // A bad list is refused, and an empty one leaves the paragraph out.
-  const bad = await R.call('POST', '/settings', { values: { devSkills: 'tdd; rm -rf /' } });
+  const bad = await R.call('POST', '/settings', { values: { devExtraSkills: 'tdd; rm -rf /' } });
   assert.deepStrictEqual([bad.status, bad.body.error], [400, 'bad_value']);
-  assert.strictEqual((await R.call('POST', '/settings', { values: { devSkills: '' } })).status, 200);
-  assert.ok(!/run mattpocock|Use these skills/.test(await brief('Third')), 'an empty list names no skills');
+  assert.strictEqual((await R.call('POST', '/settings', { values: { devExtraSkills: '' } })).status, 200);
+  const third = await brief('Third');
+  assert.ok(third.includes('run mattpocock-skills:implement') && !third.includes('Use these skills'), 'empty extras leave the coded skills and no others');
 });
 
 test('a skill only a person can run is named with its SKILL.md to read, and a callable one is not', async (t) => {

@@ -5,8 +5,9 @@
 // no --model flag, so the session runs on the person's own default. relay/terminal.js adds it only when
 // it starts a new session for that role, never on --resume.
 //
-// A skills setting lists skills by their plugin name, such as mattpocock-skills:tdd. Each role's brief
-// gets one paragraph that names the skills on its list that are installed on this computer, each at the
+// A role's skills are its coded ones (STEPS, without optional) and the extra ones typed in Settings, by
+// their plugin name, such as mattpocock-skills:tdd. Each role's brief
+// gets one paragraph that names those that are installed on this computer, each at the
 // step it belongs to (STEPS), the rest where they fit, and none
 // if there are none (article 6 of docs/constitution.md). A skill on a list that is not installed is
 // left out of every brief, and #office says once which ones are missing and how to install them.
@@ -15,6 +16,9 @@
 //   ~/.claude/plugins/installed_plugins.json   each plugin (name@marketplace) and the folder it is in
 //   ~/.claude/settings.json, enabledPlugins     a plugin set to false there is turned off
 // A plugin's skills are the folders under its skills/ folder (up to three deep) that hold a SKILL.md.
+// A name with no plugin, such as verify, is a repo skill, read from the checkout's .claude/skills when a brief
+// is made for that checkout. A repo can also swap the skill at one step in .claude/skill-sets.json, in a named
+// skill set. A run is given one set, and the brief, then the task, name it, so runs can be compared.
 // CLAUDE_CONFIG_DIR moves ~/.claude, as it does for Claude Code. The list is kept until one of those two
 // files changes, so a brief costs two stats.
 'use strict';
@@ -27,29 +31,30 @@ const MODEL = /^[A-Za-z0-9][A-Za-z0-9.[\]-]{0,63}$/;
 const SKILL = /^[A-Za-z0-9][\w.-]{0,63}(:[A-Za-z0-9][\w.-]{0,63})?$/;
 const MAX_SKILLS = 12, MAX_SKILLS_TEXT = 400;
 const FOR = { tdd: 'new behavior, or a bug a test can catch', 'diagnosing-bugs': 'a bug', 'codebase-design': 'a change of structure' };
-const RETRO = { skill: 'retro', when: 'For a pattern ticket (the same jam more than once), run', note: ' on the session logs, and end with proposed checks, rules or brief changes, filed as tickets' };
+const RETRO = { skill: 'retro', plugin: 'mattpocock-skills', when: 'For a pattern ticket (the same jam more than once), run', note: ' on the session logs, and end with proposed checks, rules or brief changes, filed as tickets' };
 const STEPS = {
   dev: [
-    { skill: 'implement', when: 'For the whole build, run', note: ' (it runs tdd at agreed seams, the full suite at the end, and code-review before the PR)' },
-    { skill: 'tdd', when: 'Before you write code, run', note: ' (for a code change)' },
-    { skill: 'diagnosing-bugs', when: 'When a test fails and the cause is not clear, run' },
-    { skill: 'blast-radius', when: 'Before you open the PR, run' },
-    { skill: 'pr', when: 'Before you open the PR, run', note: ' for the PR body' }
+    { skill: 'implement', plugin: 'mattpocock-skills', when: 'For the whole build, run', note: ' (it runs tdd at agreed seams, the full suite at the end, and code-review before the PR)' },
+    { skill: 'tdd', plugin: 'mattpocock-skills', optional: true, when: 'Before you write code, run', note: ' (for a code change)' },
+    { skill: 'diagnosing-bugs', plugin: 'mattpocock-skills', when: 'When a test fails and the cause is not clear, run' },
+    { skill: 'blast-radius', plugin: 'pstack', when: 'Before you open the PR, run' },
+    { skill: 'pr', plugin: 'mattpocock-skills', when: 'Before you open the PR, run', note: ' for the PR body' }
   ],
   reviewer: [
-    { skill: 'code-review', when: 'Start by running', note: ' with the ticket body as its spec (node ' + path.join(__dirname, 'ticket.js') + ' show, then the number the PR title starts with)' },
-    { skill: 'blast-radius', when: 'Start by running', note: ' on the diff' }
+    { skill: 'code-review', plugin: 'mattpocock-skills', when: 'Start by running', note: ' with the ticket body as its spec (node ' + path.join(__dirname, 'ticket.js') + ' show, then the number the PR title starts with)' },
+    { skill: 'blast-radius', plugin: 'pstack', when: 'Start by running', note: ' on the diff' }
   ],
   pm: [
-    { skill: 'sharpen', when: 'When you check a ticket, run', note: ' on it' },
-    { skill: 'triage', when: 'On every Triage ticket in the board sort, and before a ticket starts, run' },
-    { skill: 'to-tickets', when: 'When an idea becomes tickets, run', note: ' (file each blocking edge with ticket.js create --blocked-by or ticket.js blockers)' },
-    { skill: 'grill-with-docs', when: 'For an idea too big for a few tickets, run', note: ' (put what it would write in the ticket body, not in files)' },
-    { skill: 'to-spec', when: 'For an idea too big for a few tickets, run' }
+    { skill: 'sharpen', plugin: 'pstack', when: 'When you check a ticket, run', note: ' on it' },
+    { skill: 'triage', plugin: 'mattpocock-skills', when: 'On every Triage ticket in the board sort, and before a ticket starts, run' },
+    { skill: 'to-tickets', plugin: 'mattpocock-skills', when: 'When an idea becomes tickets, run', note: ' (file each blocking edge with ticket.js create --blocked-by or ticket.js blockers)' },
+    { skill: 'grill-with-docs', plugin: 'mattpocock-skills', when: 'For an idea too big for a few tickets, run', note: ' (put what it would write in the ticket body, not in files)' },
+    { skill: 'to-spec', plugin: 'mattpocock-skills', when: 'For an idea too big for a few tickets, run' }
   ],
-  lead: [{ skill: 'recall', when: 'At the start of each look, run' }, RETRO],
+  lead: [{ skill: 'recall', plugin: 'pstack', when: 'At the start of each look, run' }, RETRO],
   manager: [RETRO]
 };
+const coded = (role) => (STEPS[role] || []).filter((st) => !st.optional).map((st) => st.plugin + ':' + st.skill);
 const LINE = { dev: 'the PR body', reviewer: 'each review comment' };
 
 const modelOk = (v) => typeof v === 'string' && (v === '' || MODEL.test(v));
@@ -60,6 +65,11 @@ function names(v) {
   return [...new Set(out)];
 }
 const skillsOk = (v) => names(v) !== null;
+const wanted = (role) => [...new Set([...coded(role), ...(names(require('./config.js').get(role + 'ExtraSkills')) || [])])];
+function migrate(role, old) {
+  const have = new Set(coded(role));
+  return (names(old) || []).filter((n) => !have.has(n)).join(', ');
+}
 
 const claudeDir = () => process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
@@ -104,23 +114,60 @@ function installed() {
   return cache;
 }
 
-const about = (v) => ({ skills: (names(v) || []).map((n) => { const s = installed().skills.get(n); return { name: n, installed: !!s, manual: !!(s && s.manual) }; }) });
+function repoSkills(repo) {
+  const out = new Map();
+  if (typeof repo !== 'string' || !repo) return out;
+  for (const d of skillDirs(path.join(repo, '.claude', 'skills'), 3)) {
+    const s = skillOf(d);
+    if (SKILL.test(s.name) && !s.name.includes(':')) out.set(s.name, { manual: s.manual, file: s.file });
+  }
+  return out;
+}
 
-function brief(role) {
-  const config = require('./config.js');
-  const have = installed().skills;
-  const list = (names(config.get(role + 'Skills')) || []).filter((n) => have.has(n));
+const BUILT_IN = 'plugins';
+function repoSets(repo) {
+  const raw = (typeof repo === 'string' && repo && readJson(path.join(repo, '.claude', 'skill-sets.json'))) || {};
+  const sets = Object.create(null);
+  for (const [name, byRole] of Object.entries(raw.sets && typeof raw.sets === 'object' ? raw.sets : {})) {
+    if (!SKILL.test(name) || name.includes(':') || name === BUILT_IN || !byRole || typeof byRole !== 'object') continue;
+    const set = Object.create(null);
+    for (const [role, steps] of Object.entries(byRole)) {
+      if (!ROLES.includes(role) || !steps || typeof steps !== 'object') continue;
+      for (const [step, to] of Object.entries(steps)) if (typeof to === 'string' && SKILL.test(to)) set[role + '.' + step] = to;
+    }
+    sets[name] = set;
+  }
+  return { sets, def: typeof raw.default === 'string' && Object.hasOwn(sets, raw.default) ? raw.default : BUILT_IN };
+}
+function setFor(repo, want) {
+  const { sets, def } = repoSets(repo);
+  const name = typeof want === 'string' && (want === BUILT_IN || (Object.hasOwn(sets, want))) ? want : def;
+  return { name, steps: name === BUILT_IN ? {} : sets[name] };
+}
+
+const state = (n) => { const s = installed().skills.get(n); return { name: n, installed: !!s || !n.includes(':'), manual: !!(s && s.manual) }; };
+const aboutOf = (role) => (v) => ({ skills: (names(v) || []).map(state), coded: coded(role).map(state) });
+
+function brief(role, opts) {
+  const { repo, set } = opts || {};
+  const here = repoSkills(repo);
+  const have = new Map([...installed().skills, ...here]);
+  const swaps = setFor(repo, set).steps;
+  const list = wanted(role).filter((n) => have.has(n));
   if (!list.length) return '';
   const short = (n) => n.split(':').pop();
   const label = (n) => (have.get(n).manual ? n + ' (it cannot be called, so read ' + have.get(n).file + ' and follow it)' : n);
-  const steps = (STEPS[role] || []).map((st) => ({ st, name: list.find((n) => short(n) === st.skill) })).filter((x) => x.name);
+  const steps = (STEPS[role] || []).map((st) => {
+    const name = list.find((n) => short(n) === st.skill), to = swaps[role + '.' + st.skill];
+    return { st, name, use: name && to && have.has(to) ? to : name };
+  }).filter((x) => x.name);
   const stepped = new Set(steps.map((x) => x.name));
   const groups = [];
-  for (const { st, name } of steps) {
+  for (const { st, use } of steps) {
     const g = groups.find((x) => x.when === st.when) || groups[groups.push({ when: st.when, items: [] }) - 1];
-    g.items.push(label(name) + (st.note || ''));
+    g.items.push(label(use) + (st.note || ''));
   }
-  const fits = list.filter((n) => !stepped.has(n));
+  const fits = list.filter((n) => !stepped.has(n) && !steps.some((x) => x.use === n));
   const word = (n) => { const why = role === 'dev' && FOR[short(n)]; return why ? n + ' (for ' + why + ')' : n; };
   const called = fits.filter((n) => !have.get(n).manual).map(word);
   const read = fits.filter((n) => have.get(n).manual).map((n) => word(n) + ' at ' + have.get(n).file);
@@ -132,9 +179,8 @@ function brief(role) {
 }
 
 function missingText() {
-  const config = require('./config.js');
   const { skills, plugins } = installed();
-  const missing = [...new Set(ROLES.flatMap((r) => names(config.get(r + 'Skills')) || []))].filter((n) => !skills.has(n)).sort();
+  const missing = [...new Set(ROLES.flatMap(wanted))].filter((n) => n.includes(':') && !skills.has(n)).sort();
   if (!missing.length) return '';
   const pins = require('./plugins.js').list();
   const how = [...new Set(missing.map((n) => n.includes(':') ? n.split(':')[0] : null).filter((p) => p && !plugins.has(p)))].map((p) => {
@@ -153,9 +199,9 @@ const inContainer = () => (process.env.RELAY_IN_CONTAINER ? process.env.RELAY_IN
 
 function lacking() {
   if (process.env.RELAY_NEEDS_SKILLS === '0') return null;
-  const config = require('./config.js'), pl = require('./plugins.js');
+  const pl = require('./plugins.js');
   const { skills: have, plugins } = installed(), dir = claudeDir();
-  const roles = ROLES.map((role) => ({ role, names: (names(config.get(role + 'Skills')) || []).filter((n) => !have.has(n)) })).filter((r) => r.names.length);
+  const roles = ROLES.map((role) => ({ role, names: wanted(role).filter((n) => n.includes(':') && !have.has(n)) })).filter((r) => r.names.length);
   const pins = pl.list().plugins;
   const need = [...new Set(roles.flatMap((r) => r.names.map((n) => (n.includes(':') ? n.split(':')[0] : null))).filter((p) => p && !plugins.has(p)))]
     .map((p) => { const k = pins.find((x) => x.name === p); return k ? pl.idOf(k) : p; });
@@ -183,4 +229,6 @@ function modelArgs(role) {
   return m && MODEL.test(m) ? ['--model', m] : [];
 }
 
-module.exports = { STEPS, ROLES, MODEL, modelOk, skillsOk, names, installed, about, brief, missingText, lacking, notice, roleOf, modelArgs };
+const setName = (repo, set) => setFor(repo, set).name;
+
+module.exports = { BUILT_IN, repoSkills, repoSets, setName, STEPS, coded, wanted, migrate, ROLES, MODEL, modelOk, skillsOk, names, installed, aboutOf, brief, missingText, lacking, notice, roleOf, modelArgs };
