@@ -28,7 +28,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
-const { slots, sizeOf, DIR } = require('./slots.js');
+const { slots, sizeOf } = require('./slots.js');
 const { withoutRoom } = require('./helpers.js');
 
 const [major, minor] = process.versions.node.split('.').map(Number);
@@ -95,7 +95,7 @@ function runOne(file) {
   const tell = () => {
     if (told) return;
     told = true;
-    process.stdout.write('# waiting for a test slot: other runs on this computer hold all ' + SLOTS + ' slots (TEST_SLOTS), or started first and wait too. The slots are files in ' + (process.env.TEST_SLOTS_DIR || DIR) + '\n');
+    process.stdout.write(pool.waitNote('other runs on this computer hold all ' + SLOTS + ' slots (TEST_SLOTS), or started first and wait too.'));
   };
   const slot = () => (pool ? pool.take(tell) : Promise.resolve(Object.assign(() => {}, { held: () => true })));
   const worker = async () => {
