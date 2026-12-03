@@ -87,3 +87,16 @@ test('evidence.yml is a version 3 policy that does not turn enforcement on', () 
   assert.match(policy, /^kinds:$/m);
   assert.doesNotMatch(policy, /merge_without_reading:\s*allowed/);
 });
+
+test('the plan lists every merged PR with no stored exhibit, says its cap and what waits, and the publish job says why a PR was not stored', () => {
+  const plan = job('plan');
+  assert.match(plan, /gh pr list --state merged --limit \d+ /);
+  assert.doesNotMatch(plan.match(/gh pr list --state merged[^\n]*/)[0], /--search/, 'a merged PR is not limited to a window');
+  assert.match(plan, /--max "\$MAX" --min-pr "\$EXHIBIT_FIRST_PR"/);
+  assert.match(plan, /at most \$MAX a run\)\. \$waiting more/);
+  assert.match(plan, /if: \$\{\{ failure\(\) \}\}/);
+  const publish = job('publish');
+  assert.match(publish, /2> "\$why"/);
+  assert.match(publish, /nothing stored\. \$reason/);
+  assert.match(publish, /\[ -d "\$dir" \] \|\| dir="\$RUNNER_TEMP\/exhibits"/, 'one artifact downloads without its folder');
+});
