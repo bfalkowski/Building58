@@ -52,6 +52,8 @@
 //                (relay/lead-stuck.js), while Let the Lead unstick the board is on
 //   workflow-push a task's Dev committed a workflow file that GitHub refuses the room's App to push: Push this as you, with the
 //                branch, the commits GitHub does not have, the diff of each workflow file and the command to run (relay/workflow-push.js)
+//   incident     a change failure (a rollback, a merged revert PR, or main red over an hour): what happened, and that a
+//                review is under way, for 3 days or until dismissed (relay/incidents.js)
 //   flake        an open PR that failed a known flaky test again after the relay reran it once, with Let the Lead
 //                unstick the board off (relay/flake.js)
 //   push-refused an open PR whose Dev's push the push hold refused after a merge verdict, with the reason and
@@ -77,7 +79,7 @@
 const { oneLine, keepLines } = require('./clean.js');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'permission', 'question', 'desks', 'main', 'relay-behind', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone'];
+const KINDS = ['relay', 'permission', 'question', 'desks', 'main', 'relay-behind', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone'];
 const { BUILDING } = require('./building-states.js');
 const BUSY = ['working', 'quiet', 'job'];
 const PERMISSION = /permission/i;
@@ -221,6 +223,9 @@ function listOf(input) {
   for (const n of (input && input.managerNotes) || []) {
     const text = n && oneLine(n.text, 600);
     if (text) items.push({ kind: 'manager-note', who: 'Manager', terminal: null, task: null, ticket: n.ticket || null, pr: null, line: 'The manager saw a stall: ' + text.replace(/([^.!?])$/, '$1.'), link: {}, ...(n.id ? { id: 'manager-note|' + n.id } : {}) });
+  }
+  for (const n of (input && input.incidents) || []) {
+    if (n && n.id && n.line) items.push({ kind: 'incident', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 300), link: {}, id: oneLine(n.id, 200) });
   }
   for (const f of (input && input.flakes) || []) {
     if (!f || !PR_LINK.test(String(f.pr))) continue;

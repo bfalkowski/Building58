@@ -72,6 +72,8 @@ function ask(repo, branch) {
       else if (now.state === 'green') stuck.clear(channel, 'main ' + repo + ' ' + branch);
     }
     updates.noteMain(repo, branch, now);
+    const long = now.state === 'red' ? updates.longRed(repo, branch, Date.now()) : null;
+    if (long) require('./incidents.js').reportAll({ kind: 'main-red-long', id: long.sha, commit: long.sha, pr: updates.prOf(long.sha), minutes: long.minutes, since: long.since });
     seen.set(key, Object.assign(now, { repo, branch, at: Date.now() }));
     return seen.get(key);
   }).finally(() => asking.delete(key));
