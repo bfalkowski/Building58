@@ -189,10 +189,13 @@ function postedTo(cmd, response) {
   let last = null;
   for (const m of text.matchAll(GH_POST)) {
     const from = m.index + m[0].length, eol = text.indexOf('\n', from) < 0 ? text.length : text.indexOf('\n', from);
-    last = postedBy(m[1], text.slice(from, eol), response, text.slice(eol)) || last;
+    const got = postedBy(m[1], text.slice(from, eol), response, text.slice(eol));
+    if (got) last = Object.assign(got, { marked: devMarked(cmd) });
   }
   return last;
 }
+const DEV_MARK = '<!-- office:dev -->';
+const devMarked = (cmd) => String(cmd).includes(DEV_MARK) || /(?:^|\s)(?:-F|--body-file)(?:=|\s)/.test(String(cmd));
 const GH_EDIT = /(?:^|[\n;&|(`])[ \t]*(?:(?:then|do|else)[ \t]+)?(?:\w+=\S*[ \t]+)*gh\s+pr\s+edit\b([^\n;&|]*)/g;
 const BODY_FLAG = /^(?:-b|-F|--body|--body-file)(?:=|$)/;
 function editedTo(cmd, response) {
@@ -203,7 +206,7 @@ function editedTo(cmd, response) {
   const out = typeof response === 'string' ? response : response && typeof response.stdout === 'string' ? response.stdout : '';
   const lines = out.replace(/\r/g, '').match(PR_LINE);
   const said = lines && lines[lines.length - 1].match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/);
-  return said ? { pr: Number(said[2]), repo: said[1] } : null;
+  return said ? { pr: Number(said[2]), repo: said[1], marked: devMarked(cmd) } : null;
 }
 function exitHidden(after) {
   return /[;|&\n]/.test(after.replace(/&&/g, ' ').replace(/[;\n]\s*(?:fi|\})(?=[\s;)`]|$)/g, ' ').trimEnd());

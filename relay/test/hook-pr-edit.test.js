@@ -9,8 +9,8 @@ const { editedTo, summarize } = require('../office-hook.js');
 const PR = 'https://github.com/acme/widgets/pull/7';
 
 test('gh pr edit that set the body, and printed the PR link, is an edit of that PR', () => {
-  assert.deepStrictEqual(editedTo('gh pr edit 7 --body-file body.md', { stdout: PR + '\n' }), { pr: 7, repo: 'acme/widgets' });
-  assert.deepStrictEqual(editedTo('cd w && gh pr edit -b "new text" ' + PR, PR), { pr: 7, repo: 'acme/widgets' });
+  assert.deepStrictEqual(editedTo('gh pr edit 7 --body-file body.md', { stdout: PR + '\n' }), { pr: 7, repo: 'acme/widgets', marked: true });
+  assert.deepStrictEqual(editedTo('cd w && gh pr edit -b "new text" ' + PR, PR), { pr: 7, repo: 'acme/widgets', marked: false });
 });
 
 test('an edit of the title or labels, a body that was not set, or a mention is not an answer', () => {
@@ -23,6 +23,13 @@ test('an edit of the title or labels, a body that was not set, or a mention is n
 
 test('the summary carries the edit only after a tool ran', () => {
   const ev = { hook_event_name: 'PostToolUse', session_id: 's', tool_name: 'Bash', tool_input: { command: 'gh pr edit 7 --body-file b.md' }, tool_response: { stdout: PR } };
-  assert.deepStrictEqual(summarize(ev).edited, { pr: 7, repo: 'acme/widgets' });
+  assert.deepStrictEqual(summarize(ev).edited, { pr: 7, repo: 'acme/widgets', marked: true });
   assert.strictEqual(summarize(Object.assign({}, ev, { hook_event_name: 'PreToolUse' })).edited, undefined);
+});
+
+test('a post or edit says whether its text carries the Dev mark (PR 445)', () => {
+  const comment = (cmd) => summarize({ hook_event_name: 'PostToolUse', session_id: 's', tool_name: 'Bash', tool_input: { command: cmd }, tool_response: { stdout: PR + '#issuecomment-5\n' } }).posted;
+  assert.strictEqual(comment('gh pr comment 7 --body "<!-- office:dev --> done"').marked, true);
+  assert.strictEqual(comment('gh pr comment 7 --body "done"').marked, false);
+  assert.strictEqual(comment('gh pr comment 7 --body-file note.md').marked, true, 'a file body cannot be read, so it counts');
 });
