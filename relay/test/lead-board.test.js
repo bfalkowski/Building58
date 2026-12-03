@@ -324,12 +324,12 @@ test('the Lead is held to the WIP limit like anyone', async (t) => {
 // the move waits, here from Rejected back to Triage, must not let the Lead's link through unchecked (T-91).
 test('a ticket that changes while the Lead\'s move to Done waits is not marked Done unchecked', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  let R;
-  t.after(async () => { try { if (R) { await R.kill().catch(() => {}); await R.remove(); } } finally { removeDir(gh); } });
+  t.after(() => removeDir(gh));
   fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: {} }));
   // Each write takes a second, so the Lead's move, sent 200 ms after the person's, lands inside that write
   // even on a loaded machine.
-  R = await relay({ RELAY_WIP_LIMIT: '5', RELAY_TICKET_STORE: path.join(__dirname, 'slow-store.js'), SLOW_STORE_UPDATE_MS: '1000', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
+  const R = await relay({ RELAY_WIP_LIMIT: '5', RELAY_TICKET_STORE: path.join(__dirname, 'slow-store.js'), SLOW_STORE_UPDATE_MS: '1000', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
+  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const repo = makeRepo(R.home);
   const lead = (await R.call('POST', '/terminals', { cwd: repo })).body;
   await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: lead.sessionId.slice(0, 12), title: '' });

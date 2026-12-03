@@ -91,7 +91,7 @@ test('Update', async (t) => {
   sh(home, 'clone', '-q', '--bare', src, origin);
   sh(home, 'clone', '-q', origin, dir);
   sh(src, 'remote', 'add', 'origin', origin);
-  let R = await relay(Object.assign({ RELAY_UPDATE_DIR: dir }, RESUME), home);
+  const R = await relay(Object.assign({ RELAY_UPDATE_DIR: dir }, RESUME), home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const update = (body) => R.call('POST', '/update', body || {});
 
@@ -250,7 +250,7 @@ test('nothing is typed while an update is under way, so a saved message is never
   commit(src, 'relay/x.js', '1\n', 'relay file');
   sh(home, 'clone', '-q', '--bare', src, origin); sh(home, 'clone', '-q', origin, dir); sh(src, 'remote', 'add', 'origin', origin);
   fs.mkdirSync(gh); fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: {} }));
-  let R = await relay(Object.assign({ RELAY_UPDATE_DIR: dir, GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh }, RESUME), home);
+  const R = await relay(Object.assign({ RELAY_UPDATE_DIR: dir, GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh }, RESUME), home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const deliveries = () => { try { return JSON.parse(fs.readFileSync(path.join(home, '.office-world', 'deliveries.json'), 'utf8')).t || []; } catch (e) { return []; } };
 
@@ -454,7 +454,9 @@ test('Update waits for a session no hook has reached, and for a checkout being m
 });
 
 test('a reviewer that cannot come back keeps its checkout', async (t) => {
-  let { R, home, repo } = await updatable();
+  const up = await updatable();
+  const { home, repo } = up;
+  let R = up.R;
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const reviewer = (await R.call('POST', '/checkouts', { from: repo, pr: PR })).body;
   await talk(R, reviewer.sessionId); await idle(R, reviewer.sessionId); await sleep(200);
@@ -498,7 +500,9 @@ test('quitting soon after a restart is not a failure', async (t) => {
 
 test('an automatic reviewer brought back still ends once its review is posted', async (t) => {
   const GRACE = { RELAY_REVIEW_GRACE_MS: '1000' };
-  let { R, home, repo } = await updatable(GRACE);
+  const up = await updatable(GRACE);
+  const { home, repo } = up;
+  let R = up.R;
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const reviewer = (await R.call('POST', '/checkouts', { from: repo, pr: PR })).body;
   await talk(R, reviewer.sessionId); await idle(R, reviewer.sessionId); await sleep(200);
@@ -553,7 +557,9 @@ test('Update waits for a reviewer that has posted to leave', async (t) => {
 });
 
 test('a reviewer that had posted when the relay stopped leaves once it is back', async (t) => {
-  let { R, home, repo } = await updatable({ RELAY_REVIEW_GRACE_MS: '60000' });
+  const up = await updatable({ RELAY_REVIEW_GRACE_MS: '60000' });
+  const { home, repo } = up;
+  let R = up.R;
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const reviewer = (await R.call('POST', '/checkouts', { from: repo, pr: PR })).body;
   await talk(R, reviewer.sessionId);
