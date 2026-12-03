@@ -417,6 +417,7 @@ async function lookAtPersons(channel, task) {
   const { pr, files } = got;
   const v = latest(rec);
   const d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr)), pr.headRefOid, dev);
+  if (task.bringBack && !(d.act === 'bring-back' && d.for === 'fix')) { delete task.bringBack; tasks.save(); }
   if (d.act === 'bring-back' && ['fix', 'conflict'].includes(d.for)) await bringBack(channel, task, rec, d, d.for === 'fix' ? v.commit : pr.headRefOid, pr);
 }
 async function lookAt(channel, task) {

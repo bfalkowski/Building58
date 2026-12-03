@@ -1,10 +1,6 @@
 'use strict';
 // 897: A ticket the person started and that fell to changes_requested with no Dev waited, with its desk held. Autopilot now brings
 // that Dev back for a review's fixes, and still never merges the PR.
-// 499: On 2026-11-25 the relay stopped the Devs of two PRs to free desks for their reviews, and both reviews said
-// fix. A stopped Dev held no WIP slot, so each freed slot went to a new ticket, and both tasks were handed
-// to the person as stalled and waited 4.5 hours. Now a task owed a fix keeps its slot, Autopilot starts nothing
-// new while a Dev is owed, and the task waits for its turn and is not handed over as stalled.
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -53,23 +49,62 @@ async function office(t, stallMs = STALL_MS) {
   await until(async () => !(await terminals()).some((y) => y.id === dev.id), 'the Dev to stop');
   return { first, R, repo, dev, r, say, tasks, ap, terminals, ghDir };
 }
-async function fixVerdict(o) {
+async function verdict(o, kind) {
   const token = { 'X-Office-Token': await until(() => { try { return sessionToken(o.r.sessionId); } catch (e) { return null; } }, 'its token') };
-  assert.strictEqual((await o.R.call('POST', '/autopilot/verdict', { kind: 'fix' }, token)).status, 200);
+  assert.strictEqual((await o.R.call('POST', '/autopilot/verdict', { kind }, token)).status, 200);
   await o.say(o.r, 'UserPromptSubmit');
   await o.say(o.r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-101' } });
   await o.say(o.r, 'Stop');
   await until(async () => !(await o.terminals()).some((y) => y.id === o.r.id), 'the reviewer to end');
 }
 
-test('a task the person started, with no Dev and a fix verdict, gets its Dev back, and Autopilot does not merge it', async (t) => {
+const views = (o) => fs.readFileSync(path.join(o.ghDir, 'calls.log'), 'utf8').split('\n').filter((c) => /^pr view/.test(c)).length;
+const merges = (o) => fs.readFileSync(path.join(o.ghDir, 'calls.log'), 'utf8').split('\n').filter((c) => /pr merge/.test(c)).length;
+const looked = async (o) => { const from = views(o); await until(() => views(o) >= from + 3, 'Autopilot to look again'); };
+const backOf = (o) => until(async () => { const y = (await o.tasks())[0]; return y.worker && y.worker.terminal !== o.dev.id && y; }, 'the Dev back');
+const resumes = (task) => task.history.filter((h) => h.type === 'resumed' && h.by === 'Autopilot').length;
+const setPr = (o, change) => {
+  const answers = path.join(o.ghDir, 'answers.json'), held = JSON.parse(fs.readFileSync(answers, 'utf8'));
+  Object.assign(held.prs[PR], change);
+  fs.writeFileSync(answers, JSON.stringify(held));
+};
+
+test('a task the person started, with no Dev and a fix verdict, gets its Dev back once, and is not handed over when it ends again', async (t) => {
   const o = await office(t, NEVER_STALLS_MS);
   await o.R.call('POST', '/autopilot', { on: false });
-  await fixVerdict(o);
+  await verdict(o, 'fix');
   assert.strictEqual((await o.tasks())[0].by, 'you');
   await o.R.call('POST', '/autopilot', { on: true, only: 'none' });
-  const back = await until(async () => { const y = (await o.tasks())[0]; return y.worker && y.worker.terminal !== o.dev.id && y; }, 'the Dev back').catch(async (e) => { const x = (await o.tasks())[0]; throw new Error(e.message + ' ' + x.state + ' ' + JSON.stringify(await o.ap())); });
-  assert.ok(back.history.some((h) => h.type === 'resumed' && h.by === 'Autopilot'));
-  const answers = path.join(o.ghDir, 'answers.json'), held = JSON.parse(fs.readFileSync(answers, 'utf8'));
-  assert.ok(!fs.readFileSync(path.join(o.ghDir, 'calls.log'), 'utf8').split('\n').some((c) => /pr merge/.test(c)), 'nothing merged: ' + Object.keys(held.prs));
+  const back = await backOf(o);
+  assert.strictEqual(resumes(back), 1);
+  await o.R.call('POST', '/terminals/' + back.worker.terminal + '/stop', {});
+  await until(async () => !(await o.terminals()).some((y) => y.id === back.worker.terminal), 'the Dev to stop');
+  await looked(o);
+  const x = (await o.tasks())[0];
+  assert.strictEqual(resumes(x), 1, 'not brought back twice for the same commit');
+  assert.notStrictEqual(x.state, 'waiting_on_you');
+  assert.ok(!x.history.some((h) => h.type === 'moved' && h.to === 'waiting_on_you'), 'never handed over');
+});
+
+test('a task the person started, with a merge verdict, green checks and a clean PR, is not merged by Autopilot', async (t) => {
+  const o = await office(t, NEVER_STALLS_MS);
+  await o.R.call('POST', '/autopilot', { on: false });
+  await verdict(o, 'merge');
+  await o.R.call('POST', '/autopilot', { on: true, only: 'none' });
+  await looked(o);
+  assert.strictEqual(merges(o), 0);
+  const x = (await o.tasks())[0];
+  assert.notStrictEqual(x.state, 'done');
+  assert.ok(!x.history.some((h) => h.type === 'moved' && h.by === 'Autopilot'), 'Autopilot moved nothing');
+});
+
+test('a task the person started, whose PR conflicts with main and has no Dev, gets its Dev back', async (t) => {
+  const o = await office(t, NEVER_STALLS_MS);
+  await o.R.call('POST', '/autopilot', { on: false });
+  await verdict(o, 'merge');
+  setPr(o, { mergeStateStatus: 'DIRTY' });
+  await o.R.call('POST', '/autopilot', { on: true, only: 'none' });
+  const back = await backOf(o);
+  assert.strictEqual(resumes(back), 1);
+  assert.strictEqual(merges(o), 0);
 });
