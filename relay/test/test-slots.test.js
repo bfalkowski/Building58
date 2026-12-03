@@ -36,7 +36,7 @@ test('a slot held by a run that died is taken back', async (t) => {
   fs.writeFileSync(path.join(dir, 'slot-0'), dead.stdout);
   const p = slots({ dir, size: 1 }); t.after(p.close);
   const release = await p.take();
-  assert.strictEqual(fs.readFileSync(path.join(dir, 'slot-0'), 'utf8'), String(process.pid), 'the slot is now this run\'s');
+  assert.strictEqual(fs.readFileSync(path.join(dir, 'slot-0'), 'utf8').split('\n')[0], String(process.pid), 'the slot is now this run\'s');
   release();
 });
 
@@ -87,6 +87,25 @@ test('npm test waits for a slot, says so, and tells each file it runs to skip th
   const code = await new Promise((r) => child.on('close', r));
   assert.strictEqual(code, 0, 'a file inside a run sees TEST_SLOTS=0, so a nested run never waits behind its own parent: ' + out);
   assert.match(out, /# nested\.test\.js \(\d+s, pass\)/);
+});
+
+test('a run that waits says who holds the slots and that a long wait is normal', async (t) => {
+  const dir = tempDir(t), files = tempDir(t), holderCwd = tempDir(t);
+  const fixture = path.join(files, 'nested.test.js');
+  fs.writeFileSync(fixture, '');
+  const script = 'const p = require(' + JSON.stringify(path.join(__dirname, 'slots.js')) + ').slots({ dir: process.argv[1], size: 1 });'
+    + 'p.take().then(() => { console.log("held"); setInterval(() => {}, 1000); });';
+  const holder = spawn(process.execPath, ['-e', script, dir], { cwd: holderCwd, stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(() => holder.kill('SIGKILL'));
+  await new Promise((r) => holder.stdout.on('data', r));
+  const child = spawn(process.execPath, [path.join(__dirname, 'run.js'), fixture], { env: runEnv({ TEST_SLOTS: '1', TEST_SLOTS_DIR: dir }), stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(() => child.kill('SIGKILL'));
+  let out = '';
+  child.stdout.on('data', (d) => { out += d; });
+  await until(() => /waiting for a test slot/.test(out), 'the run to say it waits');
+  assert.ok(out.includes(fs.realpathSync(holderCwd)), 'it names the holder\'s folder: ' + out);
+  assert.match(out, new RegExp('pid ' + holder.pid + ', running \\d+s'));
+  assert.match(out, /a wait of many minutes is normal\. This run is not stuck/);
 });
 
 test('a run knows when an older run waits, so it lets its slot go after the file it runs now', async (t) => {
@@ -145,7 +164,7 @@ test('a run that was frozen past the stale time writes its wait file again, take
   assert.ok(a.held() && b.held());
   await until(() => !b.held(), 'the heartbeat to see that another run took the slot');
   assert.strictEqual(a.held(), true, 'a removed slot that is free is taken back');
-  assert.strictEqual(fs.readFileSync(slotA, 'utf8'), String(process.pid));
+  assert.strictEqual(fs.readFileSync(slotA, 'utf8').split('\n')[0], String(process.pid));
   assert.strictEqual(fs.readFileSync(slotB, 'utf8'), '1', 'the other run keeps its slot');
 });
 
