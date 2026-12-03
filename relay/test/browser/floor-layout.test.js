@@ -88,9 +88,9 @@ for (const size of [{ width: 1101, height: 700 }, { width: 1600, height: 1000 }]
       assert.strictEqual((await o.R.call('POST', '/officers/' + who + '/report', { text: who + ' says:\n' + 'a long line of advice\n'.repeat(40) })).status, 201);
       await page.locator('#' + who + '-report:not([hidden])').waitFor();
       assert.strictEqual(await page.locator('#seats .seat').count(), 3, 'the people list keeps three rows with the ' + who + ' report open');
-      const rows = await page.locator('#seats .seat').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height }; }));
+      const rows = await page.locator('#seats .seat').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height }; }));
       for (const r of rows) assert.ok(r.height >= 40, 'a row is not squeezed: ' + JSON.stringify(rows));
-      for (let i = 1; i < rows.length; i++) assert.ok(rows[i].top >= rows[i - 1].bottom - 1 || rows[i].top === rows[i - 1].top, 'rows do not overlap: ' + JSON.stringify(rows));
+      for (let i = 1; i < rows.length; i++) for (let j = 0; j < i; j++) assert.ok(rows[i].top >= rows[j].bottom - 1 || rows[j].top >= rows[i].bottom - 1 || rows[i].left >= rows[j].right - 1 || rows[j].left >= rows[i].right - 1, 'rows do not overlap: ' + JSON.stringify(rows));
       const [seats, report] = [await box(page, '#seats'), await box(page, '#' + who + '-report')];
       assert.ok(report.height >= 90, 'the ' + who + ' report keeps room: ' + report.height);
       assert.ok(report.top >= seats.bottom - 1, 'the ' + who + ' report is under the people');
