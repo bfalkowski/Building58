@@ -18,6 +18,7 @@ const iso = (at) => new Date(at).toISOString();
 const dayOf = (at) => iso(at).slice(0, 10);
 const startOf = (day) => Date.parse(day + 'T00:00:00.000Z');
 const round1 = (n) => Math.round(n * 10) / 10;
+const COUNTS = ['merged', 'jamsByHand', 'mainRed'];
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
 const MEASURES = [
@@ -138,11 +139,12 @@ function view(store, channel, now) {
     lastWeek: weekOf(span(dayOf(now - WEEK * DAY), WEEK)),
     firstWeek: firstDay ? weekOf(keys.slice(0, WEEK).map((k) => rows[k])) : null
   };
-  const get = (w, k) => (w && w[k] !== undefined ? w[k] : null);
+  const get = (w, k) => (w && w[k] !== undefined && (w.days >= WEEK || !COUNTS.includes(k)) ? w[k] : null);
+  const daysOf = (w) => (w ? w.days : 0);
   const measures = MEASURES.map((m) => {
     const last = get(windows.lastWeek, m.key), cur = get(windows.thisWeek, m.key), first = get(windows.firstWeek, m.key);
     const verdict = verdictOf(m, last, cur), sinceFirst = verdictOf(m, first, cur);
-    return { key: m.key, name: m.name, better: m.better, unit: m.unit, first, last, now: cur, arrow: arrowOf(last, cur), verdict, sinceFirst, line: lineOf(m, last, cur, verdict) };
+    return { key: m.key, name: m.name, better: m.better, unit: m.unit, firstDays: daysOf(windows.firstWeek), lastDays: daysOf(windows.lastWeek), nowDays: daysOf(windows.thisWeek), first, last, now: cur, arrow: arrowOf(last, cur), verdict, sinceFirst, line: lineOf(m, last, cur, verdict) };
   });
   const names = findings.NAMES, label = (w, n, k) => (w && w.labels[n] ? w.labels[n][k] : 0);
   const per = (w, n) => (w && w.prs ? round1(label(w, n, 'fixNow') / w.prs) : null);

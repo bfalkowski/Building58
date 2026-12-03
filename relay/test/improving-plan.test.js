@@ -31,7 +31,7 @@ const BEFORE = [merged(8, 100, 2), merged(9, 120, 1), merged(10, 90, 0), merged(
 const INPUT = {
   now: NOW, range: '30d', runs: [], hands: [], events: [], reviews: [],
   tasks: THIS.concat(BEFORE),
-  findings: [finding(1, 'test-weak', 'fix-now'), finding(2, 'test-weak', 'fix-now', 'false-alarm'), finding(9, 'test-weak', 'fix-now'), finding(9, 'test-weak', 'fix-now'), finding(10, 'test-weak', 'fix-now'), finding(10, 'test-weak', 'fix-now'), finding(10, 'test-weak', 'fix-now')],
+  findings: [finding(1, 'test-weak', 'fix-now'), finding(2, 'test-weak', 'fix-now', 'false-alarm'), finding(9, 'test-weak', 'fix-now'), finding(9, 'test-weak', 'fix-now'), finding(10, 'test-weak', 'fix-now'), finding(10, 'test-weak', 'fix-now'), finding(10, 'test-weak', 'fix-now'), finding(13.5, 'test-weak', 'fix-now')],
   jams: [jam(1, 'person'), jam(9, 'person'), jam(9, 'person'), jam(9, 'person'), jam(3, 'autopilot')],
   reds: [red(10), red(9), red(1)]
 };
@@ -41,14 +41,14 @@ test('week by week: this week, last week and the first week, each measure with i
   assert.strictEqual(plan.record(store, 't', INPUT, NOW), true);
   const v = plan.view(store, 't', NOW), by = (k) => v.measures.find((m) => m.key === k);
   assert.strictEqual(v.available, true);
-  assert.strictEqual(v.since, '2026-11-22');
+  assert.strictEqual(v.since, '2026-11-20');
   assert.deepStrictEqual([by('merged').last, by('merged').now], [4, 3]);
   assert.deepStrictEqual([by('roundsPerPr').last, by('roundsPerPr').now], [2.3, 1.3]);
   assert.strictEqual(by('roundsPerPr').arrow, '↓');
   assert.strictEqual(by('roundsPerPr').verdict, 'better');
   assert.strictEqual(by('roundsPerPr').line, 'Review rounds per PR: 2.3 a week ago, 1.3 now, better.');
   assert.deepStrictEqual([by('medianMinutes').last, by('medianMinutes').now], [105, 60]);
-  assert.deepStrictEqual([by('fixNowPerPr').last, by('fixNowPerPr').now], [1.3, 0.7]);
+  assert.deepStrictEqual([by('fixNowPerPr').last, by('fixNowPerPr').now], [1.5, 0.7]);
   assert.deepStrictEqual([by('firstTryShare').last, by('firstTryShare').now], [25, 67]);
   assert.strictEqual(by('firstTryShare').verdict, 'better', 'a higher share of first tries is better');
   assert.strictEqual(by('merged').verdict, 'worse', 'fewer tickets merged is worse');
@@ -66,7 +66,7 @@ test('the first week recorded stays the baseline, and a day that has closed does
   plan.record(store, 't', quiet, later);
   const v = plan.view(store, 't', later);
   assert.strictEqual(v.measures.find((m) => m.key === 'roundsPerPr').first, 2.3, 'the data is gone from the inputs, and the baseline stays');
-  assert.strictEqual(v.since, '2026-11-22');
+  assert.strictEqual(v.since, '2026-11-20');
   assert.strictEqual(plan.record(store, 't', quiet, later), false, 'a second record with the same data changes nothing');
 });
 
@@ -115,5 +115,21 @@ test('the numbers file outlives a restart: the card on the new relay still has t
   t.after(async () => { await R2.kill(); });
   const again = await R2.call('GET', '/metrics');
   assert.strictEqual(again.body.improving.since, since);
-  assert.strictEqual(again.body.improving.measures.find((m) => m.key === 'merged').first, 1);
+  assert.strictEqual(again.body.improving.measures.find((m) => m.key === 'roundsPerPr').first, 1);
+});
+
+test('a count has no number for a week of fewer than 7 days, and the days of each window are said', () => {
+  const young = NOW - 3 * DAY, store = plan.blank();
+  plan.record(store, 't', { ...INPUT, tasks: [merged(2, 60, 0), merged(1, 60, 0)], findings: [], jams: [], reds: [] }, young + 3 * DAY - 1);
+  const v = plan.view(store, 't', young + 3 * DAY - 1), by = (k) => v.measures.find((m) => m.key === k);
+  assert.strictEqual(by('merged').now, null, 'three days are not a week');
+  assert.strictEqual(by('merged').nowDays < 7, true);
+  assert.strictEqual(by('medianMinutes').now, 60, 'a median is still read from a part week');
+  assert.strictEqual(by('merged').firstDays, by('merged').nowDays);
+});
+
+test('a merge 60 days old is backfilled on the first record', () => {
+  const store = plan.blank();
+  plan.record(store, 't', { ...INPUT, tasks: [merged(60, 50, 0), merged(0.5, 70, 0)], findings: [], jams: [], reds: [] }, NOW);
+  assert.strictEqual(plan.view(store, 't', NOW).since, iso(ago(60)).slice(0, 10));
 });
