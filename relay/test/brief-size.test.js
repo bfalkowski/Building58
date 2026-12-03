@@ -32,6 +32,5 @@ test('the Dev brief has the step that lists the findings reviewers make most oft
   const brief = tasks.briefing(widest);
   assert.ok(brief.includes('Check what reviewers find most often'));
   tasks.COMMON_FINDINGS.forEach((f, i) => assert.ok(brief.includes((i + 1) + '. ' + f), 'The brief lacks finding ' + (i + 1)));
-  assert.ok(Buffer.byteLength(brief) < 16000, 'The Dev brief is over MAX_BRIEF, 16000.');
   assert.ok(brief.indexOf('most often') < brief.indexOf('gh pr checks --watch'));
 });

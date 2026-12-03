@@ -986,7 +986,7 @@ test('two rounds that say fix hand the task to the person, and a later merge ver
 for (const how of ['comment', 'review']) {
   test('a merge review posted with gh pr ' + how + ' leaves the card, even before its reviewer has left', async (t) => {
     const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
-    const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '60000', RELAY_REVIEW_POLL_SECONDS: '1' }, null, { autoReview: true });
+    const R = await relay({ FAKE_CLAUDE_REPROMPT: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '60000', RELAY_REVIEW_POLL_SECONDS: '1' }, null, { autoReview: true });
     t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
     const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
     sh(R.home, 'init', '-q', '--bare', origin);
