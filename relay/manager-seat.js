@@ -35,7 +35,7 @@ function ensure(channel) {
     const r = terminal.start(channel, { cwd: ROOT, title: 'Manager', role: 'manager' }, ctxOf);
     if (r.status < 400) {
       ctxOf.log('Started the manager on ' + channel + '.');
-      delivery.promptOnce(channel, r.body.id, managerBrief({ cli: CLI, skills: require('./rules.js').brief() }), (problem) => { if (problem) ctxOf.log('The manager was not briefed: ' + problem); });
+      delivery.promptOnce(channel, r.body.id, managerBrief({ cli: CLI, skills: require('./skills.js').brief('manager') + require('./rules.js').brief() }), (problem) => { if (problem) ctxOf.log('The manager was not briefed: ' + problem); });
       return;
     }
     tries.set(channel, (tries.get(channel) || 0) + 1);

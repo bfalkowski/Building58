@@ -333,6 +333,14 @@
       lineChart(cpu, xs, pts.map(function (p) { return p.cpu; }), cmax, function (v) { return Math.round(v) + '%'; }, 'CPU', SERIES[0]);
       table(cpu, ['Time', 'CPU %'], pts.map(function (p, i) { return [xs[i], p.cpu]; }));
     }
+    var lag = d.load.delay.points, lx = lag.map(function (p) { return timeText(p.at); });
+    var delay = card('delay', 'Relay delay', 'How late the relay\'s own work runs, the 99th percentile of each 5 minutes in milliseconds. Under 50 is quiet. The room feels slow when it is high.');
+    if (!lag.length) empty(delay, 'No data yet');
+    else {
+      var dmax = Math.max(100, Math.ceil(Math.max.apply(null, lag.map(function (p) { return p.delayMs; })) / 100) * 100);
+      lineChart(delay, lx, lag.map(function (p) { return p.delayMs; }), dmax, function (v) { return Math.round(v) + ' ms'; }, 'Delay', SERIES[1]);
+      table(delay, ['Time', 'Delay ms'], lag.map(function (p, i) { return [lx[i], p.delayMs]; }));
+    }
     var mem = card('memory', 'Room memory', 'Memory the room used, against the most it may use.');
     if (!pts.length) empty(mem, 'No data yet');
     else {

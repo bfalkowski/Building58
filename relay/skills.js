@@ -1,5 +1,5 @@
 // The model and the skills each role runs with, set in Settings (relay/config.js, the Models and
-// skills group). A role is 'lead', 'dev', 'reviewer', 'pm', 'coo' or 'security'.
+// skills group). A role is 'lead', 'dev', 'reviewer', 'pm', 'manager', 'coo' or 'security'.
 //
 // A model setting is a Claude Code model name or alias, such as opus or claude-sonnet-4-5. Empty means
 // no --model flag, so the session runs on the person's own default. relay/terminal.js adds it only when
@@ -23,11 +23,12 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const ROLES = ['lead', 'dev', 'reviewer', 'pm', 'coo', 'security'];
+const ROLES = ['lead', 'dev', 'reviewer', 'pm', 'manager', 'coo', 'security'];
 const MODEL = /^[A-Za-z0-9][A-Za-z0-9.[\]-]{0,63}$/;
 const SKILL = /^[A-Za-z0-9][\w.-]{0,63}(:[A-Za-z0-9][\w.-]{0,63})?$/;
 const MAX_SKILLS = 12, MAX_SKILLS_TEXT = 400;
 const FOR = { tdd: 'new behavior, or a bug a test can catch', 'diagnosing-bugs': 'a bug', 'codebase-design': 'a change of structure' };
+const RETRO = { skill: 'retro', plugin: 'mattpocock-skills', when: 'For a pattern ticket (the same jam more than once), run', note: ' on the session logs, and end with proposed checks, rules or brief changes, filed as tickets' };
 const STEPS = {
   dev: [
     { skill: 'implement', plugin: 'mattpocock-skills', when: 'For the whole build, run', note: ' (it runs tdd at agreed seams, the full suite at the end, and code-review before the PR)' },
@@ -40,8 +41,15 @@ const STEPS = {
     { skill: 'code-review', plugin: 'mattpocock-skills', when: 'Start by running', note: ' with the ticket body as its spec (node ' + path.join(__dirname, 'ticket.js') + ' show, then the number the PR title starts with)' },
     { skill: 'blast-radius', plugin: 'pstack', when: 'Start by running', note: ' on the diff' }
   ],
-  pm: [{ skill: 'sharpen', plugin: 'pstack', when: 'When you check a ticket, run', note: ' on it' }],
-  lead: [{ skill: 'recall', plugin: 'pstack', when: 'At the start of each look, run' }]
+  pm: [
+    { skill: 'sharpen', plugin: 'pstack', when: 'When you check a ticket, run', note: ' on it' },
+    { skill: 'triage', plugin: 'mattpocock-skills', when: 'On every Triage ticket in the board sort, and before a ticket starts, run' },
+    { skill: 'to-tickets', plugin: 'mattpocock-skills', when: 'When an idea becomes tickets, run', note: ' (file each blocking edge with ticket.js create --blocked-by or ticket.js blockers)' },
+    { skill: 'grill-with-docs', plugin: 'mattpocock-skills', when: 'For an idea too big for a few tickets, run', note: ' (put what it would write in the ticket body, not in files)' },
+    { skill: 'to-spec', plugin: 'mattpocock-skills', when: 'For an idea too big for a few tickets, run' }
+  ],
+  lead: [{ skill: 'recall', plugin: 'pstack', when: 'At the start of each look, run' }, RETRO],
+  manager: [RETRO]
 };
 const coded = (role) => (STEPS[role] || []).filter((st) => !st.optional).map((st) => st.plugin + ':' + st.skill);
 const LINE = { dev: 'the PR body', reviewer: 'each review comment' };
@@ -173,7 +181,7 @@ function roleOf(body, own, lead) {
   if (lead) return 'lead';
   if (body.task) return 'dev';
   if (body.role === 'reviewer' || (own && own.reviewOf)) return 'reviewer';
-  return ['pm', 'coo', 'security'].includes(body.role) ? body.role : null;
+  return ['pm', 'manager', 'coo', 'security'].includes(body.role) ? body.role : null;
 }
 function modelArgs(role) {
   if (!role) return [];

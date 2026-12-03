@@ -255,7 +255,7 @@ function claudeItem(c) {
   return { kind: 'claude', who: 'Claude Code', terminal: null, task: null, ticket: null, pr: null, line: 'Check the sessions: they run Claude Code ' + v + ', and the room was tested with ' + which + '. Safe typing reads Claude Code\'s screens and hooks, which a new version can change, so watch the first turns.', link: {} };
 }
 
-const ROLE_NAME = { lead: 'Lead', dev: 'Devs', reviewer: 'Reviewers', pm: 'PM', coo: 'COO', security: 'Security' };
+const ROLE_NAME = { lead: 'Lead', dev: 'Devs', reviewer: 'Reviewers', pm: 'PM', manager: 'Manager', coo: 'COO', security: 'Security' };
 const versionOf = (v) => oneLine(v && v.version, 20) + (v && v.commit ? ' (' + oneLine(v.commit, 40).slice(0, 7) + ')' : '');
 
 function skillsItem(s) {

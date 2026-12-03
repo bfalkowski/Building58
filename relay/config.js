@@ -120,6 +120,7 @@ const SETTINGS = [
     ['dev', 'Devs', 'mattpocock-skills:codebase-design, pstack:principle-prove-it-works'],
     ['reviewer', 'Reviewers', ''],
     ['pm', 'The PM', 'mattpocock-skills:writing-for-agents'],
+    ['manager', 'The manager', ''],
     ['coo', 'The COO', 'pstack:principle-explain-the-number'],
     ['security', 'The security officer', 'pstack:principle-explain-the-number']].flatMap(([role, who, def]) => [
     { name: role + 'Model', group: 'Models and skills', tab: 'roles', label: who + ': model', kind: 'text', def: '', check: skills.modelOk, rule: 'is empty, or a model name such as opus, sonnet, haiku or a full model id: letters, digits, dots, dashes and brackets, up to 64.',
