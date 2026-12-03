@@ -25,7 +25,7 @@ const JAM_KINDS = {
   'stuck-job': 'Job never ends', 'stale-cache': 'Stale GitHub read', 'out-of-rounds': 'Out of review rounds', 'permission-prompt': 'Permission prompt',
   'news-behind-menu': 'News behind a menu', 'dev-asks': 'Dev asks instead of acting', 'not-needed': 'Ticket not needed', 'handover-starts-new': 'Hand-over starts new work',
   'menu-open': 'Menu left open', 'pm-idle': 'PM left idle',
-  'flake-blocks': 'Flaky test blocks', 'push-hold-red-ci': 'Push hold on red CI', 'update-waits': 'Update waits',
+  'flake-blocks': 'Flaky test blocks', 'check-blocks': 'A check blocks PRs', 'push-hold-red-ci': 'Push hold on red CI', 'update-waits': 'Update waits',
   other: 'Other'
 };
 const STALLS = Object.assign({}, JAM_KINDS, { 'dev-stopped': 'Dev stopped with no PR', silent: 'Session silent', 'not-started': 'Not started on its brief', 'brief-lost': 'Brief not delivered', 'nothing-moved': 'Nothing moved it' });
