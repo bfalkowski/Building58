@@ -134,7 +134,7 @@ function lintLine(folder) {
 function briefing(task) {
   const brief = task.brief ? ' ' + task.brief : '';
   const skills = require('./skills.js');
-  task.skillSet = skills.setName(task.worktree, task.skillSet);
+  if (!task.skillSet) task.skillSet = skills.setName(task.worktree);
   const note = (task.baseNote ? ' ' + task.baseNote : '') + skills.brief('dev', { repo: task.worktree, set: task.skillSet }) + require('./rules.js').brief();
   const title = task.ticket ? ' Start the PR title with ' + task.ticket + ' and a colon, as in "' + task.ticket + ': ' + task.title + '".' : '';
   const lint = lintLine(task.worktree);

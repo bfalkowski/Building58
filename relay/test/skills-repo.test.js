@@ -55,6 +55,11 @@ test('a repo skill named in the list reaches the brief, a swap at one step uses 
   assert.strictEqual(skills.setName(repo, 'unknown'), skills.BUILT_IN, 'an unknown set falls back');
   assert.ok(skills.brief('dev', { repo, set: 'broken' }).includes('run mp:implement'), 'a swap to a skill that is not there keeps the plugin skill');
 
+  for (const odd of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) assert.strictEqual(skills.setName(repo, odd), skills.BUILT_IN, odd);
+  fs.writeFileSync(path.join(repo, '.claude', 'skill-sets.json'), '{"sets": {"__proto__": {"dev": {"implement": "implement"}}, "ok": {}}');
+  assert.strictEqual(skills.setName(repo, 'ok'), skills.BUILT_IN, 'a malformed file gives the built-in set');
+  fs.writeFileSync(path.join(repo, '.claude', 'skill-sets.json'), '{"sets": {"__proto__": {"dev": {"implement": "implement"}}, "ok": {}}}');
+  assert.strictEqual(skills.setName(repo, '__proto__'), skills.BUILT_IN);
   fs.writeFileSync(path.join(repo, '.claude', 'skill-sets.json'), JSON.stringify({ default: 'ours', sets: { ours: { dev: { implement: 'implement' } } } }));
   assert.strictEqual(skills.setName(repo), 'ours', 'the repo names its default set');
   assert.ok(skills.brief('dev', { repo }).includes('run implement '));

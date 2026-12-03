@@ -120,21 +120,21 @@ function repoSkills(repo) {
 const BUILT_IN = 'plugins';
 function repoSets(repo) {
   const raw = (typeof repo === 'string' && repo && readJson(path.join(repo, '.claude', 'skill-sets.json'))) || {};
-  const sets = {};
+  const sets = Object.create(null);
   for (const [name, byRole] of Object.entries(raw.sets && typeof raw.sets === 'object' ? raw.sets : {})) {
     if (!SKILL.test(name) || name.includes(':') || name === BUILT_IN || !byRole || typeof byRole !== 'object') continue;
-    const set = {};
+    const set = Object.create(null);
     for (const [role, steps] of Object.entries(byRole)) {
       if (!ROLES.includes(role) || !steps || typeof steps !== 'object') continue;
       for (const [step, to] of Object.entries(steps)) if (typeof to === 'string' && SKILL.test(to)) set[role + '.' + step] = to;
     }
     sets[name] = set;
   }
-  return { sets, def: typeof raw.default === 'string' && sets[raw.default] ? raw.default : BUILT_IN };
+  return { sets, def: typeof raw.default === 'string' && Object.hasOwn(sets, raw.default) ? raw.default : BUILT_IN };
 }
 function setFor(repo, want) {
   const { sets, def } = repoSets(repo);
-  const name = typeof want === 'string' && (want === BUILT_IN || sets[want]) ? want : def;
+  const name = typeof want === 'string' && (want === BUILT_IN || (Object.hasOwn(sets, want))) ? want : def;
   return { name, steps: name === BUILT_IN ? {} : sets[name] };
 }
 
