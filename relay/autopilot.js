@@ -537,16 +537,21 @@ function tellAgain(channel, task, rec, d, pr) {
   delivery.save(channel, { key: FIXBACK_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
     text: 'Your PR ' + task.pr + ' was reviewed at ' + v.commit.slice(0, 7) + ', and the review says fix: ' + url + '. ' + prComments.FIX + ' Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' });
 }
+const NEWS_BACKS = 3;
 async function bringBack(channel, task, rec, d, commit, pr) {
   const giveUp = (c, t, r, why, reason, head) => (mineTask(t) ? handOver(c, t, r, why, reason, head) : (r.act = 'wait', r.why = why, save()));
   const name = task.ticket || 'Task ' + task.id, what = { fix: 'the fixes the last review asks for', news: 'review news it was never told', red: 'the failed check' }[d.for] || 'a merge of main';
   const step = ' Press Bring back on its task, then move its card back to Autopilot.';
-  const key = d.for + ' ' + commit;
+  const key = d.for + ' ' + commit + (d.for === 'news' && task.reviews && task.reviews.newest ? ' ' + task.reviews.newest : '');
+  const perHead = rec.newsBacks && rec.newsBacks.head === commit ? rec.newsBacks.n : 0;
+  if (d.for === 'news' && perHead >= NEWS_BACKS && rec.broughtBack !== key) { giveUp(channel, task, rec, 'Its Dev was brought back ' + NEWS_BACKS + ' times for ' + what + ' at ' + commit.slice(0, 7) + ', and is not running again.' + step, 'dev-gone', commit); return; }
   if (rec.broughtBack === key) { giveUp(channel, task, rec, 'Its Dev was brought back once for ' + what + ' at ' + commit.slice(0, 7) + ', and is not running again.' + step, 'dev-gone', commit); return; }
   if (d.for === 'conflict' && await askToMergeMain(channel, task, rec, pr, terminal.find(channel, task.owner && task.owner.terminal))) return;
   const [status, out] = tasks.resume(channel, task, {}, ctx, BY);
   if (status < 400) {
-    rec.broughtBack = key; rec.act = 'wait'; rec.why = 'Autopilot brought its Dev back for ' + what + '.'; save();
+    rec.broughtBack = key;
+    if (d.for === 'news') rec.newsBacks = { head: commit, n: perHead + 1 };
+    rec.act = 'wait'; rec.why = 'Autopilot brought its Dev back for ' + what + '.'; save();
     tellAgain(channel, task, rec, d, pr);
     note(channel, name + ': its Dev was not running, so Autopilot brought it back for ' + what + '.');
     return;
