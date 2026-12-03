@@ -52,12 +52,12 @@ function median(list) {
 }
 const rangeOf = (text) => (Object.hasOwn(RANGES, text) ? text : null);
 
-function blank() { return { desks: {}, room: [], reviews: [], pm: [], skills: [], at: 0 }; }
+function blank() { return { desks: {}, room: [], reviews: [], pm: [], skills: [], spend: [], at: 0 }; }
 function shape(store) {
   const s = store && typeof store === 'object' ? store : {};
   const out = blank();
   out.desks = s.desks && typeof s.desks === 'object' ? s.desks : {};
-  for (const k of ['room', 'reviews', 'pm', 'skills']) if (Array.isArray(s[k])) out[k] = s[k];
+  for (const k of ['room', 'reviews', 'pm', 'skills', 'spend']) if (Array.isArray(s[k])) out[k] = s[k];
   out.at = Number(s.at) || 0;
   return out;
 }
@@ -73,6 +73,7 @@ function prune(store, now) {
   store.reviews = keep(store.reviews, (x) => x.at);
   store.pm = keep(store.pm, (x) => x.at);
   store.skills = keep(store.skills, (x) => x.at);
+  store.spend = keep(store.spend, (x) => x.at);
   return changed;
 }
 function take(store, now, desks, room) {
@@ -98,6 +99,68 @@ function skillsOf(list, from) {
   for (const r of SKILL_ROLES) roles[r] = { sessions: 0, calls: 0 };
   for (const x of list || []) if (x.at >= from && Object.hasOwn(roles, x.role)) { roles[x.role].sessions++; roles[x.role].calls += x.calls; }
   return { roles, calls: SKILL_ROLES.reduce((a, r) => a + roles[r].calls, 0), sessions: SKILL_ROLES.reduce((a, r) => a + roles[r].sessions, 0) };
+}
+const TOKEN_KINDS = ['input', 'cacheWrite', 'cacheRead', 'output'];
+const SPEND_TOP = 5;
+const cents = (n) => Math.round(n * 100) / 100;
+function medianOf(list) {
+  const s = [...list].sort((a, b) => a - b), m = Math.floor(s.length / 2);
+  return cents(s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2);
+}
+const tokenTotal = (t) => TOKEN_KINDS.reduce((a, k) => a + (Number(t && t[k]) || 0), 0);
+function noteSpend(store, session, role, ticket, at, tokens, usd) {
+  const id = idOf(session);
+  if (!id || !SKILL_ROLES.includes(role) || !Number.isFinite(at)) return false;
+  const t = {};
+  for (const k of TOKEN_KINDS) t[k] = Math.max(0, Math.floor(Number(tokens && tokens[k]) || 0));
+  const cost = Math.max(0, Number(usd) || 0);
+  const was = store.spend.find((x) => x.id === id);
+  const tk = idOf(ticket) || (was ? was.ticket : null);
+  if (was) {
+    if (was.role === role && was.ticket === tk && was.usd === cost && TOKEN_KINDS.every((k) => was.tokens[k] === t[k])) return false;
+    Object.assign(was, { role, ticket: tk, tokens: t, usd: cost });
+    return true;
+  }
+  store.spend.push({ id, at, role, ticket: tk, tokens: t, usd: cost });
+  return true;
+}
+function spendOf(list, from, now, mergedTickets, mergedCounts) {
+  const mine = (list || []).filter((x) => x.at >= from && SKILL_ROLES.includes(x.role));
+  const roles = {};
+  for (const r of SKILL_ROLES) roles[r] = { sessions: 0, tokens: 0, usd: 0 };
+  const byTicket = new Map(), byDay = new Map();
+  for (const x of mine) {
+    const n = tokenTotal(x.tokens), usd = Number(x.usd) || 0;
+    roles[x.role].sessions++; roles[x.role].tokens += n; roles[x.role].usd += usd;
+    const day = byDay.get(dayOf(x.at)) || { tokens: 0, usd: 0 };
+    day.tokens += n; day.usd += usd; byDay.set(dayOf(x.at), day);
+    if (!x.ticket) continue;
+    const row = byTicket.get(x.ticket) || { ticket: x.ticket, tokens: 0, usd: 0, roles: {} };
+    row.tokens += n; row.usd += usd;
+    const r = row.roles[x.role] || (row.roles[x.role] = { tokens: 0, usd: 0 });
+    r.tokens += n; r.usd += usd;
+    byTicket.set(x.ticket, row);
+  }
+  for (const r of SKILL_ROLES) { roles[r].usd = cents(roles[r].usd); }
+  const tickets = [...byTicket.values()].map((t) => ({ ticket: t.ticket, tokens: t.tokens, usd: cents(t.usd), roles: Object.fromEntries(Object.entries(t.roles).map(([k, v]) => [k, { tokens: v.tokens, usd: cents(v.usd) }])) })).sort((a, b) => b.usd - a.usd || b.tokens - a.tokens);
+  const merged = tickets.filter((t) => mergedTickets.has(t.ticket));
+  const mergedTokens = merged.reduce((a, t) => a + t.tokens, 0);
+  return {
+    estimate: true,
+    roles,
+    usd: cents(SKILL_ROLES.reduce((a, r) => a + roles[r].usd, 0)),
+    tokens: SKILL_ROLES.reduce((a, r) => a + roles[r].tokens, 0),
+    noTicket: cents(mine.filter((x) => !x.ticket).reduce((a, x) => a + (Number(x.usd) || 0), 0)),
+    days: perDay(from, now, (day) => {
+      const d = byDay.get(day) || { tokens: 0, usd: 0 }, m = mergedCounts.get(day) || 0;
+      return { day, usd: cents(d.usd), tokens: d.tokens, merged: m, tokensPerMerged: m ? Math.round(d.tokens / m) : null };
+    }),
+    medianUsd: tickets.length ? medianOf(tickets.map((t) => t.usd)) : null,
+    mostExpensive: tickets.slice(0, SPEND_TOP),
+    mergedTickets: merged.length,
+    tokensPerMerged: merged.length ? Math.round(mergedTokens / merged.length) : null,
+    usdPerMerged: merged.length ? cents(merged.reduce((a, t) => a + t.usd, 0) / merged.length) : null
+  };
 }
 function noteReview(store, pr, round, at) {
   const id = idOf(pr);
@@ -334,6 +397,7 @@ function build(input) {
     load: { points: bucketed((input.room || []).map((r) => [r[0], r[1], r[2] / 1048576, r[3] / 1048576]), from, size.bucket, ['cpu', 'memoryMb', 'limitMb']), delay: { points: bucketed((input.room || []).filter((r) => Number.isFinite(r[4])).map((r) => [r[0], r[4]]), from, size.bucket, ['delayMs']) } },
     lead: leadOf(input.jams, from),
     skills: skillsOf(input.skills, from),
+    spend: spendOf(input.spend, from, now, new Set(items.map((x) => x.ticket).filter(Boolean)), items.reduce((m, x) => m.set(dayOf(x.at), (m.get(dayOf(x.at)) || 0) + 1), new Map())),
     dora: dora.build({ now, from, days: size.days, updates: input.updates, reds: input.reds, tickets }),
     briefEval: briefEvalOf(input.briefEval),
     pm: { available: pmDays.some((d) => d.checked || d.held || d.closed || d.merged || d.moved), days: pmDays }
@@ -387,8 +451,10 @@ function csv(data) {
   add('dora', '', 'time_to_restore', 'longest_minutes', d4.enough ? d4.restore.longestMinutes : na);
   for (const d of data.pm.days) for (const s of ['checked', 'held', 'closed', 'merged', 'moved', 'hoursSaved']) add('pm', d.day, '', s, d[s]);
   if (data.briefEval.available) for (const k of ['passed', 'total', 'score']) add('pm_brief_eval', data.briefEval.on || '', '', k, data.briefEval[k]);
+  for (const r of Object.keys(data.spend.roles)) { add('estimated_cost_usd', '', r, 'usd', data.spend.roles[r].usd); add('estimated_cost_usd', '', r, 'tokens', data.spend.roles[r].tokens); }
+  for (const d of data.spend.days) { add('estimated_cost_usd', d.day, '', 'usd', d.usd); add('tokens_per_merged', d.day, '', 'tokens', d.tokensPerMerged); }
   for (const r of Object.keys(data.skills.roles)) { add('skill_calls', '', r, 'calls', data.skills.roles[r].calls); add('skill_calls', '', r, 'sessions', data.skills.roles[r].sessions); }
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
-module.exports = { JAM_KINDS, leadOf, build, csv, take, prune, noteReview, noteSkills, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
+module.exports = { JAM_KINDS, leadOf, build, csv, take, prune, noteReview, noteSkills, noteSpend, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
