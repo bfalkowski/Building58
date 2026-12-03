@@ -175,6 +175,12 @@ calls and routes, every setting, and where each part of the code lives. The rela
 [the API's version](docs/manual/relay.html#openapi)). The rules for sessions
 are in [CLAUDE.md](CLAUDE.md) and [docs/constitution.md](docs/constitution.md).
 
+`relay/test/words-match-code.test.js` (in `npm test` and CI) fails when the Settings tables in
+`docs/manual/settings.html` and the code in `relay/config.js` differ. Each setting needs one row with
+its label, default, range, variable and the first sentences of its `what` text, word for word, and
+each row must be a setting. To fix a failure, change the row (or the setting) until the message
+goes. A row for something the settings file does not hold gets `class="kept"`.
+
 ## License
 
 Building58 is source-available under the
