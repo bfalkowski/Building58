@@ -330,3 +330,13 @@ test('a stale verdict with a red head brings a gone Dev back, since the red gate
     assert.strictEqual(forPr({ ...moved, statusCheckRollup: green }, FILES, verdict, 1, 5, true).act, 'wait', 'with green CI the follow-up review is awaited');
   }
 });
+
+test('no check for 15 minutes leads to one reopen, then Needs you', () => {
+  const { noCheckStep } = require('../autopilot-plan.js');
+  const bare = pr({ statusCheckRollup: [] }), min = 60000, now = 100 * min;
+  assert.strictEqual(noCheckStep({ pr: bare, since: now - 15 * min, now, reopened: false }).act, 'wait');
+  assert.strictEqual(noCheckStep({ pr: bare, since: now - 16 * min, now, reopened: false }).act, 'reopen');
+  assert.strictEqual(noCheckStep({ pr: bare, since: now - 40 * min, now, reopened: true }).act, 'person');
+  assert.strictEqual(noCheckStep({ pr: bare, since: now - 16 * min, now, reopened: true }).reason, 'no-ci');
+  assert.strictEqual(noCheckStep({ pr: pr(), since: now - 99 * min, now, reopened: false }).act, 'wait', 'a PR with checks is left alone');
+});

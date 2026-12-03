@@ -407,6 +407,23 @@ function readyNow(channel, task, rec, f) {
   note(channel, (task.ticket || 'Task ' + task.id) + ', PR ' + number(task.pr) + ': ' + f.why);
 }
 const exhibitOf = (task, pr) => (config.get('autopilotExhibit') && pr.state === 'OPEN' ? exhibit.read(task.pr, task.repo, pr.headRefOid) : Promise.resolve(undefined));
+async function noCheck(channel, task, rec, pr) {
+  const none = pr.state === 'OPEN' && pipeline.stateOf(pr.statusCheckRollup) === 'none';
+  if (!none) { delete rec.noCheckHead; delete rec.noCheckSince; return false; }
+  if (rec.noCheckHead !== pr.headRefOid) { rec.noCheckHead = pr.headRefOid; rec.noCheckSince = Date.now(); delete rec.reopenedHead; save(); }
+  const step = plan.noCheckStep({ pr, since: rec.noCheckSince, now: Date.now(), reopened: rec.reopenedHead === pr.headRefOid });
+  if (step.act === 'reopen') {
+    rec.reopenedHead = pr.headRefOid; rec.why = step.why; rec.act = 'wait'; save();
+    try { await gh(['pr', 'close', task.pr], task.repo); await gh(['pr', 'reopen', task.pr], task.repo); } catch (e) {
+      note(channel, (task.ticket || 'Task ' + task.id) + ', PR ' + number(task.pr) + ': closing and reopening it failed: ' + e.message);
+      handOver(channel, task, rec, 'Closing and reopening the PR to start CI failed: ' + e.message, 'no-ci', pr.headRefOid); return true;
+    }
+    note(channel, (task.ticket || 'Task ' + task.id) + ', PR ' + number(task.pr) + ': ' + step.why);
+    return true;
+  }
+  if (step.act === 'person') { rec.act = 'person'; handOver(channel, task, rec, step.why + ' (' + new Date().toISOString() + ')', step.reason, pr.headRefOid); return true; }
+  return false;
+}
 async function lookAt(channel, task) {
   const rec = recOf(channel, task.pr);
   const dev = terminal.find(channel, task.owner && task.owner.terminal);
@@ -415,6 +432,7 @@ async function lookAt(channel, task) {
   const { pr, files } = got;
   if (files) { rec.apiFiles = plan.touchesApi(files); if (rec.apiSeq === undefined) rec.apiSeq = chOf(channel).apiSeq || 0; }
   if (pr.state === 'OPEN' && rec.mergedHead === pr.headRefOid) { rec.why = 'Merged, but GitHub still shows the PR open.'; rec.act = 'wait'; return; }
+  if (await noCheck(channel, task, rec, pr)) return;
   const v = latest(rec);
   let d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr)), pr.headRefOid, dev);
   if (d.act === 'merge') {
