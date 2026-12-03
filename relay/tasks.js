@@ -29,6 +29,8 @@ const wipLimit = terminal.wipLimit;
 const events = new EventEmitter();
 let beforeClean = null;
 const onClean = (fn) => { beforeClean = fn; };
+const removers = [];
+const onRemove = (fn) => { removers.push(fn); };
 const VERIFY_SKILL = '.claude/skills/verify/SKILL.md';
 const MAX_TITLE = 80, MAX_BRIEF = 16000, MAX_HISTORY = 200;
 
@@ -332,6 +334,7 @@ async function clean(channel, task, body) {
       return [409, { ok: false, error: 'dirty', message: 'Git kept the checkout: ' + e.message }];
     }
   }
+  for (const fn of removers) fn(channel, task);
   store[channel] = tasksOf(channel).filter((t) => t !== task); save();
   delivery.drop(channel, BRIEF_KEY(task));
   return [200, { ok: true, removed: task.id, branch: task.branch }];
@@ -508,4 +511,4 @@ const list = (channel) => tasksOf(channel);
 
 const channels = () => Object.keys(store);
 
-module.exports = { briefing, begin, findPrs, handle, checkRemote, askRemote, noteHook, noteMerged, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, pipelineOf, busy: () => [...creating.values()].reduce((a, b) => a + b, 0), building, leadRefusal, list, ofTicket, workOf, mainCheckout, writeStubEnv, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, wipLimit, WORKTREES, STATES };
+module.exports = { briefing, begin, findPrs, handle, checkRemote, askRemote, noteHook, noteMerged, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, pipelineOf, busy: () => [...creating.values()].reduce((a, b) => a + b, 0), building, leadRefusal, list, ofTicket, workOf, mainCheckout, writeStubEnv, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, onRemove, wipLimit, WORKTREES, STATES };

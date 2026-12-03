@@ -154,8 +154,18 @@ function partsOf(task, run, reviews, start, end) {
   return parts;
 }
 
+function ghostOf(run) {
+  if (!run || !run.moves || !run.moves.length) return null;
+  const history = run.moves.map((m) => ({ type: 'moved', to: m.state, at: m.at, by: m.by, note: m.note }));
+  if (run.mergedAt) history.push({ type: 'merged', at: run.mergedAt, pr: run.pr });
+  return { id: run.task, ticket: run.ticket, pr: run.pr, state: 'done', createdAt: run.startedAt, history };
+}
+function withGhosts(input) {
+  const tasks = input.tasks || [], have = new Set(tasks.map((t) => t.id));
+  return tasks.concat((input.runs || []).filter((r) => !have.has(r.task)).map(ghostOf).filter(Boolean));
+}
 function shipped(input, from) {
-  const tasks = input.tasks || [], runs = input.runs || [], reviews = input.reviews || [];
+  const tasks = withGhosts(input), runs = input.runs || [], reviews = input.reviews || [];
   const seen = new Set(), out = [];
   const add = (task, run) => {
     const mergedIso = (run && run.mergedAt) || (task && mergedAtOf(task));
@@ -176,7 +186,7 @@ function waitsOf(input, from, now) {
     const at = ms(h.at);
     if (at >= from) out.push({ at, millis: (h.endedAt ? ms(h.endedAt) : now) - at, reason: 'question' });
   }
-  for (const task of input.tasks || []) {
+  for (const task of withGhosts(input)) {
     const hist = task.history || [], run = byTask.get(task.id);
     hist.forEach((x, i) => {
       if (x.type !== 'moved' || x.to !== 'waiting_on_you' || ms(x.at) < from) return;

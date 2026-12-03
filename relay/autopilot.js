@@ -110,6 +110,10 @@ function track(channel, task) {
   if (changed) save();
   return run;
 }
+tasks.onRemove((channel, task) => {
+  const run = track(channel, task);
+  if (run && runs.keepMoves(run, task)) save();
+});
 function handRun(channel, task, reason) {
   const run = runOf(channel, task);
   if (run) runs.hand(run, reason, Date.now());
