@@ -84,6 +84,8 @@ const ISSUE_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+$/;
 const NATIVE = ['id', 'title', 'body', 'status', 'priority', 'blockedBy', 'notes', 'createdAt', 'updatedAt', 'issueUrl', 'changedOnGitHub'];
 const NOTE_MARK = /^<!-- office-note (\{(?:(?!-->).)*\}) -->\n?/s;
 const MAX_NOTE = 2000;
+const MENTION = /@(?=[A-Za-z0-9])/g;
+const MENTION_SAFE = /@\u200b(?=[A-Za-z0-9])/g;
 const NOTE = /\n*<!-- office (\{(?:(?!-->).)*\}) -->\s*$/s;
 const clean = (v) => keepLines(v);
 const isNumber = (id) => /^[1-9]\d{0,9}$/.test(String(id));
@@ -218,7 +220,7 @@ function open(options) {
     let mark;
     try { mark = JSON.parse(m[1]); } catch (e) { return null; }
     if (!mark || typeof mark.by !== 'string' || typeof mark.sig !== 'string' || !/^[0-9a-f]{32}$/.test(mark.sig)) return null;
-    const text = String(c.body).slice(m[0].length).trim();
+    const text = String(c.body).slice(m[0].length).trim().replace(MENTION_SAFE, '@');
     if (!crypto.timingSafeEqual(Buffer.from(mark.sig), Buffer.from(noteSign(mark.by, text, number)))) return null;
     return { by: oneLine(mark.by, 60), at: c.created_at, text: clean(text).slice(0, MAX_NOTE) };
   }
@@ -490,7 +492,7 @@ function open(options) {
       if (!isTicket(issue)) return null;
       const by = oneLine(note.by, 60), text = clean(note.text).trim().slice(0, MAX_NOTE);
       const mark = JSON.stringify({ by, sig: noteSign(by, text, issue.number) }).replace(/>/g, '\\u003e');
-      await api('POST', '/repos/' + repo + '/issues/' + issue.number + '/comments', { body: '<!-- office-note ' + mark + ' -->\n' + text });
+      await api('POST', '/repos/' + repo + '/issues/' + issue.number + '/comments', { body: '<!-- office-note ' + mark + ' -->\n' + text.replace(MENTION, '@\u200b') });
       issue = await api('GET', '/repos/' + repo + '/issues/' + issue.number);
       return keep(project, ticketOf(issue, await blockersOf(repo, issue), await notesOf(repo, issue)));
     },
