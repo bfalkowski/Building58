@@ -38,7 +38,8 @@
   const fitWhenLaidOut = () => { try { fit.fit(); return true; } catch (e) { return false; } };
   fitWhenLaidOut();
 
-  let current = null, es = null, chunks = [], timer = null, replaying = false, sending = false;
+  const chunks = [];
+  let current = null, es = null, timer = null, replaying = false, sending = false;
   const SOLO = new Set(['\r', '\n', '\u0003', '\u0015']);
   function flushKeys() {
     clearTimeout(timer); timer = null;

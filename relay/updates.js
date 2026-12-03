@@ -25,7 +25,7 @@ const MAX_COMMITS = 100;
 const RESULTS = ['done', 'rolled_back', 'refused'];
 const FILE = state.file('updates.json', 'RELAY_UPDATES_FILE');
 
-let store = shape(files.load(FILE, {}));
+const store = shape(files.load(FILE, {}));
 const ownsFile = claim(FILE);
 function shape(raw) {
   const s = raw && typeof raw === 'object' ? raw : {};
