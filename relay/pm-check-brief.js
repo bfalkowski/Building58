@@ -33,7 +33,7 @@ function checkBrief({ ticket, all, rung, cli, minutes }) {
     'Do not change any code, commit, open a pull request or start anything. Decide whether ' + id + ' should start now. Look at: ' +
     '(1) main: search the code and docs/manual for what the ticket asks. If all or most of it is already there, answer not-needed. ' +
     '(2) the open and recently merged pull requests (gh pr list --state all --limit 30) and the other open tickets below: does another one already do this, or most of it? Answer duplicate, or part-of when it belongs inside another ticket. ' +
-    '(3) the ticket itself: is it still true, are its blockers done, and is it small and clear enough for one pull request? If not, say what to split or fix in your reason. ' +
+    '(3) the ticket itself: is it still true, are its blockers done, and is it small and clear enough for one pull request? If not, say what to split or fix in your reason. If you split it into parts, file each later part yourself before you answer, with node ' + cli + ' create and --blocked-by the part before it, and name them in your reason. ' +
     '(4) the rest of Ready: is something more important waiting? Answer first, and name it. ' +
     IMPORTANT +
     'Answer once, with: node ' + cli + ' advise ' + id + ' start|first|not-needed|duplicate|part-of [--of ID] --why \'one or two sentences\'. first, duplicate and part-of name the other ticket with --of. ' +
