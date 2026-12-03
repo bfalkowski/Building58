@@ -133,7 +133,9 @@ function lintLine(folder) {
 
 function briefing(task) {
   const brief = task.brief ? ' ' + task.brief : '';
-  const note = (task.baseNote ? ' ' + task.baseNote : '') + require('./skills.js').brief('dev') + require('./rules.js').brief();
+  const skills = require('./skills.js');
+  if (!task.skillSet) task.skillSet = skills.setName(task.worktree);
+  const note = (task.baseNote ? ' ' + task.baseNote : '') + skills.brief('dev', { repo: task.worktree, set: task.skillSet }) + require('./rules.js').brief();
   const title = task.ticket ? ' Start the PR title with ' + task.ticket + ' and a colon, as in "' + task.ticket + ': ' + task.title + '".' : '';
   const lint = lintLine(task.worktree);
   const flaky = ' If npm test fails in files you did not touch, run it on ' + task.base + ' in a fresh checkout (origin/' + task.base + ' if the repo has a remote) before you stop or ask. If the failing test is a known flake in code your PR does not touch, it is not yours to wait on: say so on the flaky ticket with node ' + path.join(__dirname, 'ticket.js') + ' note, and stop. The relay reruns that failed job once by itself, so do not rerun it, retry it or add a sleep.';
