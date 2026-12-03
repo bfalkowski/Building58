@@ -406,6 +406,7 @@ const ghList = (task) => gh.run(['pr', 'list', '--head', task.branch, '--state',
 let finding = false;
 function begin(ctx) {
   log = ctx.log;
+  followAll();
   config.every('reviewPollSeconds', findPrs, 5000);
 }
 async function findPrs() {
@@ -427,11 +428,18 @@ async function findPrs() {
     }
   } finally { finding = false; }
 }
-function followDev(channel, t, was) {
-  if (!was || t.sessionId.length !== 36) return;
-  const task = tasksOf(channel).find((x) => x.owner && x.owner.terminal === t.id);
-  if (!task || task.owner.sessionId === t.sessionId) return;
+function followSession(channel, task, t) {
+  if (!task || !t || t.sessionId.length !== 36 || task.owner.sessionId === t.sessionId) return;
   task.owner.sessionId = t.sessionId; save(); noteDev(channel, task);
+}
+function followDev(channel, t, was) {
+  if (!was) return;
+  followSession(channel, tasksOf(channel).find((x) => x.owner && x.owner.terminal === t.id), t);
+}
+function followAll() {
+  for (const channel of channels()) {
+    for (const task of tasksOf(channel)) if (task.owner) followSession(channel, task, terminal.find(channel, task.owner.terminal));
+  }
 }
 if (terminal.onSessionMoved) terminal.onSessionMoved(followDev);
 function workOf(channel, t) {
@@ -515,4 +523,4 @@ const list = (channel) => tasksOf(channel);
 
 const channels = () => Object.keys(store);
 
-module.exports = { briefing, begin, findPrs, handle, checkRemote, askRemote, noteHook, noteMerged, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, pipelineOf, busy: () => [...creating.values()].reduce((a, b) => a + b, 0), building, leadRefusal, list, ofTicket, workOf, mainCheckout, writeStubEnv, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, onRemove, wipLimit, WORKTREES, STATES };
+module.exports = { briefing, begin, followAll, findPrs, handle, checkRemote, askRemote, noteHook, noteMerged, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, pipelineOf, busy: () => [...creating.values()].reduce((a, b) => a + b, 0), building, leadRefusal, list, ofTicket, workOf, mainCheckout, writeStubEnv, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, onRemove, wipLimit, WORKTREES, STATES };
