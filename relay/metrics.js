@@ -24,6 +24,7 @@ const mainCi = require('./main-ci.js');
 const { livenessOf } = require('./liveness.js');
 const { claim } = require('./lockfile.js');
 const plan = require('./metrics-plan.js');
+const findingsPlan = require('./findings-plan.js');
 const { loopDelay, resetLoopDelay } = require('./loop-delay.js');
 const jams = require('./jams.js');
 const seatSteps = require('./seat-steps.js');
@@ -119,6 +120,12 @@ function start(channel) {
   setInterval(watchReviews, WATCH_MS).unref();
   setInterval(watchSkills, 60 * 1000).unref();
 }
+function noteFindings(input) {
+  if (plan.noteRounds(store, input)) save();
+}
+function topFindings(days, n) {
+  return findingsPlan.top(store.findings, Date.now(), days, n);
+}
 function notePm(channel, verdict) {
   const n = (k) => Math.max(0, Number(verdict[k]) || 0);
   store.pm.push({ at: Date.now(), checked: n('checked'), held: n('held'), closed: n('closed'), merged: n('merged'), moved: n('moved'), hoursSaved: n('hoursSaved') });
@@ -132,7 +139,7 @@ function briefEvalReport() {
 function inputOf(channel, range, now) {
   const runs = Object.values(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, briefEval: briefEvalReport(), jams: jams.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
+  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, briefEval: briefEvalReport(), jams: jams.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {
@@ -152,4 +159,4 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { handle, start, notePm, tick, watchReviews, watchSkills, inputOf, FILE };
+module.exports = { handle, start, notePm, noteFindings, topFindings, tick, watchReviews, watchSkills, inputOf, FILE };
