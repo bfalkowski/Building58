@@ -37,11 +37,13 @@ test('with the default lists each role\'s brief names each skill at its step, a 
   const skills = require('../skills.js'), config = require('../config.js');
   const of = (role) => skills.brief(role);
   const file = path.join(dir, 'plugins', 'cache', 'claude-plugins-official', 'mattpocock-skills', '1.0.0', 'skills', 'implement', 'SKILL.md');
-  assert.ok(of('dev').includes('For the whole build, run mattpocock-skills:implement (it cannot be called, so read ' + file + ' and follow it) (it runs tdd at agreed seams, the full suite at the end, and code-review before the PR). When a test fails'), of('dev'));
+  assert.ok(of('dev').includes('For the whole build, run mattpocock-skills:implement (it cannot be called, so read ' + file + ' and follow it) (it runs tdd at agreed seams, the full suite at the end). When a test fails'), of('dev'));
   assert.ok(!of('dev').includes('Before you write code'), 'tdd is not on the default list, implement runs it');
   assert.ok(of('reviewer').includes('mattpocock-skills:code-review with the ticket body as its spec (node ' + path.resolve(__dirname, '..', 'ticket.js') + ' show, then the number the PR title starts with)'), of('reviewer'));
   config.set({ values: { devExtraSkills: 'mattpocock-skills:tdd, ' + config.get('devExtraSkills') } });
-  assert.ok(of('dev').includes('Before you write code, run mattpocock-skills:tdd (for a code change). When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run pstack:blast-radius, then mattpocock-skills:pr for the PR body.'), of('dev'));
+  assert.ok(of('dev').includes('Before you write code, run mattpocock-skills:tdd (for a code change). When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run mattpocock-skills:code-review on your own diff against the ticket and CODING_STANDARDS.md, then pstack:blast-radius, then mattpocock-skills:pr for the PR body.'), of('dev'));
+  assert.ok(of('dev').includes('Fix what it finds. Start another PR body line "Self-review: " with what you checked and fixed, or "nothing found".'), 'the Dev is told to write a Self-review line');
+  assert.ok(!of('reviewer').includes('Self-review'), 'the reviewer is not told about it, so it is not anchored on it');
   assert.ok(of('dev').includes('Use these skills where they fit: mattpocock-skills:codebase-design (for a change of structure), pstack:principle-prove-it-works.'), 'a skill with no step keeps where it fits');
   assert.ok(of('dev').includes('Put a line in the PR body that starts "Skills run: "'));
   assert.ok(of('reviewer').includes('then pstack:blast-radius on the diff.'), of('reviewer'));
@@ -58,11 +60,11 @@ test('with the default lists each role\'s brief names each skill at its step, a 
   assert.ok(require('../manager-brief.js').managerBrief({ cli: 'x', skills: of('manager') }).includes('For a pattern ticket'), 'the manager session gets it');
   assert.ok(of('coo').includes('Use these skills where they fit: pstack:principle-explain-the-number.'));
   config.set({ reset: ['devExtraSkills'] });
-  const limits = { dev: 1000, reviewer: 600, pm: 1500, lead: 800, manager: 800, coo: 300, security: 300 };
+  const limits = { dev: 1100, reviewer: 600, pm: 1500, lead: 800, manager: 800, coo: 300, security: 300 };
   for (const role of skills.ROLES) assert.ok(Buffer.byteLength(of(role)) <= limits[role], role + ' brief is ' + Buffer.byteLength(of(role)) + ' bytes, over ' + limits[role]);
 
   config.set({ values: { devExtraSkills: '' } });
-  assert.ok(of('dev').includes('For the whole build, run mattpocock-skills:implement') && of('dev').includes('Before you open the PR, run pstack:blast-radius'), 'the coded skills stay when the extras are empty');
+  assert.ok(of('dev').includes('For the whole build, run mattpocock-skills:implement') && of('dev').includes('Before you open the PR, run mattpocock-skills:code-review on your own diff against the ticket and CODING_STANDARDS.md, then pstack:blast-radius'), 'the coded skills stay when the extras are empty');
   assert.ok(!of('dev').includes('codebase-design'), 'an extra taken off is not named');
   config.set({ values: { pmExtraSkills: 'other:missing' } });
   assert.ok(of('pm').includes('When you check a ticket, run pstack:sharpen on it.') && of('pm').includes('When an idea becomes tickets, run'), 'the PM keeps its coded skills');
