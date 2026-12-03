@@ -1863,7 +1863,7 @@
   }
   let boardDirty = true, taskList = [];
 
-  let showTags = true;
+  let showTags = storage.get('office.tags') === 'on';
   const proj = new THREE.Vector3();
   function bubble(w, text, secs) {
     const b = tagFor[w.id].bub;
@@ -1879,6 +1879,7 @@
       return { floor: b.userData.floor, x: (wallSpot.x + 1) / 2 * W, y: (1 - wallSpot.y) / 2 * H };
     });
   }
+  const BUTTON_R = 0.06, BUTTON_PAD = 4;
   function tickTags() {
     const rect = canvas.getBoundingClientRect(), W = rect.width, H = rect.height, now = performance.now(), shown = [];
     for (const w of people) {
@@ -1890,10 +1891,12 @@
       if (T.tag.dataset.state !== state) T.tag.dataset.state = state;
       const seated = w.sessionId && sessions.get(w.sessionId);
       const said = w.task ? w.task.label : seated ? seated.title || seated.project || seated.id : '';
-      const what = seated && seated.customTitle && said === seated.customTitle ? seated.project || '' : said;
+      const short = window.OfficeSeats.shortTag(seated);
+      const what = short ? short.what : seated && seated.customTitle && said === seated.customTitle ? seated.project || '' : said;
       const sub = w.waiting ? 'needs you' + (what ? ' · ' + what : '') : what;
-      if (T.span.textContent !== sub) { T.span.textContent = sub; T.span.title = sub; T.w = 0; }
-      const named = window.OfficeSeats.titleBeside(seated && seated.customTitle);
+      const subFull = short && short.full ? (w.waiting ? 'needs you · ' : '') + short.full : sub;
+      if (T.span.textContent !== sub || T.span.title !== subFull) { T.span.textContent = sub; T.span.title = subFull; T.w = 0; }
+      const named = short ? { text: short.role, full: '' } : window.OfficeSeats.titleBeside(seated && seated.customTitle);
       if (T.named.textContent !== named.text) { T.named.textContent = named.text; T.named.title = named.full; T.w = 0; }
       T.tag.hidden = !showTags || !vis || !w.present || (lookFrom === 'desk' && !inOffice(w.pos));
       if (!w.present) continue;
@@ -1905,7 +1908,17 @@
       if (!T.w) { T.w = T.tag.offsetWidth; T.h = T.tag.offsetHeight; }
       shown.push({ el: T.tag, bub: T.bub, x: sx, y: sy, w: T.bub.hidden ? T.w : Math.max(T.w, T.bub.offsetWidth), h: T.bub.hidden ? T.h : Math.max(T.h, window.OfficeBubbles.GAP + T.bub.offsetHeight) });
     }
-    window.OfficeBubbles.stackTags(shown);
+    const keep = [];
+    for (const b of elevButtons) {
+      if (b.userData.on !== floorNow()) continue;
+      b.getWorldPosition(proj).project(camera);
+      if (proj.z >= 1) continue;
+      const x = (proj.x * 0.5 + 0.5) * W, y = (-proj.y * 0.5 + 0.5) * H;
+      b.getWorldPosition(proj); proj.y += BUTTON_R; proj.project(camera);
+      const half = Math.abs((-proj.y * 0.5 + 0.5) * H - y) + BUTTON_PAD;
+      keep.push({ x, y, hw: half, hh: half });
+    }
+    window.OfficeBubbles.stackTags(shown, keep);
     if (boss.present && !tagFor[boss.id].bub.hidden) {
       const b = tagFor[boss.id].bub;
       boss.fig.head.getWorldPosition(proj); proj.y += 0.3; proj.project(camera);
@@ -2705,7 +2718,7 @@
     clock: (t) => { if (filmDrawn == null) filmDrawn = t; filmAt = t; return t; },
     cast: () => { people.forEach((w) => { w.extra = false; if (!w.present) { w.present = true; w.fig.root.visible = true; placeAway(w); } }); return people.length; },
     managerGone: () => { if (boss.present) bossLeft(); bossHome(); return true; },
-    tags: (on) => { showTags = on == null ? !showTags : !!on; return showTags; },
+    tags: (on, keep) => { if (on === 'state') return showTags; showTags = on == null ? !showTags : !!on; if (keep !== false) storage.set('office.tags', showTags ? 'on' : 'off'); return showTags; },
     time: setTime,
     holiday: setHoliday,
     debug: (id) => { const w = id === boss.id ? boss : byId[id]; return w && { floor: floorOfWorker(w), pos: [+w.pos.x.toFixed(2), +w.pos.z.toFixed(2)], yaw: +w.yaw.toFixed(2), spot: w.spot, seated: w.seated, fidget: w.fidget, swivel: +w.swivel.toFixed(2), phone: w.phone.visible, hat: w.hat.visible, step: w.step && { t: w.step.t, key: w.step.key, el: +(w.step.el || 0).toFixed(1), left: w.step.path ? w.step.path.length : null }, steps: w.steps.map((s) => s.t + (s.key ? ':' + s.key : '')), ...(w === boss ? { door: +door.rotation.y.toFixed(2) } : {}) }; }

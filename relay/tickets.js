@@ -89,13 +89,6 @@ tasks.onClean(async (channel, task) => {
   try { await store.update(channel, t.id, { taskPrs: prs }); } catch (e) { console.error('Ticket store (' + store.name + ') could not keep the PRs of its task on ' + t.id + ', so Merged elsewhere will not refuse them: ' + e.message); }
 });
 
-if (store.local) chat.onTicketSummary(async (channel, id, ticketAt, summary) => {
-  const t = await store.get(channel, id);
-  if (!t || t.createdAt !== ticketAt) return false;
-  await store.update(channel, t.id, { chatSummary: summary });
-  return true;
-});
-
 chat.onFindTicket((channel, id) => store.get(channel, id));
 const chatOf = (t) => ({ ticket: t.id, ticketAt: t.createdAt, title: t.title });
 
@@ -270,8 +263,7 @@ async function move(channel, ticket, body, agent) {
     if (owner) return [409, { ok: false, error: 'pr_taken', message: pr + ' is already the PR of ' + owner + ', so it cannot mark ' + now.id + ' done. Give the PR that delivered ' + now.id + '.' }];
     const changes = Object.assign({ status: to }, now.proposal && (to === 'rejected' || to === 'done') ? { proposal: null } : {}, now.closedAs && to === 'triage' ? { closedAs: null, closedFor: null } : {}, replacedBy ? { closedAs: 'replaced', closedFor: [replacedBy] } : {}, to === 'done' ? { pr } : {}, to === 'ready' && now.status === 'started' ? {} : to === 'ready' ? { approvedBy: agent ? 'Lead' : 'you' } : now.status === 'ready' ? { approvedBy: 'none' } : {});
     const moved = await store.update(channel, now.id, changes, { person: !agent });
-    if (to === 'done' || to === 'rejected') chat.archiveTicketRoom(channel, now.id, now.createdAt, to === 'done' ? 'the ticket moved to Done' : 'the ticket was rejected');
-    else if (now.status === 'rejected' && chat.roomOf(channel, now.id)) chat.openTicketRoom(channel, chatOf(moved));
+    if (to === 'done' || to === 'rejected') chat.deleteTicketRoom(channel, now.id, now.createdAt, to === 'done' ? 'the ticket moved to Done' : 'the ticket was rejected');
     history.add(channel, now, to === 'ready' && now.status !== 'started' ? { stage: 'approved', by: agent ? 'Lead' : 'you' } : { stage: 'moved', from: now.status, to, by: agent ? 'Lead' : 'you' }, agent || null);
     const movedBlockers = replacedBy && body.moveBlockers === true ? await moveBlockers(channel, all, now.id, [replacedBy]) : [];
     const fresh = movedBlockers.length ? await listAll(channel) : all;
@@ -484,8 +476,8 @@ function decide(channel, ticket, body, by = 'you') {
     const movedBlockers = body && body.moveBlockers === true && ['replace', 'merge'].includes(p.action) && !p.commit ? await moveBlockers(channel, all, now.id, p.ids) : [];
     if (movedBlockers.length) all.splice(0, all.length, ...(await listAll(channel)));
     history.add(channel, now, Object.assign({ stage: 'proposal-approved' }, step));
-    if (changes.status === 'rejected') chat.archiveTicketRoom(channel, now.id, now.createdAt, 'the ticket was ' + CLOSED_AS[p.action]);
-    else if (p.commit) chat.archiveTicketRoom(channel, now.id, now.createdAt, 'the ticket was closed as not needed');
+    if (changes.status === 'rejected') chat.deleteTicketRoom(channel, now.id, now.createdAt, 'the ticket was ' + CLOSED_AS[p.action]);
+    else if (p.commit) chat.deleteTicketRoom(channel, now.id, now.createdAt, 'the ticket was closed as not needed');
     return [200, { ok: true, movedBlockers, ticket: await view(channel, changed, all.map((t) => (t.id === now.id ? changed : t))) }];
   });
 }
@@ -509,7 +501,7 @@ async function closeForFailure(channel, ids, pr, others, key) {
       if (!now || !ORDERABLE.includes(now.status) || starting.has(channel + '/' + id)) return null;
       await store.update(channel, id, Object.assign({ status: 'rejected', closedAs: 'closed', closedFor: [], proposal: null }, now.status === 'ready' ? { approvedBy: 'none' } : {}));
       history.add(channel, now, { stage: 'moved', from: now.status, to: 'rejected', by: 'relay', pr });
-      chat.archiveTicketRoom(channel, id, now.createdAt, 'PR ' + n(pr) + ' fixed the failure ' + key);
+      chat.deleteTicketRoom(channel, id, now.createdAt, 'PR ' + n(pr) + ' fixed the failure ' + key);
       return now;
     });
     if (closed) await addNote(channel, closed, { text: 'The check ' + key + ' was fixed by PR ' + n(pr) + ', which merged, so the relay closed this ticket.' + (others.length ? ' It also blocked ' + others.map(n).join(', ') + '.' : '') }, RELAYER);

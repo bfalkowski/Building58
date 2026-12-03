@@ -95,6 +95,11 @@ test('the Lead\'s jam log: by Lead whatever it sends, since from the first time 
   await until(async () => (await R.call('POST', '/terminals/lead', { terminal: lead.id })).status === 200, 'the Lead');
   const leadT = await tokenOf(lead);
   await R.call('POST', '/settings', { values: { leadUnstick: true } });
+  for (const kind of [undefined, 'made-up']) {
+    const no = await R.call('POST', '/stuck', { item: PR(5), why: 'x', kind }, leadT);
+    assert.deepStrictEqual([no.status, no.body.error], [400, 'bad_param']);
+    assert.match(no.body.message, /no-first-review.*main-red.*other/s);
+  }
   const seen = await R.call('POST', '/stuck', { item: PR(5), why: 'Green, and no review runs', kind: 'no-first-review' }, leadT);
   assert.deepStrictEqual([seen.status, seen.body.passes, seen.body.onNeedsYou], [200, 1, false]);
   const logged = await R.call('POST', '/jams', { kind: 'no-first-review', fix: 'Started its review', pr: PR(5), by: 'someone else', outcome: 'passed' }, leadT);

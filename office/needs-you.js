@@ -123,6 +123,18 @@
       a.href = item.pr; a.target = '_blank'; a.rel = 'noopener'; a.className = 'needs-ref'; a.textContent = 'PR #' + item.pr.split('/').pop(); a.title = 'Open the PR on GitHub';
       li.append(a);
     }
+    if (item.id && item.cause) {
+      const off = document.createElement('button');
+      off.type = 'button'; off.className = 'needs-stop'; off.textContent = 'Dismiss';
+      off.title = 'Hide this line. It comes back only if its cause changes.';
+      off.addEventListener('click', () => {
+        off.disabled = true; off.textContent = 'Hiding';
+        fetch(base + '/needs-you/dismiss', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: item.id, cause: item.cause }) })
+          .then((r) => r.json()).catch(() => null)
+          .then((r) => { if (!r || !r.ok) { off.textContent = 'Not hidden'; off.title = (r && r.message) || off.title; } drawn = ''; read().then(draw); });
+      });
+      li.append(off);
+    }
     return li;
   }
   function draw(s) {

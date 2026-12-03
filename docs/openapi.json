@@ -358,7 +358,7 @@
           "Chat"
         ],
         "summary": "List chat channels",
-        "description": "The chat channels: name, kind (office, ticket or fun), about, how many posts each keeps now, and archived: null, or when and why a ticket's was archived.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "The chat channels: name, kind (office, ticket or fun), about, how many posts each keeps now, and archived: null, or when and why a failure channel was archived. A ticket's chat channel is never archived: it is deleted when the ticket closes.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "listChatChannels",
         "x-tokens": [
           "any session"
@@ -447,7 +447,7 @@
           "Chat"
         ],
         "summary": "Read chat",
-        "description": "Its posts, oldest first. ?since=N gives only posts after number N, and ?limit=N the newest N. A ticket's chat channel is made when the ticket starts or when someone first posts in it. For an open ticket (Triage, Ready or Started) with no chat channel yet, such as one not started or one you deleted, it answers 200 with no posts and makes nothing. For a ticket that is not open, or no ticket, it answers 404. Each post has from, by (relay, person or session), text, and mention or note. The relay's own start post in #office is edited when a start follows it with no other post between: it then has a new number and replaces, the number it had, so ?since=N returns it again under that new number. A reader that keeps posts by number drops the post with that old number, and ignores a replaces that points at no post.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "Its posts, oldest first. ?since=N gives only posts after number N, and ?limit=N the newest N. A ticket's chat channel is made when the ticket starts or when someone first posts in it. For an open ticket (Triage, Ready or Started) with no chat channel yet, such as one not started, one you deleted or one that moved back from Done, it answers 200 with no posts and makes nothing. For a ticket that is not open (its chat channel was deleted when it closed), a ticket whose PR has merged, or no ticket, it answers 404. Each post has from, by (relay, person or session), text, and mention or note. The relay's own start post in #office is edited when a start follows it with no other post between: it then has a new number and replaces, the number it had, so ?since=N returns it again under that new number. A reader that keeps posts by number drops the post with that old number, and ignores a replaces that points at no post.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "readChat",
         "x-tokens": [
           "any session"
@@ -495,7 +495,7 @@
           "Chat"
         ],
         "summary": "Post in chat",
-        "description": "{\"text\"}: a post, up to 500 characters. The relay takes control characters, zero-width characters and bidi controls out of a post first, as it does for a huddle answer and the COO's report, so no text can hide or reorder what prints after it, such as in the Lead's terminal. A session cannot post in #office, and posts at most once every 5 seconds in each ticket's chat channel and once a minute in each fun one. 409 archived in an archived chat channel, for the person too. It makes an open ticket's missing chat channel first, so a first post makes it.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "{\"text\"}: a post, up to 500 characters. The relay takes control characters, zero-width characters and bidi controls out of a post first, as it does for a huddle answer and the COO's report, so no text can hide or reorder what prints after it, such as in the Lead's terminal. A session cannot post in #office, and posts at most once every 5 seconds in each ticket's chat channel and once a minute in each fun one. 409 archived in an archived failure channel, for the person too. It makes an open ticket's missing chat channel first, so a first post makes it.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "postInChat",
         "x-tokens": [
           "any session"
@@ -556,7 +556,7 @@
           "Chat"
         ],
         "summary": "Delete chat channel",
-        "description": "The person deletes a chat channel. A ticket's leaves a short summary on the ticket first, with the local store only. If that fails, the answer is 502, and the chat channel stays. While the relay is deleting it already, the answer is 409.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "The person deletes a chat channel. A ticket's is deleted with its posts and nothing is kept on the ticket. If that ticket is still open, the next post or start makes a new, empty one.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "deleteChatChannel",
         "x-tokens": [],
         "responses": {
@@ -1603,7 +1603,7 @@
           "Failures"
         ],
         "summary": "Lead tell",
-        "description": "The Lead only, while Let the Lead unstick the board is on, also while Autopilot is on (403 forbidden with the reason while it is off). {\"who\", \"text\"}: saves one line of up to 500 characters for the session called who (a Floor name, a session id or a task id), typed when it is idle, with From the Lead: in front. 404 no_session, 409 is_lead for the Lead itself, 400 bad_param for no text. Writes a jam by Lead. See The Lead unsticks the board.\n\nTokens: the relay key, and the token of the Lead. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "The Lead only, while Let the Lead unstick the board is on, also while Autopilot is on (403 forbidden with the reason while it is off). {\"who\", \"text\", \"kind\"}: saves one line of up to 500 characters for the session called who (a Floor name, a session id or a task id), typed when it is idle, with From the Lead: in front. 404 no_session, 409 is_lead for the Lead itself, 400 bad_param for no text or a kind that is not a jam kind (the answer lists them). kind is optional: with one, it writes a jam by Lead of that kind. Without one, it writes no jam, since the jam the tell answers is logged by the stuck report. See The Lead unsticks the board.\n\nTokens: the relay key, and the token of the Lead. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "leadTell",
         "x-tokens": [
           "the Lead"
@@ -1745,7 +1745,7 @@
           "Manager watch"
         ],
         "summary": "Post manager note",
-        "description": "Only the manager session's token. {\"text\", \"key\"}: a short note for Needs you, with what it saw and what the person can do. A note with the same key replaces the old one. It leaves after a day, or when the stall its key names is gone. At most 5 notes.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "Only the manager session's token. {\"text\", \"key\", \"ids\"}: a short note for Needs you, with what it saw and what the person can do. It needs a key (the stall it explains) or ids (the ticket ids and PR urls or numbers it is about), and is refused with 400 with neither, or when no id names a ticket (an id with a digit) or a PR. The relay also reads the tickets and PRs named in text (ticket 684, PR 815, a PR url). A note with the same key replaces the old one. It leaves when every ticket and PR it names is closed or merged (at the manager's next look), when the stall its key names is gone, or after a day. At most 5 notes. The answer lists the tickets and prs it recorded.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "postManagerNote",
         "x-tokens": [
           "the manager"
@@ -1836,7 +1836,7 @@
           "Needs you"
         ],
         "summary": "Get needs you",
-        "description": "Only with the relay key. count, and items: one for each thing that needs you, most urgent first, each with kind, who, terminal, task, ticket, pr, line and link (terminal, url, ticket or stop, fix, a task id, on a hand-over whose Dev says a finding is a bug, and done, a task id, on a merged line, whose PR merged on GitHub). A task's prMerged says the same for its card. Calls neither gh nor git. See Needs you.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "Only with the relay key. count, and items: one for each thing that needs you, most urgent first, each with kind, who, terminal, task, ticket, pr, line, id, cause (what POST /needs-you/dismiss takes) and link (terminal, url, ticket or stop, fix, a task id, on a hand-over whose Dev says a finding is a bug, and done, a task id, on a merged line, whose PR merged on GitHub). A task's prMerged says the same for its card. Calls neither gh nor git. See Needs you.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "getNeedsYou",
         "x-tokens": [],
         "responses": {
@@ -1866,6 +1866,55 @@
             }
           }
         ]
+      }
+    },
+    "/channels/{channel}/needs-you/dismiss": {
+      "post": {
+        "tags": [
+          "Needs you"
+        ],
+        "summary": "Post needs you dismiss",
+        "description": "Only with the relay key. {\"id\", \"cause\"}, both as GET /needs-you gave them: hides that item. It stays hidden while its cause (its words without the counts of time, its task's state and its PR's head) is the same, and shows again when the cause changes or the item leaves the list and comes back. 404 when the item is not on the list, 409 when its cause changed since it was read.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
+        "operationId": "postNeedsYouDismiss",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
       }
     },
     "/channels/{channel}/officers/{role}": {
@@ -3372,7 +3421,7 @@
           "Failures"
         ],
         "summary": "Report stuck",
-        "description": "The Lead only, while Let the Lead unstick the board is on. {\"item\", \"why\", \"kind\"}: names a stuck PR or ticket. The relay counts the passes in a row that name it with no action (a jam written with POST /jams for the same PR or ticket is the action). On the third, it is on Needs you with why, and the jam log gets a jam with outcome passed. Answers with passes and onNeedsYou. See The Lead unsticks the board.\n\nTokens: the relay key, and the token of the Lead. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "The Lead only, while Let the Lead unstick the board is on. {\"item\", \"why\", \"kind\"}: names a stuck PR or ticket. kind is required and is one of the jam kinds listed under logJam; 400 bad_param with the list for none or an unknown one. The relay counts the passes in a row that name it with no action (a jam written with POST /jams for the same PR or ticket is the action). On the third, it is on Needs you with why, and the jam log gets a jam with outcome passed. Answers with passes and onNeedsYou. See The Lead unsticks the board.\n\nTokens: the relay key, and the token of the Lead. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "reportStuck",
         "x-tokens": [
           "the Lead"

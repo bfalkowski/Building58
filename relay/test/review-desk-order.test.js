@@ -55,3 +55,57 @@ test('freeForReview never stops a Dev on a cached "clean": it asks again for the
     assert.strictEqual(stopped.length, 0, 'the checkout became dirty inside the 10 seconds');
   });
 });
+
+test('holdersOf names every desk with its holder and why the relay may not stop it', () => {
+  const terminal = require('../terminal.js'), tasks = require('../tasks.js');
+  const saved = [terminal.all, terminal.questionOnScreen, tasks.list];
+  tasks.list = () => [{ id: 'a', state: 'review', pr: 'https://github.com/a/b/pull/7', worktree: '/nowhere' }];
+  terminal.questionOnScreen = () => false;
+  terminal.all = () => [
+    { id: 't1', who: 'Ann', task: 'a', cwd: '/nowhere', state: 'working', lastActAt: 0 },
+    { id: 't2', who: 'Bo', task: 'a', cwd: '/nowhere', state: 'idle', lastActAt: 0 },
+    { id: 't3', who: 'Cy', role: 'pm', state: 'idle', lastActAt: 0 },
+    { id: 't4', who: 'Di', lead: true, state: 'idle', lastActAt: 0 },
+    { id: 't5', who: 'Ed', role: 'reviewer', reviewOf: 'https://github.com/a/b/pull/7', posted: true, state: 'idle', lastActAt: 0 },
+    { id: 't6', who: 'Flo', role: 'reviewer', reviewOf: 'https://github.com/a/b/pull/7', state: 'idle', lastActAt: 0 },
+    { id: 't7', who: 'Gus', state: 'waiting', message: 'line one\nline two', lastActAt: 0 },
+  ];
+  try {
+    const list = require('../floor.js').holdersOf('c3', 3e9, () => false);
+    assert.deepStrictEqual(list.map((h) => h.name), ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus']);
+    assert.match(list[0].why, /working/);
+    assert.match(list[1].why, /PR has not merged/);
+    assert.match(list[2].why, /it is the PM/);
+    assert.match(list[3].why, /it is the Lead/);
+    assert.match(list[4].why, /review is posted/);
+    assert.match(list[5].why, /review is not posted/);
+    assert.match(list[6].why, /line one line two/);
+    assert.ok(list.every((h) => !/\n/.test(h.why)));
+  } finally { [terminal.all, terminal.questionOnScreen, tasks.list] = saved; }
+});
+
+test('holdersOf says what unsaved work a finished or merged Dev has, and nothing it did not find', () => {
+  const terminal = require('../terminal.js'), tasks = require('../tasks.js'), chat = require('../chat.js');
+  const saved = [terminal.all, terminal.questionOnScreen, tasks.list, chat.prMerged];
+  const pr = (n) => 'https://github.com/a/b/pull/' + n;
+  tasks.list = () => [
+    { id: 'd', state: 'done', pr: pr(1), worktree: '/done-dir' },
+    { id: 'm', state: 'review', pr: pr(2), worktree: '/merged-dir' },
+  ];
+  terminal.questionOnScreen = () => false;
+  chat.prMerged = (c, p) => p === pr(2);
+  terminal.all = () => [
+    { id: 'u1', who: 'Dee', task: 'd', cwd: '/done-dir', state: 'idle', lastActAt: 0 },
+    { id: 'u2', who: 'Mo', task: 'm', cwd: '/merged-dir', state: 'idle', lastActAt: 0 },
+  ];
+  try {
+    seat.answer = 'its checkout has uncommitted changes';
+    let list = require('../floor.js').holdersOf('c4', 4e9, () => false);
+    assert.match(list[0].why, /uncommitted changes/);
+    assert.match(list[1].why, /uncommitted changes/);
+    seat.answer = null;
+    list = require('../floor.js').holdersOf('c4', 5e9, () => false);
+    assert.match(list[0].why, /it may be stopped/);
+    assert.match(list[1].why, /it may be stopped/);
+  } finally { [terminal.all, terminal.questionOnScreen, tasks.list, chat.prMerged] = saved; }
+});

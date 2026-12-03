@@ -283,3 +283,25 @@ test('after a restart the Lead is at the Lead\'s desk, and everyone else keeps t
     return now.length === 3 && JSON.stringify(seatsOf(now)) === JSON.stringify(seatsOf(list));
   }, 'the seats saved');
 });
+
+const { shortTag } = require('../../office/seats.js');
+
+test('the Lead, the PM and the Manager have a tag of name and role, and no task line', () => {
+  assert.deepStrictEqual(shortTag({ work: { role: 'lead', label: 'The Lead · big plan' }, customTitle: 'my title' }), { role: ' · Lead', what: '', full: '' });
+  assert.strictEqual(shortTag({ work: { role: 'pm', label: 'x' } }).role, ' · PM');
+  assert.strictEqual(shortTag({ work: { role: 'manager', label: 'Manager · watches the room' } }).role, ' · Manager');
+  assert.strictEqual(shortTag({ lead: true }).role, ' · Lead');
+});
+
+test('a reviewer\'s tag is the ticket number and title, cut with the whole text kept', () => {
+  const t = shortTag({ work: { role: 'reviewer', ticket: '809', label: 'reviewing 809 · Name tags can sit over the elevator wall buttons' } });
+  assert.strictEqual(t.role, '');
+  assert.strictEqual(t.full, '809 Name tags can sit over the elevator wall buttons');
+  assert.strictEqual(t.what, '809 Name tags can sit over the elev…');
+  assert.strictEqual(shortTag({ work: { role: 'reviewer', ticket: '9', label: 'reviewing 9 · Short' } }).what, '9 Short');
+});
+
+test('everyone else keeps the usual tag', () => {
+  assert.strictEqual(shortTag({ work: { role: 'dev', ticket: '5', label: '5 · x' } }), null);
+  assert.strictEqual(shortTag({}), null);
+});

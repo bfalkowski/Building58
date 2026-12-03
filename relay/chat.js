@@ -4,12 +4,12 @@
 // Three kinds of chat channel:
 //   #office    the relay's own news: a ticket started, a PR opened, review comments, a pipeline that
 //              failed, a PR merged or closed, main moved on origin, a hand raised, the relay started
-//              (starts in a row are one post with a count). An archive notice goes only in the ticket's channel.
+//              (starts in a row are one post with a count), and one line each time a ticket's chat channel is deleted.
 //              Sessions cannot post here.
 //   ticket     one per ticket, such as #T-39, made when the ticket starts or when someone first posts
-//              in it, whichever comes first. A read makes none. It is archived when its
-//              PR merges, its task moves to Done, or the ticket is done or rejected: kept to read, with
-//              no new posts. When the person deletes it, a short summary goes on the ticket first.
+//              in it, whichever comes first. A read makes none. It is deleted, with its posts and no
+//              archive or summary, when its PR merges, its task moves to Done, or the ticket is done or
+//              rejected. A ticket that moves back gets a new, empty one on its next start or post.
 //   failure    one per failure that blocks two or more PRs, such as #failure-browser, made by the relay
 //              (relay/failures.js). The blocked Devs and the Lead post in it. It is archived when the fix has merged
 //              and every PR it blocked is done with the failure, or after 24 hours with no post.
@@ -23,9 +23,8 @@
 //   3. Every route answers only the room page and sessions on this computer (localOnly).
 //   4. Each chat channel keeps its newest KEEP posts, and drops older ones.
 //   5. The person can read and post from the page, and delete any chat channel.
-//   6. Nobody posts in an archived chat channel. It opens again when its ticket moves back.
-//   7. An archived ticket chat channel is deleted after chatDeleteDays days (0 keeps it), once its summary is
-//      on the ticket. The time is the archive time kept in the board, so a restart does not lose it.
+//   6. Nobody posts in an archived failure chat channel.
+//   7. When the relay starts, it deletes the ticket chat channels that an older relay archived.
 //
 // Like the terminal, this answers only while RELAY_TERMINAL=1.
 'use strict';
@@ -38,15 +37,12 @@ const state = require('./state.js');
 const files = require('./store.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
-const { summaryOf } = require('./chat-summary.js');
-const { expired } = require('./chat-expiry.js');
 const delivery = require('./delivery.js');
 const { claim } = require('./lockfile.js');
 
 const FILE = state.file('chat.json', 'RELAY_CHAT_FILE');
 const config = require('./config.js');
 const KEEP = () => config.get('chatKeep');
-const DELETE_DAYS = () => config.get('chatDeleteDays');
 const MAX_TEXT = 500, MAX_FUN = 10, CLOSED_EVERY = 10;
 const GAP = { ticket: 5 * 1000, failure: 5 * 1000, fun: 60 * 1000 };
 const MENTION_KEEP = 60 * 60 * 1000;
@@ -101,28 +97,36 @@ function openTicketRoom(channel, task) {
   if (!task.ticket || !/^[\w-]{1,64}$/.test(task.ticket)) return null;
   const old = roomOf(channel, task.ticket), title = clean(task.title, 80);
   if (old && old.kind === 'ticket' && old.ticketAt === task.ticketAt) {
-    const reopened = !!old.archived;
-    if (reopened) { old.archived = null; add(old, { from: 'office', by: 'relay', text: 'Open again for new posts.' }); }
-    if (title && old.title !== title) old.title = title;
-    save();
-    return reopened ? old : null;
+    if (title && old.title !== title) { old.title = title; save(); }
+    return null;
   }
   if (old) boardOf(channel).rooms = boardOf(channel).rooms.filter((r) => r !== old);
-  const room = newRoom(task.ticket, 'ticket', 'relay', { ticket: task.ticket, ticketAt: task.ticketAt, title, archived: null });
+  const room = newRoom(task.ticket, 'ticket', 'relay', { ticket: task.ticket, ticketAt: task.ticketAt, title });
   boardOf(channel).rooms.push(room);
-  add(room, { from: 'office', by: 'relay', text: 'This is the chat channel for ' + task.ticket + ': ' + room.title + '. When its PR merges or the ticket is done, it is archived: kept to read, with no new posts.' });
+  add(room, { from: 'office', by: 'relay', text: 'This is the chat channel for ' + task.ticket + ': ' + room.title + '. When its PR merges or the ticket is done, it is deleted, with its posts.' });
   save();
   return room;
 }
-function archiveTicketRoom(channel, ticket, ticketAt, why) {
+function dropTicketRoom(channel, room, why) {
+  boardOf(channel).rooms = boardOf(channel).rooms.filter((r) => r !== room);
+  announce(channel, 'Deleted #' + room.name + ' because ' + why + '.');
+  log('Deleted chat #' + room.name + ': ' + why + '.');
+}
+function deleteTicketRoom(channel, ticket, ticketAt, why) {
   const room = roomOf(channel, ticket);
-  if (!room || room.kind !== 'ticket' || room.archived || (ticketAt && room.ticketAt !== ticketAt)) return false;
-  add(room, { from: 'office', by: 'relay', text: 'Archived because ' + why + '. It is kept to read, with no new posts.' });
-  room.archived = { at: new Date().toISOString(), why };
-  delete room.closeWhy; delete room.closeTries;
-  save();
-  log('Archived chat #' + room.name + ': ' + why + '.');
+  if (!room || room.kind !== 'ticket' || (ticketAt && room.ticketAt !== ticketAt)) return false;
+  dropTicketRoom(channel, room, why);
   return true;
+}
+function deleteArchivedTicketRooms() {
+  if (!ownsFile) return;
+  for (const channel of Object.keys(store)) {
+    const board = boardOf(channel), gone = board.rooms.filter((r) => r.kind === 'ticket' && r.archived);
+    if (!gone.length) continue;
+    board.rooms = board.rooms.filter((r) => !gone.includes(r));
+    announce(channel, 'Deleted ' + gone.length + ' chat channel' + (gone.length === 1 ? '' : 's') + ' of closed tickets that an older relay had archived.');
+    log('Deleted ' + gone.length + ' archived ticket chat channels.');
+  }
 }
 const failureRooms = (channel, all) => boardOf(channel).rooms.filter((r) => r.kind === 'failure' && (all || !r.archived));
 function openFailureRoom(channel, name, failure, text) {
@@ -156,13 +160,14 @@ function archiveFailureRoom(channel, name, why) {
   log('Archived chat #' + room.name + ': ' + why + '.');
   return true;
 }
-let keepOnTicket = null, findTicket = null;
-const onTicketSummary = (fn) => { keepOnTicket = fn; };
+let findTicket = null;
 const onFindTicket = (fn) => { findTicket = fn; };
 async function openTicketOf(channel, name) {
   if (!findTicket || !/^T-\d{1,9}$/i.test(name)) return null;
   const t = await findTicket(channel, name.toUpperCase()).catch(() => null);
-  return t && OPEN.includes(t.status) ? t : null;
+  if (!t || !OPEN.includes(t.status)) return null;
+  const task = tasks.list(channel).find((x) => x.ticket === t.id && x.ticketAt === t.createdAt);
+  return task && task.pr && (tasks.prMerged(channel, task) || prMerged(channel, task.pr)) ? null : t;
 }
 async function roomOrTicket(channel, name, make) {
   const room = roomOf(channel, name);
@@ -177,7 +182,7 @@ async function sweepWelcomeOnly() {
     const board = boardOf(channel);
     if (board.welcomeSwept) continue;
     let answered = true;
-    for (const room of board.rooms.filter((r) => r.kind === 'ticket' && !r.archived && r.posts.length === 1 && r.posts[0].by === 'relay' && r.posts[0].text.startsWith(WELCOME))) {
+    for (const room of board.rooms.filter((r) => r.kind === 'ticket' && r.posts.length === 1 && r.posts[0].by === 'relay' && r.posts[0].text.startsWith(WELCOME))) {
       const t = await findTicket(channel, room.ticket).catch(() => { answered = false; return null; });
       if (t && ['triage', 'ready'].includes(t.status) && t.createdAt === room.ticketAt && board.rooms.includes(room) && room.posts.length === 1) {
         board.rooms = board.rooms.filter((r) => r !== room);
@@ -187,29 +192,6 @@ async function sweepWelcomeOnly() {
     if (answered) board.welcomeSwept = true;
     save();
   }
-}
-const removing = new Set(), PERSON = 'the person deleted it';
-async function deleteTicketRoom(channel, room, why, due) {
-  const key = channel + '/' + room.name;
-  if (removing.has(key)) return 'busy';
-  removing.add(key);
-  try {
-    if (due && !due()) return false;
-    let kept = false;
-    if (keepOnTicket) {
-      try { kept = await keepOnTicket(channel, room.ticket, room.ticketAt, summaryOf(room, why)) === true; } catch (e) {
-        log('Could not keep a summary of #' + room.name + ' on its ticket, so the chat channel stays: ' + e.message);
-        return false;
-      }
-    }
-    if (due && !due()) return false;
-    boardOf(channel).rooms = boardOf(channel).rooms.filter((r) => r !== room);
-    save();
-    const left = kept ? 'A short summary is on ' + room.ticket + '.' : keepOnTicket ? room.ticket + ' is gone, so nothing from it is kept.' : 'Nothing from it is kept.';
-    announce(channel, 'Deleted #' + room.name + ' because ' + why + '. ' + left);
-    log('Deleted chat #' + room.name + ': ' + why + '.');
-    return true;
-  } finally { removing.delete(key); }
 }
 
 const MENTION = /(^|[^\w@])@([A-Za-z][\w.-]{0,39})/g;
@@ -313,14 +295,11 @@ function create(channel, body) {
   save();
   return [201, { ok: true, room: roomView(room) }];
 }
-async function remove(channel, name) {
+function remove(channel, name) {
   const room = roomOf(channel, name);
   if (!room) return [404, { ok: false, error: 'no_chat', message: 'There is no chat channel #' + name + '.' }];
-  if (room.kind === 'ticket') {
-    const done = await deleteTicketRoom(channel, room, PERSON);
-    if (done === 'busy') return [409, { ok: false, error: 'busy', message: 'The relay is deleting #' + room.name + ' already. Look again in a moment.' }];
-    if (!done) return [502, { ok: false, error: 'store', message: 'Could not keep a summary on ' + room.ticket + ', so #' + room.name + ' stays. Try again.' }];
-  } else { boardOf(channel).rooms = boardOf(channel).rooms.filter((r) => r !== room); save(); }
+  if (room.kind === 'ticket') dropTicketRoom(channel, room, 'the person deleted it');
+  else { boardOf(channel).rooms = boardOf(channel).rooms.filter((r) => r !== room); save(); }
   return [200, { ok: true, removed: room.name }];
 }
 
@@ -334,7 +313,7 @@ async function read(channel, name, url) {
   if (!room) {
     const t = await openTicketOf(channel, name);
     if (!t) return [404, { ok: false, error: 'no_chat', message: 'There is no chat channel #' + name + '.' }];
-    return [200, { ok: true, room: roomView(newRoom(t.id, 'ticket', 'relay', { ticket: t.id, ticketAt: t.createdAt, title: clean(t.title, 80), archived: null })), keep: KEEP(), posts: [] }];
+    return [200, { ok: true, room: roomView(newRoom(t.id, 'ticket', 'relay', { ticket: t.id, ticketAt: t.createdAt, title: clean(t.title, 80) })), keep: KEEP(), posts: [] }];
   }
   const since = Number(url.searchParams.get('since')) || 0;
   const limit = Math.min(KEEP(), Math.max(1, Number(url.searchParams.get('limit')) || KEEP()));
@@ -369,10 +348,9 @@ tasks.events.on('created', (channel, task) => {
 tasks.events.on('pr', (channel, task) => {
   announce(channel, prName(task.pr) + ' opened for ' + ticketWords(task) + ': ' + task.pr, task.ticket);
 });
-tasks.events.on('state', (channel, task, from) => {
+tasks.events.on('state', (channel, task) => {
   if (!task.ticket) return;
-  if (task.state === 'done') archiveTicketRoom(channel, task.ticket, task.ticketAt, 'its task moved to Done');
-  else if (from === 'done' && openTicketRoom(channel, task)) announce(channel, task.ticket + ' moved back out of Done, so #' + task.ticket + ' is open again.', task.ticket);
+  if (task.state === 'done') deleteTicketRoom(channel, task.ticket, task.ticketAt, 'its task moved to Done');
 });
 function reviewNews(channel, task, count) {
   announce(channel, count + ' new review comment' + (count === 1 ? '' : 's') + ' on ' + prName(task.pr) + ' for ' + ticketWords(task) + '.', task.ticket);
@@ -396,7 +374,7 @@ async function checkPr(channel, task) {
   if (now.state === 'MERGED') tasks.noteMerged(task, now.mergedAt);
   if (now.state === 'MERGED' && (!was || was.state !== 'MERGED')) {
     announce(channel, prName(task.pr) + ' merged: ' + ticketWords(task) + '.');
-    if (task.ticket) archiveTicketRoom(channel, task.ticket, task.ticketAt, prName(task.pr) + ' merged');
+    if (task.ticket) deleteTicketRoom(channel, task.ticket, task.ticketAt, prName(task.pr) + ' merged');
   }
 }
 const prClosed = (channel, pr) => !!(pr && store[channel] && store[channel].prs && store[channel].prs[pr] && store[channel].prs[pr].state === 'CLOSED');
@@ -424,11 +402,6 @@ function tick() {
   sweepWelcomeOnly().catch((e) => log('Chat: the welcome sweep failed: ' + e.message));
   for (const channel of Object.keys(store)) {
     const board = boardOf(channel);
-    for (const room of board.rooms.filter((r) => r.closeWhy)) archiveTicketRoom(channel, room.ticket, room.ticketAt, room.closeWhy);
-    for (const room of expired(board.rooms, Date.now(), DELETE_DAYS())) {
-      const due = () => boardOf(channel).rooms.includes(room) && expired([room], Date.now(), DELETE_DAYS()).length === 1;
-      deleteTicketRoom(channel, room, 'it was archived more than ' + DELETE_DAYS() + ' day' + (DELETE_DAYS() === 1 ? '' : 's') + ' ago', due).catch((e) => log('Could not delete #' + room.name + ': ' + e.message));
-    }
     let changed = false;
     const notes = new Set(delivery.pending(channel).map((d) => d.key));
     for (const sid of Object.keys(board.mentions || {})) if (!notes.has('chat-' + sid)) { delete board.mentions[sid]; changed = true; }
@@ -460,6 +433,7 @@ function announceStart(channel) {
   save();
 }
 const started = () => { for (const channel of new Set([...Object.keys(store), ...tasks.channels()])) announceStart(channel); };
+deleteArchivedTicketRooms();
 config.every('chatPollSeconds', poll, 5000);
 config.every('chatRetrySeconds', tick);
 
@@ -476,10 +450,10 @@ async function handle(req, res, channel, rest, ctx) {
   else if (!name && req.method === 'POST') out = create(channel, await ctx.readJson(req));
   else if (name && !verb && req.method === 'GET') out = await read(channel, name, url);
   else if (name && !verb && req.method === 'POST') out = await post(channel, name, await ctx.readJson(req), ctx.agent);
-  else if (name && verb === 'delete' && req.method === 'POST') out = await remove(channel, name);
+  else if (name && verb === 'delete' && req.method === 'POST') out = remove(channel, name);
   if (!out) { ctx.problem(res, 404, 'not_found', 'Unknown chat route.'); return true; }
   ctx.send(res, out[0], out[1]);
   return true;
 }
 
-module.exports = { handle, noteHook, failureRooms, openFailureRoom, sayIn, archiveFailureRoom, roomOf, reviewNews, onTicketSummary, onFindTicket, openTicketRoom, archiveTicketRoom, started, poll, announce, announceAll, prMerged, prClosed, nameOf };
+module.exports = { handle, noteHook, failureRooms, openFailureRoom, sayIn, archiveFailureRoom, roomOf, reviewNews, onFindTicket, openTicketRoom, deleteTicketRoom, started, poll, announce, announceAll, prMerged, prClosed, nameOf };

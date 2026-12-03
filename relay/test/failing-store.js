@@ -22,7 +22,7 @@ function open() {
     return gone(t) ? null : t;
   }, async update(p, id, changes) {
     const t = await s.get(p, id);
-    if (t && (t.title.includes('no-' + changes.status) || (changes.chatSummary && t.title.includes('no-summary')) || ('rank' in changes && t.title.includes('no-rank')) || ('taskPrs' in changes && t.title.includes('no-prs')))) throw Object.assign(new Error('the tracker is down'), { status: 503 });
+    if (t && (t.title.includes('no-' + changes.status) || ('rank' in changes && t.title.includes('no-rank')) || ('taskPrs' in changes && t.title.includes('no-prs')))) throw Object.assign(new Error('the tracker is down'), { status: 503 });
     return s.update(p, id, changes);
   } };
 }
