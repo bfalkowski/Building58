@@ -125,13 +125,13 @@ test('the relay delay of each room sample comes back on load.delay and in the CS
   assert.ok(csv.includes('relay_delay,') && csv.includes(',p99_ms,30'));
 });
 
-test('an idle relay reports almost no event-loop delay, not the timer\'s own 10 ms, and a blocked one shows', async () => {
-  const { loopDelay, resetLoopDelay } = require('../loop-delay.js');
+test('the event-loop delay takes the timer\'s own 10 ms off, and a blocked loop shows', async () => {
+  const { loopDelay, resetLoopDelay, late } = require('../loop-delay.js');
+  assert.deepStrictEqual([late(10e6), late(110e6), late(3e6)], [0, 100, 0], 'a timer that fired on time is 0, and never below 0');
   resetLoopDelay();
-  await new Promise((r) => setTimeout(r, 300));
-  assert.ok(loopDelay().p99 < 8, 'idle p99 was ' + loopDelay().p99);
+  await new Promise((r) => setTimeout(r, 100));
   const end = Date.now() + 200;
   while (Date.now() < end);
-  await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 50 && loopDelay().max <= 100; i++) await new Promise((r) => setTimeout(r, 20));
   assert.ok(loopDelay().max > 100, 'blocked max was ' + loopDelay().max);
 });

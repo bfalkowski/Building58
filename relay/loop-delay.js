@@ -14,4 +14,4 @@ function loopDelay() {
 }
 function resetLoopDelay() { loop.reset(); }
 
-module.exports = { loopDelay, resetLoopDelay };
+module.exports = { loopDelay, resetLoopDelay, late };
