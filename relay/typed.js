@@ -8,7 +8,7 @@
 // and only the rest pasted, so Claude Code reads it as the command and not as pasted text.
 'use strict';
 const PASTE_FROM = 800;
-const SLASH = /^\/[\w.-]+(:[\w.-]+)? /;
+const SLASH = /^\/[\w.-]+:[\w.-]+ /;
 const pasted = (text) => '\x1b[200~' + text.split('\x1b').join('') + '\x1b[201~';
 function asTyped(text) {
   if (Buffer.byteLength(text) < PASTE_FROM) return text;

@@ -37,6 +37,7 @@ test('the Lead\'s brief goes in as one paste, whatever the length of the checkou
   assert.ok(leadBrief('/r/relay', { merge: true }).includes('the merge rung in docs/constitution.md of ticket.js\'s repo'), 'it points to the constitution');
   // Short text is typed as keys, and bytes count, not characters: 700 letters of two bytes are 1400.
   assert.strictEqual(asTyped('/clear'), '/clear');
+  assert.ok(pasted('/home/node/repo ' + 'a'.repeat(900)) && pasted('/clear ' + 'a'.repeat(900)), 'a path or a built-in command is not split: only a plugin skill command is');
   assert.strictEqual(asTyped('/p:implement ' + 'a'.repeat(900)), '/p:implement \x1b[200~' + 'a'.repeat(900) + '\x1b[201~', 'a long message that starts with a slash command types the command as keys and pastes the rest');
   assert.ok(!pasted('e'.repeat(700)), 'short text is keys');
   assert.ok(pasted('\u00e9'.repeat(700)), 'long in bytes is a paste');
