@@ -30,7 +30,7 @@ pageTest('Settings opens on Trust, and each tab shows only its settings', get, a
     for (const label of want) assert.ok(names.some((n) => n.startsWith(label)), tab + ' lacks ' + label);
     for (const other of all.filter((s) => s.tab !== tab)) assert.ok(!names.some((n) => n.startsWith(other.label + ' ') && n === other.label), tab + ' shows ' + other.label);
   }
-  const loose = await page.locator('#settings input:not(#set-search), #settings select:not(#set-tab-menu), #settings button:not([role="tab"]):not(#settings-close)').evaluateAll((els) => els.filter((e) => !e.closest('.set-panel')).map((e) => e.id || e.outerHTML.slice(0, 60)));
+  const loose = await page.locator('#settings input:not(#set-search), #settings select:not(#set-tab-menu), #settings button:not([role="tab"]):not(#settings-close):not(#settings-signout)').evaluateAll((els) => els.filter((e) => !e.closest('.set-panel')).map((e) => e.id || e.outerHTML.slice(0, 60)));
   assert.deepStrictEqual(loose, [], 'every switch is on a tab');
   assert.deepStrictEqual(p.errors, []);
 });
