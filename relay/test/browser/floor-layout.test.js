@@ -1,6 +1,7 @@
 // The front office's layout (office/index.html; page.js, WebGL off): Activity has its own folding panel, the
 // front office sits under the 3D office with Claude Code beside them, the workers row runs the full width
-// under both, and everything stacks in one column on a narrow screen.
+// under both, everything stacks in one column on a narrow screen, and with the COO or Security report open
+// (also at 1101 by 700, just above the 1100px breakpoint) the people list keeps three rows and the report keeps room.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -70,3 +71,31 @@ pageTest('a long Needs you list scrolls inside itself, and the huddle report kee
   assert.strictEqual(await page.locator('#seats').isVisible(), true);
   assert.deepStrictEqual(p.errors, []);
 });
+
+const seat = (terminal, name, role, kind) => ({ terminal, name, named: true, role, seat: kind, ticket: null, title: null, pr: null, state: 'working', safe: false, canStop: false, why: '', desk: { ticket: null, title: null, column: null, pr: null, prNumber: null, ci: null, ciWords: null, review: null, rounds: 0, doing: { state: 'idle', words: 'idle' }, status: null, next: null, stop: { safe: false, reason: null } }, tired: null });
+const SEATS = [seat('aaaaaaaaaaaa', 'Paul', 'Lead', 'lead'), seat('bbbbbbbbbbbb', 'Priya', 'PM', 'pm'), seat('eeeeeeeeeeee', 'Mo', 'Manager', 'manager')];
+
+for (const size of [{ width: 1101, height: 700 }, { width: 1600, height: 1000 }]) {
+  pageTest('with the COO or Security report open at ' + size.width + ' by ' + size.height + ', the people list keeps three rows and the report keeps room', () => o, async (p) => {
+    const { page } = p;
+    await page.setViewportSize(size);
+    await page.route(/\/channels\/t\/floor$/, (route) => route.fulfill({ json: { ok: true, sessions: SEATS, pm: null, leadEnded: null, mainRed: [] } }));
+    await p.open();
+    await page.locator('#seats .seat[data-seat="manager"]').waitFor();
+    await page.locator('#coo-last:not([hidden])').waitFor({ state: 'attached' });
+    await page.locator('#security-last:not([hidden])').waitFor({ state: 'attached' });
+    for (const who of ['coo', 'security']) {
+      assert.strictEqual((await o.R.call('POST', '/officers/' + who + '/report', { text: who + ' says:\n' + 'a long line of advice\n'.repeat(40) })).status, 201);
+      await page.locator('#' + who + '-report:not([hidden])').waitFor();
+      assert.strictEqual(await page.locator('#seats .seat').count(), 3, 'the people list keeps three rows with the ' + who + ' report open');
+      const rows = await page.locator('#seats .seat').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height }; }));
+      for (const r of rows) assert.ok(r.height >= 40, 'a row is not squeezed: ' + JSON.stringify(rows));
+      for (let i = 1; i < rows.length; i++) assert.ok(rows[i].top >= rows[i - 1].bottom - 1 || rows[i].top === rows[i - 1].top, 'rows do not overlap: ' + JSON.stringify(rows));
+      const [seats, report] = [await box(page, '#seats'), await box(page, '#' + who + '-report')];
+      assert.ok(report.height >= 90, 'the ' + who + ' report keeps room: ' + report.height);
+      assert.ok(report.top >= seats.bottom - 1, 'the ' + who + ' report is under the people');
+      assert.ok(await page.locator('#' + who + '-text').isVisible(), 'its text shows');
+    }
+    assert.deepStrictEqual(p.errors, []);
+  });
+}
