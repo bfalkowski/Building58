@@ -5,8 +5,9 @@
 // no --model flag, so the session runs on the person's own default. relay/terminal.js adds it only when
 // it starts a new session for that role, never on --resume.
 //
-// A skills setting lists skills by their plugin name, such as mattpocock-skills:tdd. Each role's brief
-// gets one paragraph that names the skills on its list that are installed on this computer, each at the
+// A role's skills are its coded ones (STEPS, without optional) and the extra ones typed in Settings, by
+// their plugin name, such as mattpocock-skills:tdd. Each role's brief
+// gets one paragraph that names those that are installed on this computer, each at the
 // step it belongs to (STEPS), the rest where they fit, and none
 // if there are none (article 6 of docs/constitution.md). A skill on a list that is not installed is
 // left out of every brief, and #office says once which ones are missing and how to install them.
@@ -29,19 +30,20 @@ const MAX_SKILLS = 12, MAX_SKILLS_TEXT = 400;
 const FOR = { tdd: 'new behavior, or a bug a test can catch', 'diagnosing-bugs': 'a bug', 'codebase-design': 'a change of structure' };
 const STEPS = {
   dev: [
-    { skill: 'implement', when: 'For the whole build, run', note: ' (it runs tdd at agreed seams, the full suite at the end, and code-review before the PR)' },
-    { skill: 'tdd', when: 'Before you write code, run', note: ' (for a code change)' },
-    { skill: 'diagnosing-bugs', when: 'When a test fails and the cause is not clear, run' },
-    { skill: 'blast-radius', when: 'Before you open the PR, run' },
-    { skill: 'pr', when: 'Before you open the PR, run', note: ' for the PR body' }
+    { skill: 'implement', plugin: 'mattpocock-skills', when: 'For the whole build, run', note: ' (it runs tdd at agreed seams, the full suite at the end, and code-review before the PR)' },
+    { skill: 'tdd', plugin: 'mattpocock-skills', optional: true, when: 'Before you write code, run', note: ' (for a code change)' },
+    { skill: 'diagnosing-bugs', plugin: 'mattpocock-skills', when: 'When a test fails and the cause is not clear, run' },
+    { skill: 'blast-radius', plugin: 'pstack', when: 'Before you open the PR, run' },
+    { skill: 'pr', plugin: 'mattpocock-skills', when: 'Before you open the PR, run', note: ' for the PR body' }
   ],
   reviewer: [
-    { skill: 'code-review', when: 'Start by running', note: ' with the ticket body as its spec (node ' + path.join(__dirname, 'ticket.js') + ' show, then the number the PR title starts with)' },
-    { skill: 'blast-radius', when: 'Start by running', note: ' on the diff' }
+    { skill: 'code-review', plugin: 'mattpocock-skills', when: 'Start by running', note: ' with the ticket body as its spec (node ' + path.join(__dirname, 'ticket.js') + ' show, then the number the PR title starts with)' },
+    { skill: 'blast-radius', plugin: 'pstack', when: 'Start by running', note: ' on the diff' }
   ],
-  pm: [{ skill: 'sharpen', when: 'When you check a ticket, run', note: ' on it' }],
-  lead: [{ skill: 'recall', when: 'At the start of each look, run' }]
+  pm: [{ skill: 'sharpen', plugin: 'pstack', when: 'When you check a ticket, run', note: ' on it' }],
+  lead: [{ skill: 'recall', plugin: 'pstack', when: 'At the start of each look, run' }]
 };
+const coded = (role) => (STEPS[role] || []).filter((st) => !st.optional).map((st) => st.plugin + ':' + st.skill);
 const LINE = { dev: 'the PR body', reviewer: 'each review comment' };
 
 const modelOk = (v) => typeof v === 'string' && (v === '' || MODEL.test(v));
@@ -52,6 +54,11 @@ function names(v) {
   return [...new Set(out)];
 }
 const skillsOk = (v) => names(v) !== null;
+const wanted = (role) => [...new Set([...coded(role), ...(names(require('./config.js').get(role + 'ExtraSkills')) || [])])];
+function migrate(role, old) {
+  const have = new Set(coded(role));
+  return (names(old) || []).filter((n) => !have.has(n)).join(', ');
+}
 
 const claudeDir = () => process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
@@ -96,12 +103,12 @@ function installed() {
   return cache;
 }
 
-const about = (v) => ({ skills: (names(v) || []).map((n) => { const s = installed().skills.get(n); return { name: n, installed: !!s, manual: !!(s && s.manual) }; }) });
+const state = (n) => { const s = installed().skills.get(n); return { name: n, installed: !!s, manual: !!(s && s.manual) }; };
+const aboutOf = (role) => (v) => ({ skills: (names(v) || []).map(state), coded: coded(role).map(state) });
 
 function brief(role) {
-  const config = require('./config.js');
   const have = installed().skills;
-  const list = (names(config.get(role + 'Skills')) || []).filter((n) => have.has(n));
+  const list = wanted(role).filter((n) => have.has(n));
   if (!list.length) return '';
   const short = (n) => n.split(':').pop();
   const label = (n) => (have.get(n).manual ? n + ' (it cannot be called, so read ' + have.get(n).file + ' and follow it)' : n);
@@ -124,9 +131,8 @@ function brief(role) {
 }
 
 function missingText() {
-  const config = require('./config.js');
   const { skills, plugins } = installed();
-  const missing = [...new Set(ROLES.flatMap((r) => names(config.get(r + 'Skills')) || []))].filter((n) => !skills.has(n)).sort();
+  const missing = [...new Set(ROLES.flatMap(wanted))].filter((n) => !skills.has(n)).sort();
   if (!missing.length) return '';
   const pins = require('./plugins.js').list();
   const how = [...new Set(missing.map((n) => n.includes(':') ? n.split(':')[0] : null).filter((p) => p && !plugins.has(p)))].map((p) => {
@@ -145,9 +151,9 @@ const inContainer = () => (process.env.RELAY_IN_CONTAINER ? process.env.RELAY_IN
 
 function lacking() {
   if (process.env.RELAY_NEEDS_SKILLS === '0') return null;
-  const config = require('./config.js'), pl = require('./plugins.js');
+  const pl = require('./plugins.js');
   const { skills: have, plugins } = installed(), dir = claudeDir();
-  const roles = ROLES.map((role) => ({ role, names: (names(config.get(role + 'Skills')) || []).filter((n) => !have.has(n)) })).filter((r) => r.names.length);
+  const roles = ROLES.map((role) => ({ role, names: wanted(role).filter((n) => !have.has(n)) })).filter((r) => r.names.length);
   const pins = pl.list().plugins;
   const need = [...new Set(roles.flatMap((r) => r.names.map((n) => (n.includes(':') ? n.split(':')[0] : null))).filter((p) => p && !plugins.has(p)))]
     .map((p) => { const k = pins.find((x) => x.name === p); return k ? pl.idOf(k) : p; });
@@ -175,4 +181,4 @@ function modelArgs(role) {
   return m && MODEL.test(m) ? ['--model', m] : [];
 }
 
-module.exports = { STEPS, ROLES, MODEL, modelOk, skillsOk, names, installed, about, brief, missingText, lacking, notice, roleOf, modelArgs };
+module.exports = { STEPS, coded, wanted, migrate, ROLES, MODEL, modelOk, skillsOk, names, installed, aboutOf, brief, missingText, lacking, notice, roleOf, modelArgs };

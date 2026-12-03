@@ -116,16 +116,16 @@ const SETTINGS = [
     what: 'How often the relay asks the PM to look at every Triage and Ready ticket, do what its PM trust rung allows, and post a short summary in the chat. It asks only while no ticket is starting, and only of a PM that is running. At rung 1 the PM only writes advice, and at rung 0 (Off) nothing is asked. 0 stops it. Until you set a value, the default is 0 below rung 3 and 6 hours at rung 3 or 4. A value you set, 0 too, always wins.' },
   { name: 'pmTalkMinutes', group: 'COO and PM', tab: 'roles', label: 'Keep the PM after you type for', unit: 'minutes', env: 'RELAY_PM_TALK_MINUTES', def: 30, min: 1, max: 600,
     what: 'After you type to the PM, nobody can stop the PM as idle for this long.' },
-  ...[['lead', 'The Lead', 'pstack:recall'],
-    ['dev', 'Devs', 'mattpocock-skills:implement, mattpocock-skills:diagnosing-bugs, mattpocock-skills:codebase-design, pstack:blast-radius, pstack:principle-prove-it-works, mattpocock-skills:pr'],
-    ['reviewer', 'Reviewers', 'mattpocock-skills:code-review, pstack:blast-radius'],
-    ['pm', 'The PM', 'pstack:sharpen, mattpocock-skills:writing-for-agents'],
+  ...[['lead', 'The Lead', ''],
+    ['dev', 'Devs', 'mattpocock-skills:codebase-design, pstack:principle-prove-it-works'],
+    ['reviewer', 'Reviewers', ''],
+    ['pm', 'The PM', 'mattpocock-skills:writing-for-agents'],
     ['coo', 'The COO', 'pstack:principle-explain-the-number'],
     ['security', 'The security officer', 'pstack:principle-explain-the-number']].flatMap(([role, who, def]) => [
     { name: role + 'Model', group: 'Models and skills', tab: 'roles', label: who + ': model', kind: 'text', def: '', check: skills.modelOk, rule: 'is empty, or a model name such as opus, sonnet, haiku or a full model id: letters, digits, dots, dashes and brackets, up to 64.',
       what: 'The model a new session runs on, as with claude --model. Empty: your own default. A session brought back with its conversation keeps the model it had.' },
-    { name: role + 'Skills', group: 'Models and skills', tab: 'roles', label: who + ': skills', kind: 'skills', def, check: skills.skillsOk, about: skills.about, rule: 'is empty, or up to 12 skill names such as mattpocock-skills:tdd, split by commas or spaces.',
-      what: 'Skills its brief names, where they fit. Only the ones installed here go in. Empty: the brief names none.' }])
+    { name: role + 'ExtraSkills', group: 'Models and skills', tab: 'roles', label: who + ': extra skills', kind: 'skills', def, check: skills.skillsOk, about: skills.aboutOf(role), rule: 'is empty, or up to 12 skill names such as mattpocock-skills:tdd, split by commas or spaces.',
+      what: 'Skills its brief names besides the coded ones above, where they fit. Only the ones installed here go in. Empty: the brief names only the coded ones.' }])
 ];
 const defOf = (s) => (s.defFor ? s.defFor() : s.def);
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));
@@ -137,6 +137,15 @@ if (Object.prototype.hasOwnProperty.call(saved, 'pmOrder')) {
   if (switchedOn) saved.pmTrust = 3;
   delete saved.pmOrder;
 }
+let migrated = false;
+for (const role of skills.ROLES) {
+  const old = role + 'Skills', field = role + 'ExtraSkills';
+  if (!Object.prototype.hasOwnProperty.call(saved, old)) continue;
+  if (!Object.prototype.hasOwnProperty.call(saved, field) && skills.skillsOk(saved[old])) saved[field] = skills.migrate(role, saved[old]);
+  delete saved[old];
+  migrated = true;
+}
+if (migrated) save();
 function save() {
   try {
     files.save(FILE, saved);

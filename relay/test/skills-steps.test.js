@@ -40,7 +40,7 @@ test('with the default lists each role\'s brief names each skill at its step, a 
   assert.ok(of('dev').includes('For the whole build, run mattpocock-skills:implement (it cannot be called, so read ' + file + ' and follow it) (it runs tdd at agreed seams, the full suite at the end, and code-review before the PR). When a test fails'), of('dev'));
   assert.ok(!of('dev').includes('Before you write code'), 'tdd is not on the default list, implement runs it');
   assert.ok(of('reviewer').includes('mattpocock-skills:code-review with the ticket body as its spec (node ' + path.resolve(__dirname, '..', 'ticket.js') + ' show, then the number the PR title starts with)'), of('reviewer'));
-  config.set({ values: { devSkills: 'mattpocock-skills:tdd, ' + config.get('devSkills') } });
+  config.set({ values: { devExtraSkills: 'mattpocock-skills:tdd, ' + config.get('devExtraSkills') } });
   assert.ok(of('dev').includes('Before you write code, run mattpocock-skills:tdd (for a code change). When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run pstack:blast-radius, then mattpocock-skills:pr for the PR body.'), of('dev'));
   assert.ok(of('dev').includes('Use these skills where they fit: mattpocock-skills:codebase-design (for a change of structure), pstack:principle-prove-it-works.'), 'a skill with no step keeps where it fits');
   assert.ok(of('dev').includes('Put a line in the PR body that starts "Skills run: "'));
@@ -50,16 +50,16 @@ test('with the default lists each role\'s brief names each skill at its step, a 
   assert.ok(of('pm').includes('Use these skills where they fit: mattpocock-skills:writing-for-agents.'));
   assert.ok(of('lead').includes('At the start of each look, run pstack:recall.'), of('lead'));
   assert.ok(of('coo').includes('Use these skills where they fit: pstack:principle-explain-the-number.'));
-  config.set({ reset: ['devSkills'] });
+  config.set({ reset: ['devExtraSkills'] });
   const limits = { dev: 1000, reviewer: 600, pm: 400, lead: 300, coo: 300, security: 300 };
   for (const role of skills.ROLES) assert.ok(Buffer.byteLength(of(role)) <= limits[role], role + ' brief is ' + Buffer.byteLength(of(role)) + ' bytes, over ' + limits[role]);
 
-  const base = config.get('devSkills');
-  config.set({ values: { devSkills: base.replace('mattpocock-skills:implement, ', '').replace(', pstack:blast-radius', '') } });
-  assert.ok(!of('dev').includes('tdd') && !of('dev').includes('blast-radius'), 'a skill taken off the list is not named');
-  assert.ok(of('dev').includes('When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run mattpocock-skills:pr for the PR body.'), of('dev'));
-  config.set({ values: { reviewerSkills: 'pstack:recall' } });
-  assert.ok(!of('reviewer').includes('code-review'), 'the reviewer list decides, not the dev list');
+  config.set({ values: { devExtraSkills: '' } });
+  assert.ok(of('dev').includes('For the whole build, run mattpocock-skills:implement') && of('dev').includes('Before you open the PR, run pstack:blast-radius'), 'the coded skills stay when the extras are empty');
+  assert.ok(!of('dev').includes('tdd skills') && !of('dev').includes('codebase-design'), 'an extra taken off is not named');
+  config.set({ values: { reviewerExtraSkills: 'pstack:recall' } });
+  assert.ok(of('reviewer').includes('code-review') && of('reviewer').includes('pstack:recall'), 'the reviewer gets its coded skills and its own extras');
+  assert.ok(!of('dev').includes('recall'), 'the reviewer extras are not the dev\'s');
 });
 
 test('the sampler counts a running session\'s Skill calls by its role, and skips a log that did not grow', () => {
