@@ -330,7 +330,8 @@ const startingOf = (channel) => [...starting].filter((k) => k.startsWith(channel
 const unposted = (channel, pr) => terminal.all(channel).some((t) => !t.exited && isReviewer(t) && (t.reviewOf || t.pr) === pr && !t.posted);
 const owesReview = (channel, pr) => { const r = recOf(channel, pr); return !!(r && (r.first || r.pending)) || starting.has(channel + ' ' + pr) || unposted(channel, pr); };
 const unpostedLive = (channel, pr) => terminal.all(channel).some((t) => !t.exited && isReviewer(t) && (t.reviewOf || t.pr) === pr && !t.posted && livenessOf(t, Date.now()).state !== 'gone');
-function owes(channel, pr) { return starting.has(channel + ' ' + pr) || unpostedLive(channel, pr) || waiting(channel).includes(pr); }
+const heldFor = (channel, pr) => { const r = recOf(channel, pr); return !!(r && r.pending && r.why && !r.failed && !r.waits); };
+function owes(channel, pr) { return starting.has(channel + ' ' + pr) || unpostedLive(channel, pr) || waiting(channel).includes(pr) || heldFor(channel, pr); }
 const deadlocks = new Map(), endingSince = new WeakMap();
 function makeRoom(channel, now) {
   const queue = deskQueue(channel);
@@ -478,11 +479,11 @@ function noteHook(channel, ev) {
   }
   if (t && ev.posted && ev.posted.kind === 'comment' && ev.posted.url) {
     const pr = prOf(channel, t), rec = pr && recOf(channel, pr);
-    if (rec && rec.head && ev.posted.url.startsWith(pr + '#')) { rec.replied = rec.head; save(); }
+    if (rec && rec.head && ev.posted.url.startsWith(pr + '#') && ev.posted.marked !== false) { rec.replied = rec.head; save(); }
   }
   if (t && ev.edited && ev.edited.repo && ev.edited.pr) {
     const pr = prOf(channel, t), rec = pr && recOf(channel, pr);
-    if (rec && rec.head && pr.toLowerCase().endsWith('/' + String(ev.edited.repo).toLowerCase() + '/pull/' + ev.edited.pr)) { rec.replied = rec.head; save(); }
+    if (rec && rec.head && pr.toLowerCase().endsWith('/' + String(ev.edited.repo).toLowerCase() + '/pull/' + ev.edited.pr) && ev.edited.marked !== false) { rec.replied = rec.head; save(); }
   }
   if (t && ev.hook_event_name === 'Stop') oweReply(channel, t);
   if (ev.pushed && t) {

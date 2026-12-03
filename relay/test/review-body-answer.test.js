@@ -46,13 +46,14 @@ test('a Dev that fixes only the PR body owes a follow-up review; a title edit ow
   await until(async () => (await others()).length === 0, 'the reviewers to stop');
   const before = await started();
 
-  const edit = (command) => say(dev, 'PostToolUse', { tool_name: 'Bash', cwd: wt, tool_input: { command }, tool_response: { stdout: PR + '\n' }, edited: /--body/.test(command) ? { pr: 7, repo: 'acme/widgets' } : undefined });
+  const edit = (command) => say(dev, 'PostToolUse', { tool_name: 'Bash', cwd: wt, tool_input: { command }, tool_response: { stdout: PR + '\n' }, edited: /--body/.test(command) ? { pr: 7, repo: 'acme/widgets', marked: !/unmarked/.test(command) } : undefined });
   await edit('gh pr edit 7 --title "T"');
+  await edit('gh pr edit 7 --body unmarked');
   await say(dev, 'Stop');
   await sleep(1500);
-  assert.strictEqual(await started(), before, 'a title edit is no answer');
+  assert.strictEqual(await started(), before, 'a title edit, and a body edit without the Dev mark, is no answer');
 
-  await edit('gh pr edit 7 --body-file body.md');
+  await edit('gh pr edit 7 --body "<!-- office:dev -->"');
   await say(dev, 'Stop');
   await until(async () => (await started()) === before + 1, 'the follow-up review of the same commit');
 });
