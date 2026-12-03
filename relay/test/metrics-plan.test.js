@@ -112,6 +112,14 @@ test('a jam by autopilot is not counted as fixed by hand', () => {
   assert.deepStrictEqual(built.stalls.kinds.find((k) => k.kind === 'handed-over').hand, { count: 1, hours: 0 });
 });
 
+test('a jam signed the relay is not counted as fixed by hand', () => {
+  const jams = ['push-refused', 'flake-blocks', 'push-hold-red-ci'].map((kind) => ({ at: iso(ago(1)), kind, since: iso(ago(3)), fix: 'x', by: 'the relay' })).concat([{ at: iso(ago(1)), kind: 'push-refused', since: null, fix: 'x', by: 'you' }]);
+  const built = plan.build({ ...INPUT, jams, range: '7d' });
+  assert.strictEqual(built.numbers.jamsFixedByHand, 1);
+  assert.deepStrictEqual(built.stalls.kinds.find((k) => k.kind === 'push-refused').hand, { count: 1, hours: 0 });
+  assert.strictEqual(built.stalls.kinds.find((k) => k.kind === 'flake-blocks'), undefined);
+});
+
 test('Stalls by kind counts the jams fixed by hand next to the detected ones, per kind, with hours from since to when it was logged', () => {
   const jams = [
     { at: iso(ago(1)), kind: 'no-first-review', since: iso(ago(3)), fix: 'x', by: 'you' },

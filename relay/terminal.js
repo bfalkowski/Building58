@@ -33,6 +33,7 @@ const pausePlan = require('./pause-plan.js');
 
 const ENABLED = process.env.RELAY_TERMINAL === '1';
 const CLAUDE = process.env.CLAUDE_CMD || 'claude';
+const priority = require('./priority.js');
 const HOOK_KEY = 'sessions-use-their-token';
 const KEEP = 256 * 1024;
 const MAX_TERMINALS = 9;
@@ -472,7 +473,7 @@ function start(channel, body, ctx, onExit, own) {
       ...(own && own.round ? { OFFICE_SEAT: '1', OFFICE_PLAY: path.join(__dirname, 'play.js') } : {})
     });
     if (own && own.round) { delete env.GAMES_REPO; delete env.GAMES_HOME; }
-    const cmd = own && own.round ? seatBoundary.wrap([CLAUDE].concat(args), { seatDir: cwd, sessionId, stateDir: require('./state.js').dir() }) : [CLAUDE].concat(args);
+    const cmd = priority.lowered(role, own && own.round ? seatBoundary.wrap([CLAUDE].concat(args), { seatDir: cwd, sessionId, stateDir: require('./state.js').dir() }) : [CLAUDE].concat(args));
     t.io = link.spawn({ id, cwd, env, cmd, cols, rows, meta: { channel, sessionId, token, cwd } }, { out: emitOut, exit: ended });
   }
   if (lead && (!kept || kept.owesBrief || (!resume && !adopted))) briefLead(channel, t);

@@ -36,6 +36,7 @@ const counted = (j) => Object.hasOwn(JAM_KINDS, j.kind) && !PAUSE_NOTE.test(j.fi
 const AUTOPILOT = 'autopilot';
 const LEAD = 'Lead';
 const ROOM = 'room';
+const RELAY = 'the relay';
 const SLOWEST = 3;
 const idOf = (x) => (typeof x === 'string' && /^[\w.:/#-]{1,200}$/.test(x) ? x : null);
 const ms = (iso) => Date.parse(iso);
@@ -230,7 +231,7 @@ function stallsOf(input, from, now) {
   for (const s of out) { const r = row(s.kind).detected; r.count++; r.millis += s.millis; }
   for (const j of input.jams || []) {
     const at = ms(j.at);
-    if (at < from || !counted(j) || j.by === AUTOPILOT || j.by === LEAD) continue;
+    if (at < from || !counted(j) || j.by === AUTOPILOT || j.by === LEAD || j.by === RELAY) continue;
     const r = row(j.kind)[j.by === ROOM ? 'detected' : 'hand'];
     r.count++; r.millis += j.since ? Math.max(0, at - ms(j.since)) : 0;
   }
@@ -302,7 +303,7 @@ function build(input) {
     numbers: {
       merged: items.length, medianMinutes: median(items.map((x) => x.minutes)), waitingOnYouHours: hours(waits.reduce((a, w) => a + w.millis, 0)),
       stalledHours: round1(stalls.reduce((a, s) => a + s.hours, 0)),
-      jamsFixedByHand: (input.jams || []).filter((j) => ms(j.at) >= from && counted(j) && j.by !== AUTOPILOT && j.by !== LEAD && j.by !== ROOM).length,
+      jamsFixedByHand: (input.jams || []).filter((j) => ms(j.at) >= from && counted(j) && j.by !== AUTOPILOT && j.by !== LEAD && j.by !== ROOM && j.by !== RELAY).length,
       noHelpShare: withRun.length ? round1((withRun.filter((x) => runsOf.outcomeOf(x.run) === 'success').length / withRun.length) * 100) : null
     },
     merged: { days: mergedDays },
