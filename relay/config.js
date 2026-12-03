@@ -116,10 +116,11 @@ const SETTINGS = [
     what: 'How often the relay asks the PM to look at every Triage and Ready ticket, do what its PM trust rung allows, and post a short summary in the chat. It asks only while no ticket is starting, and only of a PM that is running. At rung 1 the PM only writes advice, and at rung 0 (Off) nothing is asked. 0 stops it. Until you set a value, the default is 0 below rung 3 and 6 hours at rung 3 or 4. A value you set, 0 too, always wins.' },
   { name: 'pmTalkMinutes', group: 'COO and PM', tab: 'roles', label: 'Keep the PM after you type for', unit: 'minutes', env: 'RELAY_PM_TALK_MINUTES', def: 30, min: 1, max: 600,
     what: 'After you type to the PM, nobody can stop the PM as idle for this long.' },
-  ...[['lead', 'The Lead', 'pstack:recall'],
+  ...[['lead', 'The Lead', 'pstack:recall, mattpocock-skills:retro'],
     ['dev', 'Devs', 'mattpocock-skills:implement, mattpocock-skills:diagnosing-bugs, mattpocock-skills:codebase-design, pstack:blast-radius, pstack:principle-prove-it-works, mattpocock-skills:pr'],
     ['reviewer', 'Reviewers', 'mattpocock-skills:code-review, pstack:blast-radius'],
-    ['pm', 'The PM', 'pstack:sharpen, mattpocock-skills:writing-for-agents'],
+    ['pm', 'The PM', 'pstack:sharpen, mattpocock-skills:writing-for-agents, mattpocock-skills:triage, mattpocock-skills:to-tickets, mattpocock-skills:grill-with-docs, mattpocock-skills:to-spec'],
+    ['manager', 'The manager', 'mattpocock-skills:retro'],
     ['coo', 'The COO', 'pstack:principle-explain-the-number'],
     ['security', 'The security officer', 'pstack:principle-explain-the-number']].flatMap(([role, who, def]) => [
     { name: role + 'Model', group: 'Models and skills', tab: 'roles', label: who + ': model', kind: 'text', def: '', check: skills.modelOk, rule: 'is empty, or a model name such as opus, sonnet, haiku or a full model id: letters, digits, dots, dashes and brackets, up to 64.',

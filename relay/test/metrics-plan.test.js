@@ -301,3 +301,36 @@ test('a run record keeps at most 100 moves, and drops them after 30 days', () =>
   assert.strictEqual(runs.prune({ old }, NOW), true);
   assert.strictEqual(old.moves, null);
 });
+
+function stalled(id, ticket, history, extra) {
+  const at = iso(ago(10));
+  return { run: run(id, ticket, 12, { blocked: { reason: 'stalled', at } }), task: task(id, ticket, 12, [{ at: iso(ago(12)), type: 'created' }, ...history], extra) };
+}
+const nothingMoved = (pair) => plan.build({ ...INPUT, runs: [pair.run], tasks: [pair.task], events: [] }).stalls.kinds.find((k) => k.kind === 'nothing-moved');
+
+test('a stalled nudge that works counts only until the work moved again', () => {
+  const k = nothingMoved(stalled('s1', 'T-5', [moved(ago(9.5), 'in_review'), { at: iso(ago(2)), type: 'merged', pr: PR(5) }]));
+  assert.deepStrictEqual([k.label, k.detected.count, k.detected.hours], ['Nothing moved it', 1, 0.5]);
+});
+
+test('a stalled task done with no PR counts until done, not until now', () => {
+  const k = nothingMoved(stalled('s2', 'T-6', [moved(ago(8), 'done', 'you')], { state: 'done', pr: null }));
+  assert.strictEqual(k.detected.hours, 2);
+});
+
+test('a stall still open counts to now', () => {
+  const k = nothingMoved(stalled('s3', 'T-7', []));
+  assert.strictEqual(k.detected.hours, 10);
+});
+
+test('a done move from before the block does not end it, and a review note is not a move', () => {
+  const k = nothingMoved(stalled('s4', 'T-8', [moved(ago(11), 'done', 'you'), { at: iso(ago(9)), type: 'review', pr: PR(8) }]));
+  assert.strictEqual(k.detected.hours, 10);
+});
+
+test('a block that is not stalled ends at the next move too', () => {
+  const pair = stalled('s5', 'T-9', [moved(ago(7), 'in_review')]);
+  pair.run.blocked.reason = 'dev-gone';
+  const k = plan.build({ ...INPUT, runs: [pair.run], tasks: [pair.task], events: [] }).stalls.kinds.find((x) => x.kind === 'dev-stopped');
+  assert.strictEqual(k.detected.hours, 3);
+});

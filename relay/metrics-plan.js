@@ -28,9 +28,10 @@ const JAM_KINDS = {
   'flake-blocks': 'Flaky test blocks', 'check-blocks': 'A check blocks PRs', 'push-hold-red-ci': 'Push hold on red CI', 'update-waits': 'Update waits',
   other: 'Other'
 };
-const STALLS = Object.assign({}, JAM_KINDS, { 'dev-stopped': 'Dev stopped with no PR', silent: 'Session silent', 'not-started': 'Not started on its brief', 'brief-lost': 'Brief not delivered' });
-const BLOCKED_KIND = { 'reviewer-not-started': 'no-first-review', 'dev-gone': 'dev-stopped', 'brief-not-delivered': 'brief-lost', 'conflict-dropped': 'other' };
+const STALLS = Object.assign({}, JAM_KINDS, { 'dev-stopped': 'Dev stopped with no PR', silent: 'Session silent', 'not-started': 'Not started on its brief', 'brief-lost': 'Brief not delivered', 'nothing-moved': 'Nothing moved it' });
+const BLOCKED_KIND = { 'reviewer-not-started': 'no-first-review', 'dev-gone': 'dev-stopped', 'brief-not-delivered': 'brief-lost', 'conflict-dropped': 'other', stalled: 'nothing-moved' };
 
+const MOVES = ['moved', 'pr', 'merged'];
 const PAUSE_NOTE = /^pause:/;
 const counted = (j) => Object.hasOwn(JAM_KINDS, j.kind) && !PAUSE_NOTE.test(j.fix || '');
 const AUTOPILOT = 'autopilot';
@@ -82,7 +83,7 @@ function take(store, now, desks, room) {
   prune(store, now);
   return true;
 }
-const SKILL_ROLES = ['lead', 'dev', 'reviewer', 'pm', 'coo', 'security'];
+const SKILL_ROLES = ['lead', 'dev', 'reviewer', 'pm', 'manager', 'coo', 'security'];
 function noteSkills(store, session, role, at, calls) {
   const id = idOf(session);
   if (!id || !SKILL_ROLES.includes(role) || !Number.isFinite(at)) return false;
@@ -217,10 +218,16 @@ function stallsOf(input, from, now) {
     else if (e.kind === 'not_started') add('not-started', at, end - at);
     else if (e.kind === 'crash') add('other', at, 0);
   }
+  const taskOf = new Map((input.tasks || []).map((t) => [t.id, t]));
+  const blockEnd = (run) => {
+    const end = ms(run.mergedAt || (run.handed && run.handed.at) || iso(now)), task = taskOf.get(run.task), from = ms(run.blocked.at);
+    if (!task) return end;
+    const hist = task.history || [], moved = hist.find((x) => MOVES.includes(x.type) && ms(x.at) > from);
+    if (moved) return Math.min(end, ms(moved.at));
+    return end;
+  };
   for (const run of runs) {
-    const end = ms(run.mergedAt || (run.handed && run.handed.at) || iso(now));
-    if (run.blocked && BLOCKED_KIND[run.blocked.reason]) add(BLOCKED_KIND[run.blocked.reason], ms(run.blocked.at), end - ms(run.blocked.at));
-    else if (run.blocked && ['stalled'].includes(run.blocked.reason)) add('other', ms(run.blocked.at), end - ms(run.blocked.at));
+    if (run.blocked && BLOCKED_KIND[run.blocked.reason]) add(BLOCKED_KIND[run.blocked.reason], ms(run.blocked.at), blockEnd(run) - ms(run.blocked.at));
     if (run.handed && run.handed.reason === 'news-untold') {
       const last = (run.verdicts || []).map((v) => ms(v.at)).sort((a, b) => b - a)[0] || ms(run.handed.at);
       add('news-untold', ms(run.handed.at), ms(run.handed.at) - last);
