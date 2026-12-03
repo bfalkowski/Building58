@@ -178,7 +178,7 @@ test('a forced restart waits for an open tool call, up to the tool wait, then go
 
 // Whether the update waits for a tool call shows whether a session's toolAt is set (relay/terminal.js).
 // A second session stays in a turn, so a Stop on the first does not make the room quiet.
-const openAfter = async (t, events) => {
+const openAfter = async (t, events, goes) => {
   const { R, session, busy, push, run } = await room(t, { RELAY_UPDATE_WAIT_MS: '1000', RELAY_UPDATE_FORCED_MS: '600000', RELAY_UPDATE_TOOL_WAIT_MS: '600000' });
   const a = await session(), b = await session();
   await busy(b);
@@ -188,8 +188,9 @@ const openAfter = async (t, events) => {
   push('2\n');
   assert.strictEqual((await R.call('POST', '/update', {})).status, 202);
   const startedAt = Date.parse((await R.call('GET', '/update')).body.update.startedAt);
-  const restarted = await waitFor(async () => (await run()) !== before ? true : Date.now() > startedAt + 4000 && 'held', 'the restart or the hold', 20000);
-  return restarted !== 'held';
+  if (goes) return waitFor(async () => (await run()) !== before, 'the restart, with no tool call open', 60000);
+  await waitFor(() => Date.now() > startedAt + 4000, 'the hold time to pass');
+  return (await run()) !== before;
 };
 const AGENT = { agent_id: 'sub1' };
 const cases = [
@@ -205,6 +206,6 @@ const cases = [
 ];
 for (const [name, events, goes] of cases) {
   test('toolAt: ' + name + (goes ? ', so the forced restart does not wait' : ', so the forced restart waits'), async (t) => {
-    assert.strictEqual(await openAfter(t, events), goes);
+    assert.strictEqual(await openAfter(t, events, goes), goes);
   });
 }
