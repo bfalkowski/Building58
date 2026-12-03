@@ -112,27 +112,64 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXHIBIT_COMMIT"
           npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
-      # A merged PR's head commit is no longer on a branch, but GitHub keeps it at refs/pull/N/head.
+      # A merged PR's head commit is no longer on a branch, but GitHub keeps it at refs/pull/N/head. The
+      # check reads that ref, so a PR that got a new commit since the plan is skipped with a warning, and
+      # the run stays green: the next night's plan picks up its new head.
       - name: Get the PR's head commit
+        id: head
         env:
           PR: ${{ matrix.pr }}
           HEAD_SHA: ${{ matrix.head }}
         run: |
           set -euo pipefail
           git fetch -q --no-tags origin "+refs/pull/$PR/head:refs/remotes/pr/$PR"
+          if [ "$(git rev-parse "refs/remotes/pr/$PR")" != "$HEAD_SHA" ]; then
+            echo "::warning::PR $PR got a new commit after the plan named ${HEAD_SHA:0:12}. Skipped, not failed."
+            echo "moved=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           git cat-file -e "$HEAD_SHA^{commit}"
+          echo "moved=false" >> "$GITHUB_OUTPUT"
 
       # --shadow: the step succeeds whatever the verdict. GITHUB_TOKEN here reads the PR and can do no more
       # (contents: read), and it lasts only as long as this job.
       - name: Exhibit check
+        if: ${{ steps.head.outputs.moved == 'false' }}
         env:
           PR: ${{ matrix.pr }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node "$RUNNER_TEMP/exhibit/bin/exhibit.js" check --pr "$PR" --repo "$GITHUB_REPOSITORY" --shadow
 
+      # The check reads the live head, so a commit pushed during the check makes an exhibit for another head.
+      # Such a PR gets a marker artifact, so the publish job skips it.
+      - name: Mark a PR that moved
+        id: mark
+        if: ${{ !cancelled() }}
+        env:
+          PR: ${{ matrix.pr }}
+          HEAD_SHA: ${{ matrix.head }}
+          MOVED: ${{ steps.head.outputs.moved }}
+        run: |
+          set -uo pipefail
+          if [ "$MOVED" != "true" ]; then
+            git fetch -q --no-tags origin "+refs/pull/$PR/head:refs/remotes/pr/$PR" || exit 0
+            [ "$(git rev-parse "refs/remotes/pr/$PR")" != "$HEAD_SHA" ] || exit 0
+            echo "::warning::PR $PR got a new commit during the check. Its exhibit is not stored."
+          fi
+          mkdir -p "$RUNNER_TEMP/moved"
+          echo moved > "$RUNNER_TEMP/moved/moved"
+          echo "moved=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.mark.outputs.moved == 'true' }}
+        with:
+          name: exhibit-moved-${{ matrix.pr }}
+          path: ${{ runner.temp }}/moved/moved
+          overwrite: true
+
       # summary.md is there for every verdict, and for a run that failed before it had one.
       - name: Show the summary
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.head.outputs.moved == 'false' }}
         env:
           PR: ${{ matrix.pr }}
         run: |
@@ -206,6 +243,11 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           while read -r pr head; do
             dir="$RUNNER_TEMP/exhibits/exhibit-$pr"
+            if [ -f "$RUNNER_TEMP/exhibits/exhibit-moved-$pr/moved" ]; then
+              echo "- PR $pr at ${head:0:12}: skipped, the PR got a new commit. The next plan takes it." >> "$GITHUB_STEP_SUMMARY"
+              echo "::warning::Exhibit skipped PR $pr: it got a new commit."
+              continue
+            fi
             if verdict="$(node -e '
               let e;
               try { e = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); } catch { console.error("The check wrote no exhibit."); process.exit(1); }
