@@ -396,6 +396,27 @@ test('github: the repo is kept as owner/name, and read back as this computer\'s 
   assert.strictEqual((await at(box).get('p', gone.id)).repo, path.join(path.dirname(box), 'missing'), 'a repo with no clone here names where it would be');
 });
 
+test('github: an @name in a note does not notify, and the note reads back as written', async () => {
+  const s = onGithub();
+  const t = await s.create('p', { title: 'A', body: 'Do it.', status: 'ready', priority: 'normal', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] });
+  const text = 'Ask @octocat and @org/team, mail a@b.c, not @ alone.';
+  const noted = await s.addNote('p', t.id, { by: 'Dev', text });
+  const posted = s.state().issues[0].comments[0].body.split('\n').slice(1).join('\n');
+  assert.ok(!/@(?=[A-Za-z0-9])/.test(posted), 'no @ is followed by a name in the posted comment: ' + JSON.stringify(posted));
+  assert.deepStrictEqual(noted.notes.map((n) => n.text), [text], 'the answer reads the text as written');
+  const fresh = github.open({ repo: 'p=o/r', gh: fakeGh, folder: '/home/repo', keyFile: path.join(s.dir, 'key') });
+  assert.deepStrictEqual((await fresh.get('p', t.id, { fresh: true })).notes.map((n) => n.text), [text], 'a later read gives the same text');
+});
+
+test('github: a note that already holds a hidden space after an @ is still read back', async () => {
+  const s = onGithub();
+  const t = await s.create('p', { title: 'A', body: 'Do it.', status: 'ready', priority: 'normal', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] });
+  const noted = await s.addNote('p', t.id, { by: 'Dev', text: 'Ask @\u200bocto and @octocat.' });
+  assert.deepStrictEqual(noted.notes.map((n) => n.text), ['Ask @octo and @octocat.'], 'the hidden mark is dropped, and the note is kept');
+  const fresh = github.open({ repo: 'p=o/r', gh: fakeGh, folder: '/home/repo', keyFile: path.join(s.dir, 'key') });
+  assert.strictEqual((await fresh.get('p', t.id, { fresh: true })).notes.length, 1, 'a later read still finds the note');
+});
+
 test('github: a note is an issue comment the relay signed, and it reads back as a note', async () => {
   const s = onGithub();
   const t = await s.create('p', { title: 'A', body: 'Do it.', status: 'ready', priority: 'normal', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] });
