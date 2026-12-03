@@ -46,7 +46,7 @@ test('the chat board', async (t) => {
     assert.strictEqual(r.status, 200, JSON.stringify(r.body));
     task = r.body.task;
     assert.deepStrictEqual(await rooms(), ['office', ticket.id], 'made when it starts');
-    assert.match((await texts(ticket.id))[0], /chat channel for T-1: Chat about it\. When its PR merges or the ticket is done, it is archived: kept to read, with no new posts\.$/);
+    assert.match((await texts(ticket.id))[0], /chat channel for T-1: Chat about it\. When its PR merges or the ticket is done, it is deleted, with its posts\.$/);
     assert.ok((await texts('office')).includes(ticket.id + ' started by you: Chat about it.'));
     assert.ok((await texts(ticket.id)).includes(ticket.id + ' started by you: Chat about it.'), 'the same chat channel, not a new one');
     worker = task.worker.terminal;
@@ -199,7 +199,7 @@ test('the chat board', async (t) => {
     assert.match(out, /^#T-1, ticket T-1 «Chat about it», newest /m, 'the title comes from the ticket store, so it is quoted');
     assert.ok(out.includes('office (the relay): «' + a + ' raised a hand on T-1: '));
   });
-  await t.test('a PR opening, a failing pipeline and a merge are news, and the merge archives the ticket\'s chat channel', async () => {
+  await t.test('a PR opening, a failing pipeline and a merge are news, and the merge deletes the ticket\'s chat channel', async () => {
     answers({ prs: { [PR]: { state: 'OPEN', statusCheckRollup: [{ conclusion: 'SUCCESS' }] } } });
     await R.hook({ hook_event_name: 'PostToolUse', session_id: task.owner.sessionId.slice(0, 12), tool_name: 'Bash', pr_url: PR });
     await until(async () => (await texts('office')).includes('PR #7 opened for T-1 Chat about it: ' + PR), 'the PR news');
@@ -211,8 +211,10 @@ test('the chat board', async (t) => {
     answers({ prs: { [PR]: { state: 'OPEN', statusCheckRollup: [{ conclusion: 'FAILURE' }] } } });
     await until(async () => (await texts('office')).includes('The pipeline failed on PR #7 for T-1 Chat about it.'), 'the pipeline news');
     answers({ prs: { [PR]: { state: 'MERGED', mergedAt: '2026-11-03T10:05:00Z', statusCheckRollup: [{ conclusion: 'SUCCESS' }] } } });
-    await until(async () => (await call('GET', '/chat/' + ticket.id)).body.room.archived, 'the chat channel to be archived');
-    assert.ok((await rooms()).includes(ticket.id), 'archived, not deleted');
+    await until(async () => !(await rooms()).includes(ticket.id), 'the chat channel to be deleted');
+    assert.strictEqual((await call('GET', '/chat/' + ticket.id)).status, 404, 'no archive to read');
+    assert.strictEqual((await call('POST', '/chat/' + ticket.id, { text: 'thanks' })).status, 404, 'a merged PR makes no new channel');
+    assert.ok(!(await rooms()).includes(ticket.id));
     // The relay keeps GitHub's merge time, and the COO counts the PR shipped though its card is not in Done (T-158).
     const card = (await call('GET', '/tasks/' + task.id)).body.task;
     assert.notStrictEqual(card.state, 'done');
@@ -220,15 +222,8 @@ test('the chat board', async (t) => {
     const shipped = (await call('GET', '/officers/coo/measures')).body.measures.shipped;
     assert.deepStrictEqual(shipped.map((x) => [x.ticket, x.at, x.card]), [[ticket.id, '2026-11-03T10:05:00.000Z', card.state]]);
     assert.ok((await texts('office')).includes('PR #7 merged: T-1 Chat about it.'));
-    assert.ok(!(await texts('office')).some((x) => /^Archived #/.test(x)), 'the archive is news in the ticket\'s channel only');
-    const kept = await texts(ticket.id);
-    assert.ok(kept.includes('The pipeline failed on PR #7 for T-1 Chat about it.'), 'the posts are still there to read');
-    assert.strictEqual(kept[kept.length - 1], 'Archived because PR #7 merged. It is kept to read, with no new posts.');
-    assert.strictEqual((await call('GET', '/tickets/' + ticket.id)).body.ticket.chatSummary, undefined, 'nothing to sum up, the posts are kept');
-    const late = await call('POST', '/chat/' + ticket.id, { text: 'late' }, agent);
-    assert.strictEqual(late.status, 409);
-    assert.strictEqual(late.body.error, 'archived');
-    assert.strictEqual((await call('POST', '/chat/' + ticket.id, { text: 'late' })).status, 409, 'the person cannot post there either');
+    assert.ok((await texts('office')).includes('Deleted #' + ticket.id + ' because PR #7 merged.'), 'one line in #office');
+    assert.strictEqual((await call('GET', '/tickets/' + ticket.id)).body.ticket.chatSummary, undefined, 'no summary goes on the ticket');
     const n = views();
     await sleep(2500);
     assert.strictEqual(views(), n, 'a merged PR is not asked about again');
@@ -240,75 +235,31 @@ test('the chat board', async (t) => {
       const office = (await again.call('GET', '/chat/office')).body.posts.map((p) => p.text);
       assert.ok(office.includes('PR #7 merged: T-1 Chat about it.'));
       assert.strictEqual(office[office.length - 1], 'The relay started.');
-      assert.ok((await again.call('GET', '/chat/T-1')).body.room.archived, 'still archived after a restart');
+      assert.ok(!(await again.call('GET', '/chat')).body.rooms.some((r) => r.name === 'T-1'), 'still gone after a restart');
     } finally { await again.kill(); }
   });
 });
 
-// A ticket store off this computer, such as GitHub issues, gets no summary: the chat board stays here.
-test('with a store off this computer, nothing from a chat channel is kept on the ticket', async (t) => {
-  const R = await relay({ RELAY_TICKET_STORE: path.join(__dirname, 'remote-store.js') });
-  t.after(R.stop);
-  const repo = makeRepo(R.home);
-  const ticket = (await R.call('POST', '/tickets', { title: 'Remote', repo })).body.ticket;
-  assert.strictEqual((await R.call('POST', '/tickets/' + ticket.id + '/start', {})).status, 200);
-  await R.call('POST', '/chat/' + ticket.id, { text: 'Theo and Ada worked on this.' });
-  assert.strictEqual((await R.call('POST', '/chat/' + ticket.id + '/delete', {})).status, 200);
-  assert.strictEqual((await R.call('GET', '/tickets/' + ticket.id)).body.ticket.chatSummary, undefined);
-  const office = (await R.call('GET', '/chat/office')).body.posts.map((p) => p.text);
-  assert.ok(office.includes('Deleted #' + ticket.id + ' because the person deleted it. Nothing from it is kept.'));
-});
-
-test('when the summary cannot be kept', async (t) => {
-  const R = await relay({ RELAY_TICKET_STORE: path.join(__dirname, 'failing-store.js'), RELAY_CHAT_RETRY_MS: '200' });
-  t.after(R.stop);
-  const repo = makeRepo(R.home);
-  const ticket = (await R.call('POST', '/tickets', { title: 'no-summary here', repo })).body.ticket;
-  const task = (await R.call('POST', '/tickets/' + ticket.id + '/start', {})).body.task;
-  const rooms = async () => (await R.call('GET', '/chat')).body.rooms.map((r) => r.name);
-  await t.test('a delete you asked for is refused, and does not happen later by itself', async () => {
-    const r = await R.call('POST', '/chat/' + ticket.id + '/delete', {});
-    assert.strictEqual(r.status, 502);
-    assert.match(r.body.message, new RegExp('^Could not keep a summary on ' + ticket.id + ', so #' + ticket.id + ' stays\\. Try again\\.$'));
-    await sleep(1500);
-    assert.ok((await rooms()).includes(ticket.id));
-  });
-  await t.test('Done archives it without the store', async () => {
-    await R.call('POST', '/tasks/' + task.id + '/move', { to: 'done' });
-    await until(async () => (await R.call('GET', '/chat/' + ticket.id)).body.room.archived, 'the archive');
-    assert.ok((await rooms()).includes(ticket.id));
-  });
-});
-
-test('a chat channel follows its task out of Done, and a lost ticket keeps nothing', async (t) => {
-  const gone = path.join(os.tmpdir(), 'office-chat-gone-' + process.pid);
-  t.after(() => fs.rmSync(gone, { force: true }));
-  const R = await relay({ RELAY_TICKET_STORE: path.join(__dirname, 'failing-store.js'), FAKE_STORE_GONE: gone });
+test('a chat channel is deleted when its task moves to Done, and a new empty one starts when it moves back', async (t) => {
+  const R = await relay();
   t.after(R.stop);
   const repo = makeRepo(R.home);
   const texts = async (room) => (await R.call('GET', '/chat/' + room)).body.posts.map((p) => p.text);
   const rooms = async () => (await R.call('GET', '/chat')).body.rooms.map((r) => r.name);
-  await t.test('a task moved back out of Done opens its chat channel again, with its posts', async () => {
-    const ticket = (await R.call('POST', '/tickets', { title: 'Reopened', repo })).body.ticket;
-    const task = (await R.call('POST', '/tickets/' + ticket.id + '/start', {})).body.task;
-    await R.call('POST', '/chat/' + ticket.id, { text: 'Before Done.' });
-    await R.call('POST', '/tasks/' + task.id + '/move', { to: 'done' });
-    await until(async () => (await R.call('GET', '/chat/' + ticket.id)).body.room.archived, 'Done to archive it');
-    assert.ok((await texts(ticket.id)).includes('Archived because its task moved to Done. It is kept to read, with no new posts.'));
-    assert.strictEqual((await R.call('POST', '/tasks/' + task.id + '/move', { to: 'building' })).status, 200);
-    assert.strictEqual((await R.call('GET', '/chat/' + ticket.id)).body.room.archived, null);
-    assert.ok((await texts(ticket.id)).includes('Before Done.'), 'its posts are still there');
-    assert.ok((await texts('office')).includes(ticket.id + ' moved back out of Done, so #' + ticket.id + ' is open again.'));
-    assert.strictEqual((await R.call('POST', '/chat/' + ticket.id, { text: 'After.' })).status, 201);
-    assert.ok((await rooms()).includes(ticket.id));
-  });
-  await t.test('a ticket the store lost gets no summary, and #office does not say it does', async () => {
-    const ticket = (await R.call('POST', '/tickets', { title: 'goes-missing', repo })).body.ticket;
-    assert.strictEqual((await R.call('POST', '/tickets/' + ticket.id + '/start', {})).status, 200);
-    fs.writeFileSync(gone, '');
-    assert.strictEqual((await R.call('POST', '/chat/' + ticket.id + '/delete', {})).status, 200);
-    assert.ok((await texts('office')).includes('Deleted #' + ticket.id + ' because the person deleted it. ' + ticket.id + ' is gone, so nothing from it is kept.'));
-  });
+  const ticket = (await R.call('POST', '/tickets', { title: 'Reopened', repo })).body.ticket;
+  const task = (await R.call('POST', '/tickets/' + ticket.id + '/start', {})).body.task;
+  await R.call('POST', '/chat/' + ticket.id, { text: 'Before Done.' });
+  await R.call('POST', '/tasks/' + task.id + '/move', { to: 'done' });
+  await until(async () => !(await rooms()).includes(ticket.id), 'Done to delete it');
+  assert.strictEqual((await R.call('GET', '/chat/' + ticket.id)).status, 404);
+  assert.ok((await texts('office')).includes('Deleted #' + ticket.id + ' because its task moved to Done.'));
+  assert.strictEqual((await R.call('POST', '/tasks/' + task.id + '/move', { to: 'building' })).status, 200);
+  assert.ok(!(await rooms()).includes(ticket.id), 'moving back makes none');
+  assert.strictEqual((await R.call('POST', '/chat/' + ticket.id, { text: 'After.' })).status, 201);
+  const fresh = await texts(ticket.id);
+  assert.ok(!fresh.includes('Before Done.'), 'the old posts are gone');
+  assert.ok(fresh.includes('After.'));
+  assert.match(fresh[0], /^This is the chat channel for /);
 });
 
 // A closed PR can be reopened, so it is still asked about, but not each poll.
@@ -332,20 +283,13 @@ test('a closed PR is asked about less often', async (t) => {
   assert.ok(views() <= n + 1, 'about 4 polls, but at most one more look: ' + (views() - n));
 });
 
-test('a summary over midnight gives both dates', () => {
-  const { summaryOf } = require('../chat-summary.js');
-  const room = { name: 'T-1', said: 2, senders: ['the person'], firstAt: '2026-11-03T22:10:00.000Z', lastAt: '2026-11-04T09:05:00.000Z' };
-  assert.match(summaryOf(room, 'it merged'), /from 2026-11-03 22:10 to 2026-11-04 09:05 UTC\./);
-  assert.match(summaryOf({ ...room, lastAt: '2026-11-03T23:00:00.000Z' }, 'it merged'), /from 2026-11-03 22:10 to 23:00 UTC\./);
-});
-
 // T-201: evidence for a ticket nobody has started has somewhere to go, and is still there to read after.
-test('a ticket nobody started has a chat channel, archived when it is done or rejected', async (t) => {
+test('a ticket nobody started has a chat channel, deleted when it is done or rejected', async (t) => {
   const R = await relay();
   t.after(R.stop);
   const repo = makeRepo(R.home);
   const texts = async (room) => (await R.call('GET', '/chat/' + room)).body.posts.map((p) => p.text);
-  const archived = async (room) => (await R.call('GET', '/chat/' + room)).body.room.archived;
+  const rooms = async () => (await R.call('GET', '/chat')).body.rooms.map((r) => r.name);
   const ticket = (await R.call('POST', '/tickets', { title: 'Not started', repo })).body.ticket;
   await t.test('a session posts in it with ticket.js', async () => {
     const term = (await R.call('POST', '/terminals', { cwd: repo })).body;
@@ -356,18 +300,20 @@ test('a ticket nobody started has a chat channel, archived when it is done or re
     assert.match(out, new RegExp('^Posted in #' + ticket.id));
     assert.ok((await texts(ticket.id)).includes('Found the cause in relay/chat.js.'));
   });
-  await t.test('a rejected ticket\'s chat channel is archived, and comes back when it goes back to Triage', async () => {
+  await t.test('a rejected ticket\'s chat channel is deleted, and a new one starts when it goes back to Triage and someone posts', async () => {
     assert.strictEqual((await R.call('POST', '/tickets/' + ticket.id + '/move', { to: 'rejected' })).status, 200);
-    assert.deepStrictEqual(await archived(ticket.id), { at: (await archived(ticket.id)).at, why: 'the ticket was rejected' });
-    assert.ok((await texts(ticket.id)).includes('Found the cause in relay/chat.js.'));
-    assert.strictEqual((await R.call('POST', '/chat/' + ticket.id, { text: 'hi' })).status, 409);
+    assert.ok(!(await rooms()).includes(ticket.id));
+    assert.strictEqual((await R.call('GET', '/chat/' + ticket.id)).status, 404);
+    assert.strictEqual((await R.call('POST', '/chat/' + ticket.id, { text: 'hi' })).status, 404);
     assert.strictEqual((await R.call('POST', '/tickets/' + ticket.id + '/move', { to: 'triage' })).status, 200);
-    assert.strictEqual(await archived(ticket.id), null);
+    assert.ok(!(await rooms()).includes(ticket.id), 'moving back makes none');
     assert.strictEqual((await R.call('POST', '/chat/' + ticket.id, { text: 'Open again.' })).status, 201);
+    assert.ok(!(await texts(ticket.id)).includes('Found the cause in relay/chat.js.'), 'the old posts are gone');
   });
-  await t.test('a ticket moved to Done without a task archives its chat channel', async () => {
+  await t.test('a ticket moved to Done without a task deletes its chat channel', async () => {
     assert.strictEqual((await R.call('POST', '/tickets/' + ticket.id + '/move', { to: 'done', pr: 'https://github.com/o/r/pull/9' })).status, 200);
-    assert.strictEqual((await archived(ticket.id)).why, 'the ticket moved to Done');
+    assert.ok(!(await rooms()).includes(ticket.id));
+    assert.ok((await texts('office')).includes('Deleted #' + ticket.id + ' because the ticket moved to Done.'));
   });
   await t.test('an edited title shows on its chat channel, and makes none', async () => {
     const other = (await R.call('POST', '/tickets', { title: 'Old name', repo })).body.ticket;

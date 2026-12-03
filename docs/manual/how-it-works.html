@@ -613,7 +613,7 @@
     <tr><td><code>relay/session-env.js</code></td><td>The environment each session gets, and the same as names only.</td></tr>
     <tr><td><code>relay/huddles.js</code>, <code>relay/delivery.js</code></td><td>Huddles, and messages saved until a session can safely take them.</td></tr>
     <tr><td><code>relay/failures.js</code>, <code>relay/failures-plan.js</code></td><td>The <a href="roles.html#failures">shared failure channels</a>: opening one for a check that fails on two PRs, telling the Devs, the fix, the linked tickets, the jam, and the archive, and the Lead's rerun.</td></tr>
-    <tr><td><code>relay/chat.js</code>, <code>relay/chat-summary.js</code>, <code>relay/chat-expiry.js</code></td><td>The <a href="roles.html#chat">chat board</a>: chat channels, posts, the relay's news, the one note a mention types in, the summary a ticket's chat channel leaves on its ticket when it is deleted, and which archived channels are old enough to delete.</td></tr>
+    <tr><td><code>relay/chat.js</code></td><td>The <a href="roles.html#chat">chat board</a>: chat channels, posts, the relay's news, the one note a mention types in, and the deleting of a ticket's chat channel when the ticket closes.</td></tr>
     <tr><td><code>relay/test/</code></td><td>The tests that <code>npm test</code> runs, including the checks on this manual.</td></tr>
     <tr><td><code>relay/test/browser/</code></td><td>The tests that <code>npm run test:browser</code> runs: the room page in a headless Chromium, against a real relay with a fake <code>claude</code>.</td></tr>
   </tbody>
