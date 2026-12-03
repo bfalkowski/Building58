@@ -73,12 +73,16 @@ function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview)
 }
 
 const NO_CHECK_MS = 15 * 60 * 1000;
-function noCheckStep({ pr, since, now, reopened }) {
-  if (!pr || pr.state !== 'OPEN' || stateOf(pr.statusCheckRollup) !== 'none' || !since) return { act: 'wait' };
-  if (now - since <= NO_CHECK_MS) return { act: 'wait' };
-  const mins = Math.floor((now - since) / 60000);
-  if (!reopened) return { act: 'reopen', why: 'The head ' + String(pr.headRefOid || '').slice(0, 7) + ' has had no check for ' + mins + ' min, so Autopilot closes and reopens the PR once to start CI.' };
-  return { act: 'person', reason: 'no-ci', why: 'The head ' + String(pr.headRefOid || '').slice(0, 7) + ' still has no check ' + mins + ' min after it was seen, and a close and reopen did not start CI.' };
+function noCheckStep({ pr, rec, now }) {
+  const clear = { noCheckHead: null, noCheckSince: null, reopenedHead: null };
+  if (!pr || pr.state !== 'OPEN' || pr.isDraft || stateOf(pr.statusCheckRollup) !== 'none') return { act: 'wait', track: clear };
+  const head = pr.headRefOid, same = rec && rec.noCheckHead === head && rec.noCheckSince;
+  const since = same ? rec.noCheckSince : now, reopened = same && rec.reopenedHead === head;
+  const track = { noCheckHead: head, noCheckSince: since, reopenedHead: reopened ? head : null };
+  if (now - since <= NO_CHECK_MS) return { act: 'wait', track };
+  const mins = Math.floor((now - since) / 60000), at = String(head || '').slice(0, 7);
+  if (!reopened) return { act: 'reopen', track: { ...track, noCheckSince: now, reopenedHead: head }, why: 'The head ' + at + ' has had no check for ' + mins + ' min, so Autopilot closes and reopens the PR once to start CI.' };
+  return { act: 'person', track, reason: 'no-ci', why: 'The head ' + at + ' still has no check ' + mins + ' min after a close and reopen, so CI did not start.' };
 }
 
 const BACK_REASONS = ['stalled', 'ci-red', 'conflict-dropped', 'dev-gone'];

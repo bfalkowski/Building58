@@ -408,20 +408,20 @@ function readyNow(channel, task, rec, f) {
 }
 const exhibitOf = (task, pr) => (config.get('autopilotExhibit') && pr.state === 'OPEN' ? exhibit.read(task.pr, task.repo, pr.headRefOid) : Promise.resolve(undefined));
 async function noCheck(channel, task, rec, pr) {
-  const none = pr.state === 'OPEN' && pipeline.stateOf(pr.statusCheckRollup) === 'none';
-  if (!none) { delete rec.noCheckHead; delete rec.noCheckSince; return false; }
-  if (rec.noCheckHead !== pr.headRefOid) { rec.noCheckHead = pr.headRefOid; rec.noCheckSince = Date.now(); delete rec.reopenedHead; save(); }
-  const step = plan.noCheckStep({ pr, since: rec.noCheckSince, now: Date.now(), reopened: rec.reopenedHead === pr.headRefOid });
+  const step = plan.noCheckStep({ pr, rec, now: Date.now() });
+  Object.assign(rec, step.track); save();
+  const who = (task.ticket || 'Task ' + task.id) + ', PR ' + number(task.pr);
   if (step.act === 'reopen') {
-    rec.reopenedHead = pr.headRefOid; rec.why = step.why; rec.act = 'wait'; save();
-    try { await gh(['pr', 'close', task.pr], task.repo); await gh(['pr', 'reopen', task.pr], task.repo); } catch (e) {
-      note(channel, (task.ticket || 'Task ' + task.id) + ', PR ' + number(task.pr) + ': closing and reopening it failed: ' + e.message);
-      handOver(channel, task, rec, 'Closing and reopening the PR to start CI failed: ' + e.message, 'no-ci', pr.headRefOid); return true;
+    try { await gh(['pr', 'close', task.pr], task.repo); } catch (e) { note(channel, who + ': closing it to start CI failed: ' + e.message); return false; }
+    try { await gh(['pr', 'reopen', task.pr], task.repo); } catch (e) {
+      const again = await gh(['pr', 'reopen', task.pr], task.repo).then(() => true, () => false);
+      if (!again) { handOver(channel, task, rec, 'Autopilot closed the PR to start CI and could not reopen it: ' + e.message + '. The PR is closed.', 'no-ci', pr.headRefOid); return true; }
     }
-    note(channel, (task.ticket || 'Task ' + task.id) + ', PR ' + number(task.pr) + ': ' + step.why);
+    rec.why = step.why; rec.act = 'wait'; save();
+    note(channel, who + ': ' + step.why);
     return true;
   }
-  if (step.act === 'person') { rec.act = 'person'; handOver(channel, task, rec, step.why + ' (' + new Date().toISOString() + ')', step.reason, pr.headRefOid); return true; }
+  if (step.act === 'person') { rec.act = 'person'; handOver(channel, task, rec, step.why + ' PR ' + number(task.pr) + ', ' + new Date().toISOString() + '.', step.reason, pr.headRefOid); return true; }
   return false;
 }
 async function lookAt(channel, task) {

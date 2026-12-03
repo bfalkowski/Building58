@@ -333,10 +333,31 @@ test('a stale verdict with a red head brings a gone Dev back, since the red gate
 
 test('no check for 15 minutes leads to one reopen, then Needs you', () => {
   const { noCheckStep } = require('../autopilot-plan.js');
-  const bare = pr({ statusCheckRollup: [] }), min = 60000, now = 100 * min;
-  assert.strictEqual(noCheckStep({ pr: bare, since: now - 15 * min, now, reopened: false }).act, 'wait');
-  assert.strictEqual(noCheckStep({ pr: bare, since: now - 16 * min, now, reopened: false }).act, 'reopen');
-  assert.strictEqual(noCheckStep({ pr: bare, since: now - 40 * min, now, reopened: true }).act, 'person');
-  assert.strictEqual(noCheckStep({ pr: bare, since: now - 16 * min, now, reopened: true }).reason, 'no-ci');
-  assert.strictEqual(noCheckStep({ pr: pr(), since: now - 99 * min, now, reopened: false }).act, 'wait', 'a PR with checks is left alone');
+  const bare = pr({ statusCheckRollup: [] }), min = 60000, t0 = 1000 * min;
+  const at = (rec, m, p = bare) => noCheckStep({ pr: p, rec, now: t0 + m * min });
+  let r = at({}, 0);
+  assert.strictEqual(r.act, 'wait');
+  assert.strictEqual(at(r.track, 15).act, 'wait');
+  r = at(r.track, 16);
+  assert.strictEqual(r.act, 'reopen');
+  assert.strictEqual(r.track.noCheckSince, t0 + 16 * min, 'the count starts again at the reopen');
+  assert.strictEqual(at(r.track, 17).act, 'wait', 'reopened one minute ago waits');
+  assert.strictEqual(at(r.track, 31).act, 'wait');
+  const p = at(r.track, 32);
+  assert.strictEqual(p.act, 'person');
+  assert.strictEqual(p.reason, 'no-ci');
+});
+test('the no check count restarts on a new head and clears when checks, a draft or a close appear', () => {
+  const { noCheckStep } = require('../autopilot-plan.js');
+  const min = 60000, now = 1000 * min;
+  const rec = { noCheckHead: HEAD, noCheckSince: now - 60 * min, reopenedHead: HEAD };
+  const moved = noCheckStep({ pr: pr({ statusCheckRollup: [], headRefOid: 'b'.repeat(40) }), rec, now });
+  assert.strictEqual(moved.act, 'wait');
+  assert.strictEqual(moved.track.noCheckSince, now);
+  assert.strictEqual(moved.track.reopenedHead, null);
+  for (const p of [pr(), pr({ statusCheckRollup: [], isDraft: true }), pr({ statusCheckRollup: [], state: 'CLOSED' }), null]) {
+    const r = noCheckStep({ pr: p, rec, now });
+    assert.strictEqual(r.act, 'wait');
+    assert.strictEqual(r.track.noCheckSince, null);
+  }
 });
