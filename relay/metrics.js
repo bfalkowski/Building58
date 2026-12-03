@@ -7,6 +7,7 @@
 //   when each review's session started, for the time a PR waited for its review
 //   the PM's verdicts, once something writes them (notePm)
 //   each session's Skill calls and its role, counted from Claude Code's transcript of the session
+// The DORA measures come from the Update record (relay/updates.js), made by relay/dora.js.
 // It reads the rest from Autopilot's run records (relay/autopilot.js), the COO's store (relay/coo.js) and
 // the tasks (relay/tasks.js). Like the terminal, it answers only the room page on this machine.
 'use strict';
@@ -26,6 +27,7 @@ const plan = require('./metrics-plan.js');
 const jams = require('./jams.js');
 const seatSteps = require('./seat-steps.js');
 const skills = require('./skills.js');
+const updates = require('./updates.js');
 
 const FILE = state.file('metrics.json', 'RELAY_METRICS_FILE');
 const WATCH_MS = 10 * 1000;
@@ -124,7 +126,7 @@ function briefEvalReport() {
 function inputOf(channel, range, now) {
   const runs = Object.values(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, briefEval: briefEvalReport(), jams: jams.listOf(channel) };
+  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, briefEval: briefEvalReport(), jams: jams.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {

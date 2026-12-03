@@ -5,6 +5,7 @@
 // here by name. The sources of each chart are in docs/manual/how-it-works.html#metrics.
 'use strict';
 const runsOf = require('./autopilot-runs.js');
+const dora = require('./dora.js');
 
 const KEEP_DAYS = 90;
 const EVERY_MS = 5 * 60 * 1000;
@@ -315,6 +316,7 @@ function build(input) {
     load: { points: bucketed((input.room || []).map((r) => [r[0], r[1], r[2] / 1048576, r[3] / 1048576]), from, size.bucket, ['cpu', 'memoryMb', 'limitMb']) },
     lead: leadOf(input.jams, from),
     skills: skillsOf(input.skills, from),
+    dora: dora.build({ now, from, days: size.days, updates: input.updates, reds: input.reds, tickets }),
     briefEval: briefEvalOf(input.briefEval),
     pm: { available: pmDays.some((d) => d.checked || d.held || d.closed || d.merged || d.moved), days: pmDays }
   };
@@ -349,6 +351,21 @@ function csv(data) {
   for (const o of ['fixed', 'passed', 'neverActed']) for (const k of lead[o].kinds) add('lead_' + o, '', k.kind, 'jams', k.count);
   add('lead', '', '', 'failure_channels', lead.failures.channels);
   add('lead', '', '', 'failure_prs_blocked', lead.failures.prsBlocked);
+  const d4 = data.dora, na = d4.enough ? '' : 'not enough data';
+  add('dora', '', '', 'updates_kept', d4.updatesKept);
+  add('dora', '', 'deployment_frequency', 'updates', d4.enough ? d4.deployment.count : na);
+  add('dora', '', 'deployment_frequency', 'updates_per_day', d4.enough ? d4.deployment.perDay : na);
+  add('dora', '', 'lead_time', 'prs', d4.enough ? d4.leadTime.count : na);
+  add('dora', '', 'lead_time', 'median_minutes', d4.enough ? d4.leadTime.medianMinutes : na);
+  for (const x of d4.enough ? d4.leadTime.slowest : []) add('dora_lead_time_slowest', '', 'PR ' + x.pr, 'minutes', x.minutes);
+  add('dora', '', 'ticket_to_merge', 'median_minutes', d4.leadTime.ticketToMerge.medianMinutes);
+  for (const x of d4.leadTime.ticketToMerge.slowest) add('dora_ticket_to_merge_slowest', '', x.ticket, 'minutes', x.minutes);
+  add('dora', '', 'change_failure_rate', 'updates', d4.enough ? d4.changeFailure.updates : na);
+  add('dora', '', 'change_failure_rate', 'updates_followed_by_failure', d4.enough ? d4.changeFailure.failed : na);
+  add('dora', '', 'change_failure_rate', 'percent', d4.enough ? d4.changeFailure.ratePercent : na);
+  for (const k of Object.keys(d4.changeFailure.kinds)) add('dora', '', 'failures', k, d4.changeFailure.kinds[k]);
+  add('dora', '', 'time_to_restore', 'median_minutes', d4.enough ? d4.restore.medianMinutes : na);
+  add('dora', '', 'time_to_restore', 'longest_minutes', d4.enough ? d4.restore.longestMinutes : na);
   for (const d of data.pm.days) for (const s of ['checked', 'held', 'closed', 'merged', 'moved', 'hoursSaved']) add('pm', d.day, '', s, d[s]);
   if (data.briefEval.available) for (const k of ['passed', 'total', 'score']) add('pm_brief_eval', data.briefEval.on || '', '', k, data.briefEval[k]);
   for (const r of Object.keys(data.skills.roles)) { add('skill_calls', '', r, 'calls', data.skills.roles[r].calls); add('skill_calls', '', r, 'sessions', data.skills.roles[r].sessions); }

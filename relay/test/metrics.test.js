@@ -70,3 +70,48 @@ test('the route answers each chart\'s numbers for 1, 7 and 30 days, and the CSV,
   const token = await until(() => { try { return sessionToken(s.sessionId); } catch (e) { return null; } }, 'the token');
   assert.strictEqual((await R.call('GET', '/metrics', null, { 'X-Office-Token': token })).status, 401, 'a session\'s own token does not read it');
 });
+
+test('the route answers the four DORA measures, and the CSV has them, with the same access as the rest', async (t) => {
+  const home = seeded();
+  const dir = path.join(home, '.office-world');
+  const entry = (endedAt, pr, first, extra) => Object.assign({ startedAt: iso(Date.parse(endedAt) - 60000), endedAt, from: 'a'.repeat(40), to: 'b'.repeat(40), waitedMs: 0, result: 'done', commits: pr ? [pr.sha] : [], prs: pr ? [pr] : [] }, extra || {});
+  const pr = (n, mergedAt, firstCommitAt) => ({ pr: n, sha: String(n).repeat(40).slice(0, 40), mergedAt, firstCommitAt, revert: null });
+  const p1 = pr(1, iso(ago(30)), iso(ago(34))), p2 = pr(2, iso(ago(20)), iso(ago(21))), p3 = pr(3, iso(ago(10)), iso(ago(12)));
+  fs.writeFileSync(path.join(dir, 'updates.json'), JSON.stringify({
+    updates: [entry(iso(ago(29)), p1), entry(iso(ago(19)), p2), entry(iso(ago(9)), p3), entry(iso(ago(5)), null, null, { result: 'refused' })],
+    reds: [{ repo: '/r', branch: 'main', sha: p2.sha, since: iso(ago(20)), restoredAt: iso(ago(19)) }]
+  }));
+  fs.writeFileSync(path.join(dir, 'tasks.json'), JSON.stringify({ t: [{ id: 'a1b2c3', ticket: 'T-1', title: 'SECRET TITLE', brief: 'SECRET BRIEF', state: 'done', pr: PR, repo: '/r', createdAt: iso(ago(30)), history: [{ at: iso(ago(30)), type: 'created' }, { at: iso(ago(26)), type: 'merged', pr: PR }] }] }));
+  const R = await relay({}, home);
+  t.after(async () => { await R.kill(); await R.remove(); });
+
+  const week = (await R.call('GET', '/metrics')).body.dora;
+  assert.strictEqual(week.enough, true);
+  assert.strictEqual(week.deployment.count, 3);
+  assert.strictEqual(week.leadTime.count, 3);
+  assert.strictEqual(week.leadTime.medianMinutes, 180, 'the median of 300, 120 and 180 minutes');
+  assert.strictEqual(week.changeFailure.failed, 1);
+  assert.strictEqual(week.changeFailure.ratePercent, 33.3);
+  assert.strictEqual(week.restore.medianMinutes, 60);
+  const day = (await R.call('GET', '/metrics?range=1d')).body.dora;
+  assert.strictEqual(day.deployment.count, 2, 'the Updates 19 and 9 hours ago are in a day, the one 29 hours ago is not');
+  const csv = await (await fetch(R.base + '/metrics?range=7d&format=csv', { headers: { Authorization: 'Bearer test-key' } })).text();
+  assert.ok(csv.includes('dora,,deployment_frequency,updates,3'));
+  assert.ok(csv.includes('dora,,time_to_restore,median_minutes,60'));
+  assert.ok(csv.includes('dora,,change_failure_rate,percent,33.3'));
+  assert.ok(!/SECRET/.test(JSON.stringify(week) + csv));
+  const s = (await R.call('POST', '/terminals', { cwd: home })).body;
+  const token = await until(() => { try { return sessionToken(s.sessionId); } catch (e) { return null; } }, 'the token');
+  assert.strictEqual((await R.call('GET', '/metrics', null, { 'X-Office-Token': token })).status, 401, 'a session\'s own token does not read the DORA measures either');
+});
+
+test('with fewer than three Updates kept, the route says there is not enough data', async (t) => {
+  const home = seeded();
+  const R = await relay({}, home);
+  t.after(async () => { await R.kill(); await R.remove(); });
+  const dora = (await R.call('GET', '/metrics')).body.dora;
+  assert.strictEqual(dora.enough, false);
+  assert.strictEqual(dora.deployment.available, false);
+  const csv = await (await fetch(R.base + '/metrics?range=7d&format=csv', { headers: { Authorization: 'Bearer test-key' } })).text();
+  assert.ok(csv.includes('dora,,deployment_frequency,updates,not enough data'));
+});

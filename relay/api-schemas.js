@@ -176,9 +176,19 @@ const SCHEMAS = {
       failures: obj({ channels: N(), prsBlocked: N(), medianHours: orNull(N()) }, ['channels', 'prsBlocked'])
     }, ['available', 'timeToAct', 'fixed', 'passed', 'neverActed', 'failures']),
     skills: obj({ roles: { type: 'object' }, calls: N(), sessions: N() }, ['roles', 'calls', 'sessions']),
+    dora: obj({
+      enough: B, minUpdates: N(), recordSince: orNull(S()), updatesKept: N(),
+      deployment: obj({ available: B, count: N(), perDay: N() }, ['available', 'count', 'perDay']),
+      leadTime: obj({
+        available: B, count: N(), medianMinutes: orNull(N()), slowest: list(obj({ pr: N(), minutes: N() }, ['pr', 'minutes'])),
+        ticketToMerge: obj({ count: N(), medianMinutes: orNull(N()), slowest: list(obj({ ticket: S(), minutes: N() }, ['ticket', 'minutes'])) }, ['count', 'medianMinutes', 'slowest'])
+      }, ['available', 'count', 'medianMinutes', 'slowest', 'ticketToMerge']),
+      changeFailure: obj({ available: B, updates: N(), failed: N(), failures: N(), kinds: obj({ redMain: N(), rollback: N(), revert: N() }, ['redMain', 'rollback', 'revert']), ratePercent: orNull(N()) }, ['available', 'updates', 'failed', 'failures', 'kinds', 'ratePercent']),
+      restore: obj({ available: B, count: N(), open: N(), medianMinutes: orNull(N()), longestMinutes: orNull(N()) }, ['available', 'count', 'open', 'medianMinutes', 'longestMinutes'])
+    }, ['enough', 'minUpdates', 'recordSince', 'updatesKept', 'deployment', 'leadTime', 'changeFailure', 'restore']),
     pm: obj({ available: B, days: list({ type: 'object' }) }, ['available', 'days']),
     briefEval: obj({ available: B, on: orNull(S()), passed: orNull(N()), total: orNull(N()), score: orNull(N()) }, ['available'])
-  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'skills', 'pm', 'briefEval']),
+  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'skills', 'pm', 'briefEval', 'dora']),
   Command: obj({
     action: S({ minLength: 1, description: 'A command of the world, such as say or idle. GET /channels/{channel} lists them as unknown_action does.' }),
     wait: { type: ['boolean', 'string'], description: 'false sends it and answers at once with its id.' },

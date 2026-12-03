@@ -108,7 +108,7 @@ test('merges every few seconds with sessions always busy: forced restarts keep t
 });
 
 test('with no session in a turn, the update restarts at once, as before', async (t) => {
-  const { R, home, session, push, run } = await room(t, { RELAY_UPDATE_WAIT_MS: '600000' });
+  const { R, home, dir, session, push, run } = await room(t, { RELAY_UPDATE_WAIT_MS: '600000' });
   const s = await session();
   const before = await run();
   push('2\n');
@@ -117,6 +117,11 @@ test('with no session in a turn, the update restarts at once, as before', async 
   await waitFor(async () => (await run()) !== before, 'the relay to restart', 20000);
   assert.ok(Date.now() - began < 20000);
   assert.strictEqual(forcedLog(home), null, 'it was not a forced restart');
+  const record = JSON.parse(fs.readFileSync(path.join(home, '.office-world', 'updates.json'), 'utf8')).updates;
+  assert.strictEqual(record.length, 1, 'the Update is in the Update record');
+  assert.strictEqual(record[0].result, 'done');
+  assert.strictEqual(record[0].to, sh(dir, 'rev-parse', 'HEAD'));
+  assert.ok(record[0].waitedMs < 20000 && Date.parse(record[0].endedAt) >= Date.parse(record[0].startedAt));
   await waitFor(async () => (await R.call('GET', '/terminals')).body.terminals.some((x) => x.sessionId === s.sessionId), 'the session back');
 });
 

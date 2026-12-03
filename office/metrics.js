@@ -67,7 +67,7 @@
     b.addEventListener('click', function () {
       t.hidden = !t.hidden;
       b.textContent = t.hidden ? 'Table' : 'Chart';
-      c.querySelectorAll('svg, .legend').forEach(function (x) { x.style.display = t.hidden ? '' : 'none'; });
+      c.querySelectorAll('svg, .legend, .dora').forEach(function (x) { x.style.display = t.hidden ? '' : 'none'; });
     });
   }
   function axis(svg, W, H, L, B, T, max, steps, fmt) {
@@ -213,6 +213,33 @@
     tiles.innerHTML = list.map(function (t) { return '<div class="tile"><div class="k">' + esc(t[0]) + '</div><div class="v">' + esc(t[1]) + '</div><div class="d">' + esc(t[2]) + '</div></div>'; }).join('');
   }
 
+  function drawDora(d) {
+    var x = d.dora, c = card('dora', 'DORA: how fast and how safely changes reach the room', 'The four DORA measures for the range, from the record of each Update. Each tile says how its number is counted.', true);
+    var NO = 'not enough data';
+    var since = x.recordSince ? ' The record starts ' + x.recordSince.slice(0, 10) + '.' : '';
+    var wait = x.enough ? '' : x.updatesKept + ' of ' + x.minUpdates + ' Updates in the record yet.' + since;
+    var perDay = x.deployment.perDay;
+    var worst = function (list, key) { return list.length ? 'Slowest: ' + list.map(function (i) { return esc(i[key]) + ' ' + minutesText(i.minutes); }).join(', ') : ''; };
+    var f = x.changeFailure, kinds = f.kinds;
+    var tilesList = [
+      ['Deployment frequency', x.enough ? String(x.deployment.count) : NO, x.enough ? perDay + ' a day. ' : '', 'Counts the Updates that brought new code into the room in the range.'],
+      ['Lead time for changes', x.enough ? (x.leadTime.count ? minutesText(x.leadTime.medianMinutes) : 'no PRs') : NO, x.enough ? worst(x.leadTime.slowest.map(function (i) { return { pr: 'PR ' + i.pr, minutes: i.minutes }; }), 'pr') + (x.leadTime.ticketToMerge.count ? ' Ticket to merge: median ' + minutesText(x.leadTime.ticketToMerge.medianMinutes) + '. ' + worst(x.leadTime.ticketToMerge.slowest, 'ticket') : '') : '', 'Median, for each PR merged in the range, from its first commit to the Update that brought it in.'],
+      ['Change failure rate', x.enough ? (f.ratePercent === null ? 'none' : f.ratePercent + '%') : NO, x.enough ? f.failed + ' of ' + f.updates + ' Updates. Failures: ' + kinds.redMain + ' red main, ' + kinds.rollback + ' rollback, ' + kinds.revert + ' revert PR. ' : '', 'Share of the Updates in the range followed by a red main (CI on main fails), a rollback or a revert PR.'],
+      ['Time to restore', x.enough ? (x.restore.count ? minutesText(x.restore.medianMinutes) : x.restore.open ? 'still red' : 'no failures') : NO, x.enough && x.restore.count ? 'Longest: ' + minutesText(x.restore.longestMinutes) + '. ' + (x.restore.open ? x.restore.open + ' not restored yet. ' : '') : '', 'Median, for each failure, until main is green again, the rollback is done or the revert merged.']
+    ];
+    var box = document.createElement('div');
+    box.className = 'dora';
+    box.innerHTML = tilesList.map(function (t) {
+      return '<div class="tile"><div class="k">' + esc(t[0]) + '</div><div class="v">' + esc(t[1]) + '</div><div class="d">' + (x.enough ? '' : esc(wait)) + (t[2] ? t[2] : '') + '</div><div class="how">' + esc(t[3]) + '</div></div>';
+    }).join('');
+    c.appendChild(box);
+    table(c, ['Measure', 'Value'], [
+      ['Updates in the range', x.enough ? x.deployment.count : NO], ['Lead time, median minutes', x.enough ? (x.leadTime.medianMinutes === null ? '' : x.leadTime.medianMinutes) : NO],
+      ['Ticket to merge, median minutes', x.leadTime.ticketToMerge.medianMinutes === null ? '' : x.leadTime.ticketToMerge.medianMinutes], ['Change failure rate, percent', x.enough && f.ratePercent !== null ? f.ratePercent : NO],
+      ['Time to restore, median minutes', x.enough ? (x.restore.medianMinutes === null ? '' : x.restore.medianMinutes) : NO], ['Time to restore, longest minutes', x.enough ? (x.restore.longestMinutes === null ? '' : x.restore.longestMinutes) : NO]
+    ]);
+  }
+
   function drawMerged(d) {
     var c = card('merged', 'Merged per day', 'How much gets done, and how much needed you to merge it.');
     var days = d.merged.days;
@@ -346,7 +373,7 @@
     hideTip();
     if (!data) return;
     drawTiles(data);
-    [drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
+    [drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
     document.body.dataset.drawn = range;
   }
 

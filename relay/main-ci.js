@@ -27,6 +27,7 @@ const { oneLine } = require('./clean.js');
 const door = require('./gh.js');
 const tasks = require('./tasks.js');
 const stuck = require('./stuck.js');
+const updates = require('./updates.js');
 const RED = ['FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE'];
 const OK = ['SUCCESS', 'SKIPPED', 'NEUTRAL'];
 const FIELDS = 'databaseId,workflowName,status,conclusion,url,headSha,event,createdAt';
@@ -40,8 +41,8 @@ function stateOf(runs) {
   for (const r of done) if (!newest.has(r.workflowName || '')) newest.set(r.workflowName || '', r);
   if (!newest.size) return { state: 'none' };
   const failed = [...newest.values()].find((r) => RED.includes(up(r.conclusion)));
-  if (!failed) return { state: 'green' };
-  return { state: 'red', run: { workflow: oneLine(failed.workflowName, 80) || 'CI', sha: oneLine(failed.headSha, 64), url: oneLine(failed.url, 300), conclusion: String(failed.conclusion || '').toLowerCase() } };
+  if (!failed) return { state: 'green', at: new Date(Math.max(...[...newest.values()].map((r) => Date.parse(r.createdAt) || 0)) || Date.now()).toISOString() };
+  return { state: 'red', run: { at: oneLine(failed.createdAt, 40), workflow: oneLine(failed.workflowName, 80) || 'CI', sha: oneLine(failed.headSha, 64), url: oneLine(failed.url, 300), conclusion: String(failed.conclusion || '').toLowerCase() } };
 }
 
 const keyOf = (repo, branch) => repo + '\n' + branch;
@@ -70,6 +71,7 @@ function ask(repo, branch) {
       if (now.state === 'red') stuck.raise(channel, { kind: 'main-red', id: 'main ' + repo + ' ' + branch, text: 'Main is red: ' + branch + ' in ' + repo + ', ' + now.run.workflow + ' ' + now.run.url });
       else if (now.state === 'green') stuck.clear(channel, 'main ' + repo + ' ' + branch);
     }
+    updates.noteMain(repo, branch, now);
     seen.set(key, Object.assign(now, { repo, branch, at: Date.now() }));
     return seen.get(key);
   }).finally(() => asking.delete(key));
