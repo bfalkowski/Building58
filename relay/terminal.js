@@ -263,7 +263,7 @@ let restoring = null;
 function bringingBack(saved, fn) { restoring = saved; try { return fn(); } finally { restoring = null; } }
 
 const LAZY_KEYS = ['state', 'message', 'waitingAt', 'hookAt', 'actAt'];
-const LAZY_MS = Math.max(0, Number(process.env.RELAY_SESSIONS_SAVE_MS || 2000));
+const LAZY_MS = Number.isFinite(Number(process.env.RELAY_SESSIONS_SAVE_MS || 2000)) ? Math.max(0, Number(process.env.RELAY_SESSIONS_SAVE_MS || 2000)) : 2000;
 let savedSteady = null, lazyTimer = null;
 function saveSessions(now) {
   if (!ownsSessionsFile || closing && !now) return;
