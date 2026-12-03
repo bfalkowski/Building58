@@ -37,6 +37,11 @@ test('a finding the next review drops after a Dev answer is a false alarm; one f
   f.resolve(early, [mk('scope', 'c.js', 'off ticket')], { answered: true, touched: ['b.js'] });
   assert.deepStrictEqual(early.map((x) => x.state), ['false-alarm', 'fixed', 'open']);
 });
+test('when the changed files are unknown, a dropped finding that names a file is fixed, not a false alarm', () => {
+  const early = [mk('logic', 'a.js', 'wrong result here'), mk('logic', null, 'no file named here')];
+  f.resolve(early, [], { answered: true, touched: null });
+  assert.deepStrictEqual(early.map((x) => x.state), ['fixed', 'false-alarm']);
+});
 test('with no Dev answer a dropped finding is fixed', () => {
   const early = [mk('logic', 'a.js', 'wrong result here')];
   f.resolve(early, [], { answered: false, touched: [] });

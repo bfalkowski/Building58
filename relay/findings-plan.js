@@ -19,7 +19,7 @@ const LEGACY = /blocking|fix now|follow-up/i;
 const WEIGHT = /\b(fix now|blocking|follow-up|follow up)\b/i;
 const SIDE = /\b(functional|technical)\b/i;
 const PLACE = /([\w@.-]+(?:\/[\w@.-]+)*\.(?:js|json|html|css|md|py|yml|yaml|sh)):?(\d+)?/;
-const DROPPED = 'A finding is dropped when the next review of the PR does not repeat it, by the same label and file or the same words. Dropped, it is a false alarm when the Dev answered that round and the finding names no file, or a file the new commits left alone. Dropped for a file they changed, or with no Dev answer, it is fixed.';
+const DROPPED = 'A finding is dropped when the next review of the PR does not repeat it, by the same label and file or the same words. Dropped, it is a false alarm when the Dev answered that round and the finding names no file, or a file the new commits left alone. Dropped for a file they changed, or one whose changes the relay could not read, or with no Dev answer, it is fixed.';
 
 function finding(line, label, known) {
   const body = line.replace(LINE, '').replace(/^\s*(?:\*\*)?/, '');
@@ -53,7 +53,7 @@ function resolve(earlier, later, o) {
   for (const f of earlier) {
     if (f.state !== 'open') continue;
     if (later.some((g) => repeats(f, g))) continue;
-    const changed = f.file && touched ? touched.has(f.file) : false;
+    const changed = f.file ? !touched || touched.has(f.file) : false;
     f.state = answered && !changed ? 'false-alarm' : 'fixed';
   }
   return earlier;

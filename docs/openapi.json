@@ -940,6 +940,46 @@
       }
     },
     "/channels/{channel}/failures": {
+      "get": {
+        "tags": [
+          "Failures"
+        ],
+        "summary": "List failures",
+        "description": "The shared failure channels, open and archived: each with name, check, prs, tickets (linked to it), fixedBy (the PR that merged the fix), openedAt and archived (why, or null). The person and any session on this computer read it. See Shared failure channels.\n\nTokens: the relay key, and the token of any session, the COO, the security officer. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "operationId": "listFailures",
+        "x-tokens": [
+          "any session",
+          "the COO",
+          "the security officer"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ]
+      },
       "post": {
         "tags": [
           "Failures"
