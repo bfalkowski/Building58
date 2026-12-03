@@ -384,8 +384,15 @@ async function pageCheck(port) {
   return { ok: false, why };
 }
 
+function noteRolledBack() {
+  const back = rolledBack();
+  if (!back) return;
+  require('./incidents.js').reportAll({ kind: 'rollback', id: back.failed, commit: back.failed, why: back.why, since: back.at });
+}
+
 function begin(ctx) {
   HOME_CTX = ctx;
+  noteRolledBack();
   const loop = steps.read(DIR);
   if (!loop) return;
   if (!STEPPING()) { steps.clear(); note(ctx, 'An Update going through merges one at a time ended, since this relay runs without RELAY_ROLLBACK=1.', loop.channel, null); return; }
