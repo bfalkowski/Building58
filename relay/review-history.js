@@ -21,7 +21,7 @@ function roundsOf(items) {
   for (const item of items.slice().sort((a, b) => (a.at || 0) - (b.at || 0))) {
     const body = String(item.body || '');
     const named = body.trimStart().match(HEADING);
-    if (named) rounds.push({ commit: named[1], verdict: verdictOf(item), body, answers: [] });
+    if (named) rounds.push({ commit: named[1], verdict: verdictOf(item), body, at: item.at || null, answers: [] });
     else if (body.startsWith(DEV_MARK) && rounds.length) rounds[rounds.length - 1].answers.push(body.slice(DEV_MARK.length));
   }
   return rounds;
