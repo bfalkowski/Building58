@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, sleep, until, sessionToken } = require('./helpers.js');
+const { relay, makeRepo, until, sessionToken } = require('./helpers.js');
 
 const NEVER = 'Never merge a pull request: merging stays with the person.';
 // The second condition asks for no merge hold on the floor too (relay/merge-hold.js, T-203).
@@ -37,7 +37,15 @@ test('Let the Lead merge', async (t) => {
   const home = R.home, repo = makeRepo(home), file = path.join(home, '.office-world', 'lead.json');
   const saved = () => JSON.parse(fs.readFileSync(file, 'utf8')).t;
   const start = (extra) => R.start({ cwd: repo, ...extra });
-  const hook = async (s, event) => { await R.hook({ session_id: s.slice(0, 12), ...event }); await sleep(200); };
+  const STATE = { UserPromptSubmit: 'working', Stop: 'idle' };
+  const hook = async (s, event) => {
+    await R.hook({ session_id: s.slice(0, 12), ...event });
+    const want = STATE[event.hook_event_name];
+    if (want) await until(async () => (await R.call('GET', '/terminals')).body.terminals.find((x) => x.sessionId && x.sessionId.startsWith(s.slice(0, 12))).state === want, 'the session to be ' + want);
+  };
+  const deliveries = () => { try { return Object.values(JSON.parse(fs.readFileSync(path.join(home, '.office-world', 'deliveries.json'), 'utf8'))).flat(); } catch (e) { return []; } };
+  const briefsWaiting = () => deliveries().filter((d) => d.key === 'lead-brief');
+  const settled = () => until(() => briefsWaiting().length === 0, 'the relay to have no brief left to type');
   const talk = async (s) => { await hook(s, { hook_event_name: 'UserPromptSubmit', title: '' }); await hook(s, { hook_event_name: 'Stop' }); };
   const terminal = async (id) => (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === id);
   const told = async (id, list) => {
@@ -78,7 +86,7 @@ test('Let the Lead merge', async (t) => {
     assert.strictEqual(saved().merge, true);
     assert.strictEqual((await terminal(a.id)).merge, true);
     await lead(a.id, { merge: true });
-    await sleep(4000);
+    await settled();
     assert.strictEqual(briefs(await R.screen(a.id)).length, 2, 'turning it on again tells it nothing new');
   });
   await t.test('moving the board leaves it on', async () => {
@@ -99,7 +107,7 @@ test('Let the Lead merge', async (t) => {
     await lead(a.id, { merge: true });
     await lead(a.id, { merge: false });
     await lead(a.id, { merge: true });
-    await sleep(1500);
+    assert.deepStrictEqual(briefsWaiting().map((d) => merging(d.text)), ['on'], 'one brief waits, and it says what the switch says');
     assert.strictEqual(briefs(await R.screen(a.id)).length, 3, 'nothing typed during a turn');
     await hook(a.sessionId, { hook_event_name: 'Stop' });
     await told(a.id, ['off', 'on', 'off', 'on']);
@@ -117,7 +125,7 @@ test('Let the Lead merge', async (t) => {
     await lead(a.id, { merge: true });
     const after = (sc) => briefs(sc).map(merging).slice(sofar.length);
     await until(async () => after(await R.screen(a.id)).slice(-1)[0] === 'on', 'the last brief to say on');
-    await sleep(4000);
+    await settled();
     const sc = await R.screen(a.id);
     const now = after(sc);
     assert.ok(['on', 'off,on'].includes(now.join()), 'the new briefs are ' + now.join());
@@ -178,8 +186,9 @@ test('the relay restarting brings the Lead back with the switch as it was', asyn
   const home = R.home, repo = makeRepo(home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const s = (await R.call('POST', '/terminals', { cwd: repo })).body;
-  await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: s.sessionId.slice(0, 12), title: '' }); await sleep(200);
-  await R.hook({ hook_event_name: 'Stop', session_id: s.sessionId.slice(0, 12) }); await sleep(200);
+  const state = (want) => until(async () => (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === s.id).state === want, 'the session to be ' + want);
+  await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: s.sessionId.slice(0, 12), title: '' }); await state('working');
+  await R.hook({ hook_event_name: 'Stop', session_id: s.sessionId.slice(0, 12) }); await state('idle');
   await R.call('POST', '/terminals/lead', { terminal: s.id, merge: true });
   await until(async () => briefs(await R.screen(s.id)).map(merging).join() === 'on', 'the brief');
   await R.kill();
