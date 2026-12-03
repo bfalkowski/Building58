@@ -212,7 +212,9 @@ test('the chat board', async (t) => {
     await until(async () => (await texts('office')).includes('The pipeline failed on PR #7 for T-1 Chat about it.'), 'the pipeline news');
     answers({ prs: { [PR]: { state: 'MERGED', mergedAt: '2026-11-03T10:05:00Z', statusCheckRollup: [{ conclusion: 'SUCCESS' }] } } });
     await until(async () => !(await rooms()).includes(ticket.id), 'the chat channel to be deleted');
-    assert.deepStrictEqual((await call('GET', '/chat/' + ticket.id)).body.posts, [], 'no archive to read');
+    assert.strictEqual((await call('GET', '/chat/' + ticket.id)).status, 404, 'no archive to read');
+    assert.strictEqual((await call('POST', '/chat/' + ticket.id, { text: 'thanks' })).status, 404, 'a merged PR makes no new channel');
+    assert.ok(!(await rooms()).includes(ticket.id));
     // The relay keeps GitHub's merge time, and the COO counts the PR shipped though its card is not in Done (T-158).
     const card = (await call('GET', '/tasks/' + task.id)).body.task;
     assert.notStrictEqual(card.state, 'done');

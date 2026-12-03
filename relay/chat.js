@@ -165,7 +165,9 @@ const onFindTicket = (fn) => { findTicket = fn; };
 async function openTicketOf(channel, name) {
   if (!findTicket || !/^T-\d{1,9}$/i.test(name)) return null;
   const t = await findTicket(channel, name.toUpperCase()).catch(() => null);
-  return t && OPEN.includes(t.status) ? t : null;
+  if (!t || !OPEN.includes(t.status)) return null;
+  const task = tasks.list(channel).find((x) => x.ticket === t.id && x.ticketAt === t.createdAt);
+  return task && task.pr && (tasks.prMerged(channel, task) || prMerged(channel, task.pr)) ? null : t;
 }
 async function roomOrTicket(channel, name, make) {
   const room = roomOf(channel, name);
