@@ -48,6 +48,21 @@ test('a building task holds the keep-awake process, and no work releases it', as
   await until(() => live(home) === 0, 'the hold to end with no work');
 });
 
+test('a building task whose worker has stopped holds nothing', async (t) => {
+  const home = homeNeeded();
+  const R = await relay(env(home));
+  t.after(async () => { await R.stop().catch(() => {}); fs.rmSync(home, { recursive: true, force: true }); });
+  const repo = makeRepo(R.home);
+  const task = await building(R, repo, 'Add a radio');
+  await until(() => live(home) === 1, 'the hold while the worker runs');
+  await R.call('POST', '/terminals/' + task.worker.terminal + '/stop', {});
+  await until(() => live(home) === 0, 'the hold to end with the worker gone');
+  const now = (await R.call('GET', '/tasks')).body;
+  assert.ok(JSON.stringify(now).includes('"building"'), 'the task is still building');
+  await sleep(500);
+  assert.strictEqual(live(home), 0, 'it stays released');
+});
+
 test('the switch off holds none, and turning it off ends the hold', async (t) => {
   const home = homeNeeded();
   const R = await relay(env(home, { RELAY_KEEP_AWAKE: '0' }));
