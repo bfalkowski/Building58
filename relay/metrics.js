@@ -51,7 +51,7 @@ function save() {
   } catch (e) { console.error('Could not save the metrics to ' + FILE + ': ' + e.message); }
 }
 
-let progress = improving.shape(files.load(IMPROVING_FILE, improving.blank()));
+const progress = improving.shape(files.load(IMPROVING_FILE, improving.blank()));
 const ownsProgress = claim(IMPROVING_FILE);
 function saveProgress() {
   if (!ownsProgress) return;
