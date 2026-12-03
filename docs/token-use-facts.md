@@ -107,7 +107,7 @@ Cache lifetime: every cache write in all three transcripts is the 1 hour kind
 Each has a setting with a default, so it can be tuned and judged against these numbers.
 
 1. Ticket 1071: PM and Lead start fresh after a set number of checks or a context size, with a short hand-over.
-2. The manager gets no turn when nothing changed, and wakes inside the cache lifetime.
+2. Ticket 1072: the manager gets no turn when nothing changed, and wakes inside the cache lifetime.
 
 No ticket for sending the PM only one ticket per check: the Board lines are about 60 short lines inside a
 10 000 character text, and the facts do not show them as a large share of the cost. The reread of the
