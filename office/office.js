@@ -4,11 +4,15 @@
 // couch, look out of the window or play ping pong.
 // The world is driven through window.run, the contract every world page keeps, so the relay
 // (../shared/relay.js and relay/server.js) works with it unchanged. See docs/manual/.
-(function () {
+// This file makes one room. office/view3d.js builds it live, with the 3D scene, or frozen, with the
+// scene left out, and keeps window.run. What a frozen room needs to come back (sessions, tasks,
+// events) is in host.shared, which survives the room.
+window.createOfficeRoom = function (host) {
   'use strict';
   const $ = (id) => document.getElementById(id);
   const ROSTER = window.OFFICE_ROSTER;
-  const canvas = $('world'), stage = $('stage'), tagLayer = $('tags');
+  const live = host.live, shared = host.shared, canvas = host.canvas, stage = $('stage'), tagLayer = $('tags');
+  const THREE = live ? window.THREE : host.inert;
   const params = new URLSearchParams(location.search);
   const storage = {
     get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -16,17 +20,21 @@
     remove: (k) => { try { localStorage.removeItem(k); return true; } catch (e) { return false; } }
   };
   const reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  if (!window.THREE || !ROSTER) { $('fallback').hidden = false; return; }
+  const offs = [];
+  const listen = (target, type, fn, options) => { target.addEventListener(type, fn, options); offs.push(() => target.removeEventListener(type, fn, options)); };
+  let disposed = false, navHandle = null, timer = 0;
 
-  let renderer = null, paused = storage.get('office.paused') === '1', rafId = 0, still = 0;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) { renderer = null; }
-  if (!renderer) { canvas.hidden = true; $('fallback').hidden = false; }
-  else {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.outputEncoding = THREE.sRGBEncoding;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  let renderer = null, rafId = 0;
+  if (live) {
+    try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) { renderer = null; }
+    if (!renderer) { canvas.hidden = true; $('fallback').hidden = false; }
+    else {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    }
   }
   const scene = new THREE.Scene();
   const VOID = 0x0c0f14;
@@ -43,7 +51,6 @@
     controls.target.copy(TARGET);
     controls.enableDamping = true; controls.dampingFactor = 0.08;
     controls.screenSpacePanning = false;
-    controls.addEventListener('change', () => { if (paused) renderStill(); });
   } else camera.lookAt(TARGET);
   let introCam = !reduce && !!controls, follow = null;
   const EXEC_Y = 14;
@@ -81,7 +88,7 @@
   let floorY = 0;
   const floorOf = (view) => floorKeys.find((k) => FLOORS[k].views.includes(view)) || 'main';
   const floorNow = () => floorKeys.find((k) => FLOORS[k].y === floorY) || 'main';
-  if (floorBox) for (const k of [...floorKeys].reverse()) {
+  if (floorBox && live) for (const k of [...floorKeys].reverse()) {
     const b = document.createElement('button');
     b.className = 'view-btn'; b.id = 'floor-' + k; b.type = 'button'; b.textContent = FLOORS[k].label; b.hidden = true; b.setAttribute('aria-pressed', String(k === 'main'));
     floorBox.append(b); floorBtns[k] = b;
@@ -98,10 +105,10 @@
     for (const k in floorBtns) floorBtns[k].setAttribute('aria-pressed', String(k === floorOf(shown)));
     return shown;
   }
-  if (controls && officeBtn) { officeBtn.hidden = false; officeBtn.addEventListener('click', () => { const to = officeBtn.getAttribute('aria-pressed') === 'true' ? 'home' : 'office'; if (floorOf(to) !== floorNow()) elev.openUntil = performance.now() + ELEV.openMs; setView(to); }); }
+  if (controls && officeBtn) { officeBtn.hidden = false; listen(officeBtn, 'click', () => { const to = officeBtn.getAttribute('aria-pressed') === 'true' ? 'home' : 'office'; if (floorOf(to) !== floorNow()) elev.openUntil = performance.now() + ELEV.openMs; setView(to); }); }
   if (controls) for (const k in floorBtns) { floorBtns[k].hidden = false; floorBtns[k].addEventListener('click', () => ride(k)); }
   if (controls) controls.addEventListener('start', () => { introCam = false; follow = null; });
-  if (controls && window.NavPad) window.NavPad.attach({ stage, canvas, controls, camera, home: () => setView(FLOORS[floorNow()].view) });
+  if (controls && window.NavPad) navHandle = window.NavPad.attach({ stage, canvas, controls, camera, home: () => setView(FLOORS[floorNow()].view) });
 
   const C = (hex) => new THREE.Color(hex).convertSRGBToLinear();
   const std = (hex, o) => new THREE.MeshStandardMaterial(Object.assign({ color: C(hex), roughness: 0.7, metalness: 0 }, o || {}));
@@ -131,7 +138,7 @@
     m.position.copy(A).add(B).multiplyScalar(0.5);
     m.quaternion.setFromUnitVectors(UP, d.normalize()); m.scale.set(r, len, r); return m;
   }
-  function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = live ? w : 1; c.height = live ? h : 1; return c; }
   function tex(c, repeat) {
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
     if (renderer) t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -156,7 +163,7 @@
     const h = new Date().getHours();
     return h >= 7 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'evening' : 'night';
   }
-  let part = partNow();
+  let part = shared.part || partNow();
 
   const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.6); scene.add(hemi);
   const amb = new THREE.AmbientLight(0xfff4e6, 0.3); scene.add(amb);
@@ -1101,11 +1108,11 @@
   (ROSTER.workers || []).slice(0, deskOrder.length).forEach((def, i) => makeWorker(def, deskOrder[i]));
   people.forEach((w) => placeFigure(w));
 
-  const events = []; let seq = 0; const listeners = new Map();
-  let worldT = 0, speed = 1;
+  const events = shared.events, listeners = shared.listeners;
+  let worldT = shared.worldT, speed = shared.speed;
   const clockText = () => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
   function emit(type, data, source) {
-    const e = Object.assign({ seq: ++seq, type, t: +worldT.toFixed(2), clock: clockText(), source: source || 'world' }, data || {});
+    const e = Object.assign({ seq: ++shared.seq, type, t: +worldT.toFixed(2), clock: clockText(), source: source || 'world' }, data || {});
     events.push(e); if (events.length > 5000) events.splice(0, events.length - 5000);
     for (const k of [type, '*']) (listeners.get(k) || []).slice().forEach((cb) => { try { cb(e); } catch (err) { console.error(err); } });
     return e;
@@ -1245,7 +1252,7 @@
     boardDirty = true; markScreen(w);
     return true;
   }
-  const done = [];
+  const done = shared.done;
   function line(w, text, kind) {
     const L = (w.task && w.task.lines) || (w.lines = w.lines || []);
     L.push({ text: String(text).slice(0, 90), kind: kind || 'tool', at: clockText() }); if (L.length > 60) L.splice(0, L.length - 60);
@@ -1329,7 +1336,7 @@
     lastBossLine = line;
     bubble(boss, line);
   }
-  const bossNotes = [];
+  const bossNotes = shared.bossNotes;
   function deskOfNote(n) {
     const w = n.terminal && people.find((p) => p.present && p.sessionId && (sessions.get(p.sessionId) || {}).terminal === n.terminal);
     return w ? w.desk : null;
@@ -1802,7 +1809,7 @@
     }
   }
   function fmtDur(s) { return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm'; }
-  const leadLog = [];
+  const leadLog = shared.leadLog;
   function leadLine(text, kind) { leadLog.push({ text: String(text).slice(0, 90), kind: kind || 'tool' }); if (leadLog.length > 60) leadLog.splice(0, leadLog.length - 60); screenDirty.add('lead'); }
   let lastBlink = -1;
   function tickScreens() {
@@ -1861,7 +1868,7 @@
     done.slice(0, 8).forEach((d, i) => sticky(704 + (i % 2) * 158, 70 + Math.floor(i / 2) * 104, '#b5b5b5', d.label, d.name + ' ✓ ' + fmtDur(d.seconds), i + 3));
     boardTex.needsUpdate = true;
   }
-  let boardDirty = true, taskList = [];
+  let boardDirty = true, taskList = shared.taskList;
 
   let showTags = storage.get('office.tags') === 'on';
   const proj = new THREE.Vector3();
@@ -1935,13 +1942,13 @@
   function placeAt(el, x, y) { el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%, -100%)'; }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { Object.values(tagFor).forEach((T) => { T.w = 0; }); });
 
-  const sessions = new Map();
+  const sessions = shared.sessions;
   function session(id) {
     const key = String(id || 'session').slice(0, 8);
     if (!sessions.has(key)) sessions.set(key, { id: key, project: '', title: '', who: null, terminal: null, synced: false, lastAt: Date.now() });
     const s = sessions.get(key); s.lastAt = Date.now(); return s;
   }
-  const relaySeats = new Map();
+  const relaySeats = shared.relaySeats;
   storage.remove('office.seats');
   function callAs(w, name) {
     name = name || w.deskName;
@@ -2245,7 +2252,7 @@
 
   function snapshot() {
     return {
-      world: 'office', paused, edition: EDITION, company: ROSTER.company, clock: clockText(), time: part, speed, holiday: decorState(),
+      world: 'office', edition: EDITION, company: ROSTER.company, clock: clockText(), time: part, speed, holiday: decorState(),
       busy: people.filter((p) => p.task).length, people: people.filter((p) => p.present).length, managerHere: boss.present, party: partyState(),
       waitingOnYou: people.filter((p) => p.waiting).map((p) => ({ who: p.id, name: p.name, message: p.waiting.message })),
       workers: people.map((w) => ({
@@ -2280,9 +2287,9 @@
 
   const HOL = window.OfficeHolidays;
   const DECOR_KEY = 'office.decorations';
-  let decorOn = true, decorPreview = '';
+  let decorOn = true, decorPreview = shared.decorPreview == null ? '' : shared.decorPreview;
   decorOn = storage.get(DECOR_KEY) !== 'off';
-  if (HOL && HOL.KEYS.includes(params.get('holiday'))) decorPreview = params.get('holiday');
+  if (HOL && HOL.KEYS.includes(params.get('holiday')) && shared.decorPreview == null) decorPreview = params.get('holiday');
   if (params.get('holiday') === 'off') decorOn = false;
   const decor = { group: null, key: null, year: null, anims: [], cells: [], confetti: null, confettiUntil: 0, checkedAt: 0 };
   const DECOR_RUNS = [
@@ -2541,6 +2548,7 @@
   }
   function decorNow() { return HOL ? HOL.shown(new Date(), decorOn, decorPreview) : null; }
   function applyDecor() {
+    if (!live) return decorState();
     const h = decorNow();
     if (h ? h.key !== decor.key || h.year !== decor.year : decor.key) putUp(h);
     return decorState();
@@ -2588,9 +2596,8 @@
     if (!renderer) return;
     const r = stage.getBoundingClientRect(); const w = Math.max(1, Math.floor(r.width)), h = Math.max(1, Math.floor(r.height));
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-    if (paused) renderStill();
   }
-  window.addEventListener('resize', resize); resize();
+  listen(window, 'resize', resize); resize();
   function applyPart() {
     const P = PARTS[part];
     hemi.color.set(C(P.hemi[0])); hemi.groundColor.set(C(P.hemi[1])); hemi.intensity = P.hemi[2]; amb.intensity = P.amb;
@@ -2612,7 +2619,7 @@
     });
   }
 
-  let last = performance.now(), introT = 0, built = false;
+  let last = performance.now(), introT = 0, built = !!shared.built;
   const camGoal = new THREE.Vector3();
   let directed = false, filmAt = null, filmDrawn = null;
   const lookAt = new THREE.Vector3();
@@ -2645,28 +2652,21 @@
   const STALE_WORK_MS = 15 * 60 * 1000, OTHER_TERMINAL_IDLE_MS = 30 * 60 * 1000;
   function tick(dt) {
     worldT += dt;
-    for (const w of people) if (w.present) tickWorker(w, dt);
-    tickBoss(dt);
-    tickSteam(dt); tickGame(dt); tickParty();
+    if (live) {
+      for (const w of people) if (w.present) tickWorker(w, dt);
+      tickBoss(dt);
+      tickSteam(dt); tickGame(dt); tickParty();
+    }
     const now = Date.now();
     if (now - lastStale > 5000) { lastStale = now; for (const w of people) if (w.task && !w.waiting && now - w.task.lastAt > STALE_WORK_MS) finish(w, 'quiet', 'world');
       for (const S of [...sessions.values()]) if (!S.terminal && now - S.lastAt > OTHER_TERMINAL_IDLE_MS && !(S.who && (byId[S.who].task || byId[S.who].waiting))) unseat(S); }
   }
   let lastStale = 0;
   let lastFrameAt = 0;
-  function schedule() { if ((!paused || still > 0) && !rafId) rafId = requestAnimationFrame(frame); }
-  function setPaused(on) {
-    paused = !!on; storage.set('office.paused', paused ? '1' : '0');
-    const btn = $('pause-btn'), label = $('paused-label');
-    btn.textContent = paused ? 'Resume' : 'Pause'; btn.setAttribute('aria-pressed', String(paused)); label.hidden = !paused;
-    if (paused) { still = 0; if (rafId) cancelAnimationFrame(rafId); rafId = 0; }
-    else { last = performance.now(); schedule(); }
-    return paused;
-  }
-  function renderStill() { if (!(window.OfficeLook && window.OfficeLook.render(renderer))) renderer.render(scene, camera); }
+  function schedule() { if (live && !disposed && !rafId) rafId = requestAnimationFrame(frame); }
+  function renderOnce() { if (!(window.OfficeLook && window.OfficeLook.render(renderer))) renderer.render(scene, camera); }
   function frame(nowMs) {
     rafId = 0;
-    if (paused) still--;
     schedule();
     lastFrameAt = performance.now();
     const real = filmAt != null ? Math.min(0.1, Math.max(0, filmAt - filmDrawn)) : Math.min(0.1, (nowMs - last) / 1000); last = nowMs; filmDrawn = filmAt;
@@ -2674,7 +2674,7 @@
     if (dt > 0) tick(dt);
     for (const w of people) applyPose(w, dt);
     applyPose(boss, dt);
-    if (!built && !renderer) { built = true; emit('office.live', {}); readyWaiters.splice(0).forEach((r) => r(snapshot())); }
+    if (!built && !renderer) { built = true; shared.built = true; emit('office.live', {}); readyWaiters.splice(0).forEach((r) => r(snapshot())); }
     if (!renderer) return;
     if (introCam) { introT += real / 3.2; const k = 1 - Math.pow(1 - Math.min(1, introT), 3); camera.position.lerpVectors(START, HOME, k); if (introT >= 1) introCam = false; }
     if (follow && (lookFrom === 'desk' || floorY)) { const who = follow; setView('home'); follow = who; }
@@ -2688,14 +2688,14 @@
     tickScreens();
     tickTags();
     tickDecor(real, nowMs);
-    if (!(window.OfficeLook && window.OfficeLook.render(renderer))) renderer.render(scene, camera);
-    if (!built) { built = true; emit('office.live', {}); readyWaiters.splice(0).forEach((r) => r(snapshot())); }
+    renderOnce();
+    if (!built) { built = true; shared.built = true; emit('office.live', {}); readyWaiters.splice(0).forEach((r) => r(snapshot())); }
   }
-  setInterval(() => {
+  timer = setInterval(() => {
     if (performance.now() - lastFrameAt < 900) return;
     const nowMs = performance.now(), real = Math.min(2, (nowMs - last) / 1000); last = nowMs;
     for (let k = 0; k < Math.ceil(real / 0.05); k++) tick(Math.min(0.05, real) * speed);
-    if (!built) { built = true; readyWaiters.splice(0).forEach((r) => r(snapshot())); }
+    if (!built) { built = true; shared.built = true; readyWaiters.splice(0).forEach((r) => r(snapshot())); }
   }, 1000);
   const readyWaiters = [];
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { drawNeon(); boardDirty = true; clockMin = -1; drawClock(); people.forEach(markScreen); });
@@ -2705,7 +2705,6 @@
     do: doAction,
     ready: () => built ? Promise.resolve(snapshot()) : new Promise((r) => readyWaiters.push(r)),
     state: snapshot,
-    pause: setPaused,
     events: (since) => events.filter((e) => e.seq > (since || 0)),
     on,
     actions: () => Object.entries(ACTIONS).map(([name, a]) => ({ name, description: a.desc, params: a.params })),
@@ -2725,10 +2724,61 @@
   };
   ACTIONS.ready.run = () => run.ready().then((s) => ({ ok: true, people: s.people, busy: s.busy }));
   Object.keys(ACTIONS).forEach((k) => { if (!run[k]) run[k] = (o) => doAction(Object.assign({ action: k }, o || {})); });
-  window.run = run;
-  people.forEach((w, i) => { w.extra = i >= (ROSTER.startWith || 3); w.present = !w.extra; w.fig.root.visible = w.present; if (w.present) placeAway(w); });
-  emit('office.started', { people: people.length, time: part });
-  if (renderer) { $('pause-btn').hidden = false; $('pause-btn').addEventListener('click', () => setPaused(!paused)); setPaused(paused); still = paused ? 20 : 0; }
-  else paused = false;
+  const kept = shared.people;
+  people.forEach((w, i) => {
+    const k = kept && kept[w.id];
+    if (k) { Object.assign(w, k); if (w.name !== w.deskName) tagFor[w.id].tag.querySelector('b').textContent = w.name; }
+    else { w.extra = i >= (ROSTER.startWith || 3); w.present = !w.extra; }
+    w.fig.root.visible = w.present;
+    if (!w.present) return;
+    if (k && (w.task || w.waiting || w.sessionId)) placeAtDesk(w); else placeAway(w);
+    markScreen(w);
+  });
+  boardDirty = true;
+  if (!shared.started) { shared.started = true; emit('office.started', { people: people.length, time: part }); }
+  tagLayer.hidden = !live;
+  if (!live) { built = true; shared.built = true; }
   schedule();
-})();
+
+  function carryOut() {
+    Object.assign(shared, { part, worldT, speed, taskList, decorPreview, people: {} });
+    for (const w of people) shared.people[w.id] = { name: w.name, task: w.task, mode: w.mode, waiting: w.waiting, doing: w.doing, sessionId: w.sessionId, present: w.present, extra: w.extra, history: w.history, lines: w.lines };
+  }
+  function countMeshes() { let n = 0; scene.traverse((o) => { if (o.isMesh) n++; }); return n; }
+  function freeScene() {
+    const seen = new Set();
+    const drop = (r) => { if (r && !seen.has(r)) { seen.add(r); if (r.dispose) r.dispose(); } };
+    scene.traverse((o) => {
+      drop(o.geometry); drop(o.shadow);
+      for (const m of [].concat(o.material || [])) { if (!m) continue; for (const k in m) if (m[k] && m[k].isTexture) drop(m[k]); drop(m); }
+      if (o.isInstancedMesh) drop(o);
+    });
+    scene.remove(...scene.children);
+  }
+  function capture() {
+    if (!renderer) return null;
+    try { renderOnce(); return canvas.toDataURL('image/jpeg', 0.9); } catch (e) { return null; }
+  }
+  function dispose() {
+    if (disposed) return null;
+    disposed = true;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0; clearInterval(timer);
+    offs.forEach((off) => off());
+    readyWaiters.splice(0).forEach((r) => r(snapshot()));
+    carryOut();
+    for (const T of Object.values(tagFor)) { if (T.tag) T.tag.remove(); T.bub.remove(); }
+    for (const k in floorBtns) floorBtns[k].remove();
+    if (officeBtn) { officeBtn.hidden = true; officeBtn.textContent = "Manager's office"; officeBtn.setAttribute('aria-pressed', 'false'); }
+    if (navHandle) navHandle.dispose();
+    if (controls) controls.dispose();
+    if (!renderer) return { meshes: 0, contextLost: null };
+    const meshes = countMeshes();
+    if (window.OfficeLook) window.OfficeLook.detach();
+    freeScene();
+    const gl = renderer.getContext();
+    renderer.dispose(); renderer.forceContextLoss();
+    return { meshes, contextLost: gl.isContextLost() };
+  }
+  return { run, dispose, capture, live, drawn: () => !!renderer, meshes: countMeshes };
+};

@@ -341,7 +341,14 @@
     if (wantBaked) part(c.part());
   }
 
-  const api = { wanted, wantFx, meshKey, materialName, onMainFloor, bakeable, MIN_SIZE, BAKED_BELOW, settle, FX, ADDONS, INTEGRITY, state, attach, part, render, liveParts: () => liveParts() };
+  function detach() {
+    ctx = null; room = null; parts = []; composer = null; bloomPass = null; gradePass = null; aoMap = null; liveFog = null; loading = null; fxLoading = null;
+    for (const k of Object.keys(lightMaps)) delete lightMaps[k];
+    onGpu.clear();
+    Object.assign(state, { baked: false, time: null, status: 'off', hidden: 0, missing: 0, fx: 'off', error: null });
+  }
+
+  const api = { wanted, wantFx, meshKey, materialName, onMainFloor, bakeable, MIN_SIZE, BAKED_BELOW, settle, FX, ADDONS, INTEGRITY, state, attach, detach, part, render, liveParts: () => liveParts() };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OfficeLook = api;
 })(typeof window !== 'undefined' ? window : this);
