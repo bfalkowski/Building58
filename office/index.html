@@ -415,6 +415,7 @@
   #settings::backdrop { background: rgba(8, 12, 16, 0.55); }
   #settings .set-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 16px 10px; border-bottom: 1px solid var(--pane-line); }
   #settings h2 { margin: 0; font: 600 20px/1.3 var(--sans); color: var(--pane-strong); }
+  #settings .set-head-btns { display: flex; gap: 8px; flex: none; }
   #settings .set-head p { margin: 2px 0 0; color: var(--pane-dim); }
   #settings .set-scroll { overflow: auto; padding: 4px 16px 16px; min-height: 0; }
   #settings[open] { height: min(760px, calc(100dvh - 32px)); }
@@ -883,7 +884,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
   <dialog id="settings" aria-labelledby="settings-title">
     <div class="set-head">
       <div><h2 id="settings-title">Settings</h2><p>These switches control what the room does without you. The relay keeps them, so they stay set when you close this page or restart the relay. <span class="set-mark-key">Changed</span> marks a value that is not its default.</p><p id="settings-said" role="status"></p></div>
-      <button class="btn" id="settings-close" type="button">Close</button>
+      <div class="set-head-btns"><button class="btn" id="settings-signout" type="button">Sign out</button><button class="btn" id="settings-close" type="button">Close</button></div>
     </div>
     <div class="set-search"><input type="search" id="set-search" placeholder="Search all settings" aria-label="Search all settings" autocomplete="off" spellcheck="false"><p id="set-search-said" role="status"></p></div>
     <div class="set-body">
