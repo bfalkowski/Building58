@@ -26,7 +26,7 @@ function fakeClaude(plugins) {
   fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ enabledPlugins: enabled }));
   return dir;
 }
-const MATT = { skills: { 'engineering/tdd': '', 'engineering/diagnosing-bugs': '', 'engineering/codebase-design': '', 'engineering/pr': '', 'engineering/code-review': '' } };
+const MATT = { skills: { 'engineering/implement': 'disable-model-invocation: true\n', 'engineering/tdd': '', 'engineering/diagnosing-bugs': '', 'engineering/codebase-design': '', 'engineering/pr': '', 'engineering/code-review': '' } };
 
 test('what is installed comes from Claude Code\'s plugin files', (t) => {
   const dir = fakeClaude({
@@ -66,11 +66,11 @@ test('a brief names its installed skills, #office says once what is missing, and
   // Settings marks each skill on a list as installed or not found.
   const dev = (await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'devSkills');
   assert.strictEqual(dev.kind, 'skills');
-  assert.deepStrictEqual(dev.skills.map((s) => s.name + ' ' + s.installed), ['mattpocock-skills:tdd true', 'mattpocock-skills:diagnosing-bugs true', 'mattpocock-skills:codebase-design true',
+  assert.deepStrictEqual(dev.skills.map((s) => s.name + ' ' + s.installed), ['mattpocock-skills:implement true', 'mattpocock-skills:diagnosing-bugs true', 'mattpocock-skills:codebase-design true',
     'pstack:blast-radius false', 'pstack:principle-prove-it-works false', 'mattpocock-skills:pr true']);
 
   const first = await brief('First');
-  assert.ok(first.includes('Before you write code, run mattpocock-skills:tdd (for a code change). When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run mattpocock-skills:pr for the PR body. Use these skills where they fit: mattpocock-skills:codebase-design (for a change of structure).'), first);
+  assert.ok(first.includes('For the whole build, run mattpocock-skills:implement (it cannot be called, so read ') && first.includes(' and follow it) (it runs tdd at agreed seams, the full suite at the end, and code-review before the PR). When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run mattpocock-skills:pr for the PR body. Use these skills where they fit: mattpocock-skills:codebase-design (for a change of structure).'), first);
   assert.ok(first.includes('Put a line in the PR body that starts "Skills run: " and lists the skills you ran, or says "Skills run: none".'), first);
   assert.ok(first.includes('Where a skill and CLAUDE.md or the constitution differ, the repo\'s rules win.'));
   assert.ok(!first.includes('pstack:'), 'a skill that is not installed stays out of the brief');
@@ -98,7 +98,7 @@ test('a skill only a person can run is named with its SKILL.md to read, and a ca
   const screen = await until(async () => { const s = await R.screen(task.owner.terminal); return /GOT\[Your task is to build[^\]\r\n]*\]/.test(s) && s; }, 'the whole brief');
   const brief = screen.match(/GOT\[(Your task is to build[^\]\r\n]*)\]/)[1];
   assert.ok(brief.includes('Before you open the PR, run pstack:blast-radius (it cannot be called, so read ' + file + ' and follow it), then mattpocock-skills:pr for the PR body.'), brief);
-  assert.strictEqual(brief.split('SKILL.md').length, 2, 'only the person-only skill gets a path');
+  assert.strictEqual(brief.split('SKILL.md').length, 3, 'only the two person-only skills, implement and blast-radius, get a path');
   // The path is local: it stays out of Settings and #office.
   const settings = JSON.stringify((await R.call('GET', '/settings')).body.settings);
   assert.ok(!settings.includes(file), 'no path in Settings');

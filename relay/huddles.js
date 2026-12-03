@@ -14,7 +14,6 @@ const fs = require('fs');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const delivery = require('./delivery.js');
-const { listOf } = require('./needs-you-plan.js');
 const { livenessOf } = require('./liveness.js');
 
 const door = require('./gh.js');
@@ -170,7 +169,7 @@ async function gather(channel, h) {
   const rows = await Promise.all([...list.map((t) => rowOf(channel, t, taskOf(t), names, lead && lead.id)), ...gone.map(goneRow)]);
   const prs = { leadMerges: !!(lead && lead.merge), mergeVerdict: (pr) => mergeVerdictOn(channel, pr), worked: new Set(rows.filter((r) => r.status === 'working' && r.pr && r.pr.url).map((r) => r.pr.url)) };
   for (const row of rows) { row.answer = h.answerFor(row); finishRow(row, h.noteFor(row), prs); }
-  const items = listOf(require('./needs-you.js').stateOf(channel, Date.now(), { rows }));
+  const items = require('./needs-you.js').itemsOf(channel, Date.now(), { rows }).shown;
   for (const row of rows) needsOf(row, items);
   const rank = (r) => (r.needs ? 0 : r.status === 'working' ? 1 : 2);
   rows.sort((a, b) => rank(a) - rank(b) || (b.lastSeconds || 0) - (a.lastSeconds || 0));

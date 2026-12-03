@@ -29,13 +29,14 @@ const MAX_SKILLS = 12, MAX_SKILLS_TEXT = 400;
 const FOR = { tdd: 'new behavior, or a bug a test can catch', 'diagnosing-bugs': 'a bug', 'codebase-design': 'a change of structure' };
 const STEPS = {
   dev: [
+    { skill: 'implement', when: 'For the whole build, run', note: ' (it runs tdd at agreed seams, the full suite at the end, and code-review before the PR)' },
     { skill: 'tdd', when: 'Before you write code, run', note: ' (for a code change)' },
     { skill: 'diagnosing-bugs', when: 'When a test fails and the cause is not clear, run' },
     { skill: 'blast-radius', when: 'Before you open the PR, run' },
     { skill: 'pr', when: 'Before you open the PR, run', note: ' for the PR body' }
   ],
   reviewer: [
-    { skill: 'code-review', when: 'Start by running' },
+    { skill: 'code-review', when: 'Start by running', note: ' with the ticket body as its spec (node ' + path.join(__dirname, 'ticket.js') + ' show, then the number the PR title starts with)' },
     { skill: 'blast-radius', when: 'Start by running', note: ' on the diff' }
   ],
   pm: [{ skill: 'sharpen', when: 'When you check a ticket, run', note: ' on it' }],

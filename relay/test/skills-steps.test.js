@@ -19,7 +19,7 @@ function fakeClaude(plugins) {
     const at = path.join(dir, 'plugins', 'cache', id.split('@')[1], id.split('@')[0], '1.0.0');
     for (const n of names) {
       fs.mkdirSync(path.join(at, 'skills', n), { recursive: true });
-      fs.writeFileSync(path.join(at, 'skills', n, 'SKILL.md'), '---\nname: ' + n + '\ndescription: a skill\n---\n');
+      fs.writeFileSync(path.join(at, 'skills', n, 'SKILL.md'), '---\nname: ' + n + '\ndescription: a skill\n' + (n === 'implement' ? 'disable-model-invocation: true\n' : '') + '---\n');
     }
     list[id] = [{ scope: 'user', installPath: at, version: '1.0.0' }];
     enabled[id] = true;
@@ -30,26 +30,32 @@ function fakeClaude(plugins) {
 }
 
 test('with the default lists each role\'s brief names each skill at its step, a skill taken off the list is not named, and each brief stays under its size', (t) => {
-  const dir = fakeClaude({ 'mattpocock-skills@claude-plugins-official': ['tdd', 'diagnosing-bugs', 'codebase-design', 'pr', 'code-review', 'writing-for-agents'], 'pstack@cursor-plugins': ['blast-radius', 'principle-prove-it-works', 'sharpen', 'recall', 'principle-explain-the-number'] });
+  const dir = fakeClaude({ 'mattpocock-skills@claude-plugins-official': ['implement', 'tdd', 'diagnosing-bugs', 'codebase-design', 'pr', 'code-review', 'writing-for-agents'], 'pstack@cursor-plugins': ['blast-radius', 'principle-prove-it-works', 'sharpen', 'recall', 'principle-explain-the-number'] });
   const was = process.env.CLAUDE_CONFIG_DIR;
   process.env.CLAUDE_CONFIG_DIR = dir;
   t.after(() => { if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was; fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(scratch, { recursive: true, force: true }); });
   const skills = require('../skills.js'), config = require('../config.js');
   const of = (role) => skills.brief(role);
+  const file = path.join(dir, 'plugins', 'cache', 'claude-plugins-official', 'mattpocock-skills', '1.0.0', 'skills', 'implement', 'SKILL.md');
+  assert.ok(of('dev').includes('For the whole build, run mattpocock-skills:implement (it cannot be called, so read ' + file + ' and follow it) (it runs tdd at agreed seams, the full suite at the end, and code-review before the PR). When a test fails'), of('dev'));
+  assert.ok(!of('dev').includes('Before you write code'), 'tdd is not on the default list, implement runs it');
+  assert.ok(of('reviewer').includes('mattpocock-skills:code-review with the ticket body as its spec (node ' + path.resolve(__dirname, '..', 'ticket.js') + ' show, then the number the PR title starts with)'), of('reviewer'));
+  config.set({ values: { devSkills: 'mattpocock-skills:tdd, ' + config.get('devSkills') } });
   assert.ok(of('dev').includes('Before you write code, run mattpocock-skills:tdd (for a code change). When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run pstack:blast-radius, then mattpocock-skills:pr for the PR body.'), of('dev'));
   assert.ok(of('dev').includes('Use these skills where they fit: mattpocock-skills:codebase-design (for a change of structure), pstack:principle-prove-it-works.'), 'a skill with no step keeps where it fits');
   assert.ok(of('dev').includes('Put a line in the PR body that starts "Skills run: "'));
-  assert.ok(of('reviewer').includes('Start by running mattpocock-skills:code-review, then pstack:blast-radius on the diff.'), of('reviewer'));
+  assert.ok(of('reviewer').includes('then pstack:blast-radius on the diff.'), of('reviewer'));
   assert.ok(of('reviewer').includes('Put a line in each review comment that starts "Skills run: "'));
   assert.ok(of('pm').includes('When you check a ticket, run pstack:sharpen on it.'), of('pm'));
   assert.ok(of('pm').includes('Use these skills where they fit: mattpocock-skills:writing-for-agents.'));
   assert.ok(of('lead').includes('At the start of each look, run pstack:recall.'), of('lead'));
   assert.ok(of('coo').includes('Use these skills where they fit: pstack:principle-explain-the-number.'));
-  const limits = { dev: 800, reviewer: 500, pm: 400, lead: 300, coo: 300, security: 300 };
+  config.set({ reset: ['devSkills'] });
+  const limits = { dev: 1000, reviewer: 600, pm: 400, lead: 300, coo: 300, security: 300 };
   for (const role of skills.ROLES) assert.ok(Buffer.byteLength(of(role)) <= limits[role], role + ' brief is ' + Buffer.byteLength(of(role)) + ' bytes, over ' + limits[role]);
 
   const base = config.get('devSkills');
-  config.set({ values: { devSkills: base.replace('mattpocock-skills:tdd, ', '').replace(', pstack:blast-radius', '') } });
+  config.set({ values: { devSkills: base.replace('mattpocock-skills:implement, ', '').replace(', pstack:blast-radius', '') } });
   assert.ok(!of('dev').includes('tdd') && !of('dev').includes('blast-radius'), 'a skill taken off the list is not named');
   assert.ok(of('dev').includes('When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run mattpocock-skills:pr for the PR body.'), of('dev'));
   config.set({ values: { reviewerSkills: 'pstack:recall' } });
