@@ -275,3 +275,24 @@ test('Metrics shows the last PM-brief eval report as information, and says so wh
   assert.deepStrictEqual(plan.build({ ...INPUT, briefEval: { brief: 'x' } }).briefEval, { available: false });
   assert.match(plan.csv(d), /pm_brief_eval,2026-11-29,,score,12/);
 });
+
+function stalled(id, ticket, history, extra) {
+  const at = iso(ago(10));
+  return { run: run(id, ticket, 12, { blocked: { reason: 'stalled', at } }), task: task(id, ticket, 12, [{ at: iso(ago(12)), type: 'created' }, ...history], extra) };
+}
+const nothingMoved = (pair) => plan.build({ ...INPUT, runs: [pair.run], tasks: [pair.task], events: [] }).stalls.kinds.find((k) => k.kind === 'nothing-moved');
+
+test('a stalled nudge that works counts only until the work moved again', () => {
+  const k = nothingMoved(stalled('s1', 'T-5', [moved(ago(9.5), 'in_review'), { at: iso(ago(2)), type: 'merged', pr: PR(5) }]));
+  assert.deepStrictEqual([k.label, k.detected.count, k.detected.hours], ['Nothing moved it', 1, 0.5]);
+});
+
+test('a stalled task done with no PR counts until done, not until now', () => {
+  const k = nothingMoved(stalled('s2', 'T-6', [moved(ago(8), 'done', 'you')], { state: 'done', pr: null }));
+  assert.strictEqual(k.detected.hours, 2);
+});
+
+test('a stall still open counts to now', () => {
+  const k = nothingMoved(stalled('s3', 'T-7', []));
+  assert.strictEqual(k.detected.hours, 10);
+});
