@@ -23,15 +23,18 @@
     banner.firstElementChild.textContent = on ? p.reason + ' No session starts and nothing is typed into a session until the room resumes. A session in a turn finishes it, and waits.' : '';
     document.documentElement.dataset.paused = on ? '1' : '';
   }
+  let asked = 0;
   async function send(path, body) {
     btn.disabled = nowBtn.disabled = true;
+    asked++;
     const r = await api(path, body);
+    asked++;
     btn.disabled = nowBtn.disabled = false;
     if (r && r.ok) { draw(r); if (path === '/resume') until.value = ''; return; }
     banner.hidden = false;
     banner.firstElementChild.textContent = (r && r.message) || 'The relay did not answer.';
   }
-  const look = () => api('/pause').then((r) => { if (r && r.ok) draw(r); else if (!r || [401, 403, 404].includes(r.status)) set.hidden = btn.hidden = true; });
+  const look = () => { const at = asked; return api('/pause').then((r) => { if (at !== asked) return; if (r && r.ok) draw(r); else if (!r || [401, 403, 404].includes(r.status)) set.hidden = btn.hidden = true; }); };
   btn.addEventListener('click', () => send(btn.getAttribute('aria-pressed') === 'true' ? '/resume' : '/pause', btn.getAttribute('aria-pressed') === 'true' ? {} : (until.value ? { until: until.value } : {})));
   nowBtn.addEventListener('click', () => send('/pause', until.value ? { until: until.value, now: true } : { now: true }));
   look();

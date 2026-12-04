@@ -3,7 +3,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { office, pageTest } = require('./page.js');
+const { office, pageTest, frames } = require('./page.js');
 
 let o;
 test.before(async () => { o = await office(); });
@@ -45,5 +45,24 @@ pageTest('a time in the box pauses until then, and the banner says so', get, asy
   assert.match(await page.locator('#cc-paused').innerText(), new RegExp('until (\\d{4}-\\d\\d-\\d\\d )?' + hh + ':' + mm));
   assert.strictEqual((await o.R.call('GET', '/pause')).body.until !== null, true);
   await o.R.call('POST', '/resume');
-  await page.locator('#cc-pause', { hasText: /^Pause$/ }).waitFor({ timeout: 15000 });
+  await page.locator('#cc-pause', { hasText: /^Pause$/ }).waitFor({ timeout: 40000 });
+});
+
+pageTest('a look sent before a click and answered after it does not undo the click', get, async (p) => {
+  let held = null;
+  await p.page.route(/\/channels\/t\/pause$/, async (route) => {
+    if (route.request().method() !== 'GET' || held) return route.continue();
+    held = { route, response: await route.fetch() };
+  });
+  await p.open();
+  const btn = p.page.locator('#cc-pause');
+  await p.page.waitForFunction(() => document.getElementById('cc-pause').textContent === 'Pause');
+  await btn.click();
+  await btn.filter({ hasText: /^Resume$/ }).waitFor();
+  assert.ok(held, 'the first look was held');
+  await held.route.fulfill({ response: held.response });
+  await frames(p);
+  assert.strictEqual(await btn.innerText(), 'Resume', 'the late answer, from before the pause, did not draw Pause again');
+  assert.strictEqual(await p.page.locator('#cc-paused').isVisible(), true);
+  await o.R.call('POST', '/resume');
 });

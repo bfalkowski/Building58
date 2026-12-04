@@ -12,13 +12,9 @@ test.after(() => o && o.stop());
 const get = () => o;
 
 const PLAYING = 'Playing ping pong';
-// Who is in a game: at a table spot with their paddle up, or with the table in their plan. A label can still say
-// Playing ping pong for a moment after the game ends, until the person picks what to do next.
-const playing = (p) => p.page.evaluate((label) => window.run.state().workers.filter((w) => {
-  const d = window.run.debug(w.id), s = d && d.step;
-  const headed = String((s && s.key) || '').startsWith('pp-') || d.steps.some((x) => /:pp-/.test(x));
-  return w.doing === label && !!d && ((!!s && s.t === 'act' && d.spot.startsWith('pp-')) || headed);
-}).map((w) => w.id).sort(), PLAYING);
+// Who is in a game: the room's own flag, set when a game starts and cleared in the same call that ends it. A
+// partner's label, spot and step lag the end by a frame, so they are not a way to tell.
+const playing = (p) => p.page.evaluate(() => window.run.state().workers.filter((w) => window.run.debug(w.id).pingpong).map((w) => w.id).sort());
 const atTable = (p, id, spot) => until(p, ([who, key, label]) => {
   const d = window.run.debug(who), w = window.run.state().workers.find((x) => x.id === who);
   return d && d.spot === key && d.step && d.step.t === 'act' && w.doing === label;
@@ -39,17 +35,29 @@ pageTest('someone sent to their desk ends their game, so the other player leaves
   await p.page.evaluate((id) => { window.__partner = id; }, partner);
   const away = await p.page.evaluate(() => { window.run.speed({ value: 1 }); return window.run.idle({ who: 'sam', do: 'desk' }); });
   assert.strictEqual(away.ok, true, JSON.stringify(away));
-  await p.page.waitForFunction((who) => window.run.debug(who).step === null || window.run.debug(who).step.t !== 'act', partner, { timeout: 5000 }).catch(() => {});
-  const seen = await watch(p, ([label]) => {
-    const players = window.run.state().workers.filter((w) => {
-      const d = window.run.debug(w.id), s = d && d.step;
-      const headed = String((s && s.key) || '').startsWith('pp-') || d.steps.some((x) => /:pp-/.test(x));
-      return w.doing === label && !!d && ((!!s && s.t === 'act' && d.spot.startsWith('pp-')) || headed);
-    }).map((w) => w.id).sort();
+  const seen = await watch(p, () => {
+    const players = window.run.state().workers.filter((w) => window.run.debug(w.id).pingpong).map((w) => w.id).sort();
     if (players.length === 1) return { bad: 'one person plays alone: ' + players.join(', ') };
     return { done: !players.includes('sam') && window.run.debug(window.__partner).spot !== 'pp-e' };
-  }, [PLAYING], 90000);
+  }, null, 90000);
   assert.strictEqual(seen.bad, undefined, seen.bad);
   assert.ok(!(await playing(p)).includes('sam'), 'Sam left the game');
+  assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('a game ends for both players in the same call that sends one away', get, async (p) => {
+  await p.open();
+  await p.page.evaluate(() => window.run.ready());
+  await p.page.evaluate(() => { window.run.cast(); window.run.speed({ value: 8 }); });
+  const r = await p.page.evaluate(() => window.run.idle({ who: 'sam', do: 'pingpong' }));
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  const during = await playing(p);
+  assert.strictEqual(during.length, 2, 'two people are in the game: ' + during);
+  assert.ok(during.includes('sam'));
+  const after = await p.page.evaluate(() => {
+    window.run.idle({ who: 'sam', do: 'desk' });
+    return window.run.state().workers.filter((w) => window.run.debug(w.id).pingpong).map((w) => w.id);
+  });
+  assert.deepStrictEqual(after, []);
   assert.deepStrictEqual(p.errors, []);
 });
