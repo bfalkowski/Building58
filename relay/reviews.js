@@ -75,7 +75,6 @@ const MAX_AUTO_REVIEWS = () => config.get('maxAutoReviews');
 const FILE = state.file('reviews.json', 'RELAY_REVIEWS_FILE');
 const RETRY_MS = () => config.get('reviewRetrySeconds') * 1000, MAX_TRIES = 3;
 const TICK = 1000, NEWS_KEPT = 20, LEAD_KEEP = 12 * 60 * 60 * 1000;
-const START_KEEP = 60 * 60 * 1000;
 const ENDING_WAIT = 10 * 1000;
 
 const ownsFile = claim(FILE);
@@ -99,7 +98,7 @@ const opened = new Map();
 const starting = new Set();
 const briefing = new Set();
 const news = new Map();
-const begun = [];
+delivery.dropWhere((key) => key.startsWith('review-start '));
 let newsSeq = 0, ctx = null;
 function say(channel, text, state, id) {
   const list = news.get(channel) || [];
@@ -368,20 +367,6 @@ function deskLine(channel, pr) {
 }
 
 const devOf = (channel, pr) => terminal.all(channel).find((t) => !t.exited && !isReviewer(t) && prOf(channel, t) === pr) || null;
-function startText(pr, commit, name) {
-  return 'A review of your PR ' + pr + ' started. ' + (name || 'A reviewer') + ' is reviewing commit ' + (commit || 'unknown') +
-    '. You need not do anything now. Its findings come as a comment on the PR.';
-}
-function tellStarts(now) {
-  for (const s of begun.slice()) {
-    const r = terminal.find(s.channel, s.reviewer);
-    begun.splice(begun.indexOf(s), 1);
-    const dev = devOf(s.channel, s.pr), name = r && r.who;
-    if (!dev) { if (ctx) ctx.log('A review of ' + s.pr + ' started, and no Dev\'s session holds that PR to tell.'); continue; }
-    delivery.save(s.channel, { key: 'review-start ' + s.pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt: now + START_KEEP, text: startText(s.pr, s.commit, name) });
-  }
-}
-
 const checkingMain = new Set(), ownChanged = new Map();
 const gitIn = (cwd) => (args) => new Promise((resolve, reject) => execFile('git', args, { cwd, timeout: 15000 }, (e, out) => (e ? reject(e) : resolve(out))));
 async function checkMainMerge(channel, pr, rec, from, head, git = gitIn(from)) {
@@ -421,7 +406,6 @@ function owedFollowUps(channel, c, o = {}) {
 
 function tick() {
   if (!ctx || pause.isPaused()) return;
-  tellStarts(Date.now());
   for (const [channel, c] of Object.entries(store)) {
     if (!c || !c.prs) continue;
     firstReviews(channel, c);
@@ -496,8 +480,7 @@ function noteHook(channel, ev) {
   tick();
 }
 
-checkouts.onReview((channel, pr, commit, reviewer) => {
-  begun.push({ channel, pr, commit, reviewer, at: Date.now() });
+checkouts.onReview((channel, pr, commit) => {
   const c = chOf(channel);
   const rec = c.prs[pr] || (c.prs[pr] = { count: 0, head: null, pending: null, waits: false });
   rec.head = commit; rec.reviewedAt = Date.now(); delete rec.freed;
