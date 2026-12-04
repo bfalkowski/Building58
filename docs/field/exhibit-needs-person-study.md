@@ -17,8 +17,8 @@ The numbers are small, and the last section says what they cannot show.
 ## What was studied
 
 - The branch exhibit-data holds 157 stored checks for 146 PRs. Each is one JSON file named by PR and
-  head commit. 132 are meets_policy and 25 are needs_person. Nine PRs have more than one head, and
-  none of the 25 needs_person PRs is also meets_policy on another head.
+  head commit. 132 are meets_policy and 25 are needs_person. Nine PRs have more than one head. Only 712 is
+  needs_person on one head (734ba9a, the merged one) and meets_policy on another (7720852).
 - The stored checks stop at PR 942. PRs after it have no check yet, so the study covers only PRs up to
   942. Ticket 1074 (PR 1083) makes the nightly check every merged PR.
 - All 25 needs_person PRs merged. Each was checked on the same head commit that merged. The check ran
@@ -46,7 +46,7 @@ well. Call: real, false alarm, or cannot tell.
 | 552 | tests-before-after failed. handover-clears-relay.test.js, "a PR handed over for red CI comes back when CI is green on a newer head", failed, flaky 1 on the head. | PR 589 (2.4 hours later) deleted the test because it times out under load. | False alarm. |
 | 614 | failing-before missing. Only a browser test changed (sessions.test.js). | None found. PR 949 measured typing again and found nothing left to fix in the batching. | False alarm. The check cannot run browser tests. The PR body shows the batching test failing on main. |
 | 637 | failing-before missing. Only a browser test changed (manager-office.test.js). | None. Ticket 1031 (5 days later) names the same test as flaky on main, but no PR fixed it in 7 days. | False alarm. The check cannot run browser tests. |
-| 712 | tests-before-after failed. autopilot.test.js, "a Dev whose turn ends without merging main is asked once more, then the person decides". The base passed. | No fix for 712. Ticket 1030 (the next day) names this test as flaky on a loaded CI machine. | False alarm. 712 touches relay/main-moves.js, so this is the least sure call. I did not run the test myself. |
+| 712 | tests-before-after failed. autopilot.test.js, "a Dev whose turn ends without merging main is asked once more, then the person decides". The base passed. | No fix for 712. Ticket 1030 (the next day) names this test as flaky on a loaded CI machine. | False alarm. This is the least sure call: 712 touches relay/main-moves.js, and I did not run the test myself. Its earlier head passed all tests, which fits a flake. |
 | 754 | tests-before-after failed. floor.test.js, "while the Dev works on its open PR, a merge waits for it". Base passed. | PR 776 fixed the test (see below). | False alarm. |
 | 759 | Same floor test. Base also red. | PR 776. | False alarm. |
 | 760 | Same floor test. Base also red. | PR 776. | False alarm. |
@@ -72,7 +72,7 @@ check on GitHub.
 
 | Call | PRs |
 | --- | --- |
-| Real problem | 1 (462) |
+| Real problem | 1 (462). Real because PR 555 had to finish its fix. Exhibit flagged it for a reason it could not have met (no failing test can show a flaky fix), so this is a weak hit. |
 | False alarm | 24 |
 | Cannot tell | 0 |
 
@@ -86,7 +86,7 @@ By cause:
 | A games test that hangs under load | 456, 478 | 2 |
 | A flaky hand-back test, deleted in PR 589 | 552 | 1 |
 | The rule that a policy change needs a person | 477 | 1 |
-| A flaky-test fix that cannot show a failing test | 462 | 1 |
+| A flaky-test fix that cannot show a failing test (the one real PR, see above) | 462 | 1 |
 
 By requirement: 20 tests-before-after failed, 4 failing-before missing (438, 462, 614, 637) and 1
 policy-change missing (477). For the 20 failed, the base run also had a failed test in 15 and a flaky
@@ -138,7 +138,7 @@ only a low polish ticket open). So 2 of 25 within 7 days, 4 of 25 counting late 
 - None of the 4 later fixes in the sample was something Exhibit's requirements could see. They are logic
   gaps found in review or in a jam.
 - 20 of 25 needs_person PRs are a flaky test on a busy machine. They are worth fixing in Exhibit's test
-  run, because they would have stopped about one in seven PRs in the stored window for no reason.
+  run, because they would have stopped 20 of the 157 stored checks (about one in eight) for no reason.
 - All 3 browser-only PRs show a limit of the check, not of the PR. A PR that proves its fix in a
   browser test can never meet failing-before.
 
