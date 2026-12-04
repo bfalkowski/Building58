@@ -5,20 +5,20 @@ const { execFile } = require('child_process');
 
 const git = (cwd, args) => new Promise((resolve, reject) => execFile('git', ['-C', cwd].concat(args), { timeout: 20000 }, (e, out) => (e ? reject(e) : resolve(String(out)))));
 
-const STEPS = 'Do these steps and push nothing else: 1. git fetch origin 2. git merge origin/main 3. fix the files GitHub names as conflicting, keeping both sides of each conflict 4. run the suite in the foreground, not in the background 5. push the merge with a plain git push. Not fixes for the review\'s follow-up findings.';
+const STEPS = (base = 'main') => 'Do these steps and push nothing else: 1. git fetch origin 2. git merge origin/' + base + ' 3. fix the files GitHub names as conflicting, keeping both sides of each conflict 4. run the suite in the foreground, not in the background 5. push the merge with a plain git push. Not fixes for the review\'s follow-up findings.';
 
-const first = (pr) => 'Your PR ' + pr + ' conflicts with main, so it gets no review until the conflict is gone. ' + STEPS;
-const again = (pr, head, files) => 'Your PR ' + pr + ' still conflicts with main at ' + head.slice(0, 7) + ' after your push.' + (files.length ? ' The conflicting files are: ' + files.join(', ') + '.' : '') + ' ' + STEPS;
+const first = (pr, base = 'main') => 'Your PR ' + pr + ' conflicts with ' + base + ', so it gets no review until the conflict is gone. ' + STEPS(base);
+const again = (pr, head, files, base = 'main') => 'Your PR ' + pr + ' still conflicts with ' + base + ' at ' + head.slice(0, 7) + ' after your push.' + (files.length ? ' The conflicting files are: ' + files.join(', ') + '.' : '') + ' ' + STEPS(base);
 
 const stuckWords = (jobs) => (jobs || []).length ? ' Your command ' + jobs.map((j) => j.command + ' has done nothing for ' + j.minutes + ' minutes').join(', and ') + ', so end it first: a stuck command is why a turn ends without the merge.' : '';
-const retry = (pr, head, branch, files, jobs) => 'Your PR ' + pr + ' still conflicts with main at ' + head.slice(0, 7) + ', and your last turn ended without a merge of main.' + stuckWords(jobs) + (files && files.length ? ' The conflicting files are: ' + files.join(', ') + '.' : '')
-  + ' Run exactly these, one at a time, in your checkout: git fetch origin; git merge origin/main --no-edit; git status; edit each conflicting file and keep both sides; git add <file>; git commit --no-edit; npm test, in the foreground; git push origin ' + (branch || 'HEAD') + '. Push nothing else.';
+const retry = (pr, head, branch, files, jobs, base = 'main') => 'Your PR ' + pr + ' still conflicts with ' + base + ' at ' + head.slice(0, 7) + ', and your last turn ended without a merge of ' + base + '.' + stuckWords(jobs) + (files && files.length ? ' The conflicting files are: ' + files.join(', ') + '.' : '')
+  + ' Run exactly these, one at a time, in your checkout: git fetch origin; git merge origin/' + base + ' --no-edit; git status; edit each conflicting file and keep both sides; git add <file>; git commit --no-edit; npm test, in the foreground; git push origin ' + (branch || 'HEAD') + '. Push nothing else.';
 
-async function conflictFiles(cwd) {
+async function conflictFiles(cwd, base = 'main') {
   if (!cwd) return [];
   try {
     await git(cwd, ['fetch', '-q', 'origin']);
-    const out = await git(cwd, ['merge-tree', '--write-tree', '--name-only', '--no-messages', 'HEAD', 'origin/main']).catch((e) => (e && e.stdout ? String(e.stdout) : ''));
+    const out = await git(cwd, ['merge-tree', '--write-tree', '--name-only', '--no-messages', 'HEAD', 'origin/' + base]).catch((e) => (e && e.stdout ? String(e.stdout) : ''));
     return [...new Set(out.split('\n').slice(1).map((l) => l.trim()).filter(Boolean))].slice(0, 20);
   } catch (e) { return []; }
 }
