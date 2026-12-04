@@ -58,7 +58,7 @@ test('the check, the sort and the retro start with their skill\'s slash command 
   assert.ok(out['pm-check 225'].startsWith('/mattpocock-skills:triage PM check from the relay'), out['pm-check 225'].slice(0, 80));
   assert.ok(out['pm-sort'].startsWith('/mattpocock-skills:triage PM sort from the relay'), out['pm-sort'].slice(0, 80));
   assert.ok(out.retro.startsWith('/mattpocock-skills:retro Weekly retro ('), out.retro.slice(0, 80));
-  assert.ok(out.retro.includes('read the skill\'s SKILL.md'), 'the file fallback stays in the text');
+  assert.strictEqual(out.retro.split('/mattpocock-skills:retro').length, 2, 'the skill the command loaded is not asked for again');
 });
 
 test('with the skill not person-only, or not installed, the message has no slash command', async (t) => {
@@ -67,4 +67,5 @@ test('with the skill not person-only, or not installed, the message has no slash
   assert.ok(out['pm-check 225'].startsWith('PM check from the relay'));
   assert.ok(out['pm-sort'].startsWith('PM sort from the relay'));
   assert.ok(out.retro.startsWith('Weekly retro ('));
+  assert.ok(out.retro.includes('read the skill\'s SKILL.md'), 'the file fallback stays in the text');
 });
