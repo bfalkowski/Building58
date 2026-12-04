@@ -25,9 +25,11 @@ test('two jobs on one repo never overlap, and a worktree of it counts as the sam
   const one = serial(a, async () => { log.push('one in'); began.open(); await first.wait; log.push('one out'); });
   await began.wait;
   const two = serial(linked, async () => { log.push('two in'); });
-  await git(a, ['rev-parse', 'HEAD']);
   await git(linked, ['rev-parse', 'HEAD']);
-  assert.deepStrictEqual(log, ['one in'], 'the second waits for the first');
+  await git(linked, ['rev-parse', 'HEAD']);
+  const early = await Promise.race([two.then(() => 'two ran'), new Promise((r) => setImmediate(() => r('held')))]);
+  assert.strictEqual(early, 'held', 'the second waits for the first');
+  assert.deepStrictEqual(log, ['one in']);
   first.open();
   await Promise.all([one, two]);
   assert.deepStrictEqual(log, ['one in', 'one out', 'two in']);

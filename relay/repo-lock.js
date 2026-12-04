@@ -3,13 +3,15 @@
 // added or removed in the same repo at that moment. Two reviews that start together made that happen, and one had
 // no reviewer. The lock is per repo, keyed by its common git folder, so other repos do not wait.
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const { git } = require('./ref-mend.js');
 
 const tails = new Map();
 
 async function keyOf(dir) {
-  try { return path.resolve(dir, await git(dir, ['rev-parse', '--git-common-dir'])); } catch (e) { return path.resolve(dir); }
+  const raw = path.resolve(dir, await git(dir, ['rev-parse', '--git-common-dir']).catch(() => '.'));
+  try { return fs.realpathSync(raw); } catch (e) { return raw; }
 }
 async function serial(dir, fn) {
   const key = await keyOf(dir);

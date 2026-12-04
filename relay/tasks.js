@@ -108,7 +108,7 @@ async function checkRemote(top, base) {
   try {
     const ask = await askRemote(top);
     theirs = (await git(top, ['ls-remote', '--exit-code', '--heads', remote, ref], ask)).split(/\s/)[0];
-    await mending(top, ['fetch', '--quiet', '--no-tags', remote, '+' + ref + ':refs/remotes/' + remote + '/' + base], ask, () => {});
+    await serial(top, () => mending(top, ['fetch', '--quiet', '--no-tags', remote, '+' + ref + ':refs/remotes/' + remote + '/' + base], ask, () => {}));
   } catch (e) {
     return { start: base, remote, state: e.code === 2 ? 'unpushed' : 'unreachable' };
   }
