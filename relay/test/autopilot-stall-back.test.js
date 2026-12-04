@@ -39,13 +39,15 @@ async function rig(t) {
   await until(async () => (await R.screen(task.owner.terminal)).includes('GOT['), 'the brief');
   await say(dev, 'UserPromptSubmit');
   // The Dev's commit, pushed as the PR's head, so nothing in its checkout is unpushed (relay/merge-hold.js).
-  const openPr = async () => {
+  const gate = path.join(gh, 'pr-view.gate');
+  const calls = () => { try { return fs.readFileSync(path.join(gh, 'calls.log'), 'utf8'); } catch (e) { return ''; } };
+  const openPr = async (held) => {
     fs.writeFileSync(path.join(wt, 'a.txt'), 'hello\n');
     sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
     pushHead(wt, origin);
     sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
     const head = sh(wt, 'rev-parse', 'HEAD');
-    fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+    fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] }, gatePrView: held ? gate : undefined }));
     await say(dev, 'PostToolUse', { tool_name: 'Bash', pr_url: PR, cwd: wt });
     return head;
   };
@@ -62,11 +64,11 @@ async function rig(t) {
   const parked = () => until(async () => { const x = await taskOf(); return x.state === 'waiting_on_you' && x; }, 'the task to wait on you');
   const lastMove = (x) => x.history.filter((h) => h.type === 'moved').pop();
   const reviewSaysMerge = () => reviewSays('merge');
-  return { R, dev, taskOf, ap, say, merged, openPr, reviewSays, reviewSaysMerge, parked, lastMove };
+  return { R, ticket, dev, gate, calls, taskOf, ap, say, merged, openPr, reviewSays, reviewSaysMerge, parked, lastMove };
 }
 
 test('a task parked with no PR comes back once its Dev opens one, and then merges', async (t) => {
-  const { dev, taskOf, ap, say, merged, openPr, reviewSaysMerge, parked, lastMove } = await rig(t);
+  const { R, ticket, dev, gate, calls, taskOf, ap, say, merged, openPr, reviewSaysMerge, parked, lastMove } = await rig(t);
   await say(dev, 'Stop');
   const p = await parked();  // after the nudge and one more stall time
   // The reason says what Autopilot saw: an open session, idle, with no PR.
@@ -74,7 +76,13 @@ test('a task parked with no PR comes back once its Dev opens one, and then merge
   assert.match(lastMove(p).note, /^Autopilot: Nothing moved it for \d+ minutes: its Dev has been idle for \d+ minutes with no PR, and ((took|did not start) a turn after Autopilot nudged it|the nudge Autopilot saved for it) \d+ minutes ago( was never typed in)?\.$/);
   assert.ok((await ap()).notes.some((n) => /waits on you: Nothing moved it .*idle for \d+ minutes with no PR/.test(n.text)), 'and the Autopilot view says it too');
 
-  const head = await openPr();
+  // The hook moves the Dev at once, and the relay links the PR only once gh has read its branch. While gh is
+  // still reading, the task stays parked, so the move is named for the PR and not for the Dev moving again.
+  const head = await openPr(true);
+  await until(() => calls().includes('pr view ' + PR), 'the relay to read the PR\'s branch');
+  await R.call('POST', '/autopilot', { on: true, only: [ticket.id] });  // a tick now, while gh is still reading
+  assert.strictEqual((await taskOf()).state, 'waiting_on_you', 'parked while the PR is being linked');
+  fs.writeFileSync(gate, '');
   const back = await until(async () => { const x = await taskOf(); return x.state === 'building' && x; }, 'the task to go back to Building');
   const move = lastMove(back);
   assert.strictEqual(move.by, 'Autopilot');

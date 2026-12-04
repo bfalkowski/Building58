@@ -807,6 +807,7 @@ function stuckMoved(channel, s) {
 function movedSinceStall(channel, task, s) {
   if (task.pr && !s.pr) return 'its Dev opened PR ' + number(task.pr);
   if (s.forReview && task.pr && reviews.owes(channel, task.pr)) return 'a review of PR ' + number(task.pr) + ' started';
+  if (tasks.linking(channel, task)) return null;
   const dev = terminal.find(channel, task.owner && task.owner.terminal);
   if (hookedSince(dev, s.at)) return 'its Dev ' + chat.nameOf(dev) + ' moved again';
   const rec = task.pr && chOf(channel).prs[task.pr];

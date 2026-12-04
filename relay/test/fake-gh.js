@@ -10,6 +10,7 @@
 //                                          and writes the file's name + '.done' as it answers
 //   { "runs": [...] }                     what `gh run list` prints. Without it, `gh run list` prints [].
 //   { "lists": { "<branch>": [...] } }  what `gh pr list --head <branch>` prints. Anything else is [].
+//   { "gatePrView": "/a/file" }           `gh pr view` waits until the file exists (it gives up and answers if the file's folder is gone)
 // `gh pr comment <link> --body-file -` appends its link and body to posted.log, and prints a comment link.
 //   { "logs": { "<run id>": "text" } }  what `gh run view <id> --log-failed` prints. Anything else is empty.
 // `gh run rerun <id> ...` appends its arguments to rerun.log, or fails with answers.failRerun[<id>].
@@ -36,6 +37,10 @@ if (verb === 'api') {
   const value = (answers.api || {})[at];
   console.log(JSON.stringify(process.argv.includes('--slurp') ? [value || []] : value || {}));
   process.exit(0);
+}
+if (verb === 'pr' && sub === 'view' && answers.gatePrView) {
+  const gate = answers.gatePrView;
+  while (!fs.existsSync(gate) && fs.existsSync(path.dirname(gate))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
 }
 if (verb === 'run' && sub === 'rerun') {  // appends its arguments to rerun.log
   if ((answers.failRerun || {})[process.argv[4]]) { console.error(answers.failRerun[process.argv[4]]); process.exit(1); }
