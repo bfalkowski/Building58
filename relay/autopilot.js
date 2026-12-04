@@ -58,6 +58,7 @@ const pause = require('./pause.js');
 const delivery = require('./delivery.js');
 const { claim } = require('./lockfile.js');
 const plan = require('./autopilot-plan.js');
+const roundGate = require('./round-gate.js');
 const floor = require('./floor.js');
 const chat = require('./chat.js');
 const { livenessOf, stuckJobsOf } = require('./liveness.js');
@@ -139,7 +140,7 @@ const verdictAsk = () => ' Mark each finding blocking, fix now or follow-up. Blo
   'Post one comment that starts with the line ## Review of <the commit you read>, says what you checked, and has a line Verdict: merge or Verdict: fix that matches the command. ' +
   'Post it with gh pr comment <PR> --body-file - and the text in a quoted heredoc (<<\'EOF\'), never with --body -, which posts a dash. A comment with no verdict line or no words does not count as a review, and the room starts the review again.';
 reviews.useAutopilot({ owed: (channel) => !!owedFirst.canStart(tasks.list(channel).filter((t) => open(channel, t))), follows: isOn, ask: () => verdictAsk(), verdictOf: (channel, pr) => verdictOf(channel, pr),
-  since: (channel, pr) => { const r = isOn(channel) && chOf(channel).prs[pr]; const v = r && postedOf(r).slice(-1)[0]; return v ? v.commit : null; },
+  gateNote: (channel, pr) => gateNote(channel, pr), since: (channel, pr) => { const r = isOn(channel) && chOf(channel).prs[pr]; const v = r && postedOf(r).slice(-1)[0]; return v ? v.commit : null; },
   freed: (channel, pr, text) => {
     const task = tasks.list(channel).find((x) => x.pr === pr);
     if (!isOn(channel) || !task || !mineTask(task)) return;
@@ -170,6 +171,62 @@ async function giveVerdict(channel, agent, kind) {
   note(channel, 'The review of PR ' + number(pr) + ' at ' + commit.slice(0, 7) + ' says ' + kind + '.');
   return [200, { ok: true, pr, kind, commit, message: 'Verdict kept: ' + kind + ' for ' + commit.slice(0, 7) + '. Now post your review.' }];
 }
+const gateKey = (pr, id) => 'gate ' + pr + ' ' + id;
+const GATE_KEEP = 12 * 60 * 60 * 1000;
+function askGate(channel, pr, v, f) {
+  const text = roundGate.askText(tickets.CLI, pr, f, v.gate.round);
+  if (f.tag === 'functional') {
+    const pm = require('./pm-check.js').seat(channel);
+    if (pm) delivery.save(channel, { key: gateKey(pr, f.id), terminal: pm.id, sessionId: pm.sessionId, text, expiresAt: Date.now() + GATE_KEEP });
+  } else delivery.save(channel, { key: gateKey(pr, f.id), to: 'lead', text, expiresAt: Date.now() + GATE_KEEP });
+}
+async function openGate(channel, pr, v) {
+  const rec = recOf(channel, pr), round = roundsOf(rec);
+  if (!roundGate.gated(round) || v.kind !== 'fix' || v.gate || !COMMENT_ID.test(String(v.posted))) return;
+  const m = String(v.posted).match(COMMENT_ID);
+  let findings;
+  try { findings = roundGate.findingsOf(JSON.parse(await gh(['api', 'repos/' + m[1] + '/issues/comments/' + m[2]])).body); } catch (e) { console.error('Could not read the review at ' + v.posted + ' for the round-' + round + ' gate: ' + e.message); return; }
+  if (!findings.length || v.gate) return;
+  v.gate = { round, askedAt: Date.now(), findings, answers: {} };
+  save();
+  for (const f of findings) askGate(channel, pr, v, f);
+  note(channel, 'Round ' + round + ' of PR ' + number(pr) + ' is gated: ' + findings.length + (findings.length === 1 ? ' finding goes' : ' findings go') + ' to the Lead or the PM.');
+}
+function settleGates(channel) {
+  for (const [pr, rec] of Object.entries(chOf(channel).prs)) {
+    const v = rec.verdicts.filter((x) => x.posted).slice(-1)[0];
+    if (!v || !v.gate || v.gate.settled || v.kind !== 'fix') continue;
+    const g = gateOfVerdict(v, Date.now());
+    if (g.open.length) { for (const o of g.open) askGate(channel, pr, v, v.gate.findings.find((f) => f.id === o.id)); continue; }
+    v.gate.settled = true; save();
+    for (const f of v.gate.findings) delivery.drop(channel, gateKey(pr, f.id));
+    holdPushes(channel);
+    const task = tasks.list(channel).find((x) => x.pr === pr);
+    note(channel, (task ? task.ticket || 'Task ' + task.id : 'PR') + ': the gate on PR ' + number(pr) + ' is decided: ' + g.fix.length + ' to fix, ' + g.followUp.length + ' follow-up' + (g.mergeReady ? ', so it can merge.' : '.'));
+    if (g.fix.length && task && task.owner) delivery.save(channel, { key: 'gate-fix ' + pr, terminal: task.owner.terminal, sessionId: task.owner.sessionId, expiresAt: Date.now() + GATE_KEEP, text: roundGate.fixText(pr, g.fix, v.gate.findings) });
+  }
+}
+function decideGate(channel, agent, body) {
+  const pr = String(body.pr || '').trim(), id = String(body.id || '').trim(), answer = String(body.answer || '').trim();
+  const rec = chOf(channel).prs[pr], v = rec && rec.verdicts.filter((x) => x.posted).slice(-1)[0], f = v && v.gate && v.gate.findings.find((x) => x.id === id);
+  if (![roundGate.FIX, roundGate.FOLLOW].includes(answer)) return [400, { ok: false, error: 'bad_answer', message: 'The answer is fix or follow-up.' }];
+  if (!f) return [404, { ok: false, error: 'no_finding', message: 'PR ' + pr + ' has no open gate with a finding ' + id + '.' }];
+  const by = roundGate.deciderOf(f);
+  if (agent && !(by === 'lead' ? agent.lead : agent.role === 'pm')) return [403, { ok: false, error: 'forbidden', message: 'Finding ' + id + ' is ' + f.tag + ', so the ' + (by === 'lead' ? 'Lead' : 'PM') + ' decides it.' }];
+  if (v.gate.settled || v.gate.answers[id]) return [409, { ok: false, error: 'decided', message: 'Finding ' + id + ' is already decided.' }];
+  v.gate.answers[id] = answer;
+  delivery.drop(channel, gateKey(pr, id));
+  save();
+  settleGates(channel);
+  note(channel, 'The ' + (by === 'lead' ? 'Lead' : 'PM') + ' answered ' + id + ' of PR ' + number(pr) + ': ' + answer + '.');
+  return [200, { ok: true, pr, id, answer, message: 'Kept: ' + id + ' is ' + answer + '.' }];
+}
+const gateNote = (channel, pr) => {
+  const rec = store[channel] && store[channel].prs[pr], v = rec && postedOf(rec).slice(-1)[0];
+  if (!v || !v.gate || !v.gate.settled) return '';
+  const fix = gateOfVerdict(v, Date.now()).fix;
+  return fix.length ? ' The last review went through the round-' + v.gate.round + ' gate. Only ' + fix.join(', ') + ' were kept for a fix, so check those. Every other finding of it is a follow-up: do not raise it again.' : '';
+};
 const unposted = (rec, t) => rec && rec.verdicts.find((x) => x.sessionId === t.sessionId && !x.posted);
 const COMMENT_ID = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/\d+#issuecomment-(\d+)$/;
 const checking = new Map();
@@ -190,7 +247,9 @@ async function judgePost(channel, t) {
   const url = t.posted.url, pr = t.reviewOf;
   if (!(await bodyCounts(url, v.kind))) { console.log('The review of ' + pr + ' at ' + url + ' has no verdict or no words, so it does not count.'); return; }
   if (v.posted) return;
-  v.posted = url; save(); holdPushes(channel); prComments.reviewPosted(channel, pr, url);
+  v.posted = url; save(); holdPushes(channel);
+  await openGate(channel, pr, v);
+  prComments.reviewPosted(channel, pr, url);
   reviews.reviewCounted(channel, pr);
 }
 terminal.onReviewPosted((channel, t) => { checking.set(t.sessionId, judgePost(channel, t).finally(() => checking.delete(t.sessionId))); });
@@ -220,6 +279,7 @@ terminal.onReviewTurnEnd(async (channel, t) => {
     const url = plan.reviewPostFor(comments, { login, since, commit: v.commit, kind: v.kind });
     if (!url || v.posted || rec.verdicts.some((x) => x.posted === url)) return;
     v.posted = url; save(); holdPushes(channel);
+    await openGate(channel, t.reviewOf, v);
     reviews.reviewCounted(channel, t.reviewOf);
     terminal.reviewFound(channel, t, url);
     prComments.reviewPosted(channel, t.reviewOf, url);
@@ -229,7 +289,8 @@ terminal.onReviewTurnEnd(async (channel, t) => {
   } finally { looking.delete(t.sessionId); }
 });
 const postedOf = (rec) => rec.verdicts.filter((v) => v.posted);
-const latest = (rec) => postedOf(rec).slice(-1)[0] || rec.verdicts.slice(-1)[0] || null;
+const gateOfVerdict = roundGate.gateOfVerdict;
+const latest = (rec) => roundGate.gatedVerdict(postedOf(rec).slice(-1)[0] || rec.verdicts.slice(-1)[0] || null, Date.now());
 const REVIEW_WINDOW = 15 * 60 * 1000;
 const REVIEW_PART = /#(pullrequestreview-|discussion_r)\d+$/;
 function postOf(channel, v) {
@@ -249,6 +310,10 @@ prComments.useVerdicts((channel, pr, items) => {
   };
   const kindOf = (item) => { const v = r.verdicts.slice().reverse().find((x) => covers(x, item)); return v ? v.kind : null; };
   return items.every((item) => kindOf(item) === 'merge') ? 'merge' : null;
+});
+prComments.useGates((channel, pr) => {
+  const r = store[channel] && store[channel].prs[pr], v = r && postedOf(r).slice(-1)[0];
+  return !!(v && v.gate && v.kind === 'fix');
 });
 prComments.useHolds((channel, task, url) => {
   if (!mineTask(task) || task.state === 'done' || !task.pr) return;
@@ -335,6 +400,7 @@ async function tick() {
   ticking = true;
   try {
     logRefusals();
+    for (const channel of Object.keys(store)) settleGates(channel);
     for (const channel of Object.keys(store)) if (isOn(channel)) await look(channel);
   } catch (e) { if (ctx) ctx.log('Autopilot: ' + e.message); } finally { ticking = false; }
 }
@@ -836,6 +902,10 @@ async function handle(req, res, channel, rest, rctx) {
     const [status, out] = await giveVerdict(channel, rctx.agent, String(body.kind || ''));
     rctx.send(res, status, out); return true;
   }
+  if (rest === '/autopilot/gate' && req.method === 'POST') {
+    const [status, out] = decideGate(channel, rctx.agent, await rctx.readJson(req));
+    rctx.send(res, status, out); return true;
+  }
   if (rest === '/autopilot/fix' && req.method === 'POST') {
     const agent = rctx.agent;
     if (agent && !agent.lead) { rctx.problem(res, 401, 'unauthorized', 'Only the person, and the Lead under its merge rung, decide that a finding must be fixed.'); return true; }
@@ -966,7 +1036,7 @@ function leadRefusal(channel, to, merged, command) {
 
 function verdictOf(channel, pr) {
   const r = store[channel] && store[channel].prs[pr], v = r && latest(r);
-  return v ? { kind: v.kind, commit: v.commit, posted: postOf(channel, v) } : null;
+  return v ? { kind: v.kind, commit: v.commit, posted: postOf(channel, v), open: v.gateOpen || null } : null;
 }
 const movesIt = (channel, task) => isOn(channel) && mineTask(task);
 function endedRuns(channel) {

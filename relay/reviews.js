@@ -88,7 +88,7 @@ function save() {
   } catch (e) { console.error('Could not save reviews to ' + FILE + ': ' + e.message); }
 }
 const chOf = (channel) => store[channel] || (store[channel] = { prs: {} });
-let autopilot = { owed: () => false, follows: () => false, ask: () => '', since: () => null, freed: () => {}, verdictOf: () => null };
+let autopilot = { gateNote: () => '', owed: () => false, follows: () => false, ask: () => '', since: () => null, freed: () => {}, verdictOf: () => null };
 const useAutopilot = (a) => { autopilot = a; checkouts.useAsk((channel) => a.ask(channel)); };
 const followsPushes = (channel) => switchesOf(channel).again || autopilot.follows(channel);
 const switchesOf = (channel) => { const c = chOf(channel); return { auto: c.auto !== false, again: c.again === true }; };
@@ -184,7 +184,7 @@ async function followUp(channel, pr, from) {
   briefing.add(key);
   let base, prompt;
   try {
-    base = (p.same ? await replyBrief(pr) : followBrief(pr, autopilot.since(channel, pr))) + autopilot.ask(channel);
+    base = (p.same ? await replyBrief(pr) : followBrief(pr, autopilot.since(channel, pr))) + autopilot.ask(channel) + autopilot.gateNote(channel, pr);
     prompt = base + await history(channel, pr, base.length);
   } finally { briefing.delete(key); }
   const out = await startReview(channel, { from, pr, prompt, unlessAt: p.again || p.same ? undefined : rec.head });

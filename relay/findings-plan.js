@@ -18,6 +18,7 @@ const LINE = /^\s*(?:[-*]|\d+[.)])\s+(?:\*\*)?\s*(?:\[([^\]\n]{1,40})\])?/;
 const LEGACY = /blocking|fix now|follow-up/i;
 const WEIGHT = /\b(fix now|blocking|follow-up|follow up)\b/i;
 const SIDE = /\b(functional|technical)\b/i;
+const BLOCK = /(?<![\w-])blocking\b/i;
 const PLACE = /([\w@.-]+(?:\/[\w@.-]+)*\.(?:js|json|html|css|md|py|yml|yaml|sh)):?(\d+)?/;
 const DROPPED = 'A finding is dropped when the next review of the PR does not repeat it, by the same label and file or the same words. Dropped, it is a false alarm when the Dev answered that round and the finding names no file, or a file the new commits left alone. Dropped for a file they changed, or one whose changes the relay could not read, or with no Dev answer, it is fixed.';
 
@@ -26,7 +27,7 @@ function finding(line, label, known) {
   const w = body.match(WEIGHT), s = body.match(SIDE), p = body.match(PLACE);
   return {
     label: known ? label : 'other', weight: w && /follow/i.test(w[1]) ? 'follow-up' : 'fix-now',
-    side: s ? s[1].toLowerCase() : 'unknown', file: p ? p[1] : null, line: p && p[2] ? Number(p[2]) : null,
+    side: s ? s[1].toLowerCase() : 'unknown', blocking: BLOCK.test(body), file: p ? p[1] : null, line: p && p[2] ? Number(p[2]) : null,
     text: oneLine(body.replace(/^[^:]{0,40}:\s*/, ''), TEXT), state: 'open'
   };
 }
