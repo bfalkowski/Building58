@@ -34,3 +34,9 @@ test('the Dev brief has the step that lists the findings reviewers make most oft
   tasks.COMMON_FINDINGS.forEach((f, i) => assert.ok(brief.includes((i + 1) + '. ' + f), 'The brief lacks finding ' + (i + 1)));
   assert.ok(brief.indexOf('most often') < brief.indexOf('gh pr checks --watch'));
 });
+
+test('the Dev brief says never to put sleep in front of a command, and to load Monitor with ToolSearch before using it', () => {
+  const brief = tasks.briefing(widest);
+  assert.match(brief, /never put sleep in front of a command/i);
+  assert.match(brief, /ToolSearch "select:Monitor"/);
+});
