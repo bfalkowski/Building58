@@ -10,6 +10,11 @@
 //   none     the PR has no checks at all. Right after a push GitHub may not have started them yet,
 //            so this is waited on for pipelineNoChecksSeconds, and then it means no pipeline
 //   unknown  gh did not answer, or sent something unreadable
+// A PR's rollup lists a job only once GitHub has queued it, and a job that needs another is queued after
+// it ends. So for seconds after a push the only checks listed can be the quick ones, all passed, while
+// the tests have not been queued. That is green by the rule above and is not the pipeline. Only the
+// aggregate check named pipeline, which needs every other job and always runs, says the run is over.
+// A green rollup without it (aggregate false) makes a review wait as a PR with no checks does.
 // It keeps the name and address of each failed check too (failed), for the shared failure channels (relay/failures.js).
 // It also keeps whether the PR is still open (open: false once it merged or closed), since a review
 // that waits for a PR that is gone never starts.
@@ -35,6 +40,9 @@ const AGGREGATE = 'pipeline';
 function failingOf(rollup) {
   return (Array.isArray(rollup) ? rollup : []).some((c) => BAD.includes(String(c.conclusion || c.state || '').toUpperCase()));
 }
+function hasAggregate(rollup) {
+  return (Array.isArray(rollup) ? rollup : []).some((c) => String(c.name || c.context || '') === AGGREGATE);
+}
 function failedOf(rollup) {
   const out = [];
   for (const c of Array.isArray(rollup) ? rollup : []) {
@@ -51,6 +59,7 @@ function gate(p, { heldAt, lastHead, now, grace }) {
   if (p.conflict) return { go: false, conflict: true, why: 'It conflicts with main.' };
   if (p.state === 'unknown') return waited(p.since) ? { go: true, why: 'gh could not read its checks (' + p.error + '), so the review starts without them.' } : { go: false, why: 'gh could not read its checks: ' + p.error };
   if (lastHead && p.head === lastHead && !waited(0)) return { go: false, why: 'Waiting for GitHub to see the push.' };
+  if (p.state === 'green' && p.aggregate === false) return waited(p.since) ? { go: true, why: 'It has no pipeline check, so the review starts with its other checks passed.' } : { go: false, why: 'Waiting for its pipeline check to appear.' };
   if (p.state === 'green') return { go: true };
   if (p.state === 'red') return { go: false, red: true, why: 'A check failed.' };
   if (p.state === 'pending') return { go: false, why: 'Its checks are running.' };
@@ -70,7 +79,7 @@ async function view(pr, cwd, fresh) {
   try {
     const p = await gh.pr(pr, cwd, { fresh });
     const prState = String(p.state || 'OPEN').toUpperCase();
-    return { state: stateOf(p.statusCheckRollup), failed: failedOf(p.statusCheckRollup), failing: failingOf(p.statusCheckRollup), conflict: p.mergeStateStatus === 'DIRTY' || p.mergeable === 'CONFLICTING', head: String(p.headRefOid || ''), prState, open: prState === 'OPEN' };
+    return { state: stateOf(p.statusCheckRollup), failed: failedOf(p.statusCheckRollup), failing: failingOf(p.statusCheckRollup), aggregate: hasAggregate(p.statusCheckRollup), conflict: p.mergeStateStatus === 'DIRTY' || p.mergeable === 'CONFLICTING', head: String(p.headRefOid || ''), prState, open: prState === 'OPEN' };
   } catch (e) {
     return { state: 'unknown', error: e instanceof SyntaxError ? 'gh sent something unreadable' : e.message.slice(0, 160) };
   }
@@ -109,4 +118,4 @@ function begin() {
   config.every('pipelinePollSeconds', poll, 1000);
 }
 
-module.exports = { onClosed, failingOf, stateOf, failedOf, gate, watch, of, soon, summary, on, begin, poll };
+module.exports = { onClosed, failingOf, hasAggregate, stateOf, failedOf, gate, watch, of, soon, summary, on, begin, poll };
