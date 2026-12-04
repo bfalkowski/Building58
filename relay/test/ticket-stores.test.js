@@ -210,6 +210,25 @@ test('github: an issue filed on GitHub that looks like an open ticket shows its 
   assert.deepStrictEqual((await s.get('p', '2')).likely.map((x) => x.id), [twin.id]);
 });
 
+test('github: an issue first read through get shows its twin, and a ticket the relay filed does not', async () => {
+  process.env.FAKE_GITHUB_DIR = fs.mkdtempSync(path.join(dir, 'github-'));
+  const s = github.open({ repo: 'p=o/r', gh: fakeGh, cacheMs: 60000, folder: '/home/repo', keyFile: path.join(process.env.FAKE_GITHUB_DIR, 'key') });
+  const file = path.join(process.env.FAKE_GITHUB_DIR, 'state.json');
+  const filed = (number, title) => {
+    const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+    state['o/r'].issues.push({ number, id: 9000 + number, title, body: '', state: 'open', labels: ['office:triage'], blockedBy: [], created_at: 'x', updated_at: 'x' });
+    fs.writeFileSync(file, JSON.stringify(state));
+  };
+  const twin = await s.create('p', { title: 'Show who is on each desk', body: '', repo: '/home/repo', status: 'ready', priority: 'normal', blockedBy: [] });
+  await s.list('p');
+  filed(2, 'Show who sits at each desk');
+  filed(3, 'Rename the radio channel');
+  assert.deepStrictEqual((await s.get('p', '2')).likely, [{ id: twin.id, title: twin.title, status: 'ready' }], 'the first get shows the twin');
+  assert.deepStrictEqual((await s.get('p', '2')).likely.map((x) => x.id), [twin.id], 'and so does the next');
+  assert.strictEqual((await s.get('p', '3')).likely, undefined, 'an issue that matches nothing has no warning');
+  assert.strictEqual((await s.get('p', twin.id)).likely, undefined, 'a ticket the relay filed is not warned about');
+});
+
 test('github: tickets already on GitHub when the relay starts are not warned about', async () => {
   process.env.FAKE_GITHUB_DIR = fs.mkdtempSync(path.join(dir, 'github-'));
   const file = path.join(process.env.FAKE_GITHUB_DIR, 'state.json');
