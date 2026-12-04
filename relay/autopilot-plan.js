@@ -52,6 +52,7 @@ const conflictFor = (base, devGone, owed) => devGone
 function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview, base) {
   if (!verdict) return pr.mergeStateStatus === 'DIRTY' ? conflictFor(base || 'main', devGone, ', so no review starts until it is merged') : redFor(pr, devGone) || { act: 'wait', why: heldWhy(pr) || WAITS_FOR_REVIEW };
   if (!verdict.posted) return { act: 'wait', why: 'Waiting for the reviewer to post the review.' };
+  if (verdict.gateOpen) return { act: 'wait', why: 'Waiting for the Lead and the PM to decide each finding of review ' + rounds + ' (the round-3 gate).' };
   if (verdict.kind === 'fix') {
     if (rounds >= maxRounds) return { act: 'person', reason: 'rounds', why: 'Review ' + rounds + ' still asks for fixes, and Autopilot stops at ' + maxRounds + ' rounds.' };
     if (verdict.commit !== pr.headRefOid && pr.mergeStateStatus === 'DIRTY') return conflictFor(base || 'main', devGone, ', so no follow-up review starts until it is merged');

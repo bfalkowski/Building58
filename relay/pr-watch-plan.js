@@ -38,6 +38,7 @@ function nextMove(s) {
   }
   if (!v) return at('you', 'verdict', null, 'Its review of ' + short(head) + ' gave no verdict. Read it, and decide.');
   if (!v.posted) return at('reviewer', 'verdict', null, 'Its reviewer gave a verdict on ' + short(head) + ' but has not posted the review.');
+  if (v.open) return at(v.open.some((o) => o.to === 'lead') ? 'Lead' : 'PM', 'gate', null, 'Its review of ' + short(head) + ' is at the round-3 gate: ' + v.open.map((o) => o.id).join(', ') + ' still need an answer.');
   if (v.kind === 'fix') return forDev('fix', 'The review of ' + short(head) + ' has blocking or fix-now findings.');
   const locked = s.files ? [...new Set(s.files.filter((f) => PROTECTED.includes(f)))] : [];
   if (locked.length) return at('you', 'protected', null, 'Reviewed at its head, green and clean, and it changes ' + locked.join(' and ') + ', which only you merge.');
@@ -45,7 +46,7 @@ function nextMove(s) {
   return at(s.leadMerges ? 'Lead' : 'you', 'ready', 'tell-lead', 'Reviewed at its head ' + short(head) + ' with no blocking findings, green, and it merges cleanly.');
 }
 
-const WAITS_ON_OTHERS = ['Dev', 'reviewer', 'CI', 'Lead', 'Autopilot'];
+const WAITS_ON_OTHERS = ['Dev', 'reviewer', 'CI', 'Lead', 'PM', 'Autopilot'];
 function lateness(move, since, now, late) {
   if (!WAITS_ON_OTHERS.includes(move.owner) || now - since < late) return null;
   return { owner: 'you', why: (['CI', 'Autopilot'].includes(move.owner) ? move.owner + ' has' : 'the ' + move.owner + ' has') + ' owed the next move for ' + Math.round((now - since) / 60000) + ' min. ' + move.why };
