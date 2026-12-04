@@ -18,7 +18,7 @@ const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }]
 const STALL_MS = 2000;
 const NEVER_STALLS_MS = 600000;
 
-async function office(t, stallMs = STALL_MS) {
+async function office(t, stallMs = NEVER_STALLS_MS) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: String(stallMs), RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '3600', RELAY_WIP_LIMIT: '1' }, null, { autoReview: true });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
@@ -46,6 +46,7 @@ async function office(t, stallMs = STALL_MS) {
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
   await say(dev, 'Stop');
   const r = await until(async () => (await terminals()).find((y) => y.role === 'reviewer' && y.pr === PR), 'a reviewer');
+  await say(r, 'UserPromptSubmit');
   await R.call('POST', '/terminals/' + dev.id + '/stop', {});
   await until(async () => !(await terminals()).some((y) => y.id === dev.id), 'the Dev to stop');
   return { first, R, repo, dev, r, say, tasks, ap, terminals, ghDir };
@@ -82,7 +83,7 @@ test('a task owed a fix keeps its slot: no new ticket starts first, and the Dev 
 });
 
 test('a task waiting only to be brought back is not handed over as stalled, and Needs you says why once it waits too long', async (t) => {
-  const o = await office(t);
+  const o = await office(t, STALL_MS);
   await o.R.call('POST', '/autopilot', { on: false });
   await fixVerdict(o);
   await fillDesks(o);
