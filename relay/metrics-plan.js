@@ -7,6 +7,7 @@
 const runsOf = require('./autopilot-runs.js');
 const dora = require('./dora.js');
 const findings = require('./findings-plan.js');
+const traceModes = require('./trace-modes.js');
 
 const KEEP_DAYS = 90;
 const EVERY_MS = 5 * 60 * 1000;
@@ -55,12 +56,12 @@ function median(list) {
 }
 const rangeOf = (text) => (Object.hasOwn(RANGES, text) ? text : null);
 
-function blank() { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], at: 0 }; }
+function blank() { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], traces: [], at: 0 }; }
 function shape(store) {
   const s = store && typeof store === 'object' ? store : {};
   const out = blank();
   out.desks = s.desks && typeof s.desks === 'object' ? s.desks : {};
-  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes']) if (Array.isArray(s[k])) out[k] = s[k];
+  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes', 'traces']) if (Array.isArray(s[k])) out[k] = s[k];
   out.at = Number(s.at) || 0;
   return out;
 }
@@ -79,6 +80,7 @@ function prune(store, now) {
   store.findings = keep(store.findings, (x) => x.at);
   store.spend = keep(store.spend, (x) => x.at);
   store.wakes = keep(store.wakes, (x) => x.at);
+  store.traces = keep(store.traces, (x) => x.at);
   return changed;
 }
 function take(store, now, desks, room) {
@@ -157,6 +159,34 @@ function noteSpend(store, session, role, ticket, at, tokens, usd) {
   }
   store.spend.push({ id, at, role, ticket: tk, tokens: t, usd: cost });
   return true;
+}
+function noteTrace(store, session, ticket, task, at, counts) {
+  const id = idOf(session);
+  if (!id || !Number.isFinite(at) || !counts) return false;
+  const c = {};
+  for (const k of Object.keys(traceModes.KEYS)) c[k] = Math.max(0, Math.floor(Number(counts[k]) || 0));
+  const was = store.traces.find((x) => x.id === id);
+  const tk = idOf(ticket) || (was ? was.ticket : null), tsk = idOf(task) || (was ? was.task : null);
+  if (was) {
+    if (was.ticket === tk && was.task === tsk && Object.keys(c).every((k) => was.counts[k] === c[k])) return false;
+    Object.assign(was, { ticket: tk, task: tsk, counts: c });
+    return true;
+  }
+  store.traces.push({ id, at, ticket: tk, task: tsk, counts: c });
+  return true;
+}
+function tracesOf(list, from, now) {
+  const keys = Object.keys(traceModes.KEYS), mine = (list || []).filter((x) => x.at >= from);
+  const share = (n, of) => (of ? round1((n / of) * 100) : null);
+  const total = (rows, k) => rows.filter((x) => x.counts[k] > 0).length;
+  const days = perDay(from, now, (day) => {
+    const rows = mine.filter((x) => dayOf(x.at) === day), row = { day, sessions: rows.length };
+    for (const k of keys) { row[k] = total(rows, k); row[k + 'Share'] = share(row[k], rows.length); }
+    return row;
+  });
+  const totals = {};
+  for (const k of keys) totals[k] = { label: traceModes.KEYS[k], sessions: total(mine, k), count: mine.reduce((a, x) => a + x.counts[k], 0), share: share(total(mine, k), mine.length) };
+  return { sessions: mine.length, keys: traceModes.KEYS, totals, days };
 }
 const WAKE_ROLES = ['lead', 'pm'];
 const WAKE_COUNTS = ['turns', 'steps', 'input', 'cacheRead', 'cacheWrite', 'output', 'usd'];
@@ -473,6 +503,7 @@ function build(input) {
     skills: skillsOf(input.skills, from),
     findings: findings.summary(input.findings || [], from),
     wakes: wakesOf(input.wakes, from),
+    traces: tracesOf(input.traces, from, now),
     spend: spendOf(input.spend, from, now, new Set(items.map((x) => x.ticket).filter(Boolean)), items.reduce((m, x) => m.set(dayOf(x.at), (m.get(dayOf(x.at)) || 0) + 1), new Map())),
     dora: dora.build({ now, from, days: size.days, updates: input.updates, reds: input.reds, tickets }),
     briefEval: briefEvalOf(input.briefEval),
@@ -532,10 +563,12 @@ function csv(data) {
   for (const f of data.findings.files) add('finding_files', '', f.file, 'count', f.count);
   for (const r of Object.keys(data.spend.roles)) { add('estimated_cost_usd', '', r, 'usd', data.spend.roles[r].usd); add('estimated_cost_usd', '', r, 'tokens', data.spend.roles[r].tokens); }
   for (const d of data.spend.days) { add('estimated_cost_usd', d.day, '', 'usd', d.usd); add('tokens_per_merged', d.day, '', 'tokens', d.tokensPerMerged); }
+  for (const d of data.traces.days) for (const k of Object.keys(data.traces.keys)) { add('trace_failure_modes', d.day, k, 'sessions', d[k]); add('trace_failure_modes', d.day, k, 'share_percent', d[k + 'Share']); }
+  for (const k of Object.keys(data.traces.keys)) add('trace_failure_modes', '', k, 'count', data.traces.totals[k].count);
   for (const r of Object.keys(data.skills.roles)) { add('skill_calls', '', r, 'calls', data.skills.roles[r].calls); add('skill_calls', '', r, 'sessions', data.skills.roles[r].sessions); }
   add('self_review', '', 'dev', 'prs', data.skills.selfReview.prs);
   add('self_review', '', 'dev', 'prs_without', data.skills.selfReview.without);
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
-module.exports = { shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, noteWakes, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
+module.exports = { shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, noteWakes, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };

@@ -228,6 +228,31 @@
     c.appendChild(box);
   }
 
+  function drawTraces(d) {
+    var x = d.traces, c = card('traces', 'Dev failure modes, share of sessions per day', 'Each row is the share of that day\'s Dev sessions that had the failure at least once, counted from the transcripts. A fix shows as a drop.', true);
+    if (!x.sessions) return empty(c, 'No data yet. A Dev session shows here once the relay has read its transcript.');
+    var keys = Object.keys(x.keys), n = x.days.length, W = c.W, L = Math.min(250, Math.round(W * 0.4)), RH = 34, H = keys.length * RH + 4;
+    var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': c.querySelector('h2').textContent }, c);
+    var bw = (W - L - 60) / n;
+    keys.forEach(function (k, r) {
+      var top = r * RH + 2, t = x.totals[k];
+      el('text', { x: L - 8, y: top + 20, 'text-anchor': 'end', class: 'lbl' }, svg).textContent = x.keys[k];
+      el('text', { x: W - 4, y: top + 20, 'text-anchor': 'end' }, svg).textContent = t.share === null ? '' : t.share + '%';
+      x.days.forEach(function (day, i) {
+        var share = day[k + 'Share'], bx = L + bw * i, h = share ? Math.max(2, share / 100 * (RH - 6)) : 0;
+        var hl = el('rect', { x: bx, y: top, width: bw, height: RH - 4, class: 'hl' }, svg);
+        if (h) el('rect', { x: bx + 1, y: top + RH - 4 - h, width: Math.max(1, bw - 2), height: h, rx: 2, fill: SERIES[r % SERIES.length], class: 'mark', 'data-series': x.keys[k] }, svg);
+        var hit = el('rect', { x: bx, y: top, width: bw, height: RH - 4, class: 'hit' }, svg);
+        hit.addEventListener('pointermove', function (ev) {
+          hl.classList.add('on');
+          showTip(ev, dayText(day.day) + ': ' + x.keys[k], [{ k: 'Sessions with it', v: day[k] + ' of ' + day.sessions }, { k: 'Share', v: share === null ? 'no sessions' : share + '%' }]);
+        });
+        hit.addEventListener('pointerleave', function () { hl.classList.remove('on'); hideTip(); });
+      });
+    });
+    table(c, ['Failure', 'Sessions with it', 'Of sessions', 'Share', 'Times'], keys.map(function (k) { var t = x.totals[k]; return [x.keys[k], t.sessions, x.sessions, t.share === null ? '' : t.share + '%', t.count]; }));
+  }
+
   function drawImproving(d) {
     var x = d.improving;
     var c = card('improving', 'Improving', x && x.available ? 'The room week by week: this week, the week before, and the first week recorded, since ' + x.since + '. A week is the last 7 days.' : 'The room week by week. It fills in as the room merges tickets.', true);
@@ -431,7 +456,7 @@
     hideTip();
     if (!data) return;
     drawTiles(data);
-    [drawImproving, drawWakes, drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawFindings, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
+    [drawImproving, drawWakes, drawTraces, drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawFindings, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
     document.body.dataset.drawn = range;
   }
 
