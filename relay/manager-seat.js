@@ -1,8 +1,9 @@
 // The manager's seat: the room keeps one manager session running, as it does the PM, and starts it again when it ends.
 // It takes one of the three desks kept for the Lead, the PM and the manager (relay/terminal.js), so workers keep six.
 // Its token reaches only what the watch and the brake need (relay/token-routes.js). A start that fails is tried
-// again after RETRY_MS, with a longer wait each time, up to MAX_WAIT_MS. Nothing starts while the relay closes or an
-// update is under way. RELAY_MANAGER_SEAT=0 turns it off. See docs/manual/roles.html#manager-session.
+// again after RETRY_MS, with a longer wait each time, up to MAX_WAIT_MS. A seat that ends within STABLE_MS of
+// starting counts as a failed try. The count clears only after one ran that long. Nothing starts while the relay
+// closes or an update is under way. RELAY_MANAGER_SEAT=0 turns it off. See docs/manual/roles.html#manager-session.
 'use strict';
 const path = require('path');
 const terminal = require('./terminal.js');
@@ -13,6 +14,8 @@ const ROOT = path.join(__dirname, '..');
 const CLI = path.join(__dirname, 'ticket.js');
 const RETRY_MS = Number(process.env.RELAY_MANAGER_SEAT_RETRY_MS) >= 1 ? Number(process.env.RELAY_MANAGER_SEAT_RETRY_MS) : 5000;
 const MAX_WAIT_MS = 60 * 1000;
+const STABLE_MS = Number(process.env.RELAY_MANAGER_SEAT_STABLE_MS) >= 1 ? Number(process.env.RELAY_MANAGER_SEAT_STABLE_MS) : 30 * 1000;
+const startedAt = new Map();
 const tries = new Map();
 const timers = new Map();
 const starting = new Set();
@@ -29,11 +32,12 @@ function later(channel) {
 function ensure(channel) {
   if (!on() || !ctxOf || timers.has(channel) || starting.has(channel) || terminal.isClosing()) return;
   if (terminal.isUpdating()) { later(channel); return; }
-  if (sits(channel)) { tries.delete(channel); return; }
+  if (sits(channel)) return;
   starting.add(channel);
   try {
     const r = terminal.start(channel, { cwd: ROOT, title: 'Manager', role: 'manager' }, ctxOf);
     if (r.status < 400) {
+      startedAt.set(channel, Date.now());
       ctxOf.log('Started the manager on ' + channel + '.');
       delivery.promptOnce(channel, r.body.id, managerBrief({ cli: CLI, skills: require('./skills.js').brief('manager') + require('./rules.js').brief() }), (problem) => { if (problem) ctxOf.log('The manager was not briefed: ' + problem); });
       return;
@@ -48,6 +52,9 @@ function begin(channel, ctx) {
   ctxOf = ctx;
   terminal.onEnd((ch, t, code, closing) => {
     if (closing || t.role !== 'manager' || ch !== channel) return;
+    const ran = Date.now() - (startedAt.get(channel) || 0);
+    startedAt.delete(channel);
+    if (ran < STABLE_MS) tries.set(channel, (tries.get(channel) || 0) + 1); else tries.delete(channel);
     ctx.log('The manager on ' + channel + ' ended. It starts again.');
     later(channel);
   });
