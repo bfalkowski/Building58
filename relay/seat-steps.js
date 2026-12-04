@@ -109,4 +109,4 @@ function read(file, opts) {
   return out;
 }
 
-module.exports = { read, fileOf, costOf, priceOf, PRICES };
+module.exports = { read, fileOf, costOf, priceOf, clean, PRICES };

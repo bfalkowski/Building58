@@ -213,6 +213,20 @@
     tiles.innerHTML = list.map(function (t) { return '<div class="tile"><div class="k">' + esc(t[0]) + '</div><div class="v">' + esc(t[1]) + '</div><div class="d">' + esc(t[2]) + '</div></div>'; }).join('');
   }
 
+  function drawWakes(d) {
+    var x = d.wakes, c = card('wakes', 'What wakes the Lead and the PM', 'Each step re-reads the whole conversation from the cache, so a prompt costs as much as the context is big. Steps are grouped under the prompt that started their turn. Cost is an estimate at list prices.', true);
+    var rows = [], sessions = [];
+    ['lead', 'pm'].forEach(function (r) {
+      x.roles[r].groups.forEach(function (g) { rows.push([r, g.group + (g.kind ? ' (' + g.kind + ')' : ''), g.turns, g.steps, g.cacheRead, g.cacheWrite, g.output, '$' + g.usd.toFixed(2)]); });
+      x.roles[r].sessions.forEach(function (s) { sessions.push([r, s.at.slice(0, 16).replace('T', ' '), s.steps, s.medianContext, s.maxContext, s.compactions]); });
+    });
+    if (!rows.length) return empty(c, 'No data yet. A Lead or PM session shows here once the relay has read it.');
+    var box = document.createElement('div');
+    box.innerHTML = '<table class="data">' + '<tr>' + ['Role', 'Woken by', 'Turns', 'Steps', 'Cache read', 'Cache write', 'Output', 'Est. cost'].map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr>' + rows.map(function (r) { return '<tr>' + r.map(function (v) { return '<td>' + esc(typeof v === 'number' ? v.toLocaleString() : v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>' +
+      '<p class="q">Per session: the median and largest context of a step, and compactions.</p><table class="data">' + '<tr>' + ['Role', 'Started', 'Steps', 'Median context', 'Largest context', 'Compactions'].map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr>' + sessions.map(function (r) { return '<tr>' + r.map(function (v) { return '<td>' + esc(typeof v === 'number' ? v.toLocaleString() : v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
+    c.appendChild(box);
+  }
+
   function drawImproving(d) {
     var x = d.improving;
     var c = card('improving', 'Improving', x && x.available ? 'The room week by week: this week, the week before, and the first week recorded, since ' + x.since + '. A week is the last 7 days.' : 'The room week by week. It fills in as the room merges tickets.', true);
@@ -416,7 +430,7 @@
     hideTip();
     if (!data) return;
     drawTiles(data);
-    [drawImproving, drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawFindings, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
+    [drawImproving, drawWakes, drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawFindings, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
     document.body.dataset.drawn = range;
   }
 

@@ -55,12 +55,12 @@ function median(list) {
 }
 const rangeOf = (text) => (Object.hasOwn(RANGES, text) ? text : null);
 
-function blank() { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], at: 0 }; }
+function blank() { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], at: 0 }; }
 function shape(store) {
   const s = store && typeof store === 'object' ? store : {};
   const out = blank();
   out.desks = s.desks && typeof s.desks === 'object' ? s.desks : {};
-  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend']) if (Array.isArray(s[k])) out[k] = s[k];
+  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes']) if (Array.isArray(s[k])) out[k] = s[k];
   out.at = Number(s.at) || 0;
   return out;
 }
@@ -78,6 +78,7 @@ function prune(store, now) {
   store.skills = keep(store.skills, (x) => x.at);
   store.findings = keep(store.findings, (x) => x.at);
   store.spend = keep(store.spend, (x) => x.at);
+  store.wakes = keep(store.wakes, (x) => x.at);
   return changed;
 }
 function take(store, now, desks, room) {
@@ -144,6 +145,46 @@ function noteSpend(store, session, role, ticket, at, tokens, usd) {
   }
   store.spend.push({ id, at, role, ticket: tk, tokens: t, usd: cost });
   return true;
+}
+const WAKE_ROLES = ['lead', 'pm'];
+const WAKE_COUNTS = ['turns', 'steps', 'input', 'cacheRead', 'cacheWrite', 'output', 'usd'];
+function noteWakes(store, session, role, at, got) {
+  const id = idOf(session);
+  if (!id || !WAKE_ROLES.includes(role) || !Number.isFinite(at) || !got || !Array.isArray(got.groups)) return false;
+  const groups = got.groups.map((g) => {
+    const o = { group: String(g.group), kind: g.kind ? String(g.kind) : null };
+    for (const k of WAKE_COUNTS) o[k] = Math.max(0, Number(g[k]) || 0);
+    return o;
+  });
+  const rec = { id, at, role, groups, steps: Math.max(0, Number(got.steps) || 0), context: { median: Math.max(0, Number(got.context && got.context.median) || 0), max: Math.max(0, Number(got.context && got.context.max) || 0) }, compactions: Math.max(0, Number(got.compactions) || 0) };
+  const was = store.wakes.find((x) => x.id === id);
+  if (was) {
+    if (JSON.stringify(Object.assign({}, was, { at: 0 })) === JSON.stringify(Object.assign({}, rec, { at: 0 }))) return false;
+    Object.assign(was, rec, { at: was.at });
+    return true;
+  }
+  store.wakes.push(rec);
+  return true;
+}
+function wakesOf(list, from) {
+  const roles = {};
+  for (const r of WAKE_ROLES) roles[r] = { sessions: [], groups: [] };
+  const rows = {};
+  for (const x of (list || []).filter((w) => w.at >= from && WAKE_ROLES.includes(w.role))) {
+    roles[x.role].sessions.push({ id: x.id, at: iso(x.at), steps: x.steps, medianContext: x.context.median, maxContext: x.context.max, compactions: x.compactions });
+    const mine = rows[x.role] || (rows[x.role] = new Map());
+    for (const g of x.groups) {
+      const key = g.group + ':' + (g.kind || '');
+      const row = mine.get(key) || Object.assign({ group: g.group, kind: g.kind || null }, Object.fromEntries(WAKE_COUNTS.map((k) => [k, 0])));
+      for (const k of WAKE_COUNTS) row[k] += g[k];
+      mine.set(key, row);
+    }
+  }
+  for (const r of WAKE_ROLES) {
+    roles[r].groups = rows[r] ? [...rows[r].values()].sort((a, b) => b.cacheRead - a.cacheRead).map((g) => Object.assign(g, { usd: cents(g.usd) })) : [];
+    roles[r].sessions.sort((a, b) => a.at.localeCompare(b.at));
+  }
+  return { estimate: true, roles };
 }
 function spendOf(list, from, now, mergedTickets, mergedCounts) {
   const mine = (list || []).filter((x) => x.at >= from && SKILL_ROLES.includes(x.role));
@@ -419,6 +460,7 @@ function build(input) {
     lead: leadOf(input.jams, from),
     skills: skillsOf(input.skills, from),
     findings: findings.summary(input.findings || [], from),
+    wakes: wakesOf(input.wakes, from),
     spend: spendOf(input.spend, from, now, new Set(items.map((x) => x.ticket).filter(Boolean)), items.reduce((m, x) => m.set(dayOf(x.at), (m.get(dayOf(x.at)) || 0) + 1), new Map())),
     dora: dora.build({ now, from, days: size.days, updates: input.updates, reds: input.reds, tickets }),
     briefEval: briefEvalOf(input.briefEval),
@@ -482,4 +524,4 @@ function csv(data) {
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
-module.exports = { shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
+module.exports = { shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, noteWakes, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
