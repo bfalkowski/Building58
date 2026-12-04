@@ -7,13 +7,14 @@
 // The fake gh shows a new head only once its review has a verdict. Autopilot looks every 300 ms, and a look
 // between the new head and its verdict, with Review PRs automatically off, hands the task over for good, so
 // the merge never comes (T-550).
-const { execFileSync, spawnSync } = require('child_process');
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { pushHead, relay, withoutRoom, makeRepo, removeDir, until, sleep, sessionToken, ROOT } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sessionToken } = require('./helpers.js');
+const { summarize } = require('../office-hook.js');
 const { prBrief } = require('../../office/reviews.js');
 const { reviewPostFor } = require('../autopilot-plan.js');
 
@@ -35,12 +36,13 @@ test('a posted review stays linked to its verdict, whatever comes after it', asy
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
   const running = async (s) => (await terminals()).some((x) => x.id === s.id);
   const say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
-  // The real hook, fed what Claude Code would give it.
+  // What the real hook would send for what Claude Code gives it, sent straight to the relay: the hook process gives up on the relay after one second, which a loaded computer can take just to start it.
   const hook = (s, event, extra) => {
-    const payload = Object.assign({ hook_event_name: event, session_id: s.sessionId, cwd: s.cwd }, extra);
-    const r = spawnSync('node', [path.join(ROOT, 'relay', 'office-hook.js')], { input: JSON.stringify(payload), env: { ...withoutRoom(process.env), HOME: R.home, OFFICE_RELAY_KEY: 'test-key', OFFICE_RELAY_URL: 'http://127.0.0.1:' + R.port, OFFICE_CHANNEL: 't' } });
-    assert.strictEqual(r.status, 0);
+    const sent = Object.assign(summarize(Object.assign({ hook_event_name: event, session_id: s.sessionId, cwd: s.cwd }, extra)), { at: Date.now() });
+    delete sent.terminal;
+    return R.hook(sent);
   };
+  const said = (text) => until(() => R.output().includes(text), 'the relay to say: ' + text);
   const ticket = (await R.call('POST', '/tickets', { title: 'Make a.txt say hello', repo })).body.ticket;
   await R.call('POST', '/autopilot', { on: true, only: ticket.id });
   const x = await until(async () => (await R.call('GET', '/tasks')).body.tasks[0], 'the task'), wt = x.worktree;
@@ -79,10 +81,10 @@ test('a posted review stays linked to its verdict, whatever comes after it', asy
   await t.test('a task notice in the grace period is not the person: the verdict counts and the reviewer leaves', async () => {
     const r = await reviewer();
     await verdict(r);
-    greta(r, 501);
+    await greta(r, 501);
     await say(r, 'Stop');
     // Ada's background test run finished 28 seconds after her turn ended, inside the 30 second grace.
-    hook(r, 'UserPromptSubmit', { prompt: '<task-notification>\n<task-id>bjiocvwkz</task-id>\n<status>completed</status>\n<summary>Background command "Wait for full test suite to finish" completed (exit code 0)</summary>\n</task-notification>' });
+    await hook(r, 'UserPromptSubmit', { prompt: '<task-notification>\n<task-id>bjiocvwkz</task-id>\n<status>completed</status>\n<summary>Background command "Wait for full test suite to finish" completed (exit code 0)</summary>\n</task-notification>' });
     await say(r, 'Stop');
     await until(async () => !(await running(r)), 'the reviewer to leave');
     await mergedHead();
@@ -91,16 +93,18 @@ test('a posted review stays linked to its verdict, whatever comes after it', asy
   await t.test('the person typing into it keeps the reviewer, and its posted verdict still counts', async () => {
     await push();
     fs.rmSync(path.join(ghDir, 'merged.log'), { force: true });
+    const before = R.output().length;
     const r = await reviewer();
     await verdict(r);
     answers();
-    greta(r, 502);
+    await greta(r, 502);
     await say(r, 'Stop');
-    hook(r, 'UserPromptSubmit', { prompt: 'office-b reported this error - do we have a ticket for it already' });
+    await hook(r, 'UserPromptSubmit', { prompt: 'office-b reported this error - do we have a ticket for it already' });
     await say(r, 'Stop');
     await mergedHead();
-    await sleep(GRACE + 500);
+    await said('The review of ' + PR + ' got a prompt that was not the relay\'s, so it stays.');
     assert.ok(await running(r), 'the person is talking to it, so it stays');
+    assert.ok(!R.output().slice(before).includes('was posted, so its session is ending'), 'its grace period did not end it');
     await stop(r);
   });
 
@@ -113,16 +117,15 @@ test('a posted review stays linked to its verdict, whatever comes after it', asy
     const comments = [
       { id: 1, html_url: PR + '#issuecomment-601', user: { login: 'someone-else' }, created_at: at, body: '## Review of 1234567..' + head.slice(0, 7) + '\n\nmerge' },
       { id: 2, html_url: PR + '#issuecomment-602', user: { login: 'office-bot' }, created_at: '2020-01-01T00:00:00Z', body: '## Review of ' + head.slice(0, 7) + '\n\nmerge' },
-      { id: 3, html_url: PR + '#issuecomment-603', user: { login: 'office-bot' }, created_at: at, body: '## Review of 1234567..abcdef0\n\nmerge' }
+      { id: 3, html_url: PR + '#issuecomment-603', user: { login: 'office-bot' }, created_at: at, body: '## Review of 1234567..abcdef0\n\nmerge' },
+      { id: 4, html_url: PR + '#issuecomment-604', user: { login: 'office-bot' }, created_at: at, body: '## Review of 99296df..' + head.slice(0, 7) + '\n\nI read the diff and ran the tests.\n**Verdict: merge.**' }
     ];
     answers({ 'repos/acme/widgets/issues/7/comments': comments, user: { login: 'office-bot' } });
     await say(r, 'Stop');
-    await sleep(1500);
-    assert.strictEqual(merged(), '', 'another account, a comment from before the review, or another commit is not its review');
-    answers({ 'repos/acme/widgets/issues/7/comments': comments.concat({ id: 4, html_url: PR + '#issuecomment-604', user: { login: 'office-bot' }, created_at: at, body: '## Review of 99296df..' + head.slice(0, 7) + '\n\nI read the diff and ran the tests.\n**Verdict: merge.**' }), user: { login: 'office-bot' } });
-    await say(r, 'Stop');
     await mergedHead();
-    await stop(r);
+    await said('was posted, so its session is ending: ' + PR + '#issuecomment-604');
+    assert.doesNotMatch(R.output(), /session is ending: \S+#issuecomment-60[123]/, 'another account, a comment from before the review, or another commit is not its review');
+    await until(async () => !(await running(r)), 'the reviewer to leave');
   });
 });
 
