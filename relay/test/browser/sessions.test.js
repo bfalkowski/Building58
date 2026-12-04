@@ -16,18 +16,23 @@ test.before(async () => { o = await office(); });
 test.after(() => o && o.stop());
 const get = () => o;
 
-// Adds a worker from the panel, and waits for the fake claude to draw its last line before the prompt.
+// Adds a worker from the panel, and waits until the panel shows that session and its fake claude has drawn its
+// last line before the prompt. A session the page attached before still says Running in, so the wait is for
+// the new session's own id.
 async function addWorker(p, folder, here) {
   const page = p.page;
   await page.fill('#cc-cwd', folder);
   await page.getByLabel('Use this folder').setChecked(!!here);
   const before = (await o.R.call('GET', '/terminals')).body.terminals.length;
+  const answered = page.waitForResponse((r) => r.request().method() === 'POST' && /^\/channels\/t\/(terminals|checkouts)$/.test(new URL(r.url()).pathname));
   await page.click('#cc-start');
-  await page.locator('#cc-status[data-state="on"]', { hasText: /^Running in / }).waitFor();
-  await page.locator('#cc-term .xterm-rows', { hasText: 'child session:' }).waitFor();
+  const id = (await (await answered).json()).id;
   const terms = (await o.R.call('GET', '/terminals')).body.terminals;
   assert.strictEqual(terms.length, before + 1, 'one new session');
-  return terms[terms.length - 1];
+  const t = terms.find((x) => x.id === id);
+  await page.locator('#cc-status[data-state="on"]', { hasText: 'session ' + t.sessionId.slice(0, 8) }).waitFor();
+  await page.locator('#cc-term .xterm-rows', { hasText: 'child session:' }).waitFor();
+  return t;
 }
 const stopAll = (...ts) => Promise.all(ts.map((t) => o.R.call('POST', '/terminals/' + t.id + '/stop', {})));
 const runningIn = (p) => p.page.innerText('#cc-status').then((s) => s.replace(/^Running in (.*) · session \w+$/, '$1'));
@@ -95,11 +100,15 @@ pageTest('keys still waiting when you switch sessions go to the session they wer
   try {
     const sent = [];
     await p.page.route(/\/terminals\/[0-9a-f]{12}\/input$/, async (r) => { sent.push({ id: r.request().url().match(/terminals\/([0-9a-f]{12})\/input/)[1], data: JSON.parse(r.request().postData()).data }); await new Promise((d) => setTimeout(d, 300)); await r.continue(); });
-    const show = (id) => p.page.evaluate((t) => window.dispatchEvent(new CustomEvent('office:session', { detail: { terminal: t } })), id);
-    await show(a.id);
+    // The panel takes no keys until the session answers, so each switch waits for the panel to name the session.
+    const show = async (t) => {
+      await p.page.evaluate((id) => window.dispatchEvent(new CustomEvent('office:session', { detail: { terminal: id } })), t.id);
+      await p.page.locator('#cc-status', { hasText: 'session ' + t.sessionId.slice(0, 8) }).waitFor();
+    };
+    await show(a);
     await p.page.click('#cc-term');
     await p.page.keyboard.type('only for a', { delay: 10 });
-    await show(b.id);
+    await show(b);
     await p.page.click('#cc-term');
     await p.page.keyboard.type('only for b', { delay: 10 });
     await p.page.keyboard.press('Enter');
@@ -234,4 +243,58 @@ pageTest('Get a review uses the PR a session opened from your own terminal, once
   await p.page.click('#cc-review');
   const body = JSON.parse((await sent).postData());
   assert.deepStrictEqual([body.pr, body.from], [pr, t.cwd], 'a review of the PR it opened, not of its folder');
+});
+
+// Under load the browser can send a scroll event right after the room draws a session's replay, and xterm then
+// takes it for a person scrolling up and stops following the output. This sends that event, with a scroll position a row from the top.
+function strayScroll() {
+  let T;
+  Object.defineProperty(window, 'Terminal', { configurable: true, get: () => T, set: (v) => {
+    T = v;
+    const write = v.prototype.write;
+    v.prototype.write = function (data, done) {
+      if (!done) return write.call(this, data);
+      return write.call(this, data, () => { done(); requestAnimationFrame(() => requestAnimationFrame(() => { document.querySelector('#cc-term .xterm-viewport').scrollTop = 23; })); });
+    };
+  } });
+}
+
+pageTest('a session shows its newest output after its replay, even when a stray scroll event comes right after', get, async (p) => {
+  await p.page.addInitScript(strayScroll);
+  await p.open();
+  const w = await addWorker(p, makeRepo(o.R.home, 'scroll-repo'), false);
+  try {
+    await p.page.locator('#cc-term .xterm-rows', { hasText: 'office play:' }).waitFor();
+    await p.page.click('#cc-term');
+    await p.page.keyboard.type('after the replay');
+    await p.page.keyboard.press('Enter');
+    await p.page.locator('#cc-term .xterm-rows', { hasText: 'GOT[after the replay]' }).waitFor();
+    assert.deepStrictEqual(p.errors, []);
+  } finally {
+    await stopAll(w);
+  }
+});
+
+pageTest('scrolling the terminal up by hand keeps it there while more output comes, and typing brings it back', get, async (p) => {
+  await p.open();
+  const w = await addWorker(p, makeRepo(o.R.home, 'hand-repo'), false);
+  const away = () => p.page.evaluate(() => { const v = document.querySelector('#cc-term .xterm-viewport'); return v.scrollHeight - v.clientHeight - v.scrollTop; });
+  try {
+    assert.strictEqual((await o.R.call('POST', '/terminals/' + w.id + '/input', { data: '/env\r' })).status, 200);
+    await p.page.locator('#cc-term .xterm-rows', { hasText: 'ENV-END' }).waitFor();
+    await p.page.waitForFunction(() => { const v = document.querySelector('#cc-term .xterm-viewport'); return v.scrollHeight > v.clientHeight && v.scrollHeight - v.clientHeight - v.scrollTop < 2; });
+    const box = await p.page.locator('#cc-term').boundingBox();
+    await p.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await p.page.mouse.wheel(0, -100000);
+    await p.page.waitForFunction(() => { const v = document.querySelector('#cc-term .xterm-viewport'); return v.scrollHeight - v.clientHeight - v.scrollTop > 100; });
+    const height = await p.page.evaluate(() => document.querySelector('#cc-term .xterm-viewport').scrollHeight);
+    assert.strictEqual((await o.R.call('POST', '/terminals/' + w.id + '/input', { data: 'sent from elsewhere\r' })).status, 200);
+    await p.page.waitForFunction((h) => document.querySelector('#cc-term .xterm-viewport').scrollHeight > h, height);
+    assert.ok(await away() > 100, 'the person scrolled up, so new output leaves it there');
+    await p.page.click('#cc-term');
+    await p.page.keyboard.type('back');
+    await p.page.waitForFunction(() => { const v = document.querySelector('#cc-term .xterm-viewport'); return v.scrollHeight - v.clientHeight - v.scrollTop < 2; });
+  } finally {
+    await stopAll(w);
+  }
 });
