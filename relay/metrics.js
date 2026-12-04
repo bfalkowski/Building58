@@ -182,10 +182,12 @@ async function handle(req, res, channel, rest, ctx) {
   const now = Date.now();
   noteProgress(channel, now);
   const data = plan.build(inputOf(channel, range, now));
-  data.improving = improving.view(progress, channel, now);
+  data.improving = improvingOf(channel, now);
   if (format === 'csv') ctx.send(res, 200, plan.csv(data), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="building58-metrics-' + range + '.csv"' });
   else ctx.send(res, 200, data);
   return true;
 }
 
-module.exports = { handle, start, notePm, noteFindings, topFindings, tick, watchReviews, watchSkills, inputOf, FILE };
+const improvingOf = (channel, now) => improving.view(progress, channel, now);
+
+module.exports = { improvingOf, handle, start, notePm, noteFindings, topFindings, tick, watchReviews, watchSkills, inputOf, FILE };
