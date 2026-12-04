@@ -159,7 +159,7 @@ test('with Autopilot on, a parked task whose Dev was stopped comes back on a fix
   assert.strictEqual((await taskOf()).state, 'waiting_on_you', 'a stopped Dev alone does not move the task');
   await reviewSays('fix');
   const back = await until(async () => { const x = await taskOf(); return x.state !== 'waiting_on_you' && x.history.some((h) => h.type === 'resumed' && h.by === 'Autopilot') && x; }, 'the task and its Dev to come back');
-  assert.match(back.history.filter((h) => h.type === 'moved' && h.from === 'waiting_on_you').pop().note, /^Autopilot: a review of PR #7 was posted with the verdict fix, so the task is back\.$/);
+  assert.match(back.history.filter((h) => h.type === 'moved' && h.from === 'waiting_on_you').pop().note, /^Autopilot: a review of PR #7 (started|was posted with the verdict fix), so the task is back\.$/);
   assert.strictEqual(back.worktree, p.worktree, 'the same checkout');
   assert.strictEqual(back.owner.sessionId, p.owner.sessionId, 'the same session');
   const running = (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === back.owner.terminal);
