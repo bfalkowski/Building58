@@ -105,8 +105,7 @@ pageTest('a ticket that has likely twins says what it looks like on its card, in
   });
   await p.open(); await unfold(p, 'board');
   const card = p.page.locator('#board-cols [data-col="ready"] li', { hasText: 'Show who is on each desk' });
-  await card.waitFor();
-  assert.match(await card.locator('small').innerText(), /looks like T-900 \(Name each desk\), reject one if it is the same work/);
+  await card.locator('small', { hasText: /looks like T-900 \(Name each desk\), reject one if it is the same work/ }).waitFor();
   await o.R.call('POST', '/tickets/' + a + '/move', { to: 'rejected' });
   assert.deepStrictEqual(p.errors, []);
 });

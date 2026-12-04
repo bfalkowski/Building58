@@ -13,6 +13,7 @@ const delivery = require('./delivery.js');
 const trust = require('./pm-trust.js');
 const history = require('./ticket-history.js');
 const { checkBrief } = require('./pm-check-brief.js');
+const skills = require('./skills.js');
 const CLI = require('path').join(__dirname, 'ticket.js');
 
 const MAX_CHAIN = 3;
@@ -67,7 +68,7 @@ function consult(channel, ticket, all) {
   if (!p) {
     p = { askedAt: Date.now(), answer: null };
     asked.set(key, p);
-    delivery.save(channel, { key: deliveryKey(id), terminal: pm.id, sessionId: pm.sessionId, text: checkBrief({ ticket, all, rung, cli: CLI, minutes: minutes() }), expiresAt: p.askedAt + limitMs() });
+    delivery.save(channel, { key: deliveryKey(id), terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.slash('pm', skills.TRIAGE), checkBrief({ ticket, all, rung, cli: CLI, minutes: minutes() })), expiresAt: p.askedAt + limitMs() });
   }
   const left = p.askedAt + limitMs() - Date.now();
   if (left <= 0) {

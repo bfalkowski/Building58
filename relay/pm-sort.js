@@ -10,6 +10,7 @@ const delivery = require('./delivery.js');
 const trust = require('./pm-trust.js');
 const pmCheck = require('./pm-check.js');
 const { sortBrief } = require('./pm-check-brief.js');
+const skills = require('./skills.js');
 const CLI = require('path').join(__dirname, 'ticket.js');
 
 const UNIT_MS = Number(process.env.RELAY_PM_SORT_UNIT_MS) >= 1 ? Number(process.env.RELAY_PM_SORT_UNIT_MS) : 60 * 60 * 1000;
@@ -28,7 +29,7 @@ async function ask(channel) {
   const all = await require('./tickets.js').listAll(channel);
   if (!all.some((t) => ['triage', 'ready'].includes(t.status))) return { done: true, why: 'No ticket is in Triage or Ready.' };
   if (startInProgress(channel)) return { done: false, why: 'A start is in progress.' };
-  delivery.save(channel, { key: KEY, terminal: pm.id, sessionId: pm.sessionId, text: sortBrief({ all, rung: trust.level(), cli: CLI }), expiresAt: Date.now() + 60 * 60 * 1000 });
+  delivery.save(channel, { key: KEY, terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.slash('pm', skills.TRIAGE), sortBrief({ all, rung: trust.level(), cli: CLI })), expiresAt: Date.now() + 60 * 60 * 1000 });
   return { done: true, sent: true };
 }
 
