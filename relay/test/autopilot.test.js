@@ -1171,7 +1171,7 @@ test('a Dev whose turn ends without merging main is asked once more, then the pe
   await say(r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-101' } });
   await say(r, 'Stop');
   // The Dev takes one turn, without a merge of main, for each note the relay typed into it after its brief,
-  // whose turn is over. Other notes, such as the news that a review started, can come between the asks, and
+  // whose turn is over. Other notes can come between the asks, and
   // each waits for the turn before it. A turn the test took with no note to answer could end at the head
   // before the first ask is typed, bring the second ask at once, and the first count would never show.
   const asks = (screen) => (screen.match(/GOT\[[^\]]*conflicts with main/g) || []).length;
