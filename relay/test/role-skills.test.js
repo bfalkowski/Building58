@@ -67,12 +67,13 @@ test('a brief names its installed skills, #office says once what is missing, and
   const dev = (await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'devExtraSkills');
   assert.strictEqual(dev.kind, 'skills');
   assert.deepStrictEqual(dev.skills.map((s) => s.name + ' ' + s.installed), ['mattpocock-skills:codebase-design true', 'pstack:principle-prove-it-works false']);
-  assert.deepStrictEqual(dev.coded.map((s) => s.name + ' ' + s.installed), ['mattpocock-skills:implement true', 'mattpocock-skills:diagnosing-bugs true', 'pstack:blast-radius false', 'mattpocock-skills:pr true']);
+  assert.deepStrictEqual(dev.coded.map((s) => s.name + ' ' + s.installed), ['mattpocock-skills:implement true', 'mattpocock-skills:diagnosing-bugs true', 'mattpocock-skills:code-review true', 'pstack:blast-radius false', 'mattpocock-skills:pr true']);
 
   const first = await brief('First');
   assert.ok(first.startsWith('/mattpocock-skills:implement Your task is to build this now: First.'), 'a person-only implement starts the session as a slash command: ' + first.slice(0, 120));
   assert.ok(!first.includes('For the whole build') && !first.includes('SKILL.md'), 'and the paragraph no longer sends the session to read its file');
-  assert.ok(first.includes('When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run mattpocock-skills:pr for the PR body. Use these skills where they fit: mattpocock-skills:codebase-design (for a change of structure).'), first);
+  assert.ok(first.includes('Start another PR body line "Self-review: "'), 'a Dev with code-review is told to write the line');
+  assert.ok(first.includes('When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run mattpocock-skills:code-review on your own diff against the ticket and CODING_STANDARDS.md, then mattpocock-skills:pr for the PR body. Use these skills where they fit: mattpocock-skills:codebase-design (for a change of structure).'), first);
   assert.ok(first.includes('Put a line in the PR body that starts "Skills run: " and lists the skills you ran, or says "Skills run: none".'), first);
   assert.ok(first.includes('Where a skill and CLAUDE.md or the constitution differ, the repo\'s rules win.'));
   assert.ok(!first.includes('pstack:'), 'a skill that is not installed stays out of the brief');
@@ -100,7 +101,7 @@ test('a skill only a person can run is named with its SKILL.md to read, and a ca
   const task = (await R.call('POST', '/tasks', { title: 'Build it', repo })).body.task;
   const screen = await until(async () => { const s = await R.screen(task.owner.terminal); return /GOT\[[^\]\r\n]*Your task is to build[^\]\r\n]*\]/.test(s) && s; }, 'the whole brief');
   const brief = screen.match(/GOT\[([^\]\r\n]*Your task is to build[^\]\r\n]*)\]/)[1];
-  assert.ok(brief.includes('Before you open the PR, run pstack:blast-radius (it cannot be called, so read ' + file + ' and follow it), then mattpocock-skills:pr for the PR body.'), brief);
+  assert.ok(brief.includes('Before you open the PR, run mattpocock-skills:code-review on your own diff against the ticket and CODING_STANDARDS.md, then pstack:blast-radius (it cannot be called, so read ' + file + ' and follow it), then mattpocock-skills:pr for the PR body.'), brief);
   assert.ok(brief.startsWith('/mattpocock-skills:implement Your task'), brief.slice(0, 80));
   assert.strictEqual(brief.split('SKILL.md').length, 2, 'only blast-radius gets a path: implement is typed as its slash command');
   // The path is local: it stays out of Settings and #office.
@@ -129,4 +130,15 @@ test('an idea reaches the PM as the to-tickets slash command when that skill is 
   t.after(async () => { await R2.stop(); fs.rmSync(none, { recursive: true, force: true }); });
   const ask2 = await R2.call('POST', '/tickets/ask', { idea: 'A radio', repo: makeRepo(R2.home) });
   assert.ok((await seen(R2, ask2.body.terminal)).startsWith('You are the product manager'), 'with the skill not installed the text goes in as before');
+});
+
+test('a Dev without the code-review skill installed is not told to write a Self-review line', (t) => {
+  const { 'engineering/code-review': gone, ...rest } = MATT.skills;
+  const dir = fakeClaude({ 'mattpocock-skills@claude-plugins-official': { skills: rest } });
+  const was = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = dir;
+  t.after(() => { if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was; fs.rmSync(dir, { recursive: true, force: true }); });
+  const dev = require('../skills.js').brief('dev');
+  assert.ok(dev.includes('Skills run: '), dev);
+  assert.ok(!dev.includes('Self-review') && !dev.includes('code-review'), dev);
 });

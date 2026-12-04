@@ -88,6 +88,19 @@ test('evidence.yml is a version 3 policy that does not turn enforcement on', () 
   assert.doesNotMatch(policy, /merge_without_reading:\s*allowed/);
 });
 
+test('the plan lists every merged PR with no stored exhibit, says its cap and what waits, and the publish job says why a PR was not stored', () => {
+  const plan = job('plan');
+  assert.match(plan, /gh pr list --state merged --limit \d+ /);
+  assert.doesNotMatch(plan.match(/gh pr list --state merged[^\n]*/)[0], /--search/, 'a merged PR is not limited to a window');
+  assert.match(plan, /--max "\$MAX" --min-pr "\$EXHIBIT_FIRST_PR"/);
+  assert.match(plan, /at most \$MAX a run\)\. \$waiting more/);
+  assert.match(plan, /if: \$\{\{ failure\(\) \}\}/);
+  const publish = job('publish');
+  assert.match(publish, /2> "\$why"/);
+  assert.match(publish, /nothing stored\. \$reason/);
+  assert.match(publish, /\[ -d "\$dir" \] \|\| dir="\$RUNNER_TEMP\/exhibits"/, 'one artifact downloads without its folder');
+});
+
 test('a PR whose head moved is skipped with a warning, never failed', () => {
   const check = job('check');
   assert.match(check, /id: head\n/);
@@ -97,5 +110,5 @@ test('a PR whose head moved is skipped with a warning, never failed', () => {
   assert.match(check, /::warning::PR \$PR: could not read its head after the check/);
   assert.match(check, /name: exhibit-moved-\$\{\{ matrix\.pr \}\}/);
   assert.match(check, /name: Show the summary\n {8}if: \$\{\{ !cancelled\(\) && steps\.head\.outputs\.moved != 'true' \}\}/);
-  assert.match(job('publish'), /-f "\$RUNNER_TEMP\/exhibits\/exhibit-moved-\$pr\/moved" \]; then[\s\S]*?\n {14}continue\n/);
+  assert.match(job('publish'), /-f "\$RUNNER_TEMP\/exhibits\/exhibit-moved-\$pr\/moved" \] \|\| \[ "\$\(cat "\$RUNNER_TEMP\/exhibits\/moved" 2>\/dev\/null\)" = "\$pr" \]; then[\s\S]*?\n {14}continue\n/);
 });

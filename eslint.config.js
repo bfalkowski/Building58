@@ -7,6 +7,7 @@ module.exports = [
   js.configs.recommended,
   {
     rules: {
+      'prefer-const': 'error',
       // `catch (e)` with no use of e, and `const { id: _id, ...rest }` to drop a key, are how this
       // code is written on purpose. Neither hides a bug, and changing them would touch about 50 lines.
       'no-unused-vars': ['error', { caughtErrors: 'none', ignoreRestSiblings: true }]

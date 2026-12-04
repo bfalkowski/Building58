@@ -29,7 +29,7 @@ test('ssh runs in batch mode unless an ssh was chosen', async (t) => {
   const dir = repo();
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   clean();
-  let ask = await tasks.askRemote(dir);
+  const ask = await tasks.askRemote(dir);
   assert.strictEqual(ask.env.GIT_TERMINAL_PROMPT, '0');
   assert.strictEqual(ask.env.GIT_SSH_COMMAND, 'ssh -o BatchMode=yes');
   process.env.GIT_SSH_COMMAND = 'ssh -i mine';

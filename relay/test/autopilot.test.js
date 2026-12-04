@@ -523,7 +523,7 @@ test('a Dev reply with the hold mark sends a merge-verdict PR to the person, eve
 // newer commit than the hand-over answers it. One of the same commit does not.
 test('a merge review of a newer commit clears a Dev\'s hand-over and merges, and one of the same commit does not', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '0' });
+  const R = await relay({ FAKE_CLAUDE_REPROMPT: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '0' });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
@@ -738,7 +738,8 @@ test('Fix it on a PR handed over for a protected file lifts the push hold and ke
   await R.call('POST', '/autopilot', { on: true, only: ticket.id });
   const x = await until(task, 'the task'), wt = x.worktree;
   const dev = (await terminals()).find((y) => y.id === x.worker.terminal);
-  let head = null, comments = [], n = 0;
+  const comments = [];
+  let head = null, n = 0;
   const answer = () => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }, { filename: 'CLAUDE.md' }], 'repos/acme/widgets/issues/7/comments': comments } }));
   const commit = () => {
     fs.writeFileSync(path.join(wt, 'a.txt'), 'hello ' + (++n) + '\n');
@@ -986,7 +987,7 @@ test('two rounds that say fix hand the task to the person, and a later merge ver
 for (const how of ['comment', 'review']) {
   test('a merge review posted with gh pr ' + how + ' leaves the card, even before its reviewer has left', async (t) => {
     const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
-    const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '60000', RELAY_REVIEW_POLL_SECONDS: '1' }, null, { autoReview: true });
+    const R = await relay({ FAKE_CLAUDE_REPROMPT: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '60000', RELAY_REVIEW_POLL_SECONDS: '1' }, null, { autoReview: true });
     t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
     const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
     sh(R.home, 'init', '-q', '--bare', origin);
@@ -1136,7 +1137,7 @@ test('a fix verdict on a PR only a person merges brings its Dev back when none r
 // such turn sends the task to the person.
 test('a Dev whose turn ends without merging main is asked once more, then the person decides', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, null, { autoReview: true });
+  const R = await relay({ FAKE_CLAUDE_REPROMPT: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, null, { autoReview: true });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
@@ -1237,7 +1238,7 @@ test('a merge verdict on its head merges although the Dev is running a job', asy
 const RED = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' }];
 async function handOverRig(t) {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '0' });
+  const R = await relay({ FAKE_CLAUDE_REPROMPT: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '0' });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);

@@ -1155,7 +1155,8 @@ window.createOfficeRoom = function (host) {
       const partner = people.find((p) => p !== w && p.present && !p.lead && p.mode === 'idle' && !p.pingpong && p.step && p.step.t === 'act' && p.seated);
       if (partner) add(1.0, () => startPingPong(w, partner));
     }
-    let total = opts.reduce((s, o) => s + o[0], 0), r = Math.random() * total;
+    const total = opts.reduce((s, o) => s + o[0], 0);
+    let r = Math.random() * total;
     for (const [weight, fn] of opts) { if ((r -= weight) <= 0) { fn(); return; } }
     if (opts.length) opts[0][1]();
   }
@@ -1723,7 +1724,8 @@ window.createOfficeRoom = function (host) {
     else if (w.route.L || w.route.R) w.route = {};
     towards(p, aim, k);
     const f = w.fig, tt = worldT;
-    let py = p.py, lean = p.lean, sLx = p.sLx, sRx = p.sRx, eL = p.eL, eR = p.eR, hipL = p.hipL, hipR = p.hipR, kL = p.kL, kR = p.kR, hx = p.hx, hy = p.hy + w.gaze, sRz = p.sRz, sLz = p.sLz;
+    const hx = p.hx, sLz = p.sLz;
+    let py = p.py, lean = p.lean, sLx = p.sLx, sRx = p.sRx, eL = p.eL, eR = p.eR, hipL = p.hipL, hipR = p.hipR, kL = p.kL, kR = p.kR, hy = p.hy + w.gaze, sRz = p.sRz;
     if (w.moving) {
       const ph = w.walkPhase, sw = Math.sin(ph);
       hipL += sw * 0.42; hipR -= sw * 0.42;
@@ -1902,9 +1904,9 @@ window.createOfficeRoom = function (host) {
       const what = short ? short.what : seated && seated.customTitle && said === seated.customTitle ? seated.project || '' : said;
       const sub = w.waiting ? 'needs you' + (what ? ' · ' + what : '') : what;
       const subFull = short && short.full ? (w.waiting ? 'needs you · ' : '') + short.full : sub;
-      if (T.span.textContent !== sub || T.span.title !== subFull) { T.span.textContent = sub; T.span.title = subFull; T.w = 0; }
+      if (T.span.textContent !== sub || T.span.title !== subFull) { T.span.textContent = sub; T.span.title = subFull; }
       const named = short ? { text: short.role, full: '' } : window.OfficeSeats.titleBeside(seated && seated.customTitle);
-      if (T.named.textContent !== named.text) { T.named.textContent = named.text; T.named.title = named.full; T.w = 0; }
+      if (T.named.textContent !== named.text) { T.named.textContent = named.text; T.named.title = named.full; }
       T.tag.hidden = !showTags || !vis || !w.present || (lookFrom === 'desk' && !inOffice(w.pos));
       if (!w.present) continue;
       if (!T.bub.hidden) {
@@ -1912,8 +1914,8 @@ window.createOfficeRoom = function (host) {
         placeAt(T.bub, sx, sy - window.OfficeBubbles.GAP);
       }
       if (T.tag.hidden) continue;
-      if (!T.w) { T.w = T.tag.offsetWidth; T.h = T.tag.offsetHeight; }
-      shown.push({ el: T.tag, bub: T.bub, x: sx, y: sy, w: T.bub.hidden ? T.w : Math.max(T.w, T.bub.offsetWidth), h: T.bub.hidden ? T.h : Math.max(T.h, window.OfficeBubbles.GAP + T.bub.offsetHeight) });
+      const tw = T.tag.offsetWidth, th = T.tag.offsetHeight;
+      shown.push({ el: T.tag, bub: T.bub, x: sx, y: sy, w: T.bub.hidden ? tw : Math.max(tw, T.bub.offsetWidth), h: T.bub.hidden ? th : Math.max(th, window.OfficeBubbles.GAP + T.bub.offsetHeight) });
     }
     const keep = [];
     for (const b of elevButtons) {
@@ -1940,7 +1942,6 @@ window.createOfficeRoom = function (host) {
     }
   }
   function placeAt(el, x, y) { el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%, -100%)'; }
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { Object.values(tagFor).forEach((T) => { T.w = 0; }); });
 
   const sessions = shared.sessions;
   function session(id) {

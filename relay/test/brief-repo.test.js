@@ -52,9 +52,9 @@ test('the brief has the Dev split mixed work first, push the workflow branch onc
   const at = (part) => text.indexOf(part);
   assert.ok(at('.github/workflows') >= 0);
   assert.ok(at('so decide before you commit') > 0);
-  assert.ok(at('open the PR for it') > at('so decide before you commit'));
-  assert.ok(at('started from origin/main, so it holds the workflow change alone') > at('open the PR for it'));
-  assert.ok(at('run git push once on that branch') > at('started from origin/main'));
-  assert.ok(at('then check out task/t again') > at('run git push once on that branch'));
-  assert.ok(at('Then stop: say in your last message that the commit is ready, which branch holds it') > at('then check out task/t again'));
+  assert.ok(at('push and open the PR') > at('so decide before you commit'));
+  assert.ok(at('started from origin/main, commit the workflow change there alone') > at('push and open the PR'));
+  assert.ok(at('run git push once so the room') > at('started from origin/main'));
+  assert.ok(at('Then check out task/t again') > at('run git push once so the room'));
+  assert.ok(at('Then stop: say the commit is ready, which branch holds it') > at('Then check out task/t again'));
 });

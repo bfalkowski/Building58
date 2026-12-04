@@ -25,7 +25,7 @@ const MAX_COMMITS = 100;
 const RESULTS = ['done', 'rolled_back', 'refused'];
 const FILE = state.file('updates.json', 'RELAY_UPDATES_FILE');
 
-let store = shape(files.load(FILE, {}));
+const store = shape(files.load(FILE, {}));
 const ownsFile = claim(FILE);
 function shape(raw) {
   const s = raw && typeof raw === 'object' ? raw : {};
@@ -72,10 +72,21 @@ async function note(dir, info) {
     store.updates.push(entry);
     prune(Date.now());
     save();
+    failuresOf(entry);
     return entry;
   } catch (e) {
     console.error('Could not note the Update: ' + e.message);
     return null;
+  }
+}
+function failuresOf(entry) {
+  const incidents = require('./incidents.js');
+  if (entry.result === 'rolled_back' && entry.to) incidents.reportAll({ kind: 'rollback', id: entry.to, commit: entry.to, pr: entry.prs[0] && String(entry.prs[0].pr), since: entry.startedAt });
+  if (entry.result !== 'done') return;
+  for (const p of entry.prs) {
+    if (!p.revert) continue;
+    const broke = typeof p.revert === 'number' ? store.updates.flatMap((u) => u.prs).find((x) => x.pr === p.revert) : null;
+    incidents.reportAll({ kind: 'revert', id: String(p.pr), revert: String(p.pr), commit: broke && broke.sha, pr: typeof p.revert === 'number' ? String(p.revert) : null, since: broke && broke.mergedAt });
   }
 }
 function noteMain(repo, branch, now) {
@@ -83,8 +94,15 @@ function noteMain(repo, branch, now) {
   store.reds = dora.noteMain(was, { repo, branch, state: now.state, run: now.run && { sha: now.run.sha, createdAt: now.run.at }, at: now.at });
   if (store.reds !== was) { prune(Date.now()); save(); }
 }
+function longRed(repo, branch, now) {
+  return require('./incident-plan.js').longRed(store.reds, repo, branch, now);
+}
+function prOf(sha) {
+  const found = sha && store.updates.flatMap((u) => u.prs).find((p) => p.sha === sha);
+  return found ? String(found.pr) : null;
+}
 
 const updatesList = () => store.updates.slice();
 const redsList = (repos) => store.reds.filter((r) => !repos || repos.includes(r.repo));
 
-module.exports = { note, noteMain, describe, updatesList, redsList, KEEP_DAYS, FILE };
+module.exports = { note, noteMain, longRed, prOf, describe, updatesList, redsList, KEEP_DAYS, FILE };

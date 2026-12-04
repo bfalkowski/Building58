@@ -67,14 +67,14 @@ pageTest('the coded skills show and cannot be removed, and an extra skill typed 
   await page.locator('#settings[open]').waitFor();
   await page.click('#set-tab-roles');
   const list = page.locator('#set-cfg-roles ul[aria-label="Devs: coded skills"]');
-  assert.deepStrictEqual(await list.locator('li').allInnerTexts(), ['mattpocock-skills:implement', 'mattpocock-skills:diagnosing-bugs', 'pstack:blast-radius', 'mattpocock-skills:pr']);
+  assert.deepStrictEqual(await list.locator('li').allInnerTexts(), ['mattpocock-skills:implement', 'mattpocock-skills:diagnosing-bugs', 'mattpocock-skills:code-review', 'pstack:blast-radius', 'mattpocock-skills:pr']);
   assert.strictEqual(await list.locator('input, button, textarea, [contenteditable]').count(), 0, 'no way to edit or remove a coded skill');
   assert.strictEqual(await page.locator('#set-cfg-roles ul[aria-label="Reviewers: coded skills"] li').count(), 2);
   const extra = page.locator('#set-cfg-roles input[aria-label="Devs: extra skills"]');
   await extra.fill('extras:zzz-extra');
   await extra.press('Enter');
   await page.locator('#settings-said', { hasText: 'Saved.' }).waitFor();
-  assert.strictEqual(await list.locator('li').count(), 4, 'a coded skill stays when the extras change');
+  assert.strictEqual(await list.locator('li').count(), 5, 'a coded skill stays when the extras change');
   assert.strictEqual((await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'devExtraSkills').value, 'extras:zzz-extra');
   const task = (await R.call('POST', '/tasks', { title: 'Extra skill', repo: makeRepo(R.home) })).body.task;
   const screen = await until(async () => { const v = await R.screen(task.owner.terminal); return /GOT\[Your task is to build[^\]\r\n]*\]/.test(v) && v; }, 'the whole brief');

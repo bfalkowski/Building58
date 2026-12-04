@@ -1,9 +1,11 @@
 # Exhibit on this repo's PRs, once a night, in shadow mode (docs/manual/roles.html, Exhibit in shadow mode).
 # It is not on pull_request: a comment on each PR would wake each PR's Dev, for a verdict that needs no
-# action, and the tests would run twice for each PR. Each night it checks the PRs of this repo that were
-# merged or updated since the last run, with `exhibit check --shadow`, writes each verdict to the job
-# summary, and stores each exhibit on the exhibit-data branch. It posts no comment on any PR. Nothing waits
-# on it: it is not a required check, and the relay does not read it.
+# action, and the tests would run twice for each PR. Each night it checks every merged PR of this repo
+# that has no stored exhibit for its merge head yet (at most the cap, newest first, and the summary says how
+# many wait), and the open PRs updated lately, with `exhibit check --shadow`. It writes each verdict to the job
+# summary and stores each exhibit on the exhibit-data branch. A night that failed or ran over the cap is made
+# up on a later night. It posts no comment on any PR. Nothing waits on it: it is not a required check, and the
+# relay does not read it.
 #
 # Exhibit's GitHub Action reads github.event.pull_request, which a scheduled run does not have. So this
 # workflow runs the Exhibit CLI directly, from a checkout of the Exhibit repo at the commit below. The commit
@@ -18,9 +20,13 @@ on:
   workflow_dispatch:
     inputs:
       hours:
-        description: Check the PRs merged or updated in this many hours, as a whole number
+        description: Also check the open PRs updated in this many hours, as a whole number. Merged PRs are checked at any age
         required: false
         default: '48'
+      max:
+        description: The most PRs to check in this run, as a whole number
+        required: false
+        default: '30'
 
 # No job gets a permission that it does not name below. No job has a secret.
 permissions: {}
@@ -33,6 +39,8 @@ concurrency:
 
 env:
   EXHIBIT_COMMIT: 2250e99a09f73305f674c6dcdda04f6397f361bc
+  # The first PR with a stored exhibit. A merged PR before it is not checked.
+  EXHIBIT_FIRST_PR: '402'
 
 jobs:
   plan:
@@ -50,30 +58,41 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # The PRs of this repo updated in the window, minus those whose head already has an exhibit on the
-      # data branch, so a night that was missed is made up and a PR is never checked twice for one head.
-      # The choice is relay/exhibit-nightly-plan.js, and relay/test/exhibit-nightly-plan.test.js tests it.
+      # Every merged PR of this repo, and the open PRs updated in the window, minus those whose head already
+      # has an exhibit on the data branch, so a night that failed or ran over the cap is made up and a PR is
+      # never checked twice for one head. The choice is relay/exhibit-nightly-plan.js, and
+      # relay/test/exhibit-nightly-plan.test.js tests it.
       - id: pick
         env:
           GH_TOKEN: ${{ github.token }}
           HOURS: ${{ inputs.hours || '48' }}
+          MAX: ${{ inputs.max || '30' }}
         run: |
           set -euo pipefail
-          case "$HOURS" in ''|*[!0-9]*) echo "::error::hours must be a whole number, not \"$HOURS\"."; exit 2 ;; esac
+          for v in HOURS MAX; do
+            case "${!v}" in ''|*[!0-9]*) echo "::error::$v must be a whole number, not \"${!v}\"."; exit 2 ;; esac
+          done
           since="$(date -u -d "$HOURS hours ago" +%Y-%m-%dT%H:%M:%SZ)"
           if git fetch -q --no-tags origin exhibit-data 2>/dev/null; then
             git ls-tree -r --name-only origin/exhibit-data prs/ > "$RUNNER_TEMP/stored.txt"
           else
             : > "$RUNNER_TEMP/stored.txt"
           fi
-          gh pr list --state all --limit 100 --search "updated:>=$since" \
-            --json number,headRefOid,state,isCrossRepository,updatedAt \
-            | node relay/exhibit-nightly-plan.js --hours "$HOURS" --max 30 --stored "$RUNNER_TEMP/stored.txt" > "$RUNNER_TEMP/prs.json"
-          prs="$(cat "$RUNNER_TEMP/prs.json")"
+          fields=number,headRefOid,state,isCrossRepository,updatedAt
+          gh pr list --state merged --limit 2000 --json "$fields" > "$RUNNER_TEMP/merged.json"
+          gh pr list --state open --limit 200 --search "updated:>=$since" --json "$fields" > "$RUNNER_TEMP/open.json"
+          node -e 'const f = (n) => JSON.parse(require("fs").readFileSync(process.env.RUNNER_TEMP + "/" + n, "utf8")); console.log(JSON.stringify(f("merged.json").concat(f("open.json"))))' \
+            | node relay/exhibit-nightly-plan.js --hours "$HOURS" --max "$MAX" --min-pr "$EXHIBIT_FIRST_PR" --stored "$RUNNER_TEMP/stored.txt" > "$RUNNER_TEMP/plan.json"
+          prs="$(node -e 'console.log(JSON.stringify(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).prs))' "$RUNNER_TEMP/plan.json")"
           count="$(node -e 'console.log(JSON.parse(process.argv[1]).length)' "$prs")"
+          waiting="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).waiting)' "$RUNNER_TEMP/plan.json")"
           echo "prs=$prs" >> "$GITHUB_OUTPUT"
           echo "count=$count" >> "$GITHUB_OUTPUT"
-          echo "Exhibit checks $count PRs tonight: $prs" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Exhibit checks $count PRs tonight (at most $MAX a run). $waiting more with no stored check wait for a later night: $prs" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Say why the plan failed
+        if: ${{ failure() }}
+        run: echo "Exhibit plan failed, so nothing was checked tonight and the next run starts again from what is stored. Read the log of the step Exhibit plan marked red." | tee -a "$GITHUB_STEP_SUMMARY"
 
   # One job for each PR, so the tests of one PR cannot run into the time of another. The job runs the PR's
   # code, so its token can only read, and it has no secret.
@@ -157,7 +176,7 @@ jobs:
             echo "::warning::PR $PR got a new commit during the check. Its exhibit is not stored."
           fi
           mkdir -p "$RUNNER_TEMP/moved"
-          echo moved > "$RUNNER_TEMP/moved/moved"
+          echo "$PR" > "$RUNNER_TEMP/moved/moved"
           echo "moved=true" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v7
@@ -235,6 +254,7 @@ jobs:
         run: |
           set -uo pipefail
           failed=0
+          why="$RUNNER_TEMP/why.txt"
           {
             echo "## Exhibit, one night's verdicts"
             echo
@@ -243,7 +263,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           while read -r pr head; do
             dir="$RUNNER_TEMP/exhibits/exhibit-$pr"
-            if [ -f "$RUNNER_TEMP/exhibits/exhibit-moved-$pr/moved" ]; then
+            [ -d "$dir" ] || dir="$RUNNER_TEMP/exhibits"
+            if [ -f "$RUNNER_TEMP/exhibits/exhibit-moved-$pr/moved" ] || [ "$(cat "$RUNNER_TEMP/exhibits/moved" 2>/dev/null)" = "$pr" ]; then
               echo "- PR $pr at ${head:0:12}: skipped, the PR got a new commit. The next plan takes it." >> "$GITHUB_STEP_SUMMARY"
               echo "::warning::Exhibit skipped PR $pr: it got a new commit."
               continue
@@ -253,15 +274,17 @@ jobs:
               try { e = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); } catch { console.error("The check wrote no exhibit."); process.exit(1); }
               const [, , pr, head, repo] = process.argv;
               const ok = e.pr === Number(pr) && e.head === head && String(e.repo).toLowerCase() === repo.toLowerCase();
-              if (!ok) { console.error("The exhibit is for another PR, commit or repo than the plan named."); process.exit(1); }
+              if (!ok) { console.error("The exhibit is for PR " + e.pr + " at " + String(e.head).slice(0, 12) + " in " + e.repo + ", and the plan named PR " + pr + " at " + head.slice(0, 12) + "."); process.exit(1); }
               console.log(String(e.verdict).replace(/[^a-z_]/g, ""));
-            ' "$dir/evidence.json" "$pr" "$head" "$GITHUB_REPOSITORY")" \
-              && node "$RUNNER_TEMP/exhibit/bin/exhibit.js" publish --evidence "$dir/evidence.json"; then
+            ' "$dir/evidence.json" "$pr" "$head" "$GITHUB_REPOSITORY" 2> "$why")" \
+              && node "$RUNNER_TEMP/exhibit/bin/exhibit.js" publish --evidence "$dir/evidence.json" 2>> "$why"; then
               echo "- PR $pr at ${head:0:12}: $verdict" >> "$GITHUB_STEP_SUMMARY"
             else
               failed=1
-              echo "- PR $pr at ${head:0:12}: nothing stored. Read the check job's summary." >> "$GITHUB_STEP_SUMMARY"
+              reason="$(tr -d '`<>|\r' < "$why" | tr '\n' ' ' | cut -c1-300)"
+              echo "- PR $pr at ${head:0:12}: nothing stored. $reason" >> "$GITHUB_STEP_SUMMARY"
               echo "::warning::Exhibit stored nothing for PR $pr."
             fi
           done < <(node -e 'for (const p of JSON.parse(process.env.PRS)) console.log(p.pr + " " + p.head)')
+          [ "$failed" = 0 ] || echo "A PR with nothing stored is planned again the next night, while it has no stored exhibit for its head." >> "$GITHUB_STEP_SUMMARY"
           exit "$failed"

@@ -6,6 +6,7 @@
 'use strict';
 const runsOf = require('./autopilot-runs.js');
 const dora = require('./dora.js');
+const findings = require('./findings-plan.js');
 
 const KEEP_DAYS = 90;
 const EVERY_MS = 5 * 60 * 1000;
@@ -26,6 +27,7 @@ const JAM_KINDS = {
   'news-behind-menu': 'News behind a menu', 'dev-asks': 'Dev asks instead of acting', 'not-needed': 'Ticket not needed', 'handover-starts-new': 'Hand-over starts new work',
   'menu-open': 'Menu left open', 'pm-idle': 'PM left idle',
   'flake-blocks': 'Flaky test blocks', 'check-blocks': 'A check blocks PRs', 'push-hold-red-ci': 'Push hold on red CI', 'update-waits': 'Update waits',
+  rollback: 'Rollback', revert: 'Revert merged', 'main-red-long': 'Main red over an hour',
   other: 'Other'
 };
 const STALLS = Object.assign({}, JAM_KINDS, { 'dev-stopped': 'Dev stopped with no PR', silent: 'Session silent', 'not-started': 'Not started on its brief', 'brief-lost': 'Brief not delivered', 'nothing-moved': 'Nothing moved it' });
@@ -38,6 +40,7 @@ const AUTOPILOT = 'autopilot';
 const LEAD = 'Lead';
 const ROOM = 'room';
 const RELAY = 'the relay';
+const byHand = (j) => counted(j) && j.by !== AUTOPILOT && j.by !== LEAD && j.by !== ROOM && j.by !== RELAY;
 const SLOWEST = 3;
 const idOf = (x) => (typeof x === 'string' && /^[\w.:/#-]{1,200}$/.test(x) ? x : null);
 const ms = (iso) => Date.parse(iso);
@@ -52,12 +55,12 @@ function median(list) {
 }
 const rangeOf = (text) => (Object.hasOwn(RANGES, text) ? text : null);
 
-function blank() { return { desks: {}, room: [], reviews: [], pm: [], skills: [], spend: [], at: 0 }; }
+function blank() { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], at: 0 }; }
 function shape(store) {
   const s = store && typeof store === 'object' ? store : {};
   const out = blank();
   out.desks = s.desks && typeof s.desks === 'object' ? s.desks : {};
-  for (const k of ['room', 'reviews', 'pm', 'skills', 'spend']) if (Array.isArray(s[k])) out[k] = s[k];
+  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend']) if (Array.isArray(s[k])) out[k] = s[k];
   out.at = Number(s.at) || 0;
   return out;
 }
@@ -73,6 +76,7 @@ function prune(store, now) {
   store.reviews = keep(store.reviews, (x) => x.at);
   store.pm = keep(store.pm, (x) => x.at);
   store.skills = keep(store.skills, (x) => x.at);
+  store.findings = keep(store.findings, (x) => x.at);
   store.spend = keep(store.spend, (x) => x.at);
   return changed;
 }
@@ -99,6 +103,23 @@ function skillsOf(list, from) {
   for (const r of SKILL_ROLES) roles[r] = { sessions: 0, calls: 0 };
   for (const x of list || []) if (x.at >= from && Object.hasOwn(roles, x.role)) { roles[x.role].sessions++; roles[x.role].calls += x.calls; }
   return { roles, calls: SKILL_ROLES.reduce((a, r) => a + roles[r].calls, 0), sessions: SKILL_ROLES.reduce((a, r) => a + roles[r].sessions, 0) };
+}
+function noteRounds(store, input) {
+  const pr = idOf(input.pr);
+  if (!pr) return false;
+  let changed = false;
+  const mine = (round) => store.findings.filter((x) => x.pr === pr && x.commit === round.commit);
+  input.rounds.forEach((round, i) => {
+    const read = findings.parse(round.body);
+    if (findings.noteAll(store.findings, { pr, ticket: input.ticket, commit: round.commit, reviewer: input.reviewerOf ? input.reviewerOf(round) : null, at: round.at || Date.now(), findings: read.findings })) changed = true;
+    if (!i) return;
+    const before = input.rounds[i - 1], open = mine(before).filter((f) => f.state === 'open');
+    if (!open.length) return;
+    const touched = input.touchedOf ? input.touchedOf(before.commit, round.commit) : null;
+    findings.resolve(open, read.findings, { answered: before.answers.length > 0, touched });
+    if (open.some((f) => f.state !== 'open')) changed = true;
+  });
+  return changed;
 }
 const TOKEN_KINDS = ['input', 'cacheWrite', 'cacheRead', 'output'];
 const SPEND_TOP = 5;
@@ -383,7 +404,7 @@ function build(input) {
     numbers: {
       merged: items.length, medianMinutes: median(items.map((x) => x.minutes)), waitingOnYouHours: hours(waits.reduce((a, w) => a + w.millis, 0)),
       stalledHours: round1(stalls.reduce((a, s) => a + s.hours, 0)),
-      jamsFixedByHand: (input.jams || []).filter((j) => ms(j.at) >= from && counted(j) && j.by !== AUTOPILOT && j.by !== LEAD && j.by !== ROOM && j.by !== RELAY).length,
+      jamsFixedByHand: (input.jams || []).filter((j) => ms(j.at) >= from && byHand(j)).length,
       noHelpShare: withRun.length ? round1((withRun.filter((x) => runsOf.outcomeOf(x.run) === 'success').length / withRun.length) * 100) : null
     },
     merged: { days: mergedDays },
@@ -397,6 +418,7 @@ function build(input) {
     load: { points: bucketed((input.room || []).map((r) => [r[0], r[1], r[2] / 1048576, r[3] / 1048576]), from, size.bucket, ['cpu', 'memoryMb', 'limitMb']), delay: { points: bucketed((input.room || []).filter((r) => Number.isFinite(r[4])).map((r) => [r[0], r[4]]), from, size.bucket, ['delayMs']) } },
     lead: leadOf(input.jams, from),
     skills: skillsOf(input.skills, from),
+    findings: findings.summary(input.findings || [], from),
     spend: spendOf(input.spend, from, now, new Set(items.map((x) => x.ticket).filter(Boolean)), items.reduce((m, x) => m.set(dayOf(x.at), (m.get(dayOf(x.at)) || 0) + 1), new Map())),
     dora: dora.build({ now, from, days: size.days, updates: input.updates, reds: input.reds, tickets }),
     briefEval: briefEvalOf(input.briefEval),
@@ -428,6 +450,7 @@ function csv(data) {
   for (const p of data.desks.points) for (const s of ['working', 'idle', 'waiting', 'stuck', 'free']) add('desks', p.at, '', s, p[s]);
   for (const p of data.load.points) { add('room_load', p.at, '', 'cpu_percent_of_one_core', p.cpu); add('room_load', p.at, '', 'memory_mb', p.memoryMb); }
   for (const p of data.load.delay.points) add('relay_delay', p.at, '', 'p99_ms', p.delayMs);
+  for (const m of data.improving ? data.improving.measures : []) for (const w of ['first', 'last', 'now']) add('improving', w, m.name, m.key, m[w]);
   const lead = data.lead;
   add('lead', '', '', 'minutes_to_act_median', lead.timeToAct.medianMinutes);
   for (const x of lead.timeToAct.slowest) add('lead_slowest', '', (x.pr || x.ticket || '') + ' ' + x.kind, 'minutes', x.minutes);
@@ -451,10 +474,12 @@ function csv(data) {
   add('dora', '', 'time_to_restore', 'longest_minutes', d4.enough ? d4.restore.longestMinutes : na);
   for (const d of data.pm.days) for (const s of ['checked', 'held', 'closed', 'merged', 'moved', 'hoursSaved']) add('pm', d.day, '', s, d[s]);
   if (data.briefEval.available) for (const k of ['passed', 'total', 'score']) add('pm_brief_eval', data.briefEval.on || '', '', k, data.briefEval[k]);
+  for (const l of data.findings.labels) for (const s of ['count', 'fixNow', 'falseAlarms', 'fixed']) add('review_findings', '', l.label, s, l[s]);
+  for (const f of data.findings.files) add('finding_files', '', f.file, 'count', f.count);
   for (const r of Object.keys(data.spend.roles)) { add('estimated_cost_usd', '', r, 'usd', data.spend.roles[r].usd); add('estimated_cost_usd', '', r, 'tokens', data.spend.roles[r].tokens); }
   for (const d of data.spend.days) { add('estimated_cost_usd', d.day, '', 'usd', d.usd); add('tokens_per_merged', d.day, '', 'tokens', d.tokensPerMerged); }
   for (const r of Object.keys(data.skills.roles)) { add('skill_calls', '', r, 'calls', data.skills.roles[r].calls); add('skill_calls', '', r, 'sessions', data.skills.roles[r].sessions); }
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
-module.exports = { JAM_KINDS, leadOf, build, csv, take, prune, noteReview, noteSkills, noteSpend, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
+module.exports = { shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };

@@ -27,3 +27,10 @@ test('the Dev brief, without skills and rules, stays under ' + BUDGET + ' bytes,
   assert.ok(size < BUDGET, 'The Dev brief is ' + size + ' bytes, over the ' + BUDGET + ' byte budget. Shorten it, or raise BUDGET in relay/test/brief-size.test.js on purpose.');
   assert.ok(size >= PASTE_FROM, 'The Dev brief is ' + size + ' bytes, under ' + PASTE_FROM + ', so it would be typed as keys, not pasted (relay/typed.js).');
 });
+
+test('the Dev brief has the step that lists the findings reviewers make most often', () => {
+  const brief = tasks.briefing(widest);
+  assert.ok(brief.includes('Check what reviewers find most often'));
+  tasks.COMMON_FINDINGS.forEach((f, i) => assert.ok(brief.includes((i + 1) + '. ' + f), 'The brief lacks finding ' + (i + 1)));
+  assert.ok(brief.indexOf('most often') < brief.indexOf('gh pr checks --watch'));
+});

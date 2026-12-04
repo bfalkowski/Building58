@@ -179,7 +179,7 @@ test('rung 4, Close and merge: the PM\'s close and merge are carried out and rec
   const closed = await seat.advise(gone, { answer: 'not-needed', why: 'PR 376 put all of it on main.' });
   assert.strictEqual(closed.status, 200, JSON.stringify(closed.body));
   assert.strictEqual(closed.body.did, 'carried out');
-  let t1 = await ticket(gone);
+  const t1 = await ticket(gone);
   assert.deepStrictEqual([t1.status, t1.closedAs, t1.proposal], ['rejected', 'closed', undefined]);
   assert.ok(t1.history.some((h) => h.stage === 'proposal-approved' && h.by === 'PM' && h.action === 'close'), JSON.stringify(t1.history));
   assert.ok(t1.notes.some((n) => /PM trust is Close and merge, so the PM closed it: PR 376 put all of it on main\./.test(n.text)), JSON.stringify(t1.notes));

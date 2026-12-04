@@ -1362,7 +1362,7 @@
           "Jams"
         ],
         "summary": "Log jam",
-        "description": "Only with the relay key, and only from the room page on this computer: a session's token gets 403 person_only, except the Lead's, which may write while Let the Lead unstick the board is on (403 forbidden while it is off), and then the jam is always by Lead, outcome fixed, and since is when the Lead first named the item with POST /stuck, if it did. Writes one jam you fixed by hand, {\"kind\", \"fix\", \"ticket\", \"pr\", \"since\", \"by\", \"outcome\", \"blocked\"}. outcome is fixed (the default), passed (passed to the person) or seen (seen and never acted on), and blocked is how many PRs a shared failure channel blocked. kind is one of no-first-review, desks-full, news-untold, handed-over, waits-on-state, person-merge, merged-not-done, no-new-commit, main-red, signing-key, workflows-push, dev-idle, tunnel-down, push-refused, stuck-job, stale-cache, out-of-rounds, permission-prompt, news-behind-menu, dev-asks, not-needed, handover-starts-new, flake-blocks, check-blocks, push-hold-red-ci, update-waits or other, and fix is one line of up to 200 characters. ticket and pr are ids with no spaces, since is when it got stuck (an ISO time, not in the future and not over 90 days ago), and by is you unless given. Anything else is 400 bad_param. See The jam log.\n\nTokens: the relay key, and the token of the Lead. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "Only with the relay key, and only from the room page on this computer: a session's token gets 403 person_only, except the Lead's, which may write while Let the Lead unstick the board is on (403 forbidden while it is off), and then the jam is always by Lead, outcome fixed, and since is when the Lead first named the item with POST /stuck, if it did. Writes one jam you fixed by hand, {\"kind\", \"fix\", \"ticket\", \"pr\", \"since\", \"by\", \"outcome\", \"blocked\"}. outcome is fixed (the default), passed (passed to the person) or seen (seen and never acted on), and blocked is how many PRs a shared failure channel blocked. kind is one of no-first-review, desks-full, news-untold, handed-over, waits-on-state, person-merge, merged-not-done, no-new-commit, main-red, signing-key, workflows-push, dev-idle, tunnel-down, push-refused, stuck-job, stale-cache, out-of-rounds, permission-prompt, news-behind-menu, dev-asks, not-needed, handover-starts-new, flake-blocks, check-blocks, push-hold-red-ci, update-waits, rollback, revert, main-red-long or other, and fix is one line of up to 200 characters. ticket and pr are ids with no spaces, since is when it got stuck (an ISO time, not in the future and not over 90 days ago), and by is you unless given. Anything else is 400 bad_param. See The jam log.\n\nTokens: the relay key, and the token of the Lead. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "logJam",
         "x-tokens": [
           "the Lead"
@@ -1796,7 +1796,7 @@
           "Metrics"
         ],
         "summary": "Get metrics",
-        "description": "Only with the relay key, and only from the room page on this computer. The numbers behind the Metrics page. ?range= is 1d, 7d (the default) or 30d, and anything else is 400 bad_param. ?format=csv answers the same numbers as CSV, with the columns chart, when, label, series and value, as a download. The JSON has numbers (merged, medianMinutes, waitingOnYouHours, stalledHours, noHelpShare), and one part for each chart: merged, perTicket, where, outcomes, stalls, waits, rounds, desks, load (with delay, the relay's event-loop delay in milliseconds, the 99th percentile of each sample), lead (time to act, what the Lead fixed, passed to the person and never acted on, by kind, and the shared failure channels), skills (calls and sessions in all, and for each role in roles, from the Skill calls in the sessions' logs), spend (the estimated cost, see Cost per ticket and per role), pm, briefEval (the date, passed, total and score of the last PM-brief eval report, or only available: false when there is none) and dora (the four DORA measures: deployment, leadTime with ticketToMerge, changeFailure and restore, each with available, and enough for all four, which stay false until the Update record holds minUpdates Updates). The CSV has the same measures as dora rows. It holds only ids, times, counts, states and reason words: no ticket title or body, no prompt and no key.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "Only with the relay key, and only from the room page on this computer. The numbers behind the Metrics page. ?range= is 1d, 7d (the default) or 30d, and anything else is 400 bad_param. ?format=csv answers the same numbers as CSV, with the columns chart, when, label, series and value, as a download. The JSON has numbers (merged, medianMinutes, waitingOnYouHours, stalledHours, noHelpShare), and one part for each chart: merged, perTicket, where, outcomes, stalls, waits, rounds, desks, load (with delay, the relay's event-loop delay in milliseconds, the 99th percentile of each sample), lead (time to act, what the Lead fixed, passed to the person and never acted on, by kind, and the shared failure channels), findings (total, fixNowShare, labels with the count, fix-now count, false alarms and fixed of each label, days and files), skills (calls and sessions in all, and for each role in roles, from the Skill calls in the sessions' logs), spend (the estimated cost, see Cost per ticket and per role), pm, briefEval (the date, passed, total and score of the last PM-brief eval report, or only available: false when there is none) and dora (the four DORA measures: deployment, leadTime with ticketToMerge, changeFailure and restore, each with available, and enough for all four, which stay false until the Update record holds minUpdates Updates). The CSV has the same measures as dora rows. It holds only ids, times, counts, states and reason words: no ticket title or body, no prompt and no key.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "getMetrics",
         "x-tokens": [
           "the manager"
@@ -4748,7 +4748,7 @@
           "Tickets"
         ],
         "summary": "Propose ticket change",
-        "description": "{\"action\", \"ids\", \"why\", \"commit\"}: proposes to change a Triage or Ready ticket, or, from the Dev of a started ticket's own task, to close it as not needed. action is replace (with one or more ids), merge (with one), close (with none) or blockers (the whole new list, which can be empty). why is up to 500 characters. Nothing changes but the ticket's proposal, which holds it back. The PM's and the Lead's tokens propose, and so does the person's key, when the proposal then says You propose. Refused with 400 when an id is not on the Board, is the ticket itself, or was rejected, for every kind, and when a new blocker already waits for the ticket. A ticket that is starting, started, done or rejected gets 409, or 403 for a session's token, with one exception: the Dev of a started ticket's own task. That Dev sends action close with commit, a hash of 7 to 40 hex digits that must be on the task's base (git merge-base --is-ancestor in the task's repo), and why, one line of 1 to 500 characters. The task goes to done at once, which frees its slot and desk, the Dev's session ends once it has answered, a not-needed jam is written by the relay, and the ticket stays started with a close proposal that holds the full commit. The answer is did: proposed, or carried out when PM trust is Close and merge and the relay approved it as the PM. Approving it sets the ticket Done with closedAs not-needed and notNeeded (commit, reason, who). Declining it puts the task back to building. That Dev gets 403 for any other action or ticket, 409 not_on_main for a commit that is not on the base, has_pr for a task with a PR and bad_move for a task that is done, and 400 for a missing or malformed commit or reason. See When the work is already on main and Proposals.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "{\"action\", \"ids\", \"why\", \"commit\"}: proposes to change a Triage or Ready ticket, or, from the Dev of a started ticket's own task, to close it as not needed. action is replace (with one or more ids), merge (with one), close (with none) or blockers (the whole new list, which can be empty). why is up to 500 characters. Nothing changes but the ticket's proposal, which holds it back. The PM's and the Lead's tokens propose, and so does the person's key, when the proposal then says You propose. Refused with 400 when an id is not on the Board, is the ticket itself, or was rejected, for every kind, and when a new blocker already waits for the ticket. A ticket that is starting, started, done or rejected gets 409, or 403 for a session's token, with one exception: the Dev of a started ticket's own task. That Dev sends action close with commit, a hash of 7 to 40 hex digits that must be on the task's base (git merge-base --is-ancestor in the task's repo) and, when the base has a remote, on the remote's copy of it, which the relay fetches first (a base that is not on the remote yet, or a remote that cannot be reached, is refused too), and why, one line of 1 to 500 characters. The task goes to done at once, which frees its slot and desk, the Dev's session ends once it has answered, a not-needed jam is written by the relay, and the ticket stays started with a close proposal that holds the full commit. The answer is did: proposed, or carried out when PM trust is Close and merge and the relay approved it as the PM. Approving it sets the ticket Done with closedAs not-needed and notNeeded (commit, reason, who). Declining it puts the task back to building. That Dev gets 403 for any other action or ticket, 409 not_on_main for a commit that is not on the base, has_pr for a task with a PR and bad_move for a task that is done, and 400 for a missing or malformed commit or reason. See When the work is already on main and Proposals.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "proposeTicketChange",
         "x-tokens": [
           "any session"
@@ -6331,6 +6331,9 @@
               "check-blocks",
               "push-hold-red-ci",
               "update-waits",
+              "rollback",
+              "revert",
+              "main-red-long",
               "other"
             ]
           },
@@ -7101,6 +7104,45 @@
             ],
             "additionalProperties": true
           },
+          "findings": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "fixNowShare": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "total",
+              "labels",
+              "days",
+              "files"
+            ],
+            "additionalProperties": true
+          },
           "skills": {
             "type": "object",
             "properties": {
@@ -7425,6 +7467,121 @@
             ],
             "additionalProperties": true
           },
+          "improving": {
+            "type": "object",
+            "properties": {
+              "available": {
+                "type": "boolean"
+              },
+              "since": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "daysKept": {
+                "type": "number"
+              },
+              "weeks": {
+                "type": "object"
+              },
+              "measures": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "better": {
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down"
+                      ]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "first": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "last": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "now": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "arrow": {
+                      "type": "string"
+                    },
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "better",
+                        "worse",
+                        "same",
+                        "unknown"
+                      ]
+                    },
+                    "sinceFirst": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "firstDays": {
+                      "type": "number"
+                    },
+                    "lastDays": {
+                      "type": "number"
+                    },
+                    "nowDays": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "name",
+                    "first",
+                    "last",
+                    "now",
+                    "arrow",
+                    "verdict",
+                    "line"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "available",
+              "measures",
+              "labels"
+            ],
+            "additionalProperties": true
+          },
           "pm": {
             "type": "object",
             "properties": {
@@ -7496,10 +7653,12 @@
           "load",
           "lead",
           "skills",
+          "findings",
           "spend",
           "pm",
           "briefEval",
-          "dora"
+          "dora",
+          "improving"
         ],
         "additionalProperties": true
       },

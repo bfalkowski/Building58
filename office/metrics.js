@@ -213,6 +213,29 @@
     tiles.innerHTML = list.map(function (t) { return '<div class="tile"><div class="k">' + esc(t[0]) + '</div><div class="v">' + esc(t[1]) + '</div><div class="d">' + esc(t[2]) + '</div></div>'; }).join('');
   }
 
+  function drawImproving(d) {
+    var x = d.improving;
+    var c = card('improving', 'Improving', x && x.available ? 'The room week by week: this week, the week before, and the first week recorded, since ' + x.since + '. A week is the last 7 days.' : 'The room week by week. It fills in as the room merges tickets.', true);
+    if (!x || !x.available) return empty(c);
+    var box = document.createElement('div');
+    box.className = 'improving';
+    box.innerHTML = x.measures.map(function (m) {
+      var first = m.first === null ? 'no number' : m.first + m.unit;
+      return '<div class="tile improve ' + esc(m.verdict) + '"><div class="k">' + esc(m.name) + '</div><div class="v">' + esc(m.arrow) + ' ' + esc(m.now === null ? 'none' : m.now + m.unit) + '</div><div class="d">' + esc(m.line) + '</div><div class="how">First week recorded: ' + esc(first) + '. ' + esc(m.note) + '</div></div>';
+    }).join('');
+    c.appendChild(box);
+    if (x.labels.length) {
+      var h = document.createElement('p');
+      h.className = 'q';
+      h.textContent = 'Fix-now findings per PR, and false alarms, by label: this week, and the week before.';
+      c.appendChild(h);
+      table(c, ['Label', 'Fix now per PR', 'Last week', 'False alarms', 'Last week'], x.labels.map(function (l) { return [l.label, l.fixNowPerPr === null ? '' : l.fixNowPerPr, l.lastFixNowPerPr === null ? '' : l.lastFixNowPerPr, l.falseAlarms, l.lastFalseAlarms]; }));
+      var t = c.querySelector('table.data');
+      t.hidden = false;
+      c.querySelector('.tbl-btn').hidden = true;
+    } else table(c, ['Measure', 'First week', 'Last week', 'This week'], x.measures.map(function (m) { return [m.name, m.first === null ? '' : m.first, m.last === null ? '' : m.last, m.now === null ? '' : m.now]; }));
+  }
+
   function drawDora(d) {
     var x = d.dora, c = card('dora', 'DORA: how fast and how safely changes reach the room', 'The four DORA measures for the range, from the record of each Update. Each tile says how its number is counted.', true);
     var NO = 'not enough data';
@@ -350,6 +373,18 @@
       table(mem, ['Time', 'Memory MB', 'Limit MB'], pts.map(function (p, i) { return [xs[i], p.memoryMb, p.limitMb]; }));
     }
   }
+  function drawFindings(d) {
+    var f = d.findings, c = card('findings', 'Review findings by label', f.total ? f.total + ' findings. ' + (f.fixNowShare === null ? '' : f.fixNowShare + '% are fix now.') : 'What reviewers found, by label, with the share to fix now and the false alarms.', true);
+    if (!f.total) return empty(c);
+    var shown = f.labels.filter(function (l) { return l.count; }).sort(function (a, b) { return b.count - a.count; });
+    var names = shown.slice(0, 5).map(function (l) { return l.label; });
+    var series = names.map(function (n) { return { name: n, vals: f.days.map(function (x) { return x.counts[n] || 0; }) }; });
+    series.push({ name: 'rest', vals: f.days.map(function (x) { return Object.keys(x.counts).filter(function (k) { return names.indexOf(k) < 0; }).reduce(function (a, k) { return a + x.counts[k]; }, 0); }) });
+    legend(c, series.map(function (x) { return x.name; }));
+    stackedBars(c, f.days.map(function (x) { return dayText(x.day); }), series, String, { whole: true });
+    table(c, ['Label', 'Findings', 'Fix now', 'False alarms', 'Fixed'], f.labels.map(function (l) { return [l.label, l.count, l.fixNow, l.falseAlarms, l.fixed]; }));
+    table(c, ['File', 'Findings'], f.files.map(function (x) { return [x.file, x.count]; }));
+  }
   function drawPm(d) {
     var c = card('pm', 'PM', 'Tickets the PM checked, and the hours of building its holds, closes and merges saved.', true);
     if (!d.pm.available) return empty(c, 'No data yet. This fills in once the PM keeps its verdicts.');
@@ -381,7 +416,7 @@
     hideTip();
     if (!data) return;
     drawTiles(data);
-    [drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
+    [drawImproving, drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawFindings, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
     document.body.dataset.drawn = range;
   }
 
