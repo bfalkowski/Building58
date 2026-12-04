@@ -2,8 +2,8 @@
 // It takes one of the three desks kept for the Lead, the PM and the manager (relay/terminal.js), so workers keep six.
 // Its token reaches only what the watch and the brake need (relay/token-routes.js). A start that fails is tried
 // again after RETRY_MS, with a longer wait each time, up to MAX_WAIT_MS. A seat that ends within STABLE_MS of
-// starting counts as a failed try. The count clears only after one ran that long. Nothing starts while the relay closes or an
-// update is under way. RELAY_MANAGER_SEAT=0 turns it off. See docs/manual/roles.html#manager-session.
+// starting counts as a failed try. The count clears only after one ran that long. Nothing starts while the relay
+// closes or an update is under way. RELAY_MANAGER_SEAT=0 turns it off. See docs/manual/roles.html#manager-session.
 'use strict';
 const path = require('path');
 const terminal = require('./terminal.js');
