@@ -1,0 +1,55 @@
+// Which skill steps a Dev session ran, read from the calls in Claude Code's transcript of it (relay/seat-steps.js
+// hands them over in order). A skill ran when the session called it with the Skill tool, started it with an Agent
+// call that names it, read its whole SKILL.md (a skill only a person can run cannot be called), or the relay
+// typed its slash command as the session's first message. A part of a SKILL.md, such as the Read tool with a
+// limit or a cat piped into head, does not count. A skill was asked for when the brief names it.
+// The record holds skill names and flags only, no words from the session. The share of PRs opened with no
+// self-review (code-review before the first gh pr create) is on the Metrics page (docs/manual/how-it-works.html).
+'use strict';
+
+const SELF_REVIEW = 'mattpocock-skills:code-review';
+const COMMAND = /<command-name>\/?([\w.:-]+)<\/command-name>|^\s*\/([\w.-]+:[\w.-]+)(?=\s|$)/;
+const SKILL_FILE = /([^\s'"]*skills\/([\w.-]+)\/SKILL\.md)/;
+const PARTIAL = /\|\s*\w|\b(head|tail|sed|grep|awk|wc)\b/;
+
+function classify(name, input) {
+  const i = input && typeof input === 'object' ? input : {};
+  if (name === 'Skill') return typeof i.skill === 'string' ? { k: 'skill', name: i.skill.slice(0, 100) } : null;
+  if (name === 'Agent' || name === 'Task') return { k: 'agent', text: [i.subagent_type, i.description, i.prompt].filter((x) => typeof x === 'string').join(' ').slice(0, 4000) };
+  if (name === 'Read') {
+    const m = typeof i.file_path === 'string' && SKILL_FILE.exec(i.file_path);
+    return m ? { k: 'read', skill: m[2], whole: !(Number(i.limit) > 0) && !(Number(i.offset) > 1) } : null;
+  }
+  if (name === 'Bash' && typeof i.command === 'string') {
+    if (/\bgh\s+pr\s+create\b/.test(i.command)) return { k: 'pr' };
+    const m = SKILL_FILE.exec(i.command);
+    return m ? { k: 'read', skill: m[2], whole: /\bcat\b/.test(i.command) && !PARTIAL.test(i.command.replace(/\bcat\b/, '')) } : null;
+  }
+  return null;
+}
+
+const short = (n) => String(n).split(':').pop();
+const named = (text, n) => new RegExp('(^|[^\\w:-])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])').test(text);
+
+function measure(events, first, wanted) {
+  const text = String(first || ''), want = wanted || [];
+  const typed = COMMAND.exec(text), typedName = typed ? typed[1] || typed[2] : null;
+  const asked = want.filter((n) => named(text, n) || n === typedName);
+  const at = new Map();
+  const mark = (n, i) => { if (!at.has(n)) at.set(n, i); };
+  if (typedName && want.includes(typedName)) mark(typedName, -1);
+  const list = events || [];
+  list.forEach((e, i) => {
+    if (!e) return;
+    for (const n of want) {
+      if (e.k === 'skill' && (e.name === n || e.name === short(n))) mark(n, i);
+      else if (e.k === 'read' && e.whole && e.skill === short(n)) mark(n, i);
+      else if (e.k === 'agent' && named(e.text, n)) mark(n, i);
+    }
+  });
+  const pr = list.findIndex((e) => e && e.k === 'pr');
+  const review = at.has(SELF_REVIEW) && (pr < 0 || at.get(SELF_REVIEW) < pr);
+  return { asked, ran: want.filter((n) => at.has(n)), pr: pr >= 0, review };
+}
+
+module.exports = { classify, measure, SELF_REVIEW };

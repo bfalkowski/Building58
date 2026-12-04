@@ -12,6 +12,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const seatBoundary = require('./seat-boundary.js');
+const skillSteps = require('./skill-steps.js');
 
 const PRICES = [
   { model: 'claude-fable-5-1', input: 10, output: 50, cacheRead: 0.25 },
@@ -40,7 +41,7 @@ function costOf(model, u) {
 }
 
 const STEP = { brief: 4000, prompt: 2000, says: 4000, runs: 1000, result: 1500 };
-const MAX_STEPS = 400, MAX_CHARS = 200000;
+const MAX_STEPS = 400, MAX_CHARS = 200000, MAX_FIRST = 40000;
 const REMINDER = /<system-reminder>[\s\S]*?(<\/system-reminder>|$)/g;
 const PASTED = /<\/?pasted_content[^>]*>/g;
 const clean = (s) => String(s || '').replace(REMINDER, '').replace(PASTED, '').trim();
@@ -52,8 +53,8 @@ function fileOf(cwd, sessionId, configDir) {
 }
 
 function read(file, opts) {
-  const withSteps = !(opts && opts.steps === false);
-  const out = { found: false, steps: [], truncated: false, worked: false, skills: 0, tokens: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, usd: 0, unpriced: [] };
+  const withSteps = !(opts && opts.steps === false), withCalls = !!(opts && opts.calls);
+  const out = { found: false, steps: [], truncated: false, worked: false, skills: 0, events: [], first: '', tokens: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, usd: 0, unpriced: [] };
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return out; }
   out.found = true;
@@ -83,9 +84,11 @@ function read(file, opts) {
         const s = clean(p.text);
         if (!s) continue;
         if (e.type === 'assistant') add('says', s);
-        else { add(briefed ? 'prompt' : 'brief', s); briefed = true; }
+        else { if (withCalls && !briefed) out.first = s.slice(0, MAX_FIRST); add(briefed ? 'prompt' : 'brief', s); briefed = true; }
       } else if (p.type === 'tool_use') {
         if (p.name === 'Skill') out.skills++;
+        const event = withCalls && skillSteps.classify(p.name, p.input);
+        if (event) out.events.push(event);
         const input = p.input || {};
         const s = typeof input.command === 'string' ? input.command : JSON.stringify(input);
         add('runs', s, { tool: String(p.name || 'tool') });
