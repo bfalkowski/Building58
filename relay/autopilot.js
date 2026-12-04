@@ -375,7 +375,7 @@ function mergeTest(channel, task, rec, decide, head, dev = terminal.find(channel
 }
 function forPersonMerge(channel, task, rec, pr, locked) {
   const v = latest(rec);
-  const d = mergeTest(channel, task, rec, (x, gone) => plan.forReviewed(pr, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr)), pr.headRefOid);
+  const d = mergeTest(channel, task, rec, (x, gone) => plan.forReviewed(pr, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr), plan.baseOf(task)), pr.headRefOid);
   return { ...plan.forPersonMerge(pr, locked, v, d), d };
 }
 async function follow(channel, task) {
@@ -429,7 +429,7 @@ async function lookAtPersons(channel, task) {
   if (!got || !isOn(channel) || got.pr.state !== 'OPEN') return;
   const { pr, files } = got;
   const v = latest(rec);
-  const d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr)), pr.headRefOid, dev);
+  const d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr), plan.baseOf(task)), pr.headRefOid, dev);
   if (task.bringBack && !(d.act === 'bring-back' && d.for === 'fix')) { delete task.bringBack; tasks.save(); }
   if (d.act === 'bring-back' && ['fix', 'conflict'].includes(d.for)) await bringBack(channel, task, rec, d, d.for === 'fix' ? v.commit : pr.headRefOid, pr);
 }
@@ -443,10 +443,10 @@ async function lookAt(channel, task) {
   if (pr.state === 'OPEN' && rec.mergedHead === pr.headRefOid) { rec.why = 'Merged, but GitHub still shows the PR open.'; rec.act = 'wait'; return; }
   if (await noCheck(channel, task, rec, pr)) return;
   const v = latest(rec);
-  let d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr)), pr.headRefOid, dev);
+  let d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr), plan.baseOf(task)), pr.headRefOid, dev);
   if (d.act === 'merge') {
     const ex = await exhibitOf(task, pr);
-    if (ex !== undefined) d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, ex, reviews.noReview(channel, task.pr)), pr.headRefOid, dev);
+    if (ex !== undefined) d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, ex, reviews.noReview(channel, task.pr), plan.baseOf(task)), pr.headRefOid, dev);
   }
   rec.why = d.why; rec.act = d.act;
   if (task.bringBack && !(d.act === 'bring-back' && d.for === 'fix')) { delete task.bringBack; tasks.save(); }
@@ -458,9 +458,9 @@ async function lookAt(channel, task) {
     const turn = chOf(channel).apiTurn && tasks.list(channel).some((x) => x.pr === c.apiTurn && x.pr !== task.pr && open(channel, x)) ? c.apiTurn : null;
     const seq = c.apiSeq || 0;
     if (plan.touchesApi(files) && task.worktree && rec.apiSeq !== seq && await holdsAll((args) => git(task.worktree, args), headsSince(c.apiHeads, rec.apiSeq || 0, seq), pr.headRefOid)) { rec.apiSeq = seq; save(); }
-    const order = plan.apiTurn({ touches: plan.touchesApi(files), seen: rec.apiSeq, seq: c.apiSeq || 0, asked: rec.apiAsked, head: pr.headRefOid, turn: turn && number(turn), me: number(task.pr) });
+    const order = plan.apiTurn({ touches: plan.touchesApi(files), seen: rec.apiSeq, seq: c.apiSeq || 0, asked: rec.apiAsked, head: pr.headRefOid, turn: turn && number(turn), me: number(task.pr), base: plan.baseOf(task) });
     if (order.act === 'wait') { rec.why = order.why; rec.act = 'wait'; return; }
-    if (order.act === 'ask-main') { askApiMain(channel, task, rec, pr); rec.why = 'Its Dev was asked to merge main before it merges.'; rec.act = 'wait'; return; }
+    if (order.act === 'ask-main') { askApiMain(channel, task, rec, pr); rec.why = 'Its Dev was asked to merge ' + plan.baseOf(task) + ' before it merges.'; rec.act = 'wait'; return; }
     if (c.merged >= MAX_MERGES_A_DAY()) { rec.why = 'Ready to merge, but Autopilot has merged ' + MAX_MERGES_A_DAY() + ' PRs today, its limit. Merge it yourself, or wait for tomorrow.'; return; }
     if (!(await prComments.checkNow(channel, task))) { rec.why = 'Ready to merge, but its comments could not be read, so it waits for the next look.'; return; }
     if (rec.handedOver) return;
@@ -468,7 +468,7 @@ async function lookAt(channel, task) {
     const again = await ghDoor.pr(task.pr, task.repo, { fresh: true }).catch((e) => ({ failed: e.message }));
     if (again.failed) { rec.why = 'Ready to merge, but gh could not read the PR again just before: ' + again.failed; rec.act = 'wait'; return; }
     const lastEx = await exhibitOf(task, again);
-    const last = mergeTest(channel, task, rec, (x, gone) => plan.forPr(again, files, x, roundsOf(rec), MAX_ROUNDS(), gone, lastEx, reviews.noReview(channel, task.pr)), again.headRefOid);
+    const last = mergeTest(channel, task, rec, (x, gone) => plan.forPr(again, files, x, roundsOf(rec), MAX_ROUNDS(), gone, lastEx, reviews.noReview(channel, task.pr), plan.baseOf(task)), again.headRefOid);
     if (last.act !== 'merge') { rec.why = last.why; rec.act = last.act; return; }
     try { await gh(['pr', 'merge', task.pr, '--merge', '--match-head-commit', pr.headRefOid], task.repo); } catch (e) {
       const now = await ghDoor.pr(task.pr, task.repo, { fresh: true }).catch(() => null);
@@ -487,12 +487,12 @@ async function lookAt(channel, task) {
   } else if (d.act === 'person') handOver(channel, task, rec, d.why, d.reason, (v && v.commit) || pr.headRefOid);
 }
 const CONFLICT_KEY = (task) => 'autopilot-conflict ' + task.pr;
-const MERGE_MAIN = ' ' + conflictText.STEPS + ' A follow-up review checks how you resolved it.';
+const mergeBase = (task) => ' ' + conflictText.STEPS(plan.baseOf(task)) + ' A follow-up review checks how you resolved it.';
 async function conflictAsk(channel, task, rec, pr, dev) {
-  const again = rec.conflictAsks > 1;
+  const again = rec.conflictAsks > 1, base = plan.baseOf(task);
   const jobs = again && dev ? stuckJobsOf(dev).map((j) => ({ command: oneLine(j.command, 120), minutes: Math.floor((Date.now() - j.since) / 60000) })) : [];
-  const files = again ? await conflictText.conflictFiles(task.worktree) : [];
-  const text = again ? conflictText.retry(task.pr, pr.headRefOid, task.branch, files, jobs) : 'Your PR ' + task.pr + ' was reviewed, but it conflicts with main.' + MERGE_MAIN;
+  const files = again ? await conflictText.conflictFiles(task.worktree, base) : [];
+  const text = again ? conflictText.retry(task.pr, pr.headRefOid, task.branch, files, jobs, base) : 'Your PR ' + task.pr + ' was reviewed, but it conflicts with ' + base + '.' + mergeBase(task);
   delivery.save(channel, { key: CONFLICT_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text,
     on: (what) => {
       if (rec.conflictAt !== pr.headRefOid) return;
@@ -513,20 +513,20 @@ async function askToMergeMain(channel, task, rec, pr, dev) {
   const merged = !same && !!rec.conflictAt && !!task.worktree && await mergedMain((args) => git(task.worktree, args), rec.conflictAt, pr.headRefOid);
   const step = plan.conflictStep({ known: !!rec.conflictAt, sameHead: same, dropped, mergedMain: merged, mainMerges: rec.mainMerges || 0, asks: rec.conflictAsks || 1, cap: MAIN_MERGES() });
   if (step.act === 'wait') return false;
-  const at = pr.headRefOid.slice(0, 7);
+  const at = pr.headRefOid.slice(0, 7), base = plan.baseOf(task);
   if (step.act === 'person' && step.reason === 'main-kept-moving') {
     rec.mainMerges = step.merges;
-    handOver(channel, task, rec, 'Main kept moving. Its Dev merged main into PR ' + number(task.pr) + ' ' + step.merges + ' times in a row as asked, and the PR conflicted again each time, now at ' + at + '. Merge main yourself when other PRs stop merging, then move the card back to Autopilot.', 'main-kept-moving', pr.headRefOid);
+    handOver(channel, task, rec, 'Main kept moving. Its Dev merged ' + base + ' into PR ' + number(task.pr) + ' ' + step.merges + ' times in a row as asked, and the PR conflicted again each time, now at ' + at + '. Merge ' + base + ' yourself when other PRs stop merging, then move the card back to Autopilot.', 'main-kept-moving', pr.headRefOid);
     return true;
   }
   if (step.act === 'person') {
-    handOver(channel, task, rec, 'Its Dev was asked twice to merge main into PR ' + number(task.pr) + ' at ' + at + ', and each turn ended without it. Merge main yourself, or tell the Dev to, then move the card back to Autopilot.', 'conflict-dropped', pr.headRefOid);
+    handOver(channel, task, rec, 'Its Dev was asked twice to merge ' + base + ' into PR ' + number(task.pr) + ' at ' + at + ', and each turn ended without it. Merge ' + base + ' yourself, or tell the Dev to, then move the card back to Autopilot.', 'conflict-dropped', pr.headRefOid);
     return true;
   }
   rec.mainMerges = step.merges; rec.conflictAsks = step.asks;
-  if (step.moved) note(channel, 'PR ' + number(task.pr) + ' conflicts again at ' + at + ' after its Dev merged main, since main moved. That is not counted against the Dev, so it was asked again.');
-  else if (!step.first) note(channel, 'PR ' + number(task.pr) + ' still conflicts with main after its Dev\'s turn ended, so its Dev was asked once more.');
-  else note(channel, 'PR ' + number(task.pr) + ' conflicts with main, so its Dev was asked to merge main.');
+  if (step.moved) note(channel, 'PR ' + number(task.pr) + ' conflicts again at ' + at + ' after its Dev merged ' + base + ', since ' + base + ' moved. That is not counted against the Dev, so it was asked again.');
+  else if (!step.first) note(channel, 'PR ' + number(task.pr) + ' still conflicts with ' + base + ' after its Dev\'s turn ended, so its Dev was asked once more.');
+  else note(channel, 'PR ' + number(task.pr) + ' conflicts with ' + base + ', so its Dev was asked to merge ' + base + '.');
   rec.conflictAt = pr.headRefOid; rec.conflictTypedAt = null; rec.conflictTurnAt = null; rec.conflictExpired = false; rec.apiSeq = chOf(channel).apiSeq || 0; save();
   await conflictAsk(channel, task, rec, pr, dev);
   return false;
@@ -536,8 +536,8 @@ function askApiMain(channel, task, rec, pr) {
   const c = chOf(channel);
   c.apiTurn = task.pr; rec.apiAsked = { seq: c.apiSeq || 0, head: pr.headRefOid }; save();
   delivery.save(channel, { key: APIMAIN_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
-    text: 'Your PR ' + task.pr + ' is ready to merge, but another PR that changes the API version merged first.' + MERGE_MAIN });
-  note(channel, 'PR ' + number(task.pr) + ' changes the API version, and another PR that does merged first, so its Dev was asked to merge main before it merges.');
+    text: 'Your PR ' + task.pr + ' is ready to merge, but another PR that changes the API version merged first.' + mergeBase(task) });
+  note(channel, 'PR ' + number(task.pr) + ' changes the API version, and another PR that does merged first, so its Dev was asked to merge ' + plan.baseOf(task) + ' before it merges.');
 }
 const WAITS_FOR_ROOM = ['wip_limit', 'full', 'running'];
 const REDBACK_KEY = (task) => 'autopilot-red-back ' + task.pr;
@@ -554,7 +554,7 @@ function tellAgain(channel, task, rec, d, pr) {
 const NEWS_BACKS = 3;
 async function bringBack(channel, task, rec, d, commit, pr) {
   const giveUp = (c, t, r, why, reason, head) => (mineTask(t) ? handOver(c, t, r, why, reason, head) : (r.act = 'wait', r.why = why, save()));
-  const name = task.ticket || 'Task ' + task.id, what = { fix: 'the fixes the last review asks for', news: 'review news it was never told', red: 'the failed check' }[d.for] || 'a merge of main';
+  const name = task.ticket || 'Task ' + task.id, what = { fix: 'the fixes the last review asks for', news: 'review news it was never told', red: 'the failed check' }[d.for] || 'a merge of ' + plan.baseOf(task);
   const step = ' Press Bring back on its task, then move its card back to Autopilot.';
   const key = d.for + ' ' + commit + (d.for === 'news' && task.reviews && task.reviews.newest ? ' ' + task.reviews.newest : '');
   const perHead = rec.newsBacks && rec.newsBacks.head === commit ? rec.newsBacks.n : 0;
