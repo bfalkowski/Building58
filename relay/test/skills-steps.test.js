@@ -144,6 +144,10 @@ test('slash names a person-only skill on the role\'s list, and startWith puts it
   assert.strictEqual(skills.startWith(null, 'Your task.'), 'Your task.');
   assert.ok(!skills.brief('dev', { started: 'mattpocock-skills:implement' }).includes('implement'), 'the paragraph leaves out the skill the relay typed');
   assert.ok(skills.brief('dev').includes('implement'), 'and keeps it for a role that was not started with it');
+  const counts = 'The command typed for you counts as run: list it.';
+  assert.ok(skills.brief('dev', { started: 'mattpocock-skills:implement' }).includes(counts), 'a Dev started with a command is told the command counts in the Skills run line');
+  assert.ok(!skills.brief('dev').includes(counts), 'a Dev with no typed command is not');
+  assert.ok(!skills.brief('reviewer', { started: 'mattpocock-skills:code-review' }).includes(counts), 'and neither is a reviewer');
   config.set({ values: { devExtraSkills: 'other:implement' } });
   assert.strictEqual(skills.slash('dev', 'mattpocock-skills:implement'), 'mattpocock-skills:implement', 'another plugin\'s implement on the extras is not typed in its place');
   assert.strictEqual(skills.slash('dev', 'other:implement'), 'other:implement', 'and is typed when it is asked for by its full name');
