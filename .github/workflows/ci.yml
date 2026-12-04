@@ -38,13 +38,16 @@ jobs:
 
   # What the change touches, so the jobs after it skip what it cannot break. A change to docs only
   # (docs/, design/ and Markdown files) needs only the manual's checks: its links, its anchors, no em
-  # dashes, and docs/openapi.json built from its route tables with a new version for a change. A run with no pull request, on main, weekly or by hand, runs everything.
+  # dashes, and docs/openapi.json built from its route tables with a new version for a change. A change
+  # touches the page when it changes office/, shared/, index.html, relay/test/browser/,
+  # relay/test/helpers.js, package.json, package-lock.json or this workflow. A run with no pull request, on main, weekly or by hand, runs everything.
   changes:
     name: What changed
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     outputs:
       docs: ${{ steps.look.outputs.docs }}
+      page: ${{ steps.look.outputs.page }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -58,6 +61,7 @@ jobs:
           files=$(git diff --name-only "$BASE" HEAD 2>/dev/null || echo unknown)
           echo "$files"
           if [ -n "$files" ] && [ "$files" != unknown ] && ! echo "$files" | grep -qvE '^(docs/|design/)|\.md$'; then echo "Docs only."; echo "docs=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -z "$files" ] || [ "$files" = unknown ] || echo "$files" | grep -qE '^(office/|shared/|index\.html$|relay/test/browser/|relay/test/helpers\.js$|package\.json$|package-lock\.json$|\.github/workflows/ci\.yml$)'; then echo "Touches the page."; echo "page=true" >> "$GITHUB_OUTPUT"; fi
 
   # Lint and npm test. The weekly and by-hand runs also use Node 24, the oldest Node we support. A push
   # to main runs what a pull request runs.
@@ -102,11 +106,14 @@ jobs:
         run: npm test
 
   # The office page in a real browser (relay/test/browser/), on the current LTS only. The tests serve
-  # three.js and xterm from node_modules, so a slow CDN cannot fail them.
+  # three.js and xterm from node_modules, so a slow CDN cannot fail them. A pull request runs it only
+  # when it touches the page (the changes job's page output), so a relay-only change skips it. A push
+  # to main, the weekly run and a run by hand still run it, so a relay change that breaks the page is
+  # found on main minutes after the merge. A skipped job passes the pipeline check.
   browser:
     name: the office page in a browser
     needs: changes
-    if: needs.changes.outputs.docs != 'true'
+    if: github.event_name != 'pull_request' || needs.changes.outputs.page == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 25
     steps:
