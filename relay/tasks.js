@@ -13,6 +13,7 @@ const files = require('./store.js');
 const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const { claim } = require('./lockfile.js');
+const { serial } = require('./repo-lock.js');
 const pipeline = require('./pipeline.js');
 const gh = require('./gh.js');
 const config = require('./config.js');
@@ -107,7 +108,7 @@ async function checkRemote(top, base) {
   try {
     const ask = await askRemote(top);
     theirs = (await git(top, ['ls-remote', '--exit-code', '--heads', remote, ref], ask)).split(/\s/)[0];
-    await mending(top, ['fetch', '--quiet', '--no-tags', remote, '+' + ref + ':refs/remotes/' + remote + '/' + base], ask, () => {});
+    await serial(top, () => mending(top, ['fetch', '--quiet', '--no-tags', remote, '+' + ref + ':refs/remotes/' + remote + '/' + base], ask, () => {}));
   } catch (e) {
     return { start: base, remote, state: e.code === 2 ? 'unpushed' : 'unreachable' };
   }
@@ -219,7 +220,7 @@ async function createTask(channel, body, ctx) {
   let checked;
   try {
     checked = await checkRemote(top, base);
-    await git(top, ['worktree', 'add', '-b', branch, worktree, checked.start]);
+    await serial(top, () => git(top, ['worktree', 'add', '-b', branch, worktree, checked.start]));
     await linkModules(top, worktree);
   } catch (e) { return [500, { ok: false, error: 'git', message: e.message }]; }
   let env = null, envProblem = null;
@@ -234,7 +235,7 @@ async function createTask(channel, body, ctx) {
   if (envProblem) record(task, { type: 'note', note: 'The checkout has no stub ' + stubEnv.NAME + ': ' + envProblem });
   const started = startWorker(channel, task, ctx, body);
   if (started.status >= 400) {
-    await git(top, ['worktree', 'remove', worktree]).then(() => git(top, ['branch', '-D', branch])).catch((e) => ctx.log('Could not clean up ' + worktree + ': ' + e.message));
+    await serial(top, () => git(top, ['worktree', 'remove', worktree])).then(() => git(top, ['branch', '-D', branch])).catch((e) => ctx.log('Could not clean up ' + worktree + ': ' + e.message));
     return [started.status, started.body];
   }
   tasksOf(channel).push(task);
@@ -344,7 +345,7 @@ async function clean(channel, task, body) {
   const late = await ask();
   if (late) return late;
   if (fs.existsSync(task.worktree)) {
-    try { await git(task.repo, ['worktree', 'remove', task.worktree]); } catch (e) {
+    try { await serial(task.repo, () => git(task.repo, ['worktree', 'remove', task.worktree])); } catch (e) {
       return [409, { ok: false, error: 'dirty', message: 'Git kept the checkout: ' + e.message }];
     }
   }
