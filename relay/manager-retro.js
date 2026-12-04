@@ -19,6 +19,7 @@ const { claim } = require('./lockfile.js');
 const { oneLine } = require('./clean.js');
 const { JAM_KINDS } = require('./metrics-plan.js');
 const plan = require('./manager-retro-plan.js');
+const skills = require('./skills.js');
 
 const FILE = state.file('manager-retro.json', 'RELAY_MANAGER_RETRO_FILE');
 const ownsFile = claim(FILE);
@@ -73,7 +74,7 @@ async function start(channel, now, why, stalls) {
   c.startedAt = now; c.runs++; c.sorted = null; c.posted = false;
   save();
   const f = facts(channel, now, stalls);
-  delivery.promptOnce(channel, manager.id, oneLine(promptText(f, why), 3000), () => {});
+  delivery.promptOnce(channel, manager.id, skills.startWith(skills.slash('manager', skills.RETRO_SKILL), oneLine(promptText(f, why), 3000)), () => {});
   try { await sort(channel, now); } catch (e) { console.error('The retro could not sort the follow-ups: ' + e.message); }
   return { ok: true, started: true };
 }
