@@ -1,7 +1,8 @@
 // The manager's office (office/office.js), on the room page with WebGL off: the people still walk
 // without a scene. The manager starts at his desk in the glass office on the executive floor, a round
 // takes him out through its door, down in the elevator to the main floor, and back up to his desk, the
-// Lead can ride up and sit, and nobody else goes up or through a wall.
+// Lead can ride up and sit, and nobody else goes up or through a wall. A position a test checks is the one the
+// page saw on the frame of the event waited for: at speed 8 he walks on while a later call crosses to the page.
 'use strict';
 const assert = require('node:assert');
 const test = require('node:test');
@@ -15,6 +16,7 @@ const BACK_WALL = -5;  // the main floor's back wall: nobody on that floor goes 
 const OFFICE = { x0: -1, x1: 5, z0: -5, z1: -0.4 };  // the glass office, on the executive floor
 const inside = (d) => d.floor === 'exec' && d.pos[0] > OFFICE.x0 && d.pos[0] < OFFICE.x1 && d.pos[1] > OFFICE.z0 && d.pos[1] < OFFICE.z1;
 const LIFT_X = -3.55;  // the elevator doors, on both floors
+const snap = async (p, fn, arg) => (await p.page.waitForFunction(fn, arg)).jsonValue();
 
 pageTest('the manager works in his office, goes out through its door and down in the elevator on a round, and comes back up to his desk', get, async (p) => {
   await p.open();
@@ -31,12 +33,10 @@ pageTest('the manager works in his office, goes out through its door and down in
   // The door opens for him on his way out, before he reaches it.
   await until(p, (o) => { const d = window.run.debug('manager'); return d.door > 1 && d.floor === 'exec' && d.pos[1] < o; }, OFFICE.z1);
   // He comes out through the door, in the middle of the opening, onto the executive floor.
-  await until(p, (o) => { const d = window.run.debug('manager'); return d.floor === 'exec' && d.pos[1] > o; }, OFFICE.z1);
-  const out = await boss();
+  const out = await snap(p, (o) => { const d = window.run.debug('manager'); return d.floor === 'exec' && d.pos[1] > o && d; }, OFFICE.z1);
   assert.ok(Math.abs(out.pos[0] - 2.04) < 1, 'he came out by the door, not through a glass wall: ' + out.pos);
   // He goes to the elevator, and rides down to the main floor.
-  await until(p, () => window.run.debug('manager').floor === 'main');
-  const down = await boss();
+  const down = await snap(p, () => { const d = window.run.debug('manager'); return d.floor === 'main' && d; });
   assert.ok(Math.abs(down.pos[0] - LIFT_X) < 1 && down.pos[1] > BACK_WALL, 'he steps out of the elevator onto the loft floor: ' + down.pos);
   assert.strictEqual((await p.page.evaluate(() => window.run.state())).managerHere, true);
   // He rides up again, and goes back to his desk and sits.
