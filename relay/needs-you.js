@@ -29,6 +29,7 @@ const huddles = require('./huddles.js');
 const pipeline = require('./pipeline.js');
 const chat = require('./chat.js');
 const { livenessOf, stuckJobsOf } = require('./liveness.js');
+const { samePr } = require('./desk.js');
 const delivery = require('./delivery.js');
 const { owesContinue } = require('./sessions.js');
 const { listOf } = require('./needs-you-plan.js');
@@ -87,7 +88,7 @@ function stateOf(channel, now, lastReport) {
   const taskOf = (t) => (t.task && list.find((x) => x.id === t.task)) || list.find((x) => x.owner && x.owner.terminal === t.id) || null;
   const seats = seatsOf(channel, now, all, taskOf);
   const report = lastReport || huddles.reportOf(channel);
-  const reviewing = (pr) => all.some((x) => !x.exited && x.reviewOf === pr && !x.posted);
+  const reviewing = (pr) => all.some((x) => !x.exited && samePr(x.reviewOf, pr) && !x.posted);
   const out = list.map((task) => ({
     id: task.id, repo: task.repo || null, ticket: task.ticket || null, title: task.title || null, state: task.state, pr: task.pr || null,
     prOpen: task.pr ? !closed(channel, task.pr) : null,

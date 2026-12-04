@@ -56,6 +56,7 @@ const files = require('./store.js');
 const terminal = require('./terminal.js');
 const pause = require('./pause.js');
 const { livenessOf } = require('./liveness.js');
+const { samePr } = require('./desk.js');
 const tasks = require('./tasks.js');
 const checkouts = require('./checkouts.js');
 const delivery = require('./delivery.js');
@@ -326,9 +327,9 @@ function waiting(channel) {
     .sort(([, a], [, b]) => at(a) - at(b)).map(([pr]) => pr);
 }
 const startingOf = (channel) => [...starting].filter((k) => k.startsWith(channel + ' ')).map((k) => k.slice(channel.length + 1));
-const unposted = (channel, pr) => terminal.all(channel).some((t) => !t.exited && isReviewer(t) && (t.reviewOf || t.pr) === pr && !t.posted);
+const unposted = (channel, pr) => terminal.all(channel).some((t) => !t.exited && isReviewer(t) && samePr(t.reviewOf || t.pr, pr) && !t.posted);
 const owesReview = (channel, pr) => { const r = recOf(channel, pr); return !!(r && (r.first || r.pending)) || starting.has(channel + ' ' + pr) || unposted(channel, pr); };
-const unpostedLive = (channel, pr) => terminal.all(channel).some((t) => !t.exited && isReviewer(t) && (t.reviewOf || t.pr) === pr && !t.posted && livenessOf(t, Date.now()).state !== 'gone');
+const unpostedLive = (channel, pr) => terminal.all(channel).some((t) => !t.exited && isReviewer(t) && samePr(t.reviewOf || t.pr, pr) && !t.posted && livenessOf(t, Date.now()).state !== 'gone');
 const heldFor = (channel, pr) => { const r = recOf(channel, pr); return !!(r && r.pending && r.why && !r.failed && !r.waits); };
 function owes(channel, pr) { return starting.has(channel + ' ' + pr) || unpostedLive(channel, pr) || waiting(channel).includes(pr) || heldFor(channel, pr); }
 const deadlocks = new Map(), endingSince = new WeakMap();
@@ -366,7 +367,7 @@ function deskLine(channel, pr) {
   return r.freed || 'Its review waits for a desk.';
 }
 
-const devOf = (channel, pr) => terminal.all(channel).find((t) => !t.exited && !isReviewer(t) && prOf(channel, t) === pr) || null;
+const devOf = (channel, pr) => terminal.all(channel).find((t) => !t.exited && !isReviewer(t) && samePr(prOf(channel, t), pr)) || null;
 const checkingMain = new Set(), ownChanged = new Map();
 const gitIn = (cwd) => (args) => new Promise((resolve, reject) => execFile('git', args, { cwd, timeout: 15000 }, (e, out) => (e ? reject(e) : resolve(out))));
 async function checkMainMerge(channel, pr, rec, from, head, git = gitIn(from)) {
@@ -379,7 +380,7 @@ async function checkMainMerge(channel, pr, rec, from, head, git = gitIn(from)) {
   save();
   say(channel, 'PR ' + number(pr) + ' got a merge of main and its own changes are the same, so no review started: ' + mainMerge.roundsLine(rec.count || 0, rec.mainMerges) + '.');
 }
-const reviewing = (channel, pr) => starting.has(channel + ' ' + pr) || briefing.has(channel + ' ' + pr) || terminal.all(channel).some((t) => !t.exited && isReviewer(t) && (t.reviewOf || t.pr) === pr);
+const reviewing = (channel, pr) => starting.has(channel + ' ' + pr) || briefing.has(channel + ' ' + pr) || terminal.all(channel).some((t) => !t.exited && isReviewer(t) && samePr(t.reviewOf || t.pr, pr));
 function owedFollowUps(channel, c, o = {}) {
   if (!(o.on === undefined ? pipeline.on() : o.on)) return [];
   const follows = followsPushes(channel), max = MAX_AUTO_REVIEWS(), checks = [];
@@ -649,4 +650,4 @@ function setSwitch(channel, k, on) {
   save();
 }
 
-module.exports = { firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, owedFollowUps, coveredHead: (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit), ownChangedAt: (pr) => ownChanged.get(pr) };
+module.exports = { devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, owedFollowUps, coveredHead: (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit), ownChangedAt: (pr) => ownChanged.get(pr) };

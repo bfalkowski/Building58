@@ -70,9 +70,9 @@ const reviewerOf = (sessions, t, pr) => (pr ? sessions.find((x) => x !== t && !x
 
 function deskFor(channel, t, task, work, verdict, now, needs) {
   const role = roleOf(t), pr = work.pr || (task && task.pr) || t.pr || t.reviewOf || null;
-  const shown = role === 'reviewer' ? (pr && tasks.list(channel).find((x) => x.pr === pr)) || null : task;
+  const shown = role === 'reviewer' ? (pr && tasks.list(channel).find((x) => samePr(x.pr, pr))) || null : task;
   const lead = terminal.leadOf(channel);
-  const pipe = shown && shown.pr === pr ? tasks.pipelineOf(shown) : null;
+  const pipe = shown && samePr(shown.pr, pr) ? tasks.pipelineOf(shown) : null;
   const reviewer = reviewerOf(terminal.all(channel), t, pr);
   return deskOf({
     t, role, work, now, verdict,
