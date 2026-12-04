@@ -605,7 +605,7 @@ function handOver(channel, task, rec, why, reason, head) {
   rec.handedOver = why; rec.handedOverAt = new Date().toISOString(); rec.handedReason = reason; rec.handedOverHead = head || null; save();
   handRun(channel, task, reason);
   if (reason === 'main-kept-moving' || reason === 'conflict-dropped') {
-    const fix = reason === 'main-kept-moving' ? 'Main kept moving: the Dev merged main as asked and the PR conflicted again.' : 'Conflict dropped: the Dev did not merge main after two asks.';
+    const fix = reason === 'main-kept-moving' ? 'Main kept moving: the Dev merged ' + plan.baseOf(task) + ' as asked and the PR conflicted again.' : 'Conflict dropped: the Dev did not merge ' + plan.baseOf(task) + ' after two asks.';
     jams.record(channel, { kind: 'handed-over', fix: fix + ' Reason ' + reason + '.', ticket: task.ticket, pr: task.pr, by: 'autopilot' });
   }
   stuckLog.raise(channel, { kind: 'handed-over', id: task.pr ? 'pr ' + task.pr : 'task ' + task.id, text: (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why });

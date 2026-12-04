@@ -1135,13 +1135,14 @@ test('a fix verdict on a PR only a person merges brings its Dev back when none r
 // its Dev once to merge main, the Dev's turn ended without it, and only the stall timer, 30 minutes on,
 // would have caught it. Now a turn that ends at the same head brings one more ask at once, and a second
 // such turn sends the task to the person.
-test('a Dev whose turn ends without merging main is asked once more, then the person decides', async (t) => {
+for (const base of ['main', 'develop']) test('a Dev whose turn ends without merging ' + base + ' is asked once more, then the person decides', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   const R = await relay({ FAKE_CLAUDE_REPROMPT: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, null, { autoReview: true });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
+  if (base !== 'main') sh(repo, 'branch', '-m', base);
   sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
@@ -1170,11 +1171,7 @@ test('a Dev whose turn ends without merging main is asked once more, then the pe
   await say(r, 'UserPromptSubmit');
   await say(r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-101' } });
   await say(r, 'Stop');
-  // The Dev takes one turn, without a merge of main, for each note the relay typed into it after its brief,
-  // whose turn is over. Other notes can come between the asks, and
-  // each waits for the turn before it. A turn the test took with no note to answer could end at the head
-  // before the first ask is typed, bring the second ask at once, and the first count would never show.
-  const asks = (screen) => (screen.match(/GOT\[[^\]]*conflicts with main/g) || []).length;
+  const asks = (screen) => (screen.match(new RegExp('GOT\\[[^\\]]*conflicts with ' + base, 'g')) || []).length;
   const turnsUntil = async (n, what) => until(async () => {
     const screen = await R.screen(dev.id), got = gots(screen);
     if (asks(screen) === n) return screen;
@@ -1184,21 +1181,22 @@ test('a Dev whose turn ends without merging main is asked once more, then the pe
 
   await turnsUntil(1, 'the first ask to merge main');
   const screen = await turnsUntil(2, 'one more ask, at once, after a turn that ended at the same head');
-  assert.match(screen, new RegExp('GOT\\[Your PR ' + PR + ' still conflicts with main at ' + head.slice(0, 7) + ', and your last turn ended without a merge of main\\.'));
-  assert.ok(screen.includes('git merge origin/main --no-edit') && screen.includes('git push origin '), 'the second ask gives the exact commands');
+  assert.match(screen, new RegExp('GOT\\[Your PR ' + PR + ' still conflicts with ' + base + ' at ' + head.slice(0, 7) + ', and your last turn ended without a merge of ' + base + '\\.'));
+  assert.ok(screen.includes('git merge origin/' + base + ' --no-edit') && screen.includes('git push origin '), 'the second ask gives the exact commands');
   assert.notStrictEqual((await task()).state, 'waiting_on_you', 'not the person yet');
-  assert.ok((await ap()).notes.some((n) => /PR #7 still conflicts with main after its Dev's turn ended, so its Dev was asked once more\./.test(n.text)), JSON.stringify((await ap()).notes));
+  assert.ok((await ap()).notes.some((n) => n.text.includes('PR #7 still conflicts with ' + base + ' after its Dev\'s turn ended, so its Dev was asked once more.')), JSON.stringify((await ap()).notes));
 
   await say(dev, 'UserPromptSubmit');
   await say(dev, 'Stop');
   const parked = await until(async () => { const y = await task(); return y.state === 'waiting_on_you' && y; }, 'the task to wait on you');
   const move = parked.history.filter((h) => h.type === 'moved').pop();
-  assert.strictEqual(move.note, 'Autopilot: Its Dev was asked twice to merge main into PR #7 at ' + head.slice(0, 7) + ', and each turn ended without it. Merge main yourself, or tell the Dev to, then move the card back to Autopilot.');
+  assert.strictEqual(move.note, 'Autopilot: Its Dev was asked twice to merge ' + base + ' into PR #7 at ' + head.slice(0, 7) + ', and each turn ended without it. Merge ' + base + ' yourself, or tell the Dev to, then move the card back to Autopilot.');
   assert.strictEqual(asks(await R.screen(dev.id)), 2, 'no third ask');
   assert.strictEqual((await ap()).runs.recent.find((y) => y.ticket === ticket.id).blocked.reason, 'conflict-dropped');
   assert.strictEqual(require('../autopilot-runs.js').REASONS['conflict-dropped'], 'its Dev did not merge main after two asks');
   const jam = (await R.call('GET', '/jams?range=1d')).body.jams.filter((j) => j.ticket === ticket.id);
   assert.deepStrictEqual(jam.map((j) => [j.kind, j.by, /Reason conflict-dropped\./.test(j.fix)]), [['handed-over', 'autopilot', true]]);
+  assert.ok(jam[0].fix.startsWith('Conflict dropped: the Dev did not merge ' + base + ' after two asks.'), jam[0].fix);
 });
 
 test('the ask to merge names the task\'s base, not main, when the base is another branch', async (t) => {
