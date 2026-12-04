@@ -15,14 +15,15 @@ function ciOf(rollup) {
   return state === 'none' ? 'pending' : state;
 }
 
-function forPr(pr, files, verdict, rounds, maxRounds, devGone, exhibit, noReview) {
+const baseOf = (task) => (task && task.base) || 'main';
+function forPr(pr, files, verdict, rounds, maxRounds, devGone, exhibit, noReview, base) {
   if (!pr) return { act: 'wait', why: 'GitHub has not answered about the PR yet.' };
   if (pr.state === 'MERGED') return { act: 'done', why: 'The PR merged.' };
   if (pr.state === 'CLOSED') return { act: 'person', reason: 'pr-closed', why: 'The PR was closed without merging.' };
   if (!files) return { act: 'wait', why: 'Waiting for the list of files the PR changes.' };
   const locked = lockedOf(files);
   if (locked.length) return { act: 'person', reason: 'protected-file', why: onlyAPerson(locked) };
-  return forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview);
+  return forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview, base);
 }
 const lockedOf = (files) => [...new Set((files || []).filter((f) => PROTECTED.includes(f)))];
 const onlyAPerson = (locked) => 'It changes ' + locked.join(' and ') + ', which only a person merges.';
@@ -45,24 +46,24 @@ function heldWhy(pr) {
 const redFor = (pr, devGone) => (devGone && ciOf(pr.statusCheckRollup) === 'red'
   ? { act: 'bring-back', for: 'red', why: 'A check failed on the PR (' + heldWhy(pr).replace(/^held: /, '').replace(/\.$/, '') + '), but its Dev is not running, so Autopilot brings it back to fix it.' }
   : null);
-const conflictFor = (devGone, owed) => devGone
-  ? { act: 'bring-back', for: 'conflict', why: 'It conflicts with main' + owed + ', but its Dev is not running, so Autopilot brings it back to merge main.' }
-  : { act: 'conflict', why: 'It conflicts with main' + owed + '.' };
-function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview) {
-  if (!verdict) return pr.mergeStateStatus === 'DIRTY' ? conflictFor(devGone, ', so no review starts until it is merged') : redFor(pr, devGone) || { act: 'wait', why: heldWhy(pr) || WAITS_FOR_REVIEW };
+const conflictFor = (base, devGone, owed) => devGone
+  ? { act: 'bring-back', for: 'conflict', why: 'It conflicts with ' + base + owed + ', but its Dev is not running, so Autopilot brings it back to merge ' + base + '.' }
+  : { act: 'conflict', why: 'It conflicts with ' + base + owed + '.' };
+function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview, base) {
+  if (!verdict) return pr.mergeStateStatus === 'DIRTY' ? conflictFor(base || 'main', devGone, ', so no review starts until it is merged') : redFor(pr, devGone) || { act: 'wait', why: heldWhy(pr) || WAITS_FOR_REVIEW };
   if (!verdict.posted) return { act: 'wait', why: 'Waiting for the reviewer to post the review.' };
   if (verdict.kind === 'fix') {
     if (rounds >= maxRounds) return { act: 'person', reason: 'rounds', why: 'Review ' + rounds + ' still asks for fixes, and Autopilot stops at ' + maxRounds + ' rounds.' };
-    if (verdict.commit !== pr.headRefOid && pr.mergeStateStatus === 'DIRTY') return conflictFor(devGone, ', so no follow-up review starts until it is merged');
+    if (verdict.commit !== pr.headRefOid && pr.mergeStateStatus === 'DIRTY') return conflictFor(base || 'main', devGone, ', so no follow-up review starts until it is merged');
     if (noReview && (!devGone || verdict.commit !== pr.headRefOid)) return { act: 'person', reason: 'rounds', why: 'The last review asks for fixes, but ' + noReview + NEXT };
     if (devGone && verdict.commit !== pr.headRefOid) return redFor(pr, devGone) || { act: 'wait', why: 'There are commits after the review asked for fixes, so a follow-up review checks them.' };
     if (devGone) return { act: 'bring-back', for: 'fix', why: 'The last review asks for fixes, but its Dev is not running, so Autopilot brings it back to fix them.' };
     return { act: 'wait', why: 'The Dev is fixing what the last review found. A follow-up review checks the fixes after the push.' };
   }
-  if (verdict.commit !== pr.headRefOid && pr.mergeStateStatus === 'DIRTY') return conflictFor(devGone, ', so no follow-up review starts until it is merged');
+  if (verdict.commit !== pr.headRefOid && pr.mergeStateStatus === 'DIRTY') return conflictFor(base || 'main', devGone, ', so no follow-up review starts until it is merged');
   if (verdict.commit !== pr.headRefOid && noReview) return { act: 'person', reason: 'rounds', why: 'There are commits after the review said merge, but ' + noReview + NEXT };
   if (verdict.commit !== pr.headRefOid) return redFor(pr, devGone) || { act: 'wait', why: 'There are commits after the review said merge, so a follow-up review checks them first.' };
-  if (pr.mergeStateStatus === 'DIRTY') return conflictFor(devGone, '');
+  if (pr.mergeStateStatus === 'DIRTY') return conflictFor(base || 'main', devGone, '');
   const ci = ciOf(pr.statusCheckRollup);
   if (ci === 'red') return redFor(pr, devGone) || { act: 'person', reason: 'ci-red', why: 'CI failed on the reviewed commit.' };
   if (ci === 'pending') return { act: 'wait', why: 'Waiting for CI.' };
@@ -123,11 +124,11 @@ function conflictStep({ known, sameHead, dropped, mergedMain, mainMerges, asks, 
   return { act: 'ask', merges: mainMerges + 1, asks: 1, moved: true };
 }
 function clearConflictCount(rec) { rec.mainMerges = 0; rec.conflictAsks = 1; return rec; }
-function apiTurn({ touches, seen, seq, asked, head, turn, me }) {
+function apiTurn({ touches, seen, seq, asked, head, turn, me, base = 'main' }) {
   if (!touches || seen === seq) return { act: 'merge' };
   if (asked && asked.seq === seq && asked.head !== head) return { act: 'merge', caught: true };
-  if (turn && turn !== me) return { act: 'wait', why: 'It changes the API version, and PR ' + turn + ' merges main first, so main holds still for each of them.' };
-  if (asked && asked.seq === seq) return { act: 'wait', why: 'Its Dev was asked to merge main before it merges, since another PR that changes the API version merged. Waiting for the push.' };
+  if (turn && turn !== me) return { act: 'wait', why: 'It changes the API version, and PR ' + turn + ' merges ' + base + ' first, so ' + base + ' holds still for each of them.' };
+  if (asked && asked.seq === seq) return { act: 'wait', why: 'Its Dev was asked to merge ' + base + ' before it merges, since another PR that changes the API version merged. Waiting for the push.' };
   return { act: 'ask-main' };
 }
 
@@ -221,4 +222,4 @@ function droppedAsk(rec, dev) {
   return !!rec.conflictTurnAt && dev.state === 'idle' && (dev.turnAt || 0) >= rec.conflictTurnAt;
 }
 
-module.exports = { noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, PROTECTED, WORDING_TICKET };
+module.exports = { baseOf, noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, PROTECTED, WORDING_TICKET };
