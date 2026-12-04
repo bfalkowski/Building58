@@ -280,11 +280,13 @@ pageTest('scrolling the terminal up by hand keeps it there while more output com
   const w = await addWorker(p, makeRepo(o.R.home, 'hand-repo'), false);
   const away = () => p.page.evaluate(() => { const v = document.querySelector('#cc-term .xterm-viewport'); return v.scrollHeight - v.clientHeight - v.scrollTop; });
   try {
+    assert.strictEqual((await o.R.call('POST', '/terminals/' + w.id + '/input', { data: '/env\r' })).status, 200);
+    await p.page.locator('#cc-term .xterm-rows', { hasText: 'ENV-END' }).waitFor();
     await p.page.waitForFunction(() => { const v = document.querySelector('#cc-term .xterm-viewport'); return v.scrollHeight > v.clientHeight && v.scrollHeight - v.clientHeight - v.scrollTop < 2; });
     const box = await p.page.locator('#cc-term').boundingBox();
     await p.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await p.page.mouse.wheel(0, -100000);
-    await p.page.waitForFunction(() => { const v = document.querySelector('#cc-term .xterm-viewport'); return v.scrollTop === 0; });
+    await p.page.waitForFunction(() => { const v = document.querySelector('#cc-term .xterm-viewport'); return v.scrollHeight - v.clientHeight - v.scrollTop > 100; });
     const height = await p.page.evaluate(() => document.querySelector('#cc-term .xterm-viewport').scrollHeight);
     assert.strictEqual((await o.R.call('POST', '/terminals/' + w.id + '/input', { data: 'sent from elsewhere\r' })).status, 200);
     await p.page.waitForFunction((h) => document.querySelector('#cc-term .xterm-viewport').scrollHeight > h, height);
