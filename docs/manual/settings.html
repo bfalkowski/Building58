@@ -143,7 +143,7 @@
   <table>
     <thead><tr><th>Setting</th><th>Default</th><th>Range</th><th>Variable</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><span class="ui">Lead heartbeat every</span></td><td class="plain">60 minutes</td><td class="plain">0 to 240</td><td><code>RELAY_LEAD_CHECK_MS</code></td><td>The relay prompts the Lead when something new is stuck that the Lead or the person owns: a jam, a hand-over, a red main, a Dev that went quiet.</td></tr>
+      <tr><td><span class="ui">Lead heartbeat every</span></td><td class="plain">60 minutes</td><td class="plain">0 to 240</td><td><code>RELAY_LEAD_CHECK_MS</code></td><td>The relay prompts the Lead when something new is stuck that the Lead owns: a jam, a red main, a Dev that went quiet. An item the person owns, such as a hand-over, wakes no one: the Lead sees it in the heartbeat or the next prompt for its own item.</td></tr>
       <tr><td><span class="ui">GitHub pass every</span></td><td class="plain">60 seconds</td><td class="plain">10 to 3600</td><td><code>RELAY_GITHUB_PASS_SECONDS</code></td><td>How often the one GitHub pass reads every open task PR, with one call for each repo.</td></tr>
       <tr><td><span class="ui">Check PRs for comments every</span></td><td class="plain">60 seconds</td><td class="plain">0 to 3600</td><td><code>RELAY_REVIEW_POLL_SECONDS</code></td><td>How often the relay asks GitHub for new comments on each PR, to send them to the Dev.</td></tr>
       <tr><td><span class="ui">Check each PR's pipeline every</span></td><td class="plain">15 seconds</td><td class="plain">0 to 600</td><td><code>RELAY_PIPELINE_POLL_SECONDS</code></td><td>How often the relay asks GitHub for the checks on each open PR.</td></tr>

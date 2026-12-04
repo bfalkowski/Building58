@@ -1,10 +1,12 @@
-// The Lead is woken by events, not by a clock (467). When relay/stuck.js gets a new item that the Lead or the
-// person owns (a jam, a hand-over, a red main, a Dev that went quiet), the relay saves a prompt for whichever
+// The Lead is woken by events, not by a clock (467). When relay/stuck.js gets a new item that the Lead owns
+// (a jam, a red main, a Dev that went quiet), the relay saves a prompt for whichever
 // session is the Lead, through relay/delivery.js, the same way a huddle report goes in. So it is typed only
 // when notSafeToType says the Lead is idle, with nothing in its prompt and no question up.
 //
+// An item the person owns (a hand-over) wakes no one: it is listed, shows in Needs you, and the Lead sees it in
+// the next heartbeat or the next wake for an item it owns.
 // A slow heartbeat (leadCheckMinutes, Settings, Work group; 0 is off) prompts again about items still open.
-// With nothing open that the Lead or the person owns, and no failure channel open while Let the Lead unstick the board is on, the relay sends nothing. A prompt
+// With nothing open that the Lead or the person owns (the heartbeat lists both), and no failure channel open while Let the Lead unstick the board is on, the relay sends nothing. A prompt
 // that is due while the last one still waits replaces it, so a busy Lead gets one, with every open item. When
 // no item or failure channel is open any more, a prompt still waiting is taken back at once, and at startup too.
 'use strict';
@@ -56,7 +58,7 @@ function every() {
 function begin() {
   sweep();
   config.every('leadCheckMinutes', heartbeat, 0, 60 * 1000);
-  stuck.events.on('raised', (channel, item) => { if (item.owner !== 'autopilot') wake(channel); });
+  stuck.events.on('raised', (channel, item) => { if (item.owner === 'lead') wake(channel); });
   tasks.events.on('state', () => sweep());
 }
 
