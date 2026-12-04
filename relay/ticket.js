@@ -38,6 +38,8 @@
 //   node relay/ticket.js manager lower --why 'what work cannot get past'
 //   node relay/ticket.js manager note --ids 684,815 --body - <<'EOF'   (what it saw, and what the person can do; a last line of only EOF;
 //   --ids names the tickets and PRs it is about, or --key names the stall: the note leaves when they close or it clears)
+//   node relay/ticket.js manager retro --body - <<'EOF'   (the weekly retro's proposals, at most 3: a title line, the body with a Moves: line,
+//   split by a line of only ---; or manager retro --none)
 //   node relay/ticket.js jams [1d|7d|30d]
 //   node relay/ticket.js metrics [1d|7d|30d]
 // The Lead asks the relay how tired it is: how full its context is, from its status line (relay/lead-tired.js):
@@ -330,6 +332,20 @@ async function main() {
   }
   if (cmd === 'manager') {
     const at = URL_.replace(/\/tickets$/, '/manager');
+    if (args[0] === 'retro') {
+      const f = flags(args.slice(1));
+      let proposals = [];
+      if (!args.includes('--none')) {
+        if (!(await readBody(f))) return 1;
+        proposals = String(f.body || '').split(/^---[ \t]*$/m).map((b) => b.trim()).filter(Boolean).map((b) => ({ title: b.split('\n')[0], body: b.split('\n').slice(1).join('\n').trim() }));
+        if (!proposals.length) { console.error('Use: ticket.js manager retro --body - (a title line, then the body with a Moves: line; proposals split by a line of only ---; then EOF), or --none'); return 1; }
+      }
+      const r = await (await fetch(at + '/retro', { method: 'POST', headers, body: JSON.stringify({ proposals }) })).json();
+      if (!r.ok) { console.error(r.message); return 1; }
+      console.log(r.message);
+      for (const x of r.refused || []) console.log('Refused "' + x.title + '": ' + x.why);
+      return 0;
+    }
     if (args[0] === 'lower' || args[0] === 'note') {
       const f = flags(args.slice(1));
       if (args[0] === 'note' && !(await readBody(f))) return 1;

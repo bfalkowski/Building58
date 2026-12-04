@@ -1654,7 +1654,7 @@
           "Manager watch"
         ],
         "summary": "Get manager",
-        "description": "With the relay key, or the manager session's token (the manager as a session). What the manager's watch found: on, how often it looks (every, seconds), how many times it has looked (looks) and when (lastLook), its limits, the checks it counts (pr, name and the commits that check failed on), the problems that open now (key, since and the ticket it filed), the room's trust level and its name (levelName), whether lowersTrust (Let the manager lower the trust level) is on, the trust levels he has lowered in the last notes (lowered: at, key, from, to (or null for no level), saw, said, say), and its last notes: seq, at, kind (brake for a lowering, cap for the one summary note when a look found more problems than it may file tickets for), ticket, task, terminal, reason, say and the ticket it filed.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "With the relay key, or the manager session's token (the manager as a session). What the manager's watch found: on, how often it looks (every, seconds), how many times it has looked (looks) and when (lastLook), its limits, the checks it counts (pr, name and the commits that check failed on), the problems that open now (key, since and the ticket it filed), the weekly retro's retro (startedAt, runs), the room's trust level and its name (levelName), whether lowersTrust (Let the manager lower the trust level) is on, the trust levels he has lowered in the last notes (lowered: at, key, from, to (or null for no level), saw, said, say), and its last notes: seq, at, kind (brake for a lowering, cap for the one summary note when a look found more problems than it may file tickets for), ticket, task, terminal, reason, say and the ticket it filed.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "getManager",
         "x-tokens": [
           "the manager"
@@ -1747,6 +1747,57 @@
         "summary": "Post manager note",
         "description": "Only the manager session's token. {\"text\", \"key\", \"ids\"}: a short note for Needs you, with what it saw and what the person can do. It needs a key (the stall it explains) or ids (the ticket ids and PR urls or numbers it is about), and is refused with 400 with neither, or when no id names a ticket (an id with a digit) or a PR. The relay also reads the tickets and PRs named in text (ticket 684, PR 815, a PR url). A note with the same key replaces the old one. It leaves when every ticket and PR it names is closed or merged (at the manager's next look), when the stall its key names is gone, or after a day. At most 5 notes. The answer lists the tickets and prs it recorded.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "postManagerNote",
+        "x-tokens": [
+          "the manager"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/channels/{channel}/manager/retro": {
+      "post": {
+        "tags": [
+          "Manager watch"
+        ],
+        "summary": "Post manager retro",
+        "description": "With the relay key, and only from the room page on this computer: starts the weekly retro now, as 202, or 409 not_started when one started less than 10 minutes ago or no manager session runs. With the manager session's token: {\"proposals\": [{\"title\", \"body\"}]}, empty when nothing is worth a change. The relay files at most 3 in Triage, each needing a Moves: line that names an Improving number, adds a note to a ticket that already holds the change (open, or done in the last 30 days), and posts the retro note in #office. The answer has filed (ticket ids), noted (ticket ids), over (how many past 3) and refused (title, why). 400 bad_param without a list, 409 no_retro before any retro started.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "operationId": "postManagerRetro",
         "x-tokens": [
           "the manager"
         ],

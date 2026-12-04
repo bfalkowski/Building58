@@ -84,8 +84,8 @@ function add(room, post) {
   if (room.posts.length > KEEP()) room.posts.splice(0, room.posts.length - KEEP());
   return p;
 }
-function announce(channel, text, ticket) {
-  const words = clean(text, MAX_TEXT);
+function announce(channel, text, ticket, max) {
+  const words = clean(text, max || MAX_TEXT);
   add(roomOf(channel, 'office') || boardOf(channel).rooms[0], { from: 'office', by: 'relay', text: words });
   const room = ticket && roomOf(channel, ticket);
   if (room && room.kind === 'ticket' && !room.archived) add(room, { from: 'office', by: 'relay', text: words });

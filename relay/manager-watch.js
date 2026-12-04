@@ -39,6 +39,7 @@ const brake = require('./trust-brake.js');
 const brakePlan = require('./trust-brake-plan.js');
 const jamReview = require('./manager-jams.js');
 const noteRefs = require('./manager-note-refs.js');
+const retro = require('./manager-retro.js');
 
 const FILE = state.file('manager-watch.json', 'RELAY_MANAGER_WATCH_FILE');
 const NOTES_KEPT = 30;
@@ -230,6 +231,10 @@ async function look(channel, now) {
   looked.set(channel, { at: now, count: ((looked.get(channel) || {}).count || 0) + 1 });
   save();
   try { await jamReview.review(channel, now, log); } catch (e) { log('The jam review failed: ' + e.message); }
+  try { if (await retro.tick(channel, now, stallsOf(channel, now))) log('Started the weekly retro.'); } catch (e) { log('The weekly retro failed: ' + e.message); }
+}
+function stallsOf(channel, now) {
+  return chOf(channel).notes.filter((n) => now - Date.parse(n.at) < retro.WEEK && n.kind !== 'cap').reduce((m, n) => Object.assign(m, { [n.kind]: (m[n.kind] || 0) + 1 }), {});
 }
 async function tick() {
   if (looking || !ctx || !ON() || pause.isPaused()) return;
@@ -244,7 +249,7 @@ function viewOf(channel) {
   const l = looked.get(channel);
   return { ok: true, on: ON(), every: config.get('managerWatchSeconds'), looks: l ? l.count : 0, lastLook: l ? new Date(l.at).toISOString() : null, limits: { buildingMinutes: config.get('managerBuildingMinutes'), checkFails: config.get('managerCheckFails'), briefMinutes: config.get('managerBriefMinutes'), slotMinutes: config.get('managerSlotMinutes'), handoffs: config.get('managerHandoffs'), skipMinutes: config.get('managerSkipMinutes') },
     checks: Object.entries(c.checks).flatMap(([pr, mine]) => Object.entries(mine).map(([name, heads]) => ({ pr, name, commits: heads.length }))),
-    level: brake.levelNow(channel), levelName: levelWords(channel).name, lowersTrust: !!config.get('managerLowersTrust'), lowered: c.lowered.map((x) => Object.assign({}, x)), open: Object.entries(c.open).map(([key, r]) => ({ key, since: new Date(r.at).toISOString(), ticket: r.ticket })), notes: c.notes.map((n) => Object.assign({ filed: null }, n)) };
+    retro: retro.viewOf(channel), level: brake.levelNow(channel), levelName: levelWords(channel).name, lowersTrust: !!config.get('managerLowersTrust'), lowered: c.lowered.map((x) => Object.assign({}, x)), open: Object.entries(c.open).map(([key, r]) => ({ key, since: new Date(r.at).toISOString(), ticket: r.ticket })), notes: c.notes.map((n) => Object.assign({ filed: null }, n)) };
 }
 
 function levelWords(channel) {
@@ -295,12 +300,19 @@ function lowerNow(channel, body) {
 }
 
 async function handle(req, res, channel, rest, rctx) {
-  if (!/^\/manager(\/(lower|note))?$/.test(rest)) return false;
+  if (!/^\/manager(\/(lower|note|retro))?$/.test(rest)) return false;
   const deny = terminal.localOnly(req, rctx.port);
   if (deny) { rctx.problem(res, 403, 'local_only', deny); return true; }
   const verb = rest.slice('/manager/'.length);
   const mine = !!rctx.agent && rctx.agent.role === 'manager';
   if (rctx.agent && !mine) { rctx.problem(res, 401, 'unauthorized', 'Only the person and the manager read the manager\'s notes.'); return true; }
+  if (verb === 'retro' && req.method === 'POST') {
+    const now = Date.now();
+    if (mine) { const out = await retro.propose(channel, await rctx.readJson(req), stallsOf(channel, now)); rctx.send(res, out[0], out[1]); return true; }
+    const out = await retro.start(channel, now, 'the person asked', stallsOf(channel, now));
+    rctx.send(res, out.ok ? 202 : 409, out.ok ? { ok: true, started: true, message: 'The manager has the retro.' } : { ok: false, error: 'not_started', message: out.why });
+    return true;
+  }
   if (verb && req.method === 'POST') {
     if (!mine) { rctx.problem(res, 403, 'forbidden', 'Only the manager\'s session lowers the trust level or puts a note on Needs you. The person sets the level on the page.'); return true; }
     const out = verb === 'lower' ? lowerNow(channel, await rctx.readJson(req)) : explain(channel, await rctx.readJson(req));
