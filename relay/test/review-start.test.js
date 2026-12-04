@@ -30,26 +30,34 @@ test('the Dev is typed nothing when a review starts, at the first review or at a
   const seen = new Set();
   const newReviewer = (pr) => until(async () => (await terminals()).find((x) => x.role === 'reviewer' && x.pr === pr && !seen.has(x.id) && seen.add(x.id)), 'a review of ' + pr);
   const stop = async (s) => { await R.call('POST', '/terminals/' + s.id + '/stop', {}); await until(async () => !(await terminals()).some((x) => x.id === s.id), 'it to stop'); };
-  const quiet = async (d) => { const screen = await R.screen(d.id); assert.ok(!screen.includes('review of your PR') && !screen.includes('need not do anything'), screen); };
+  const quiet = async (d) => {
+    const who = (await terminals()).find((x) => x.id === d.id).who;
+    const marks = (screen) => (screen.match(/GOT\[The room chat board has new posts/g) || []).length;
+    const before = marks(await R.screen(d.id));
+    for (let n = 1; n <= 2; n++) {
+      assert.strictEqual((await R.call('POST', '/chat/office', { text: '@' + who + ' a post that marks the end of the queue ' + n })).status, 201);
+      await until(async () => marks(await R.screen(d.id)) === before + n, 'the note that queues behind any review-start note');
+    }
+    const screen = await R.screen(d.id);
+    assert.ok(!screen.includes('review of your PR') && !screen.includes('need not do anything'), screen);
+  };
 
   assert.strictEqual((await R.call('POST', '/reviews', { again: true })).body.again, true);
   const r = await R.call('POST', '/terminals', { cwd: repo });
   assert.strictEqual(r.status, 201, JSON.stringify(r.body));
   const d = r.body, pr = PR(41);
-  const h1 = commit(pr);
+  commit(pr);
   await say(d, 'PostToolUse', { pr_url: pr, cwd: repo });
   const first = await newReviewer(pr);
   assert.ok(first.who && first.who !== d.who, 'the reviewer has a name of its own: ' + first.who);
-  assert.ok(h1);
   await quiet(d);
   await stop(first);
 
   // A push brings a follow-up review, of the new commit.
   await say(d, 'UserPromptSubmit');
-  const h2 = commit(pr);
+  commit(pr);
   await say(d, 'PostToolUse', { pushed: true }); await say(d, 'Stop');
   const second = await newReviewer(pr);
-  assert.ok(h2 && second.who);
   await quiet(d);
   await stop(second);
   await stop(d);

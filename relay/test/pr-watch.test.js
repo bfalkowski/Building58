@@ -101,7 +101,6 @@ test('the PR watch moves an open task PR to its next step, once for each head an
     assert.strictEqual((await R.call('POST', '/settings', { values: { prWatch: true } })).status, 200);
     const r1 = await reviewer();
     assert.match(R.output(), /PR watch: PR #7 had no review of [0-9a-f]{7}: its first review\./);
-    assert.ok(!(await R.screen(o.dev.id)).includes('A review of your PR'), 'the Dev is not told the review started');
     await until(async () => (await o.line()).owner === 'reviewer', 'the line to say it waits on the reviewer');
     await review(r1, 'fix');
   });
