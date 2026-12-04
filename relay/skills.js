@@ -150,7 +150,7 @@ function setFor(repo, want) {
 const state = (n) => { const s = installed().skills.get(n); return { name: n, installed: !!s || !n.includes(':'), manual: !!(s && s.manual) }; };
 const aboutOf = (role) => (v) => ({ skills: (names(v) || []).map(state), coded: coded(role).map(state) });
 
-const IMPLEMENT = 'mattpocock-skills:implement', TO_TICKETS = 'mattpocock-skills:to-tickets';
+const IMPLEMENT = 'mattpocock-skills:implement', TO_TICKETS = 'mattpocock-skills:to-tickets', TRIAGE = 'mattpocock-skills:triage', RETRO_SKILL = 'mattpocock-skills:retro';
 function slash(role, full, opts) {
   const skill = full.split(':').pop();
   const { repo, set } = opts || {};
@@ -247,4 +247,4 @@ function modelArgs(role) {
 
 const setName = (repo, set) => setFor(repo, set).name;
 
-module.exports = { IMPLEMENT, TO_TICKETS, slash, startWith, BUILT_IN, repoSkills, repoSets, setName, STEPS, coded, wanted, migrate, ROLES, MODEL, modelOk, skillsOk, names, installed, aboutOf, brief, missingText, lacking, notice, roleOf, modelArgs };
+module.exports = { IMPLEMENT, TO_TICKETS, TRIAGE, RETRO_SKILL, slash, startWith, BUILT_IN, repoSkills, repoSets, setName, STEPS, coded, wanted, migrate, ROLES, MODEL, modelOk, skillsOk, names, installed, aboutOf, brief, missingText, lacking, notice, roleOf, modelArgs };

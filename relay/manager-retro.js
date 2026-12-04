@@ -19,6 +19,7 @@ const { claim } = require('./lockfile.js');
 const { oneLine } = require('./clean.js');
 const { JAM_KINDS } = require('./metrics-plan.js');
 const plan = require('./manager-retro-plan.js');
+const skills = require('./skills.js');
 
 const FILE = state.file('manager-retro.json', 'RELAY_MANAGER_RETRO_FILE');
 const ownsFile = claim(FILE);
@@ -56,8 +57,8 @@ function facts(channel, now, stalls) {
   return out;
 }
 
-function promptText(f, why) {
-  return 'Weekly retro (' + why + '). Run /mattpocock-skills:retro on the room\'s last week; if the command is not there, read the skill\'s SKILL.md from the mattpocock-skills plugin and follow it. ' +
+function promptText(f, why, typed) {
+  return 'Weekly retro (' + why + '). ' + (typed ? 'Run the retro skill above on the room\'s last week. ' : 'Run /mattpocock-skills:retro on the room\'s last week; if the command is not there, read the skill\'s SKILL.md from the mattpocock-skills plugin and follow it. ') +
     'The relay read these for you: ' + f.numbers.join(' ') + (f.problems.length ? ' The biggest: ' + f.problems.join('; ') + '.' : '') +
     ' Also read node ticket.js manager (stalls), node ticket.js jams 7d and node ticket.js metrics 7d. ' +
     'Follow the skill\'s rule: a mechanical problem gets a deterministic check (a lint rule, a test, a CI step) before any written rule; a judgement call is a lesson in CODING_STANDARDS.md, one entry for each, with its label and areas, which the reviewer enforces; CLAUDE.md only gets navigation pointers; nothing goes into a brief. A lesson a check can enforce is a check, not an entry. Propose removing a lesson whose label was not found in the last 60 days. ' +
@@ -73,7 +74,8 @@ async function start(channel, now, why, stalls) {
   c.startedAt = now; c.runs++; c.sorted = null; c.posted = false;
   save();
   const f = facts(channel, now, stalls);
-  delivery.promptOnce(channel, manager.id, oneLine(promptText(f, why), 3000), () => {});
+  const first = skills.slash('manager', skills.RETRO_SKILL);
+  delivery.promptOnce(channel, manager.id, skills.startWith(first, oneLine(promptText(f, why, !!first), 3000)), () => {});
   try { await sort(channel, now); } catch (e) { console.error('The retro could not sort the follow-ups: ' + e.message); }
   return { ok: true, started: true };
 }
