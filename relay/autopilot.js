@@ -175,10 +175,10 @@ const gateKey = (pr, id) => 'gate ' + pr + ' ' + id;
 const GATE_KEEP = 12 * 60 * 60 * 1000;
 function askGate(channel, pr, v, f) {
   const text = roundGate.askText(tickets.CLI, pr, f, v.gate.round);
-  if (f.tag === 'functional') {
-    const pm = require('./pm-check.js').seat(channel);
-    if (pm) delivery.save(channel, { key: gateKey(pr, f.id), terminal: pm.id, sessionId: pm.sessionId, text, expiresAt: Date.now() + GATE_KEEP });
-  } else delivery.save(channel, { key: gateKey(pr, f.id), to: 'lead', text, expiresAt: Date.now() + GATE_KEEP });
+  const to = f.tag === 'functional' ? require('./pm-check.js').seat(channel) : { lead: true };
+  if (!to) return;
+  delivery.save(channel, Object.assign({ key: gateKey(pr, f.id), text, expiresAt: Date.now() + GATE_KEEP }, to.lead ? { to: 'lead' } : { terminal: to.id, sessionId: to.sessionId }));
+  v.gate.asked[f.id] = true; save();
 }
 async function openGate(channel, pr, v) {
   const rec = recOf(channel, pr), round = roundsOf(rec);
@@ -187,7 +187,7 @@ async function openGate(channel, pr, v) {
   let findings;
   try { findings = roundGate.findingsOf(JSON.parse(await gh(['api', 'repos/' + m[1] + '/issues/comments/' + m[2]])).body); } catch (e) { console.error('Could not read the review at ' + v.posted + ' for the round-' + round + ' gate: ' + e.message); return; }
   if (!findings.length || v.gate) return;
-  v.gate = { round, askedAt: Date.now(), findings, answers: {} };
+  v.gate = { round, askedAt: Date.now(), findings, answers: {}, asked: {} };
   save();
   for (const f of findings) askGate(channel, pr, v, f);
   note(channel, 'Round ' + round + ' of PR ' + number(pr) + ' is gated: ' + findings.length + (findings.length === 1 ? ' finding goes' : ' findings go') + ' to the Lead or the PM.');
@@ -197,7 +197,7 @@ function settleGates(channel) {
     const v = rec.verdicts.filter((x) => x.posted).slice(-1)[0];
     if (!v || !v.gate || v.gate.settled || v.kind !== 'fix') continue;
     const g = gateOfVerdict(v, Date.now());
-    if (g.open.length) { for (const o of g.open) askGate(channel, pr, v, v.gate.findings.find((f) => f.id === o.id)); continue; }
+    if (g.open.length) { for (const o of g.open.filter((x) => !v.gate.asked[x.id])) askGate(channel, pr, v, v.gate.findings.find((f) => f.id === o.id)); continue; }
     v.gate.settled = true; save();
     for (const f of v.gate.findings) delivery.drop(channel, gateKey(pr, f.id));
     holdPushes(channel);
@@ -308,12 +308,12 @@ prComments.useVerdicts((channel, pr, items) => {
     const given = Date.parse(v.at);
     return post === pr && REVIEW_PART.test(item.url) && item.at !== null && item.at >= given - 5000 && item.at - given <= REVIEW_WINDOW;
   };
-  const kindOf = (item) => { const v = r.verdicts.slice().reverse().find((x) => covers(x, item)); return v ? v.kind : null; };
+  const kindOf = (item) => { const v = r.verdicts.slice().reverse().find((x) => covers(x, item)); return v ? roundGate.gatedVerdict(v, Date.now()).kind : null; };
   return items.every((item) => kindOf(item) === 'merge') ? 'merge' : null;
 });
 prComments.useGates((channel, pr) => {
   const r = store[channel] && store[channel].prs[pr], v = r && postedOf(r).slice(-1)[0];
-  return !!(v && v.gate && v.kind === 'fix');
+  return !!(v && v.gate && v.kind === 'fix' && !v.gate.settled && gateOfVerdict(v, Date.now()).open.length);
 });
 prComments.useHolds((channel, task, url) => {
   if (!mineTask(task) || task.state === 'done' || !task.pr) return;

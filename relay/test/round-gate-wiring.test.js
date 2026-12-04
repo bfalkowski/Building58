@@ -28,6 +28,8 @@ const BODY = [
 test('a review is read into findings with ids, tags and a blocking mark; follow-ups are not asked', () => {
   assert.deepStrictEqual(findingsOf(BODY).map((f) => [f.id, f.tag, f.blocking]), [['f1', 'technical', true], ['f2', 'functional', false], ['f3', 'technical', false]]);
   assert.deepStrictEqual(findingsOf('Nothing here.\nVerdict: merge'), []);
+  const word = findingsOf('- [logic] fix now, technical: blocking I/O in the handler\n- [logic] non-blocking fix now, technical: a name');
+  assert.deepStrictEqual(word.map((f) => f.blocking), [false, false], 'the word in the text is not the mark');
 });
 
 test('the ask names the finding, both answers, and what no answer means', () => {
@@ -99,6 +101,8 @@ test('the third review gates its findings; answers settle it; nothing merges thr
   const saved = () => JSON.parse(fs.readFileSync(path.join(dir, 'deliveries.json'), 'utf8')).t || [];
   const keys = () => saved().map((d) => d.key).sort();
   assert.deepStrictEqual(keys().filter((k) => k.startsWith('gate ')), ['gate ' + PR + ' f1', 'gate ' + PR + ' f2', 'gate ' + PR + ' f3']);
+  const kept = () => JSON.parse(fs.readFileSync(path.join(dir, 'autopilot.json'), 'utf8')).t.prs[PR].verdicts[0].gate.asked;
+  assert.deepStrictEqual(kept(), { f1: true, f2: true, f3: true }, 'each finding is asked once, and the relay keeps that it was');
   const to = (id) => saved().find((d) => d.key === 'gate ' + PR + ' ' + id);
   assert.deepStrictEqual([to('f1').to, to('f3').to, to('f2').to, to('f2').terminal], ['lead', 'lead', null, pm.id], 'the Lead has the technical findings, the PM the functional one');
   const line = async () => (await R.call('GET', '/autopilot')).body.prs.find((p) => p.pr === PR);
