@@ -13,7 +13,6 @@ const WEEK = 7 * DAY;
 const MAX_FILE = 3;
 const DUPLICATE_DAYS = 30;
 const STALE_DAYS = 14;
-const LESSON_DAYS = 60;
 const SHOWN = 6;
 const NOTE_MAX = 1400;
 const OPEN = ['triage', 'ready'];
@@ -131,4 +130,4 @@ function noteText({ looked, problems, filed, notes, over, refused, sorted, resul
   return keepLines(lines.join('\n'), NOTE_MAX);
 }
 
-module.exports = { NOTE_MAX, DAY, WEEK, MAX_FILE, DUPLICATE_DAYS, STALE_DAYS, LESSON_DAYS, due, measureOf, movesOf, similar, plan, followUps, outcomes, noteText };
+module.exports = { NOTE_MAX, DAY, WEEK, MAX_FILE, DUPLICATE_DAYS, STALE_DAYS, due, measureOf, movesOf, similar, plan, followUps, outcomes, noteText };

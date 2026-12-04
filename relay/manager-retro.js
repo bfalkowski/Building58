@@ -32,7 +32,7 @@ function save() {
 }
 const chOf = (channel) => {
   const c = store[channel] || (store[channel] = {});
-  return Object.assign(c, { startedAt: c.startedAt || 0, past: c.past || [], handled: c.handled || {}, sorted: c.sorted || null, runs: c.runs || 0 });
+  return Object.assign(c, { startedAt: c.startedAt || 0, past: c.past || [], handled: c.handled || {}, sorted: c.sorted || null, posted: !!c.posted, runs: c.runs || 0 });
 };
 const AGAIN_MS = 10 * 60 * 1000;
 const PAST_KEPT = 40;
@@ -70,7 +70,7 @@ async function start(channel, now, why, stalls) {
   if (now - c.startedAt < AGAIN_MS) return { ok: false, started: false, why: 'A retro started less than 10 minutes ago.' };
   const manager = terminal.all(channel).find((t) => t.role === 'manager');
   if (!manager) return { ok: false, started: false, why: 'There is no manager session to run it.' };
-  c.startedAt = now; c.runs++; c.sorted = null;
+  c.startedAt = now; c.runs++; c.sorted = null; c.posted = false;
   save();
   const f = facts(channel, now, stalls);
   delivery.promptOnce(channel, manager.id, oneLine(promptText(f, why), 3000), () => {});
@@ -83,7 +83,7 @@ async function tick(channel, now, stalls) {
   return (await start(channel, now, 'it is a week since the last one', stalls)).ok;
 }
 
-async function repoOf(channel, all) {
+function repoOf(channel, all) {
   const t = tasks.list(channel).find((x) => x.repo) || all.find((x) => x.repo);
   return t ? t.repo : null;
 }
@@ -91,7 +91,7 @@ async function repoOf(channel, all) {
 async function sort(channel, now) {
   const c = chOf(channel), all = await tickets.listAll(channel);
   const sorted = plan.followUps({ tickets: all, now, handled: c.handled });
-  const repo = await repoOf(channel, all);
+  const repo = repoOf(channel, all);
   const made = [];
   for (const p of sorted.promote.slice(0, plan.MAX_FILE)) {
     const [code, out] = repo ? await tickets.fileAsManager(channel, { repo, title: oneLine('Fix what can mislead: ' + p.line, 80), body: p.line + '\n\nThis was a low follow-up on ticket ' + p.ticket + '. The weekly retro made it a ticket of its own because it can mislead or lose data. Filed by the manager\'s weekly retro (relay/manager-retro.js).' }) : [0, {}];
@@ -114,7 +114,8 @@ async function propose(channel, body, stalls) {
   const c = chOf(channel), now = Date.now(), raw = body && Array.isArray(body.proposals) ? body.proposals.slice(0, 20) : null;
   if (!raw) return [400, { ok: false, error: 'bad_param', message: 'Send proposals: a list of { title, body }, empty when nothing is worth a change.' }];
   if (!c.runs) return [409, { ok: false, error: 'no_retro', message: 'No retro has started. The relay starts one each week.' }];
-  const all = await tickets.listAll(channel), repo = await repoOf(channel, all);
+  if (c.posted) return [409, { ok: false, error: 'already_posted', message: 'This retro already has its proposals. The cap of ' + plan.MAX_FILE + ' is for each retro. The next one starts a week after this one started.' }];
+  const all = await tickets.listAll(channel), repo = repoOf(channel, all);
   if (!repo) return [409, { ok: false, error: 'no_repo', message: 'The room has no repo to file a ticket in yet.' }];
   const out = plan.plan({ proposals: raw, tickets: all, now });
   const filed = [], before = facts(channel, now, stalls);
@@ -135,6 +136,7 @@ async function propose(channel, body, stalls) {
   const results = plan.outcomes(c.past.filter((p) => !filed.some((x) => x.id === p.ticket)), f.measures);
   for (const r of results) c.past.find((p) => p.ticket === r.ticket).outcome = r.outcome;
   c.past = c.past.slice(-PAST_KEPT);
+  c.posted = true;
   const text = plan.noteText({ looked: 'review findings and their labels, jams by kind, stalls, review rounds, red main runs and the slowest tickets of the last 7 days', problems: f.problems, filed, notes: noted, over: out.over, refused: out.refused, sorted: c.sorted, results });
   chat.announce(channel, text, null, plan.NOTE_MAX);
   c.sorted = null;

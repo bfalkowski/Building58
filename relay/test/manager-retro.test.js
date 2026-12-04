@@ -76,7 +76,6 @@ test('the weekly timer starts one retro, files at most 3 tickets in Triage with 
   await H.until(async () => (await seen()).looks >= looks + 3, 'three more looks');
   assert.strictEqual((await seen()).retro.runs, 1, 'the timer starts one retro, not one for each look');
   assert.strictEqual((await R.call('POST', '/manager/retro', {})).status, 409, 'a retro that just started is not started again');
-  assert.strictEqual((await R.call('POST', '/manager/retro', { proposals: [] }, token)).status, 200, 'the manager\'s token posts proposals');
 
   const all = async () => (await R.call('GET', '/tickets')).body.tickets;
   const before = (await all()).length;
@@ -88,6 +87,9 @@ test('the weekly timer starts one retro, files at most 3 tickets in Triage with 
   assert.strictEqual(out.body.over, 1);
   assert.deepStrictEqual(out.body.noted, [existing.id]);
   assert.strictEqual(out.body.refused.length, 1);
+  const second = await R.call('POST', '/manager/retro', { proposals: [{ title: 'Check Five echo in CI', body: 'Moves: Review rounds per PR' }] }, token);
+  assert.strictEqual(second.status, 409, 'the cap is for the retro, so a second post is refused');
+  assert.strictEqual(second.body.error, 'already_posted');
   const after = await all();
   const filed = after.filter((x) => out.body.filed.includes(x.id));
   assert.ok(filed.every((x) => x.status === 'triage' && /^Moves: Review rounds per PR$/m.test(x.body) && x.labels.includes('manager')));
@@ -100,10 +102,8 @@ test('the weekly timer starts one retro, files at most 3 tickets in Triage with 
   assert.ok(after.some((x) => /^Fix what can mislead: .*\$0/.test(x.title)), 'the follow-up that can mislead is a ticket of its own');
   assert.match((await R.call('GET', '/tickets/' + one.id)).body.ticket.notes.concat((await R.call('GET', '/tickets/' + two.id)).body.ticket.notes).map((n) => n.text).join(' '), /same file \(relay\/same\.js\)/);
   const post = (await R.call('GET', '/chat/office')).body.posts.map((p) => p.text).filter((x) => /^Weekly retro/.test(x));
-  assert.strictEqual(post.length, 2, 'one note for each post of proposals: the empty one, then this one');
-  assert.match(post[0], /Proposed \(in Triage, for you to approve\): nothing/);
+  assert.strictEqual(post.length, 1, 'one note for the retro');
   assert.match(post[0], /Follow-ups of PRs\. Kept: .*Merged into another: \S+ into \S+\..*Made a ticket of their own: \S+\./);
-  post.shift();
   assert.match(post[0], /Looked at: review findings/);
   assert.match(post[0], /Proposed \(in Triage/);
   assert.match(post[0], /Earlier retros: no change to report yet/);
@@ -116,4 +116,15 @@ test('a person with the relay key starts a retro, and without a manager session 
   assert.strictEqual(none.status, 409);
   assert.match(none.body.message, /no manager session/);
   assert.strictEqual((await R.call('POST', '/manager/retro', { proposals: [] })).status, 409, 'proposals from the person are a start, not a post');
+});
+
+test('the manager\'s token has nothing to post before a retro started', async (tt) => {
+  const R = await H.relay({ RELAY_MANAGER_WATCH_SECONDS: '' });
+  tt.after(R.stop);
+  const repo = H.makeRepo(R.home);
+  const s = (await R.call('POST', '/terminals', { cwd: repo, role: 'manager', title: 'Manager' })).body;
+  const token = { 'X-Office-Token': await H.until(() => { try { return H.sessionToken(s.sessionId); } catch (e) { return null; } }, 'the token') };
+  const early = await R.call('POST', '/manager/retro', { proposals: [] }, token);
+  assert.strictEqual(early.status, 409);
+  assert.strictEqual(early.body.error, 'no_retro');
 });
