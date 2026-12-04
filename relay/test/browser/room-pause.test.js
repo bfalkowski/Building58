@@ -49,18 +49,21 @@ pageTest('a time in the box pauses until then, and the banner says so', get, asy
 });
 
 pageTest('a look sent before a click and answered after it does not undo the click', get, async (p) => {
-  let held = null;
+  let first;
+  const held = new Promise((resolve) => { first = resolve; });
+  let taken = false;
   await p.page.route(/\/channels\/t\/pause$/, async (route) => {
-    if (route.request().method() !== 'GET' || held) return route.continue();
-    held = { route, response: await route.fetch() };
+    if (route.request().method() !== 'GET' || taken) return route.continue();
+    taken = true;
+    first({ route, response: await route.fetch() });
   });
   await p.open();
   const btn = p.page.locator('#cc-pause');
-  await p.page.waitForFunction(() => document.getElementById('cc-pause').textContent === 'Pause');
+  const look = await held;
+  assert.strictEqual((await look.response.json()).paused, false, 'the held answer is from before the pause');
   await btn.click();
   await btn.filter({ hasText: /^Resume$/ }).waitFor();
-  assert.ok(held, 'the first look was held');
-  await held.route.fulfill({ response: held.response });
+  await look.route.fulfill({ response: look.response });
   await frames(p);
   assert.strictEqual(await btn.innerText(), 'Resume', 'the late answer, from before the pause, did not draw Pause again');
   assert.strictEqual(await p.page.locator('#cc-paused').isVisible(), true);
