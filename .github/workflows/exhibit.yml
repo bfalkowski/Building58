@@ -152,7 +152,7 @@ jobs:
         run: |
           set -uo pipefail
           if [ "$MOVED" != "true" ]; then
-            git fetch -q --no-tags origin "+refs/pull/$PR/head:refs/remotes/pr/$PR" || exit 0
+            git fetch -q --no-tags origin "+refs/pull/$PR/head:refs/remotes/pr/$PR" || { echo "::warning::PR $PR: could not read its head after the check, so a move is not ruled out."; exit 0; }
             [ "$(git rev-parse "refs/remotes/pr/$PR")" != "$HEAD_SHA" ] || exit 0
             echo "::warning::PR $PR got a new commit during the check. Its exhibit is not stored."
           fi
@@ -169,7 +169,7 @@ jobs:
 
       # summary.md is there for every verdict, and for a run that failed before it had one.
       - name: Show the summary
-        if: ${{ !cancelled() && steps.head.outputs.moved == 'false' }}
+        if: ${{ !cancelled() && steps.head.outputs.moved != 'true' }}
         env:
           PR: ${{ matrix.pr }}
         run: |
