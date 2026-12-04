@@ -56,6 +56,12 @@
     else chunks.push({ id: current.id, data: d, solo });
     if (!timer) timer = setTimeout(flushKeys, 8);
   });
+  let byHand = false;
+  const atBottom = () => term.buffer.active.viewportY >= term.buffer.active.baseY;
+  const hand = { wheel: () => true, touchstart: () => true, pointerdown: (e) => e.target.classList.contains('xterm-viewport'), keydown: (e) => e.shiftKey && (e.key === 'PageUp' || e.key === 'Home') };
+  for (const kind of Object.keys(hand)) box.addEventListener(kind, (e) => { if (hand[kind](e)) byHand = true; }, { passive: true, capture: true });
+  const follow = () => { if (atBottom()) byHand = false; else if (!byHand) term.scrollToBottom(); };
+  box.addEventListener('scroll', () => requestAnimationFrame(follow), { passive: true, capture: true });
   let sizeTimer = null;
   function refit() {
     if (!fitWhenLaidOut()) return;
@@ -94,8 +100,8 @@
       show(); refit();
     });
     stream.addEventListener('out', (m) => {
-      if (replaying) term.write(b64(JSON.parse(m.data)), () => { replaying = false; });
-      else term.write(b64(JSON.parse(m.data)));
+      if (replaying) term.write(b64(JSON.parse(m.data)), () => { replaying = false; follow(); });
+      else term.write(b64(JSON.parse(m.data)), follow);
     });
     stream.addEventListener('exit', (m) => {
       const e = JSON.parse(m.data);
