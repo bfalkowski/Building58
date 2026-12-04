@@ -33,6 +33,7 @@ const findingsPlan = require('./findings-plan.js');
 const { loopDelay, resetLoopDelay } = require('./loop-delay.js');
 const jams = require('./jams.js');
 const seatSteps = require('./seat-steps.js');
+const wakeSpend = require('./wake-spend.js');
 const skills = require('./skills.js');
 const updates = require('./updates.js');
 
@@ -135,6 +136,7 @@ function watchSkills() {
     const at = Date.parse(t.startedAt) || Date.now(), got = seatSteps.read(file, { steps: false });
     changed = plan.noteSkills(store, t.sessionId, role, at, got.skills) || changed;
     changed = plan.noteSpend(store, t.sessionId, role, ticketOf(t), at, got.tokens, got.usd) || changed;
+    if (role === 'lead' || role === 'pm') changed = plan.noteWakes(store, t.sessionId, role, at, wakeSpend.read(file)) || changed;
   }
   if (changed) save();
 }
@@ -165,7 +167,7 @@ function briefEvalReport() {
 function inputOf(channel, range, now) {
   const runs = Object.values(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, briefEval: briefEvalReport(), jams: jams.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
+  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, briefEval: briefEvalReport(), jams: jams.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {
