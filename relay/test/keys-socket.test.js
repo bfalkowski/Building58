@@ -5,6 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const http = require('http');
 const crypto = require('crypto');
+const net = require('net');
 const { relay, until } = require('./helpers.js');
 
 const OPEN = (port, path, headers) => new Promise((resolve) => {
@@ -59,4 +60,26 @@ test('when the session ends, its open stream is closed with "ended", and keys se
   const end = closed(ws);
   await R.call('POST', '/terminals/' + a.id + '/input', { data: '/exit\r' });
   assert.deepStrictEqual(await end, { code: 1000, reason: 'ended' });
+});
+
+const masked = (opcode, text) => { const m = Buffer.from([9, 8, 7, 6]), d = Buffer.from(text); return Buffer.concat([Buffer.from([0x80 | opcode, 0x80 | d.length]), m, d.map((b, i) => b ^ m[i & 3])]); };
+const handshake = (id) => Buffer.from('GET ' + keyed(id) + ' HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ' + crypto.randomBytes(16).toString('base64') + '\r\n\r\n');
+
+test('a frame sent in the same packet as the handshake is read: keys reach the session, and a bad one closes the connection and leaves the relay up', async (t) => {
+  const { R, a } = await room(t);
+  const send = (frames) => new Promise((resolve) => {
+    const s = net.connect(R.port, '127.0.0.1', () => s.write(Buffer.concat([handshake(a.id), ...frames])));
+    let seen = Buffer.alloc(0);
+    s.on('data', (c) => { seen = Buffer.concat([seen, c]); });
+    s.on('close', () => resolve(seen.toString('latin1')));
+    t.after(() => s.destroy());
+    send.last = s;
+  });
+  const good = send([masked(1, 'with-the-handshake\r')]);
+  await until(async () => (await R.screen(a.id)).includes('GOT[with-the-handshake]'), 'the keys sent with the handshake');
+  send.last.destroy(); await good;
+  const bad = await send([masked(2, 'x')]);
+  assert.match(bad, /^HTTP\/1.1 101/, 'it switched');
+  assert.ok(bad.includes('\x88'), 'and then sent a close frame');
+  assert.strictEqual((await R.call('GET', '/terminals')).status, 200, 'the relay is still up');
 });

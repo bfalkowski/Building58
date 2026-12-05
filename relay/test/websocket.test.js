@@ -3,7 +3,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { reader, acceptKey, frame, MAX_MESSAGE } = require('../websocket.js');
+const { EventEmitter } = require('node:events');
+const { reader, acceptKey, frame, accept, MAX_MESSAGE } = require('../websocket.js');
 
 const mask = Buffer.from([1, 2, 3, 4]);
 function fromPage(opcode, payload, options) {
@@ -83,4 +84,29 @@ test('a close frame gives its code, and a close with no body gives 1005', () => 
 test('a frame the relay sends is not masked and carries its text', () => {
   const f = frame(1, Buffer.from('ok'));
   assert.deepStrictEqual([...f], [0x81, 2, 0x6f, 0x6b]);
+});
+
+test('a frame that comes with the handshake is read only after accept has returned, so its callbacks can use what accept returns', async () => {
+  const socket = Object.assign(new EventEmitter(), { writable: true, destroyed: false, write() {}, end() {}, setNoDelay() {}, setTimeout() {}, destroy() { this.destroyed = true; } });
+  const req = { headers: { 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==' } };
+  for (const bytes of [fromPage(1, 'keys'), fromPage(2, 'x'), fromPage(8, '')]) {
+    let returned = false;
+    const early = [];
+    const conn = accept(req, socket, bytes, { text: () => early.push(returned ? null : 'text'), closed: () => early.push(returned ? null : 'closed') });
+    returned = true;
+    assert.ok(conn && typeof conn.close === 'function');
+    await Promise.resolve();
+    assert.deepStrictEqual(early.filter(Boolean), [], 'no callback ran before accept returned');
+    conn.close(1000, '');
+  }
+});
+
+test('a close reason is cut on a character boundary, so a browser takes the code', () => {
+  const sent = [];
+  const socket = Object.assign(new EventEmitter(), { writable: true, destroyed: false, write() {}, end(b) { sent.push(b); }, setNoDelay() {}, setTimeout() {}, destroy() {} });
+  const conn = accept({ headers: { 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==' } }, socket, null, { text() {}, closed() {} });
+  conn.close(1008, 'é'.repeat(80));
+  const reason = sent[0].subarray(4);
+  assert.ok(reason.length <= 100);
+  assert.doesNotThrow(() => new TextDecoder('utf-8', { fatal: true }).decode(reason));
 });

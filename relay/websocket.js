@@ -73,7 +73,10 @@ function accept(req, socket, head, on) {
     send: (text) => write(frame(TEXT, Buffer.from(text))),
     close(code, why) {
       if (over) return;
-      const reason = Buffer.from(String(why || '')).subarray(0, 100), body = Buffer.alloc(2 + reason.length);
+      let cut = Math.min(100, Buffer.byteLength(String(why || '')));
+      const whole = Buffer.from(String(why || ''));
+      while (cut > 0 && cut < whole.length && (whole[cut] & 0xc0) === 0x80) cut--;
+      const reason = whole.subarray(0, cut), body = Buffer.alloc(2 + reason.length);
       body.writeUInt16BE(code, 0); reason.copy(body, 2);
       if (!socket.destroyed && socket.writable) socket.end(frame(CLOSE, body));
       end(true);
@@ -90,7 +93,7 @@ function accept(req, socket, head, on) {
   socket.on('data', (chunk) => { heard = true; feed(chunk); });
   socket.on('close', () => end());
   socket.on('error', () => end());
-  if (head && head.length) feed(head);
+  if (head && head.length) queueMicrotask(() => feed(head));
   return conn;
 }
 
