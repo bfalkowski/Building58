@@ -21,7 +21,8 @@
 //             counts. The post starts a check at once, and relay/merge-hold.js holds a merge until a check
 //             that worked has listed that link (seen), since GitHub may list a new comment late (T-229). A
 //             link that is not a comment's is seen by the first check that worked and lists a review sent
-//             after the post. After MAX_MISSES checks that worked and did not list it, the task goes to the person. A
+//             after the post. After MAX_MISSES checks that worked, over at least RELAY_UNLISTED_MIN_MS
+//             (5 minutes), did not list it, the PR goes to the person on the stuck list. A
 //             check asked for while one runs waits for it, then runs on its own, since the one under way
 //             may have begun before the post.
 //
@@ -36,6 +37,7 @@ const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const chat = require('./chat.js');
 const sessionPrs = require('./session-prs.js');
+const stuckLog = require('./stuck.js');
 
 const door = require('./gh.js');
 const GH_LIMIT = 20000;
@@ -43,6 +45,7 @@ const config = require('./config.js');
 const TICK = 2000;
 const CLOCK_MARGIN = 60 * 1000;
 const MAX_MISSES = 5;
+const MIN_UNLISTED_MS = process.env.RELAY_UNLISTED_MIN_MS && process.env.RELAY_UNLISTED_MIN_MS >= 0 ? Number(process.env.RELAY_UNLISTED_MIN_MS) : 5 * 60 * 1000;
 const MAX_LINKS = 5;
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;
 const ITEM_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+#(?:issuecomment-|pullrequestreview-|discussion_r)\d+$/;
@@ -101,6 +104,7 @@ async function closed(pr) {
 function endSession(channel, w, why) {
   if (!sessionPrs.end(channel, w.id)) return;
   delivery.drop(channel, KEY(w));
+  stuckLog.clear(channel, 'pr ' + w.pr);
   log('Stopped watching ' + w.pr + ' for ' + whose(w) + ': ' + why + '.');
 }
 async function touchedOf(task, a, b) {
@@ -147,7 +151,7 @@ async function check(channel, task) {
     if (ITEM_URL.test(p.url) ? got.items.some((i) => i.url === p.url) : got.items.some((i) => i.kind === 'r' && i.at !== null && i.at >= sent)) p.seen = true;
     else {
       p.misses = (p.misses || 0) + 1;
-      if (p.misses >= MAX_MISSES && !p.gaveUp) { p.gaveUp = true; unlisted(channel, task, p); }
+      if (p.misses >= MAX_MISSES && Date.now() - Date.parse(p.at) >= MIN_UNLISTED_MS && !p.gaveUp) { p.gaveUp = true; unlisted(channel, task, p); }
     }
     saveOf(task);
   }
@@ -184,6 +188,7 @@ function unlisted(channel, task, p) {
   const why = 'The review the room posted on ' + task.pr + (p.url !== task.pr ? ' (' + p.url + ')' : '') + ' was not listed by ' + MAX_MISSES + ' comment checks that worked, so it may have been deleted.';
   recordOf(task, { type: 'review', note: why });
   saveOf(task);
+  stuckLog.raise(channel, { kind: 'handed-over', id: 'pr ' + task.pr, text: (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why });
   if (!task.session) onUnlisted(channel, task, why);
 }
 function held(channel, task, url) {
