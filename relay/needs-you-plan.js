@@ -41,6 +41,7 @@
 //   question     a session waits on the person for anything else, or a question is on its screen
 //   desks        reviews wait for a desk, and the relay may stop none of the sessions that hold them all
 //   main         the latest push run of CI on main failed, so Autopilot starts no new ticket on that branch
+//   oom          the system killed a program for lack of memory in the last day, from the room sample: one line with the last time
 //   skills       a skill named in a role's settings is not installed, or a pinned plugin is installed at another version
 //                or commit: one line with the roles, the install commands and the versions, until it is put right
 //   ticket-write the last write to a ticket's GitHub issue failed, until a write goes through, GitHub shows what it
@@ -83,7 +84,7 @@
 const { oneLine, keepLines } = require('./clean.js');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'permission', 'question', 'desks', 'main', 'relay-behind', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone'];
+const KINDS = ['relay', 'permission', 'question', 'desks', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone'];
 const { BUILDING } = require('./building-states.js');
 const TRIAGE_WARN = 20;
 const BUSY = ['working', 'quiet', 'job'];
@@ -245,6 +246,11 @@ function listOf(input) {
   } else if (triage.length) {
     const one = triage.length === 1, id = String(triage[0].id);
     items.push({ kind: 'triage', who: 'the PM', terminal: null, task: null, ticket: id, pr: null, line: one ? 'Approve ' + id + ', or ask the PM to change it.' : 'Approve the ' + triage.length + ' tickets in Triage, or ask the PM to change them. The first is ' + id + '.', link: { ticket: id }, id: 'triage' });
+  }
+  const kills = ((input && input.oomKills) || []).filter(Number.isFinite);
+  if (kills.length) {
+    const at = new Date(Math.max(...kills)).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+    items.push({ kind: 'oom', who: 'the room', terminal: null, task: null, ticket: null, pr: null, line: 'The system killed a program for lack of memory, last seen at ' + at + '. See Room memory on the Metrics page.', link: {}, id: 'oom|' + Math.max(...kills) });
   }
   const claude = claudeItem(input && input.claude);
   if (claude) items.push(claude);
