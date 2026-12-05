@@ -126,7 +126,7 @@ test('a gh pr review post that GitHub lists late holds the merge until a check l
 
 // T-224 note C: a posted comment deleted before any check listed it held the PR for good.
 test('a review that no check ever lists goes to the person, with the reason', async (t) => {
-  const c = await ready(t);
+  const c = await ready(t, { RELAY_UNLISTED_MIN_MS: '0' });
   c.failApi = null; delete c.api['repos/acme/widgets/issues/7/comments']; c.answer();
   await c.say(c.r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-201' } });
   await c.say(c.r, 'Stop');
@@ -136,6 +136,18 @@ test('a review that no check ever lists goes to the person, with the reason', as
   await until(async () => (await c.task()).state === 'waiting_on_you', 'the task to go to the person', 30000);
   assert.ok((await c.task()).history.some((h) => /was not listed by 5 comment checks that worked/.test(h.note || '')), 'the card says why');
   assert.strictEqual(c.merged(), '');
+});
+
+test('a review no check lists waits for its minimum age before it goes to the person', async (t) => {
+  const c = await ready(t, { RELAY_UNLISTED_MIN_MS: '3600000' });
+  c.failApi = null; delete c.api['repos/acme/widgets/issues/7/comments']; c.answer();
+  await c.say(c.r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-201' } });
+  await c.say(c.r, 'Stop');
+  await held(c);
+  assert.strictEqual((await c.R.call('POST', '/settings', { values: { reviewPollSeconds: 1 } })).status, 200);
+  const before = c.checks();
+  await until(() => c.checks() >= before + 8, 'more checks than the limit, that list nothing', 30000);
+  assert.notStrictEqual((await c.task()).state, 'waiting_on_you', 'handed over by check count alone');
 });
 
 test('a post the hook never reported holds the merge from when Autopilot finds it on the PR', async (t) => {
