@@ -105,7 +105,7 @@ test('a close reason is cut on a character boundary, so a browser takes the code
   const sent = [];
   const socket = Object.assign(new EventEmitter(), { writable: true, destroyed: false, write() {}, end(b) { sent.push(b); }, setNoDelay() {}, setTimeout() {}, destroy() {} });
   const conn = accept({ headers: { 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==' } }, socket, null, { text() {}, closed() {} });
-  conn.close(1008, 'é'.repeat(80));
+  conn.close(1008, '€'.repeat(40));
   const reason = sent[0].subarray(4);
   assert.ok(reason.length <= 100);
   assert.doesNotThrow(() => new TextDecoder('utf-8', { fatal: true }).decode(reason));
