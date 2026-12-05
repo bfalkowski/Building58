@@ -98,7 +98,7 @@ test('an Autopilot task with a red check and no verdict at the head tells its id
   const red = (o) => pick(nextMove(base(Object.assign({ task: auto, pr: pr({ statusCheckRollup: RED }), verdict: null, review: null }, o))));
   assert.deepStrictEqual(red({}), ['Dev', 'red', 'tell-dev']);
   assert.deepStrictEqual(red({ verdict: { kind: 'fix', commit: OLD, posted: 'u' } }), ['Dev', 'red', 'tell-dev'], 'a verdict on an older head is no verdict at this one');
-  assert.deepStrictEqual(red({ verdict: { kind: 'merge', commit: H, posted: 'u' } }), ['Autopilot', 'autopilot', null], 'Autopilot tells it after a verdict');
+  assert.deepStrictEqual(red({ verdict: { kind: 'merge', commit: H, posted: 'u' } }), ['Autopilot', 'autopilot', null], 'with a verdict at the head it stays with Autopilot');
   assert.deepStrictEqual(red({ dev: { state: 'gone' } }), ['Autopilot', 'autopilot', null]);
   assert.deepStrictEqual(red({ pr: pr({ statusCheckRollup: RED, mergeStateStatus: 'DIRTY' }) }), ['Autopilot', 'autopilot', null], 'Autopilot asks for the conflict itself');
 });
