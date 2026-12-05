@@ -69,6 +69,7 @@ const { BUILDING } = require('./building-states.js');
 const { holdOf } = require('./merge-hold.js');
 const runs = require('./autopilot-runs.js');
 const pushHold = require('./push-hold.js');
+const baseRefOf = require('./base-ref.js');
 const pipeline = require('./pipeline.js');
 const noCheckRun = require('./no-check.js');
 const { oneLine } = require('./clean.js');
@@ -165,7 +166,8 @@ async function giveVerdict(channel, agent, kind) {
   const since = rec.handedOver && handedHeadOf(channel, rec);
   if (since && since !== commit) {
     const task = tasks.list(channel).find((x) => x.pr === pr);
-    const baseRef = await git(agent.cwd, ['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/' + ((task && task.base) || 'main')]).catch(() => null);
+    const base = (task && task.base) || 'main', here = baseRefOf.gitIn(agent.cwd);
+    const baseRef = baseRefOf.baseRef(here, base, baseRefOf.remoteOf(here, base));
     verdict.newWork = await git(agent.cwd, ['rev-list', '--first-parent', '--no-merges', '--cherry-pick', '--right-only', '--count', since + '...' + commit].concat(baseRef ? ['^' + baseRef] : [])).then((n) => Number(n) > 0, () => false);
   }
   rec.verdicts.push(verdict);

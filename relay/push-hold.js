@@ -32,6 +32,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const hooks = require('./push-hold-hooks.js');
+const { baseRef } = require('./base-ref.js');
 
 const MARK = 'office-push-hold.json';
 const REFUSED = 'office-refused-pushes.jsonl';
@@ -143,8 +144,7 @@ function known(git, sha) {
 }
 
 function check(git, mark, remote, lines) {
-  const resolve = (ref) => { try { return git(['rev-parse', '--verify', '--quiet', ref]); } catch (e) { return null; } };
-  const base = resolve('refs/remotes/' + remote + '/' + mark.base) || resolve('refs/remotes/origin/' + mark.base);
+  const base = baseRef(git, mark.base, remote);
   for (const line of lines) {
     const [, local, , remoteSha] = line.trim().split(/\s+/);
     if (!local) continue;
