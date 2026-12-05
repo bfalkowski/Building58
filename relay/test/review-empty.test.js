@@ -38,8 +38,8 @@ test('a review that does not count says which part failed', () => {
   assert.strictEqual(whyNotReview(REAL, 'merge'), null);
   assert.match(emptyNote('9', whyNotReview(REAL, 'fix'), true), /^The review of PR 9 came back empty: its verdict says merge, not the fix that was recorded, so it does not count\. A new review starts\.$/);
   assert.match(emptyNote('9', null, false), /no verdict line, a verdict that differs.*The person decides\./);
-  const fenced = '## Review of 04fe778\n\nI read the diff and ran the tests.\n\n```\nVerdict: fix\n```\n\n    Verdict: fix\n\nVerdict: merge\n';
-  assert.strictEqual(whyNotReview(fenced, 'merge'), null, 'a fenced or indented sample line is not the verdict');
+  const fenced = '## Review of 04fe778\n\nI read the diff and ran the tests.\n\nVerdict: merge\n\n```\nVerdict: fix\n```\n\n    Verdict: fix\n';
+  assert.strictEqual(whyNotReview(fenced, 'merge'), null, 'a fenced or indented sample line after the real verdict is not the verdict');
 });
 
 test('the lookup for an unseen post skips a dash and a comment with no verdict', () => {

@@ -249,6 +249,7 @@ async function judgePost(channel, t) {
   if (!v) return;
   const url = t.posted.url, pr = t.reviewOf;
   const fault = await bodyFault(url, v.kind);
+  faults.delete(t.sessionId);
   if (fault) { faults.set(t.sessionId, fault); console.log('The review of ' + pr + ' at ' + url + ' does not count: ' + fault + '.'); return; }
   if (v.posted) return;
   v.posted = url; save(); holdPushes(channel);
