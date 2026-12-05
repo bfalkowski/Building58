@@ -68,7 +68,7 @@ function noteHook(channel, ev) {
   cap(s.hands, MAX_HANDS); cap(s.events, MAX_EVENTS);
   if (changed) save();
   const coo = live.find((t) => t.role === 'coo' && t.reportedAt && sid(ev) && t.sessionId.startsWith(sid(ev)));
-  if (coo && ev.hook_event_name === 'Stop') endAfterReport(coo);
+  if (coo && ['Stop', 'StopFailure'].includes(ev.hook_event_name)) endAfterReport(coo);
 }
 
 const spells = new Map();
