@@ -186,6 +186,13 @@ test.describe('the elevator, without WebGL', () => {
     await p.page.evaluate(() => { window.run.cast(); window.run.do({ action: 'speed', value: 8 }); });
     const doors = await p.page.evaluate(() => window.run.level().doors);
     assert.ok(doors && doors.x1 > doors.x0, 'the doors are in the back wall: ' + JSON.stringify(doors));
+    const annex = await p.page.evaluate(() => window.run.level().annex);
+    assert.deepStrictEqual(annex.rooms.map((r) => r.name), ['stair', 'shaft', 'phone', 'office', 'supply'], 'the strip behind the wall holds five rooms: ' + JSON.stringify(annex));
+    assert.strictEqual(annex.rooms[0].x0, annex.x0);
+    assert.strictEqual(annex.rooms[annex.rooms.length - 1].x1, annex.x1);
+    annex.rooms.slice(1).forEach((r, i) => assert.strictEqual(r.x0, annex.rooms[i].x1, 'the rooms meet with no gap: ' + JSON.stringify(annex.rooms)));
+    const shaft = annex.rooms.find((r) => r.name === 'shaft');
+    assert.ok(shaft.x0 <= doors.x0 && shaft.x1 >= doors.x1 && Math.abs(annex.z1 - doors.wall) < 0.4, 'the doors open onto the shaft: ' + JSON.stringify([shaft, doors]));
     const ids = await p.page.evaluate(() => window.run.roster().filter((w) => w.id !== 'manager' && w.id !== 'lead').map((w) => w.id));
     const spots = { board: 'board-', chat: 'bar-', window: 'win-', coffee: 'espresso', fridge: 'fridge' };
     const sent = [], answers = [];
@@ -198,12 +205,14 @@ test.describe('the elevator, without WebGL', () => {
     }
     assert.ok(sent.length > 0, 'someone walks along the back wall: ' + answers.join('; '));
     await p.page.evaluate(() => { window.reached = {}; });
-    const seen = await watch(p, ([who, d]) => {
+    const seen = await watch(p, ([who, d, a]) => {
       const bad = who.map(([id]) => window.run.debug(id)).filter((x) => x && x.pos[0] > d.x0 - 0.05 && x.pos[0] < d.x1 + 0.05 && x.pos[1] < d.wall + 0.05);
       if (bad.length) return { bad: 'someone is in the elevator wall: ' + JSON.stringify(bad.map((x) => x.pos)) };
+      const lost = who.map(([id]) => window.run.debug(id)).filter((x) => x && x.floor !== 'exec' && x.pos[0] > a.x0 - 0.05 && x.pos[0] < a.x1 + 0.05 && x.pos[1] < d.wall + 0.05 && x.pos[1] > a.z0 - 0.3);
+      if (lost.length) return { bad: 'someone is in the rooms behind the back wall: ' + JSON.stringify(lost.map((x) => x.pos)) };
       for (const [id, prefix] of who) { const x = window.run.debug(id); if (x && x.step && x.step.t === 'act' && x.spot && x.spot.startsWith(prefix)) window.reached[id] = true; }
       return { done: who.every(([id]) => window.reached[id]) };
-    }, [sent, doors], 90000);
+    }, [sent, doors, annex], 90000);
     assert.ok(!seen.bad, seen.bad);
     assert.deepStrictEqual(p.errors, []);
   });
