@@ -182,9 +182,13 @@ const HEADING = /^#{1,6}[ \t]+review of[ \t]+`?(?:[0-9a-f]{7,40}\.\.\.?)?([0-9a-
 const COMMENT_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+#issuecomment-\d+$/;
 const VERDICT = /verdict\W+(merge|fix)\b/i;
 const MIN_CHECKED = 20;
-const VERDICT_LINE = /^[\s*_#-]*verdict\W+(merge|fix)\b/i;
+const VERDICT_LINE = /^ {0,3}(?:[*_#-]+ ?)*verdict\W+(merge|fix)\b/i;
 function verdictOf(text) {
-  const lines = text.split(/\r?\n/).map((l) => l.match(VERDICT_LINE)).filter(Boolean);
+  let fenced = false;
+  const lines = text.split(/\r?\n/).map((l) => {
+    if (/^ {0,3}(```|~~~)/.test(l)) { fenced = !fenced; return null; }
+    return fenced ? null : l.match(VERDICT_LINE);
+  }).filter(Boolean);
   if (lines.length) return lines[lines.length - 1][1].toLowerCase();
   const all = [...text.matchAll(new RegExp(VERDICT.source, 'gi'))];
   return all.length ? all[all.length - 1][1].toLowerCase() : null;
@@ -197,6 +201,7 @@ function whyNotReview(body, kind) {
   const checked = text.replace(new RegExp(VERDICT.source, 'gi'), '').replace(/^#{1,6}[ \t]+review of\b.*$/gim, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   return checked.length >= MIN_CHECKED ? null : 'it has too few words on what was checked';
 }
+const emptyNote = (number, fault, again) => 'The review of PR ' + number + ' came back empty: ' + (fault || 'it has no verdict line, a verdict that differs from the one recorded, or too few words on what was checked') + ', so it does not count. ' + (again ? 'A new review starts.' : 'The person decides.');
 const countsAsReview = (body, kind) => whyNotReview(body, kind) === null;
 
 function reviewPostFor(comments, { login, since, commit, kind }) {
@@ -232,4 +237,4 @@ function droppedAsk(rec, dev) {
   return !!rec.conflictTurnAt && dev.state === 'idle' && (dev.turnAt || 0) >= rec.conflictTurnAt;
 }
 
-module.exports = { baseOf, noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, PROTECTED, WORDING_TICKET };
+module.exports = { baseOf, noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };
