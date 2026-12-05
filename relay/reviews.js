@@ -470,7 +470,7 @@ function noteHook(channel, ev) {
     const pr = prOf(channel, t), rec = pr && recOf(channel, pr);
     if (rec && rec.head && pr.toLowerCase().endsWith('/' + String(ev.edited.repo).toLowerCase() + '/pull/' + ev.edited.pr) && ev.edited.marked !== false) { rec.replied = rec.head; save(); }
   }
-  if (t && ev.hook_event_name === 'Stop') oweReply(channel, t);
+  if (t && ['Stop', 'StopFailure'].includes(ev.hook_event_name)) oweReply(channel, t);
   if (ev.pushed && t) {
     const pr = prOf(channel, t), rec = pr && recOf(channel, pr);
     if (rec) delete rec.replied;

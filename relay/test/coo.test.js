@@ -181,7 +181,7 @@ test('the measures for a few made-up tasks', async (t) => {
   assert.strictEqual(r.body.previous, null);
 });
 
-test('Ask the COO: a session with its brief, that saves a report and gives back its desk', async (t) => {
+for (const end of ['Stop', 'StopFailure']) test('Ask the COO: a session with its brief, that saves a report and gives back its desk, when its turn ends with ' + end, async (t) => {
   const home = seeded();
   const R = await relay({ RELAY_COO_GRACE_MS: '300' }, home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
@@ -232,7 +232,7 @@ test('Ask the COO: a session with its brief, that saves a report and gives back 
   // The turn that saved it ends, and then the session does, even with its panel open: the focus and
   // cursor reports xterm sends by itself are not the person talking to it (review of PR 49).
   await R.call('POST', '/terminals/' + coo.id + '/input', { data: '\x1b[I\x1b[O\x1b[12;40R' });
-  await R.hook({ hook_event_name: 'Stop', session_id: coo.sessionId.slice(0, 12) });
+  await R.hook({ hook_event_name: end, session_id: coo.sessionId.slice(0, 12) });
   await until(async () => !(await R.call('GET', '/terminals')).body.terminals.some((x) => x.id === coo.id), 'the COO to leave');
   assert.strictEqual((await R.call('GET', '/officers/coo')).body.running, null);
 

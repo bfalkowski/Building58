@@ -105,7 +105,7 @@ test('the measures compare the access with article 7, and hold names only (relay
   noLeak('the measures', JSON.stringify(m, null, 2));
 });
 
-test('Ask security: a session with its brief, whose report is saved and shown, and holds no key', async (t) => {
+for (const end of ['Stop', 'StopFailure']) test('Ask security: a session with its brief, whose report is saved and shown, and holds no key, and leaves when its turn ends with ' + end, async (t) => {
   const R = await relay({ RELAY_SECURITY_GRACE_MS: '300', GH_TOKEN: GH, MY_API_SECRET: MADE_UP });
   t.after(() => R.stop());
 
@@ -160,7 +160,7 @@ test('Ask security: a session with its brief, whose report is saved and shown, a
   noLeak('the report', JSON.stringify(shown));
 
   // Its turn ends, and then its session does.
-  await R.hook({ hook_event_name: 'Stop', session_id: officer.sessionId.slice(0, 12) });
+  await R.hook({ hook_event_name: end, session_id: officer.sessionId.slice(0, 12) });
   await until(async () => !(await R.call('GET', '/terminals')).body.terminals.some((x) => x.id === officer.id), 'the security officer to leave');
   assert.strictEqual((await R.call('GET', '/officers/security')).body.running, null);
 });
