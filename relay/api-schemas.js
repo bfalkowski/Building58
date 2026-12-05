@@ -180,6 +180,7 @@ const SCHEMAS = {
     skills: obj({ roles: { type: 'object' }, calls: N(), sessions: N(), selfReview: obj({ prs: N(), without: N(), share: orNull(N()) }, ['prs', 'without', 'share']), names: { type: 'object' }, verifyOwed: obj({ sessions: N(), owed: N(), ran: N() }, ['sessions', 'owed', 'ran']) }, ['roles', 'calls', 'sessions', 'selfReview', 'names', 'verifyOwed']),
     spend: obj({ estimate: B, roles: { type: 'object' }, usd: N(), tokens: N(), noTicket: N(), days: list({ type: 'object' }), medianUsd: orNull(N()), mostExpensive: list(obj({ ticket: S(), tokens: N(), usd: N(), roles: { type: 'object' } }, ['ticket', 'tokens', 'usd', 'roles'])), mergedTickets: N(), tokensPerMerged: orNull(N()), usdPerMerged: orNull(N()) }, ['estimate', 'roles', 'usd', 'tokens', 'noTicket', 'days', 'mostExpensive']),
     wakes: obj({ estimate: B, roles: { type: 'object' } }, ['estimate', 'roles']),
+    refused: obj({ total: N(), limits: { type: 'object' }, counts: { type: 'object' }, days: list({ type: 'object' }) }, ['total', 'limits', 'counts', 'days']),
     traces: obj({ sessions: N(), keys: { type: 'object' }, totals: { type: 'object' }, days: { type: 'array', items: { type: 'object' } } }, ['sessions', 'keys', 'totals', 'days']),
     dora: obj({
       enough: B, minUpdates: N(), recordSince: orNull(S()), updatesKept: N(),
@@ -194,7 +195,7 @@ const SCHEMAS = {
     improving: obj({ available: B, since: orNull(S()), daysKept: N(), weeks: { type: 'object' }, measures: list(obj({ key: S(), name: S(), better: S({ enum: ['up', 'down'] }), unit: S(), first: orNull(N()), last: orNull(N()), now: orNull(N()), arrow: S(), verdict: S({ enum: ['better', 'worse', 'same', 'unknown'] }), sinceFirst: S(), line: S(), note: S(), firstDays: N(), lastDays: N(), nowDays: N() }, ['key', 'name', 'first', 'last', 'now', 'arrow', 'verdict', 'line'])), labels: list({ type: 'object' }) }, ['available', 'measures', 'labels']),
     pm: obj({ available: B, days: list({ type: 'object' }) }, ['available', 'days']),
     briefEval: obj({ available: B, on: orNull(S()), passed: orNull(N()), total: orNull(N()), score: orNull(N()) }, ['available'])
-  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'skills', 'findings', 'spend', 'wakes', 'traces', 'pm', 'briefEval', 'dora', 'improving']),
+  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'skills', 'findings', 'spend', 'wakes', 'refused', 'traces', 'pm', 'briefEval', 'dora', 'improving']),
   Command: obj({
     action: S({ minLength: 1, description: 'A command of the world, such as say or idle. GET /channels/{channel} lists them as unknown_action does.' }),
     wait: { type: ['boolean', 'string'], description: 'false sends it and answers at once with its id.' },

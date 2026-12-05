@@ -440,6 +440,14 @@
     table(c, ['Label', 'Findings', 'Fix now', 'False alarms', 'Fixed'], f.labels.map(function (l) { return [l.label, l.count, l.fixNow, l.falseAlarms, l.fixed]; }));
     table(c, ['File', 'Findings'], f.files.map(function (x) { return [x.file, x.count]; }));
   }
+  function drawRefused(d) {
+    var r = d.refused, c = card('refused', 'Tickets the relay refused', r.total ? r.total + ' tickets refused. Each one is a finding a session could not file.' : 'Tickets a session could not file because Triage was full or one PR already had its share.', true);
+    if (!r.total) return empty(c, 'None refused in this range.');
+    var keys = Object.keys(r.limits), names = keys.map(function (k) { return r.limits[k]; });
+    legend(c, names);
+    stackedBars(c, r.days.map(function (x) { return dayText(x.day); }), keys.map(function (k, i) { return { name: names[i], vals: r.days.map(function (x) { return x[k]; }) }; }), String, { whole: true });
+    table(c, ['Limit', 'Refused'], keys.map(function (k) { return [r.limits[k], r.counts[k]]; }));
+  }
   function drawPm(d) {
     var c = card('pm', 'PM', 'Tickets the PM checked, and the hours of building its holds, closes and merges saved.', true);
     if (!d.pm.available) return empty(c, 'No data yet. This fills in once the PM keeps its verdicts.');
@@ -471,7 +479,7 @@
     hideTip();
     if (!data) return;
     drawTiles(data);
-    [drawImproving, drawWakes, drawTraces, drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawFindings, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
+    [drawImproving, drawWakes, drawTraces, drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawFindings, drawRefused, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
     document.body.dataset.drawn = range;
   }
 
