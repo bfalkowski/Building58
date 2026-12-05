@@ -86,12 +86,20 @@ async function itemsOf(pr) {
     if (!Array.isArray(pages)) return { failed: 'gh sent something unreadable' };
     for (const x of pages.flat()) {
       if (!x || x.id == null) continue;
-      items.push({ id: kind + x.id, kind, url: ITEM_URL.test(String(x.html_url)) ? x.html_url : pr, body: String(x.body || ''), state: x.state || null, at: Date.parse(x.submitted_at || x.created_at) || null });
+      items.push({ id: kind + x.id, kind, url: ITEM_URL.test(String(x.html_url)) ? x.html_url : pr, body: String(x.body || ''), state: x.state || null, by: x.user && x.user.login ? String(x.user.login).toLowerCase() : null, at: Date.parse(x.submitted_at || x.created_at) || null });
     }
   }
   return { items };
 }
 
+async function ownReviewListed(items, sent) {
+  const later = items.filter((i) => i.kind === 'r' && i.by && i.at !== null && i.at >= sent);
+  if (!later.length) return false;
+  const me = await gh(['api', 'user']);
+  let login = null;
+  try { login = me.failed ? null : String(JSON.parse(me.out).login || '').toLowerCase() || null; } catch (e) { login = null; }
+  return !!login && later.some((i) => i.by === login);
+}
 function isNews(r, item) {
   if (r.own.includes(item.url)) return false;
   if (item.body.startsWith(DEV_MARK) || item.body.startsWith(TOLD_MARK) || item.body.startsWith(READY_MARK) || item.body.startsWith(EXHIBIT_MARK)) return false;
@@ -148,7 +156,7 @@ async function check(channel, task) {
   const p = r.posted;
   if (p && !p.seen) {
     const sent = Date.parse(p.at) - CLOCK_MARGIN;
-    if (ITEM_URL.test(p.url) ? got.items.some((i) => i.url === p.url) : got.items.some((i) => i.kind === 'r' && i.at !== null && i.at >= sent)) p.seen = true;
+    if (ITEM_URL.test(p.url) ? got.items.some((i) => i.url === p.url) : await ownReviewListed(got.items, sent)) p.seen = true;
     else {
       p.misses = (p.misses || 0) + 1;
       if (p.misses >= MAX_MISSES && Date.now() - Date.parse(p.at) >= MIN_UNLISTED_MS && !p.gaveUp) { p.gaveUp = true; unlisted(channel, task, p); }
