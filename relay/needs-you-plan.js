@@ -65,6 +65,7 @@
 //   review       an open PR whose automatic review could not start, with the reason, unless a review of it runs
 //   waiting      any other task in Waiting on you, unless a review of its PR runs, its pipeline waits, or its
 //                Dev is at work
+//   triage-full  Triage holds 20 or more tickets: one line with the count, shown in place of the triage line, until fewer wait
 //   triage       tickets wait in Triage for the person: one line, naming the ticket when one waits and giving the count
 //                when several do, with the next step: approve, or ask the PM to change them
 //   stuck        the relay told a session something, and no turn began after it
@@ -82,8 +83,9 @@
 const { oneLine, keepLines } = require('./clean.js');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'permission', 'question', 'desks', 'main', 'relay-behind', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone'];
+const KINDS = ['relay', 'permission', 'question', 'desks', 'main', 'relay-behind', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone'];
 const { BUILDING } = require('./building-states.js');
+const TRIAGE_WARN = 20;
 const BUSY = ['working', 'quiet', 'job'];
 const PERMISSION = /permission/i;
 
@@ -237,7 +239,10 @@ function listOf(input) {
   }
   const changedIds = new Set(((input && input.changed) || []).map((c) => c && String(c.id)));
   const triage = ((input && input.triage) || []).filter((t) => t && /^[\w.-]{1,20}$/.test(String(t.id)) && !changedIds.has(String(t.id)));
-  if (triage.length) {
+  if (triage.length >= TRIAGE_WARN) {
+    const id = String(triage[0].id);
+    items.push({ kind: 'triage-full', who: 'the PM', terminal: null, task: null, ticket: id, pr: null, line: 'Triage has ' + triage.length + ' tickets waiting for you. Approve them, or ask the PM to change them. The first is ' + id + '.', link: { ticket: id }, id: 'triage' });
+  } else if (triage.length) {
     const one = triage.length === 1, id = String(triage[0].id);
     items.push({ kind: 'triage', who: 'the PM', terminal: null, task: null, ticket: id, pr: null, line: one ? 'Approve ' + id + ', or ask the PM to change it.' : 'Approve the ' + triage.length + ' tickets in Triage, or ask the PM to change them. The first is ' + id + '.', link: { ticket: id }, id: 'triage' });
   }
@@ -287,4 +292,4 @@ function skillsItem(s) {
   return { kind: 'skills', who: 'Skills', terminal: null, task: null, ticket: null, pr: null, line: parts.join(' '), link: {} };
 }
 
-module.exports = { DIFF_LIMIT, listOf, redMain, writeLine, KINDS };
+module.exports = { TRIAGE_WARN, DIFF_LIMIT, listOf, redMain, writeLine, KINDS };

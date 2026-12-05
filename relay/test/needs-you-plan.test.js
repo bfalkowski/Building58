@@ -228,7 +228,7 @@ test('the most urgent kind comes first, and every kind has a rule', () => {
   const dev = seat({ task: 'k1' }), asker = seat({ terminal: 'bbbbbbbbbbbb', who: 'Bo', live: 'waiting', message: 'Claude needs your permission to use Bash' });
   const items = listOf({ seats: [dev, asker], tasks: [task({ owner: dev.terminal }), task({ id: 'k2', ticket: 'T-6', state: 'in_review', pr: PR, prOpen: true, onlyYouMerge: 'only you' })] });
   assert.deepStrictEqual(kinds(items), ['permission', 'merge', 'prompt']);
-  assert.deepStrictEqual(KINDS, ['relay', 'permission', 'question', 'desks', 'main', 'relay-behind', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone']);
+  assert.deepStrictEqual(KINDS, ['relay', 'permission', 'question', 'desks', 'main', 'relay-behind', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone']);
 });
 
 // T-374: reviews waited for a desk, and every desk was held by a session the relay may not stop.
@@ -337,4 +337,14 @@ test('tickets in Triage: one line, naming the ticket when one waits, a count whe
   assert.strictEqual(many[0].line, 'Approve the 3 tickets in Triage, or ask the PM to change them. The first is T-1.');
   assert.deepStrictEqual(listOf({ triage: [] }), [], 'none in Triage, no line');
   assert.deepStrictEqual(kinds(listOf({ triage: [{ id: 'T-1' }], changed: [{ id: 'T-1', fields: ['body'] }] })), ['ticket-changed'], 'a ticket changed on GitHub has its own line');
+});
+
+test('Triage with 20 or more tickets: one line with the count in place of the triage line, gone at 19', () => {
+  const tickets = (n) => Array.from({ length: n }, (_, i) => ({ id: 'T-' + (i + 1), title: 'Ticket ' + (i + 1) }));
+  const full = listOf({ triage: tickets(20) });
+  assert.deepStrictEqual(kinds(full), ['triage-full']);
+  assert.strictEqual(full[0].line, 'Triage has 20 tickets waiting for you. Approve them, or ask the PM to change them. The first is T-1.');
+  assert.deepStrictEqual(full[0].link, { ticket: 'T-1' });
+  assert.deepStrictEqual(kinds(listOf({ triage: tickets(19) })), ['triage'], 'at 19 the warning clears and the plain line stays');
+  assert.deepStrictEqual(kinds(listOf({ triage: tickets(100) })), ['triage-full']);
 });
