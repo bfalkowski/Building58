@@ -82,7 +82,7 @@ test('the watch starts when the hook gives the task its PR, not at the first che
   };
   t.after(() => { global.Date = RealDate; });
   const g = byId('gggggg');
-  tasks.noteHook('test', { session_id: 'session-gggggg', pr_url: pr(17) });
+  await tasks.noteHook('test', { session_id: 'session-gggggg', pr_url: pr(17) });
   prComments.noteHook('test', { session_id: 'session-gggggg', pr_url: pr(17) });
   assert.strictEqual(g.reviews.watchingSince, '2026-11-03T11:00:00.400Z');
   at += 5 * 60 * 1000;
