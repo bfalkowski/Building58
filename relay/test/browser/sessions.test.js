@@ -1,7 +1,8 @@
 // The Claude Code panel in a browser (relay/test/browser/page.js), with WebGL off: Add worker starts a
 // session in its own checkout, or in the folder itself with Use this folder. Clean up
 // deletes files git ignores with no question. A reviewer that could not start says so, and the panel's refresh does not
-// replace that before you can read it.
+// replace that before you can read it. Keys go over the WebSocket (T-648) unless it is refused, and then by
+// POST /terminals/{id}/input, so the tests of that fallback make the relay refuse the stream, as refuseStream does.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -15,6 +16,12 @@ let o;
 test.before(async () => { o = await office(); });
 test.after(() => o && o.stop());
 const get = () => o;
+
+// The page's WebSocket asks for /keys-refused instead of /keys, which the relay refuses with a 404, as it refuses any stream it will not open.
+const refuseStream = (page) => page.addInitScript(() => {
+  const Real = window.WebSocket;
+  window.WebSocket = class extends Real { constructor(u, p) { super(String(u).replace(/\/keys$/, '/keys-refused'), p); } };
+});
 
 // Adds a worker from the panel, and waits until the panel shows that session and its fake claude has drawn its
 // last line before the prompt. A session the page attached before still says Running in, so the wait is for
@@ -58,6 +65,7 @@ pageTest('Add worker starts a session in its own checkout, and the terminal show
 });
 
 pageTest('keys typed while a send is on its way go together in the next one, so a slow relay does not cost a request a letter (T-613)', get, async (p) => {
+  await refuseStream(p.page);
   await p.open();
   const w = await addWorker(p, makeRepo(o.R.home, 'batch-repo'), false);
   try {
@@ -76,6 +84,7 @@ pageTest('keys typed while a send is on its way go together in the next one, so 
 });
 
 pageTest('Enter goes in a send of its own, as the relay types it, not joined to the text before it (T-613)', get, async (p) => {
+  await refuseStream(p.page);
   await p.open();
   const w = await addWorker(p, makeRepo(o.R.home, 'enter-repo'), false);
   try {
@@ -94,6 +103,7 @@ pageTest('Enter goes in a send of its own, as the relay types it, not joined to 
 });
 
 pageTest('keys still waiting when you switch sessions go to the session they were typed in (T-613)', get, async (p) => {
+  await refuseStream(p.page);
   await p.open();
   const a = await addWorker(p, makeRepo(o.R.home, 'switch-a'), false);
   const b = await addWorker(p, makeRepo(o.R.home, 'switch-b'), false);
@@ -123,6 +133,7 @@ pageTest('keys still waiting when you switch sessions go to the session they wer
 });
 
 pageTest('after a send fails, the keys typed next still reach the session (T-613)', get, async (p) => {
+  await refuseStream(p.page);
   await p.open();
   const w = await addWorker(p, makeRepo(o.R.home, 'fail-repo'), false);
   try {
@@ -135,7 +146,7 @@ pageTest('after a send fails, the keys typed next still reach the session (T-613
     await p.page.keyboard.type('kept', { delay: 10 });
     await p.page.keyboard.press('Enter');
     await p.page.locator('#cc-term .xterm-rows', { hasText: 'GOT[kept]' }).waitFor();
-    p.errors = p.errors.filter((e) => !/input|Failed to load resource|ERR_FAILED/.test(e));
+    p.errors = p.errors.filter((e) => !/input|Failed to load resource|ERR_FAILED|WebSocket connection/.test(e));
     assert.deepStrictEqual(p.errors, [], 'no page error but the aborted send');
   } finally {
     await p.page.unroute(/\/terminals\/[0-9a-f]{12}\/input$/);
@@ -294,6 +305,46 @@ pageTest('scrolling the terminal up by hand keeps it there while more output com
     await p.page.click('#cc-term');
     await p.page.keyboard.type('back');
     await p.page.waitForFunction(() => { const v = document.querySelector('#cc-term .xterm-viewport'); return v.scrollHeight - v.clientHeight - v.scrollTop < 2; });
+  } finally {
+    await stopAll(w);
+  }
+});
+
+pageTest('keys typed in the panel reach the session over the stream, with no POST to its input route (T-648)', get, async (p) => {
+  const sockets = [], posts = [];
+  p.page.on('websocket', (ws) => sockets.push(ws.url()));
+  p.page.on('request', (r) => { if (/\/input$/.test(r.url())) posts.push(r.url()); });
+  await p.open();
+  const w = await addWorker(p, makeRepo(o.R.home, 'stream-repo'), false);
+  try {
+    await p.page.click('#cc-term');
+    await p.page.keyboard.type('over the socket', { delay: 10 });
+    await p.page.keyboard.press('Enter');
+    await p.page.locator('#cc-term .xterm-rows', { hasText: 'GOT[over the socket]' }).waitFor();
+    assert.ok(sockets.some((u) => /\/terminals\/[0-9a-f]{12}\/keys$/.test(u)), 'the page opened the stream: ' + JSON.stringify(sockets));
+    assert.deepStrictEqual(posts, [], 'no key went by POST');
+    assert.deepStrictEqual(p.errors, []);
+  } finally {
+    await stopAll(w);
+  }
+});
+
+pageTest('when the stream is refused, the keys go by POST, and the page does not ask for the stream again for each key (T-648)', get, async (p) => {
+  const sockets = [], posts = [];
+  await refuseStream(p.page);
+  p.page.on('websocket', (ws) => sockets.push(ws.url()));
+  p.page.on('request', (r) => { if (/\/input$/.test(r.url())) posts.push(r.url()); });
+  await p.open();
+  const w = await addWorker(p, makeRepo(o.R.home, 'refused-repo'), false);
+  try {
+    await p.page.click('#cc-term');
+    await p.page.keyboard.type('by post after a refusal', { delay: 10 });
+    await p.page.keyboard.press('Enter');
+    await p.page.locator('#cc-term .xterm-rows', { hasText: 'GOT[by post after a refusal]' }).waitFor();
+    assert.ok(posts.length > 0, 'the keys went by POST');
+    assert.strictEqual(sockets.filter((u) => u.includes(w.id)).length, 1, 'the page asked once for this session, and was refused: ' + JSON.stringify(sockets));
+    p.errors = p.errors.filter((e) => !/WebSocket connection|Failed to load resource|ERR_/.test(e));
+    assert.deepStrictEqual(p.errors, []);
   } finally {
     await stopAll(w);
   }

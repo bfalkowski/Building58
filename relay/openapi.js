@@ -123,7 +123,8 @@ const words = (name) => name.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^
 
 function operation(r) {
   const key = r.method + ' ' + r.path.replace('/channels/{channel}', ''), stream = /\/stream$/.test(r.path), tokens = tokensOf(r);
-  const success = stream ? { description: 'A stream of server-sent events, open until either side closes it.', content: { 'text/event-stream': { schema: { type: 'string' } } } }
+  const success = /\/keys$/.test(r.path) ? { description: 'Switches to a WebSocket: each text message is typed into the session as keys.' }
+    : stream ? { description: 'A stream of server-sent events, open until either side closes it.', content: { 'text/event-stream': { schema: { type: 'string' } } } }
     : { description: 'Done.', content: { 'application/json': { schema: ref(RESPONSES[key] || 'Ok') } } };
   const op = {
     tags: [tagOf(r)],
@@ -131,7 +132,7 @@ function operation(r) {
     description: r.about + (r.path === '/health' ? '' : '\n\nTokens: ' + (tokens.length ? 'the relay key, and the token of ' + tokens.join(', ') + '. A route a token reaches can still refuse it, as the description says.' : 'the relay key only.')) + '\n\nFrom ' + MANUAL + '#' + r.section + '.',
     operationId: r.name,
     'x-tokens': tokens,
-    responses: { '2XX': success, default: { $ref: '#/components/responses/Problem' } }
+    responses: { [/\/keys$/.test(r.path) ? '101' : '2XX']: success, default: { $ref: '#/components/responses/Problem' } }
   };
   const params = [...r.path.matchAll(/\{(\w+)\}/g)].map((m) => paramOf(m[1], r.path));
   if (params.length) op.parameters = params;
