@@ -15,6 +15,7 @@
 'use strict';
 const { execFile } = require('child_process');
 const state = require('./state.js');
+const { batchSsh } = require('./ref-mend.js');
 const files = require('./store.js');
 const { oneLine, keepLines } = require('./clean.js');
 const { claim } = require('./lockfile.js');
@@ -41,9 +42,11 @@ const chOf = (channel) => store[channel] || (store[channel] = {});
 
 const refusedIn = (text) => REFUSAL.test(String(text || ''));
 
-function git(cwd, args) {
+const ASKS_REMOTE = new Set(['ls-remote', 'fetch']);
+async function git(cwd, args) {
+  const env = ASKS_REMOTE.has(args[0]) ? await batchSsh(cwd, process.env) : Object.assign({}, process.env, { GIT_TERMINAL_PROMPT: '0' });
   return new Promise((resolve) => {
-    execFile('git', args, { cwd, timeout: 15000, maxBuffer: 4 * 1024 * 1024, env: Object.assign({}, process.env, { GIT_TERMINAL_PROMPT: '0' }) }, (err, stdout) => resolve(err ? null : String(stdout).trim()));
+    execFile('git', args, { cwd, timeout: 15000, maxBuffer: 4 * 1024 * 1024, env }, (err, stdout) => resolve(err ? null : String(stdout).trim()));
   });
 }
 async function remoteSha(cwd, branch) {

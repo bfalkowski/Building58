@@ -71,4 +71,10 @@ async function mending(top, args, opts, log) {
   }
 }
 
-module.exports = { mending, git };
+async function batchSsh(cwd, base) {
+  const env = Object.assign({}, base, { GIT_TERMINAL_PROMPT: '0' });
+  const chosen = env.GIT_SSH_COMMAND || env.GIT_SSH || await git(cwd, ['config', 'core.sshCommand']).catch(() => '');
+  if (!chosen) env.GIT_SSH_COMMAND = 'ssh -o BatchMode=yes';
+  return env;
+}
+module.exports = { mending, git, batchSsh };
