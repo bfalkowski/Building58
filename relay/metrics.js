@@ -7,6 +7,8 @@
 //   when each review's session started, for the time a PR waited for its review
 //   the PM's verdicts, once something writes them (notePm)
 //   each session's Skill calls and its role, counted from Claude Code's transcript of the session
+//   each Dev session's failure modes, counted from its transcript in the same read (relay/trace-modes.js), with its
+//     ticket and task, and a daily pass over the ticket history for Dev sessions finished before the room saw them
 //   each day's numbers for the Improving card, in RELAY_IMPROVING_FILE (improving.json), never pruned
 //     (relay/improving-plan.js)
 //   each session's tokens and estimated cost (list prices, relay/seat-steps.js), with its role and its ticket
@@ -33,7 +35,9 @@ const findingsPlan = require('./findings-plan.js');
 const { loopDelay, resetLoopDelay } = require('./loop-delay.js');
 const jams = require('./jams.js');
 const seatSteps = require('./seat-steps.js');
+const wakeSpend = require('./wake-spend.js');
 const skills = require('./skills.js');
+const history = require('./ticket-history.js');
 const updates = require('./updates.js');
 
 const FILE = state.file('metrics.json', 'RELAY_METRICS_FILE');
@@ -132,11 +136,27 @@ function watchSkills() {
     try { size = fs.statSync(file).size; } catch (e) { continue; }
     if (seen.get(file) === size) continue;
     seen.set(file, size);
-    const at = Date.parse(t.startedAt) || Date.now(), got = seatSteps.read(file, { steps: false });
+    const at = Date.parse(t.startedAt) || Date.now(), got = seatSteps.read(file, { steps: false, trace: role === 'dev' });
     changed = plan.noteSkills(store, t.sessionId, role, at, got.skills) || changed;
     changed = plan.noteSpend(store, t.sessionId, role, ticketOf(t), at, got.tokens, got.usd) || changed;
+    if (got.trace) changed = plan.noteTrace(store, t.sessionId, ticketOf(t), t.task, at, got.trace) || changed;
+    if (role === 'lead' || role === 'pm') changed = plan.noteWakes(store, t.sessionId, role, at, wakeSpend.read(file)) || changed;
   }
   if (changed) save();
+}
+function backfillTraces(now) {
+  let changed = false;
+  const from = now - plan.KEEP_DAYS * 24 * 60 * 60 * 1000, live = new Set(terminal.everyone().map((t) => t.sessionId));
+  for (const channel of channels) {
+    for (const d of history.devSessions(channel)) {
+      if (!(d.at >= from) || live.has(d.sessionId) || store.traces.some((x) => x.id === d.sessionId)) continue;
+      const file = seatSteps.fileOf(d.cwd, d.sessionId, process.env.CLAUDE_CONFIG_DIR);
+      if (!file || !fs.existsSync(file)) continue;
+      changed = plan.noteTrace(store, d.sessionId, d.ticket, d.task, d.at, seatSteps.read(file, { steps: false, trace: true }).trace) || changed;
+    }
+  }
+  if (changed) save();
+  return changed;
 }
 function start(channel) {
   if (channel) channels.add(channel);
@@ -144,6 +164,8 @@ function start(channel) {
   setInterval(() => tick(Date.now()), 60 * 1000).unref();
   setInterval(watchReviews, WATCH_MS).unref();
   setInterval(watchSkills, 60 * 1000).unref();
+  setImmediate(() => backfillTraces(Date.now()));
+  setInterval(() => backfillTraces(Date.now()), 24 * 60 * 60 * 1000).unref();
   setInterval(() => { for (const c of channels) noteProgress(c, Date.now()); }, 10 * 60 * 1000).unref();
 }
 function noteFindings(input) {
@@ -165,7 +187,7 @@ function briefEvalReport() {
 function inputOf(channel, range, now) {
   const runs = Object.values(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, briefEval: briefEvalReport(), jams: jams.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
+  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, traces: store.traces, briefEval: briefEvalReport(), jams: jams.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {
@@ -190,4 +212,4 @@ async function handle(req, res, channel, rest, ctx) {
 
 const improvingOf = (channel, now) => improving.view(progress, channel, now);
 
-module.exports = { improvingOf, handle, start, notePm, noteFindings, topFindings, tick, watchReviews, watchSkills, inputOf, FILE };
+module.exports = { improvingOf, handle, start, notePm, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };

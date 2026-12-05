@@ -22,6 +22,7 @@ const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const tasks = require('./tasks.js');
 const { mending } = require('./ref-mend.js');
+const { serial } = require('./repo-lock.js');
 const gh = require('./gh.js');
 const { oneLine } = require('./clean.js');
 const { git, linkModules, writeStubEnv, mainCheckout } = tasks;
@@ -66,13 +67,13 @@ async function remove(c) {
     const saved = !onBranch && head !== c.commit ? 'kept-' + c.id : null;
     const own = onBranch && onBranch !== 'refs/heads/' + c.branch ? onBranch.replace(/^refs\/heads\//, '') : null;
     if (saved) await git(c.repo, ['branch', saved, head]);
-    try { await git(c.repo, ['worktree', 'remove', c.path]); } catch (e) {
+    try { await serial(c.repo, () => git(c.repo, ['worktree', 'remove', c.path])); } catch (e) {
       if (saved) await git(c.repo, ['branch', '-D', saved]).catch(() => {});
       throw e;
     }
     if (saved) kept.push(saved);
     if (own) kept.push(own);
-  } else await git(c.repo, ['worktree', 'prune']);
+  } else await serial(c.repo, () => git(c.repo, ['worktree', 'prune']));
   if (c.ref) await git(c.repo, ['update-ref', '-d', c.ref]).catch(() => {});
   if (c.branch) {
     const tip = await git(c.repo, ['rev-parse', '--verify', '--quiet', 'refs/heads/' + c.branch]).catch(() => null);
@@ -188,11 +189,11 @@ const PR_VIEW = 'headRefName,headRefOid,headRepository,headRepositoryOwner';
 async function fetchRef(top, source, refspec, pr, owner, name, log) {
   const fetch = ['fetch', '--no-write-fetch-head', '--no-tags'];
   if (source.remote) {
-    try { await mending(top, fetch.concat(source.remote, refspec), NO_PROMPT, log); return null; } catch (e) { return 'Could not fetch ' + pr + ': ' + unsecret(e.message); }
+    try { await serial(top, () => mending(top, fetch.concat(source.remote, refspec), NO_PROMPT, log)); return null; } catch (e) { return 'Could not fetch ' + pr + ': ' + unsecret(e.message); }
   }
   const failed = [];
   for (const url of source.urls) {
-    try { await mending(top, fetch.concat(url, refspec), NO_PROMPT, log); return null; } catch (e) { failed.push(unsecret(url + ': ' + e.message)); }
+    try { await serial(top, () => mending(top, fetch.concat(url, refspec), NO_PROMPT, log)); return null; } catch (e) { failed.push(unsecret(url + ': ' + e.message)); }
   }
   return 'No remote of ' + top + ' is ' + owner + '/' + name + ', and fetching ' + pr + ' from its own repo failed. ' + failed.join(' ');
 }
@@ -230,13 +231,13 @@ async function forReview(c, top, pr, unlessAt, log) {
     await git(top, ['update-ref', '-d', c.ref]);
     return [200, { ok: true, unchanged: true, commit: c.commit }];
   }
-  await mending(c.repo, ['worktree', 'add', '--detach', c.path, c.commit], undefined, log);
+  await serial(c.repo, () => mending(c.repo, ['worktree', 'add', '--detach', c.path, c.commit], undefined, log));
   return null;
 }
 async function forWorker(c, top) {
   c.commit = await git(top, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']).catch(() => null);
   if (!c.commit) return [409, { ok: false, error: 'no_commits', message: 'This repo has no commits yet, so it cannot have a second checkout. Tick Use this folder.' }];
-  await git(c.repo, ['worktree', 'add', '-b', c.branch, c.path, c.commit]);
+  await serial(c.repo, () => git(c.repo, ['worktree', 'add', '-b', c.branch, c.path, c.commit]));
   return null;
 }
 let reviewSeen = null;
@@ -307,7 +308,7 @@ async function forPm(channel, { top, base, title, cols, rows, standing }, ctx) {
       const checked = await tasks.checkRemote(repo, base);
       if (PM_NOTES[checked.state]) ctx.log('The PM reads ' + base + ' as it is here: ' + PM_NOTES[checked.state](c, checked.remote));
       c.commit = await git(repo, ['rev-parse', checked.start + '^{commit}']);
-      await git(repo, ['worktree', 'add', '--detach', c.path, c.commit]);
+      await serial(repo, () => git(repo, ['worktree', 'add', '--detach', c.path, c.commit]));
       await linkModules(repo, c.path);
     } catch (e) {
       ctx.log('The PM reads ' + top + ' itself, with no checkout of its own: ' + unsecret(e.message));
@@ -379,4 +380,4 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { forPm, pmBaseOf, parseRemote, roomKnows, unsecret, quietEnv, handle, create, sweep, onExitFor, onReview, useAsk, busy: () => making };
+module.exports = { forPm, pmBaseOf, parseRemote, roomKnows, githubRemotes, unsecret, quietEnv, handle, create, sweep, onExitFor, onReview, useAsk, busy: () => making };

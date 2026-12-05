@@ -41,6 +41,16 @@
   const chunks = [];
   let current = null, es = null, restored = false, timer = null, replaying = false, sending = false;
   const SOLO = new Set(['\r', '\n', '\u0003', '\u0015']);
+  let keys = null, keysFailed = null;
+  function openKeys(id) {
+    if (!window.WebSocket || keys || keysFailed === id) return;
+    const sock = new WebSocket(url('/' + id + '/keys').replace(/^http/, 'ws')), mine = { id, sock };
+    let opened = false;
+    keys = mine;
+    sock.addEventListener('open', () => { opened = true; });
+    sock.addEventListener('close', (ev) => { if (keys === mine) keys = null; if (!opened || ev.code === 1008) keysFailed = id; });
+  }
+  function closeKeys() { const k = keys; keys = null; keysFailed = null; if (k) k.sock.close(); }
   function flushKeys() {
     clearTimeout(timer); timer = null;
     if (sending || !chunks.length) return;
@@ -51,11 +61,19 @@
   // While old output replays, xterm answers the questions in it, such as the cursor position. Those answers must not reach the session.
   term.onData((d) => {
     if (!current || !current.running || current.round || replaying) return;
+    if (keys && keys.id === current.id && keys.sock.readyState === WebSocket.OPEN && !sending && !chunks.length) { keys.sock.send(d); return; }
+    openKeys(current.id);
     const last = chunks[chunks.length - 1], solo = SOLO.has(d);
     if (last && last.id === current.id && !last.solo && !solo) last.data += d;
     else chunks.push({ id: current.id, data: d, solo });
     if (!timer) timer = setTimeout(flushKeys, 8);
   });
+  let byHand = false;
+  const atBottom = () => term.buffer.active.viewportY >= term.buffer.active.baseY;
+  const hand = { wheel: () => true, touchstart: () => true, pointerdown: (e) => e.target.classList.contains('xterm-viewport'), keydown: (e) => e.shiftKey && (e.key === 'PageUp' || e.key === 'Home') };
+  for (const kind of Object.keys(hand)) box.addEventListener(kind, (e) => { if (hand[kind](e)) byHand = true; }, { passive: true, capture: true });
+  const follow = () => { if (atBottom()) byHand = false; else if (!byHand) term.scrollToBottom(); };
+  box.addEventListener('scroll', () => requestAnimationFrame(follow), { passive: true, capture: true });
   let sizeTimer = null;
   function refit() {
     if (!fitWhenLaidOut()) return;
@@ -81,6 +99,7 @@
   function attach(id, auto) {
     if (current && current.id === id && es) { if (!auto) restored = false; return; }
     flushKeys();
+    closeKeys();
     if (es) es.close();
     restored = !!auto;
     current = { id, running: false }; store(sessionStorage, 'office.terminal', id);
@@ -92,14 +111,16 @@
       store(sessionStorage, 'office.session', t.sessionId);
       if (t.cwd && document.activeElement !== cwdIn) cwdIn.value = home(t.from || t.cwd);
       show(); refit();
+      if (t.running && !t.round) openKeys(t.id);
     });
     stream.addEventListener('out', (m) => {
-      if (replaying) term.write(b64(JSON.parse(m.data)), () => { replaying = false; });
-      else term.write(b64(JSON.parse(m.data)));
+      if (replaying) term.write(b64(JSON.parse(m.data)), () => { replaying = false; follow(); });
+      else term.write(b64(JSON.parse(m.data)), follow);
     });
     stream.addEventListener('exit', (m) => {
       const e = JSON.parse(m.data);
       stream.close(); if (es === stream) es = null;
+      closeKeys();
       const wasLead = !!(current && current.lead);
       current = null; store(sessionStorage, 'office.terminal', null); show(); stopAsk.hidden = true;
       if (wasLead) {
@@ -778,7 +799,7 @@
 
   window.addEventListener('office:view3d', (ev) => {
     if (ev.detail !== 'frozen' || !es || !restored) return;
-    flushKeys(); es.close(); es = null; current = null; restored = false;
+    flushKeys(); closeKeys(); es.close(); es = null; current = null; restored = false;
     store(sessionStorage, 'office.terminal', null); show();
     say('The 3D view is frozen, so no terminal is open. Click a worker to open its session.', '');
   });

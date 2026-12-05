@@ -158,4 +158,13 @@ function view(channel, ticket, task) {
   return { assignee: holderOf(entries, ticket, task), history: entries };
 }
 
-module.exports = { add, view, advice, changedSince, roleOf, ticketOfPr, FILE };
+function devSessions(channel) {
+  const out = [];
+  for (const [key, list] of Object.entries(chOf(channel).tickets)) {
+    const ticket = key.slice(0, key.indexOf(' '));
+    for (const e of list) if (e.stage === 'dev' && e.sessionId && e.cwd && UUID.test(e.sessionId)) out.push({ sessionId: e.sessionId, cwd: e.cwd, task: e.task || null, ticket, at: Date.parse(e.at) });
+  }
+  return out;
+}
+
+module.exports = { add, devSessions, view, advice, changedSince, roleOf, ticketOfPr, FILE };

@@ -82,6 +82,29 @@ pageTest('the swap to the baked look compiles no shader, with the effects and wi
   assert.deepStrictEqual(p.errors, []);
 }, SOFTWARE);
 
+// The steam over the espresso machine is hidden until someone makes coffee, and nobody can say when that
+// is. Its shader has to be ready before then, or the people stand still while it compiles.
+pageTest('the first coffee after the swap compiles no shader', () => o, async (p) => {
+  const page = p.page;
+  await page.addInitScript(countLinks);
+  await page.goto(o.address + '&look=baked&time=evening');
+  await page.locator('#relay-status[data-state="on"]').waitFor();
+  await page.evaluate(() => window.run.ready());
+  await page.waitForFunction(() => window.OfficeLook.state.status === 'baked' && window.OfficeLook.state.fx !== 'loading');
+  await frames(page, 10);
+  await page.evaluate(async () => {
+    for (const w of window.run.state().workers) {
+      if (!w.lead && w.status === 'idle' && (await window.run.do({ action: 'idle', who: w.id, do: 'coffee' })).ok) return;
+    }
+  });
+  await page.waitForFunction(() => window.run.state().workers.some((w) => w.doing === 'Making coffee'));
+  await page.waitForFunction(() => !window.run.state().workers.some((w) => w.doing === 'Making coffee'));
+  const s = await page.evaluate(() => ({ atSwap: window.__atSwap, links: window.__links, late: window.__late || [] }));
+  assert.ok(s.atSwap > 0, 'the room linked its shaders before the swap');
+  assert.strictEqual(s.links - s.atSwap, 0, 'shaders linked at the swap or after it: ' + JSON.stringify(s.late));
+  assert.deepStrictEqual(p.errors, []);
+}, SOFTWARE);
+
 pageTest('fx=off keeps the baked look and leaves out its effects', () => o, async (p) => {
   const page = p.page;
   await page.goto(o.address + '&look=baked&fx=off');

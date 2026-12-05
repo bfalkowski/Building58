@@ -1,6 +1,6 @@
 'use strict';
-// A menu or trust question, a stuck job and an idle PM reach the stuck list, wake the Lead, and clear when
-// the case ends (716). Seats stand in for what Needs you reads, so the two agree.
+// A menu or trust question, a stuck job and an idle PM reach the stuck list, and clear when the case ends
+// (716). Only the stuck job wakes the Lead, since the person owns the other two. Seats stand in for what Needs you reads, so the two agree.
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('os');
@@ -30,14 +30,13 @@ const items = () => stuck.list('t').map((i) => i.kind + ' ' + i.owner);
 test.beforeEach(() => { seats = []; board = []; stuck.reset(); saved.length = 0; pending.length = 0; });
 lead.begin();
 
-test('a menu is raised once it has held, wakes the Lead, and clears when it closes', async () => {
+test('a menu is raised once it has held, wakes no Lead, and clears when it closes', async () => {
   seats = [seat({ screen: 'menu' })];
   await watch.look('t', NOW);
   assert.deepStrictEqual(items(), [], 'not before it has held');
   await watch.look('t', NOW + 31000);
   assert.deepStrictEqual(items(), ['menu-open person']);
-  assert.strictEqual(saved.length, 1);
-  assert.match(saved[0].text, /menu-open \(person owns it/);
+  assert.strictEqual(saved.length, 0);
   seats = [seat({ screen: null })];
   await watch.look('t', NOW + 40000);
   assert.deepStrictEqual(items(), []);
@@ -62,12 +61,12 @@ test('a stuck job is raised for the Lead, wakes it, and clears when the job ends
   assert.deepStrictEqual(items(), []);
 });
 
-test('an idle PM with an empty Triage and Ready is raised for the person, wakes the Lead, and clears when a ticket arrives', async () => {
+test('an idle PM with an empty Triage and Ready is raised for the person, wakes no Lead, and clears when a ticket arrives', async () => {
   seats = [seat({ role: 'PM', who: 'Pam', since: NOW - 31 * 60000 })];
   await watch.look('t', NOW);
   await watch.look('t', NOW + 31000);
   assert.deepStrictEqual(items(), ['pm-idle person']);
-  assert.strictEqual(saved.length, 1);
+  assert.strictEqual(saved.length, 0);
   seats[0].pmIdle = true;
   const [line] = listOf({ seats });
   assert.strictEqual(line.kind, 'prompt', 'Needs you names the same PM');

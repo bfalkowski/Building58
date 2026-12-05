@@ -37,13 +37,17 @@ test('with nothing stuck, the heartbeat and a sweep prompt no one', () => {
   assert.strictEqual(saved.length, 0);
 });
 
-test('a new item the Lead or the person owns prompts the Lead at once, and Autopilot\'s does not', () => {
+test('a new item the Lead owns prompts the Lead at once, and one Autopilot or the person owns does not', () => {
   lead.begin();
   stuck.raise('t', { kind: 'no-first-review', id: 'pr a', text: 'No review yet' });
   assert.strictEqual(saved.length, 0, 'Autopilot owns it');
+  stuck.raise('t', { kind: 'handed-over', id: 'pr h', text: 'Waits on you' });
+  assert.strictEqual(saved.length, 0, 'the person owns it');
+  assert.strictEqual(stuck.list('t').filter((i) => i.kind === 'handed-over').length, 1);
   stuck.raise('t', { kind: 'main-red', id: 'main x', text: 'Main is red' });
   assert.strictEqual(saved.length, 1);
   assert.match(saved[0].text, /main-red \(lead owns it/);
+  assert.match(saved[0].text, /handed-over \(person owns it/, 'the next wake lists the person\'s item too');
   assert.doesNotMatch(saved[0].text, /nothing has changed/i);
 });
 
@@ -60,7 +64,7 @@ test('the heartbeat prompts again only while an item is open, and a cleared one 
 
 test('a prompt that still waits is replaced by one with every open item', () => {
   stuck.raise('t', { kind: 'main-red', id: 'main 1', text: 'first' });
-  stuck.raise('t', { kind: 'handed-over', id: 'pr 2', text: 'second' });
+  stuck.raise('t', { kind: 'push-refused', id: 'push 2', text: 'second' });
   assert.strictEqual(pending.length, 1);
   assert.match(pending[0].text, /first/);
   assert.match(pending[0].text, /second/);
@@ -69,7 +73,7 @@ test('a prompt that still waits is replaced by one with every open item', () => 
 test('a second new item prompts about itself, not the first one again', () => {
   stuck.raise('t', { kind: 'main-red', id: 'main 1', text: 'first-item' });
   pending.length = 0;
-  stuck.raise('t', { kind: 'handed-over', id: 'pr 2', text: 'second-item' });
+  stuck.raise('t', { kind: 'push-refused', id: 'push 2', text: 'second-item' });
   assert.match(pending[0].text, /second-item/);
   assert.doesNotMatch(pending[0].text, /first-item/);
 });

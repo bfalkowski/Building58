@@ -51,7 +51,7 @@
 // nudge: Enter if the note still shows, or the note typed again), and checks again after each. For TOLD_HOLD
 // (RELAY_TOLD_HOLD_MS, 15 seconds) after a note goes in, nothing else is typed into that session unless a hook
 // says its turn began, and then the turn holds the rest: a hook can come seconds after Enter, and a note typed
-// then sits unsent in the prompt while the turn counts for it (T-353). If it still has not started, the session is stuck
+// then sits unsent in the prompt while the turn counts for it (T-353). The hold covers a newer note with the same key as the one just typed, since it replaces that note in the saved list but not in the prompt, where the two would go in as one prompt. If it still has not started, the session is stuck
 // (t.stuck: when it was told, and why where the relay can tell), the Floor says so, and the relay
 // stops trying and leaves it to the person. When a note goes in, t.toldAt says when, so the merge hold
 // (relay/merge-hold.js) can wait for a Dev told news whose turn has not begun yet (T-238). Nothing else is typed into a session while it is stuck. The note is saved again for that session id, so Bring back gets it, but a
@@ -191,7 +191,7 @@ function heldBy(channel, t, d) {
   if (t.stuck) return 'stuck';
   if (!d.first && listOf(channel).some((x) => x.first && x !== d && targetOf(channel, x) === t)) return 'briefing';
   const w = watching.get(t.id);
-  if (w && w.d.key !== d.key && !tookUp(t, w.at) && Date.now() - w.at < TOLD_HOLD) return 'told';
+  if (w && w.d !== d && !tookUp(t, w.at) && Date.now() - w.at < TOLD_HOLD) return 'told';
   return null;
 }
 function landing(channel, d, t) {

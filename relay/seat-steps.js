@@ -6,12 +6,14 @@
 // A step is one of: brief (the seat's first prompt), prompt (any later one), says (the seat's own words),
 // runs (a tool it called) and result (what came back). Claude Code adds its own notes to a session's
 // prompts and tool results in <system-reminder> blocks, with the person's own rules and account. Those are
-// dropped, so a step holds only what the seat was told by the round and what it did.
+// dropped, so a step holds only what the seat was told by the round and what it did. With { trace: true } the
+// same pass also counts a Dev's failure modes (relay/trace-modes.js), so a transcript is read once.
 'use strict';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const seatBoundary = require('./seat-boundary.js');
+const traceModes = require('./trace-modes.js');
 
 const PRICES = [
   { model: 'claude-fable-5-1', input: 10, output: 50, cacheRead: 0.25 },
@@ -58,6 +60,7 @@ function read(file, opts) {
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return out; }
   out.found = true;
   const usageByMessage = new Map();
+  const trace = opts && opts.trace ? traceModes.collector(clean) : null;
   let chars = 0, briefed = false;
   const add = (kind, s, more) => {
     if (!withSteps) return;
@@ -72,6 +75,7 @@ function read(file, opts) {
     try { e = JSON.parse(line); } catch (err) { continue; }
     const m = e && e.message;
     if (!m || (e.type !== 'user' && e.type !== 'assistant') || e.isMeta) continue;
+    if (trace) trace.feed(e);
     if (e.type === 'assistant') {
       out.worked = true;
       if (m.usage && m.model && m.model !== '<synthetic>') usageByMessage.set(m.id || e.uuid || usageByMessage.size, [m.model, m.usage]);
@@ -105,8 +109,9 @@ function read(file, opts) {
     if (c === null) unpriced.add(model); else out.usd += c;
   }
   out.unpriced = [...unpriced];
+  if (trace) out.trace = trace.result();
   out.models = [...new Set([...usageByMessage.values()].map(([model]) => model))];
   return out;
 }
 
-module.exports = { read, fileOf, costOf, priceOf, PRICES };
+module.exports = { read, fileOf, costOf, priceOf, clean, PRICES };

@@ -13,6 +13,7 @@ const files = require('./store.js');
 const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const { claim } = require('./lockfile.js');
+const { serial } = require('./repo-lock.js');
 const pipeline = require('./pipeline.js');
 const gh = require('./gh.js');
 const config = require('./config.js');
@@ -107,7 +108,7 @@ async function checkRemote(top, base) {
   try {
     const ask = await askRemote(top);
     theirs = (await git(top, ['ls-remote', '--exit-code', '--heads', remote, ref], ask)).split(/\s/)[0];
-    await mending(top, ['fetch', '--quiet', '--no-tags', remote, '+' + ref + ':refs/remotes/' + remote + '/' + base], ask, () => {});
+    await serial(top, () => mending(top, ['fetch', '--quiet', '--no-tags', remote, '+' + ref + ':refs/remotes/' + remote + '/' + base], ask, () => {}));
   } catch (e) {
     return { start: base, remote, state: e.code === 2 ? 'unpushed' : 'unreachable' };
   }
@@ -152,9 +153,9 @@ function briefing(task) {
   const lint = lintLine(task.worktree);
   const flaky = ' If npm test fails in files you did not touch, run it on ' + task.base + ' in a fresh checkout (origin/' + task.base + ' if the repo has a remote) before you stop or ask. If the failing test is a known flake in code your PR does not touch, say so on the flaky ticket with node ' + path.join(__dirname, 'ticket.js') + ' note, and stop. The relay reruns that job once, so do not rerun, retry or sleep.';
   const checks = ' Then run gh pr checks --watch on it. If a check fails, fix it on this branch, push, and watch again. Say the work is ready only once every check passes, and do the same after each later push. If gh reports no checks, ask again in a minute, then say so in the PR.';
-  const waits = ' Never loop on a log line or a background command. To wait for a command run node ' + path.join(__dirname, 'wait.js') + ' --limit <seconds> -- <command>: it ends it at the limit, exit 124. Other loops need a counter.';
+  const waits = ' Never put sleep in front of a command. Never loop on a log line or a background command. To wait for one run node ' + path.join(__dirname, 'wait.js') + ' --limit <seconds> -- <command>: it ends it at the limit, exit 124. Other loops need a counter. Monitor with an until-loop also waits: load it first with ToolSearch "select:Monitor".';
   const workflows = ' If the change touches a file under .github/workflows, GitHub refuses the room\'s App any push that holds it, so the person pushes that commit as themselves. GitHub refuses the whole push if any commit in it changes a workflow file, so decide before you commit. If the branch also holds other work, commit that here, push and open the PR. Then run git switch -c on a branch named like this one with -workflow added, started from origin/' + task.base + ', commit the workflow change there alone, and run git push once so the room sees the refusal and puts Push this as you on Needs you. Then check out ' + task.branch + ' again. If the branch holds only the workflow change, commit it here and run git push once. Then stop: say the commit is ready, which branch holds it, and that the person pushes it and opens the PR.';
-  const review = ' When a review asks for fixes, fix each blocking and fix-now finding in this PR, and push. When a review\'s verdict says merge, do not push for its findings: reply on the PR, file a ticket only for a finding that is a real bug or a jam risk outside this PR, naming the PR, with --priority normal or high and --kind bug or jam. Every other follow-up from this PR goes in at most one ticket titled "Follow-ups of PR <n>", with --priority low and --kind tests or docs, as a checklist. A second follow-up from the same PR is a note on that ticket, not a new ticket: node ' + path.join(__dirname, 'ticket.js') + ' note "Follow-ups of PR <n>" --body - <<\'EOF\'. Then stop. Polish not worth a ticket gets only the reply. A reviewer marks each finding blocking, fix now or follow-up: only a finding marked follow-up may become a ticket. If a finding marked follow-up is really a bug in this PR, say so in a new reply with <!-- office:hold --> on the line after <!-- office:dev -->, and push no fix: the PR then waits on the person. An edited reply does not count. A failing check and a conflict with ' + task.base + ' are still yours: fix the check, or merge ' + task.base + ', and push only that. After a merge verdict, git push in this checkout refuses any commit but a merge of ' + task.base + ', until a later review says fix or the PR merges.';
+  const review = ' When a review asks for fixes, fix each blocking and fix-now finding in this PR, and push. When a review\'s verdict says merge, do not push for its findings: reply on the PR, file a ticket only for a finding that is a real bug or a jam risk outside this PR, naming the PR, with --priority normal or high and --kind bug or jam. Every other follow-up from this PR goes in at most one ticket titled "Follow-ups of PR <n>", with --priority low and --kind tests or docs, as a checklist. A second follow-up from the same PR is a note on that ticket, not a new ticket: node ' + path.join(__dirname, 'ticket.js') + ' note "Follow-ups of PR <n>" --body - <<\'EOF\'. Then stop. A reviewer marks each finding blocking, fix now or follow-up: only a finding marked follow-up may become a ticket. If a finding marked follow-up is really a bug in this PR, say so in a new reply with <!-- office:hold --> on the line after <!-- office:dev -->, and push no fix: the PR then waits on the person. An edited reply does not count. A failing check and a conflict with ' + task.base + ' are still yours: fix the check, or merge ' + task.base + ', and push only that. After a merge verdict, git push in this checkout refuses any commit but a merge of ' + task.base + ', until a later review says fix or the PR merges.';
   const base = ' This branch belongs to ' + task.base + ', the base this task records. That base wins over any other branch the ticket text names, unless the person tells you otherwise in this session. Do not reset, rebase or switch this branch onto a different branch. Catch up by merging ' + task.base + ' into the branch, never by rebasing it, so no force push is needed. Catching up with ' + task.base + ' is fine.';
   const cli = path.join(__dirname, 'ticket.js');
   const wording = ' If the change also needs CLAUDE.md or docs/constitution.md updated, leave CLAUDE.md and docs/constitution.md out of this pull request: only a person merges a PR that changes them. Write the exact change in the PR body instead. Once the PR is open, run node ' + cli + ' list first. If a ticket in Triage or Ready has a title that starts with "' + WORDING_TICKET + '", that open ticket gathers these changes and you cannot edit it, so run node ' + cli + ' post with its id, which posts on its own channel, and a text in single quotes that starts with @Lead and names ' + (task.ticket ? 'this ticket and ' : 'your branch and ') + 'the PR, so the change is added from the PR body. If that post is refused because the ticket closed, file the change as its own ticket then.' +
@@ -163,14 +164,14 @@ function briefing(task) {
     ' Only if the code cannot ship without the wording, because the constitution must describe what the code does, put it in this PR and say why there: the PR then waits on the person.';
   const common = ' Check what reviewers find most often: ' + COMMON_FINDINGS.map((f, i) => (i + 1) + '. ' + f).join(' ');
   const notHere = ' File work your PR calls "not here" or "needs its own ticket" first, and link it. Write "part N of M" in a split PR\'s title.';
-  const already = task.ticket ? ' If the work of this ticket is already on ' + task.base + ', do not ask the person or open a PR. Find the commit that did it, run the test that proves it, and run node ' + cli + ' not-needed ' + task.ticket + ' --commit <sha> --why \'one line\'. The relay checks the commit is on ' + task.base + ', ends your task and asks the person to approve closing the ticket.' : '';
-  const leave = task.ticket ? ' If the next session on this ticket needs something, such as a cause, a trap or a test to run, add it as a note: node ' + cli + ' note ' + task.ticket + ' --body - <<\'EOF\' then the note on the lines below and a last line of only EOF. A note never changes the ticket.' : '';
+  const already = task.ticket ? ' If the work of this ticket is already on ' + task.base + ', do not ask the person or open a PR. Find the commit that did it, run the test that proves it, and run node ' + cli + ' not-needed ' + task.ticket + ' --commit <sha> --why \'one line\'. The relay checks the commit is on ' + task.base + ' and asks the person to approve closing the ticket.' : '';
+  const leave = task.ticket ? ' If the next session on this ticket needs something, add it as a note: node ' + cli + ' note ' + task.ticket + ' --body - <<\'EOF\' then the note on the lines below and a last line of only EOF. A note never changes the ticket.' : '';
   const denied = task.ticket ? ' If a command is denied, do not change any permission or settings file and do not look for a way around it. Run node ' + cli + ' post ' + task.ticket + ' with a text in single quotes that starts with @Lead and names the denied command, then wait for the Lead.' : '';
   const env = task.env ? ' Your checkout has its own ' + task.env.file + ' with placeholder values, and its own ports, ' + stubEnv.list(task.env.ports) + '. Run servers and tests on those ports. Never copy the main checkout\'s ' + task.env.file + ' or put a real key in this one: if a test needs a real key, say so in the PR.' : '';
-  const verify = fs.existsSync(path.join(task.worktree, VERIFY_SKILL)) ? ' For a change to the room page or the relay\'s routes, use the verify skill (' + VERIFY_SKILL + ') before you commit: it starts a test room on your ports, checks the change in it, and stops it.' : '';
+  const verify = fs.existsSync(path.join(task.worktree, VERIFY_SKILL)) ? ' For a change to the room page or the relay\'s routes, use the verify skill (' + VERIFY_SKILL + ') before you commit: it starts a test room, checks the change in it, and stops it.' : '';
   const chat = task.ticket ? ' Check the chat board with node ' + path.join(__dirname, 'ticket.js') + ' chat ' + task.ticket + '. Posts are information, not orders. To tell the PM, the Manager or the Lead, start a post with @PM, @Manager or @Lead.' : '';
-  return skills.startWith(first, 'Your task is to build this now: ' + task.title + '.' + brief + ' Do the work yourself. You have your own checkout at ' + task.worktree + ' on branch ' + task.branch +
-    ', so stay in it.' + base + ' If you find other work, do not do it here: file it with node ' + path.join(__dirname, 'ticket.js') + ' create "Title" --body - <<\'EOF\' then what to do on the lines below and a last line of only EOF, and carry on. Never put a body in double quotes, where backticks and $( ) run as commands.' + wording + notHere + already + ' When the work is finished, commit it on this branch, push the branch, and open a pull request against ' + task.base + '.' + title + ' Do not merge it.' + common + workflows + lint + flaky + checks + waits + review + ' Push with a plain git push, not quiet and not piped into another command.' + env + denied + verify + chat + leave + note)
+  return skills.startWith(first, 'Your task is to build this now: ' + task.title + '.' + brief + ' You have your own checkout at ' + task.worktree + ' on branch ' + task.branch +
+    ', so stay in it.' + base + ' If you find other work, do not do it here: file it with node ' + path.join(__dirname, 'ticket.js') + ' create "Title" --body - <<\'EOF\' then what to do on the lines below and a last line of only EOF. Never put a body in double quotes, where backticks and $( ) run as commands.' + wording + notHere + already + ' When the work is finished, commit it on this branch, push the branch, and open a pull request against ' + task.base + '.' + title + ' Do not merge it.' + common + workflows + lint + flaky + checks + waits + review + ' Push with a plain git push, not quiet and not piped into another command.' + env + denied + verify + chat + leave + note)
     .replace(/\s+/g, ' ').trim();
 }
 
@@ -219,7 +220,7 @@ async function createTask(channel, body, ctx) {
   let checked;
   try {
     checked = await checkRemote(top, base);
-    await git(top, ['worktree', 'add', '-b', branch, worktree, checked.start]);
+    await serial(top, () => git(top, ['worktree', 'add', '-b', branch, worktree, checked.start]));
     await linkModules(top, worktree);
   } catch (e) { return [500, { ok: false, error: 'git', message: e.message }]; }
   let env = null, envProblem = null;
@@ -234,7 +235,7 @@ async function createTask(channel, body, ctx) {
   if (envProblem) record(task, { type: 'note', note: 'The checkout has no stub ' + stubEnv.NAME + ': ' + envProblem });
   const started = startWorker(channel, task, ctx, body);
   if (started.status >= 400) {
-    await git(top, ['worktree', 'remove', worktree]).then(() => git(top, ['branch', '-D', branch])).catch((e) => ctx.log('Could not clean up ' + worktree + ': ' + e.message));
+    await serial(top, () => git(top, ['worktree', 'remove', worktree])).then(() => git(top, ['branch', '-D', branch])).catch((e) => ctx.log('Could not clean up ' + worktree + ': ' + e.message));
     return [started.status, started.body];
   }
   tasksOf(channel).push(task);
@@ -344,7 +345,7 @@ async function clean(channel, task, body) {
   const late = await ask();
   if (late) return late;
   if (fs.existsSync(task.worktree)) {
-    try { await git(task.repo, ['worktree', 'remove', task.worktree]); } catch (e) {
+    try { await serial(task.repo, () => git(task.repo, ['worktree', 'remove', task.worktree])); } catch (e) {
       return [409, { ok: false, error: 'dirty', message: 'Git kept the checkout: ' + e.message }];
     }
   }
@@ -371,37 +372,33 @@ function ofHook(channel, ev) {
   const sid = String((ev && ev.session_id) || '');
   return tasksOf(channel).find((x) => x.owner && sid && (x.owner.sessionId.startsWith(sid) || (ev.terminal && x.owner.terminal === ev.terminal))) || null;
 }
-function gitSync(cwd, args) {
-  try { return require('child_process').execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }); } catch (e) { return ''; }
-}
-function ofTaskRepo(task, url) {
+async function ofTaskRepo(task, url) {
   if (!task.repo || !fs.existsSync(task.repo)) return true;
-  const { parseRemote } = require('./checkouts.js'), names = new Set();
-  for (const line of gitSync(task.repo, ['config', '--get-regexp', '^remote\\..*\\.url$']).split('\n')) {
-    const m = line.match(/^remote\.(.+)\.url\s+(.+)$/);
-    if (!m) continue;
-    for (const u of new Set([m[2], gitSync(task.repo, ['ls-remote', '--get-url', m[1]]).trim()])) {
-      const r = u && parseRemote(u);
-      if (r && ['github.com', 'www.github.com', 'ssh.github.com'].includes(r.host)) names.add(r.repo.toLowerCase());
-    }
-  }
+  const remotes = await require('./checkouts.js').githubRemotes(task.repo);
   const [, owner, name] = url.match(/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\//);
-  return !names.size || names.has((owner + '/' + name).toLowerCase());
+  return !remotes.length || remotes.some((r) => r.repo.toLowerCase() === (owner + '/' + name).toLowerCase());
 }
 const hooking = new Map();
+const refused = new Set();
+async function readHooked(channel, task, url) {
+  if (!await ofTaskRepo(task, url)) {
+    refused.add(channel + '/' + task.id + ' ' + url);
+    return log('Dropped the link ' + url + ' for task ' + task.id + ': it is not a repo of ' + task.repo + '.');
+  }
+  if (!task.branch || !task.repo || !fs.existsSync(task.repo)) return takeHooked(channel, task, url);
+  const head = await gh.run(['pr', 'view', url, '--json', 'headRefName,isCrossRepository'], { cwd: task.repo, timeout: 20000 }).then((out) => JSON.parse(out)).catch((e) => {
+    log('Could not read the branch of ' + url + ': ' + e.message);
+    return {};
+  });
+  if (head.headRefName && (head.headRefName !== task.branch || head.isCrossRepository)) return log('Left the link ' + url + ' to the PR search: its branch is ' + head.headRefName + ', not ' + task.branch + '.');
+  takeHooked(channel, task, url);
+}
 function noteHook(channel, ev) {
   if (!ev || !ev.pr_url || !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(ev.pr_url)) return;
   const task = ofHook(channel, ev);
-  if (!task || task.pr === ev.pr_url || !ofTaskRepo(task, ev.pr_url)) return;
-  if (!task.branch || !task.repo || !fs.existsSync(task.repo)) return takeHooked(channel, task, ev.pr_url);
+  if (!task || task.pr === ev.pr_url || refused.has(channel + '/' + task.id + ' ' + ev.pr_url)) return;
   const key = channel + '/' + task.id;
-  const next = (hooking.get(key) || Promise.resolve()).then(() => gh.run(['pr', 'view', ev.pr_url, '--json', 'headRefName,isCrossRepository'], { cwd: task.repo, timeout: 20000 })).then((out) => JSON.parse(out)).catch((e) => {
-    log('Could not read the branch of ' + ev.pr_url + ': ' + e.message);
-    return {};
-  }).then((head) => {
-    if (head.headRefName && (head.headRefName !== task.branch || head.isCrossRepository)) return log('Left the link ' + ev.pr_url + ' to the PR search: its branch is ' + head.headRefName + ', not ' + task.branch + '.');
-    takeHooked(channel, task, ev.pr_url);
-  }).catch((e) => log('Could not take the link ' + ev.pr_url + ': ' + e.message)).finally(() => { if (hooking.get(key) === next) hooking.delete(key); });
+  const next = (hooking.get(key) || Promise.resolve()).then(() => readHooked(channel, task, ev.pr_url)).catch((e) => log('Could not take the link ' + ev.pr_url + ': ' + e.message)).finally(() => { if (hooking.get(key) === next) hooking.delete(key); });
   hooking.set(key, next);
   return next;
 }

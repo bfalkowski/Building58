@@ -9,7 +9,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, removeDir, until, sleep } = require('./helpers.js');
-const { stateOf, gate, failedOf } = require('../pipeline.js');
+const { stateOf, gate, failedOf, hasAggregate } = require('../pipeline.js');
 
 const PASSED = { __typename: 'CheckRun', name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' };
 const FAILED = { __typename: 'CheckRun', name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' };
@@ -33,6 +33,16 @@ test('what the checks on a commit say', () => {
   assert.strictEqual(stateOf(undefined), 'none');
 });
 
+const QUICK = [{ __typename: 'CheckRun', name: 'Secret scan', status: 'COMPLETED', conclusion: 'SUCCESS' }, { __typename: 'CheckRun', name: 'What changed', status: 'COMPLETED', conclusion: 'SUCCESS' }];
+
+test('the aggregate check is what says the run is over', () => {
+  assert.strictEqual(hasAggregate(QUICK), false);
+  assert.strictEqual(hasAggregate([...QUICK, PASSED]), true);
+  assert.strictEqual(hasAggregate([{ __typename: 'StatusContext', context: 'pipeline', state: 'SUCCESS' }]), true);
+  assert.strictEqual(hasAggregate(undefined), false);
+  assert.strictEqual(stateOf(QUICK), 'green', 'the rollup alone calls the quick checks green, which is why the gate asks for the aggregate');
+});
+
 test('when a waiting review may start', () => {
   const grace = 1000, at = 10000;
   const p = (state, extra) => Object.assign({ state, head: 'b'.repeat(40), since: at }, extra);
@@ -40,6 +50,11 @@ test('when a waiting review may start', () => {
   assert.strictEqual(gate(p('green'), { heldAt: at, now: at, grace }).go, true);
   assert.deepStrictEqual(gate(p('red'), { heldAt: at, now: at + 5000, grace }), { go: false, red: true, why: 'A check failed.' });
   assert.deepStrictEqual(gate(p('none', { conflict: true }), { heldAt: at, now: at + 999999, grace }), { go: false, conflict: true, why: 'It conflicts with main.' }, 'a PR that conflicts is never reviewed, though GitHub runs no checks on it');
+  assert.deepStrictEqual(gate(p('green', { aggregate: false }), { heldAt: at, now: at + 500, grace }), { go: false, why: 'Waiting for its pipeline check to appear.' }, 'only the quick checks are listed: the tests are not queued yet');
+  assert.strictEqual(gate(p('green', { aggregate: true }), { heldAt: at, now: at, grace }).go, true);
+  assert.match(gate(p('green', { aggregate: false }), { heldAt: at, now: at + 1000, grace }).why, /no pipeline check/, 'a repo with no aggregate check is reviewed after the same wait as one with no checks');
+  assert.strictEqual(gate(p('green', { aggregate: false, since: at + 800 }), { heldAt: at, now: at + 1500, grace }).go, false, 'the wait counts from when this commit was first seen so');
+  assert.strictEqual(gate(p('pending', { aggregate: false }), { heldAt: at, now: at + 999999, grace }).go, false);
   assert.strictEqual(gate(p('green', { conflict: true }), { heldAt: at, now: at, grace }).go, false);
   assert.strictEqual(gate(p('pending'), { heldAt: at, now: at + 999999, grace }).go, false, 'running checks are waited on for as long as they run');
   assert.strictEqual(gate(p('none'), { heldAt: at, now: at + 500, grace }).go, false, 'GitHub may not have started them yet');
@@ -171,6 +186,20 @@ test('automatic reviews wait for a green pipeline', async (t) => {
     await stop(await reviewer(pr));
     assert.ok(Date.now() - at >= 2000, 'it waited for RELAY_PIPELINE_NO_CHECKS_MS');
     assert.match(await news(), /PR #5: It has no checks, so the review starts with no pipeline\./);
+    await stop(d);
+  });
+
+  await t.test('only the quick checks passed so far: no reviewer until the pipeline check appears', async () => {
+    const d = await dev(), pr = PR(12), head = commit(pr);
+    answer(pr, head, QUICK);
+    await opens(d, pr);
+    await sleep(1000);
+    assert.deepStrictEqual(await reviewersOf(pr), [], 'the tests were not queued yet, so the rollup is not the pipeline');
+    const r = await rec(pr);
+    assert.deepStrictEqual([r.held, r.pipeline.state, r.why], [true, 'green', 'Waiting for its pipeline check to appear.']);
+    answer(pr, head, [...QUICK, PASSED]);
+    assert.strictEqual(await commitOf(await reviewer(pr)), head);
+    await stop((await reviewersOf(pr))[0]);
     await stop(d);
   });
 

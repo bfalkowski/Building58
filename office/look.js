@@ -244,9 +244,9 @@
   }
   const compiled = new Set();
   function pending(asSwap) {
-    const fx = !!(composer && fxWanted), inRoom = new Set([room]), todo = [], seen = new Set();
+    const fx = !!(composer && fxWanted), inRoom = new Set([room]), swapped = new Set(parts), todo = [], seen = new Set();
     asSwap(() => ctx.scene.traverse((o) => {
-      if (!o.material || !shown(o) || (fx ? o.type === 'GridHelper' : !under(o, inRoom))) return;
+      if (!o.material || swapped.has(o) || (o.parent && !shown(o.parent)) || (fx ? o.type === 'GridHelper' : o.visible && !under(o, inRoom))) return;
       if (mats(o).some((m) => m && !compiled.has(m) && !seen.has(m))) { mats(o).forEach((m) => seen.add(m)); todo.push(o); }
     }));
     return { todo, seen };

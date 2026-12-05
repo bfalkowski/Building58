@@ -14,6 +14,7 @@ const HOUR = 3600000, NOW = Date.now();
 const ago = (h) => NOW - h * HOUR;
 const iso = (at) => new Date(at).toISOString();
 const PR = (n) => 'https://github.com/o/r/pull/' + n;
+const ZERO = { npmInstalls: 0, packageNotFound: 0, noActionPrompts: 0, joinedPrompts: 0, blockedSleep: 0, monitorNoSchema: 0, wrongToolName: 0, ticketNoPriority: 0, ticketLongTitle: 0 };
 const CHARTS = ['merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'cpu', 'delay', 'memory', 'pm'];
 
 function seeded() {
@@ -34,7 +35,7 @@ function seeded() {
   const desks = [], room = [];
   for (let i = 0; i < 24; i++) { desks.push([at - i * 300000, 3 + (i % 3), 1, i % 2, 0, 4 - (i % 3), 0]); room.push([at - i * 300000, 20 + i, mb * (200 + i), mb * 2000, 5 + i]); }
   fs.writeFileSync(path.join(dir, 'jams.json'), JSON.stringify({ t: [{ at: iso(ago(1)), kind: 'no-first-review', ticket: null, pr: null, since: iso(ago(3)), fix: 'Pressed Get a review.', by: 'you' }] }));
-  fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: desks }, room, reviews: [], pm: [{ at: ago(2), checked: 4, held: 1, closed: 1, merged: 1, moved: 1, hoursSaved: 5 }], at: 0 }));
+  fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: desks }, room, reviews: [], traces: [{ id: 'd1', at: ago(5), ticket: 'T-1', task: 'a1b2c1', counts: { ...ZERO, blockedSleep: 2 } }, { id: 'd2', at: ago(4), ticket: 'T-2', task: 'a1b2c2', counts: ZERO }], wakes: [{ id: 'w1', at: ago(5), role: 'pm', groups: [{ group: 'pm-check', kind: null, turns: 3, steps: 9, input: 90, cacheRead: 900000, cacheWrite: 2000, output: 300, usd: 1.5 }, { group: 'stuck', kind: 'dev-idle', turns: 1, steps: 2, input: 20, cacheRead: 1000, cacheWrite: 0, output: 50, usd: 0.1 }], steps: 11, context: { median: 120000, max: 300000 }, compactions: 1 }], pm: [{ at: ago(2), checked: 4, held: 1, closed: 1, merged: 1, moved: 1, hoursSaved: 5 }], at: 0 }));
   const merge = (n, mergedAt, firstCommitAt) => ({ pr: n, sha: String(n).repeat(40).slice(0, 40), mergedAt: iso(mergedAt), firstCommitAt: iso(firstCommitAt), revert: null });
   const update = (endedAt, prs) => ({ startedAt: iso(endedAt - 60000), endedAt: iso(endedAt), from: 'a'.repeat(40), to: 'b'.repeat(40), waitedMs: 0, result: 'done', commits: prs.map((x) => x.sha), prs });
   const prs = [merge(1, ago(30), ago(34)), merge(2, ago(20), ago(21)), merge(3, ago(10), ago(12))];
@@ -132,6 +133,31 @@ pageTest('the range switch asks again, and the downloads give the same numbers a
   assert.strictEqual(JSON.parse(fs.readFileSync(await json.path(), 'utf8')).range, '30d');
 });
 
+pageTest('the wakes card lists each group of prompts with its turns, steps and cost, and each session with its contexts', () => full, async (p) => {
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const card = p.page.locator('#chart-wakes');
+  assert.strictEqual(await card.getAttribute('data-empty'), null);
+  const rows = await card.locator('table.data').first().locator('tr').allInnerTexts();
+  assert.deepStrictEqual(rows.slice(1).map((r) => r.split('\t')), [['pm', 'pm-check', '3', '9', '900,000', '2,000', '300', '$1.50'], ['pm', 'stuck (dev-idle)', '1', '2', '1,000', '0', '50', '$0.10']]);
+  const sessions = await card.locator('table.data').nth(1).locator('tr').allInnerTexts();
+  assert.deepStrictEqual(sessions[1].split('\t').slice(2), ['11', '120,000', '300,000', '1']);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('the failure modes card shows each count as a share of the day\'s Dev sessions, and its Table the sessions and times', () => full, async (p) => {
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const card = p.page.locator('#chart-traces');
+  assert.strictEqual(await card.getAttribute('data-empty'), null);
+  assert.strictEqual(await card.locator('rect.mark').count(), 1, 'one day has a share, for the one failure');
+  await card.locator('rect.hit').nth(0).hover();
+  await card.locator('.tbl-btn').click();
+  const rows = await card.locator('table.data tr').allInnerTexts();
+  assert.deepStrictEqual(rows.map((r) => r.split('\t')).find((r) => r[0] === 'Blocked sleep'), ['Blocked sleep', '1', '2', '50%', '2']);
+  assert.deepStrictEqual(p.errors, []);
+});
+
 pageTest('with no data, every chart says No data yet', () => bare, async (p) => {
   await metrics(bare, p);
   await p.page.waitForSelector('body[data-drawn="7d"]');
@@ -141,6 +167,8 @@ pageTest('with no data, every chart says No data yet', () => bare, async (p) => 
     assert.match(await card.locator('.empty').innerText(), /^No data yet/);
   }
   assert.strictEqual(await p.page.locator('#chart-lead').getAttribute('data-empty'), '1', 'the Lead section is empty too');
+  assert.strictEqual(await p.page.locator('#chart-wakes').getAttribute('data-empty'), '1', 'so is the wakes card');
+  assert.strictEqual(await p.page.locator('#chart-traces').getAttribute('data-empty'), '1', 'and the failure modes card');
   assert.deepStrictEqual(p.errors, []);
 });
 

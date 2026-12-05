@@ -56,6 +56,7 @@ const files = require('./store.js');
 const terminal = require('./terminal.js');
 const pause = require('./pause.js');
 const { livenessOf } = require('./liveness.js');
+const { samePr } = require('./desk.js');
 const tasks = require('./tasks.js');
 const checkouts = require('./checkouts.js');
 const delivery = require('./delivery.js');
@@ -75,7 +76,6 @@ const MAX_AUTO_REVIEWS = () => config.get('maxAutoReviews');
 const FILE = state.file('reviews.json', 'RELAY_REVIEWS_FILE');
 const RETRY_MS = () => config.get('reviewRetrySeconds') * 1000, MAX_TRIES = 3;
 const TICK = 1000, NEWS_KEPT = 20, LEAD_KEEP = 12 * 60 * 60 * 1000;
-const START_KEEP = 60 * 60 * 1000;
 const ENDING_WAIT = 10 * 1000;
 
 const ownsFile = claim(FILE);
@@ -88,7 +88,7 @@ function save() {
   } catch (e) { console.error('Could not save reviews to ' + FILE + ': ' + e.message); }
 }
 const chOf = (channel) => store[channel] || (store[channel] = { prs: {} });
-let autopilot = { owed: () => false, follows: () => false, ask: () => '', since: () => null, freed: () => {}, verdictOf: () => null };
+let autopilot = { gateNote: () => '', owed: () => false, follows: () => false, ask: () => '', since: () => null, freed: () => {}, verdictOf: () => null };
 const useAutopilot = (a) => { autopilot = a; checkouts.useAsk((channel) => a.ask(channel)); };
 const followsPushes = (channel) => switchesOf(channel).again || autopilot.follows(channel);
 const switchesOf = (channel) => { const c = chOf(channel); return { auto: c.auto !== false, again: c.again === true }; };
@@ -99,7 +99,7 @@ const opened = new Map();
 const starting = new Set();
 const briefing = new Set();
 const news = new Map();
-const begun = [];
+delivery.dropWhere((key) => key.startsWith('review-start '));
 let newsSeq = 0, ctx = null;
 function say(channel, text, state, id) {
   const list = news.get(channel) || [];
@@ -184,7 +184,7 @@ async function followUp(channel, pr, from) {
   briefing.add(key);
   let base, prompt;
   try {
-    base = (p.same ? await replyBrief(pr) : followBrief(pr, autopilot.since(channel, pr))) + autopilot.ask(channel);
+    base = (p.same ? await replyBrief(pr) : followBrief(pr, autopilot.since(channel, pr))) + autopilot.ask(channel) + autopilot.gateNote(channel, pr);
     prompt = base + await history(channel, pr, base.length);
   } finally { briefing.delete(key); }
   const out = await startReview(channel, { from, pr, prompt, unlessAt: p.again || p.same ? undefined : rec.head });
@@ -327,9 +327,9 @@ function waiting(channel) {
     .sort(([, a], [, b]) => at(a) - at(b)).map(([pr]) => pr);
 }
 const startingOf = (channel) => [...starting].filter((k) => k.startsWith(channel + ' ')).map((k) => k.slice(channel.length + 1));
-const unposted = (channel, pr) => terminal.all(channel).some((t) => !t.exited && isReviewer(t) && (t.reviewOf || t.pr) === pr && !t.posted);
+const unposted = (channel, pr) => terminal.all(channel).some((t) => !t.exited && isReviewer(t) && samePr(t.reviewOf || t.pr, pr) && !t.posted);
 const owesReview = (channel, pr) => { const r = recOf(channel, pr); return !!(r && (r.first || r.pending)) || starting.has(channel + ' ' + pr) || unposted(channel, pr); };
-const unpostedLive = (channel, pr) => terminal.all(channel).some((t) => !t.exited && isReviewer(t) && (t.reviewOf || t.pr) === pr && !t.posted && livenessOf(t, Date.now()).state !== 'gone');
+const unpostedLive = (channel, pr) => terminal.all(channel).some((t) => !t.exited && isReviewer(t) && samePr(t.reviewOf || t.pr, pr) && !t.posted && livenessOf(t, Date.now()).state !== 'gone');
 const heldFor = (channel, pr) => { const r = recOf(channel, pr); return !!(r && r.pending && r.why && !r.failed && !r.waits); };
 function owes(channel, pr) { return starting.has(channel + ' ' + pr) || unpostedLive(channel, pr) || waiting(channel).includes(pr) || heldFor(channel, pr); }
 const deadlocks = new Map(), endingSince = new WeakMap();
@@ -367,21 +367,7 @@ function deskLine(channel, pr) {
   return r.freed || 'Its review waits for a desk.';
 }
 
-const devOf = (channel, pr) => terminal.all(channel).find((t) => !t.exited && !isReviewer(t) && prOf(channel, t) === pr) || null;
-function startText(pr, commit, name) {
-  return 'A review of your PR ' + pr + ' started. ' + (name || 'A reviewer') + ' is reviewing commit ' + (commit || 'unknown') +
-    '. You need not do anything now. Its findings come as a comment on the PR.';
-}
-function tellStarts(now) {
-  for (const s of begun.slice()) {
-    const r = terminal.find(s.channel, s.reviewer);
-    begun.splice(begun.indexOf(s), 1);
-    const dev = devOf(s.channel, s.pr), name = r && r.who;
-    if (!dev) { if (ctx) ctx.log('A review of ' + s.pr + ' started, and no Dev\'s session holds that PR to tell.'); continue; }
-    delivery.save(s.channel, { key: 'review-start ' + s.pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt: now + START_KEEP, text: startText(s.pr, s.commit, name) });
-  }
-}
-
+const devOf = (channel, pr) => terminal.all(channel).find((t) => !t.exited && !isReviewer(t) && samePr(prOf(channel, t), pr)) || null;
 const checkingMain = new Set(), ownChanged = new Map();
 const gitIn = (cwd) => (args) => new Promise((resolve, reject) => execFile('git', args, { cwd, timeout: 15000 }, (e, out) => (e ? reject(e) : resolve(out))));
 async function checkMainMerge(channel, pr, rec, from, head, git = gitIn(from)) {
@@ -394,7 +380,7 @@ async function checkMainMerge(channel, pr, rec, from, head, git = gitIn(from)) {
   save();
   say(channel, 'PR ' + number(pr) + ' got a merge of main and its own changes are the same, so no review started: ' + mainMerge.roundsLine(rec.count || 0, rec.mainMerges) + '.');
 }
-const reviewing = (channel, pr) => starting.has(channel + ' ' + pr) || briefing.has(channel + ' ' + pr) || terminal.all(channel).some((t) => !t.exited && isReviewer(t) && (t.reviewOf || t.pr) === pr);
+const reviewing = (channel, pr) => starting.has(channel + ' ' + pr) || briefing.has(channel + ' ' + pr) || terminal.all(channel).some((t) => !t.exited && isReviewer(t) && samePr(t.reviewOf || t.pr, pr));
 function owedFollowUps(channel, c, o = {}) {
   if (!(o.on === undefined ? pipeline.on() : o.on)) return [];
   const follows = followsPushes(channel), max = MAX_AUTO_REVIEWS(), checks = [];
@@ -421,7 +407,6 @@ function owedFollowUps(channel, c, o = {}) {
 
 function tick() {
   if (!ctx || pause.isPaused()) return;
-  tellStarts(Date.now());
   for (const [channel, c] of Object.entries(store)) {
     if (!c || !c.prs) continue;
     firstReviews(channel, c);
@@ -496,8 +481,7 @@ function noteHook(channel, ev) {
   tick();
 }
 
-checkouts.onReview((channel, pr, commit, reviewer) => {
-  begun.push({ channel, pr, commit, reviewer, at: Date.now() });
+checkouts.onReview((channel, pr, commit) => {
   const c = chOf(channel);
   const rec = c.prs[pr] || (c.prs[pr] = { count: 0, head: null, pending: null, waits: false });
   rec.head = commit; rec.reviewedAt = Date.now(); delete rec.freed;
@@ -666,4 +650,4 @@ function setSwitch(channel, k, on) {
   save();
 }
 
-module.exports = { firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, owedFollowUps, coveredHead: (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit), ownChangedAt: (pr) => ownChanged.get(pr) };
+module.exports = { devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, owedFollowUps, coveredHead: (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit), ownChangedAt: (pr) => ownChanged.get(pr) };

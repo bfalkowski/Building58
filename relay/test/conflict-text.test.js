@@ -32,3 +32,13 @@ test('the second ask names a stuck job of the Dev and says to end it first', () 
   const m = text.retry(PR, HEAD, 'task/x', [], [{ pid: 9, command: 'sleep 9999', minutes: 41 }]);
   assert.match(m, /sleep 9999.*41 minutes.*end it first/);
 });
+
+test('a base other than main is named in each message and in the merge command', () => {
+  assert.match(text.first(PR, 'develop'), /conflicts with develop, so it gets no review/);
+  assert.ok(text.first(PR, 'develop').includes('git merge origin/develop'));
+  assert.match(text.again(PR, HEAD, [], 'develop'), /still conflicts with develop at aaaaaaa/);
+  const m = text.retry(PR, HEAD, 'task/x', [], [], 'develop');
+  assert.match(m, /still conflicts with develop at aaaaaaa, and your last turn ended without a merge of develop\./);
+  assert.ok(m.includes('git merge origin/develop --no-edit'));
+  for (const x of [text.first(PR, 'develop'), text.again(PR, HEAD, [], 'develop'), m]) assert.ok(!/origin\/main|with main/.test(x));
+});

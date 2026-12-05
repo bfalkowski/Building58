@@ -302,6 +302,58 @@
         }
       }
     },
+    "/channels/{channel}/autopilot/gate": {
+      "post": {
+        "tags": [
+          "Autopilot"
+        ],
+        "summary": "Answer gate",
+        "description": "The round-3 gate: {\"pr\", \"id\", \"answer\"}, the PR link, a finding's id such as f1, and \"fix\" or \"follow-up\", as ticket.js gate sends it. A technical finding takes the Lead's token, a functional one the PM's, and the person's key answers either. See The round-3 gate.\n\nTokens: the relay key, and the token of a PM, the Lead. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "operationId": "answerGate",
+        "x-tokens": [
+          "a PM",
+          "the Lead"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
     "/channels/{channel}/autopilot/verdict": {
       "post": {
         "tags": [
@@ -1847,7 +1899,7 @@
           "Metrics"
         ],
         "summary": "Get metrics",
-        "description": "Only with the relay key, and only from the room page on this computer. The numbers behind the Metrics page. ?range= is 1d, 7d (the default) or 30d, and anything else is 400 bad_param. ?format=csv answers the same numbers as CSV, with the columns chart, when, label, series and value, as a download. The JSON has numbers (merged, medianMinutes, waitingOnYouHours, stalledHours, noHelpShare), and one part for each chart: merged, perTicket, where, outcomes, stalls, waits, rounds, desks, load (with delay, the relay's event-loop delay in milliseconds, the 99th percentile of each sample), lead (time to act, what the Lead fixed, passed to the person and never acted on, by kind, and the shared failure channels), findings (total, fixNowShare, labels with the count, fix-now count, false alarms and fixed of each label, days and files), skills (calls and sessions in all, and for each role in roles, from the Skill calls in the sessions' logs), spend (the estimated cost, see Cost per ticket and per role), pm, briefEval (the date, passed, total and score of the last PM-brief eval report, or only available: false when there is none) and dora (the four DORA measures: deployment, leadTime with ticketToMerge, changeFailure and restore, each with available, and enough for all four, which stay false until the Update record holds minUpdates Updates). The CSV has the same measures as dora rows. It holds only ids, times, counts, states and reason words: no ticket title or body, no prompt and no key.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "description": "Only with the relay key, and only from the room page on this computer. The numbers behind the Metrics page. ?range= is 1d, 7d (the default) or 30d, and anything else is 400 bad_param. ?format=csv answers the same numbers as CSV, with the columns chart, when, label, series and value, as a download. The JSON has numbers (merged, medianMinutes, waitingOnYouHours, stalledHours, noHelpShare), and one part for each chart: merged, perTicket, where, outcomes, stalls, waits, rounds, desks, load (with delay, the relay's event-loop delay in milliseconds, the 99th percentile of each sample), lead (time to act, what the Lead fixed, passed to the person and never acted on, by kind, and the shared failure channels), findings (total, fixNowShare, labels with the count, fix-now count, false alarms and fixed of each label, days and files), skills (calls and sessions in all, and for each role in roles, from the Skill calls in the sessions' logs), spend (the estimated cost, see Cost per ticket and per role), wakes (for the Lead and the PM in roles: groups, each with turns, steps, input, cacheRead, cacheWrite, output and usd, and sessions with medianContext, maxContext and compactions; see What wakes the Lead and the PM), traces (sessions, keys with the label of each failure mode, totals with each one's sessions, count and share of Dev sessions, and days with sessions and, for each key, the sessions with it and, under the key with Share added, the share in percent; see Dev failure modes), pm, briefEval (the date, passed, total and score of the last PM-brief eval report, or only available: false when there is none) and dora (the four DORA measures: deployment, leadTime with ticketToMerge, changeFailure and restore, each with available, and enough for all four, which stay false until the Update record holds minUpdates Updates). The CSV has the same measures as dora rows. It holds only ids, times, counts, states and reason words: no ticket title or body, no prompt and no key.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
         "operationId": "getMetrics",
         "x-tokens": [
           "the manager"
@@ -3971,6 +4023,47 @@
             }
           }
         }
+      }
+    },
+    "/channels/{channel}/terminals/{id}/keys": {
+      "get": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Open key stream",
+        "description": "A WebSocket for keys, used by the room page: each text message you send is typed into the session as keys, in the order sent, with the same effect as POST /terminals/{id}/input. It has the same checks as the other session routes: the relay key, this computer, and for a browser the room page's own origin. A request that is refused is answered as an ordinary HTTP error before the connection switches: 400 with bad_channel, 401 without the key, 403 with local_only, held or forbidden (a foreign origin for the cookie, or remote mode refusing), 404 with no_terminal or terminal_off, 409 with ended for a session that has ended, and 426 with upgrade_required for a request that is not a WebSocket one. A session that ends closes the connection with code 1000 and the reason ended; a session that becomes read-only (a seat in a round) closes it with 1008. The relay reads text messages of up to 1 MB and closes the connection on a binary one (1003), a bad frame (1002), text that is not UTF-8 (1007) or a longer message (1009). It pings every 15 seconds and closes a connection that stays silent for two. It sends no message of its own. The page falls back to typeIntoSession when the connection is refused or drops.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
+        "operationId": "openKeyStream",
+        "x-tokens": [],
+        "responses": {
+          "101": {
+            "description": "Switches to a WebSocket: each text message is typed into the session as keys."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The session's id on the relay.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{12}$"
+            }
+          }
+        ]
       }
     },
     "/channels/{channel}/terminals/{id}/resize": {
@@ -7298,6 +7391,49 @@
             ],
             "additionalProperties": true
           },
+          "wakes": {
+            "type": "object",
+            "properties": {
+              "estimate": {
+                "type": "boolean"
+              },
+              "roles": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "estimate",
+              "roles"
+            ],
+            "additionalProperties": true
+          },
+          "traces": {
+            "type": "object",
+            "properties": {
+              "sessions": {
+                "type": "number"
+              },
+              "keys": {
+                "type": "object"
+              },
+              "totals": {
+                "type": "object"
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "sessions",
+              "keys",
+              "totals",
+              "days"
+            ],
+            "additionalProperties": true
+          },
           "dora": {
             "type": "object",
             "properties": {
@@ -7706,6 +7842,8 @@
           "skills",
           "findings",
           "spend",
+          "wakes",
+          "traces",
           "pm",
           "briefEval",
           "dora",

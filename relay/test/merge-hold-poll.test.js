@@ -126,7 +126,7 @@ test('a gh pr review post that GitHub lists late holds the merge until a check l
 
 // T-224 note C: a posted comment deleted before any check listed it held the PR for good.
 test('a review that no check ever lists goes to the person, with the reason', async (t) => {
-  const c = await ready(t);
+  const c = await ready(t, { RELAY_UNLISTED_MIN_MS: '0' });
   c.failApi = null; delete c.api['repos/acme/widgets/issues/7/comments']; c.answer();
   await c.say(c.r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-201' } });
   await c.say(c.r, 'Stop');

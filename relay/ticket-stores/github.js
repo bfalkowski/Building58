@@ -48,7 +48,7 @@
 // cached list at once while a new one is fetched, so a change made on GitHub shows a poll later.
 // What the relay writes through this store shows at once.
 //
-// The first time a refresh reads an issue it has not seen, and not on the first read after the relay starts, the
+// The first time a refresh or a get reads an issue it has not seen, and not on the first read after the relay starts, the
 // store checks it against the open tickets with likelyTwins (relay/ticket-twins.js). A ticket with twins
 // carries them as likely on every read after that, and the check is never run for it again. A ticket the relay
 // filed through this store is never checked here: the relay checks it when it files it.
@@ -449,7 +449,14 @@ function open(options) {
         if (c.tickets.has(String(id))) return shown(c, c.tickets.get(String(id)));
       }
       const t = await fetchOne(repo, id);
-      if (t) { settle(project, t); return keep(project, t); }
+      if (t) {
+        settle(project, t);
+        if (c.listedAt && !c.seen.has(t.id)) {
+          const twins = likelyTwins(t, [...c.tickets.values()]);
+          if (twins.length) c.twins.set(t.id, twins);
+        }
+        return keep(project, t);
+      }
       c.tickets.delete(String(id));
       failsOf(project).delete(String(id));
       return null;
