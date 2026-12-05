@@ -1,6 +1,6 @@
 // The room page in a browser (relay/test/browser/page.js), with WebGL off: the Board moves a ticket
 // through every column a person moves it to, the Tasks dropdown moves its card, a raised hand shows,
-// and How work moves opens the manual.
+// and How work moves links to the docs.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -287,13 +287,11 @@ pageTest('a raised hand shows in the title and the busy count', get, async (p) =
   assert.deepStrictEqual(p.errors, []);
 });
 
-pageTest('How work moves opens the manual in a new tab', get, async (p) => {
+pageTest('How work moves links to the docs and opens in a new tab', get, async (p) => {
   await p.open();
-  const [tab] = await Promise.all([p.context.waitForEvent('page'), p.page.locator('#board .help-link', { hasText: 'How work moves' }).click()]);
-  await tab.waitForLoadState();
-  assert.match(tab.url(), /\/docs\/manual\/roles\.html$/);
-  assert.match(await tab.title(), /\S/);
-  assert.strictEqual(p.page.url(), o.address.replace('&key=test-key', ''), 'the room stays open in its own tab, with no key in its address');
+  const link = p.page.locator('#board .help-link', { hasText: 'How work moves' });
+  assert.strictEqual(await link.getAttribute('href'), 'https://docs.building58.ai/concepts/roles');
+  assert.strictEqual(await link.getAttribute('target'), '_blank');
   assert.deepStrictEqual(p.errors, []);
 });
 

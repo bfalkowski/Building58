@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The relay. Passes commands from outside callers (curl, a script,
 // an agent) to a page running the world, and passes results and events back.
-// Node 24 or later. See docs/manual/relay.html.
+// Node 24 or later.
 'use strict';
 
 if (process.env.RELAY_WORKER !== '1') { require('./supervisor.js').supervise(__filename); return; }

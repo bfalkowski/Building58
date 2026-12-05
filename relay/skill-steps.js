@@ -4,7 +4,7 @@
 // typed its slash command as the session's first message. A part of a SKILL.md, such as the Read tool with a
 // limit or a cat piped into head, does not count. A skill was asked for when the brief names it.
 // The record holds skill names and flags only, no words from the session. The share of PRs opened with no
-// self-review (code-review before the first gh pr create) is on the Metrics page (docs/manual/how-it-works.html).
+// self-review (code-review before the first gh pr create) is on the Metrics page.
 'use strict';
 
 const SELF_REVIEW = 'mattpocock-skills:code-review';

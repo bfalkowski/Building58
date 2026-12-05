@@ -3,7 +3,7 @@
 // tool calls show on their monitor. When nobody needs them, they make coffee, sit on the
 // couch, look out of the window or play ping pong.
 // The world is driven through window.run, the contract every world page keeps, so the relay
-// (../shared/relay.js and relay/server.js) works with it unchanged. See docs/manual/.
+// (../shared/relay.js and relay/server.js) works with it unchanged.
 // This file makes one room. office/view3d.js builds it live, with the 3D scene, or frozen, with the
 // scene left out, and keeps window.run. What a frozen room needs to come back (sessions, tasks,
 // events) is in host.shared, which survives the room.

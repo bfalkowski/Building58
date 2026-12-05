@@ -1,6 +1,6 @@
 // Checkouts: a session's own git worktree, so sessions added on one folder cannot change each other's
 // files or the folder itself. Add worker gets one on a new branch, and an automatic PR review gets
-// one at the PR's latest commit. Tasks have their own (relay/tasks.js). See docs/manual/running.html#checkouts.
+// one at the PR's latest commit. Tasks have their own (relay/tasks.js).
 //
 // A checkout nobody can miss goes when its session ends. The rest wait in the panel for Clean up.
 //

@@ -1,6 +1,6 @@
 // The four DORA measures of the Metrics page, as plain functions of the Update record and main's red and
 // green times (relay/updates.js keeps both), so the tests can run them on made-up data. build() makes the
-// "dora" part of the answer of GET /metrics. What each number counts is in docs/manual/how-it-works.html#metrics-dora.
+// "dora" part of the answer of GET /metrics.
 //   deployment frequency  the Updates in the range that brought new code in (result done)
 //   lead time             for each PR merged in the range, its first commit to the Update that brought it in
 //   change failure rate   the share of the Updates in the range (done or rolled back) followed by a failure:

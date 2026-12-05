@@ -4,8 +4,7 @@
 // relay/metrics.js saves the rows in RELAY_IMPROVING_FILE, and they are never pruned, so the history
 // outlives the 90 days the run records and the findings are kept, and a restart. A day older than the
 // last two is frozen: a later record does not change it. A week is 7 days of rows. view() compares this week,
-// the week before and the first week recorded, which stays the baseline. What each number counts is in
-// docs/manual/how-it-works.html#metrics-improving. Only counts, minutes and labels go in a row.
+// the week before and the first week recorded, which stays the baseline. Only counts, minutes and labels go in a row.
 'use strict';
 const plan = require('./metrics-plan.js');
 const findings = require('./findings-plan.js');

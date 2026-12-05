@@ -6,7 +6,7 @@
 // branch, the commits GitHub does not have, the diff of each workflow file and the one command to run. While
 // the item is open the task waits on the person, and Autopilot's stall clock does not run for it. A look every
 // tick asks GitHub for the branch. When it reaches the commit, the item clears, the Dev is told, and the relay
-// logs a workflows-push jam. See docs/manual/roles.html#workflows-push.
+// logs a workflows-push jam.
 //
 //   noteHook(channel, ev)       a hook event with workflow_refused opens the item for that session's task
 //   open(channel, { task, terminal }) -> item   keeps one item for the task: { task, ticket, pr, title, terminal, sessionId, cwd, branch, commit, since, commits, files, command }

@@ -6,13 +6,13 @@
 // against the old relay, and calling the restart off leaves nothing behind. The sessions keep running
 // in the session host, and the new relay takes each one back (relay/sessions.js).
 // While it waits, it holds saved messages only for RELAY_UPDATE_HOLD_MS. After Update waits at most, it restarts anyway.
-// See docs/manual/running.html#update and #update-hold.
+// and #update-hold.
 //
 // While RELAY_ROLLBACK=1, it takes main forward one merge at a time instead. A merge that changes no
 // relay file goes in at once and is checked on this relay. One that changes relay files restarts the
 // relay, and the next relay carries the loop on once the supervisor's check passes (begin, called from
 // relay/server.js). The loop stops at the first failed check, at its limit, or when the person stops it
-// between steps (relay/update-steps.js, docs/manual/running.html#update-steps).
+// between steps (relay/update-steps.js).
 //
 // It runs git on this computer, so like the terminal it answers only the room page on this machine,
 // and only while RELAY_TERMINAL=1.

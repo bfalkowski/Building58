@@ -4,7 +4,7 @@
   'use strict';
   const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
   const LABELS = [
-    ['docs-drift', 'the manual, Settings text or PR description is out of step with the code', 'manual or PR text out of step'],
+    ['docs-drift', 'Settings text or PR description is out of step with the code', 'Settings or PR text out of step'],
     ['test-missing', 'a change or a failure path has no test', ''],
     ['test-weak', 'a test that cannot fail, or checks the wrong thing', 'cannot fail'],
     ['test-timing', 'a fixed wait or a clock check in a test or in code', 'fixed waits'],

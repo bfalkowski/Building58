@@ -2,7 +2,7 @@
 // about it. main-moves.js calls check on each look at origin. An update that Autopilot or a person starts
 // is left to finish, and one the same target sees twice in a row starts here, so a merge in a clone of
 // another folder, or one made while the relay was down, still reaches the room. It tries each target once
-// every RETRY_MS. See docs/manual/running.html#update.
+// every RETRY_MS.
 'use strict';
 const tasks = require('./tasks.js');
 const update = require('./update.js');

@@ -30,7 +30,6 @@ pageTest('the Floor bar holds only the huddle buttons, and the org chart holds t
   assert.strictEqual(await page.locator('#huddle-free').innerText(), 'Status report');
   assert.strictEqual(await page.locator('#huddle-ask').innerText(), 'Ask idle workers too (nobody is idle)');
   assert.strictEqual(await page.locator('#huddle-ask').isDisabled(), true);
-  assert.strictEqual(await page.locator('#huddle-bar a[href$="roles.html#huddles"]').count(), 1, 'a ? link to the manual');
   // The bar reads as two things: the huddle under its label, and Stop all safe apart from it.
   assert.deepStrictEqual(await page.$$eval('#huddle-bar .huddle-group button', (els) => els.map((b) => b.id)), ['huddle-free', 'huddle-ask']);
   assert.strictEqual(await page.locator('#huddle-label').innerText(), 'Huddle');

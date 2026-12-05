@@ -2,7 +2,7 @@
 // ticket Autopilot starts: when it started, when its Dev got the brief, when its PR opened, each posted
 // verdict, when it merged or went to the person, and its outcome. A record holds only ids, times,
 // verdicts and reason words from REASONS, never a key, a prompt or a ticket's words. Plain functions with
-// no side effects, so the tests load them without a relay. See docs/manual/roles.html#autopilot-runs.
+// no side effects, so the tests load them without a relay.
 'use strict';
 
 const KEEP_DAYS = 90;

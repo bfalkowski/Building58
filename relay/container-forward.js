@@ -2,7 +2,7 @@
 // own network address, and the relay's local-only check refuses those. So the relay listens on
 // 127.0.0.1 inside the container, and this passes each connection on FORWARD_PORT to it from 127.0.0.1.
 // The boundary is then the port compose.yaml publishes, on the host's 127.0.0.1 only
-// (docs/manual/how-it-works.html#guards).
+//.
 //
 // It starts the relay as its child and ends with it, so the container stops when either one stops.
 // With GITHUB_APP_ID, it makes a new GitHub App token every 10 minutes (relay/github-app.js). Each lasts one

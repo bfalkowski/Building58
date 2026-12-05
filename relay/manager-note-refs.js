@@ -1,6 +1,6 @@
 // What a manager note is about (relay/manager-watch.js): the tickets and PRs it names, read from its words and from
 // the ids the manager sent, and whether every one of them is closed, so the note can leave Needs you. Plain
-// functions, so the tests run them without a relay. See docs/manual/roles.html#needs-you.
+// functions, so the tests run them without a relay.
 //
 //   refsOf(text, ids) -> { tickets: ['684'], prs: ['815', 'https://github.com/o/r/pull/9'] }
 //   settled(refs, { ticketClosed(id), prClosed(ref) }) -> true when it names something and all of it is closed

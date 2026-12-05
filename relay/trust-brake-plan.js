@@ -1,6 +1,5 @@
 // The manager's brake (relay/trust-brake.js): which level the room is at, and what one step down changes.
 // Plain functions with no side effects, so the tests can give each level its switches. See
-// docs/manual/roles.html#manager-brake.
 //
 //   levelOf(switches, hasLead) -> 0..6, or null when the switches match no level
 //   step(switches, hasLead)    -> { from, to, offs: [switch], ons: [switch] } or null when there is no level to lower from

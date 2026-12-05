@@ -6,7 +6,7 @@
 // ticket) is cleared: its jam carries since, the time it was first seen. An item the Lead stops naming for
 // GONE_MS leaves the list, and if it was never acted on and never passed on, the jam log gets a jam seen and never
 // acted on. The Metrics page's Lead section counts those (relay/metrics-plan.js). The list is kept in memory, so
-// a restart empties it. See docs/manual/roles.html#unstick.
+// a restart empties it.
 'use strict';
 const config = require('./config.js');
 const terminal = require('./terminal.js');

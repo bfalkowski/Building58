@@ -1,5 +1,5 @@
-// Plain words have no em dash (CLAUDE.md, docs/constitution.md article 12). relay/test/manual.test.js
-// checks the manual. This checks the code and text in relay/, office/ and shared/, which is where
+// Plain words have no em dash (CLAUDE.md, docs/constitution.md article 12). This checks the code and
+// text in relay/, office/ and shared/, which is where
 // interface text lives. Binary files, like the baked .png and .glb, are not read. A test that needs an
 // em dash writes it as \u2014, and an entity as &(mdash);.
 'use strict';

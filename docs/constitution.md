@@ -682,7 +682,7 @@ The five questions, for this permission:
    every**, for the sort, and the person asking the PM, for the order. Each needs a PM that runs:
    nothing starts one.
 2. What does it read and write? It reads the Board's tickets, their priority, place and blockers,
-   the code, the manual and the pull requests, and this file. It writes a note and a history step
+   the code, the tests and the pull requests, and this file. It writes a note and a history step
    on a ticket, and, by rung, a proposal, the priority and place of tickets in Triage or Ready, or
    the close or merge of a ticket, with the reason.
 3. What does it start next? Nothing. The check ends in Autopilot's own start, or in no start. The
@@ -991,9 +991,10 @@ name exact versions.
 
 ### 10. Say what is true today
 
-The manual in `docs/manual/` describes what the room does now, not what it will do. A rule
-that only a brief enforces is something the session "is told", never a guarantee. A change in
-behavior updates the manual in the same pull request. In this file, a *Today* line carries
+Behavior lives in the tests and in the header block at the top of each file, and describes what
+the room does now, not what it will do. A rule that only a brief enforces is something the
+session "is told", never a guarantee. A change in behavior updates its tests and header block
+in the same pull request. In this file, a *Today* line carries
 its date, so a reader can tell when it was true.
 
 *Enforced by:* review.
@@ -1020,8 +1021,8 @@ Technical English. Use one word for one thing. Do not use em dashes. pstack's
 `/pstack:technical-writing` applies the Simplified Technical English vocabulary rules, and
 `/pstack:unslop` removes the tells of AI writing.
 
-*Enforced by:* review. For em dashes, `npm test`: `relay/test/manual.test.js` checks the manual,
-and `relay/test/plain-words.test.js` checks the code and text in `relay/`, `office/` and `shared/`.
+*Enforced by:* review. For em dashes, `npm test`:
+`relay/test/plain-words.test.js` checks the code and text in `relay/`, `office/` and `shared/`.
 
 *Check:* a new reader can follow the text on the first read.
 
@@ -1044,8 +1045,8 @@ sense with every other world deleted.
 ### 14. The code says what it does
 
 Product code in `relay/`, `office/` and `shared/` has no comments outside the header block at
-the top of a file. Comments go stale, they repeat the manual, and a session can use one to excuse a
-workaround. A rule goes in a test or a lint rule, behavior in `docs/manual/` (article 10), and
+the top of a file. Comments go stale, they repeat the code, and a session can use one to excuse a
+workaround. A rule goes in a test or a lint rule, behavior in the tests and the header block (article 10), and
 history in the pull request. Text from a session, a person or GitHub goes through `oneLine` or
 `keepLines` in `relay/clean.js`, so there is one way to clean it. Code waits for the event it
 needs, not a fixed time, because a fixed wait is too short on a slow computer and too long on a
@@ -1069,8 +1070,8 @@ left to review.
 The relay's routes are an API: the room page, the hook, `ticket.js`, other worlds and your own
 scripts call them. A caller needs to know when a route it uses changed. So the API is described in
 `docs/openapi.json`, an OpenAPI document the relay serves at `/docs/openapi.json`, with a version.
-`npm run openapi` builds it from the route tables in `docs/manual/relay.html`, so the manual stays
-the one place each route is described. The version is worked out when the relay serves the
+`npm run openapi` builds it from the route rows in `relay/api-routes.json` and the schemas in
+`relay/api-schemas.js`, so those stay the one place each route is described. The version is worked out when the relay serves the
 document, and the committed file holds a placeholder.
 
 A pull request that changes the API adds a file to `docs/api-changes/` in the same pull request,
@@ -1087,14 +1088,13 @@ Changes to the API go together in one pull request when they can, so each versio
 request, and a caller reads one change, not a string of versions in a day. A ticket that needs a
 change to the API says so, and work that changes the API in one area is filed as one ticket.
 
-*Enforced by:* `relay/test/openapi.test.js`, in `npm test` and in CI's checks of a docs-only pull
-request. It fails when `docs/openapi.json` is not what `npm run openapi` builds from the manual,
+*Enforced by:* `relay/test/openapi.test.js`, in `npm test`. It fails when `docs/openapi.json` is not what `npm run openapi` builds from the route rows,
 when a route in it does not answer on a real relay, when a real answer does not fit its schema in
 `relay/api-schemas.js`, when a request that breaks its schema is not refused, and when it changed since the merge base with
 main without a new file in `docs/api-changes/`, or a file added with no change to the API. A new route the
-manual leaves out is left to review, as is whether a change is MAJOR, MINOR or PATCH, and grouping.
+route rows leave out is left to review, as is whether a change is MAJOR, MINOR or PATCH, and grouping.
 
-*Check:* a pull request that touches a route also touches `docs/manual/relay.html` and
+*Check:* a pull request that touches a route also touches `relay/api-routes.json` and
 `docs/openapi.json`, and its description names its change file and why it is MAJOR, MINOR or PATCH.
 
 ## Open questions

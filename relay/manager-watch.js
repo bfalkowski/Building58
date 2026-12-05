@@ -1,6 +1,5 @@
 // The manager's watch: every managerWatchSeconds (60) the relay reads what it already keeps, looks for the six signs
 // that work is stuck (relay/manager-watch-plan.js), and the manager says what it finds. See
-// docs/manual/roles.html#manager-watch.
 //
 // What it reads: each task (relay/tasks.js), its Dev's session and the reviewers' sessions (relay/terminal.js,
 // relay/liveness.js), each open task PR's checks from the shared lookup (relay/gh.js), Autopilot's finished runs

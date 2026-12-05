@@ -1,5 +1,5 @@
 // A task's PR gets the label kind:<kind> of its ticket when the relay links the PR, with the GitHub ticket
-// store, so a search such as label:kind:bug finds fix PRs. See docs/manual/running.html.
+// store, so a search such as label:kind:bug finds fix PRs.
 // The relay only adds the label. A ticket with no kind adds none, and no label is taken off.
 'use strict';
 const door = require('./gh.js');

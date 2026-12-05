@@ -1,6 +1,6 @@
 // The Metrics page (office/metrics.html): asks GET /metrics of the relay for 1, 7 or 30 days and draws each
 // chart as plain SVG, with its own legend, a Table of the same numbers, and a number on hover. A chart with
-// no data says "No data yet". The numbers and where they come from are in docs/manual/how-it-works.html#metrics.
+// no data says "No data yet".
 (function () {
   'use strict';
   var params = new URLSearchParams(location.search);
