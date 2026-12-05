@@ -100,3 +100,15 @@ test('the plan lists every merged PR with no stored exhibit, says its cap and wh
   assert.match(publish, /nothing stored\. \$reason/);
   assert.match(publish, /\[ -d "\$dir" \] \|\| dir="\$RUNNER_TEMP\/exhibits"/, 'one artifact downloads without its folder');
 });
+
+test('a PR whose head moved is skipped with a warning, never failed', () => {
+  const check = job('check');
+  assert.match(check, /id: head\n/);
+  assert.match(check, /::warning::PR \$PR got a new commit after the plan/);
+  assert.match(check, /name: Exhibit check\n {8}if: \$\{\{ steps\.head\.outputs\.moved == 'false' \}\}/);
+  assert.match(check, /name: Mark a PR that moved\n {8}id: mark\n/);
+  assert.match(check, /::warning::PR \$PR: could not read its head after the check/);
+  assert.match(check, /name: exhibit-moved-\$\{\{ matrix\.pr \}\}/);
+  assert.match(check, /name: Show the summary\n {8}if: \$\{\{ !cancelled\(\) && steps\.head\.outputs\.moved != 'true' \}\}/);
+  assert.match(job('publish'), /-f "\$RUNNER_TEMP\/exhibits\/exhibit-moved-\$pr\/moved" \] \|\| \[ "\$\(cat "\$RUNNER_TEMP\/exhibits\/moved" 2>\/dev\/null\)" = "\$pr" \]; then[\s\S]*?\n {14}continue\n/);
+});
