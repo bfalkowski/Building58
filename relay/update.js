@@ -25,6 +25,7 @@ const { batchSsh } = require('./ref-mend.js');
 const checkouts = require('./checkouts.js');
 const huddles = require('./huddles.js');
 const { RESTART } = require('./supervisor.js');
+const { onceWords, onceIn } = require('./loaded-once.js');
 const coo = require('./coo.js');
 const { oneLine } = require('./clean.js');
 const hostLink = require('./host-link.js');
@@ -72,7 +73,6 @@ terminal.holdWhileUpdating({
 });
 
 const isRelayFile = (f) => f.startsWith('relay/') && !f.startsWith('relay/test/');
-const LOADED_ONCE = ['relay/supervisor.js', 'relay/session-host.js', 'relay/pty-bridge.py'];
 const JOB_LIMIT = () => config.get('autopilotStallMinutes') * 60 * 1000;
 const jobWaited = (t) => { const j = livenessOf(t, Date.now()).state === 'job' && jobsOf(t); return !!j && Date.now() - (j.since || Date.now()) < JOB_LIMIT(); };
 
@@ -235,8 +235,7 @@ async function pullAndPlan(ctx, channel) {
   const pulled = from === to ? fetchedWords : 'Pulled ' + from.slice(0, 7) + '..' + to.slice(0, 7) + '.';
   if (STEPPING() && from !== to) return startLoop(ctx, channel, from, to, files, relayFiles);
   if (!relayFiles.length) return (await pullNow()) || [200, { ok: true, changed: true, from, to, files, reload: true, message: pulled + ' Only page files changed, so the page reloads.' }];
-  const once = LOADED_ONCE.filter((f) => relayFiles.includes(f));
-  const onceNote = once.length ? ' ' + once.join(' and ') + (once.length > 1 ? ' changed too. They run' : ' changed too. It runs') + ' until you stop the relay yourself, so stop and start it once to use the new code.' : '';
+  const onceNote = onceWords(onceIn(relayFiles));
   if (!SUPERVISED) {
     const failed = await pullNow();
     if (failed) return failed;
@@ -287,8 +286,6 @@ const updating = () => !!job || pulling;
 const restarting = () => !!job && job.state === 'restarting';
 const waiting = () => !!job && !job.steps && (job.state === 'waiting' || job.state === 'restarting');
 
-const onceWords = (once) => (once && once.length ? ' ' + once.join(' and ') + (once.length > 1 ? ' changed too. They run' : ' changed too. It runs') + ' until you stop the relay yourself, so stop and start it once to use the new code.' : '');
-const onceIn = (files) => LOADED_ONCE.filter((f) => files.includes(f));
 const stepFrom = () => (job.at ? job.steps[job.at - 1].sha : job.from);
 const stepWords = () => (job.at + 1) + ' of ' + job.steps.length + ', ' + steps.name(job.steps[job.at]);
 const waits = (n) => (n > 1 ? ' wait' : ' waits');
