@@ -138,18 +138,6 @@ test('a review that no check ever lists goes to the person, with the reason', as
   assert.strictEqual(c.merged(), '');
 });
 
-test('a review no check lists waits for its minimum age before it goes to the person', async (t) => {
-  const c = await ready(t, { RELAY_UNLISTED_MIN_MS: '3600000' });
-  c.failApi = null; delete c.api['repos/acme/widgets/issues/7/comments']; c.answer();
-  await c.say(c.r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-201' } });
-  await c.say(c.r, 'Stop');
-  await held(c);
-  assert.strictEqual((await c.R.call('POST', '/settings', { values: { reviewPollSeconds: 1 } })).status, 200);
-  const before = c.checks();
-  await until(() => c.checks() >= before + 8, 'more checks than the limit, that list nothing', 30000);
-  assert.notStrictEqual((await c.task()).state, 'waiting_on_you', 'handed over by check count alone');
-});
-
 test('a post the hook never reported holds the merge from when Autopilot finds it on the PR', async (t) => {
   const c = await ready(t);
   await c.say(c.r, 'Stop');

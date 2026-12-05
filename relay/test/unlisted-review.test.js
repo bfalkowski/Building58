@@ -50,4 +50,9 @@ test('a session PR whose posted review no check lists goes to the person, but no
   assert.strictEqual(items[0].owner, 'person');
   assert.match(items[0].text, /was not listed by 5 comment checks that worked/);
   assert.ok(w.history.some((h) => /was not listed by 5 comment checks/.test(h.note || '')));
+  assert.strictEqual(stuck.raise('test', { kind: 'handed-over', id: 'pr ' + pr(21), text: 'Autopilot says so.' }).fresh, false, 'a second hand-over of the same PR is kept once');
+  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ api: { 'repos/o/r/issues/21/comments': [] }, prs: { [pr(21)]: { state: 'MERGED' } } }));
+  at += 1000;
+  await prComments.checkNow('test', w);
+  assert.deepStrictEqual(stuck.list('test'), [], 'a merged PR leaves no item on the stuck list');
 });

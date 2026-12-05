@@ -21,7 +21,8 @@
 //             counts. The post starts a check at once, and relay/merge-hold.js holds a merge until a check
 //             that worked has listed that link (seen), since GitHub may list a new comment late (T-229). A
 //             link that is not a comment's is seen by the first check that worked and lists a review sent
-//             after the post. After MAX_MISSES checks that worked, over at least RELAY_UNLISTED_MIN_MS (5 minutes), did not list it, the task goes to the person. A
+//             after the post. After MAX_MISSES checks that worked, over at least RELAY_UNLISTED_MIN_MS
+//             (5 minutes), did not list it, the PR goes to the person on the stuck list. A
 //             check asked for while one runs waits for it, then runs on its own, since the one under way
 //             may have begun before the post.
 //
@@ -103,6 +104,7 @@ async function closed(pr) {
 function endSession(channel, w, why) {
   if (!sessionPrs.end(channel, w.id)) return;
   delivery.drop(channel, KEY(w));
+  stuckLog.clear(channel, 'pr ' + w.pr);
   log('Stopped watching ' + w.pr + ' for ' + whose(w) + ': ' + why + '.');
 }
 async function touchedOf(task, a, b) {
