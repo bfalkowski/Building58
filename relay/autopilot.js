@@ -34,6 +34,8 @@
 // A task whose Dev or reviewer is stuck (stalled below) goes to Waiting on you, its session left running
 // at its desk, and comes back to Autopilot by itself once that session moves again. One that nothing
 // moved comes back once something does: a PR, a hook from its Dev, or a posted verdict (movedAgain).
+// A task handed over because its Dev says the work is on main waits for a PR instead: the Dev's own ticket.js
+// not-needed call is a hook, and must not send it back.
 //
 // What it keeps (the switch, the verdicts, the day's merges, and one run record for each ticket it starts,
 // relay/autopilot-runs.js) is in RELAY_AUTOPILOT_FILE, so a restart keeps it.
@@ -803,7 +805,7 @@ function stalled(channel) {
     stuckSince.delete(key);
     const why = onMain ? nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now()).replace(/^./, (x) => x.toUpperCase()) + '.' : 'Nothing moved it for ' + Math.round(STALL_MS() / 60000) + ' minutes' + (rec && rec.why ? ' (' + rec.why + ')' : task.pr ? '' : ': ' + nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now())) + '.';
     const c = chOf(channel);
-    (c.stuck || (c.stuck = {}))[task.id] = { stall: !onMain, forReview: !!task.pr && why.includes('(' + plan.WAITS_FOR_REVIEW + ')'), sessionId: dev ? dev.sessionId : null, from: task.state, pr: task.pr || null, at: new Date().toISOString() };
+    (c.stuck || (c.stuck = {}))[task.id] = { stall: true, onMain, forReview: !!task.pr && why.includes('(' + plan.WAITS_FOR_REVIEW + ')'), sessionId: dev ? dev.sessionId : null, from: task.state, pr: task.pr || null, at: new Date().toISOString() };
     if (rec) handOver(channel, task, rec, why, 'stalled');
     else { handRun(channel, task, 'stalled'); tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why); }
   }
@@ -875,7 +877,7 @@ function movedSinceStall(channel, task, s) {
   if (s.forReview && task.pr && reviews.owes(channel, task.pr)) return 'a review of PR ' + number(task.pr) + ' started';
   if (tasks.linking(channel, task)) return null;
   const dev = terminal.find(channel, task.owner && task.owner.terminal);
-  if (hookedSince(dev, s.at)) return 'its Dev ' + chat.nameOf(dev) + ' moved again';
+  if (!s.onMain && hookedSince(dev, s.at)) return 'its Dev ' + chat.nameOf(dev) + ' moved again';
   const rec = task.pr && chOf(channel).prs[task.pr];
   const v = rec && rec.verdicts.find((x) => Date.parse(x.at) > Date.parse(s.at) && postOf(channel, x));
   return v ? 'a review of PR ' + number(task.pr) + ' was posted with the verdict ' + v.kind : null;
