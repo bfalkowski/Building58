@@ -403,3 +403,17 @@ pageTest('a card can be put on hold, shaped, and rejected as replaced by a desig
   await o.R.call('POST', '/tickets/' + design + '/move', { to: 'rejected' });
   assert.deepStrictEqual(p.errors, []);
 });
+
+pageTest('with tickets in Triage and none in Ready or Started, the Board says the first step, and the line goes once one is approved', get, async (p) => {
+  const base = (await o.R.call('GET', '/tickets')).body;
+  const ticket = (status) => ({ ...(base.tickets[0] || {}), id: 'T-901', title: 'First step', status, blockedBy: [], waitingFor: [], rejectedBlockers: [], notes: [], history: [], task: null, labels: [], priority: 'normal', createdBy: 'PM', repo: 'o/r', approved: status === 'ready' });
+  const show = (status) => p.page.evaluate((detail) => window.dispatchEvent(new CustomEvent('office:tickets', { detail })), { ...base, tickets: [ticket(status)] });
+  await p.open(); await unfold(p, 'board');
+  await p.page.locator('#board-cols > section').first().waitFor();
+  const line = p.page.locator('#board-first-step');
+  await show('triage');
+  await line.getByText('Your first step: approve T-901, or ask the PM to change it.').waitFor();
+  assert.deepStrictEqual(await line.getByRole('button').allInnerTexts(), ['Open T-901', 'Open the PM chat']);
+  await show('ready');
+  await line.waitFor({ state: 'hidden' });
+});

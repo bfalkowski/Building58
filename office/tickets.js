@@ -321,6 +321,31 @@
     });
   }
 
+  const firstStep = document.createElement('p');
+  firstStep.id = 'board-first-step'; firstStep.setAttribute('role', 'status'); firstStep.hidden = true;
+  firstStep.style.cssText = 'margin:0 0 8px;padding:8px 10px;border-left:3px solid var(--wait,#c90);';
+  cols.parentNode.insertBefore(firstStep, cols);
+  async function openPm() {
+    const pm = window.run ? (await floor()).find((x) => x.role === 'PM') : null;
+    const w = pm && window.run.state().workers.find((p) => p.session && p.session.terminal === pm.terminal);
+    if (w) window.dispatchEvent(new CustomEvent('office:pick', { detail: { who: w.id, keep: true } }));
+    else if (!window.run) window.open('index.html?channel=' + encodeURIComponent(channel), '_blank', 'noopener');
+    else say('No PM is running. Press Ask the PM to start one.', 'warn');
+  }
+  function drawFirstStep(tickets) {
+    const triage = tickets.filter((t) => t.status === 'triage');
+    const on = triage.length && !tickets.some((t) => t.status === 'ready' || t.status === 'started');
+    const sig = on ? triage.length + ' ' + triage[0].id : '';
+    if (firstStep.dataset.sig === sig) return;
+    firstStep.dataset.sig = sig;
+    firstStep.hidden = !on;
+    firstStep.textContent = '';
+    if (!on) return;
+    const one = triage.length === 1;
+    firstStep.append(one ? 'Your first step: approve ' + triage[0].id + ', or ask the PM to change it. ' : 'Your first step: approve the ' + triage.length + ' tickets in Triage, or ask the PM to change them. ');
+    firstStep.append(button(one ? 'Open ' + triage[0].id : 'Open ' + triage[0].id + ' first', true, () => showTicket({ id: triage[0].id, at: triage[0].createdAt })), ' ', button('Open the PM chat', false, openPm));
+  }
+
   const GROUPS_KEY = 'office.boardGroups';
   let openGroups = new Set();
   try { openGroups = new Set(JSON.parse(readStored(GROUPS_KEY) || '[]')); } catch (e) { openGroups = new Set(); }
@@ -384,6 +409,7 @@
     fillKinds(r.kinds);
     fillLabels(r.labels);
     drawWaiting(r.tickets.filter(M.waitsOnYou));
+    drawFirstStep(r.tickets);
     info.textContent = 'Kept in: ' + r.store + ' · up to ' + r.wipLimit + ' building at once, counting Changes requested' + (r.leadStarts ? ' · the Lead starts tickets while fewer than ' + r.leadStarts + ' are building, ' + r.leadStartsLeft + ' more at most' : '');
     const unapproved = r.tickets.filter((t) => t.status === 'ready' && !t.approved);
     if (unapproved.length) {

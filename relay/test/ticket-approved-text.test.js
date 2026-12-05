@@ -119,3 +119,19 @@ test('an approval with no hash yet takes the text as first read, and an edit aft
   assert.strictEqual(second.approved, false);
   assert.deepStrictEqual(second.changedOnGitHub.fields, ['body']);
 });
+
+test('a ticket in Triage is on Needs you until the person approves it', async (t) => {
+  const { R, repo } = await (async () => { const R = await H.relay({}); t.after(R.stop); return { R, repo: H.makeRepo(R.home) }; })();
+  const filed = await R.call('POST', '/tickets', { title: 'Waits in Triage', repo, body: 'Build it.' });
+  await R.call('POST', '/tickets/' + filed.body.ticket.id + '/move', { to: 'rejected' });
+  const back = await R.call('POST', '/tickets/' + filed.body.ticket.id + '/move', { to: 'triage' });
+  assert.strictEqual(back.status, 200, JSON.stringify(back.body));
+  const line = async () => (await R.call('GET', '/needs-you')).body.items.filter((i) => i.kind === 'triage');
+  const [item, ...rest] = await line();
+  assert.deepStrictEqual(rest, []);
+  assert.strictEqual(item.line, 'Approve ' + filed.body.ticket.id + ', or ask the PM to change it.');
+  assert.deepStrictEqual(item.link, { ticket: filed.body.ticket.id });
+  const moved = await R.call('POST', '/tickets/' + filed.body.ticket.id + '/move', { to: 'ready' });
+  assert.strictEqual(moved.status, 200, JSON.stringify(moved.body));
+  assert.deepStrictEqual(await line(), []);
+});
