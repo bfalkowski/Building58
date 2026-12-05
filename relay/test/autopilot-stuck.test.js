@@ -171,6 +171,63 @@ test('an update waits on a session in a turn, Autopilot still merges a task it s
   assert.strictEqual((await ap()).on, true);
 });
 
+test('a merge in the relay\'s own repo joins the waiting update, so the update goes to the merged commit', async (t) => {
+  const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
+  const R0 = await relay({});
+  const home = R0.home;
+  await R0.kill();
+  const src = makeRepo(home, 'src'), relayOrigin = path.join(home, 'relay-origin.git'), dir = path.join(home, 'relay-folder');
+  commit(src, 'relay/x.js', '1\n', 'relay file');
+  sh(home, 'clone', '-q', '--bare', src, relayOrigin); sh(home, 'clone', '-q', relayOrigin, dir); sh(src, 'remote', 'add', 'origin', relayOrigin);
+  // The relay's folder is the repo of PR 7 on the fake GitHub, which here is the relay's own origin.
+  fs.writeFileSync(path.join(home, '.gitconfig'), '[url "' + relayOrigin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
+  sh(dir, 'remote', 'set-url', 'origin', 'https://github.com/acme/widgets.git');
+  const R = await relay({ RELAY_UPDATE_DIR: dir, GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, home, { autoReview: true });
+  t.after(async () => { try { await R.kill(); await R.remove(); } finally { removeDir(gh); } });
+  await R.call('POST', '/reviews', { auto: true });
+  const { terminals, say, taskOf, ap } = helpers(R);
+  const merged = () => { try { return fs.readFileSync(path.join(gh, 'merged.log'), 'utf8'); } catch (e) { return ''; } };
+
+  const ticket = (await R.call('POST', '/tickets', { title: 'Make a.txt say hello', repo: dir })).body.ticket;
+  await R.call('POST', '/autopilot', { on: true, only: ticket.id });
+  const task = await until(() => taskOf(ticket), 'Autopilot to start the ticket');
+  assert.strictEqual(task.repo, dir, 'the task is in the relay\'s own repo');
+
+  const busy = (await R.call('POST', '/terminals', { cwd: dir })).body;
+  await say(busy.sessionId, 'UserPromptSubmit');
+  commit(src, 'relay/x.js', '2\n', 'relay change'); sh(src, 'push', '-q', 'origin', 'main');
+  const u = await R.call('POST', '/update', {});
+  assert.strictEqual(u.status, 202, JSON.stringify(u.body));
+  assert.deepStrictEqual(u.body.update.waitingOn.map((w) => w.why).filter((w) => w === 'in a turn'), ['in a turn']);
+
+  fs.writeFileSync(path.join(task.worktree, 'a.txt'), 'hello\n');
+  sh(task.worktree, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
+  pushHead(task.worktree, relayOrigin);
+  sh(task.worktree, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
+  const head = sh(task.worktree, 'rev-parse', 'HEAD');
+  fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  await say(task.owner.sessionId, 'UserPromptSubmit');
+  await say(task.owner.sessionId, 'PostToolUse', { pr_url: PR, cwd: task.worktree });
+  await say(task.owner.sessionId, 'Stop');
+  const r = await until(async () => (await terminals()).find((x) => x.role === 'reviewer' && x.pr === PR), 'a reviewer');
+  const token = { 'X-Office-Token': await until(() => { try { return sessionToken(r.sessionId); } catch (e) { return null; } }, 'its token') };
+  commit(src, 'relay/x.js', '3\n', 'the merged PR'); sh(src, 'push', '-q', 'origin', 'main');
+  const mergedMain = sh(src, 'rev-parse', 'HEAD');
+  assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind: 'merge' }, token)).status, 200);
+  await say(r.sessionId, 'UserPromptSubmit');
+  await say(r.sessionId, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-1' } });
+  await say(r.sessionId, 'Stop');
+  await until(() => merged().includes(PR + ' --merge --match-head-commit ' + head), 'Autopilot to merge while the update waits');
+
+  fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'MERGED', headRefOid: head, mergeStateStatus: 'UNKNOWN', statusCheckRollup: GREEN } } }));
+  await until(async () => (await taskOf(ticket)).state === 'done', 'the task to be done');
+  const joined = await until(async () => { const x = (await R.call('GET', '/update')).body.update; return x && x.to === mergedMain && x; }, 'the merge to join the waiting update');
+  assert.strictEqual(joined.state, 'waiting', 'the update still waits for the session in its turn');
+  assert.ok(joined.waitingOn.some((w) => w.terminal === busy.id && w.why === 'in a turn'), JSON.stringify(joined.waitingOn));
+  assert.ok(!(await ap()).notes.some((n) => /Could not pull main/.test(n.text)), JSON.stringify((await ap()).notes));
+  assert.strictEqual((await ap()).on, true);
+});
+
 test('an update does not wait for a session at a question, and the session comes back still at it', async (t) => {
   const R0 = await relay({});
   const home = R0.home;
