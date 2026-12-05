@@ -29,41 +29,75 @@ const tasksOf = [
   task('cccccc', repoWith('c')),
   task('dddddd', repoWith('d', 'widgets-mirror:main')),
   task('eeeeee', path.join(home, 'gone')),
+  task('ffffff', repoWith('f', 'git@work-gh:bfalkowski/Building58.git')),
+  task('gggggg', repoWith('g', 'git@github.com:bfalkowski/Building58.git')),
 ];
+const fakeSsh = path.join(home, 'ssh');
+fs.writeFileSync(fakeSsh, '#!/bin/sh\necho "hostname github.com"\n', { mode: 0o755 });
+process.env.RELAY_SSH_CMD = fakeSsh;
 git(tasksOf[3].repo, 'config', 'url.https://github.com/bfalkowski/Building58.git.insteadOf', 'widgets-mirror:main');
 fs.writeFileSync(process.env.RELAY_TASKS_FILE, JSON.stringify({ test: tasksOf }));
 const tasks = require('../tasks.js');
+const logged = [];
+tasks.begin({ log: (m) => logged.push(m) });
 const REAL = 'https://github.com/bfalkowski/Building58/pull/320';
 const FAKE = 'https://github.com/acme/widgets/pull/7';
 const prOf = (id) => tasks.list('test').find((t) => t.id === id).pr;
 const hook = (id, pr) => tasks.noteHook('test', { session_id: 'session-' + id, pr_url: pr });
 
-test('a PR of another repo is not the task\'s PR', () => {
-  hook('aaaaaa', FAKE);
+test('a PR of another repo is not the task\'s PR', async () => {
+  await hook('aaaaaa', FAKE);
   assert.strictEqual(prOf('aaaaaa'), null);
 });
 
-test('a PR of the task\'s repo is recorded, by any of its remotes and in any case', () => {
+test('a PR of the task\'s repo is recorded, by any of its remotes and in any case', async () => {
   const shouted = 'https://github.com/BFALKOWSKI/building58/pull/321';
-  hook('aaaaaa', shouted);
+  await hook('aaaaaa', shouted);
   assert.strictEqual(prOf('aaaaaa'), shouted);
-  hook('bbbbbb', REAL);
+  await hook('bbbbbb', REAL);
   assert.strictEqual(prOf('bbbbbb'), REAL);
 });
 
-test('a repo with no GitHub remote cannot tell, so the link is recorded', () => {
-  hook('cccccc', FAKE);
+test('a repo with no GitHub remote cannot tell, so the link is recorded', async () => {
+  await hook('cccccc', FAKE);
   assert.strictEqual(prOf('cccccc'), FAKE);
 });
 
-test('a remote that git rewrites to a GitHub URL counts as that repo', () => {
-  hook('dddddd', FAKE);
+test('a remote that git rewrites to a GitHub URL counts as that repo', async () => {
+  await hook('dddddd', FAKE);
   assert.strictEqual(prOf('dddddd'), null);
-  hook('dddddd', REAL);
+  await hook('dddddd', REAL);
   assert.strictEqual(prOf('dddddd'), REAL);
 });
 
-test('a task repo folder that is gone cannot tell, so the link is recorded', () => {
-  hook('eeeeee', FAKE);
+test('a task repo folder that is gone cannot tell, so the link is recorded', async () => {
+  await hook('eeeeee', FAKE);
   assert.strictEqual(prOf('eeeeee'), FAKE);
+});
+
+test('a remote on an SSH host alias that ssh resolves to github.com counts as that repo', async () => {
+  await hook('ffffff', FAKE);
+  assert.strictEqual(prOf('ffffff'), null);
+  await hook('ffffff', REAL);
+  assert.strictEqual(prOf('ffffff'), REAL);
+});
+
+test('a dropped link is logged once, and a repeat of it does not run git again', async () => {
+  const before = logged.length;
+  await hook('gggggg', FAKE);
+  assert.strictEqual(prOf('gggggg'), null);
+  assert.strictEqual(logged.length, before + 1);
+  assert.match(logged[before], /Dropped the link .*acme\/widgets\/pull\/7/);
+  fs.rmSync(path.join(tasksOf[6].repo, '.git'), { recursive: true });
+  await hook('gggggg', FAKE);
+  assert.strictEqual(prOf('gggggg'), null);
+  assert.strictEqual(logged.length, before + 1);
+});
+
+test('the check does not block the event loop', async () => {
+  let ticks = 0;
+  const timer = setInterval(() => { ticks++; }, 1);
+  await hook('aaaaaa', 'https://github.com/acme/widgets/pull/8');
+  clearInterval(timer);
+  assert.ok(ticks > 0);
 });
