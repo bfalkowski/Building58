@@ -87,7 +87,7 @@ const MAX_NOTE = 2000;
 const MENTION = /@(?=[A-Za-z0-9])/g;
 const MENTION_SAFE = /@\u200b(?=[A-Za-z0-9])/g;
 const NOTE = /\n*<!-- office (\{(?:(?!-->).)*\}) -->\s*$/s;
-const clean = (v) => keepLines(v);
+const clean = (v) => noHidden(keepLines(v));
 const isNumber = (id) => /^[1-9]\d{0,9}$/.test(String(id));
 
 function repos(spec) {
