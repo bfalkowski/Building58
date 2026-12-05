@@ -24,18 +24,18 @@ const refuseStream = (page) => page.addInitScript(() => {
 });
 
 // Adds a worker from the panel, and waits until the panel shows that session and its fake claude has drawn its
-// last line before the prompt. A session the page attached before still says Running in, so the wait is for
+// last line before the prompt. A session an earlier test stopped leaves the list when its process exits, after the stop answered, so the new session is found by its id, not by a count. A session the page attached before still says Running in, so the wait is for
 // the new session's own id.
 async function addWorker(p, folder, here) {
   const page = p.page;
   await page.fill('#cc-cwd', folder);
   await page.getByLabel('Use this folder').setChecked(!!here);
-  const before = (await o.R.call('GET', '/terminals')).body.terminals.length;
+  const before = new Set((await o.R.call('GET', '/terminals')).body.terminals.map((x) => x.id));
   const answered = page.waitForResponse((r) => r.request().method() === 'POST' && /^\/channels\/t\/(terminals|checkouts)$/.test(new URL(r.url()).pathname));
   await page.click('#cc-start');
   const id = (await (await answered).json()).id;
   const terms = (await o.R.call('GET', '/terminals')).body.terminals;
-  assert.strictEqual(terms.length, before + 1, 'one new session');
+  assert.deepStrictEqual(terms.map((x) => x.id).filter((x) => !before.has(x)), [id], 'one new session');
   const t = terms.find((x) => x.id === id);
   await page.locator('#cc-status[data-state="on"]', { hasText: 'session ' + t.sessionId.slice(0, 8) }).waitFor();
   await page.locator('#cc-term .xterm-rows', { hasText: 'child session:' }).waitFor();
