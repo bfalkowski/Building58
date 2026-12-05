@@ -56,3 +56,47 @@ test('with no number for a week the post says so, and does not judge', () => {
   assert.match(plan.postText(item, r), /no number for one of the two weeks/);
   assert.doesNotMatch(plan.postText(item, r), /Kept|No change/);
 });
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'moves-')), 'moves-outcome.json');
+process.env.RELAY_MOVES_OUTCOME_FILE = file;
+const outcome = require('../moves-outcome.js');
+
+function deps(log, tickets, mergedList, extra) {
+  const rows = Object.assign(week('2026-12-04', { prs: 1, rounds: 1 }), week('2026-12-20', { prs: 1, rounds: 3 }));
+  const s = store(rows);
+  return Object.assign({
+    merged: () => mergedList,
+    listAll: async () => tickets,
+    measures: (channel, at) => improving.view(s, 'room', at).measures,
+    note: async (channel, id, text) => { log.push(['note', id, text]); },
+    announce: (channel, text, id) => { log.push(['announce', id, text]); }
+  }, extra);
+}
+
+test('tick posts once for a due ticket, skips tickets that are missing or have no Moves line, and a second tick posts nothing', async () => {
+  const log = [], tickets = [ticket('1', 'Moves: Review rounds per PR'), ticket('2', 'No line.')];
+  const list = [merged('1', 15), merged('2', 15), merged('ghost', 15)];
+  const d = deps(log, tickets, list);
+  assert.strictEqual(await outcome.tick('room', NOW, d), 1);
+  assert.deepStrictEqual(log.map((x) => x.slice(0, 2)), [['note', '1'], ['announce', '1']]);
+  assert.match(log[0][2], /The week before the merge: 1\. The last week: 3\. No change\.$/, 'a number that got worse is no change');
+  assert.strictEqual(await outcome.tick('room', NOW + 1000, d), 0);
+  assert.strictEqual(log.length, 2);
+  assert.ok(JSON.parse(fs.readFileSync(file, 'utf8')).posted.room['1']);
+});
+
+test('a failing post is not repeated, and does not stop the tickets after it', async () => {
+  const log = [], tickets = [ticket('a', 'Moves: Review rounds per PR'), ticket('b', 'Moves: Review rounds per PR')];
+  const d = deps(log, tickets, [merged('a', 16), merged('b', 16)], { announce: (channel, text, id) => { if (id === 'a') throw new Error('boom'); log.push(['announce', id, text]); } });
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    assert.strictEqual(await outcome.tick('other', NOW, d), 1);
+    assert.strictEqual(await outcome.tick('other', NOW + 1000, d), 0);
+  } finally { console.error = quiet; }
+  assert.deepStrictEqual(log.filter((x) => x[0] === 'note').map((x) => x[1]), ['a', 'b']);
+  assert.deepStrictEqual(log.filter((x) => x[0] === 'announce').map((x) => x[1]), ['b']);
+});

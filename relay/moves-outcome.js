@@ -19,21 +19,33 @@ function save() {
   try { files.save(FILE, store); } catch (e) { console.error('Could not save the outcome posts to ' + FILE + ': ' + e.message); }
 }
 
-async function tick(channel, now) {
-  const metrics = require('./metrics.js');
-  const merged = require('./metrics-plan.js').shipped(metrics.inputOf(channel, '30d', now), now - plan.GIVE_UP_DAYS * plan.DAY);
-  const posted = postedOf(channel);
+const live = {
+  merged: (channel, now) => {
+    const metrics = require('./metrics.js');
+    return require('./metrics-plan.js').shipped(metrics.inputOf(channel, '30d', now), now - plan.GIVE_UP_DAYS * plan.DAY);
+  },
+  measures: (channel, at) => require('./metrics.js').improvingOf(channel, at).measures,
+  listAll: (channel) => tickets.listAll(channel),
+  note: (channel, id, text) => tickets.noteAsRelay(channel, id, text),
+  announce: (channel, text, id) => chat.announce(channel, text, id)
+};
+
+async function tick(channel, now, deps) {
+  const d = deps || live, merged = d.merged(channel, now), posted = postedOf(channel);
   if (!merged.length) return 0;
-  const items = plan.due({ tickets: await tickets.listAll(channel), merged, posted, now });
+  const items = plan.due({ tickets: await d.listAll(channel), merged, posted, now });
+  let done = 0;
   for (const item of items) {
-    const r = plan.judge(item, metrics.improvingOf(channel, item.at - plan.DAY).measures, metrics.improvingOf(channel, now).measures);
-    const text = plan.postText(item, r);
-    await tickets.noteAsRelay(channel, item.ticket, text);
-    chat.announce(channel, text, item.ticket);
-    posted[item.ticket] = new Date(now).toISOString();
-    save();
+    try {
+      const text = plan.postText(item, plan.judge(item, d.measures(channel, item.at - plan.DAY), d.measures(channel, now)));
+      posted[item.ticket] = new Date(now).toISOString();
+      save();
+      await d.note(channel, item.ticket, text);
+      d.announce(channel, text, item.ticket);
+      done++;
+    } catch (e) { console.error('The outcome post for ticket ' + item.ticket + ' failed: ' + e.message); }
   }
-  return items.length;
+  return done;
 }
 
 function start(channel) {
