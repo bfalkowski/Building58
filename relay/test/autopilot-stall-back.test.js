@@ -215,12 +215,41 @@ test('working out the reason does not forget the nudge: only a park or a hand-ov
 });
 
 // Ticket 520: a Dev that says its work is on main with a commit is not nudged and not counted as stalled.
-test('a Dev that says its work is on main with a commit is handed over with that reason, and the task comes back when it moves', async (t) => {
-  const { dev, taskOf, say, parked, lastMove } = await rig(t);
+test('a Dev that says its work is on main with a commit is handed over with that reason', async (t) => {
+  const { dev, say, parked, lastMove } = await rig(t);
   await say(dev, 'Stop', { on_main: '7db2737' });
   const p = await parked();
   assert.match(lastMove(p).note, /^Autopilot: Its Dev says the work is already on main in commit 7db2737, so this is not a stall: it can close the ticket with ticket\.js not-needed T-\d+ --commit 7db2737 --why\.$/);
+});
+
+// Ticket 641: the Dev's first step after the hand-over is ticket.js not-needed, whose PreToolUse hook comes
+// before the POST. That hook must not send the task back to Building, where a stall time later it is nudged
+// to open a PR. The task goes back only when the Dev opens a PR.
+test('an on-main hand-over stays with the person while its Dev runs not-needed, and the task ends done', async (t) => {
+  const { R, ticket, dev, taskOf, say, parked } = await rig(t);
+  const wt = (await taskOf()).worktree;
+  const commit = sh(wt, 'rev-parse', 'HEAD');
+  await say(dev, 'Stop', { on_main: commit.slice(0, 7) });
+  await parked();
+  const command = 'node relay/ticket.js not-needed ' + ticket.id + ' --commit ' + commit.slice(0, 7) + " --why 'on main'";
+  await say(dev, 'PreToolUse', { tool_name: 'Bash', tool_input: { command } });
+  await R.call('POST', '/autopilot', { on: true, only: [ticket.id] });  // a tick now, after the hook
+  assert.strictEqual((await taskOf()).state, 'waiting_on_you', 'the not-needed call is no reason to go back');
+  const token = { 'X-Office-Token': await until(() => { try { return sessionToken(dev); } catch (e) { return null; } }, 'its token') };
+  const r = await R.call('POST', '/tickets/' + ticket.id + '/propose', { action: 'close', commit, why: 'on main' }, token);
+  assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+  await R.call('POST', '/autopilot', { on: true, only: [ticket.id] });
+  const x = await taskOf();
+  assert.strictEqual(x.state, 'done');
+  assert.ok(!x.history.some((h) => h.type === 'moved' && h.to === 'building' && h.by === 'Autopilot'), 'it never went back to Building');
+});
+
+test('an on-main hand-over comes back once its Dev opens a PR instead', async (t) => {
+  const { dev, taskOf, say, parked, openPr, lastMove } = await rig(t);
+  await say(dev, 'Stop', { on_main: '7db2737' });
+  await parked();
   await say(dev, 'UserPromptSubmit');
+  await openPr();
   const back = await until(async () => { const x = await taskOf(); return x.state === 'building' && x; }, 'the task to go back to Building');
-  assert.match(lastMove(back).note, /^Autopilot: \S+ moved again, so the task is back\.$/);
+  assert.strictEqual(lastMove(back).note, 'Autopilot: its Dev opened PR #7, so the task is back.');
 });
