@@ -430,6 +430,21 @@ function replayHooks(entries) {
 }
 
 const server = http.createServer((req, res) => { handle(req, res).catch((err) => problem(res, 500, 'error', err.message)); });
+async function upgrade(req, socket, head) {
+  const { refuse, wantsSocket } = require('./websocket.js');
+  const url = new URL(req.url, 'http://relay');
+  const m = url.pathname.match(/^\/channels\/([^/]+)\/terminals\/([0-9a-f]{12})\/keys$/);
+  if (!m || !office) { refuse(socket, 404, 'Not Found', 'not_found', 'There is nothing here.'); return; }
+  if (REMOTE && REMOTE.applies(req) && !await REMOTE.allows(req)) { refuse(socket, 403, 'Forbidden', 'forbidden', 'Forbidden'); return; }
+  if (foreignOrigin(req, url)) { refuse(socket, 403, 'Forbidden', 'forbidden', 'The cookie works only for the room page on this relay\'s own address.'); return; }
+  if (!authorized(req, url)) { refuse(socket, 401, 'Unauthorized', 'unauthorized', 'Send the relay key as "Authorization: Bearer <key>" or ?key=<key>, or open the room page with the key once to get its cookie.'); return; }
+  let name = '';
+  try { name = decodeURIComponent(m[1]); } catch { name = ''; }
+  if (!CHANNEL_RE.test(name)) { refuse(socket, 400, 'Bad Request', 'bad_channel', 'A channel name is 1 to 64 letters, numbers, dashes or underscores.'); return; }
+  if (!wantsSocket(req)) { refuse(socket, 426, 'Upgrade Required', 'upgrade_required', 'This route is a WebSocket. Send an Upgrade: websocket request.'); return; }
+  office.terminal.keys(req, socket, head, name, m[2], PORT);
+}
+server.on('upgrade', (req, socket, head) => { upgrade(req, socket, head).catch((err) => { try { require('./websocket.js').refuse(socket, 500, 'Internal Server Error', 'error', err.message); } catch (e) { socket.destroy(); } }); });
 server.on('error', (err) => {
   if (err.code === 'EADDRINUSE') {
     console.error('Port ' + PORT + ' is already in use, probably by a relay that is still running.');
