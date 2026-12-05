@@ -36,6 +36,27 @@ test('a Dev that gives no commit, or does not say main, is not found', () => {
   assert.strictEqual(onMainCommit(undefined), null);
 });
 
+test('a hash far from main, or a main that is only a plan, is not found', () => {
+  assert.strictEqual(onMainCommit('I will rebase on main, my last commit is 7db2737'), null);
+  assert.strictEqual(onMainCommit('My last commit is 7db2737. I will merge main next.'), null);
+  assert.strictEqual(onMainCommit('Fixed in 7db2737.\nThe tests run on main in CI.'), null);
+  assert.strictEqual(onMainCommit('The domain name 7db2737 is not main-line.'), null);
+});
+
+test('a hash within a few words of main is found, in either order', () => {
+  assert.strictEqual(onMainCommit('On main it is commit 7db2737.'), '7db2737');
+  assert.strictEqual(onMainCommit('Commit 7db2737 is on main.'), '7db2737');
+  assert.strictEqual(onMainCommit('Rebase notes: abc1234 first. Already on main as 7db2737.'), '7db2737');
+  assert.strictEqual(onMainCommit('Already on main, and my last commit is 7db2737.'), '7db2737');
+});
+
+test('a negated claim is not found, and origin/main and two hashes work', () => {
+  assert.strictEqual(onMainCommit('My commit 7db2737 is not already on main yet.'), null);
+  assert.strictEqual(onMainCommit("It isn't already on main: 7db2737."), null);
+  assert.strictEqual(onMainCommit('Already on origin/main as 7db2737.'), '7db2737');
+  assert.strictEqual(onMainCommit('Tried abc1234 and def5678, then found it already on main in def5678.'), 'def5678');
+});
+
 test('the hand-over reason says it is not a stall and names the command', () => {
   const why = noPrWhy('office', {}, task, idleDev('7db2737'), now);
   assert.strictEqual(why, 'its Dev says the work is already on main in commit 7db2737, so this is not a stall: it can close the ticket with ticket.js not-needed T-225 --commit 7db2737 --why');
