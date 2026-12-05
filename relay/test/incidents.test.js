@@ -21,6 +21,9 @@ const { listOf } = require('../needs-you-plan.js');
 
 tasks.channels = () => ['c'];
 tasks.list = () => [{ repo: '/nowhere/r', base: 'main', state: 'building' }];
+const realNow = Date.now;
+const run = (createdAt) => JSON.stringify([{ databaseId: 1, workflowName: 'CI', status: 'completed', conclusion: 'failure', url: 'https://example.test/run/1', headSha: 'a'.repeat(40), event: 'push', createdAt }]);
+door.exec = async () => ({ stdout: run(new Date(realNow() - 20 * 60000).toISOString()) });
 const SHA = 'a'.repeat(40), GOOD = 'b'.repeat(40);
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', env: Object.assign({}, process.env, { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' }) }).trim();
 const jamsOf = (kind) => jams.listOf('c').filter((j) => j.kind === kind);
@@ -68,18 +71,14 @@ test('a revert PR that merges is one incident, with the PR it reverts', async ()
 });
 
 test('main red for over 60 minutes is one incident, however often CI is asked', async () => {
-  const run = (createdAt) => JSON.stringify([{ databaseId: 1, workflowName: 'CI', status: 'completed', conclusion: 'failure', url: 'https://example.test/run/1', headSha: SHA, event: 'push', createdAt }]);
-  door.exec = async () => ({ stdout: run(new Date(Date.now() - 20 * 60000).toISOString()) });
   await mainCi.check('c', '/nowhere/r', 'main');
   assert.strictEqual(jamsOf('main-red-long').length, 0, 'red for 20 minutes is not long');
-  door.exec = async () => ({ stdout: run(new Date(Date.now() - 20 * 60000).toISOString()) });
-  const was = Date.now;
   try {
-    Date.now = () => was() + 61 * 60000;
+    Date.now = () => realNow() + 61 * 60000;
     await mainCi.poll();
     await mainCi.poll();
     await mainCi.check('c', '/nowhere/r', 'main');
-  } finally { Date.now = was; }
+  } finally { Date.now = realNow; }
   assert.strictEqual(jamsOf('main-red-long').length, 1);
   assert.strictEqual(linesOf('main-red-long').length, 1);
   assert.match(linesOf('main-red-long')[0].line, /^Main has been red for \d+ minutes since aaaaaaa\./);
