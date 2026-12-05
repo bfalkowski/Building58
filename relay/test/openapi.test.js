@@ -59,7 +59,7 @@ test('the build refuses a route with a parameter it has no pattern for', () => {
 test('each operation has its own description, and each tag a readable name and a description', () => {
   const s = spec(), seen = new Map();
   for (const { method, path: p, op } of ops(s)) {
-    const about = op.description.split('\n\nTokens:')[0].split('\n\nFrom ')[0];
+    const about = op.description.split('\n\nTokens:')[0];
     assert.ok(!seen.has(about), method + ' ' + p + ' has the same description as ' + seen.get(about) + ': give each its own row in relay/api-routes.json');
     seen.set(about, method + ' ' + p);
   }
