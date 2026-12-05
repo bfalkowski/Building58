@@ -208,6 +208,7 @@
       ['Jams fixed by hand', String(n.jamsFixedByHand), 'in the jam log'],
       ['Merged with no help', n.noHelpShare === null ? 'none yet' : Math.round(n.noHelpShare) + '%', 'of tickets Autopilot started'],
       ['Skill calls', String(d.skills.calls), skillRoles(d.skills)],
+      ['PRs with no self-review', d.skills.selfReview.share === null ? 'none yet' : Math.round(d.skills.selfReview.share) + '%', d.skills.selfReview.without + ' of ' + d.skills.selfReview.prs + ' Dev PRs, no code-review before gh pr create'],
       ['PM-brief eval', briefEvalText(d.briefEval), 'last report, run by hand']
     ];
     tiles.innerHTML = list.map(function (t) { return '<div class="tile"><div class="k">' + esc(t[0]) + '</div><div class="v">' + esc(t[1]) + '</div><div class="d">' + esc(t[2]) + '</div></div>'; }).join('');

@@ -1,0 +1,69 @@
+// Which skill steps a Dev ran, measured from a sample transcript (relay/skill-steps.js, relay/seat-steps.js).
+'use strict';
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const test = require('node:test');
+const assert = require('node:assert');
+const seatSteps = require('../seat-steps.js');
+const skillSteps = require('../skill-steps.js');
+const plan = require('../metrics-plan.js');
+
+const WANT = ['mattpocock-skills:implement', 'mattpocock-skills:code-review', 'pstack:blast-radius', 'mattpocock-skills:pr'];
+const BRIEF = 'Before you open the PR, run mattpocock-skills:code-review on your diff, then pstack:blast-radius (read /x/skills/blast-radius/SKILL.md), then mattpocock-skills:pr.';
+const typed = (name) => '<command-message>' + name + '</command-message>\n<command-name>/' + name + '</command-name>\n<command-args>' + BRIEF + '</command-args>';
+
+function transcript(first, calls) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skill-steps-'));
+  const lines = [{ type: 'user', uuid: 'u0', message: { role: 'user', content: first } }];
+  calls.forEach(([name, input], i) => lines.push({ type: 'assistant', uuid: 'a' + i, message: { id: 'm' + i, role: 'assistant', content: [{ type: 'tool_use', id: 't' + i, name, input }] } }));
+  const file = path.join(dir, 's.jsonl');
+  fs.writeFileSync(file, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+  const got = seatSteps.read(file, { steps: false, calls: true });
+  assert.deepStrictEqual(seatSteps.read(file, { steps: false }).events, [], 'a read that does not ask for the calls keeps none of them');
+  fs.rmSync(dir, { recursive: true, force: true });
+  return { got, measure: skillSteps.measure(got.events, got.first, WANT) };
+}
+
+test('a typed command, a Skill call and a full SKILL.md read each count, in order, before the PR', () => {
+  const { got, measure } = transcript(typed('mattpocock-skills:implement'), [
+    ['Skill', { skill: 'mattpocock-skills:code-review' }],
+    ['Bash', { command: 'cat /x/skills/blast-radius/SKILL.md' }],
+    ['Bash', { command: 'gh pr create --title x' }]
+  ]);
+  assert.strictEqual(got.skills, 1, 'the Skill call count is the one Metrics already keeps');
+  assert.deepStrictEqual(measure, { asked: WANT, ran: WANT.slice(0, 3), pr: true, review: true });
+});
+
+test('a part of a SKILL.md, a review after the PR and a PR with no review do not count as a self-review', () => {
+  const partial = transcript(BRIEF, [['Bash', { command: 'head -40 /x/skills/blast-radius/SKILL.md' }], ['Read', { file_path: '/x/skills/blast-radius/SKILL.md', limit: 40 }], ['Bash', { command: 'gh pr create --title x' }]]);
+  assert.deepStrictEqual(partial.measure.ran, [], 'head and a Read with a limit are partial reads');
+  assert.deepStrictEqual(partial.measure.asked, WANT.slice(1));
+  assert.strictEqual(partial.measure.review, false);
+  const late = transcript(BRIEF, [['Bash', { command: 'gh pr create --title x' }], ['Skill', { skill: 'code-review' }]]);
+  assert.deepStrictEqual(late.measure.ran, ['mattpocock-skills:code-review']);
+  assert.strictEqual(late.measure.review, false, 'a review after the PR is open is not a self-review');
+  const whole = transcript(BRIEF, [['Read', { file_path: '/x/skills/blast-radius/SKILL.md' }], ['Agent', { description: 'review', prompt: 'Run mattpocock-skills:code-review on the diff' }]]);
+  assert.deepStrictEqual(whole.measure.ran, ['mattpocock-skills:code-review', 'pstack:blast-radius']);
+  assert.deepStrictEqual(whole.measure.pr, false);
+  assert.strictEqual(whole.measure.review, true, 'with no PR yet, a review that ran counts');
+});
+
+test('the share of PRs with no self-review is kept per session and ticket, and is in the answer and the CSV', () => {
+  const store = plan.blank(), now = Date.now(), ago = (h) => now - h * 3600 * 1000;
+  const ok = { asked: [], ran: ['mattpocock-skills:code-review'], pr: true, review: true };
+  const bad = { asked: ['mattpocock-skills:code-review'], ran: [], pr: true, review: false };
+  assert.strictEqual(plan.noteSkills(store, 'd1', 'dev', ago(2), 1, ok, '1'), true);
+  assert.strictEqual(plan.noteSkills(store, 'd2', 'dev', ago(2), 0, bad, '2'), true);
+  assert.strictEqual(plan.noteSkills(store, 'd3', 'dev', ago(2), 0, { ...bad, pr: false }, '3'), true);
+  assert.strictEqual(plan.noteSkills(store, 'r1', 'reviewer', ago(2), 0, bad, '4'), true);
+  assert.strictEqual(plan.noteSkills(store, 'd2', 'dev', ago(2), 0, bad, '2'), false, 'the same record is no change');
+  assert.strictEqual(plan.noteSkills(store, 'd2', 'dev', ago(2), 0, { ...bad, review: true }, '2'), true);
+  assert.strictEqual(plan.noteSkills(store, 'd2', 'dev', ago(2), 0, bad, '2'), true);
+  assert.strictEqual(store.skills.find((x) => x.id === 'd2').ticket, '2');
+  assert.strictEqual(store.skills.find((x) => x.id === 'r1').steps, undefined, 'only a Dev is measured');
+  const d = plan.build({ now, range: '7d', skills: store.skills });
+  assert.deepStrictEqual(d.skills.selfReview, { prs: 2, without: 1, share: 50 });
+  assert.ok(plan.csv(d).split('\n').includes('self_review,,dev,prs_without,1'));
+  assert.deepStrictEqual(plan.build({ now, range: '7d' }).skills.selfReview, { prs: 0, without: 0, share: null });
+});

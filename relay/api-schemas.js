@@ -177,7 +177,7 @@ const SCHEMAS = {
       failures: obj({ channels: N(), prsBlocked: N(), medianHours: orNull(N()) }, ['channels', 'prsBlocked'])
     }, ['available', 'timeToAct', 'fixed', 'passed', 'neverActed', 'failures']),
     findings: obj({ total: N(), fixNowShare: orNull(N()), labels: list({ type: 'object' }), days: list({ type: 'object' }), files: list({ type: 'object' }) }, ['total', 'labels', 'days', 'files']),
-    skills: obj({ roles: { type: 'object' }, calls: N(), sessions: N() }, ['roles', 'calls', 'sessions']),
+    skills: obj({ roles: { type: 'object' }, calls: N(), sessions: N(), selfReview: obj({ prs: N(), without: N(), share: orNull(N()) }, ['prs', 'without', 'share']) }, ['roles', 'calls', 'sessions', 'selfReview']),
     spend: obj({ estimate: B, roles: { type: 'object' }, usd: N(), tokens: N(), noTicket: N(), days: list({ type: 'object' }), medianUsd: orNull(N()), mostExpensive: list(obj({ ticket: S(), tokens: N(), usd: N(), roles: { type: 'object' } }, ['ticket', 'tokens', 'usd', 'roles'])), mergedTickets: N(), tokensPerMerged: orNull(N()), usdPerMerged: orNull(N()) }, ['estimate', 'roles', 'usd', 'tokens', 'noTicket', 'days', 'mostExpensive']),
     wakes: obj({ estimate: B, roles: { type: 'object' } }, ['estimate', 'roles']),
     traces: obj({ sessions: N(), keys: { type: 'object' }, totals: { type: 'object' }, days: { type: 'array', items: { type: 'object' } } }, ['sessions', 'keys', 'totals', 'days']),
