@@ -3,6 +3,7 @@
 // call that names it, read its whole SKILL.md (a skill only a person can run cannot be called), or the relay
 // typed its slash command as the session's first message. A part of a SKILL.md, such as the Read tool with a
 // limit or a cat piped into head, does not count. A skill was asked for when the brief names it.
+// A Dev change owes /verify when the session edited a file under office/ or relay/ (not relay/test or office/baked).
 // The record holds skill names and flags only, no words from the session. The share of PRs opened with no
 // self-review (code-review before the first gh pr create) is on the Metrics page (docs/manual/how-it-works.html).
 'use strict';
@@ -20,6 +21,7 @@ function classify(name, input) {
     const m = typeof i.file_path === 'string' && SKILL_FILE.exec(i.file_path);
     return m ? { k: 'read', skill: m[2], whole: !(Number(i.limit) > 0) && !(Number(i.offset) > 1) } : null;
   }
+  if ((name === 'Edit' || name === 'Write' || name === 'NotebookEdit') && typeof (i.file_path || i.notebook_path) === 'string') return { k: 'edit', owes: OWES_VERIFY.test(i.file_path || i.notebook_path) };
   if (name === 'Bash' && typeof i.command === 'string') {
     if (/\bgh\s+pr\s+create\b/.test(i.command)) return { k: 'pr' };
     const m = SKILL_FILE.exec(i.command);
@@ -27,6 +29,9 @@ function classify(name, input) {
   }
   return null;
 }
+
+const OWES_VERIFY = /(^|\/)(office|relay)\/(?!test\/|baked\/)[^\s]+$/;
+const VERIFY = 'verify';
 
 const short = (n) => String(n).split(':').pop();
 const named = (text, n) => new RegExp('(^|[^\\w:-])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])').test(text);
@@ -47,9 +52,11 @@ function measure(events, first, wanted) {
       else if (e.k === 'agent' && named(e.text, n)) mark(n, i);
     }
   });
+  const owes = list.some((e) => e && e.k === 'edit' && e.owes);
+  const verify = list.some((e) => e && ((e.k === 'skill' && e.name === VERIFY) || (e.k === 'read' && e.whole && e.skill === VERIFY)));
   const pr = list.findIndex((e) => e && e.k === 'pr');
   const review = at.has(SELF_REVIEW) && (pr < 0 || at.get(SELF_REVIEW) < pr);
-  return { asked, ran: want.filter((n) => at.has(n)), pr: pr >= 0, review };
+  return { asked, ran: want.filter((n) => at.has(n)), pr: pr >= 0, review, owes, verify: owes && verify };
 }
 
-module.exports = { classify, measure, SELF_REVIEW };
+module.exports = { classify, measure, SELF_REVIEW, OWES_VERIFY };

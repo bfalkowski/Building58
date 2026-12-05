@@ -32,7 +32,7 @@ test('a typed command, a Skill call and a full SKILL.md read each count, in orde
     ['Bash', { command: 'gh pr create --title x' }]
   ]);
   assert.strictEqual(got.skills, 1, 'the Skill call count is the one Metrics already keeps');
-  assert.deepStrictEqual(measure, { asked: WANT, ran: WANT.slice(0, 3), pr: true, review: true });
+  assert.deepStrictEqual(measure, { asked: WANT, ran: WANT.slice(0, 3), pr: true, review: true, owes: false, verify: false });
 });
 
 test('a part of a SKILL.md, a review after the PR and a PR with no review do not count as a self-review', () => {
@@ -66,4 +66,39 @@ test('the share of PRs with no self-review is kept per session and ticket, and i
   assert.deepStrictEqual(d.skills.selfReview, { prs: 2, without: 1, share: 50 });
   assert.ok(plan.csv(d).split('\n').includes('self_review,,dev,prs_without,1'));
   assert.deepStrictEqual(plan.build({ now, range: '7d' }).skills.selfReview, { prs: 0, without: 0, share: null });
+});
+
+test('a Dev change owes verify when it edits office/ or relay/ outside tests and the bake, and the call or the file read pays it', () => {
+  const owing = transcript(BRIEF, [['Edit', { file_path: '/w/relay/metrics.js' }], ['Skill', { skill: 'verify' }]]);
+  assert.strictEqual(owing.measure.owes, true);
+  assert.strictEqual(owing.measure.verify, true);
+  const read = transcript(BRIEF, [['Write', { file_path: '/w/office/metrics.js' }], ['Read', { file_path: '/w/.claude/skills/verify/SKILL.md' }]]);
+  assert.deepStrictEqual([read.measure.owes, read.measure.verify], [true, true]);
+  const skipped = transcript(BRIEF, [['Edit', { file_path: '/w/office/room.js' }]]);
+  assert.deepStrictEqual([skipped.measure.owes, skipped.measure.verify], [true, false]);
+  for (const file of ['/w/relay/test/a.test.js', '/w/office/baked/x.glb', '/w/docs/manual/a.html', '/w/shared/a.js']) {
+    const t = transcript(BRIEF, [['Edit', { file_path: file }], ['Skill', { skill: 'verify' }]]);
+    assert.deepStrictEqual([t.measure.owes, t.measure.verify], [false, false], file + ' owes none, so a verify call is not counted as owed');
+  }
+});
+
+test('Skill calls are counted by name, a name that is not a plain name is dropped, and the counts add up by role', () => {
+  const { got } = transcript(BRIEF, [['Skill', { skill: 'verify' }], ['Skill', { skill: 'verify' }], ['Skill', { skill: 'pstack:recall' }], ['Skill', { skill: 'x y\nSECRET' }], ['Skill', {}]]);
+  assert.deepStrictEqual(got.names, { verify: 2, 'pstack:recall': 1 });
+  assert.strictEqual(got.skills, 5, 'the total still counts every call');
+  const store = plan.blank(), now = Date.now(), ago = (h) => now - h * 3600 * 1000;
+  const owes = { asked: [], ran: [], pr: true, review: true, owes: true, verify: true };
+  plan.noteSkills(store, 'd1', 'dev', ago(2), 2, owes, '1', { verify: 2, bad: 0, 'a b': 3 });
+  plan.noteSkills(store, 'd2', 'dev', ago(2), 0, { ...owes, verify: false }, '2', {});
+  plan.noteSkills(store, 'd3', 'dev', ago(2), 0, { ...owes, owes: false }, '3', {});
+  plan.noteSkills(store, 'r1', 'reviewer', ago(2), 1, null, '4', { 'mattpocock-skills:code-review': 1 });
+  assert.strictEqual(plan.noteSkills(store, 'd1', 'dev', ago(2), 2, owes, '1', { verify: 3 }), true, 'a later name count is a change');
+  assert.strictEqual(plan.noteSkills(store, 'd1', 'dev', ago(2), 2, owes, '1', { verify: 3 }), false);
+  const s = plan.build({ now, range: '7d', skills: store.skills }).skills;
+  assert.deepStrictEqual(s.names.dev, { verify: 3 });
+  assert.deepStrictEqual(s.names.reviewer, { 'mattpocock-skills:code-review': 1 });
+  assert.deepStrictEqual(s.verifyOwed, { sessions: 3, owed: 2, ran: 1 });
+  const csv = plan.csv(plan.build({ now, range: '7d', skills: store.skills }));
+  assert.match(csv, /skill_calls_by_name,,dev verify,calls,3/);
+  assert.match(csv, /verify_owed,,dev,sessions_owing_ran,1/);
 });
