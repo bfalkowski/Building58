@@ -168,6 +168,7 @@ function start(channel) {
   setImmediate(() => backfillTraces(Date.now()));
   setInterval(() => backfillTraces(Date.now()), 24 * 60 * 60 * 1000).unref();
   setInterval(() => { for (const c of channels) noteProgress(c, Date.now()); }, 10 * 60 * 1000).unref();
+  if (channel) require('./moves-outcome.js').start(channel);
 }
 function noteFindings(input) {
   if (plan.noteRounds(store, input)) save();
