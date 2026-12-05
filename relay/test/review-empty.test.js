@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { countsAsReview, reviewPostFor } = require('../autopilot-plan.js');
+const { countsAsReview, whyNotReview, emptyNote, reviewPostFor } = require('../autopilot-plan.js');
 const { listOf } = require('../needs-you-plan.js');
 
 const REAL = '## Review of 04fe778\n\nI read the diff and ran the tests; the route answers.\n\nVerdict: merge\n';
@@ -22,6 +22,26 @@ test('a comment of a dash, of whitespace, or with no verdict line does not count
   assert.strictEqual(countsAsReview('## Review of 04fe778\n\nOne bug in the route, see below.\n\n**Verdict: fix.**\n'), true);
 });
 
+test('a finding that quotes verdict fix does not beat the closing verdict line', () => {
+  const body = '## Review of 04fe778\n\nI read the diff and ran the tests.\n\n1. The note text says "was posted with the verdict fix", which is a quote.\n\nVerdict: merge\n';
+  assert.strictEqual(countsAsReview(body, 'merge'), true);
+  assert.strictEqual(countsAsReview(body, 'fix'), false);
+  assert.strictEqual(countsAsReview(body.replace('Verdict: merge', 'Verdict: fix'), 'fix'), true);
+  assert.strictEqual(countsAsReview(REAL + '\n> Verdict: fix, quoted from the Dev reply, so it is not mine.\n', 'merge'), true, 'a quote line is not a verdict line');
+  assert.strictEqual(countsAsReview('## Review of 04fe778\n\nVerdict: fix here, I read and ran all the tests.\n\nVerdict: merge\n', 'merge'), true, 'the last verdict line wins');
+});
+
+test('a review that does not count says which part failed', () => {
+  assert.match(whyNotReview('## Review of 04fe778\n\nI read the diff and ran the tests.\n'), /no verdict line/);
+  assert.match(whyNotReview(REAL, 'fix'), /says merge, not the fix that was recorded/);
+  assert.match(whyNotReview('Verdict: merge'), /too few words/);
+  assert.strictEqual(whyNotReview(REAL, 'merge'), null);
+  assert.match(emptyNote('9', whyNotReview(REAL, 'fix'), true), /^The review of PR 9 came back empty: its verdict says merge, not the fix that was recorded, so it does not count\. A new review starts\.$/);
+  assert.match(emptyNote('9', null, false), /no verdict line, a verdict that differs.*The person decides\./);
+  const fenced = '## Review of 04fe778\n\nI read the diff and ran the tests.\n\nVerdict: merge\n\n```\nVerdict: fix\n```\n\n    Verdict: fix\n';
+  assert.strictEqual(whyNotReview(fenced, 'merge'), null, 'a fenced or indented sample line after the real verdict is not the verdict');
+});
+
 test('the lookup for an unseen post skips a dash and a comment with no verdict', () => {
   const head = '04fe778091e19b67dc60a782f083d704434a7c31', since = Date.parse('2026-11-08T22:09:05Z');
   const c = (body, n) => ({ html_url: 'https://github.com/a/b/pull/1#issuecomment-' + n, user: { login: 'me' }, created_at: '2026-11-08T22:51:50Z', body });
@@ -29,6 +49,8 @@ test('the lookup for an unseen post skips a dash and a comment with no verdict',
   assert.strictEqual(find([c('-', 1)]), null);
   assert.strictEqual(find([c('## Review of 04fe778\n\nI looked at it all and found nothing wrong.\n', 2)]), null);
   assert.strictEqual(find([c(REAL, 3), c('-', 4)]), 'https://github.com/a/b/pull/1#issuecomment-3');
+  const quoting = '## Review of 04fe778\n\nI read the diff and ran the tests; a note says "posted with the verdict fix".\n\nVerdict: merge\n';
+  assert.strictEqual(reviewPostFor([c(quoting, 5)], { login: 'me', since, commit: head, kind: 'merge' }), 'https://github.com/a/b/pull/1#issuecomment-5');
 });
 
 test('after an empty review a new one starts once, and a second empty one fails the PR to the person', () => {
