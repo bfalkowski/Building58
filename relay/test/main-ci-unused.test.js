@@ -74,3 +74,29 @@ test('a done task whose base an open task shares keeps it asked about', async ()
   await mainCi.poll();
   assert.deepStrictEqual([...new Set(asked)], ['main']);
 });
+
+test('under 100 calls main\'s CI asks nothing and keeps its last answer, and below half it asks less often', async () => {
+  const asked = [];
+  door.exec = async (args) => { asked.push(args[3]); return { stdout: RED }; };
+  tasks.channels = () => ['p'];
+  tasks.list = () => [{ repo: '/nowhere/p', base: 'main', state: 'building' }];
+  try {
+    await mainCi.poll();
+    assert.strictEqual(asked.length, 1);
+    assert.strictEqual(mainCi.redOf('p').length, 1);
+    Object.assign(door.budget, { remaining: 2000, limit: 5000, reset: Date.now() + 60 * 60 * 1000 });
+    advance(1.5);
+    await mainCi.poll();
+    assert.strictEqual(asked.length, 1, 'at half speed, 1.5 intervals is too soon');
+    advance(1);
+    await mainCi.poll();
+    assert.strictEqual(asked.length, 2, 'after 2 intervals it asks again');
+    Object.assign(door.budget, { remaining: 10, limit: 5000, reset: Date.now() + 60 * 60 * 1000 });
+    advance(100);
+    await mainCi.poll();
+    assert.strictEqual((await mainCi.check('p', '/nowhere/p', 'main')).state, 'red', 'check answers from what it kept');
+    assert.strictEqual(await mainCi.check('p', '/nowhere/q', 'main'), null, 'a branch never read waits for the reset');
+    assert.strictEqual(asked.length, 2, 'paused, it asked nothing');
+    assert.strictEqual(mainCi.redOf('p').length, 1, 'the red line stays on Needs you');
+  } finally { Object.assign(door.budget, { remaining: null }); }
+});

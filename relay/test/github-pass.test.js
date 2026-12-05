@@ -108,3 +108,30 @@ test('a PR whose merge state changes is read again, though its updatedAt and hea
   await pass.once(new Map([['o/r', undefined]]));
   assert.strictEqual((await door.pr(link(12))).mergeStateStatus, 'DIRTY', 'a conflict that came when main moved is served');
 });
+
+test('under 100 calls the pass makes none, and with less than half left the timer waits longer', async () => {
+  say([node(21)]);
+  const tasks = require('../tasks.js'), real = { channels: tasks.channels, list: tasks.list };
+  tasks.channels = () => ['c'];
+  tasks.list = () => [{ pr: link(21), repo: undefined, state: 'building' }];
+  try {
+    Object.assign(door.budget, { remaining: 10, limit: 5000, reset: Date.now() + 60000 });
+    let before = log().length;
+    assert.deepStrictEqual(await pass.once(new Map([['o/r', undefined]])), { calls: 0, prs: 0 });
+    assert.deepStrictEqual(await pass.pass(), { calls: 0, prs: 0 });
+    assert.strictEqual(log().length, before, 'a paused pass makes no call');
+    Object.assign(door.budget, { remaining: 2000, limit: 5000, reset: Date.now() + 60 * 60 * 1000 });
+    assert.strictEqual(door.spacing(), 2);
+    const at = Date.now();
+    await pass.once(new Map([['o/r', undefined]]));
+    before = log().length;
+    const now = Date.now;
+    try {
+      Date.now = () => at + 70 * 1000;
+      assert.deepStrictEqual(await pass.pass(), { calls: 0, prs: 0 }, 'one interval later, at half speed, it is not due');
+      assert.strictEqual(log().length, before);
+      Date.now = () => at + 130 * 1000;
+      assert.strictEqual((await pass.pass()).calls, 1, 'two intervals later it reads');
+    } finally { Date.now = now; }
+  } finally { Object.assign(door.budget, { remaining: null }); Object.assign(tasks, real); }
+});
