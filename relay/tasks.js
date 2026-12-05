@@ -21,7 +21,7 @@ const { WORDING_TICKET } = require('./autopilot-plan.js');
 const history = require('./ticket-history.js');
 const stubEnv = require('./stub-env.js');
 const worktrees = require('./worktrees.js');
-const { git, mending } = require('./ref-mend.js');
+const { git, mending, batchSsh } = require('./ref-mend.js');
 
 const FILE = state.file('tasks.json', 'RELAY_TASKS_FILE');
 const STATES = ['building', 'in_review', 'changes_requested', 'waiting_on_you', 'done'];
@@ -94,10 +94,7 @@ async function unagreedIgnored(repo, folder, agreed) {
 }
 
 async function askRemote(cwd) {
-  const env = Object.assign({}, process.env, { GIT_TERMINAL_PROMPT: '0' });
-  const chosen = env.GIT_SSH_COMMAND || env.GIT_SSH || await git(cwd, ['config', 'core.sshCommand']).catch(() => '');
-  if (!chosen) env.GIT_SSH_COMMAND = 'ssh -o BatchMode=yes';
-  return { timeout: 15000, env };
+  return { timeout: 15000, env: await batchSsh(cwd, process.env) };
 }
 async function checkRemote(top, base) {
   const remote = await git(top, ['config', 'branch.' + base + '.remote']).catch(() => 'origin');

@@ -21,6 +21,7 @@ const { execFileSync } = require('child_process');
 const path = require('path');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
+const { batchSsh } = require('./ref-mend.js');
 const checkouts = require('./checkouts.js');
 const huddles = require('./huddles.js');
 const { RESTART } = require('./supervisor.js');
@@ -39,7 +40,7 @@ const noteForCoo = (channel, kind, detail) => { if (channel) coo.noteEvent(chann
 
 const DIR = path.resolve(process.env.RELAY_UPDATE_DIR || path.join(__dirname, '..'));
 const BRANCH = 'main';
-const PULL = { timeout: 60000, env: Object.assign({}, process.env, { GIT_TERMINAL_PROMPT: '0' }) };
+const pull = async () => ({ timeout: 60000, env: await batchSsh(DIR, process.env) });
 const SUPERVISED = process.env.RELAY_SUPERVISED === '1';
 const STEPPING = () => SUPERVISED && rollback.ON();
 
@@ -122,7 +123,7 @@ async function refusal() {
 }
 
 async function fetchMain() {
-  try { await tasks.git(DIR, ['fetch', '--quiet'], PULL); } catch (e) {
+  try { await tasks.git(DIR, ['fetch', '--quiet'], await pull()); } catch (e) {
     return { refused: [409, { ok: false, error: 'pull_failed', message: 'git fetch in ' + DIR + ' failed: ' + e.message }] };
   }
   const to = await tasks.git(DIR, ['rev-parse', '--verify', '--quiet', BRANCH + '@{upstream}']).catch(() => '');
@@ -136,7 +137,7 @@ async function fastForward(to) {
   const refused = await refusal();
   if (refused) throw new Error(refused[1].message);
   const before = await tasks.git(DIR, ['rev-parse', 'HEAD']);
-  await tasks.git(DIR, ['merge', '--ff-only', '--quiet', to], PULL);
+  await tasks.git(DIR, ['merge', '--ff-only', '--quiet', to], await pull());
   try { await installIfLockChanged(DIR, before, to); } catch (e) { e.moved = true; throw e; }
 }
 
