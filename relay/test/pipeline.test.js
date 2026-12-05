@@ -9,7 +9,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, removeDir, until, sleep } = require('./helpers.js');
-const { stateOf, gate, failedOf, hasAggregate } = require('../pipeline.js');
+const { stateOf, gate, failedOf, failingOf, hasAggregate } = require('../pipeline.js');
 
 const PASSED = { __typename: 'CheckRun', name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' };
 const FAILED = { __typename: 'CheckRun', name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' };
@@ -31,6 +31,27 @@ test('what the checks on a commit say', () => {
   assert.strictEqual(stateOf([{ __typename: 'StatusContext', state: 'ERROR' }]), 'red');
   assert.strictEqual(stateOf([]), 'none', 'no checks is not the same as checks still running');
   assert.strictEqual(stateOf(undefined), 'none');
+});
+
+const run = (name, conclusion, startedAt, completedAt, status = 'COMPLETED') => ({ __typename: 'CheckRun', name, status, conclusion, startedAt, completedAt });
+const OLD = ['2026-12-05T00:30:31Z', '2026-12-05T00:30:35Z'], NEW = ['2026-12-05T00:30:53Z', '2026-12-05T00:31:53Z'];
+
+test('a newer run of a check replaces an older one', () => {
+  const cancelled = [run('pipeline', 'FAILURE', ...OLD), run('lint and npm test', 'CANCELLED', ...OLD)];
+  const green = [run('pipeline', 'SUCCESS', ...NEW), run('lint and npm test', 'SUCCESS', ...NEW)];
+  assert.strictEqual(stateOf([...cancelled, ...green]), 'green');
+  assert.strictEqual(stateOf([...green, ...cancelled]), 'green', 'the order of the list does not matter');
+  assert.strictEqual(failingOf([...cancelled, ...green]), false);
+  assert.deepStrictEqual(failedOf([...cancelled, ...green]), []);
+  const failed = [run('pipeline', 'FAILURE', ...NEW), run('lint and npm test', 'FAILURE', ...NEW)];
+  const old = [run('pipeline', 'SUCCESS', ...OLD), run('lint and npm test', 'SUCCESS', ...OLD)];
+  assert.strictEqual(stateOf([...old, ...failed]), 'red');
+  assert.strictEqual(failingOf([...old, ...failed]), true);
+  assert.deepStrictEqual(failedOf([...old, ...failed]).map((c) => c.name), ['lint and npm test']);
+  assert.strictEqual(stateOf([...cancelled, run('pipeline', '', NEW[0], '0001-01-01T00:00:00Z', 'IN_PROGRESS'), run('lint and npm test', '', NEW[0], '0001-01-01T00:00:00Z', 'IN_PROGRESS')]), 'pending', 'a newer run still going is not the older failure');
+  assert.strictEqual(hasAggregate([run('pipeline', 'SUCCESS', ...NEW)]), true);
+  const sameStart = [run('x', 'FAILURE', OLD[0], OLD[1]), run('x', 'SUCCESS', OLD[0], '2026-12-05T00:31:00Z')];
+  assert.strictEqual(stateOf(sameStart), 'green', 'completedAt breaks a tie in startedAt');
 });
 
 const QUICK = [{ __typename: 'CheckRun', name: 'Secret scan', status: 'COMPLETED', conclusion: 'SUCCESS' }, { __typename: 'CheckRun', name: 'What changed', status: 'COMPLETED', conclusion: 'SUCCESS' }];
