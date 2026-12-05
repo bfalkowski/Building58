@@ -1,23 +1,36 @@
-// The base ref of a task: one place that finds refs/remotes/<remote>/<base>, so relay/autopilot.js
+// The base ref of a task: one place that lists refs/remotes/<remote>/<base>, so relay/autopilot.js
 // (giveVerdict) and relay/push-hold.js (check, which also runs in the Dev's checkout) cannot drift.
-// It tries the task's remote first, then origin. See docs/manual/roles.html#push-hold.
+// refsOf lists the task's remote first, then origin. baseRef reads it with a sync git, as the hook does,
+// and baseRefLater with the relay's own async git. See docs/manual/roles.html#push-hold.
 'use strict';
-const { execFileSync } = require('child_process');
+const { execFile } = require('child_process');
 
-function resolve(git, ref) {
-  try { return git(['rev-parse', '--verify', '--quiet', ref]) || null; } catch (e) { return null; }
+function refsOf(base, remote) {
+  const refs = ['refs/remotes/' + (remote || 'origin') + '/' + base, 'refs/remotes/origin/' + base];
+  return refs.filter((ref, i) => refs.indexOf(ref) === i);
 }
 
 function baseRef(git, base, remote) {
-  return resolve(git, 'refs/remotes/' + (remote || 'origin') + '/' + base) || resolve(git, 'refs/remotes/origin/' + base);
+  for (const ref of refsOf(base, remote)) {
+    try { const sha = git(['rev-parse', '--verify', '--quiet', ref]); if (sha) return sha; } catch (e) { continue; }
+  }
+  return null;
 }
 
-function gitIn(cwd) {
-  return (args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }).trim();
+const gitLater = (cwd, args) => new Promise((resolve, reject) => execFile('git', args, { cwd, timeout: 10000 }, (e, out) => (e ? reject(e) : resolve(out.trim()))));
+
+async function baseRefLater(cwd, base) {
+  const remote = await gitLater(cwd, ['config', 'branch.' + base + '.remote']).catch(() => 'origin');
+  for (const ref of refsOf(base, remote)) {
+    const sha = await gitLater(cwd, ['rev-parse', '--verify', '--quiet', ref]).catch(() => null);
+    if (sha) return sha;
+  }
+  return null;
 }
 
-function remoteOf(git, base) {
-  try { return git(['config', 'branch.' + base + '.remote']) || 'origin'; } catch (e) { return 'origin'; }
+async function newWorkSince(cwd, base, since, commit) {
+  const baseSha = await baseRefLater(cwd, base);
+  return gitLater(cwd, ['rev-list', '--first-parent', '--no-merges', '--cherry-pick', '--right-only', '--count', since + '...' + commit].concat(baseSha ? ['^' + baseSha] : [])).then((n) => Number(n) > 0, () => false);
 }
 
-module.exports = { baseRef, remoteOf, gitIn };
+module.exports = { refsOf, baseRef, baseRefLater, newWorkSince };

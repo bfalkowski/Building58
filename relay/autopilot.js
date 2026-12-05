@@ -166,9 +166,7 @@ async function giveVerdict(channel, agent, kind) {
   const since = rec.handedOver && handedHeadOf(channel, rec);
   if (since && since !== commit) {
     const task = tasks.list(channel).find((x) => x.pr === pr);
-    const base = (task && task.base) || 'main', here = baseRefOf.gitIn(agent.cwd);
-    const baseRef = baseRefOf.baseRef(here, base, baseRefOf.remoteOf(here, base));
-    verdict.newWork = await git(agent.cwd, ['rev-list', '--first-parent', '--no-merges', '--cherry-pick', '--right-only', '--count', since + '...' + commit].concat(baseRef ? ['^' + baseRef] : [])).then((n) => Number(n) > 0, () => false);
+    verdict.newWork = await baseRefOf.newWorkSince(agent.cwd, (task && task.base) || 'main', since, commit);
   }
   rec.verdicts.push(verdict);
   save();

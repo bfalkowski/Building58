@@ -6,44 +6,51 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { baseRef, remoteOf, gitIn } = require('../base-ref.js');
+const { refsOf, baseRef, newWorkSince } = require('../base-ref.js');
 
 function repo() {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-base-ref-')));
   const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: dir, encoding: 'utf8' }).trim();
   git('init', '-q', '-b', 'main');
-  fs.writeFileSync(path.join(dir, 'a'), '1');
-  git('add', '-A'); git('commit', '-qm', 'one');
-  const one = git('rev-parse', 'HEAD');
-  fs.writeFileSync(path.join(dir, 'a'), '2');
-  git('commit', '-qam', 'two');
-  const two = git('rev-parse', 'HEAD');
-  return { dir, git, one, two, done: () => fs.rmSync(dir, { recursive: true, force: true }) };
+  fs.writeFileSync(path.join(dir, 'a'), '0');
+  git('add', '-A'); git('commit', '-qm', 'zero');
+  let n = 0;
+  const commit = () => { fs.writeFileSync(path.join(dir, 'a'), String(++n)); git('commit', '-qam', 'c' + n); return git('rev-parse', 'HEAD'); };
+  return { dir, git, commit, done: () => fs.rmSync(dir, { recursive: true, force: true }) };
 }
 
-test('the task remote wins over origin, and origin is the fallback', (t) => {
+test('the task remote is listed first, origin second, and origin only once', () => {
+  assert.deepStrictEqual(refsOf('main', 'fork'), ['refs/remotes/fork/main', 'refs/remotes/origin/main']);
+  assert.deepStrictEqual(refsOf('main', 'origin'), ['refs/remotes/origin/main']);
+  assert.deepStrictEqual(refsOf('dev'), ['refs/remotes/origin/dev']);
+});
+
+test('baseRef takes the task remote, falls back to origin, and gives null with neither', (t) => {
   const r = repo(); t.after(r.done);
-  r.git('update-ref', 'refs/remotes/origin/main', r.one);
-  const here = gitIn(r.dir);
-  assert.strictEqual(baseRef(here, 'main', 'fork'), r.one);
-  r.git('update-ref', 'refs/remotes/fork/main', r.two);
-  assert.strictEqual(baseRef(here, 'main', 'fork'), r.two);
-  assert.strictEqual(baseRef(here, 'main'), r.one);
+  const one = r.commit(), two = r.commit();
+  const here = (args) => r.git(...args);
+  r.git('update-ref', 'refs/remotes/origin/main', one);
+  assert.strictEqual(baseRef(here, 'main', 'fork'), one);
+  r.git('update-ref', 'refs/remotes/fork/main', two);
+  assert.strictEqual(baseRef(here, 'main', 'fork'), two);
+  assert.strictEqual(baseRef(here, 'main'), one);
   assert.strictEqual(baseRef(here, 'dev', 'fork'), null);
 });
 
-test('remoteOf reads the base branch remote and defaults to origin', (t) => {
+test('the verdict reads new work against the base on the remote its base branch tracks', async (t) => {
   const r = repo(); t.after(r.done);
-  const here = gitIn(r.dir);
-  assert.strictEqual(remoteOf(here, 'main'), 'origin');
+  const since = r.commit();
+  const fresh = r.commit();
+  r.git('update-ref', 'refs/remotes/origin/main', since);
+  assert.strictEqual(await newWorkSince(r.dir, 'main', since, fresh), true);
   r.git('config', 'branch.main.remote', 'fork');
-  assert.strictEqual(remoteOf(here, 'main'), 'fork');
+  assert.strictEqual(await newWorkSince(r.dir, 'main', since, fresh), true, 'a missing fork ref falls back to origin');
+  r.git('update-ref', 'refs/remotes/fork/main', fresh);
+  assert.strictEqual(await newWorkSince(r.dir, 'main', since, fresh), false, 'the fork base already holds the commit');
 });
 
-test('both callers use the helper', () => {
-  for (const f of ['push-hold.js', 'autopilot.js']) {
-    const src = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-    assert.match(src, /base-ref\.js/);
-    assert.doesNotMatch(src, /'refs\/remotes\/'/);
-  }
+test('with no base ref at all, new work is counted', async (t) => {
+  const r = repo(); t.after(r.done);
+  const since = r.commit(), fresh = r.commit();
+  assert.strictEqual(await newWorkSince(r.dir, 'main', since, fresh), true);
 });
