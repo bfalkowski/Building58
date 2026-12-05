@@ -46,8 +46,15 @@ test('a hash far from main, or a main that is only a plan, is not found', () => 
 test('a hash within a few words of main is found, in either order', () => {
   assert.strictEqual(onMainCommit('On main it is commit 7db2737.'), '7db2737');
   assert.strictEqual(onMainCommit('Commit 7db2737 is on main.'), '7db2737');
-  assert.strictEqual(onMainCommit('Rebase notes: 1234567 first. Already on main as 7db2737.'), '7db2737');
+  assert.strictEqual(onMainCommit('Rebase notes: abc1234 first. Already on main as 7db2737.'), '7db2737');
   assert.strictEqual(onMainCommit('Already on main, and my last commit is 7db2737.'), '7db2737');
+});
+
+test('a negated claim is not found, and origin/main and two hashes work', () => {
+  assert.strictEqual(onMainCommit('My commit 7db2737 is not already on main yet.'), null);
+  assert.strictEqual(onMainCommit("It isn't already on main: 7db2737."), null);
+  assert.strictEqual(onMainCommit('Already on origin/main as 7db2737.'), '7db2737');
+  assert.strictEqual(onMainCommit('Tried abc1234 and def5678, then found it already on main in def5678.'), 'def5678');
 });
 
 test('the hand-over reason says it is not a stall and names the command', () => {

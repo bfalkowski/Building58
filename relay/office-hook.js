@@ -111,6 +111,7 @@ async function send(text) {
 }
 
 const HASH = /(?<![\w-])(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}(?![\w-])/gi;
+const NOT_YET = /(?:\bnot|\bnever|n't)\s+already\s+(?:on|in)\s+(?:origin\/)?main/i;
 const ALREADY = /\balready\s+(?:on|in)\s+(?:origin\/)?main(?![\w/-])/i;
 const MAIN_THEN_HASH = /(?<![\w/-])(?:origin\/)?main[\s,:)-]*(?:[^\s.;:!?]+\s+){0,3}$/i;
 const HASH_THEN_MAIN = /^[\s,:(-]*(?:[^\s.;:!?]+\s+){0,3}(?:origin\/)?main(?![\w/-])/i;
@@ -118,7 +119,13 @@ function onMainCommit(text) {
   const said = String(text == null ? '' : text);
   const hashes = [...said.matchAll(HASH)];
   if (!hashes.length) return null;
-  if (ALREADY.test(said)) return hashes[0][0].toLowerCase();
+  if (NOT_YET.test(said)) return null;
+  const claim = ALREADY.exec(said);
+  if (claim) {
+    const from = claim.index, to = claim.index + claim[0].length;
+    const gap = h => (h.index >= to ? h.index - to : from - (h.index + h[0].length));
+    return hashes.reduce((a, b) => (gap(b) < gap(a) ? b : a))[0].toLowerCase();
+  }
   const near = hashes.find(h => MAIN_THEN_HASH.test(said.slice(0, h.index)) || HASH_THEN_MAIN.test(said.slice(h.index + h[0].length)));
   return near ? near[0].toLowerCase() : null;
 }
