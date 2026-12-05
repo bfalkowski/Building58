@@ -30,7 +30,19 @@ function holdOnExit(lock) {
 function create(file) {
   const temp = file + '.' + process.pid + '.tmp';
   fs.writeFileSync(temp, String(process.pid), { mode: 0o600 });
-  try { fs.linkSync(temp, file); } finally { quietly(() => fs.unlinkSync(temp)); }
+  try {
+    try { fs.linkSync(temp, file); } catch (e) {
+      if (e.code !== 'EPERM' && e.code !== 'ENOSYS') throw e;
+      fs.writeFileSync(file, String(process.pid), { flag: 'wx', mode: 0o600 });
+    }
+  } finally { quietly(() => fs.unlinkSync(temp)); }
+}
+function sweepTemps(file) {
+  const dir = path.dirname(file), prefix = path.basename(file) + '.';
+  for (const name of quietly(() => fs.readdirSync(dir)) || []) {
+    const m = name.startsWith(prefix) && /\.(\d+)\.tmp$/.exec(name);
+    if (m && Number(m[1]) !== process.pid && !alive(Number(m[1]))) quietly(() => fs.unlinkSync(path.join(dir, name)));
+  }
 }
 function takeOver(lock) {
   const guard = lock + '.takeover';
@@ -53,6 +65,7 @@ function takeOver(lock) {
 function claim(file) {
   const lock = file + '.lock';
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  sweepTemps(file);
   for (let tries = 0; tries < 2; tries++) {
     try {
       create(lock);
