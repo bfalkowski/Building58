@@ -143,7 +143,7 @@ function watchSkills() {
     try { size = fs.statSync(file).size; } catch (e) { continue; }
     if (seen.get(file) === size) continue;
     seen.set(file, size);
-    const at = Date.parse(t.startedAt) || Date.now(), got = seatSteps.read(file, { steps: false, calls: role === 'dev', trace: role === 'dev' });
+    const at = Date.parse(t.startedAt) || Date.now(), got = seatSteps.read(file, { steps: false, calls: role === 'dev', trace: role === 'dev', cwd: t.cwd });
     changed = plan.noteSkills(store, t.sessionId, role, at, got.skills, role === 'dev' ? skillSteps.measure(got.events, got.first, skills.wanted('dev')) : null, ticketOf(t), got.names) || changed;
     changed = plan.noteSpend(store, t.sessionId, role, ticketOf(t), at, got.tokens, got.usd) || changed;
     if (got.trace) changed = plan.noteTrace(store, t.sessionId, ticketOf(t), t.task, at, got.trace) || changed;

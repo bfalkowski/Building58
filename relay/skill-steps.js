@@ -3,17 +3,19 @@
 // call that names it, read its whole SKILL.md (a skill only a person can run cannot be called), or the relay
 // typed its slash command as the session's first message. A part of a SKILL.md, such as the Read tool with a
 // limit or a cat piped into head, does not count. A skill was asked for when the brief names it.
-// A Dev change owes /verify when the session edited a file under office/ or relay/ (not relay/test or office/baked).
+// A Dev change owes /verify when the session edited a file under office/ or relay/ of its checkout (not relay/test or office/baked).
 // The record holds skill names and flags only, no words from the session. The share of PRs opened with no
 // self-review (code-review before the first gh pr create) is on the Metrics page (docs/manual/how-it-works.html).
 'use strict';
+
+const path = require('path');
 
 const SELF_REVIEW = 'mattpocock-skills:code-review';
 const COMMAND = /<command-name>\/?([\w.:-]+)<\/command-name>|^\s*\/([\w.-]+:[\w.-]+)(?=\s|$)/;
 const SKILL_FILE = /([^\s'"]*skills\/([\w.-]+)\/SKILL\.md)/;
 const PARTIAL = /\|\s*\w|\b(head|tail|sed|grep|awk|wc)\b/;
 
-function classify(name, input) {
+function classify(name, input, root) {
   const i = input && typeof input === 'object' ? input : {};
   if (name === 'Skill') return typeof i.skill === 'string' ? { k: 'skill', name: i.skill.slice(0, 100) } : null;
   if (name === 'Agent' || name === 'Task') return { k: 'agent', text: [i.subagent_type, i.description, i.prompt].filter((x) => typeof x === 'string').join(' ').slice(0, 4000) };
@@ -21,7 +23,7 @@ function classify(name, input) {
     const m = typeof i.file_path === 'string' && SKILL_FILE.exec(i.file_path);
     return m ? { k: 'read', skill: m[2], whole: !(Number(i.limit) > 0) && !(Number(i.offset) > 1) } : null;
   }
-  if ((name === 'Edit' || name === 'Write' || name === 'NotebookEdit') && typeof (i.file_path || i.notebook_path) === 'string') return { k: 'edit', owes: OWES_VERIFY.test(i.file_path || i.notebook_path) };
+  if ((name === 'Edit' || name === 'Write' || name === 'NotebookEdit') && typeof (i.file_path || i.notebook_path) === 'string') return { k: 'edit', owes: owesVerify(i.file_path || i.notebook_path, root) };
   if (name === 'Bash' && typeof i.command === 'string') {
     if (/\bgh\s+pr\s+create\b/.test(i.command)) return { k: 'pr' };
     const m = SKILL_FILE.exec(i.command);
@@ -30,7 +32,18 @@ function classify(name, input) {
   return null;
 }
 
-const OWES_VERIFY = /(^|\/)(office|relay)\/(?!test\/|baked\/)[^\s]+$/;
+const OWES_VERIFY = /^(office|relay)\/(?!test\/|baked\/).+/;
+const put = (obj, key, value) => Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true });
+const bump = (obj, key, by) => put(obj, key, (Object.hasOwn(obj, key) ? obj[key] : 0) + by);
+
+function owesVerify(file, root) {
+  let rel = String(file);
+  if (path.isAbsolute(rel)) {
+    if (!root) return false;
+    rel = path.relative(root, rel);
+  }
+  return OWES_VERIFY.test(rel.split(path.sep).join('/'));
+}
 const VERIFY = 'verify';
 
 const short = (n) => String(n).split(':').pop();
@@ -59,4 +72,4 @@ function measure(events, first, wanted) {
   return { asked, ran: want.filter((n) => at.has(n)), pr: pr >= 0, review, owes, verify: owes && verify };
 }
 
-module.exports = { classify, measure, SELF_REVIEW, OWES_VERIFY };
+module.exports = { classify, measure, SELF_REVIEW, owesVerify, put, bump };

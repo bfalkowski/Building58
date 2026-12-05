@@ -8,6 +8,7 @@ const runsOf = require('./autopilot-runs.js');
 const dora = require('./dora.js');
 const findings = require('./findings-plan.js');
 const traceModes = require('./trace-modes.js');
+const skillSteps = require('./skill-steps.js');
 
 const KEEP_DAYS = 90;
 const EVERY_MS = 5 * 60 * 1000;
@@ -94,7 +95,7 @@ function take(store, now, desks, room) {
 }
 const SKILL_ROLES = ['lead', 'dev', 'reviewer', 'pm', 'manager', 'coo', 'security'];
 const stepsOf = (x) => (x && Array.isArray(x.asked) && Array.isArray(x.ran) ? { asked: x.asked.filter((n) => typeof n === 'string').slice(0, 20), ran: x.ran.filter((n) => typeof n === 'string').slice(0, 20), pr: !!x.pr, review: !!x.review, owes: !!x.owes, verify: !!x.owes && !!x.verify } : null);
-const namesOf = (x) => { const out = {}; if (x && typeof x === 'object') for (const k of Object.keys(x).slice(0, 30)) { const v = Math.floor(Number(x[k])); if (v > 0 && /^[\w.:-]{1,100}$/.test(k)) out[k] = v; } return out; };
+const namesOf = (x) => { const out = {}; if (x && typeof x === 'object') for (const k of Object.keys(x).slice(0, 30)) { const v = Math.floor(Number(x[k])); if (v > 0 && /^[\w.:-]{1,100}$/.test(k)) skillSteps.put(out, k, v); } return out; };
 function noteSkills(store, session, role, at, calls, steps, ticket, names) {
   const id = idOf(session);
   if (!id || !SKILL_ROLES.includes(role) || !Number.isFinite(at)) return false;
@@ -120,7 +121,7 @@ function skillsOf(list, from) {
   const owed = { sessions: 0, owed: 0, ran: 0 };
   for (const x of list || []) if (x.at >= from && Object.hasOwn(roles, x.role)) {
     roles[x.role].sessions++; roles[x.role].calls += x.calls;
-    for (const k of Object.keys(x.names || {})) names[x.role][k] = (names[x.role][k] || 0) + x.names[k];
+    for (const k of Object.keys(x.names || {})) skillSteps.bump(names[x.role], k, x.names[k]);
     if (x.role === 'dev' && x.steps) { owed.sessions++; if (x.steps.owes) { owed.owed++; if (x.steps.verify) owed.ran++; } }
     if (x.steps && x.steps.pr) { selfReview.prs++; if (!x.steps.review) selfReview.without++; }
   }

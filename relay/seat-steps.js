@@ -95,9 +95,9 @@ function read(file, opts) {
         if (p.name === 'Skill') {
           out.skills++;
           const name = p.input && typeof p.input.skill === 'string' && SKILL_NAME.test(p.input.skill) ? p.input.skill : '';
-          if (name && (Object.hasOwn(out.names, name) || Object.keys(out.names).length < MAX_NAMES)) out.names[name] = (out.names[name] || 0) + 1;
+          if (name && (Object.hasOwn(out.names, name) || Object.keys(out.names).length < MAX_NAMES)) skillSteps.bump(out.names, name, 1);
         }
-        const event = withCalls && skillSteps.classify(p.name, p.input);
+        const event = withCalls && skillSteps.classify(p.name, p.input, opts && opts.cwd);
         if (event) out.events.push(event);
         const input = p.input || {};
         const s = typeof input.command === 'string' ? input.command : JSON.stringify(input);
