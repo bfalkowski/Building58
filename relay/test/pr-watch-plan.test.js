@@ -86,6 +86,23 @@ test('Waiting on you and Autopilot\'s own tasks are left alone', () => {
   assert.deepStrictEqual(pick(nextMove(base({ task: { state: 'in_review', autopilot: true }, review: null }))), ['Autopilot', 'autopilot', null]);
 });
 
+test('an Autopilot task whose idle Dev holds unpushed commits still tells the Dev to push', () => {
+  const auto = { state: 'in_review', autopilot: true };
+  assert.deepStrictEqual(pick(nextMove(base({ task: auto, unpushed: 3, verdict: null, review: null }))), ['Dev', 'push', 'tell-dev']);
+  assert.deepStrictEqual(pick(nextMove(base({ task: auto, unpushed: 3, dev: { state: 'gone' } }))), ['Autopilot', 'autopilot', null], 'a gone Dev is Autopilot\'s to bring back');
+  assert.deepStrictEqual(pick(nextMove(base({ task: auto, unpushed: 3, dev: { state: 'working' } }))), ['Autopilot', 'autopilot', null]);
+});
+
+test('an Autopilot task with a red check and no verdict at the head tells its idle Dev', () => {
+  const auto = { state: 'in_review', autopilot: true };
+  const red = (o) => pick(nextMove(base(Object.assign({ task: auto, pr: pr({ statusCheckRollup: RED }), verdict: null, review: null }, o))));
+  assert.deepStrictEqual(red({}), ['Dev', 'red', 'tell-dev']);
+  assert.deepStrictEqual(red({ verdict: { kind: 'fix', commit: OLD, posted: 'u' } }), ['Dev', 'red', 'tell-dev'], 'a verdict on an older head is no verdict at this one');
+  assert.deepStrictEqual(red({ verdict: { kind: 'merge', commit: H, posted: 'u' } }), ['Autopilot', 'autopilot', null], 'with a verdict at the head it stays with Autopilot');
+  assert.deepStrictEqual(red({ dev: { state: 'gone' } }), ['Autopilot', 'autopilot', null]);
+  assert.deepStrictEqual(red({ pr: pr({ statusCheckRollup: RED, mergeStateStatus: 'DIRTY' }) }), ['Autopilot', 'autopilot', null], 'Autopilot asks for the conflict itself');
+});
+
 test('a wait that Autopilot owns turns late after the set time, like any other', () => {
   const move = nextMove(base({ task: { state: 'in_review', autopilot: true }, review: null }));
   const hour = 60 * 60 * 1000;
