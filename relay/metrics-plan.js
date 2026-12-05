@@ -92,32 +92,39 @@ function take(store, now, desks, room) {
   return true;
 }
 const SKILL_ROLES = ['lead', 'dev', 'reviewer', 'pm', 'manager', 'coo', 'security'];
-const stepsOf = (x) => (x && Array.isArray(x.asked) && Array.isArray(x.ran) ? { asked: x.asked.filter((n) => typeof n === 'string').slice(0, 20), ran: x.ran.filter((n) => typeof n === 'string').slice(0, 20), pr: !!x.pr, review: !!x.review } : null);
-function noteSkills(store, session, role, at, calls, steps, ticket) {
+const stepsOf = (x) => (x && Array.isArray(x.asked) && Array.isArray(x.ran) ? { asked: x.asked.filter((n) => typeof n === 'string').slice(0, 20), ran: x.ran.filter((n) => typeof n === 'string').slice(0, 20), pr: !!x.pr, review: !!x.review, owes: !!x.owes, verify: !!x.owes && !!x.verify } : null);
+const namesOf = (x) => { const out = {}; if (x && typeof x === 'object') for (const k of Object.keys(x).slice(0, 30)) { const v = Math.floor(Number(x[k])); if (v > 0 && /^[\w.:-]{1,100}$/.test(k)) out[k] = v; } return out; };
+function noteSkills(store, session, role, at, calls, steps, ticket, names) {
   const id = idOf(session);
   if (!id || !SKILL_ROLES.includes(role) || !Number.isFinite(at)) return false;
   const n = Math.max(0, Math.floor(Number(calls) || 0));
   const got = role === 'dev' ? stepsOf(steps) : null;
+  const by = namesOf(names);
   const was = store.skills.find((x) => x.id === id);
   const keep = ticket || (was && was.ticket) || undefined;
   if (was) {
-    if (was.calls === n && was.role === role && JSON.stringify(was.steps || null) === JSON.stringify(got) && was.ticket === keep) return false;
-    was.calls = n; was.role = role; was.steps = got || undefined; was.ticket = keep;
+    if (was.calls === n && was.role === role && JSON.stringify(was.steps || null) === JSON.stringify(got) && JSON.stringify(was.names || {}) === JSON.stringify(by) && was.ticket === keep) return false;
+    was.calls = n; was.names = by; was.role = role; was.steps = got || undefined; was.ticket = keep;
     return true;
   }
-  store.skills.push({ id, at, role, calls: n, steps: got || undefined, ticket: keep });
+  store.skills.push({ id, at, role, calls: n, names: by, steps: got || undefined, ticket: keep });
   return true;
 }
 function skillsOf(list, from) {
   const roles = {};
   for (const r of SKILL_ROLES) roles[r] = { sessions: 0, calls: 0 };
   const selfReview = { prs: 0, without: 0, share: null };
+  const names = {};
+  for (const r of SKILL_ROLES) names[r] = {};
+  const owed = { sessions: 0, owed: 0, ran: 0 };
   for (const x of list || []) if (x.at >= from && Object.hasOwn(roles, x.role)) {
     roles[x.role].sessions++; roles[x.role].calls += x.calls;
+    for (const k of Object.keys(x.names || {})) names[x.role][k] = (names[x.role][k] || 0) + x.names[k];
+    if (x.role === 'dev' && x.steps) { owed.sessions++; if (x.steps.owes) { owed.owed++; if (x.steps.verify) owed.ran++; } }
     if (x.steps && x.steps.pr) { selfReview.prs++; if (!x.steps.review) selfReview.without++; }
   }
   if (selfReview.prs) selfReview.share = Math.round(1000 * selfReview.without / selfReview.prs) / 10;
-  return { roles, calls: SKILL_ROLES.reduce((a, r) => a + roles[r].calls, 0), sessions: SKILL_ROLES.reduce((a, r) => a + roles[r].sessions, 0), selfReview };
+  return { roles, calls: SKILL_ROLES.reduce((a, r) => a + roles[r].calls, 0), sessions: SKILL_ROLES.reduce((a, r) => a + roles[r].sessions, 0), selfReview, names, verifyOwed: owed };
 }
 function noteRounds(store, input) {
   const pr = idOf(input.pr);
@@ -566,6 +573,10 @@ function csv(data) {
   for (const d of data.traces.days) for (const k of Object.keys(data.traces.keys)) { add('trace_failure_modes', d.day, k, 'sessions', d[k]); add('trace_failure_modes', d.day, k, 'share_percent', d[k + 'Share']); }
   for (const k of Object.keys(data.traces.keys)) add('trace_failure_modes', '', k, 'count', data.traces.totals[k].count);
   for (const r of Object.keys(data.skills.roles)) { add('skill_calls', '', r, 'calls', data.skills.roles[r].calls); add('skill_calls', '', r, 'sessions', data.skills.roles[r].sessions); }
+  for (const r of Object.keys(data.skills.names)) for (const k of Object.keys(data.skills.names[r]).sort()) add('skill_calls_by_name', '', r + ' ' + k, 'calls', data.skills.names[r][k]);
+  add('verify_owed', '', 'dev', 'sessions', data.skills.verifyOwed.sessions);
+  add('verify_owed', '', 'dev', 'sessions_owing', data.skills.verifyOwed.owed);
+  add('verify_owed', '', 'dev', 'sessions_owing_ran', data.skills.verifyOwed.ran);
   add('self_review', '', 'dev', 'prs', data.skills.selfReview.prs);
   add('self_review', '', 'dev', 'prs_without', data.skills.selfReview.without);
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';

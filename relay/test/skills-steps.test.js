@@ -96,6 +96,7 @@ test('the sampler counts a running session\'s Skill calls by its role, and skips
     fs.writeFileSync(file, call(1) + call(2) + call(3));
     metrics.watchSkills();
     assert.strictEqual(stored()[0].calls, 3, 'a log that grew is read again');
+    assert.deepStrictEqual(stored()[0].names, { 'a:b': 3 }, 'the skill names reach the stored record');
     const seatSteps = require('../seat-steps.js'), read = seatSteps.read;
     let reads = 0;
     seatSteps.read = (...args) => { reads++; return read(...args); };
