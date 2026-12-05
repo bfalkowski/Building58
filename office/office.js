@@ -265,6 +265,12 @@ window.createOfficeRoom = function (host) {
   });
 
   const ELEV = { x0: -4.05, x1: -3.05, wall: -5.0, h: 2.2, openMs: 1800, slide: 0.4, speed: 1.5 };
+  const ANNEX = { x0: -7.0, x1: 7.0, z0: -9.6, z1: -5.3, rooms: [['stair', -7.0, -4.3], ['shaft', -4.3, -2.8], ['phone', -2.8, -1.0], ['office', -1.0, 5.0], ['supply', 5.0, 7.0]] };
+  {
+    const parts = [wallBox(-7.3, 7.0, 0, ROOM.h, -9.9, -9.6, 14.3, ROOM.h), wallBox(-7.3, -7.0, 0, ROOM.h, -9.6, -5.3, 4.3, ROOM.h), wallBox(7.0 - 0.3, 7.0, 0, ROOM.h, -9.6, -5.3, 4.3, ROOM.h), wallBox(-7.3, 7.0, ROOM.h - 0.2, ROOM.h, -9.6, -5.3, 14.3, 0.2)];
+    for (const [, , x1] of ANNEX.rooms.slice(0, -1)) parts.push(wallBox(x1 - 0.05, x1 + 0.05, 0, ROOM.h, -9.6, -5.3, 4.3, ROOM.h));
+    parts.forEach((m) => { m.castShadow = false; });
+  }
   const elevButtons = [], elevLeaves = {}, elevLamps = {};
   const elev = { open: 0, openUntil: 0 };
   const upper = new THREE.Group(); upper.position.y = FLOORS.exec.y; upper.visible = false; scene.add(upper); floorParts.exec = upper;
@@ -347,7 +353,8 @@ window.createOfficeRoom = function (host) {
       wallBox(-7.3, -2.8, 0, CH, -9.9, -9.6, 4.5, CH, upper),
       wallBox(-7.3, -7.0, 0, CH, -9.6, -5.3, 4.3, CH, upper),
       wallBox(-3.1, -2.8, 0, CH, -9.6, -5.3, 4.3, CH, upper),
-      wallBox(-7.3, -2.8, ROOM.h, CH, -5.3, -5.0, 4.5, CH - ROOM.h, upper)
+      wallBox(-7.3, -2.8, ROOM.h, CH, -5.3, -5.0, 4.5, CH - ROOM.h, upper),
+      wallBox(ANNEX.rooms[0][2] - 0.05, ANNEX.rooms[0][2] + 0.05, 0, CH, -9.6, -5.3, 4.3, CH, upper)
     ]) cut(m);
     block(upper, amber, [-5.05, CH - 1.3, -7.45], [4.62, 0.6, 4.97]);
     block(upper, std(0x5c2e22, { roughness: 0.8 }), [-5.05, CH + 0.12, -7.45], [4.8, 0.24, 5.1]);
@@ -533,6 +540,7 @@ window.createOfficeRoom = function (host) {
   const solid = (x0, x1, z0, z1) => OBST.rects.push([x0, x1, z0, z1]);
   const solidC = (x, z, r) => OBST.circles.push([x, z, r]);
   solid(-7.3, -6.7, -5.3, 5); solid(-7.3, 7, -5.3, -4.95);
+  solid(-7.3, 7, ANNEX.z0 - 0.3, ANNEX.z1);
   COLUMNS.forEach(([x, z]) => solidC(x, z, 0.2));
 
   function bench(cx, cz, len) {
@@ -2712,7 +2720,7 @@ window.createOfficeRoom = function (host) {
     roster: () => ACTIONS.roster.run().people,
     focus: (id) => { follow = id ? byId[id] || null : null; introCam = false; return !!follow; },
     view: (name) => setView(name),
-    level: () => ({ floor: floorNow(), camera: xyz(camera.position), target: controls ? xyz(controls.target) : null, doors: { x0: ELEV.x0, x1: ELEV.x1, wall: ELEV.wall }, buttons: (() => { const r = canvas.getBoundingClientRect(); return wallButtonSpots(r.width, r.height).map((b) => ({ floor: b.floor, x: r.left + b.x, y: r.top + b.y })); })(), open: +elev.open.toFixed(2) }),
+    level: () => ({ floor: floorNow(), camera: xyz(camera.position), target: controls ? xyz(controls.target) : null, doors: { x0: ELEV.x0, x1: ELEV.x1, wall: ELEV.wall }, annex: { x0: ANNEX.x0, x1: ANNEX.x1, z0: ANNEX.z0, z1: ANNEX.z1, rooms: ANNEX.rooms.map(([name, x0, x1]) => ({ name, x0, x1 })) }, buttons: (() => { const r = canvas.getBoundingClientRect(); return wallButtonSpots(r.width, r.height).map((b) => ({ floor: b.floor, x: r.left + b.x, y: r.top + b.y })); })(), open: +elev.open.toFixed(2) }),
     direct,
     where,
     clock: (t) => { if (filmDrawn == null) filmDrawn = t; filmAt = t; return t; },
