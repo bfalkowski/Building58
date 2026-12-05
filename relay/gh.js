@@ -6,7 +6,7 @@
 //     any of them wants, and keeps the answer for a few seconds, or for minutes while the PR waits on the person;
 //   - the relay backs off as the hour's calls run out: it reads gh api rate_limit (which costs no call) every
 //     minute, for core and GraphQL (gh pr view spends GraphQL), whichever is lower, polls less often below half, a quarter and a tenth left, and stops polling below 100 until the reset.
-// A call a person or a session asked for (a merge, a comment, a label) always goes through. See
+// A call a person or a session asked for (a merge, a comment, a label) always goes through, and so does Autopilot's fresh read of a PR just before it merges (pr with reserve: true), which spends the last calls.
 'use strict';
 const { execFile } = require('child_process');
 const fs = require('fs');
@@ -95,8 +95,9 @@ function pr(link, cwd, opts) {
   const o = opts || {};
   const now = Date.now(), have = views.get(link);
   const age = have ? now - have.at : Infinity;
+  const held = paused() && !(o.fresh && o.reserve);
   if (have && !o.fresh && (age < freshMs(link) || (have.until && now < have.until) || paused())) return Promise.resolve(have.value);
-  if (paused()) return Promise.reject(new Error('GitHub\'s hourly limit is nearly used up, so the relay waits until ' + new Date(budget.reset).toISOString().slice(11, 16) + 'Z'));
+  if (held) return Promise.reject(new Error('GitHub\'s hourly limit is nearly used up, so the relay waits until ' + new Date(budget.reset).toISOString().slice(11, 16) + 'Z'));
   if (flights.has(link) && !o.fresh) return flights.get(link);
   const p = run(['pr', 'view', link, '--json', FIELDS], { cwd, timeout: 30000 }).then((out) => {
     const value = JSON.parse(out);

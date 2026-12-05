@@ -16,7 +16,8 @@
 //   unknown  gh did not answer, or sent something unreadable
 // Only red holds anything back: Needs you shows it with the failed run's link (relay/needs-you-plan.js), the
 // Lead's Floor shows it (relay/floor.js), and Autopilot starts no new ticket on that base branch (relay/autopilot.js).
-// A run that is still going changes nothing, so main stays red until a run passes.
+// Below half the hour's calls it asks spacing() times less often, and under 100 calls it does not ask, and keeps the
+// last answer (relay/gh.js). A run that is still going changes nothing, so main stays red until a run passes.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -93,18 +94,18 @@ function reposOf(channel) {
   return out;
 }
 
-const fresh = (key) => { const was = seen.get(key); return was && Date.now() - was.at < config.get('mainCiPollSeconds') * 1000 ? was : null; };
+const fresh = (key) => { const was = seen.get(key); return was && (door.paused() || Date.now() - was.at < config.get('mainCiPollSeconds') * 1000 * door.spacing()) ? was : null; };
 async function check(channel, repo, branch) {
   if (!on() || !repo || !branch) return null;
   const key = keyOf(repo, branch);
   if (!wanted.has(channel)) wanted.set(channel, new Map());
   wanted.get(channel).set(key, { pair: [repo, branch], at: Date.now() });
-  return fresh(key) || ask(repo, branch);
+  return fresh(key) || (door.paused() ? null : ask(repo, branch));
 }
 
 let polling = false;
 async function poll() {
-  if (polling) return;
+  if (polling || door.paused()) return;
   polling = true;
   try {
     const all = new Map();

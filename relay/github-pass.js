@@ -2,7 +2,8 @@
 // state, head, mergeable state, checks. The answer goes into relay/gh.js's cache, so Autopilot, the pipeline,
 // the PR watch, chat and the comment loop that ask gh.pr() for a PR get it from here, with no call of their
 // own, for as long as the cache holds it. A call that asks for a fresh read, such as the one before a merge, still goes to GitHub.
-// It runs on a timer (githubPassSeconds) and at once when a task changes state.
+// It runs on a timer (githubPassSeconds) and at once when a task changes state. Below half the hour's calls it
+// waits spacing() times as long, and under 100 calls it makes none (relay/gh.js).
 'use strict';
 const tasks = require('./tasks.js');
 const config = require('./config.js');
@@ -79,14 +80,15 @@ async function once(repos) {
   ranAt = Date.now();
   return { calls: gh.made() - before, prs };
 }
-function pass() {
+function pass(event) {
+  if (!event && !gh.due(ranAt, config.get('githubPassSeconds') * 1000)) return Promise.resolve({ calls: 0, prs: 0 });
   if (!running) running = once().finally(() => { running = null; });
   return running;
 }
 
 function begin() {
   config.every('githubPassSeconds', () => { pass().catch((e) => console.error('GitHub pass: ' + e.message)); }, 2000);
-  tasks.events.on('state', () => { if (Date.now() - ranAt > 5000) pass().catch(() => {}); });
+  tasks.events.on('state', () => { if (Date.now() - ranAt > 5000 * gh.spacing()) pass(true).catch(() => {}); });
 }
 
 module.exports = { begin, pass, once, truncated, valueOf, reposWanted, QUERY };

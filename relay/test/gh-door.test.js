@@ -72,6 +72,18 @@ test('while paused, a PR already read is answered from what was kept and an unre
   assert.strictEqual(calls().length, before);
 });
 
+test('while paused, a fresh read that asks for the reserve goes through, and a plain fresh read does not', async () => {
+  Object.assign(door.budget, { remaining: 10, limit: 5000, reset: Date.now() + 60000 });
+  try {
+    const before = calls().length;
+    await assert.rejects(door.pr(PR, undefined, { fresh: true }), /hourly limit/);
+    assert.strictEqual(calls().length, before, 'a plain fresh read waits for the reset');
+    assert.strictEqual((await door.pr(PR, undefined, { fresh: true, reserve: true })).headRefOid, 'abc');
+    assert.strictEqual(calls().length, before + 1, 'the reserve read made its one call');
+    await assert.rejects(door.pr('https://github.com/o/r/pull/9', undefined, { reserve: true }), /hourly limit/, 'reserve alone, with no fresh, is not enough');
+  } finally { Object.assign(door.budget, { remaining: null }); }
+});
+
 test('the budget is the lower share of core and GraphQL', async () => {
   const bucket = (remaining) => ({ limit: 5000, remaining, reset: Math.floor(Date.now() / 1000) + 600 });
   say({ api: { rate_limit: { resources: { core: bucket(4900), graphql: bucket(400) } } } });
