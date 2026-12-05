@@ -14,7 +14,6 @@
 //   sets the priority and place of a linked ticket, and merges linked duplicates, only while no blocked Dev runs
 //   (ticketMay, used by relay/tickets.js)
 // Only the person and the Lead's token open or link. Every route answers only the room page and sessions here.
-//
 'use strict';
 const path = require('path');
 const config = require('./config.js');

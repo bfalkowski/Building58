@@ -3,7 +3,6 @@
 // Every few seconds this reads the same seats as Needs you (relay/needs-you.js), so the two agree, and
 // raises each for relay/stuck.js once it has held for HOLD_MS: a menu or trust question and a stuck job
 // for the person or the Lead to look at, an idle PM for the person. An item clears when its case ends.
-//
 'use strict';
 const config = require('./config.js');
 const terminal = require('./terminal.js');

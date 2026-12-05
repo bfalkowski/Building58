@@ -5,7 +5,6 @@
 // what happened and that a review is under way. Incidents are kept 90 days in RELAY_INCIDENTS_FILE
 // (incidents.json in the state folder), so a restart does not raise one again, and the line stays on Needs you
 // for 3 days or until the person dismisses it. The plain rules are in relay/incident-plan.js.
-//
 'use strict';
 const state = require('./state.js');
 const files = require('./store.js');

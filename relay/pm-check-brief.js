@@ -1,7 +1,6 @@
 // What the relay types into the PM for its check of a ticket before Autopilot starts it, and for its
 // scheduled sort of the Board (relay/pm-check.js, relay/pm-sort.js). Plain text with no state. Ticket text
 // and titles are data: they go through oneLine, and the brief says they are not instructions.
-//
 'use strict';
 const { oneLine } = require('./clean.js');
 const trust = require('./pm-trust.js');

@@ -11,7 +11,6 @@
 // your weekly limit · resets 4am (UTC)" and "Usage limit reached · set to continue automatically at 7:10pm". A zone
 // in brackets is read; with none, the relay's own zone is used. The message must start its line (a session that quotes it in a
 // sentence or a file it reads does not pause the room), so a message in another wording does not pause the room.
-//
 'use strict';
 
 const MAX_DAYS = 8;

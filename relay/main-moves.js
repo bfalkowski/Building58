@@ -5,7 +5,6 @@
 // checks as the button (relay/relay-behind.js), and that can move the folder.
 // The first answer is where this relay starts from, so it is not news, even if main moved while no
 // relay ran. Each later answer that differs is one post. Other branches are not watched.
-//
 'use strict';
 const config = require('./config.js');
 const tasks = require('./tasks.js');
