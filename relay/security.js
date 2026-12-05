@@ -87,7 +87,7 @@ function endAfterReport(t) {
 }
 function noteHook(channel, ev) {
   const sid = String((ev && ev.session_id) || '');
-  if (!sid || ev.hook_event_name !== 'Stop') return;
+  if (!sid || !['Stop', 'StopFailure'].includes(ev.hook_event_name)) return;
   const t = terminal.all(channel).find((x) => x.role === 'security' && x.reportedAt && x.sessionId.startsWith(sid));
   if (t) endAfterReport(t);
 }

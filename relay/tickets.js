@@ -4,7 +4,7 @@
 //
 // Where tickets are kept is up to the store: see relay/ticket-stores/local.js.
 'use strict';
-const { keepLines, oneLine } = require('./clean.js');
+const { keepLines, oneLine, noHidden } = require('./clean.js');
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
@@ -118,7 +118,7 @@ function inTurn(channel, fn) {
   return run;
 }
 
-const clean = (v) => keepLines(v).trim();
+const clean = (v) => noHidden(keepLines(v)).trim();
 
 const blockersOf = (ticket, all, statuses) => (ticket.blockedBy || []).filter((id) => { const b = all.find((x) => x.id === id); return b && statuses.includes(b.status); });
 const waitingFor = (ticket, all) => blockersOf(ticket, all, ['triage', 'ready', 'started']);

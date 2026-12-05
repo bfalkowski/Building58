@@ -351,7 +351,7 @@ test('a linked PR with no review record gets its first review while a check runs
   await reviewerOf(o);
 });
 
-async function fixReviewed(o) {
+async function fixReviewed(o, end = 'Stop') {
   const R = o.R;
   await linkedUnreviewed(o);
   assert.strictEqual((await R.call('POST', '/reviews', { auto: true })).status, 200);
@@ -360,14 +360,14 @@ async function fixReviewed(o) {
   assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind: 'fix' }, token)).status, 200);
   await o.say(r1, 'UserPromptSubmit');
   await o.say(r1, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-100' } });
-  await o.say(r1, 'Stop');
+  await o.say(r1, end);
   await until(async () => !(await o.terminals()).some((x) => x.id === r1.id), 'the reviewer to leave');
   return r1;
 }
 
-test('a fix review, then a Dev reply on the PR and no push, starts a follow-up review of the same commit with the reply in its brief', async (t) => {
+for (const end of ['Stop', 'StopFailure']) test('a fix review, then a Dev reply on the PR and no push, starts a follow-up review of the same commit with the reply in its brief, the turns ending with ' + end, async (t) => {
   const o = await office(t);
-  const r1 = await fixReviewed(o);
+  const r1 = await fixReviewed(o, end);
   const head = sh(o.wt, 'rev-parse', 'HEAD');
   const reply = 'The description now says what the change does.';
   o.answer({ headRefOid: head });
@@ -378,7 +378,7 @@ test('a fix review, then a Dev reply on the PR and no push, starts a follow-up r
   assert.ok(!(await o.terminals()).some((x) => x.role === 'reviewer' && x.pr === PR), 'no review starts before the Dev answers');
   await o.say(o.dev, 'UserPromptSubmit');
   await o.say(o.dev, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-7' } });
-  await o.say(o.dev, 'Stop');
+  await o.say(o.dev, end);
   const r2 = await until(async () => (await o.terminals()).find((x) => x.role === 'reviewer' && x.pr === PR && x.id !== r1.id), 'a follow-up reviewer');
   await until(async () => (await o.R.screen(r2.id)).includes(reply), 'the Dev\'s reply in its brief');
   const brief = await o.R.screen(r2.id);

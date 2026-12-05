@@ -589,3 +589,19 @@ test('github: a get of an id the fresh list lacks, a get with fresh, and a get w
   assert.strictEqual(got && got.title, 'B', 'a failed list read falls back to the one issue');
   assert.ok(singles() > before);
 });
+
+test('github: zero-width and direction-changing characters in an issue are taken out when read and when filed', async () => {
+  process.env.FAKE_GITHUB_DIR = fs.mkdtempSync(path.join(dir, 'github-'));
+  const s = github.open({ repo: 'p=o/r', gh: fakeGh, cacheMs: 0, folder: '/home/repo', keyFile: path.join(process.env.FAKE_GITHUB_DIR, 'key') });
+  const file = path.join(process.env.FAKE_GITHUB_DIR, 'state.json');
+  await s.create('p', { title: 'Ours', body: '', status: 'ready', priority: 'normal', blockedBy: [] });
+  const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  state['o/r'].issues.push({ number: 2, id: 9002, title: 'Fix​ the‮ bug', body: 'Do​ this‮ and⁦ that﻿', state: 'open', labels: ['office:triage'], blockedBy: [], created_at: 'x', updated_at: 'x' });
+  fs.writeFileSync(file, JSON.stringify(state));
+  const read = await s.get('p', '2', { fresh: true });
+  assert.strictEqual(read.title, 'Fix the bug');
+  assert.strictEqual(read.body, 'Do this and that');
+  const filed = await s.create('p', { title: 'A​B‮C', body: 'x​y‮z', status: 'triage', priority: 'normal', blockedBy: [] });
+  assert.strictEqual(filed.title, 'ABC');
+  assert.strictEqual(filed.body, 'xyz');
+});

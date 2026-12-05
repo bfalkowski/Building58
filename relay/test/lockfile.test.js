@@ -41,3 +41,31 @@ test('a claim whose pid is gone is stale, as before', () => {
   assert.strictEqual(claim(file), true);
   fs.rmSync(d, { recursive: true, force: true });
 });
+
+for (const code of ['EPERM', 'ENOSYS']) {
+  test('a state folder whose link fails with ' + code + ' still gives one owner, by the wx write', async () => {
+    const d = dir(), file = path.join(d, 'tasks.json');
+    const link = fs.linkSync;
+    const relay = await running(['-e', 'setTimeout(() => {}, 30000)', path.join('relay', 'server.js')]);
+    fs.linkSync = () => { throw Object.assign(new Error('link failed'), { code }); };
+    try {
+      assert.strictEqual(claim(file), true);
+      assert.strictEqual(fs.readFileSync(file + '.lock', 'utf8'), String(process.pid));
+      fs.writeFileSync(file + '.lock', String(relay.pid));
+      assert.strictEqual(claim(file), false);
+      assert.strictEqual(fs.readFileSync(file + '.lock', 'utf8'), String(relay.pid));
+      assert.deepStrictEqual(fs.readdirSync(d).filter((n) => n.endsWith('.tmp')), []);
+    } finally { fs.linkSync = link; relay.kill(); fs.rmSync(d, { recursive: true, force: true }); }
+  });
+}
+
+test('a claim removes the temp file of a relay that died between the write and the link', () => {
+  const d = dir(), file = path.join(d, 'tasks.json');
+  const dead = file + '.lock.999999.tmp', live = file + '.lock.' + process.ppid + '.tmp', other = path.join(d, 'x.json.lock.999999.tmp');
+  for (const f of [dead, live, other]) fs.writeFileSync(f, '1');
+  assert.strictEqual(claim(file), true);
+  assert.strictEqual(fs.existsSync(dead), false);
+  assert.strictEqual(fs.existsSync(live), true);
+  assert.strictEqual(fs.existsSync(other), true);
+  fs.rmSync(d, { recursive: true, force: true });
+});
