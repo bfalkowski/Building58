@@ -1,5 +1,5 @@
 // The Lead marks a pull request ready to merge (T-107), so the person can tell from the PR itself, and
-// from the PR list, that it has been through every review. See docs/manual/roles.html#ready.
+// from the PR list, that it has been through every review.
 //
 // The Lead runs ticket.js ready <PR link> <head commit> with its note on stdin. The relay then:
 //   - checks what it can check itself (relay/ready-plan.js refusal): the PR is open, its base is main, its

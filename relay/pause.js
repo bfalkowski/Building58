@@ -13,7 +13,6 @@
 // state folder (RELAY_PAUSE_FILE), so a restart or an Update keeps the room paused. A pause with an until
 // time, and a pause for Claude's usage limit, end by themselves at their time. Each pause and resume is
 // a jam of kind other whose text starts with "pause:", which Metrics leaves out of its stalls. See
-// docs/manual/how-it-works.html#room-pause.
 //
 //   isPaused()               true while the room is paused
 //   view()                   the state as the routes and GET /autopilot give it

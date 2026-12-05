@@ -18,7 +18,7 @@ function filesIn(dir, ext) {
   });
 }
 
-test('CLAUDE.md, the manual and the briefs give a ticket body only on stdin or from a file', () => {
+test('CLAUDE.md, the docs and the briefs give a ticket body only on stdin or from a file', () => {
   assert.ok(QUOTED.test('create "T" --body "What to do"') && QUOTED.test('--body &quot;x&quot;') && QUOTED.test("' --body \\\"x'"), 'the match finds a quoted body');
   assert.ok(!QUOTED.test("create \"T\" --body - <<'EOF'") && !QUOTED.test('--body-file body.md') && !QUOTED.test("['--body', '-F']"), 'and not the stdin or file form');
   const files = [path.join(REPO, 'CLAUDE.md')]

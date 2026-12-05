@@ -2,7 +2,7 @@
 // what relay/metrics.js samples, so the tests can run them on made-up data. build() makes the answer of
 // GET /metrics, and csv() the same numbers as rows. Only ids, times, counts, states and reason words go in:
 // a ticket's title or body, a prompt and a key never reach this file's answer, because each field is picked
-// here by name. The sources of each chart are in docs/manual/how-it-works.html#metrics.
+// here by name.
 'use strict';
 const runsOf = require('./autopilot-runs.js');
 const dora = require('./dora.js');

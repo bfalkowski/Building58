@@ -1,5 +1,5 @@
 // Autopilot: the relay runs tickets from Ready to merged by itself, one rung of article 5 that the
-// person turns on and off with one switch. See docs/manual/roles.html#autopilot.
+// person turns on and off with one switch.
 //
 // While the room is paused (relay/pause.js) a look does nothing but say so in its idle line: no start, no
 // merge, no hand-over. Autopilot's own on and off state is not changed, and it carries on when the room resumes.

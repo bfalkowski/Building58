@@ -33,7 +33,7 @@
 // They are already in the brief. Only the person adds, changes or removes one:
 //   node relay/ticket.js rules
 // The manager's session reads what its watch saw, lowers the trust level one step (never raises it), puts a short
-// note on Needs you, and reads the jam log and the day's numbers (docs/manual/roles.html#manager-session):
+// note on Needs you, and reads the jam log and the day's numbers:
 //   node relay/ticket.js manager
 //   node relay/ticket.js manager lower --why 'what work cannot get past'
 //   node relay/ticket.js manager note --ids 684,815 --body - <<'EOF'   (what it saw, and what the person can do; a last line of only EOF;
@@ -56,7 +56,7 @@
 //   node relay/ticket.js review https://github.com/owner/repo/pull/12
 // Only a session you made the Lead, while you have turned on Let the Lead merge, can decide that a finding a merge
 // review marked non-blocking must be fixed, as Fix it on Needs you does. It lifts the push hold on the task's checkout,
-// moves the task to Changes requested, and tells its Dev (docs/manual/roles.html#push-hold):
+// moves the task to Changes requested, and tells its Dev:
 //   node relay/ticket.js fix T-12              (a ticket id, a task id or the PR link)
 // Only a session you made the Lead and let start tickets can start one. The relay refuses past your limit:
 //   node relay/ticket.js start T-1             (from Ready, one at a time, in Board order, while few enough are building)

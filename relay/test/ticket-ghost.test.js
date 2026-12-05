@@ -1,5 +1,5 @@
 'use strict';
-// The person moves a started ticket with no task, a ghost, back to Ready (docs/manual/roles.html).
+// The person moves a started ticket with no task, a ghost, back to Ready.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

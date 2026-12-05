@@ -1,6 +1,6 @@
 // Failure modes in a Dev's transcript (1095), counted with plain patterns. relay/seat-steps.js feeds this each
 // line of the transcript it already reads, so a transcript is read once. Only counts leave this file: no prompt,
-// no command and no error text. The counts, and how each is told, are in docs/manual/how-it-works.html#metrics-traces.
+// no command and no error text.
 //
 //   collector(clean) -> { feed(entry), result() }, the counts of the lines fed in, as { <key>: number }
 //   KEYS: each count's key and its label on the Metrics page

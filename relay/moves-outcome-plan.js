@@ -2,7 +2,7 @@
 // give made-up tickets. due() names the done tickets whose Moves line names a number of the Improving card and that
 // merged 14 to 28 days ago and have no post yet. The Moves line is read by movesOf, and kept or no change is decided
 // by outcomes(), both of relay/manager-retro-plan.js. postText() is the words for the ticket and for #office.
-// See docs/manual/how-it-works.html#metrics-moves.
+//
 'use strict';
 const { oneLine } = require('./clean.js');
 const retro = require('./manager-retro-plan.js');

@@ -10,7 +10,7 @@
 // /floor/end-job while Let the Lead stop sessions is on, Autopilot on or off. The host ends only a
 // process that is a job of that session. The relay asks only for a job it holds as stuck, and the host checks only
 // that the process is a job of that session.
-// See docs/manual/roles.html#stuck-jobs.
+//
 'use strict';
 const delivery = require('./delivery.js');
 const hostLink = require('./host-link.js');

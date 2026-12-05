@@ -4,7 +4,7 @@
 // kept once, whoever raises it again, with the owner that the kind has: Autopilot for the mechanical kinds,
 // the Lead for those that need judgment, the person for what only the person can do. The Lead reads this
 // list (relay/lead-check.js) and is woken when a new item has the Lead as owner.
-// See docs/manual/how-it-works.html#stuck.
+//
 'use strict';
 const { EventEmitter } = require('events');
 const state = require('./state.js');

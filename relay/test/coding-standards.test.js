@@ -21,8 +21,3 @@ test('every review brief tells the reviewer to read it and cite the rule by name
     assert.ok(brief.includes('If there is a CODING_STANDARDS.md at the root'));
   }
 });
-
-test('the manual says the reviewer enforces it', () => {
-  const roles = fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'manual', 'roles.html'), 'utf8');
-  assert.ok(/CODING_STANDARDS\.md/.test(roles));
-});

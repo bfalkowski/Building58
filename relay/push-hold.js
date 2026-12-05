@@ -1,7 +1,7 @@
 // The push hold: after a review's verdict says merge, the Dev's checkout refuses a push, except a
 // merge of the base that GitHub needs to clear a conflict, with the small fixes that merge forces. A push
 // for a merge verdict's findings costs a pipeline run and a review round, and can break what was reviewed (T-253).
-// See docs/manual/roles.html#push-hold.
+//
 //
 //   The relay side. sync() writes a mark, office-push-hold.json, in the git folder of a task's own
 //   checkout (that worktree's folder under .git/worktrees, so git never shows or commits it). It writes

@@ -1,6 +1,5 @@
 // Who owes the next move on one open task PR, and what the PR watch does about it (relay/pr-watch.js).
 // Plain functions with no side effects, so the tests can run them without a relay. See
-// docs/manual/roles.html#pr-watch.
 'use strict';
 const { ciOf, PROTECTED } = require('./autopilot-plan.js');
 

@@ -2,7 +2,7 @@
 // manager's watch, relay/manager-watch.js: the same check failing on commit after commit, Autopilot handing task
 // after task to the person) lowers the trust level by one. It never raises it, lowers at most twice in 24 hours, and
 // does what pressing Set level does on the page: it changes switches and nothing else. Work under way stays where it
-// is, and it reverts no PR, reopens or rejects no ticket and stops no session. See docs/manual/roles.html#manager-brake.
+// is, and it reverts no PR, reopens or rejects no ticket and stops no session.
 'use strict';
 const config = require('./config.js');
 const terminal = require('./terminal.js');

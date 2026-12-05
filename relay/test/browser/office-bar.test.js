@@ -32,7 +32,7 @@ pageTest('the room bar holds Settings, its chips, Update and the office-wide not
   assert.strictEqual(await page.locator('.cc #cc-hooks-warn').count(), 0, 'the hooks warning is not in the session panel');
   assert.strictEqual(await bar.locator('#office-notes #cc-hooks-warn').count(), 1, 'it is under the room bar');
   assert.strictEqual(await page.locator('#cc-settings-sum').count(), 0, 'the summary line is now the chips');
-  assert.strictEqual(await bar.getByRole('link', { name: 'How work moves' }).getAttribute('href'), '../docs/manual/roles.html');
+  assert.strictEqual(await bar.getByRole('link', { name: 'How work moves' }).getAttribute('href'), 'https://docs.building58.ai/concepts/roles');
   // The session panel keeps the session's own buttons.
   for (const id of ['#cc-review', '#cc-stop']) assert.ok(await page.locator('.cc header ' + id).isVisible(), id + ' stays in the panel');
 

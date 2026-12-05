@@ -3,7 +3,7 @@
 # It fills in .env, asking only for what it cannot make itself, then runs docker compose up -d, waits
 # until the room is healthy, says what the room found, and opens the room page. Each step that is
 # already done is skipped, so it is safe to run again. With no display (a server), it prints each link
-# in place of opening it, and before the GitHub App step it prints the ssh -L command to run on your laptop. See docs/manual/running.html#container-setup-sh.
+# in place of opening it, and before the GitHub App step it prints the ssh -L command to run on your laptop.
 #   1. .env from .env.example, readable only by you, with a random RELAY_KEY.
 #   2. Claude Code: a token from `claude setup-token`, or a Claude Console API key, pasted once.
 #   3. GitHub: the room's own GitHub App (relay/github-app.js create), then a link to install it. With no

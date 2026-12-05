@@ -1,6 +1,5 @@
 // A red PR whose only failed checks are a known flaky test, as plain functions of what the relay already keeps, so the
 // tests run them on made-up data. relay/flake.js gathers the state and carries the actions out. See
-// docs/manual/roles.html#flake-rerun.
 //
 //   testsOf(log)   the failing tests a failed job's log names: { names, files }
 //   knownBy(tickets, tests)   the open flaky ticket that names each failing test, or null if one is not named

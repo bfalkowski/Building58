@@ -1,0 +1,737 @@
+[
+ {
+  "section": "calls",
+  "name": "sendCommand",
+  "method": "POST",
+  "path": "/channels/{channel}/commands",
+  "about": "Send a command and, by default, wait for its result."
+ },
+ {
+  "section": "calls",
+  "name": "getCommand",
+  "method": "GET",
+  "path": "/channels/{channel}/commands/{id}",
+  "about": "Get the result of a command sent with wait: false."
+ },
+ {
+  "section": "calls",
+  "name": "listEvents",
+  "method": "GET",
+  "path": "/channels/{channel}/events",
+  "about": "Read events the page has sent."
+ },
+ {
+  "section": "calls",
+  "name": "getChannel",
+  "method": "GET",
+  "path": "/channels/{channel}",
+  "about": "How many pages are connected (pagesConnected) and on screen (pagesVisible), and other counts."
+ },
+ {
+  "section": "calls",
+  "name": "setPageVisible",
+  "method": "POST",
+  "path": "/channels/{channel}/pages/{page}",
+  "about": "Used by the page: {\"visible\": false} when its tab is hidden, true when it is shown."
+ },
+ {
+  "section": "calls",
+  "name": "openPageStream",
+  "method": "GET",
+  "path": "/channels/{channel}/stream",
+  "about": "Used by the page: the commands for it to run, as server-sent events."
+ },
+ {
+  "section": "calls",
+  "name": "postCommandResult",
+  "method": "POST",
+  "path": "/channels/{channel}/results",
+  "about": "Used by the page: {\"id\", \"result\"}, the result of a command it ran. An unknown id gets 404 with unknown_command."
+ },
+ {
+  "section": "calls",
+  "name": "postEvents",
+  "method": "POST",
+  "path": "/channels/{channel}/events",
+  "about": "Used by the page: {\"events\": [...]}, events to add to the channel's list."
+ },
+ {
+  "section": "calls",
+  "name": "signOut",
+  "method": "POST",
+  "path": "/sign-out",
+  "about": "Sign out of the room page: the answer clears the relay key cookie (relay_key_<port>, with Max-Age=0), whether the cookie is right, wrong or missing. No key needed. It answers only the room page on this computer, so a request from another site or address gets 403 with local_only, and a GET gets 404. It does not stop a script that sends the key in a header or in the address. The room page's Sign out button in Settings calls it."
+ },
+ {
+  "section": "calls",
+  "name": "getHealth",
+  "method": "GET",
+  "path": "/health",
+  "about": "The relay is up, and which channels have pages. No key needed. With the key, from this computer, it also has restore: whether bringing back the saved sessions is done, and which could not come back, for the rollback check."
+ },
+ {
+  "section": "routes",
+  "name": "listTickets",
+  "method": "GET",
+  "path": "/channels/{channel}/tickets",
+  "about": "List the tickets, in Board order: open tickets high, normal, low, in work order (rank) within each, then done and rejected ones, the latest changed first. It also has kinds (the kinds a ticket can have, see Kind), labels (the labels tickets have, A to Z, see Labels), wipLimit, leadStarts (the number you let the Lead start tickets up to, or 0) and leadStartsLeft. A ticket has approvedBy (you or Lead) once it is put in Ready. The room page gets the same list as a tickets event on its GET /stream when it opens the stream with board=1, with people, who sits on each ticket, and without the time each pipeline was checked. The stream's hello says whether it will (tickets). It is sent once as the stream opens, then only when it changes, and only to the room page on this computer. A ticket filed on GitHub, in the GitHub store, can have likely: the open tickets it looks like (Likely duplicates)."
+ },
+ {
+  "section": "routes",
+  "name": "createTicket",
+  "method": "POST",
+  "path": "/channels/{channel}/tickets",
+  "about": "File a ticket. The body needs a title, and can have body, priority, repo, kind, labels, blockedBy and shapes. The answer has the new ticket. A ticket of kind jam is filed at high priority, first among the high ones, whatever priority says (Kind). When the same repo already has an open ticket with the same title, the answer is that ticket, with duplicate: true, and nothing new is filed. For a session's token, a rejected ticket counts too. A Dev's token must send priority and kind: without them the answer is 400 bad_priority or bad_kind, naming the allowed values. A title Follow-ups of PR 12 from a Dev must be priority low, and a second one for the same PR and repo gets 409 follow_ups_exist (for any session) with ticket, the id of the first (see Filing). A session's ticket names the repo of the folder it works in. When that repo is not the room's own and the room has no ticket for it, the ticket is still filed, and the answer has a warning that names the repo, which ticket.js create prints."
+ },
+ {
+  "section": "routes",
+  "name": "getTicket",
+  "method": "GET",
+  "path": "/channels/{channel}/tickets/{id}",
+  "about": "One ticket."
+ },
+ {
+  "section": "routes",
+  "name": "approveReadyTickets",
+  "method": "POST",
+  "path": "/channels/{channel}/tickets/approve-ready",
+  "about": "Marks the Ready tickets that no person approved as approved by you, as Approve all Ready does: those in ids, or every one with no ids. It skips a ticket that is starting. Answers with the ids in approved. No session's token reaches it. If the ticket store refuses a change, the answer is 409 and store_refused with the store's message."
+ },
+ {
+  "section": "routes",
+  "name": "moveTicket",
+  "method": "POST",
+  "path": "/channels/{channel}/tickets/{id}/move",
+  "about": "{\"to\": ...}: move a ticket that has no task, as Approve, Reject, Back to Triage and Merged elsewhere do (with pr for done). Only the person can send ready for a started ticket, as Back to Ready does. It is refused while the ticket has a task or is starting, and it keeps the ticket's approval, priority and order. With to rejected, the person may add replacedBy, the id of another ticket that is not rejected: the ticket is rejected as replaced, with closedAs replaced and closedFor that id (400 bad_replaced otherwise, 403 for a session's token). With \"moveBlockers\": true as well, each ticket in Triage or Ready that waits for it waits for replacedBy instead, and the answer's movedBlockers lists them."
+ },
+ {
+  "section": "routes",
+  "name": "startTicket",
+  "method": "POST",
+  "path": "/channels/{channel}/tickets/{id}/start",
+  "about": "Start a Ready ticket: a task, a checkout and a worker. A Lead's token is held to its limits."
+ },
+ {
+  "section": "routes",
+  "name": "orderTicket",
+  "method": "POST",
+  "path": "/channels/{channel}/tickets/{id}/order",
+  "about": "{\"before\": id} or {\"after\": id}: a Triage or Ready ticket goes next to another Triage or Ready ticket with the same priority. Usually only the moved ticket is written. When there is no room between two ranks, the Triage and Ready tickets of that priority are numbered again. If the store fails partway, the ranks already written are put back and the answer is 502, or 409 and store_refused when the store refused the change. Those tickets keep a new updatedAt. The person's key, or the token of a PM or Lead you let set the order. Any other session's token gets 403."
+ },
+ {
+  "section": "routes",
+  "name": "proposeTicketChange",
+  "method": "POST",
+  "path": "/channels/{channel}/tickets/{id}/propose",
+  "about": "{\"action\", \"ids\", \"why\", \"commit\"}: proposes to change a Triage or Ready ticket, or, from the Dev of a started ticket's own task, to close it as not needed. action is replace (with one or more ids), merge (with one), close (with none) or blockers (the whole new list, which can be empty). why is up to 500 characters. Nothing changes but the ticket's proposal, which holds it back. The PM's and the Lead's tokens propose, and so does the person's key, when the proposal then says You propose. Refused with 400 when an id is not on the Board, is the ticket itself, or was rejected, for every kind, and when a new blocker already waits for the ticket. A ticket that is starting, started, done or rejected gets 409, or 403 for a session's token, with one exception: the Dev of a started ticket's own task. That Dev sends action close with commit, a hash of 7 to 40 hex digits that must be on the task's base (git merge-base --is-ancestor in the task's repo) and, when the base has a remote, on the remote's copy of it, which the relay fetches first (a base that is not on the remote yet, or a remote that cannot be reached, is refused too), and why, one line of 1 to 500 characters. The task goes to done at once, which frees its slot and desk, the Dev's session ends once it has answered, a not-needed jam is written by the relay, and the ticket stays started with a close proposal that holds the full commit. The answer is did: proposed, or carried out when PM trust is Close and merge and the relay approved it as the PM. Approving it sets the ticket Done with closedAs not-needed and notNeeded (commit, reason, who). Declining it puts the task back to building. That Dev gets 403 for any other action or ticket, 409 not_on_main for a commit that is not on the base, has_pr for a task with a PR and bad_move for a task that is done, and 400 for a missing or malformed commit or reason. See When the work is already on main and Proposals."
+ },
+ {
+  "section": "routes",
+  "name": "adviseTicket",
+  "method": "POST",
+  "path": "/channels/{channel}/tickets/{id}/advice",
+  "about": "{\"answer\", \"of\", \"why\"}: the PM's answer to the check before Autopilot starts a ticket in Triage or Ready. answer is start, first, not-needed, duplicate or part-of. first, duplicate and part-of need of, another ticket's id, and the other two take none. why is 1 to 500 characters. It adds a note and a history step to the ticket. From PM trust Hold and propose, not-needed files a close proposal and duplicate and part-of a merge proposal, and at Close and merge the relay approves it as the PM and notes it. The answer is did: advised, proposed or carried out. Only the standing PM's token, or the newest running PM's when none stands, reaches it, and only while PM trust is above Off: any other token, an older PM's included, and the person's key, gets 403, and so does a ticket that is starting, started, done or rejected. Refused with 400 for an answer or an of that does not fit. See The check before a start."
+ },
+ {
+  "section": "routes",
+  "name": "decideProposal",
+  "method": "POST",
+  "path": "/channels/{channel}/tickets/{id}/proposal",
+  "about": "{\"decision\": \"approve\"} or {\"decision\": \"decline\"}: answers the ticket's proposal. Approving a replace, merge or close rejects the ticket and sets closedAs (replaced, merged or closed) and closedFor (the ids). Approving blockers sets blockedBy. Approving a replace or merge with \"moveBlockers\": true also makes each ticket in Triage or Ready that waits for it wait for the proposal's tickets instead, skipping one that would then wait for itself, and the answer's movedBlockers lists the tickets changed (empty without it). 409 when no proposal waits, or when it no longer fits the Board: then decline it. Only the person's key."
+ },
+ {
+  "section": "routes",
+  "name": "addTicketNote",
+  "method": "POST",
+  "path": "/channels/{channel}/tickets/{id}/note",
+  "about": "{\"text\"}: adds a note to a ticket at any status, 1 to 2000 characters after the relay cleans the text, up to 30 notes on a ticket (409 notes_full after that). A note never changes the ticket's title, body, status, priority or approval, so a Ready ticket you approved stays approved. The answer's ticket has notes, each with by (who wrote it), role (dev, reviewer, pm, lead or null), at and text. Any session's token can send it, except the COO's and the security officer's. Nothing edits or deletes a note. With the GitHub store a note is an issue comment, and an @ before a name is posted with a hidden space after it so it notifies no one. The note reads back as written. See Notes on a ticket."
+ },
+ {
+  "section": "routes",
+  "name": "editTicket",
+  "method": "POST",
+  "path": "/channels/{channel}/tickets/{id}/edit",
+  "about": "Changes any of a ticket's fields, saved together, or none when one is refused: title (1 to 80 characters) and body (up to 8000) of a Triage or Ready ticket; priority, high, normal or low, which puts it last in that priority; kind, a word, or \"\" to take it away (Kind); labels, up to 5, at any status, the list replacing the one there (Labels); mark, \"hold\" or null to clear it (On hold and design tickets); \"replaced\" is refused with bad_mark, since replaced is a rejection; shapes, the tickets this design ticket shapes, while it is in Triage, Ready or Started; and base, another local branch to start from. Each field keeps its own error code, such as bad_title, bad_priority, bad_kind, bad_label, bad_mark, bad_shapes, bad_base or no_base. A jam ticket refuses any priority but high with 409 jam_priority, and giving a ticket that kind raises it to high. A field the ticket's state does not allow gets 409 not_ready, or 403 for a session's token, and a title or base another open ticket in the repo has on that branch gets 409 duplicate. For the PM and the Lead, a ticket you rejected counts too, as in filing. Only the fields that differ are written: the answer's edited lists them, and has unchanged when none do. The PM and the Lead send only title, body and priority, and priority only while you let them set the order (The PM sets the order, The Lead sets priority); anything else gets 403. Any other session's token gets 403. See Editing a ticket."
+ },
+ {
+  "section": "routes",
+  "name": "askPm",
+  "method": "POST",
+  "path": "/channels/{channel}/tickets/ask",
+  "about": "{\"idea\", \"repo\"}: gives the idea to the standing PM when one sits and can take a prompt, and starts no new PM. The idea waits up to a day until it is safe to type, and a second idea does not replace the first. If that PM ends first, or a day passes, the relay logs it and posts on the chat board. The text names the repo the idea is for. With no standing PM it starts a PM for the idea. The answer names the terminal."
+ },
+ {
+  "section": "routes",
+  "name": "listTasks",
+  "method": "GET",
+  "path": "/channels/{channel}/tasks",
+  "about": "List the tasks."
+ },
+ {
+  "section": "routes",
+  "name": "createTask",
+  "method": "POST",
+  "path": "/channels/{channel}/tasks",
+  "about": "Start a task. The body needs a title, and can have repo, brief and base. The answer has the new task."
+ },
+ {
+  "section": "routes",
+  "name": "getTask",
+  "method": "GET",
+  "path": "/channels/{channel}/tasks/{id}",
+  "about": "One task."
+ },
+ {
+  "section": "routes",
+  "name": "moveTask",
+  "method": "POST",
+  "path": "/channels/{channel}/tasks/{id}/move",
+  "about": "{\"to\": ...}: building, in_review, changes_requested, waiting_on_you or done."
+ },
+ {
+  "section": "routes",
+  "name": "resumeTask",
+  "method": "POST",
+  "path": "/channels/{channel}/tasks/{id}/resume",
+  "about": "Bring back the task's worker."
+ },
+ {
+  "section": "routes",
+  "name": "cleanTask",
+  "method": "POST",
+  "path": "/channels/{channel}/tasks/{id}/clean",
+  "about": "Remove the task's checkout. If the checkout holds only files git ignores, Clean up answers 409 with error: \"ignored\" and the list in ignored. Send that list back as { \"ignored\": [...] } to delete them too. A file not on the list is asked about again."
+ },
+ {
+  "section": "routes",
+  "name": "listCheckouts",
+  "method": "GET",
+  "path": "/channels/{channel}/checkouts",
+  "about": "List the checkouts."
+ },
+ {
+  "section": "routes",
+  "name": "createCheckout",
+  "method": "POST",
+  "path": "/channels/{channel}/checkouts",
+  "about": "Start a session in a new checkout. A prompt can have up to 8000 characters, and a longer one is refused with bad_prompt. For a review of a PR, the relay then adds the reviewer's brief, and the verdict ask unless the body has auto. Those do not count toward the limit. A review of a PR can send unlessAt, the commit its last review read. While the PR is still at that commit, nobody starts and the answer says unchanged."
+ },
+ {
+  "section": "routes",
+  "name": "cleanCheckout",
+  "method": "POST",
+  "path": "/channels/{channel}/checkouts/{id}/clean",
+  "about": "Remove one. Files git ignores are asked about as for a task's Clean up."
+ },
+ {
+  "section": "routes",
+  "name": "getReviews",
+  "method": "GET",
+  "path": "/channels/{channel}/reviews",
+  "about": "The automatic reviews (see Automatic review): the two switches, auto and again, and max, each PR with its count, mainMerges (merges of main that left the PR's own changes the same, not counted as rounds), head, pending and waits, and news, what the relay said about the reviews it started, which the page shows once."
+ },
+ {
+  "section": "routes",
+  "name": "setReviews",
+  "method": "POST",
+  "path": "/channels/{channel}/reviews",
+  "about": "Turn a switch of the automatic reviews on or off. Send auto or again, or both, as true or false."
+ },
+ {
+  "section": "routes",
+  "name": "leadStartsReview",
+  "method": "POST",
+  "path": "/channels/{channel}/reviews/lead",
+  "about": "The Lead starts a review of a task's PR: {\"pr\": ...}. Only the Lead's token, under the rules in Tokens."
+ },
+ {
+  "section": "routes",
+  "name": "getPause",
+  "method": "GET",
+  "path": "/channels/{channel}/pause",
+  "about": "Whether the room is paused (see Pause): paused, since, until (null until the person resumes), why (person or usage-limit), now and the reason in words. Only the person. A session's token gets 401."
+ },
+ {
+  "section": "routes",
+  "name": "pauseRoom",
+  "method": "POST",
+  "path": "/channels/{channel}/pause",
+  "about": "Pause the room: no session starts and nothing is typed into a session. {\"until\": \"18:00\"} resumes it by itself then (a clock time, or a full ISO time within 8 days), and {\"now\": true} also sends Esc to each session in a turn. Answers 400 bad_until for a time that is not one. Only the person."
+ },
+ {
+  "section": "routes",
+  "name": "resumeRoom",
+  "method": "POST",
+  "path": "/channels/{channel}/resume",
+  "about": "Resume the room. The messages that waited go in, once each, in the order they were saved. Answers 409 not_paused when it is not paused. Only the person."
+ },
+ {
+  "section": "routes",
+  "name": "getAutopilot",
+  "method": "GET",
+  "path": "/channels/{channel}/autopilot",
+  "about": "What Autopilot does now. Only the person. A session's token gets 401."
+ },
+ {
+  "section": "routes",
+  "name": "setAutopilot",
+  "method": "POST",
+  "path": "/channels/{channel}/autopilot",
+  "about": "Turn Autopilot on or off with {\"on\": true} or false, and limit it with {\"only\": \"T-12, flaky\"}, ticket ids and labels. Only the person. A session's token gets 401."
+ },
+ {
+  "section": "routes",
+  "name": "postVerdict",
+  "method": "POST",
+  "path": "/channels/{channel}/autopilot/verdict",
+  "about": "A reviewer's verdict on the PR it reviews: {\"kind\": \"merge\"} or \"fix\", as ticket.js verdict sends it. Only a reviewer's token."
+ },
+ {
+  "section": "routes",
+  "name": "answerGate",
+  "method": "POST",
+  "path": "/channels/{channel}/autopilot/gate",
+  "about": "The round-3 gate: {\"pr\", \"id\", \"answer\"}, the PR link, a finding's id such as f1, and \"fix\" or \"follow-up\", as ticket.js gate sends it. A technical finding takes the Lead's token, a functional one the PM's, and the person's key answers either. See The round-3 gate."
+ },
+ {
+  "section": "routes",
+  "name": "fixFindings",
+  "method": "POST",
+  "path": "/channels/{channel}/autopilot/fix",
+  "about": "Fix it: {\"task\"}, a task id, ticket id or PR link. The person, or the Lead under the rules in Tokens."
+ },
+ {
+  "section": "routes",
+  "name": "getRules",
+  "method": "GET",
+  "path": "/channels/{channel}/rules",
+  "about": "The standing rules, each with id, text, reason, until (a date, or null for until the person removes it), ended and addedAt. Any session's token can read it (ticket.js rules). See Standing rules."
+ },
+ {
+  "section": "routes",
+  "name": "addRule",
+  "method": "POST",
+  "path": "/channels/{channel}/rules",
+  "about": "Add a standing rule: {\"text\": \"Do not touch payments/\", \"reason\": \"A release is frozen\", \"until\": \"2026-12-04\"}. text and reason are 1 to 200 characters each, and until is a date or null. The room keeps 10 rules, and the 11th gets 409 too_many. A bad field gets 400 with bad_text, bad_reason or bad_until. Only the person: any session's token gets 403 person_only."
+ },
+ {
+  "section": "routes",
+  "name": "changeRule",
+  "method": "POST",
+  "path": "/channels/{channel}/rules/{id}",
+  "about": "Change text, reason or until of a rule. A field left out stays. An unknown id gets 404 no_rule. Only the person."
+ },
+ {
+  "section": "routes",
+  "name": "removeRule",
+  "method": "POST",
+  "path": "/channels/{channel}/rules/{id}/remove",
+  "about": "Remove a rule. An unknown id gets 404 no_rule. Only the person."
+ },
+ {
+  "section": "routes",
+  "name": "getSettings",
+  "method": "GET",
+  "path": "/channels/{channel}/settings",
+  "about": "The settings on the page (see The Settings window, by tab), each with the tab it sits on. Only the person."
+ },
+ {
+  "section": "routes",
+  "name": "setSettings",
+  "method": "POST",
+  "path": "/channels/{channel}/settings",
+  "about": "Change the settings on the page, or set them back to their defaults: {\"values\": {\"wipLimit\": 4}, \"reset\": [\"leadCheckMinutes\"]}. An unknown name gets 400 with unknown_setting, and a value out of range 400 with bad_value. Only the person: a session's token gets 403, so no session changes PM trust."
+ },
+ {
+  "section": "routes",
+  "name": "listSessions",
+  "method": "GET",
+  "path": "/channels/{channel}/terminals",
+  "about": "List the sessions. The list has finished: the latest automatic reviewers that posted and left. Each session has its seat, the id of the person the relay gave it, and who, that person's name (see Which person gets it), its work label (see labels), and its starts, startsLeft, lastStart, refresh, refreshNote and tired (how full its context is, or null: see How tired the Lead is), and the list has the wipLimit."
+ },
+ {
+  "section": "routes",
+  "name": "startSession",
+  "method": "POST",
+  "path": "/channels/{channel}/terminals",
+  "about": "Start a session. The body can have a prompt, up to 8000 characters, which the relay types as the session's first prompt. A longer one is refused with bad_prompt."
+ },
+ {
+  "section": "routes",
+  "name": "setLead",
+  "method": "POST",
+  "path": "/channels/{channel}/terminals/lead",
+  "about": "Make a plain session the Lead (terminal), which saves it and gives it the Lead's brief. Answer the offer to bring it back (asked: true; POST /terminals with resume and lead: true is what Bring back sends). With board: true or false, give or take away its permission to move the board. With starts and total, give it permission to start tickets while fewer than starts tasks are building (1 to one under the WIP limit), total in all (1 to 20), or take it away (starts: 0). With refresh: true or false, start or stop Refresh the Lead. With \"lead\": true, as Settings sends, a grant goes only to the session that is the Lead now, and is refused with not_lead otherwise, so a page that has not seen another session made the Lead does not make the old one the Lead again."
+ },
+ {
+  "section": "routes",
+  "name": "forgetFailedSession",
+  "method": "POST",
+  "path": "/channels/{channel}/terminals/failed",
+  "about": "{\"sessionId\"}: forget a session that could not come back after a restart."
+ },
+ {
+  "section": "routes",
+  "name": "openSessionStream",
+  "method": "GET",
+  "path": "/channels/{channel}/terminals/{id}/stream",
+  "about": "A session's output."
+ },
+ {
+  "section": "routes",
+  "name": "openKeyStream",
+  "method": "GET",
+  "path": "/channels/{channel}/terminals/{id}/keys",
+  "about": "A WebSocket for keys, used by the room page: each text message you send is typed into the session as keys, in the order sent, with the same effect as POST /terminals/{id}/input. It has the same checks as the other session routes: the relay key, this computer, and for a browser the room page's own origin. A request that is refused is answered as an ordinary HTTP error before the connection switches: 400 with bad_channel, 401 without the key, 403 with local_only, held or forbidden (a foreign origin for the cookie, or remote mode refusing), 404 with no_terminal or terminal_off, 409 with ended for a session that has ended, and 426 with upgrade_required for a request that is not a WebSocket one. A session that ends closes the connection with code 1000 and the reason ended; a session that becomes read-only (a seat in a round) closes it with 1008. The relay reads text messages of up to 1 MB and closes the connection on a binary one (1003), a bad frame (1002), text that is not UTF-8 (1007) or a longer message (1009). It pings every 15 seconds and closes a connection that stays silent for two. It sends no message of its own. The page falls back to typeIntoSession when the connection is refused or drops."
+ },
+ {
+  "section": "routes",
+  "name": "typeIntoSession",
+  "method": "POST",
+  "path": "/channels/{channel}/terminals/{id}/input",
+  "about": "Type into a session: {\"data\": \"yes\\r\"} sends the text as keys. A session that has ended answers 409 with ended."
+ },
+ {
+  "section": "routes",
+  "name": "resizeSession",
+  "method": "POST",
+  "path": "/channels/{channel}/terminals/{id}/resize",
+  "about": "Resize a session's screen: {\"cols\": 120, \"rows\": 32}, from 20 to 400 columns and 5 to 200 rows. A value outside that range, or a missing one, is moved to the nearest end of it, so {} gives 20 by 5. The answer has the cols and rows it set."
+ },
+ {
+  "section": "routes",
+  "name": "stopSession",
+  "method": "POST",
+  "path": "/channels/{channel}/terminals/{id}/stop",
+  "about": "Stop a session. A stop of the Lead is refused with 409 and lead unless the body says {\"lead\": true}, as the page sends once you confirm, so a script or test that stops sessions does not stop the Lead by accident. See When the Lead's session ends."
+ },
+ {
+  "section": "routes",
+  "name": "reportContext",
+  "method": "POST",
+  "path": "/channels/{channel}/terminals/context",
+  "about": "Only with a session's own token, as its status line (relay/status-line.js) sends it: {\"session_id\", \"percent\", \"size\"}, how much of its context window that conversation has used. A session_id that is not the session's conversation now is refused with 409, and the relay key with 403. See How tired the Lead is."
+ },
+ {
+  "section": "routes",
+  "name": "endStuckJob",
+  "method": "POST",
+  "path": "/channels/{channel}/floor/end-job",
+  "about": "Ends one stuck job of a session, never the session. A job is stuck when its process tree used no CPU and its output file grew not at all for 30 minutes. Body {\"who\", \"pid\"}: pid is a stuck job's process id, and may be left out when the session has one. A job that is not stuck is refused with 409 and not_stuck. With the relay key, as End it on a Needs you line sends it, who is a terminal id. With a session's token, the Lead ends one by name or task id: only the token of a Lead you let move the board, and only while Let the Lead stop sessions is on, with Autopilot on or off. The Floor read lists each session's stuckJobs. See Stuck jobs."
+ },
+ {
+  "section": "routes",
+  "name": "getFloor",
+  "method": "GET",
+  "path": "/channels/{channel}/floor",
+  "about": "What the Lead sees of the Floor, and each session's desk: ticket, title, column, pr, ciWords, review, doing, next (text and owner) and stop (safe and reason). The Lead's row also has tired, and every other row has null there. A Dev's row has waitsOn while the PR watch is on and its task has an open PR: owner, minutes, why, late and words. Every other row has null there. Each row has seat: lead for the Lead, pm for the PM the room keeps running (the PM's seat), and null for the rest. A Dev's desk has rounds, how many times its PR was reviewed. Each row has menu: null, or, while a menu is open on its screen, text, choices and since (an ISO time). The answer also has ended: one entry for each open task with a PR whose Dev is not running, with ticket, task, pr, title and mergeHold (a reason, or null). The answer also has pm: trust (the rung, 0 to 4), trustName, sortHours and nextSortAt, the time the PM next sorts the Board, or null when it does not. See What the Lead sees and What each desk says."
+ },
+ {
+  "section": "routes",
+  "name": "getPrWatch",
+  "method": "GET",
+  "path": "/channels/{channel}/pr-watch",
+  "about": "Only with the relay key. Whether the PR watch is on, how often it looks (every, seconds), waitMinutes, and one entry for each task with an open PR: pr, task, ticket, the head it last read, and while it is on, who it waits on (owner), minutes, why, late and words."
+ },
+ {
+  "section": "routes",
+  "name": "leadStopsSession",
+  "method": "POST",
+  "path": "/channels/{channel}/floor/stop",
+  "about": "With a session's token, {\"who\"}: the Lead stops one session. Only the token of a Lead you let move the board, and only while Let the Lead stop sessions is on (or RELAY_LEAD_STOPS=1). See What the Lead stops. With the relay key, as the page sends it, {\"who\": terminal id} or {\"all\": true}: you stop one desk, or every desk, that its desk calls safe to stop at that moment. The Lead's desk is never safe to stop. GET /floor also gives leadEnded: null while a Lead runs or nothing is offered back, or, once the Lead's session ended in this run, how it ended (stopped, ended or crashed) and a sentence that says so. One that is not safe is refused with not_safe and the reason. See What each desk says."
+ },
+ {
+  "section": "routes",
+  "name": "markReady",
+  "method": "POST",
+  "path": "/channels/{channel}/ready",
+  "about": "{\"pr\", \"head\", \"text\"}: marks a PR ready to merge. Only the Lead's token, or the relay key. The relay checks the PR with gh, posts one comment headed Ready to merge, adds the ready to merge label, and takes the label off when a new commit lands. A PR that fails a check gets 409 and not_ready, a note with a part missing gets 400, and a gh failure gets 502. See Ready to merge."
+ },
+ {
+  "section": "routes",
+  "name": "getUpdate",
+  "method": "GET",
+  "path": "/channels/{channel}/update",
+  "about": "The relay's folder, and the update under way, if any, with who it waits for. While it waits, update.waitedMinutes says how long it has waited and update.restartsAnywayAt when it restarts the relay even if a session is in a turn (Update waits at most). rollback says which commit failed its check, why, and which commit runs, while the relay runs the commit it went back to, or while the folder is on it after a page-only step went back. While Update goes through merges one at a time, update.step has at, of, name, pr, sha, later, reloads and stopping. note and noteAt say how the last update ended, reloads how many page steps it made, and steps whether Update goes one merge at a time."
+ },
+ {
+  "section": "routes",
+  "name": "startUpdate",
+  "method": "POST",
+  "path": "/channels/{channel}/update",
+  "about": "Fetches for the relay's folder and pulls when the plan says, as Update does. {\"cancel\": true} calls off a restart that is waiting, or stops a loop through merges between steps (One merge at a time)."
+ },
+ {
+  "section": "routes",
+  "name": "getManager",
+  "method": "GET",
+  "path": "/channels/{channel}/manager",
+  "about": "With the relay key, or the manager session's token (the manager as a session). What the manager's watch found: on, how often it looks (every, seconds), how many times it has looked (looks) and when (lastLook), its limits, the checks it counts (pr, name and the commits that check failed on), the problems that open now (key, since and the ticket it filed), the weekly retro's retro (startedAt, runs), the room's trust level and its name (levelName), whether lowersTrust (Let the manager lower the trust level) is on, the trust levels he has lowered in the last notes (lowered: at, key, from, to (or null for no level), saw, said, say), and its last notes: seq, at, kind (brake for a lowering, cap for the one summary note when a look found more problems than it may file tickets for), ticket, task, terminal, reason, say and the ticket it filed."
+ },
+ {
+  "section": "routes",
+  "name": "postManagerLower",
+  "method": "POST",
+  "path": "/channels/{channel}/manager/lower",
+  "about": "Only the manager session's token, and only while Let the manager lower the trust level is on. {\"why\"}: what work cannot get past. The relay lowers the trust level one step, as the watch does, and answers from, to and message. It never raises it: 403 with the switch off, 409 at level 0, 429 after two lowerings in 24 hours."
+ },
+ {
+  "section": "routes",
+  "name": "postManagerNote",
+  "method": "POST",
+  "path": "/channels/{channel}/manager/note",
+  "about": "Only the manager session's token. {\"text\", \"key\", \"ids\"}: a short note for Needs you, with what it saw and what the person can do. It needs a key (the stall it explains) or ids (the ticket ids and PR urls or numbers it is about), and is refused with 400 with neither, or when no id names a ticket (an id with a digit) or a PR. The relay also reads the tickets and PRs named in text (ticket 684, PR 815, a PR url). A note with the same key replaces the old one. It leaves when every ticket and PR it names is closed or merged (at the manager's next look), when the stall its key names is gone, or after a day. At most 5 notes. The answer lists the tickets and prs it recorded."
+ },
+ {
+  "section": "routes",
+  "name": "postManagerRetro",
+  "method": "POST",
+  "path": "/channels/{channel}/manager/retro",
+  "about": "With the relay key, and only from the room page on this computer: starts the weekly retro now, as 202, or 409 not_started when one started less than 10 minutes ago or no manager session runs. With the manager session's token: {\"proposals\": [{\"title\", \"body\"}]}, empty when nothing is worth a change. The relay files at most 3 in Triage, each needing a Moves: line that names an Improving number, adds a note to a ticket that already holds the change (open, or done in the last 30 days), and posts the retro note in #office. The answer has filed (ticket ids), noted (ticket ids), over (how many past 3) and refused (title, why). 400 bad_param without a list, 409 no_retro before any retro started, and 409 already_posted for a second post in one retro (the cap of 3 is for the retro)."
+ },
+ {
+  "section": "routes",
+  "name": "postNeedsYouDismiss",
+  "method": "POST",
+  "path": "/channels/{channel}/needs-you/dismiss",
+  "about": "Only with the relay key. {\"id\", \"cause\"}, both as GET /needs-you gave them: hides that item. It stays hidden while its cause (its words without the counts of time, its task's state and its PR's head) is the same, and shows again when the cause changes or the item leaves the list and comes back. 404 when the item is not on the list, 409 when its cause changed since it was read."
+ },
+ {
+  "section": "routes",
+  "name": "getNeedsYou",
+  "method": "GET",
+  "path": "/channels/{channel}/needs-you",
+  "about": "Only with the relay key. count, and items: one for each thing that needs you, most urgent first, each with kind, who, terminal, task, ticket, pr, line, id, cause (what POST /needs-you/dismiss takes) and link (terminal, url, ticket or stop, fix, a task id, on a hand-over whose Dev says a finding is a bug, and done, a task id, on a merged line, whose PR merged on GitHub). A task's prMerged says the same for its card. Calls neither gh nor git. See Needs you."
+ },
+ {
+  "section": "routes",
+  "name": "getMetrics",
+  "method": "GET",
+  "path": "/channels/{channel}/metrics",
+  "about": "Only with the relay key, and only from the room page on this computer. The numbers behind the Metrics page. ?range= is 1d, 7d (the default) or 30d, and anything else is 400 bad_param. ?format=csv answers the same numbers as CSV, with the columns chart, when, label, series and value, as a download. The JSON has numbers (merged, medianMinutes, waitingOnYouHours, stalledHours, noHelpShare), and one part for each chart: merged, perTicket, where, outcomes, stalls, waits, rounds, desks, load (with delay, the relay's event-loop delay in milliseconds, the 99th percentile of each sample), lead (time to act, what the Lead fixed, passed to the person and never acted on, by kind, and the shared failure channels), findings (total, fixNowShare, labels with the count, fix-now count, false alarms and fixed of each label, days and files), skills (with selfReview: prs, without, share) (calls and sessions in all, and for each role in roles, from the Skill calls in the sessions' logs), spend (the estimated cost, see Cost per ticket and per role), wakes (for the Lead and the PM in roles: groups, each with turns, steps, input, cacheRead, cacheWrite, output and usd, and sessions with medianContext, maxContext and compactions; see What wakes the Lead and the PM), traces (sessions, keys with the label of each failure mode, totals with each one's sessions, count and share of Dev sessions, and days with sessions and, for each key, the sessions with it and, under the key with Share added, the share in percent; see Dev failure modes), pm, briefEval (the date, passed, total and score of the last PM-brief eval report, or only available: false when there is none) and dora (the four DORA measures: deployment, leadTime with ticketToMerge, changeFailure and restore, each with available, and enough for all four, which stay false until the Update record holds minUpdates Updates). The CSV has the same measures as dora rows. It holds only ids, times, counts, states and reason words: no ticket title or body, no prompt and no key."
+ },
+ {
+  "section": "routes",
+  "name": "listFailures",
+  "method": "GET",
+  "path": "/channels/{channel}/failures",
+  "about": "The shared failure channels, open and archived: each with name, check, prs, tickets (linked to it), fixedBy (the PR that merged the fix), openedAt and archived (why, or null). The person and any session on this computer read it. See Shared failure channels."
+ },
+ {
+  "section": "routes",
+  "name": "openFailure",
+  "method": "POST",
+  "path": "/channels/{channel}/failures",
+  "about": "The person, or the Lead while Let the Lead unstick the board is on (403 forbidden otherwise; no other session). {\"check\", \"prs\"}: the failing check and two or more PR links it blocks. Opens #failure-<check> and tells each blocked Dev and the Lead. The room opens one by itself when it sees one check fail on two open PRs, so this is for a failure it did not see. 201 with the failure, 409 open when one is open for that check, 400 bad_param for a missing check or fewer than two PRs."
+ },
+ {
+  "section": "routes",
+  "name": "linkFailureTicket",
+  "method": "POST",
+  "path": "/channels/{channel}/failures/{name}/tickets",
+  "about": "The same callers as POST /failures. {\"ticket\"}: a ticket of this failure, which closes when the fix merges, and which the Lead may then set high and first, and merge with another linked ticket, while no blocked Dev runs. 404 no_failure for a channel that is not an open failure channel, 400 bad_ticket for a ticket the Board does not have."
+ },
+ {
+  "section": "routes",
+  "name": "rerunFailedJob",
+  "method": "POST",
+  "path": "/channels/{channel}/rerun",
+  "about": "The person, or the Lead while Let the Lead unstick the board is on. {\"pr\"}: runs gh run rerun --failed for a failed check of the PR of a task, once for each commit and check, and only for a known flaky check: one an open failure channel names. 409 not_known for any other check, already_rerun for a second ask on the same commit, not_open for a PR that is not open."
+ },
+ {
+  "section": "routes",
+  "name": "leadTell",
+  "method": "POST",
+  "path": "/channels/{channel}/lead/tell",
+  "about": "The Lead only, while Let the Lead unstick the board is on, also while Autopilot is on (403 forbidden with the reason while it is off). {\"who\", \"text\", \"kind\"}: saves one line of up to 500 characters for the session called who (a Floor name, a session id or a task id), typed when it is idle, with From the Lead: in front. 404 no_session, 409 is_lead for the Lead itself, 400 bad_param for no text or a kind that is not a jam kind (the answer lists them). kind is optional: with one, it writes a jam by Lead of that kind. Without one, it writes no jam, since the jam the tell answers is logged by the stuck report. See The Lead unsticks the board."
+ },
+ {
+  "section": "routes",
+  "name": "leadBringBack",
+  "method": "POST",
+  "path": "/channels/{channel}/lead/bring-back",
+  "about": "The Lead only, while Let the Lead unstick the board is on, also while Autopilot is on (403 forbidden with the reason while it is off). {\"task\"}: brings the Dev of a task back, as Bring back does. 404 no_task, and the refusals of Bring back. Writes a jam by Lead. See The Lead unsticks the board."
+ },
+ {
+  "section": "routes",
+  "name": "leadHandBack",
+  "method": "POST",
+  "path": "/channels/{channel}/lead/hand-back",
+  "about": "The Lead only, while Let the Lead unstick the board is on, also while Autopilot is on (403 forbidden with the reason while it is off). {\"task\"}: moves a task Autopilot handed over for a mechanical reason from Waiting on you to In review, and Autopilot takes it from its next pass and gives its PR a review. 409 not_handed for a task Autopilot did not hand over, autopilot_off while Autopilot is off, 403 persons_decision for a hand-over that is the person's decision. Writes a jam by Lead. See The Lead unsticks the board."
+ },
+ {
+  "section": "routes",
+  "name": "leadStopCommand",
+  "method": "POST",
+  "path": "/channels/{channel}/lead/stop-command",
+  "about": "The Lead only, while Let the Lead unstick the board is on, also while Autopilot is on (403 forbidden with the reason while it is off). {\"who\", \"pid\"}: ends one stuck command of a session, as POST /floor/end-job does, never the session, with no need for Let the Lead stop sessions. 409 not_stuck when the session has none. Writes a jam by Lead. See The Lead unsticks the board."
+ },
+ {
+  "section": "routes",
+  "name": "reportStuck",
+  "method": "POST",
+  "path": "/channels/{channel}/stuck",
+  "about": "The Lead only, while Let the Lead unstick the board is on. {\"item\", \"why\", \"kind\"}: names a stuck PR or ticket. kind is required and is one of the jam kinds listed under logJam; 400 bad_param with the list for none or an unknown one. The relay counts the passes in a row that name it with no action (a jam written with POST /jams for the same PR or ticket is the action). On the third, it is on Needs you with why, and the jam log gets a jam with outcome passed. Answers with passes and onNeedsYou. See The Lead unsticks the board."
+ },
+ {
+  "section": "routes",
+  "name": "logJam",
+  "method": "POST",
+  "path": "/channels/{channel}/jams",
+  "about": "Only with the relay key, and only from the room page on this computer: a session's token gets 403 person_only, except the Lead's, which may write while Let the Lead unstick the board is on (403 forbidden while it is off), and then the jam is always by Lead, outcome fixed, and since is when the Lead first named the item with POST /stuck, if it did. Writes one jam you fixed by hand, {\"kind\", \"fix\", \"ticket\", \"pr\", \"since\", \"by\", \"outcome\", \"blocked\"}. outcome is fixed (the default), passed (passed to the person) or seen (seen and never acted on), and blocked is how many PRs a shared failure channel blocked. kind is one of no-first-review, desks-full, news-untold, handed-over, waits-on-state, person-merge, merged-not-done, no-new-commit, main-red, signing-key, workflows-push, dev-idle, tunnel-down, push-refused, stuck-job, stale-cache, out-of-rounds, permission-prompt, news-behind-menu, dev-asks, not-needed, handover-starts-new, flake-blocks, check-blocks, push-hold-red-ci, update-waits, rollback, revert, main-red-long or other, and fix is one line of up to 200 characters. ticket and pr are ids with no spaces, since is when it got stuck (an ISO time, not in the future and not over 90 days ago), and by is you unless given. Anything else is 400 bad_param. See The jam log."
+ },
+ {
+  "section": "routes",
+  "name": "listJams",
+  "method": "GET",
+  "path": "/channels/{channel}/jams",
+  "about": "Only with the relay key, and only from the room page on this computer: a session's token gets 403 person_only. ?range=1d|7d|30d (7d by default, anything else is 400 bad_param) lists the jams logged in the range, oldest first, each with at (when it was logged), kind, ticket, pr, since, fix and by, and, when not the defaults, outcome and blocked, and kinds gives each kind's name. See The jam log."
+ },
+ {
+  "section": "routes",
+  "name": "listOldRelays",
+  "method": "GET",
+  "path": "/channels/{channel}/old-relays",
+  "about": "Only with the relay key. relays: the other relays on this room's state folder that the relay found when it started and that still run, each with pid, file, port, started, paused and worker. See Old relays."
+ },
+ {
+  "section": "routes",
+  "name": "stopOldRelay",
+  "method": "POST",
+  "path": "/channels/{channel}/old-relays/{pid}/stop",
+  "about": "Only with the relay key. Stops a relay on that list, after ps shows again that it is a relay on this folder: {\"ok\": true, \"stopped\": 48435}. A pid not on the list gets 404 with unknown_relay."
+ },
+ {
+  "section": "routes",
+  "name": "getHuddle",
+  "method": "GET",
+  "path": "/channels/{channel}/huddle",
+  "about": "The last report, who can be asked, and whether a huddle is open. Calls neither gh nor git."
+ },
+ {
+  "section": "routes",
+  "name": "getOfficer",
+  "method": "GET",
+  "path": "/channels/{channel}/officers/{role}",
+  "about": "{role} is coo or security. The officer's last report's text, and its session if one is running (The COO, The security officer)."
+ },
+ {
+  "section": "routes",
+  "name": "getOfficerMeasures",
+  "method": "GET",
+  "path": "/channels/{channel}/officers/{role}/measures",
+  "about": "What the officer writes from, worked out now: for the COO, the measures, with the load and headline the last report saw (What the relay measures); for security, what access the sessions run with, by name only, with the gaps the last report saw (What the relay reports on access)."
+ },
+ {
+  "section": "routes",
+  "name": "askOfficer",
+  "method": "POST",
+  "path": "/channels/{channel}/officers/{role}/ask",
+  "about": "Starts the officer with its brief. 409 while one is running."
+ },
+ {
+  "section": "routes",
+  "name": "postOfficerReport",
+  "method": "POST",
+  "path": "/channels/{channel}/officers/{role}/report",
+  "about": "{\"text\"}: saves a report of up to 20000 characters, with the measures. For security, 400 with holds_a_secret when a line looks like it holds a key, and which line, never the value."
+ },
+ {
+  "section": "routes",
+  "name": "startHuddle",
+  "method": "POST",
+  "path": "/channels/{channel}/huddle",
+  "about": "{\"ask\", \"lead\", \"names\"}: runs a huddle. ask sends idle sessions the question. lead: false keeps the report from the Lead."
+ },
+ {
+  "section": "routes",
+  "name": "listChatChannels",
+  "method": "GET",
+  "path": "/channels/{channel}/chat",
+  "about": "The chat channels: name, kind (office, ticket or fun), about, how many posts each keeps now, and archived: null, or when and why a failure channel was archived. A ticket's chat channel is never archived: it is deleted when the ticket closes."
+ },
+ {
+  "section": "routes",
+  "name": "createChatChannel",
+  "method": "POST",
+  "path": "/channels/{channel}/chat",
+  "about": "{\"name\"}: the person makes a fun chat channel. 1 to 24 lower-case letters, digits or dashes. Names like t-5 are kept for tickets. Up to 10."
+ },
+ {
+  "section": "routes",
+  "name": "readChat",
+  "method": "GET",
+  "path": "/channels/{channel}/chat/{name}",
+  "about": "Its posts, oldest first. ?since=N gives only posts after number N, and ?limit=N the newest N. A ticket's chat channel is made when the ticket starts or when someone first posts in it. For an open ticket (Triage, Ready or Started) with no chat channel yet, such as one not started, one you deleted or one that moved back from Done, it answers 200 with no posts and makes nothing. For a ticket that is not open (its chat channel was deleted when it closed), a ticket whose PR has merged, or no ticket, it answers 404. Each post has from, by (relay, person or session), text, and mention or note. The relay's own start post in #office is edited when a start follows it with no other post between: it then has a new number and replaces, the number it had, so ?since=N returns it again under that new number. A reader that keeps posts by number drops the post with that old number, and ignores a replaces that points at no post."
+ },
+ {
+  "section": "routes",
+  "name": "postInChat",
+  "method": "POST",
+  "path": "/channels/{channel}/chat/{name}",
+  "about": "{\"text\"}: a post, up to 500 characters. The relay takes control characters, zero-width characters and bidi controls out of a post first, as it does for a huddle answer and the COO's report, so no text can hide or reorder what prints after it, such as in the Lead's terminal. A session cannot post in #office, and posts at most once every 5 seconds in each ticket's chat channel and once a minute in each fun one. 409 archived in an archived failure channel, for the person too. It makes an open ticket's missing chat channel first, so a first post makes it."
+ },
+ {
+  "section": "routes",
+  "name": "listGames",
+  "method": "GET",
+  "path": "/channels/{channel}/games",
+  "about": "on says whether Games is on. The games in GAMES_REPO: each folder with a game.json, with its name, version, players, needs, ok, and a reason when the relay cannot run it, and the game's own about and metrics when it has them. See Games."
+ },
+ {
+  "section": "routes",
+  "name": "startRound",
+  "method": "POST",
+  "path": "/channels/{channel}/rounds",
+  "about": "While Games is off (the default), 409 games_off and nothing starts. {\"game\", \"seed\", \"settings\", \"seats\", \"watch\", \"capUsd\"}: starts a round of a game, with a fresh session for each seat. 409 while a round runs, and 409 no_boundary where seats cannot get their boundary. 400 for a game that is not ok, with need when a need is what stops it, a seat count outside its players, or a watch that is not all or none."
+ },
+ {
+  "section": "routes",
+  "name": "getCurrentRound",
+  "method": "GET",
+  "path": "/channels/{channel}/rounds/current",
+  "about": "The round that runs, or null: its id, game, state, watch, spentUsd at API prices, unpriced (models with no price here), and its seats (seat, terminal, waiting: \"trust\" while that seat waits on the question about trusting its folder, or null, state, worked, tokens and usd). Never a brief, a role or the truth."
+ },
+ {
+  "section": "routes",
+  "name": "finishRound",
+  "method": "POST",
+  "path": "/channels/{channel}/rounds/current/finish",
+  "about": "Asks the game for its score and reveal, and ends the round. The answer has both."
+ },
+ {
+  "section": "routes",
+  "name": "stopRound",
+  "method": "POST",
+  "path": "/channels/{channel}/rounds/current/stop",
+  "about": "Ends the round with no score."
+ },
+ {
+  "section": "routes",
+  "name": "listRounds",
+  "method": "GET",
+  "path": "/channels/{channel}/rounds",
+  "about": "Past rounds, newest first, kept while the relay runs: id, game, time, spentUsd, seatNames and score only. A round that failed or was stopped has score: null."
+ },
+ {
+  "section": "routes",
+  "name": "getSeatSteps",
+  "method": "GET",
+  "path": "/channels/{channel}/rounds/{id}/seats/{seat}/steps",
+  "about": "What one seat did, read now from Claude Code's transcript of its session: steps, each with kind (brief, prompt, says, runs with its tool, or result) and text, and the seat's tokens, usd and models. found: false before Claude Code writes it. For the round that runs only under Watch all (403 watch_none), and for a past round the relay still keeps. See Games."
+ },
+ {
+  "section": "routes",
+  "name": "play",
+  "method": "POST",
+  "path": "/channels/{channel}/play",
+  "about": "Only with a seat's own token, as relay/play.js sends it (a seat runs it as node \"$OFFICE_PLAY\"): {\"kind\", \"args\"}, one action for that seat. The answer has the game's answer. A body that names a seat gets 400, and any other caller 403."
+ },
+ {
+  "section": "routes",
+  "name": "deleteChatChannel",
+  "method": "POST",
+  "path": "/channels/{channel}/chat/{name}/delete",
+  "about": "The person deletes a chat channel. A ticket's is deleted with its posts and nothing is kept on the ticket. If that ticket is still open, the next post or start makes a new, empty one."
+ }
+]

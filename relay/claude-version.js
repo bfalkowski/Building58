@@ -2,7 +2,7 @@
 // Claude Code's hooks, menus, trust question, status line and transcripts, and Claude Code updates itself,
 // so a new version can change what safe typing reads with no error. TESTED is the range the room was last
 // tested with: the container image pins TESTED.newest (Dockerfile, relay/test/claude-version.test.js), and
-// moving it is a pull request that changes the pin and the range, and relay/test/claude-version.test.js checks that they agree. See docs/manual/how-it-works.html#claude-version.
+// moving it is a pull request that changes the pin and the range, and relay/test/claude-version.test.js checks that they agree.
 //
 //   current() -> { version, oldest, newest, ok } once read, or null
 //   compare(a, b) -> -1, 0 or 1 for two versions like 2.1.330

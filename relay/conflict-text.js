@@ -1,5 +1,5 @@
 // What the relay tells a Dev whose PR conflicts with main: the exact steps, and, after a push that did
-// not clear it, the files that still conflict. See docs/manual/roles.html#conflict-note.
+// not clear it, the files that still conflict.
 'use strict';
 const { execFile } = require('child_process');
 

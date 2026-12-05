@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One command for the PM-brief eval, on the computer that holds the model key (docs/manual/roles.html#pm-brief-eval).
+// One command for the PM-brief eval, on the computer that holds the model key.
 //   npm run pm-brief-eval -- [--branch NAME] [--kit DIR] [--edd DIR] [--start CMD] [--api URL] [--push]
 // It starts the edd-platform API with CMD in DIR, waits for it to answer, runs relay/pm-brief-eval.js on the
 // branch (the branch checked out here, or NAME in a temporary checkout), and stops the API after. The model key

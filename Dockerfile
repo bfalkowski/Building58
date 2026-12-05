@@ -1,4 +1,4 @@
-# A Building58 room in a container. See docs/manual/running.html#container.
+# A Building58 room in a container.
 #
 # The image holds the tools. The volumes hold what must survive a rebuild: the Building58 folder
 # (the relay updates itself there), the state folder, Claude Code's folder and the repos.

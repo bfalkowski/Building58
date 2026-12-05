@@ -2,7 +2,7 @@
 // state, head, mergeable state, checks. The answer goes into relay/gh.js's cache, so Autopilot, the pipeline,
 // the PR watch, chat and the comment loop that ask gh.pr() for a PR get it from here, with no call of their
 // own, for as long as the cache holds it. A call that asks for a fresh read, such as the one before a merge, still goes to GitHub.
-// It runs on a timer (githubPassSeconds) and at once when a task changes state. See docs/manual/how-it-works.html#github-polling.
+// It runs on a timer (githubPassSeconds) and at once when a task changes state.
 'use strict';
 const tasks = require('./tasks.js');
 const config = require('./config.js');

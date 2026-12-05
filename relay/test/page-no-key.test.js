@@ -1,4 +1,4 @@
-// The room page sends no key. The relay's cookie carries it (docs/manual/running.html#relay-key), so
+// The room page sends no key. The relay's cookie carries it, so
 // the page scripts in office/ and shared/ neither read key from the address nor send key=.
 'use strict';
 const test = require('node:test');

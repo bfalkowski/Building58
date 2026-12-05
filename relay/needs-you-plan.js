@@ -2,7 +2,7 @@
 // gathers that state and the Needs you panel on the room page (office/needs-you.js) shows the list. The huddle
 // headline (relay/huddles.js) and the Board's Waiting on you column (office/board-model.js) count from the same
 // list, so all three agree. A plain function with no side effects, so the tests run it without a relay.
-// See docs/manual/roles.html#needs-you.
+//
 //
 //   listOf({ seats, tasks, waits, relays, desks, mains, writes, claude, skills }) -> [{ kind, who, terminal, task, ticket, pr, line, link }]
 //   writeLine(write) -> the line for one GitHub write that failed, which the ticket's card shows too

@@ -1,5 +1,5 @@
 // The COO: when the person asks, a session reads how the room runs and writes a one-page report with
-// at most three recommendations. It proposes only. See docs/manual/roles.html#coo.
+// at most three recommendations. It proposes only.
 //
 // The relay keeps the measures the report needs, from what it already sees. Most come from the tasks'
 // own history (relay/tasks.js) and the Board. What nothing else keeps, this file keeps in coo.json:

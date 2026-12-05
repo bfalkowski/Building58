@@ -4,7 +4,7 @@
 // (the office:tickets stream, or GET /tickets while it does not come) and the day's numbers (GET /metrics).
 // Clicking a seat or a desk picks that session for the Claude Code panel (office:pick). A card or seat that
 // waits on you, or is stuck, gets a steady light and a coloured edge, and pulses once when it first enters
-// the state, never twice and never with reduced motion. See docs/manual/how-it-works.html#front-office.
+// the state, never twice and never with reduced motion.
 (function () {
   'use strict';
   const F = window.OfficeFront;

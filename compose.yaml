@@ -1,6 +1,6 @@
 # One Building58 room. Fill in .env from .env.example, then: docker compose up -d
 # Open http://localhost:8787/office/?channel=office&key=<your RELAY_KEY>
-# See docs/manual/running.html#container.
+#
 services:
   room:
     # The published image, made and tested by .github/workflows/release.yml. To build it from this

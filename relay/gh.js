@@ -7,7 +7,6 @@
 //   - the relay backs off as the hour's calls run out: it reads gh api rate_limit (which costs no call) every
 //     minute, for core and GraphQL (gh pr view spends GraphQL), whichever is lower, polls less often below half, a quarter and a tenth left, and stops polling below 100 until the reset.
 // A call a person or a session asked for (a merge, a comment, a label) always goes through. See
-// docs/manual/how-it-works.html#github-polling.
 'use strict';
 const { execFile } = require('child_process');
 const fs = require('fs');

@@ -4,7 +4,6 @@
 // board. The next look that sees new jams of the kind adds them to that ticket as a note, and files no second one.
 // Once a day it also types the jam summary to the manager session, so the session can judge what the relay cannot.
 // It starts, moves, merges and closes nothing. It keeps its causes in RELAY_MANAGER_JAMS_FILE. See
-// docs/manual/roles.html#manager-jams.
 'use strict';
 const state = require('./state.js');
 const files = require('./store.js');

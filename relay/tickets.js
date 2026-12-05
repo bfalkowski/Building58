@@ -1,6 +1,6 @@
 // Tickets: work that exists before anyone starts on it. Anyone can file one. What an agent files
 // waits in Triage for a person; what a person files is Ready. Starting a ticket makes a task
-// (relay/tasks.js), which brings the checkout and the worker. See docs/manual/roles.html#life.
+// (relay/tasks.js), which brings the checkout and the worker.
 //
 // Where tickets are kept is up to the store: see relay/ticket-stores/local.js.
 'use strict';

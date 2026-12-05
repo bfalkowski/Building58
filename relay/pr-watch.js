@@ -1,6 +1,6 @@
 // The PR watch: the relay keeps every open task PR moving by reading its state on a timer, not by waiting
 // for a hook (T-106). A missed hook, a closed page, a relay restart or a quiet push then costs one look, not a
-// night. See docs/manual/roles.html#pr-watch.
+// night.
 //
 // While the person's switch Watch each open PR is on (Settings, off by default), every prWatchSeconds (120):
 //   1. Each task with an open PR is read: the PR from GitHub (gh pr view: head, checks, mergeable), what the

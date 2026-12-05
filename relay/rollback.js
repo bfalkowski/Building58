@@ -4,8 +4,7 @@
 // saved, within RELAY_ROLLBACK_SECONDS. A pass records the commit as the last good one, in
 // good-commit.json in the state folder. A fail after an Update's restart checks that commit out in the
 // relay's folder and starts the relay again on it, at most once in a row, and never over changes to
-// tracked files. The relay that comes back tells the page (relay/update.js). See
-// docs/manual/running.html#rollback. The install step loads relay/install-deps.js only when it runs, so the
+// tracked files. The relay that comes back tells the page (relay/update.js). The install step loads relay/install-deps.js only when it runs, so the
 // supervisor does not load relay/tasks.js with it.
 'use strict';
 const { execFileSync } = require('child_process');

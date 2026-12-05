@@ -65,13 +65,13 @@ kinds:
       - tests-before-after
       - failing-before: { when: [fix] }
 
-  # The manual and the other Markdown files. The probe is the manual's checks that CI runs for a
-  # docs-only change: links, anchors and no em dashes.
+  # The docs and the other Markdown files. The probe is the API document's check, which CI runs for a
+  # docs-only change.
   docs:
     match: ["docs/**", "**/*.md"]
     risk: low
     needs:
-      - probe: { name: manual, run: "npm ci --ignore-scripts --no-audit --no-fund && node relay/test/run.js relay/test/manual.test.js" }
+      - probe: { name: openapi, run: "npm ci --ignore-scripts --no-audit --no-fund && node relay/test/run.js relay/test/openapi.test.js" }
 
   # Flaky tests: 5 labeled defects (category "flaky test"). A sixth, D-066, review saw and left
   # for later, so it is a deferral and not in source. Each was a test that raced a timer or a

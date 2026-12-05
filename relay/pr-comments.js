@@ -1,6 +1,6 @@
 // Review comments reach the Dev: for each task with a PR that is not done, and each session with no
 // task that opened a PR (relay/session-prs.js, T-293), the relay asks gh for new comments and reviews on
-// that PR, and tells the Dev about them. See docs/manual/roles.html#findings.
+// that PR, and tells the Dev about them.
 //
 // A session's watch is shaped like a task, so the code below calls both a task. Only a real task has a
 // card to move, a ticket's chat to tell, or Autopilot to hold. A session's watch ends when the session is

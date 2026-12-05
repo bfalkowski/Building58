@@ -614,14 +614,14 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
       <button class="btn" id="cc-pause" type="button" aria-pressed="false" data-needs-relay>Pause</button>
       <button class="btn" id="cc-update" type="button" data-needs-relay>Update</button>
       <button class="btn" id="cc-update-off" type="button" hidden>Call off the restart</button>
-      <a class="btn ob-help" href="../docs/manual/roles.html" target="_blank" rel="noopener" title="How work moves" aria-label="How work moves">?</a>
+      <a class="btn ob-help" href="https://docs.building58.ai/concepts/roles" target="_blank" rel="noopener" title="How work moves" aria-label="How work moves">?</a>
     </div>
     <span id="cc-update-note" role="status" hidden></span>
     <div id="office-notes">
       <p class="cc-ask" id="cc-paused" role="status" hidden><span></span></p>
-      <p class="cc-ask" id="no-relay" role="status" hidden><span><b>No relay.</b> This page is not connected to a relay, so the room plays on its own. Press <b>Run a demo</b> to watch three pretend sessions at work. Live Claude Code sessions, tickets and Update need the relay on your own computer: <code>RELAY_KEY=pick-a-key npm run office</code>. <a class="help-link" href="../docs/manual/running.html#no-relay" target="_blank" rel="noopener">What this means</a></span><button class="btn" id="no-relay-demo" type="button">Run a demo</button></p>
-      <p class="cc-ask" id="key-warn" role="alert" hidden><span>This page's key is not the relay's key, so nothing on this page reaches the relay. Open the room with the key the relay was started with (<code>RELAY_KEY</code>): the link <code>npm run office</code> printed has it, after <code>key=</code>. <a class="help-link" href="../docs/manual/running.html#wrong-key" target="_blank" rel="noopener">What this means</a></span></p>
-      <p class="cc-ask" id="cc-hooks-warn" role="status" hidden><span>The room hooks in ~/.claude/settings.json run <code id="cc-hooks-from"></code>, not this relay's copy, so sessions run old hook code and newer features fail without a message. To fix it, run: <code id="cc-hooks-fix"></code> <a class="help-link" href="../docs/manual/running.html#hooks-checkout" target="_blank" rel="noopener">What this means</a></span></p>
+      <p class="cc-ask" id="no-relay" role="status" hidden><span><b>No relay.</b> This page is not connected to a relay, so the room plays on its own. Press <b>Run a demo</b> to watch three pretend sessions at work. Live Claude Code sessions, tickets and Update need the relay on your own computer: <code>RELAY_KEY=pick-a-key npm run office</code>.</span><button class="btn" id="no-relay-demo" type="button">Run a demo</button></p>
+      <p class="cc-ask" id="key-warn" role="alert" hidden><span>This page's key is not the relay's key, so nothing on this page reaches the relay. Open the room with the key the relay was started with (<code>RELAY_KEY</code>): the link <code>npm run office</code> printed has it, after <code>key=</code>.</span></p>
+      <p class="cc-ask" id="cc-hooks-warn" role="status" hidden><span>The room hooks in ~/.claude/settings.json run <code id="cc-hooks-from"></code>, not this relay's copy, so sessions run old hook code and newer features fail without a message. To fix it, run: <code id="cc-hooks-fix"></code></span></p>
     </div>
   </div>
 
@@ -650,7 +650,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
               <span class="huddle-label" id="huddle-label">Huddle</span>
               <button class="btn" id="huddle-free" type="button" title="Reads what the relay, git and gh already know. Asks no session.">Status report</button>
               <button class="btn" id="huddle-ask" type="button" disabled>Ask idle workers too (nobody is idle)</button>
-              <a class="help-link" href="../docs/manual/roles.html#huddles" target="_blank" rel="noopener" title="Huddles in the manual" aria-label="Huddles in the manual">?</a>
+             
             </div>
             <p class="huddle-what" id="huddle-what">One short report on everyone, with what needs you first. Asking idle workers adds a one-line answer from each.</p>
           </div>
@@ -741,7 +741,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
       <h2 id="board-title">Board</h2>
       <p id="board-info">Tickets wait here until someone starts them.</p>
       <a class="help-link" id="board-tab" href="board.html" target="_blank" rel="noopener">Open in its own tab</a>
-      <a class="help-link" href="../docs/manual/roles.html" target="_blank" rel="noopener">How work moves</a>
+      <a class="help-link" href="https://docs.building58.ai/concepts/roles" target="_blank" rel="noopener">How work moves</a>
     </header>
     <form id="ticket-form" autocomplete="off">
       <input id="ticket-title" type="text" maxlength="80" placeholder="Title, or an idea for the PM to split up" aria-label="Ticket title">
@@ -800,7 +800,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
     <header>
       <h2 id="games-title">Games</h2>
       <p id="games-info">A round of a game from GAMES_REPO. Each seat is a fresh session.</p>
-      <a class="help-link" href="../docs/manual/running.html#games-panel" target="_blank" rel="noopener">Games in the manual</a>
+     
     </header>
     <ol id="game-list" aria-label="Games"></ol>
     <form id="game-form" autocomplete="off" novalidate>
@@ -882,7 +882,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
     <summary>Use your own terminal instead</summary>
     <p>Add the room hooks to <code>~/.claude/settings.json</code> once, then every new <code>claude</code> session on this computer gets a worker here while the relay runs. You can watch those sessions but only type into the ones added above:</p>
     <pre>RELAY_KEY=pick-a-key npm run office:hooks</pre>
-    <p>To take them out: <code>node relay/office-hook.js --uninstall</code>. Each hook event is trimmed before it leaves the hook: skill names, file names and the first two words of shell commands. Prompts are not sent unless you set <code>OFFICE_SHOW_PROMPTS=1</code>. See <a href="../docs/manual/how-it-works.html#hook-sends" target="_blank" rel="noopener">what the hook sends</a>.</p>
+    <p>To take them out: <code>node relay/office-hook.js --uninstall</code>. Each hook event is trimmed before it leaves the hook: skill names, file names and the first two words of shell commands. Prompts are not sent unless you set <code>OFFICE_SHOW_PROMPTS=1</code>.</p>
   </details>
 
   <dialog id="settings" aria-labelledby="settings-title">
@@ -920,7 +920,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
       <section aria-labelledby="set-cfg-room-title"><h3 id="set-cfg-room-title">Sessions and updates</h3><div id="set-cfg-room"></div></section>
       </div>
       <div class="set-panel" role="tabpanel" id="set-panel-chat" aria-labelledby="set-tab-chat" tabindex="0" hidden>
-      <section aria-labelledby="set-huddle-title"><h3 id="set-huddle-title">Huddle</h3><p class="set-what">A huddle is one short report on everyone in the room, which you start with the Huddle buttons at the top of the Floor. <a class="help-link" href="../docs/manual/roles.html#huddles" target="_blank" rel="noopener">Huddles in the manual</a></p><div class="set-row" id="huddle-lead-label"><div><label><input id="huddle-lead" type="checkbox" checked> Send each status report to the Lead (one Lead turn each)</label></div><p class="set-what">On: each Status report from the Floor is also typed into the Lead's session, so the Lead knows where everyone is. Each one spends one Lead turn. With no Lead running, nobody is told. Off: nothing is sent and nothing is spent. This browser keeps your choice.</p></div></section>
+      <section aria-labelledby="set-huddle-title"><h3 id="set-huddle-title">Huddle</h3><p class="set-what">A huddle is one short report on everyone in the room, which you start with the Huddle buttons at the top of the Floor.</p><div class="set-row" id="huddle-lead-label"><div><label><input id="huddle-lead" type="checkbox" checked> Send each status report to the Lead (one Lead turn each)</label></div><p class="set-what">On: each Status report from the Floor is also typed into the Lead's session, so the Lead knows where everyone is. Each one spends one Lead turn. With no Lead running, nobody is told. Off: nothing is sent and nothing is spent. This browser keeps your choice.</p></div></section>
       <section aria-labelledby="set-cfg-chat-title"><h3 id="set-cfg-chat-title">Chat and huddles</h3><div id="set-cfg-chat"></div></section>
       </div>
       <div class="set-panel" role="tabpanel" id="set-panel-advanced" aria-labelledby="set-tab-advanced" tabindex="0" hidden>

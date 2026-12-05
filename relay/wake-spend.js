@@ -1,7 +1,7 @@
 // What woke the Lead and the PM, and what each wake cost (1065).
 // Claude Code's transcript of a session holds each prompt and each model step. A turn is one prompt and the
 // steps after it, up to the next prompt. This file puts each step under the group of the prompt that started
-// its turn, from how the prompt starts (docs/manual/how-it-works.html, "What wakes the Lead and the PM").
+// its turn, from how the prompt starts.
 // It keeps counts, tokens and dollars only, never a prompt's text. The dollars come from the price table in
 // relay/seat-steps.js. A step's context is its input, cache write and cache read tokens.
 'use strict';

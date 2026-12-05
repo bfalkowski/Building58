@@ -1,6 +1,6 @@
 // What the manager sees (relay/manager-watch.js): six signs that work is stuck, read from a board the watch
 // builds from what the relay already keeps. Plain functions with no side effects, so the tests can give each
-// sign a fake board. See docs/manual/roles.html#manager-watch.
+// sign a fake board.
 //
 //   findings(board) -> [{ key, kind, ticket, task, terminal, repo, title, reason, say, about: { tasks, tickets, prs } }]
 //   clears(board, alerts) -> [{ ticket, why }]: the open alert tickets whose cause is gone

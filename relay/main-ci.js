@@ -1,6 +1,6 @@
 // Main's CI: whether the last CI run on main passed, for each repo this room works in. Two PRs that each
 // pass can break main when they merge minutes apart, so CI runs on each push to main, and a red main is
-// shown where the person and the Lead look. See docs/manual/roles.html#red-main.
+// shown where the person and the Lead look.
 //
 // Every mainCiPollSeconds (Settings, 120) the relay asks gh run list --branch <base> --event push once for
 // each repo and base branch that a task of this room uses, and for each one Autopilot is about to start a
