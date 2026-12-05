@@ -27,6 +27,7 @@ test('a finding that quotes verdict fix does not beat the closing verdict line',
   assert.strictEqual(countsAsReview(body, 'merge'), true);
   assert.strictEqual(countsAsReview(body, 'fix'), false);
   assert.strictEqual(countsAsReview(body.replace('Verdict: merge', 'Verdict: fix'), 'fix'), true);
+  assert.strictEqual(countsAsReview(REAL + '\n> Verdict: fix, quoted from the Dev reply, so it is not mine.\n', 'merge'), true, 'a quote line is not a verdict line');
   assert.strictEqual(countsAsReview('## Review of 04fe778\n\nVerdict: fix here, I read and ran all the tests.\n\nVerdict: merge\n', 'merge'), true, 'the last verdict line wins');
 });
 
