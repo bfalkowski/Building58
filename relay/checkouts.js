@@ -380,4 +380,4 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { forPm, pmBaseOf, parseRemote, roomKnows, unsecret, quietEnv, handle, create, sweep, onExitFor, onReview, useAsk, busy: () => making };
+module.exports = { forPm, pmBaseOf, parseRemote, roomKnows, githubRemotes, unsecret, quietEnv, handle, create, sweep, onExitFor, onReview, useAsk, busy: () => making };

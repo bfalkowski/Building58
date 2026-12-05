@@ -48,6 +48,7 @@ const TAIL = 16 * 1024, SETTLED = 1500, AFTER_TRUST = 400;
 const { claim } = require('./lockfile.js');
 const sessionEnv = require('./session-env.js');
 const seatBoundary = require('./seat-boundary.js');
+const websocket = require('./websocket.js');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const channels = new Map();
 function termsOf(channel) {
@@ -394,7 +395,7 @@ function start(channel, body, ctx, onExit, own) {
   if (resume) forgetFailed(channel, resume);
   const talked = adopted ? !!adopted.talked : !!resume;
   const t = { id, channel, cwd, from: body.from || null, title: body.title ? String(body.title).slice(0, 80) : null, task: body.task || null, role: body.role || null, pr: body.pr || null, token, lead, standing: !!(own && own.standing) || !!(kept && kept.standing), board, merge, starts, startsLeft, talked, spoke: adopted ? !!(adopted.spoke || adopted.talked) : talked, state: 'idle', message: null, drafting: false, sinceKey: null, screen: screens.open(cols, rows), lastEnterAt: 0, lastActAt: Date.now(), lastOutAt: 0, tail: '', sessionId, startedAt: new Date().toISOString(), hooks: global ? 'global' : 'session', cols, rows,
-    io: null, out: [], outSize: 0, viewers: new Set(), exited: false, exitCode: null, pendingOut: [], flush: null, reviewOf: (own && own.reviewOf) || null, round: (own && own.round) || null, posted: null, ending: null };
+    io: null, out: [], outSize: 0, viewers: new Set(), keySockets: new Set(), exited: false, exitCode: null, pendingOut: [], flush: null, reviewOf: (own && own.reviewOf) || null, round: (own && own.round) || null, posted: null, ending: null };
   if (restoring && resume && !adopted) { t.restoredAt = Date.now(); t.tries = restoring.tries || 0; }
   if (restoring) {
     t.seat = typeof restoring.seat === 'string' ? restoring.seat : null;
@@ -436,6 +437,7 @@ function start(channel, body, ctx, onExit, own) {
     setTimeout(() => {
       flushOut(t);
       for (const v of t.viewers) sse(v, 'exit', { code: t.exitCode, stopped: !!t.stopped });
+      for (const c of [...t.keySockets]) c.close(1000, 'ended');
       terms.delete(id);
       screens.close(t.screen); t.screen = null;
     }, 30);
@@ -863,10 +865,43 @@ function startPrompted(channel, body, ctx) {
   return r;
 }
 
+function typeInto(t, data) {
+  if (typeof data !== 'string' || !data) return;
+  if (/\r/.test(data) && questionOnScreen(t) === 'trust') t.trustAnswered = true;
+  t.io.write(data);
+  if (/[\r\n]/.test(data)) t.spoke = true;
+  t.typedAt = Date.now();
+  noteTyping(t, data);
+  if (/[^\x1b]/.test(data.replace(X10_MOUSE, '').replace(ANSI, ''))) {
+    t.keyedAt = Date.now();
+    if (t.reviewOf) keepReviewer(t);
+  }
+}
+function keys(req, socket, head, channel, id, port) {
+  const refuse = (status, words, error, message) => websocket.refuse(socket, status, words, error, message);
+  const deny = localOnly(req, port);
+  if (deny) return refuse(403, 'Forbidden', 'local_only', deny);
+  if (!ENABLED) return refuse(404, 'Not Found', 'terminal_off', 'The terminal is off. Start the relay with npm run office, or with RELAY_TERMINAL=1.');
+  const t = find(channel, id);
+  if (!t) return refuse(404, 'Not Found', 'no_terminal', 'No such session on this channel.');
+  const held = guarded ? guarded(channel, t, 'input') : null;
+  if (held) return refuse(403, 'Forbidden', 'held', held);
+  if (t.exited) return refuse(409, 'Conflict', 'ended', 'That session has ended.');
+  const conn = websocket.accept(req, socket, head, {
+    text(data) {
+      if (t.exited) { conn.close(1000, 'ended'); return; }
+      const refused = guarded ? guarded(channel, t, 'input') : null;
+      if (refused) { conn.close(1008, refused); return; }
+      typeInto(t, data);
+    },
+    closed() { t.keySockets.delete(conn); }
+  });
+  t.keySockets.add(conn);
+}
 let guarded = null;
 const guard = (fn) => { guarded = fn; };
 async function handle(req, res, channel, rest, ctx) {
-  const route = rest.match(/^\/terminals(?:\/([0-9a-f]{12})(?:\/(stream|input|resize|stop))?)?$/);
+  const route = rest.match(/^\/terminals(?:\/([0-9a-f]{12})(?:\/(stream|input|keys|resize|stop))?)?$/);
   const isLead = rest === '/terminals/lead', isFailed = rest === '/terminals/failed', isContext = rest === '/terminals/context';
   if (!route && !isLead && !isFailed && !isContext) { if (!/^\/terminals(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown terminal route.'); return true; }
   const deny = localOnly(req, ctx.port);
@@ -912,20 +947,11 @@ async function handle(req, res, channel, rest, ctx) {
     req.on('close', () => { clearInterval(ping); t.viewers.delete(res); });
     return true;
   }
+  if (req.method === 'GET' && verb === 'keys') { ctx.problem(res, 426, 'upgrade_required', 'This route is a WebSocket. Send an Upgrade: websocket request.'); return true; }
   if (req.method === 'POST' && verb === 'input') {
     const body = await ctx.readJson(req);
     if (t.exited) { ctx.problem(res, 409, 'ended', 'That session has ended.'); return true; }
-    if (typeof body.data === 'string' && body.data) {
-      if (/\r/.test(body.data) && questionOnScreen(t) === 'trust') t.trustAnswered = true;
-      t.io.write(body.data);
-      if (/[\r\n]/.test(body.data)) t.spoke = true;
-      t.typedAt = Date.now();
-      noteTyping(t, body.data);
-      if (/[^\x1b]/.test(body.data.replace(X10_MOUSE, '').replace(ANSI, ''))) {
-        t.keyedAt = Date.now();
-        if (t.reviewOf) keepReviewer(t);
-      }
-    }
+    typeInto(t, body.data);
     ctx.send(res, 200, { ok: true }); return true;
   }
   if (req.method === 'POST' && verb === 'resize') {
@@ -990,4 +1016,4 @@ function agentFor(req) {
 const all = (channel) => [...termsOf(channel).values()].filter((t) => !t.exited);
 const everyone = () => [...channels.values()].flatMap((terms) => [...terms.values()].filter((t) => !t.exited));
 
-module.exports = { noteUsageLimit, checkUsageLimit, setLead, screenOf, isClosing: () => closing, isUpdating: () => updating(), DESKS: MAX_TERMINALS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
+module.exports = { noteUsageLimit, checkUsageLimit, setLead, screenOf, isClosing: () => closing, isUpdating: () => updating(), DESKS: MAX_TERMINALS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };

@@ -21,7 +21,8 @@
 //             counts. The post starts a check at once, and relay/merge-hold.js holds a merge until a check
 //             that worked has listed that link (seen), since GitHub may list a new comment late (T-229). A
 //             link that is not a comment's is seen by the first check that worked and lists a review sent
-//             after the post. After MAX_MISSES checks that worked and did not list it, the task goes to the person. A
+//             after the post. After MAX_MISSES checks that worked, over at least RELAY_UNLISTED_MIN_MS
+//             (5 minutes), did not list it, the PR goes to the person on the stuck list. A
 //             check asked for while one runs waits for it, then runs on its own, since the one under way
 //             may have begun before the post.
 //
@@ -36,6 +37,7 @@ const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const chat = require('./chat.js');
 const sessionPrs = require('./session-prs.js');
+const stuckLog = require('./stuck.js');
 
 const door = require('./gh.js');
 const GH_LIMIT = 20000;
@@ -43,6 +45,7 @@ const config = require('./config.js');
 const TICK = 2000;
 const CLOCK_MARGIN = 60 * 1000;
 const MAX_MISSES = 5;
+const MIN_UNLISTED_MS = process.env.RELAY_UNLISTED_MIN_MS && process.env.RELAY_UNLISTED_MIN_MS >= 0 ? Number(process.env.RELAY_UNLISTED_MIN_MS) : 5 * 60 * 1000;
 const MAX_LINKS = 5;
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;
 const ITEM_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+#(?:issuecomment-|pullrequestreview-|discussion_r)\d+$/;
@@ -101,6 +104,7 @@ async function closed(pr) {
 function endSession(channel, w, why) {
   if (!sessionPrs.end(channel, w.id)) return;
   delivery.drop(channel, KEY(w));
+  stuckLog.clear(channel, 'pr ' + w.pr);
   log('Stopped watching ' + w.pr + ' for ' + whose(w) + ': ' + why + '.');
 }
 async function touchedOf(task, a, b) {
@@ -147,7 +151,7 @@ async function check(channel, task) {
     if (ITEM_URL.test(p.url) ? got.items.some((i) => i.url === p.url) : got.items.some((i) => i.kind === 'r' && i.at !== null && i.at >= sent)) p.seen = true;
     else {
       p.misses = (p.misses || 0) + 1;
-      if (p.misses >= MAX_MISSES && !p.gaveUp) { p.gaveUp = true; unlisted(channel, task, p); }
+      if (p.misses >= MAX_MISSES && Date.now() - Date.parse(p.at) >= MIN_UNLISTED_MS && !p.gaveUp) { p.gaveUp = true; unlisted(channel, task, p); }
     }
     saveOf(task);
   }
@@ -184,6 +188,7 @@ function unlisted(channel, task, p) {
   const why = 'The review the room posted on ' + task.pr + (p.url !== task.pr ? ' (' + p.url + ')' : '') + ' was not listed by ' + MAX_MISSES + ' comment checks that worked, so it may have been deleted.';
   recordOf(task, { type: 'review', note: why });
   saveOf(task);
+  stuckLog.raise(channel, { kind: 'handed-over', id: 'pr ' + task.pr, text: (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why });
   if (!task.session) onUnlisted(channel, task, why);
 }
 function held(channel, task, url) {
@@ -219,6 +224,8 @@ function tell(channel, task, pr, links, opts) {
 }
 let verdictOf = () => null, onHold = () => {}, onUnlisted = () => {}, handedOver = () => false;
 const useVerdicts = (fn) => { verdictOf = fn; };
+let gated = () => false;
+const useGates = (fn) => { gated = fn; };
 const useHolds = (fn) => { onHold = fn; };
 const useUnlisted = (fn) => { onUnlisted = fn; };
 const useHandOvers = (fn) => { handedOver = fn; };
@@ -227,20 +234,21 @@ const FOLLOW_UP = 'File a ticket only for a finding that is a real bug or risk o
 const FIX = 'Read each one with gh, then fix or dispute each finding, reply on the PR, and push. Fix each blocking and fix-now finding in this PR. A finding marked follow-up needs no push. ' + FOLLOW_UP;
 const MERGE = 'The review\'s verdict says merge, so do not push for its findings. Read each one with gh and reply on the PR. ' + FOLLOW_UP +
   ' Then stop. If you think a finding marked follow-up is really a bug in this PR, say so in a new reply that starts with ' + DEV_MARK + ' and has ' + HOLD_MARK + ' on its next line, and push no fix: the PR then waits on the person. An edited reply does not count. A failing check and a conflict with main are still yours: fix the check, or merge main, and push only that.';
+const GATED = 'The review is at the round-3 gate: the Lead and the PM decide which findings are fixed in this PR. Do not push for them and do not reply to them now. The room tells you in its own message which to fix. A failing check and a conflict with main are still yours: fix the check, or merge main, and push only that.';
 const PUSH_HOLD = ' Until a later review or the person says fix, or the PR merges, git push in the task\'s checkout refuses any commit but a merge of main.';
 const mergeVerdict = (channel, p) => !p.before && !p.blocks && verdictOf(channel, p.pr, p.links.map((url) => ({ url, at: (p.times || {})[url] || null }))) === 'merge';
-function message(p, merge, session) {
+function message(p, merge, session, gate) {
   const shown = p.links.slice(0, MAX_LINKS), more = p.count - shown.length;
   const what = p.before ? p.count + ' comment' + (p.count === 1 ? '' : 's') + ' that ' + (p.count === 1 ? 'was' : 'were') + ' there before the room watched it, some maybe dealt with already' : plural(p.count);
   return 'There is news on your pull request ' + p.pr + ': ' + what + ', at ' + shown.join(' ') + (more > 0 ? ' and ' + more + ' more on the PR' : '') +
-    '. ' + (merge ? MERGE + (session ? '' : PUSH_HOLD) : FIX) + ' Start each reply you post with ' + DEV_MARK + ' so the room does not send it back to you.';
+    '. ' + (gate ? GATED : merge ? MERGE + (session ? '' : PUSH_HOLD) : FIX) + ' Start each reply you post with ' + DEV_MARK + ' so the room does not send it back to you.';
 }
 const queuedFor = new Map();
 const ownerOf = (task) => (task.owner ? task.owner.terminal + '/' + task.owner.sessionId : '');
 function queue(channel, task) {
   const p = task.reviews.pending;
   queuedFor.set(channel + '/' + task.id, ownerOf(task));
-  delivery.save(channel, { key: KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, text: message(p, p.merge = mergeVerdict(channel, p), task.session), on: (what) => { if (what === 'delivered') delivered(channel, task.id, p); } });
+  delivery.save(channel, { key: KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, text: message(p, p.merge = mergeVerdict(channel, p), task.session, !p.before && !p.merge && gated(channel, p.pr)), on: (what) => { if (what === 'delivered') delivered(channel, task.id, p); } });
 }
 function delivered(channel, id, p) {
   const task = findOf(channel, id);
@@ -386,4 +394,4 @@ config.every('reviewPollSeconds', poll, 5000);
 setInterval(tick, TICK).unref();
 
 
-module.exports = { itemsOf, noteHook, tell, poll, checkNow, reviewPosted, useVerdicts, useHolds, useUnlisted, useHandOvers, isNews, FIX, DEV_MARK, TOLD_MARK, HOLD_MARK };
+module.exports = { itemsOf, noteHook, tell, poll, checkNow, reviewPosted, useVerdicts, useGates, useHolds, useUnlisted, useHandOvers, isNews, FIX, DEV_MARK, TOLD_MARK, HOLD_MARK };

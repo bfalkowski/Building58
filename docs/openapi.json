@@ -302,6 +302,58 @@
         }
       }
     },
+    "/channels/{channel}/autopilot/gate": {
+      "post": {
+        "tags": [
+          "Autopilot"
+        ],
+        "summary": "Answer gate",
+        "description": "The round-3 gate: {\"pr\", \"id\", \"answer\"}, the PR link, a finding's id such as f1, and \"fix\" or \"follow-up\", as ticket.js gate sends it. A technical finding takes the Lead's token, a functional one the PM's, and the person's key answers either. See The round-3 gate.\n\nTokens: the relay key, and the token of a PM, the Lead. A route a token reaches can still refuse it, as the description says.\n\nFrom docs/manual/relay.html#routes.",
+        "operationId": "answerGate",
+        "x-tokens": [
+          "a PM",
+          "the Lead"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
     "/channels/{channel}/autopilot/verdict": {
       "post": {
         "tags": [
@@ -3971,6 +4023,47 @@
             }
           }
         }
+      }
+    },
+    "/channels/{channel}/terminals/{id}/keys": {
+      "get": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Open key stream",
+        "description": "A WebSocket for keys, used by the room page: each text message you send is typed into the session as keys, in the order sent, with the same effect as POST /terminals/{id}/input. It has the same checks as the other session routes: the relay key, this computer, and for a browser the room page's own origin. A request that is refused is answered as an ordinary HTTP error before the connection switches: 400 with bad_channel, 401 without the key, 403 with local_only, held or forbidden (a foreign origin for the cookie, or remote mode refusing), 404 with no_terminal or terminal_off, 409 with ended for a session that has ended, and 426 with upgrade_required for a request that is not a WebSocket one. A session that ends closes the connection with code 1000 and the reason ended; a session that becomes read-only (a seat in a round) closes it with 1008. The relay reads text messages of up to 1 MB and closes the connection on a binary one (1003), a bad frame (1002), text that is not UTF-8 (1007) or a longer message (1009). It pings every 15 seconds and closes a connection that stays silent for two. It sends no message of its own. The page falls back to typeIntoSession when the connection is refused or drops.\n\nTokens: the relay key only.\n\nFrom docs/manual/relay.html#routes.",
+        "operationId": "openKeyStream",
+        "x-tokens": [],
+        "responses": {
+          "101": {
+            "description": "Switches to a WebSocket: each text message is typed into the session as keys."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The session's id on the relay.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{12}$"
+            }
+          }
+        ]
       }
     },
     "/channels/{channel}/terminals/{id}/resize": {

@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { forPr, ciOf, nextTicket, heldBack, whyNoneAllowed } = require('../autopilot-plan.js');
+const plan = require('../autopilot-plan.js');
 
 const HEAD = 'a'.repeat(40);
 const green = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
@@ -360,4 +361,17 @@ test('the no check count restarts on a new head and clears when checks, a draft 
     assert.strictEqual(r.act, 'wait');
     assert.strictEqual(r.track.noCheckSince, null);
   }
+});
+
+test('a conflict names the task\'s base, and main when the base is not given', () => {
+  const dirty = pr({ mergeStateStatus: 'DIRTY' });
+  const gone = forPr(dirty, FILES, null, 0, 3, true, undefined, '', 'develop');
+  assert.match(gone.why, /conflicts with develop, so no review starts until it is merged, but its Dev is not running, so Autopilot brings it back to merge develop\./);
+  assert.strictEqual(forPr(dirty, FILES, null, 0, 3, false, undefined, '', 'develop').why, 'It conflicts with develop, so no review starts until it is merged.');
+  assert.match(forPr(dirty, FILES, null, 0, 3, true).why, /conflicts with main.*merge main\./);
+  assert.strictEqual(plan.baseOf({ base: 'develop' }), 'develop');
+  assert.strictEqual(plan.baseOf({}), 'main');
+  const turn = { touches: true, seen: 1, seq: 2, asked: null, head: 'h', turn: '9', me: '7' };
+  assert.match(plan.apiTurn(Object.assign({ base: 'develop' }, turn)).why, /PR 9 merges develop first, so develop holds still/);
+  assert.match(plan.apiTurn({ touches: true, seen: 1, seq: 2, asked: { seq: 2, head: 'h' }, head: 'h', turn: '7', me: '7', base: 'develop' }).why, /asked to merge develop before it merges/);
 });

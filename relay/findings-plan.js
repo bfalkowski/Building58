@@ -26,7 +26,7 @@ function finding(line, label, known) {
   const w = body.match(WEIGHT), s = body.match(SIDE), p = body.match(PLACE);
   return {
     label: known ? label : 'other', weight: w && /follow/i.test(w[1]) ? 'follow-up' : 'fix-now',
-    side: s ? s[1].toLowerCase() : 'unknown', file: p ? p[1] : null, line: p && p[2] ? Number(p[2]) : null,
+    side: s ? s[1].toLowerCase() : 'unknown', blocking: !!w && /^blocking$/i.test(w[1]) && body[w.index - 1] !== '-', file: p ? p[1] : null, line: p && p[2] ? Number(p[2]) : null,
     text: oneLine(body.replace(/^[^:]{0,40}:\s*/, ''), TEXT), state: 'open'
   };
 }

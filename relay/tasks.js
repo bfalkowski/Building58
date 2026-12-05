@@ -372,37 +372,33 @@ function ofHook(channel, ev) {
   const sid = String((ev && ev.session_id) || '');
   return tasksOf(channel).find((x) => x.owner && sid && (x.owner.sessionId.startsWith(sid) || (ev.terminal && x.owner.terminal === ev.terminal))) || null;
 }
-function gitSync(cwd, args) {
-  try { return require('child_process').execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }); } catch (e) { return ''; }
-}
-function ofTaskRepo(task, url) {
+async function ofTaskRepo(task, url) {
   if (!task.repo || !fs.existsSync(task.repo)) return true;
-  const { parseRemote } = require('./checkouts.js'), names = new Set();
-  for (const line of gitSync(task.repo, ['config', '--get-regexp', '^remote\\..*\\.url$']).split('\n')) {
-    const m = line.match(/^remote\.(.+)\.url\s+(.+)$/);
-    if (!m) continue;
-    for (const u of new Set([m[2], gitSync(task.repo, ['ls-remote', '--get-url', m[1]]).trim()])) {
-      const r = u && parseRemote(u);
-      if (r && ['github.com', 'www.github.com', 'ssh.github.com'].includes(r.host)) names.add(r.repo.toLowerCase());
-    }
-  }
+  const remotes = await require('./checkouts.js').githubRemotes(task.repo);
   const [, owner, name] = url.match(/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\//);
-  return !names.size || names.has((owner + '/' + name).toLowerCase());
+  return !remotes.length || remotes.some((r) => r.repo.toLowerCase() === (owner + '/' + name).toLowerCase());
 }
 const hooking = new Map();
+const refused = new Set();
+async function readHooked(channel, task, url) {
+  if (!await ofTaskRepo(task, url)) {
+    refused.add(channel + '/' + task.id + ' ' + url);
+    return log('Dropped the link ' + url + ' for task ' + task.id + ': it is not a repo of ' + task.repo + '.');
+  }
+  if (!task.branch || !task.repo || !fs.existsSync(task.repo)) return takeHooked(channel, task, url);
+  const head = await gh.run(['pr', 'view', url, '--json', 'headRefName,isCrossRepository'], { cwd: task.repo, timeout: 20000 }).then((out) => JSON.parse(out)).catch((e) => {
+    log('Could not read the branch of ' + url + ': ' + e.message);
+    return {};
+  });
+  if (head.headRefName && (head.headRefName !== task.branch || head.isCrossRepository)) return log('Left the link ' + url + ' to the PR search: its branch is ' + head.headRefName + ', not ' + task.branch + '.');
+  takeHooked(channel, task, url);
+}
 function noteHook(channel, ev) {
   if (!ev || !ev.pr_url || !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(ev.pr_url)) return;
   const task = ofHook(channel, ev);
-  if (!task || task.pr === ev.pr_url || !ofTaskRepo(task, ev.pr_url)) return;
-  if (!task.branch || !task.repo || !fs.existsSync(task.repo)) return takeHooked(channel, task, ev.pr_url);
+  if (!task || task.pr === ev.pr_url || refused.has(channel + '/' + task.id + ' ' + ev.pr_url)) return;
   const key = channel + '/' + task.id;
-  const next = (hooking.get(key) || Promise.resolve()).then(() => gh.run(['pr', 'view', ev.pr_url, '--json', 'headRefName,isCrossRepository'], { cwd: task.repo, timeout: 20000 })).then((out) => JSON.parse(out)).catch((e) => {
-    log('Could not read the branch of ' + ev.pr_url + ': ' + e.message);
-    return {};
-  }).then((head) => {
-    if (head.headRefName && (head.headRefName !== task.branch || head.isCrossRepository)) return log('Left the link ' + ev.pr_url + ' to the PR search: its branch is ' + head.headRefName + ', not ' + task.branch + '.');
-    takeHooked(channel, task, ev.pr_url);
-  }).catch((e) => log('Could not take the link ' + ev.pr_url + ': ' + e.message)).finally(() => { if (hooking.get(key) === next) hooking.delete(key); });
+  const next = (hooking.get(key) || Promise.resolve()).then(() => readHooked(channel, task, ev.pr_url)).catch((e) => log('Could not take the link ' + ev.pr_url + ': ' + e.message)).finally(() => { if (hooking.get(key) === next) hooking.delete(key); });
   hooking.set(key, next);
   return next;
 }
