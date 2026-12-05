@@ -47,3 +47,34 @@ test('a cut with no line start within reach starts at a letter boundary', () => 
   assert.ok(!got.includes('first') && !got.includes('\ufffd'));
   assert.ok(got.length > LINE_REACH);
 });
+
+const filler = (n) => 'x'.repeat(n);
+
+const cutAt = (seq, at) => seq + filler(REPLAY - seq.length + at - 3) + 'end';
+
+test('a cut inside a color sequence starts after it, not with stray text', () => {
+  const got = replayOf(buf(cutAt('\x1b[38;5;208m', 5))).toString();
+  assert.ok(got.startsWith('\x1b[38;5;208mx'), JSON.stringify(got.slice(0, 20)));
+});
+
+test('a cut inside a title sequence skips the whole sequence', () => {
+  const got = replayOf(buf(cutAt('\x1b]0;a title\x07', 5))).toString();
+  assert.ok(got.startsWith('x') && !got.includes('title'), JSON.stringify(got.slice(0, 20)));
+});
+
+test('a cut sends the colors and modes set before it, since the last reset', () => {
+  const head = '\x1b[?25l\x1b[?2004h\x1b[1m\x1b[0m\x1b[1m\x1b[31m';
+  const lines = Array.from({ length: 5000 }, (_, i) => 'line ' + i + '\r\n').join('');
+  const got = replayOf(buf(head + lines)).toString();
+  assert.ok(got.startsWith('\x1b[1m\x1b[31m\x1b[?25l\x1b[?2004h'), JSON.stringify(got.slice(0, 40)));
+  assert.ok(got.endsWith('line 4999\r\n') && /line \d+\r\n/.test(got.slice(36, 60)), JSON.stringify(got.slice(30, 60)));
+});
+
+test('a cut after a reset or a reset mode sends no stray state', () => {
+  const lines = Array.from({ length: 5000 }, (_, i) => 'line ' + i + '\r\n').join('');
+  assert.match(replayOf(buf('\x1b[31mred\x1b[m' + lines)).toString(), /^line \d+/);
+});
+
+test('a replay with no cut sends no added state', () => {
+  assert.strictEqual(replayOf(buf('\x1b[31mred')).toString(), '\x1b[31mred');
+});
