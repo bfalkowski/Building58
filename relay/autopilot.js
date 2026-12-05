@@ -232,22 +232,23 @@ const gateNote = (channel, pr) => {
 const unposted = (rec, t) => rec && rec.verdicts.find((x) => x.sessionId === t.sessionId && !x.posted);
 const COMMENT_ID = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/\d+#issuecomment-(\d+)$/;
 const checking = new Map();
-async function bodyCounts(url, kind) {
+async function bodyFault(url, kind) {
   const m = String(url).match(COMMENT_ID);
-  if (!m) return true;
+  if (!m) return null;
   try {
     const comment = JSON.parse(await gh(['api', 'repos/' + m[1] + '/issues/comments/' + m[2]]));
-    return typeof comment.body !== 'string' || plan.countsAsReview(comment.body, kind);
+    return typeof comment.body !== 'string' ? null : plan.whyNotReview(comment.body, kind);
   } catch (e) {
     console.error('Could not read the review at ' + url + ', so it counts as posted: ' + e.message);
-    return true;
+    return null;
   }
 }
 async function judgePost(channel, t) {
   const v = unposted(chOf(channel).prs[t.reviewOf], t);
   if (!v) return;
   const url = t.posted.url, pr = t.reviewOf;
-  if (!(await bodyCounts(url, v.kind))) { console.log('The review of ' + pr + ' at ' + url + ' has no verdict or no words, so it does not count.'); return; }
+  const fault = await bodyFault(url, v.kind);
+  if (fault) { console.log('The review of ' + pr + ' at ' + url + ' does not count: ' + fault + '.'); return; }
   if (v.posted) return;
   v.posted = url; save(); holdPushes(channel);
   await openGate(channel, pr, v);
@@ -261,7 +262,7 @@ terminal.onReviewDone(async (channel, t) => {
   if (rec && rec.verdicts.some((x) => x.sessionId === t.sessionId && x.posted)) return;
   if (!isOn(channel) || !t.reviewOf) return;
   const again = reviews.reviewEmpty(channel, t.reviewOf);
-  note(channel, 'The review of PR ' + number(t.reviewOf) + ' came back empty: it has no verdict line or no words on what was checked, so it does not count. ' + (again ? 'A new review starts.' : 'The person decides.'));
+  note(channel, 'The review of PR ' + number(t.reviewOf) + ' came back empty: it has no verdict line, a verdict that differs from the one recorded, or too few words on what was checked, so it does not count. ' + (again ? 'A new review starts.' : 'The person decides.'));
 });
 terminal.onReviewBack((channel, t) => {
   const rec = chOf(channel).prs[t.reviewOf], v = rec && rec.verdicts.find((x) => x.sessionId === t.sessionId && x.posted);
