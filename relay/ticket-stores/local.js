@@ -9,6 +9,7 @@
 //   local                         true if it keeps tickets on this computer. Only then does a deleted chat
 //                                 channel leave a summary on its ticket (relay/chat.js).
 //   list(project)                 every ticket, oldest first
+//   triaged(project)              optional, not a promise: { id, title } of each ticket in Triage, for Needs you
 //   get(project, id)              one ticket, or null
 //   create(project, fields)       a new ticket; the store picks its id, which can be any short text
 //   update(project, id, changes)  the changed ticket, or null if there is no such ticket
@@ -35,6 +36,7 @@ function open(options) {
     name: 'local',
     local: true,
     async list(project) { return projectOf(project).tickets.map(copy); },
+    triaged(project) { return projectOf(project).tickets.filter((t) => t.status === 'triage').map((t) => ({ id: t.id, title: t.title })); },
     async get(project, id) { return copy(projectOf(project).tickets.find((t) => t.id === id)); },
     async create(project, fields) {
       const p = projectOf(project), at = new Date().toISOString();
