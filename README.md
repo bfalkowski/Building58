@@ -1,5 +1,8 @@
 # Building58
 
+**Early. Not open to contributions yet.** To follow along or get early access, email
+[building58.ai@gmail.com](mailto:building58.ai@gmail.com).
+
 A building of rooms where Claude Code sessions work. Each room is a 3D loft that runs like a
 squad: a Lead, Devs, reviewers and a PM, with you as the manager. Each developer is one of your
 Claude Code sessions. Everything a room shows comes from real state: sessions, tickets, tasks and
