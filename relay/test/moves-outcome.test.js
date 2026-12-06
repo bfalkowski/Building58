@@ -100,3 +100,22 @@ test('a failing post is not repeated, and does not stop the tickets after it', a
   assert.deepStrictEqual(log.filter((x) => x[0] === 'note').map((x) => x[1]), ['a', 'b']);
   assert.deepStrictEqual(log.filter((x) => x[0] === 'announce').map((x) => x[1]), ['b']);
 });
+
+test('listOf names every ticket with a Moves line but a rejected one, newest first, with kept, no change, no number or not yet', () => {
+  const tickets = [ticket('5', 'Moves: Review rounds per PR'), ticket('9', 'Moves: Tickets merged', 'started'), ticket('7', 'No line.'), ticket('3', 'Moves: fixNowPerPr'), ticket('2', 'Moves: Tickets merged', 'rejected'), ticket('1', 'Moves: Jams fixed by hand')];
+  const r = (outcome, was, now) => ({ name: 'N', unit: '%', was, now, outcome, at: '2026-12-20T00:00:00.000Z' });
+  const list = plan.listOf({ tickets, results: { 5: r('kept', 3, 1), 3: r(null, null, 2), 1: r('no change', 1, 4) } });
+  assert.deepStrictEqual(list.map((x) => [x.ticket, x.outcome]), [['9', 'not yet'], ['5', 'kept'], ['3', 'no number'], ['1', 'no change']]);
+  assert.deepStrictEqual([list[1].was, list[1].now, list[1].unit], [3, 1, '%']);
+  assert.deepStrictEqual([list[0].was, list[0].at], [null, null]);
+});
+
+test('the outcome of a post is kept in the file and read back by a relay that starts later', async () => {
+  const log = [], tickets = [ticket('1', 'Moves: Review rounds per PR')];
+  assert.strictEqual(await outcome.tick('keep', NOW, deps(log, tickets, [merged('1', 15)])), 1);
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8')).results.keep['1'];
+  assert.deepStrictEqual([saved.was, saved.now, saved.outcome], [1, 3, 'no change']);
+  delete require.cache[require.resolve('../moves-outcome.js')];
+  const restarted = require('../moves-outcome.js').resultsOf('keep');
+  assert.deepStrictEqual(restarted['1'], saved);
+});

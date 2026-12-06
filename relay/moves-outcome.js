@@ -1,7 +1,7 @@
 // Fourteen days after a ticket with a Moves line merges, the room posts on the ticket and in #office what that number
 // was the week before the merge, what it is now, and kept or no change. relay/moves-outcome-plan.js decides which
 // tickets are due and says it. The numbers are the Improving card's (relay/metrics.js). Each ticket is posted once:
-// the relay keeps the tickets it posted in RELAY_MOVES_OUTCOME_FILE. See docs/manual/how-it-works.html#metrics-moves.
+// the relay keeps the tickets it posted, and what each post said, in RELAY_MOVES_OUTCOME_FILE. listOf() gives the Metrics page its list. See docs/manual/how-it-works.html#metrics-moves.
 'use strict';
 const state = require('./state.js');
 const files = require('./store.js');
@@ -12,8 +12,10 @@ const plan = require('./moves-outcome-plan.js');
 
 const FILE = state.file('moves-outcome.json', 'RELAY_MOVES_OUTCOME_FILE');
 const ownsFile = claim(FILE);
-const store = ownsFile ? files.load(FILE, { posted: {} }) : { posted: {} };
+const store = ownsFile ? files.load(FILE, { posted: {}, results: {} }) : { posted: {}, results: {} };
+store.results = store.results || {};
 const postedOf = (channel) => store.posted[channel] || (store.posted[channel] = {});
+const resultsOf = (channel) => store.results[channel] || (store.results[channel] = {});
 function save() {
   if (!ownsFile) return;
   try { files.save(FILE, store); } catch (e) { console.error('Could not save the outcome posts to ' + FILE + ': ' + e.message); }
@@ -37,8 +39,10 @@ async function tick(channel, now, deps) {
   let done = 0;
   for (const item of items) {
     try {
-      const text = plan.postText(item, plan.judge(item, d.measures(channel, item.at - plan.DAY), d.measures(channel, now)));
+      const got = plan.judge(item, d.measures(channel, item.at - plan.DAY), d.measures(channel, now));
+      const text = plan.postText(item, got);
       posted[item.ticket] = new Date(now).toISOString();
+      resultsOf(channel)[item.ticket] = { name: got.name, unit: got.unit, was: got.was, now: got.now, outcome: got.outcome, at: posted[item.ticket] };
       save();
       await d.note(channel, item.ticket, text);
       d.announce(channel, text, item.ticket);
@@ -54,4 +58,6 @@ function start(channel) {
   setImmediate(run);
 }
 
-module.exports = { tick, start, FILE };
+const listOf = async (channel) => plan.listOf({ tickets: await tickets.listAll(channel), results: resultsOf(channel) });
+
+module.exports = { tick, start, listOf, resultsOf, FILE };
