@@ -8,7 +8,7 @@
 // each by: room (relay/failures.js). A Lead jam says whether the Lead fixed it, passed it to the person or saw it
 // and never acted (outcome), which the Metrics page's Lead section counts (relay/metrics-plan.js). They are kept
 // 90 days in RELAY_JAMS_FILE (jams.json in the state folder). Text goes through oneLine, and a jam holds only
-// a kind from KINDS, ids, times and one line about the fix. See docs/manual/how-it-works.html#metrics.
+// a kind from KINDS, ids, times and one line about the fix.
 'use strict';
 const state = require('./state.js');
 const files = require('./store.js');

@@ -1,6 +1,6 @@
 // The Metrics page (office/metrics.html): asks GET /metrics of the relay for 1, 7 or 30 days and draws each
 // chart as plain SVG, with its own legend, a Table of the same numbers, and a number on hover. A chart with
-// no data says "No data yet". The numbers and where they come from are in docs/manual/how-it-works.html#metrics.
+// no data says "No data yet".
 (function () {
   'use strict';
   var params = new URLSearchParams(location.search);
@@ -188,9 +188,48 @@
     hit.addEventListener('pointerleave', function () { cross.setAttribute('opacity', 0); dot.setAttribute('opacity', 0); hideTip(); });
   }
 
+  function memoryChart(c, xs, pts, max, fmt, mainOf) {
+    var W = c.W, H = 150, L = 44, B = 22, T = 8, n = xs.length;
+    var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': c.querySelector('h2').textContent }, c);
+    var x = function (i) { return n === 1 ? L + (W - L) / 2 : L + (W - L) * i / (n - 1); };
+    var y = axis(svg, W, H, L, B, T, max, 2, fmt);
+    var top = pts.map(function (p, i) { return x(i) + ',' + y(p.memoryMb); }), base = pts.map(function (p, i) { return x(i) + ',' + y(mainOf(p)); });
+    el('polygon', { points: top.concat(base.slice().reverse()).join(' '), fill: SERIES[2], opacity: 0.25, class: 'mark', 'data-series': 'File cache' }, svg);
+    el('polyline', { points: pts.map(function (p, i) { return x(i) + ',' + y(p.limitMb); }).join(' '), fill: 'none', stroke: 'var(--pane-strong)', 'stroke-width': 1, 'stroke-dasharray': '4 3' }, svg);
+    el('polyline', { points: base.join(' '), fill: 'none', stroke: SERIES[2], 'stroke-width': 2, 'stroke-linejoin': 'round', class: 'mark', 'data-series': 'Program memory' }, svg);
+    pts.forEach(function (p, i) { if (p.killed) el('circle', { cx: x(i), cy: y(mainOf(p)), r: 5, fill: '#d33', class: 'kill' }, svg); });
+    var every = Math.ceil(n / Math.max(3, Math.floor((W - L) / 70)));
+    xs.forEach(function (lab, i) { if (i % every === 0) el('text', { x: x(i), y: H - 6, 'text-anchor': 'middle' }, svg).textContent = lab; });
+    var cross = el('line', { y1: T, y2: H - B, stroke: 'var(--pane-strong)', 'stroke-width': 1, opacity: 0 }, svg);
+    var hit = el('rect', { x: L, y: T, width: W - L, height: H - B - T, class: 'hit' }, svg);
+    hit.addEventListener('pointermove', function (ev) {
+      var i = areaIndex(svg, ev, W, L, n), p = pts[i];
+      cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('opacity', 0.6);
+      var rows = [{ k: p.programMb === null ? 'Total (no split kept)' : 'Program memory', v: fmt(mainOf(p)), c: SERIES[2] }];
+      if (p.cacheMb !== null) rows.push({ k: 'File cache', v: fmt(p.cacheMb), c: SERIES[2] });
+      rows.push({ k: 'Limit', v: fmt(p.limitMb), c: 'var(--pane-strong)' });
+      if (p.killed) rows.push({ k: 'Killed', v: 'a program', c: '#d33' });
+      showTip(ev, xs[i], rows);
+    });
+    hit.addEventListener('pointerleave', function () { cross.setAttribute('opacity', 0); hideTip(); });
+  }
+
   function skillRoles(k) {
     if (!k.sessions) return 'no sessions seen';
     return Object.keys(k.roles).filter(function (r) { return k.roles[r].sessions; }).map(function (r) { return r + ' ' + k.roles[r].calls + ' in ' + k.roles[r].sessions; }).join(', ');
+  }
+
+  function skillNames(k) {
+    var parts = Object.keys(k.names || {}).map(function (r) {
+      var by = k.names[r], list = Object.keys(by).sort(function (a, b) { return by[b] - by[a] || (a < b ? -1 : 1); });
+      return list.length ? r + ': ' + list.map(function (n) { return n + ' ' + by[n]; }).join(', ') : '';
+    }).filter(Boolean);
+    return parts.length ? parts.join('; ') : 'no skill called';
+  }
+
+  function verifyOwedText(v) {
+    if (!v || !v.sessions) return 'no Dev sessions seen';
+    return v.ran + ' of ' + v.owed + ' Dev sessions that changed office/ or relay/ ran verify, of ' + v.sessions + ' Dev sessions';
   }
 
   function briefEvalText(b) {
@@ -208,6 +247,8 @@
       ['Jams fixed by hand', String(n.jamsFixedByHand), 'in the jam log'],
       ['Merged with no help', n.noHelpShare === null ? 'none yet' : Math.round(n.noHelpShare) + '%', 'of tickets Autopilot started'],
       ['Skill calls', String(d.skills.calls), skillRoles(d.skills)],
+      ['Skill calls by name', String(d.skills.calls), skillNames(d.skills)],
+      ['Verify when owed', d.skills.verifyOwed && d.skills.verifyOwed.owed ? Math.round(100 * d.skills.verifyOwed.ran / d.skills.verifyOwed.owed) + '%' : 'none yet', verifyOwedText(d.skills.verifyOwed)],
       ['PRs with no self-review', d.skills.selfReview.share === null ? 'none yet' : Math.round(d.skills.selfReview.share) + '%', d.skills.selfReview.without + ' of ' + d.skills.selfReview.prs + ' Dev PRs, no code-review before gh pr create'],
       ['PM-brief eval', briefEvalText(d.briefEval), 'last report, run by hand']
     ];
@@ -404,13 +445,15 @@
       lineChart(delay, lx, lag.map(function (p) { return p.delayMs; }), dmax, function (v) { return Math.round(v) + ' ms'; }, 'Delay', SERIES[1]);
       table(delay, ['Time', 'Delay ms'], lag.map(function (p, i) { return [lx[i], p.delayMs]; }));
     }
-    var mem = card('memory', 'Room memory', 'Memory the room used, against the most it may use.');
+    var mem = card('memory', 'Room memory', 'Memory programs hold, the line, with the file cache the system frees when programs need room shaded above it, against the most the room may use. A red mark is a program the system killed for lack of memory.');
     if (!pts.length) empty(mem, 'No data yet');
     else {
       var mmax = Math.max.apply(null, pts.map(function (p) { return Math.max(p.memoryMb, p.limitMb); }));
       var gb = function (v) { return v >= 1024 ? (Math.round(v / 102.4) / 10) + ' GB' : Math.round(v) + ' MB'; };
-      lineChart(mem, xs, pts.map(function (p) { return p.memoryMb; }), mmax, gb, 'Memory', SERIES[2]);
-      table(mem, ['Time', 'Memory MB', 'Limit MB'], pts.map(function (p, i) { return [xs[i], p.memoryMb, p.limitMb]; }));
+      var mainOf = function (p) { return p.programMb === null ? p.memoryMb : p.programMb; };
+      legend(mem, ['Program memory', 'File cache', 'Limit', 'Killed'], [SERIES[2], 'color-mix(in srgb, ' + SERIES[2] + ' 25%, transparent)', 'var(--pane-strong)', '#d33']);
+      memoryChart(mem, xs, pts, mmax, gb, mainOf);
+      table(mem, ['Time', 'Program MB', 'Cache MB', 'Total MB', 'Limit MB', 'Killed'], pts.map(function (p, i) { return [xs[i], p.programMb === null ? 'n/a' : p.programMb, p.cacheMb === null ? 'n/a' : p.cacheMb, p.memoryMb, p.limitMb, p.killed ? 'yes' : '']; }));
     }
   }
   function drawFindings(d) {
@@ -424,6 +467,14 @@
     stackedBars(c, f.days.map(function (x) { return dayText(x.day); }), series, String, { whole: true });
     table(c, ['Label', 'Findings', 'Fix now', 'False alarms', 'Fixed'], f.labels.map(function (l) { return [l.label, l.count, l.fixNow, l.falseAlarms, l.fixed]; }));
     table(c, ['File', 'Findings'], f.files.map(function (x) { return [x.file, x.count]; }));
+  }
+  function drawRefused(d) {
+    var r = d.refused, c = card('refused', 'Tickets the relay refused', r.total ? r.total + ' tickets refused. Each one is a finding a session could not file.' : 'Tickets a session could not file because Triage was full or one PR already had its share.', true);
+    if (!r.total) return empty(c, 'None refused in this range.');
+    var keys = Object.keys(r.limits), names = keys.map(function (k) { return r.limits[k]; });
+    legend(c, names);
+    stackedBars(c, r.days.map(function (x) { return dayText(x.day); }), keys.map(function (k, i) { return { name: names[i], vals: r.days.map(function (x) { return x[k]; }) }; }), String, { whole: true });
+    table(c, ['Limit', 'Refused'], keys.map(function (k) { return [r.limits[k], r.counts[k]]; }));
   }
   function drawPm(d) {
     var c = card('pm', 'PM', 'Tickets the PM checked, and the hours of building its holds, closes and merges saved.', true);
@@ -456,7 +507,7 @@
     hideTip();
     if (!data) return;
     drawTiles(data);
-    [drawImproving, drawWakes, drawTraces, drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawFindings, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
+    [drawImproving, drawWakes, drawTraces, drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawFindings, drawRefused, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
     document.body.dataset.drawn = range;
   }
 

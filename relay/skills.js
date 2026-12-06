@@ -42,7 +42,7 @@ const STEPS = {
     { skill: 'pr', plugin: 'mattpocock-skills', when: 'Before you open the PR, run', note: ' for the PR body' }
   ],
   reviewer: [
-    { skill: 'code-review', plugin: 'mattpocock-skills', when: 'Start by running', note: ' with the ticket body as its spec (node ' + path.join(__dirname, 'ticket.js') + ' show, then the number the PR title starts with)' },
+    { skill: 'code-review', plugin: 'mattpocock-skills', when: 'Start by running', note: ' with the ticket body as its spec (node ' + path.join(__dirname, 'ticket.js') + ' show, then the number the PR title starts with). Give it this room\'s rules to check: a route change needs its row in relay/api-routes.json and its schema in relay/api-schemas.js, the PR needs evidence from a real run, and one ticket is one PR' },
     { skill: 'blast-radius', plugin: 'pstack', when: 'Start by running', note: ' on the diff' }
   ],
   pm: [

@@ -1,3 +1,3 @@
 # Relay
 
-How the relay works, its calls, errors, events, webhook, routes and settings, are in the manual: [docs/manual/relay.html](docs/manual/relay.html). GitHub shows that page as source, so read it at `http://localhost:8787/docs/manual/relay.html` while the relay runs, or open the file.
+How the relay works is in [the docs](https://docs.building58.ai). Its routes are in [docs/openapi.json](docs/openapi.json), which the relay serves at `http://localhost:8787/docs/openapi.json`.

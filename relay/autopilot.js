@@ -1,5 +1,5 @@
 // Autopilot: the relay runs tickets from Ready to merged by itself, one rung of article 5 that the
-// person turns on and off with one switch. See docs/manual/roles.html#autopilot.
+// person turns on and off with one switch.
 //
 // While the room is paused (relay/pause.js) a look does nothing but say so in its idle line: no start, no
 // merge, no hand-over. Autopilot's own on and off state is not changed, and it carries on when the room resumes.
@@ -537,13 +537,13 @@ async function lookAt(channel, task) {
     if (!(await prComments.checkNow(channel, task))) { rec.why = 'Ready to merge, but its comments could not be read, so it waits for the next look.'; return; }
     if (rec.handedOver) return;
     if (task.reviews && task.reviews.pending) { rec.why = 'New review news came in as it was about to merge, so its Dev hears it first.'; rec.act = 'wait'; return; }
-    const again = await ghDoor.pr(task.pr, task.repo, { fresh: true }).catch((e) => ({ failed: e.message }));
+    const again = await ghDoor.pr(task.pr, task.repo, { fresh: true, reserve: true }).catch((e) => ({ failed: e.message }));
     if (again.failed) { rec.why = 'Ready to merge, but gh could not read the PR again just before: ' + again.failed; rec.act = 'wait'; return; }
     const lastEx = await exhibitOf(task, again);
     const last = mergeTest(channel, task, rec, (x, gone) => plan.forPr(again, files, x, roundsOf(rec), MAX_ROUNDS(), gone, lastEx, reviews.noReview(channel, task.pr), plan.baseOf(task)), again.headRefOid);
     if (last.act !== 'merge') { rec.why = last.why; rec.act = last.act; return; }
     try { await gh(['pr', 'merge', task.pr, '--merge', '--match-head-commit', pr.headRefOid], task.repo); } catch (e) {
-      const now = await ghDoor.pr(task.pr, task.repo, { fresh: true }).catch(() => null);
+      const now = await ghDoor.pr(task.pr, task.repo, { fresh: true, reserve: true }).catch(() => null);
       if (now && now.state === 'MERGED') { counted(channel, task, rec, pr.headRefOid); note(channel, 'Merged PR ' + number(task.pr) + ', though gh said: ' + e.message); return; }
       if (now && now.headRefOid !== pr.headRefOid) { rec.why = 'New commits arrived as it was about to merge, so they get a review first.'; return; }
       handOver(channel, task, rec, 'gh pr merge failed: ' + e.message, 'merge-failed', pr.headRefOid); return;

@@ -1,6 +1,6 @@
 // The Needs you route: GET /channels/<channel>/needs-you answers the room page with one list of what the
 // person has to do now. It reads only what the relay already keeps, so it asks gh and git nothing, and the
-// page can read it often. relay/needs-you-plan.js holds the rules. See docs/manual/roles.html#needs-you.
+// page can read it often. relay/needs-you-plan.js holds the rules.
 //
 // What it reads: each running session (relay/terminal.js) with its state from relay/liveness.js and any
 // question on its screen; each task that is not done (relay/tasks.js); Autopilot's hand-over reason and, for a
@@ -107,7 +107,7 @@ function stateOf(channel, now, lastReport) {
     .filter((d) => d.target && !d.typed && d.blocked && !NOT_STUCK.has(d.blocked) && d.savedAt && now - d.savedAt > UNDELIVERED)
     .sort((a, b) => a.savedAt - b.savedAt)
     .map((d) => ({ terminal: d.target, who: chat.nameOf(terminal.find(channel, d.target)), minutes: Math.floor((now - d.savedAt) / 60000), why: delivery.whyWaits(d.blocked) }));
-  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), behind: require('./relay-behind.js').behindOf(now), writes: require('./tickets.js').writeErrors(channel, now), unread: require('./tickets.js').unreadNotes(channel), changed: require('./tickets.js').changedOnGitHub(channel), claude: claudeVersion.current(), skills: require('./skills.js').lacking(), leadStuck: require('./lead-stuck.js').passedOf(channel), flakes: require('./flake.js').waitingOf(channel), managerNotes: require('./manager-watch.js').needsItems(channel), incidents: require('./incidents.js').needsOf(channel, now) };
+  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), behind: require('./relay-behind.js').behindOf(now), writes: require('./tickets.js').writeErrors(channel, now), unread: require('./tickets.js').unreadNotes(channel), changed: require('./tickets.js').changedOnGitHub(channel), triage: require('./tickets.js').triagedOf(channel), oomKills: require('./metrics.js').oomKills(now), claude: claudeVersion.current(), skills: require('./skills.js').lacking(), leadStuck: require('./lead-stuck.js').passedOf(channel), flakes: require('./flake.js').waitingOf(channel), managerNotes: require('./manager-watch.js').needsItems(channel), incidents: require('./incidents.js').needsOf(channel, now) };
 }
 
 function itemsOf(channel, now, lastReport) {

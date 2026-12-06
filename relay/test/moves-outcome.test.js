@@ -1,0 +1,102 @@
+// The 14-day outcome post of a ticket with a Moves line (relay/moves-outcome-plan.js): the Moves line read from a
+// ticket, which tickets are due 14 days after the merge, the before and after numbers from the Improving rows,
+// and the words.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const plan = require('../moves-outcome-plan.js');
+const improving = require('../improving-plan.js');
+
+const DAY = 86400000;
+const NOW = Date.parse('2026-12-20T12:00:00.000Z');
+const ticket = (id, body, status) => ({ id, title: 'T ' + id, status: status || 'done', body });
+const merged = (id, daysAgo) => ({ ticket: id, at: NOW - daysAgo * DAY });
+
+test('the Moves line is read from the ticket body, by a tile name or key, and nothing else is read', () => {
+  const tickets = [ticket('1', 'Why.\nMoves: Review rounds per PR, down'), ticket('2', 'Moves: fixNowPerPr'), ticket('3', 'No line here.'), ticket('4', 'Moves: Happiness')];
+  const out = plan.due({ tickets, merged: ['1', '2', '3', '4'].map((id) => merged(id, 15)), posted: {}, now: NOW });
+  assert.deepStrictEqual(out.map((x) => [x.ticket, x.measure]), [['1', 'roundsPerPr'], ['2', 'fixNowPerPr']]);
+});
+
+test('a ticket is due from 14 days after the merge, until 28, once, and only while it is done', () => {
+  const body = 'Moves: Tickets merged';
+  const tickets = ['a', 'b', 'c', 'd', 'e'].map((id) => ticket(id, body)).concat(ticket('f', body, 'started'));
+  const list = [merged('a', 13.9), merged('b', 14), merged('c', 27), merged('d', 28), merged('e', 20), merged('f', 20)];
+  const out = plan.due({ tickets, merged: list, posted: { e: 'earlier' }, now: NOW });
+  assert.deepStrictEqual(out.map((x) => x.ticket), ['b', 'c']);
+});
+
+function store(rowsByDay) {
+  const s = improving.blank();
+  s.days.room = {};
+  for (const [day, row] of Object.entries(rowsByDay)) s.days.room[day] = Object.assign({ merged: 0, minutes: [], prs: 0, rounds: 0, firstTry: 0, fixNow: 0, jams: 0, reds: 0, labels: {} }, row);
+  return s;
+}
+const week = (endDay, row) => Object.fromEntries(Array.from({ length: 7 }, (_, i) => [new Date(Date.parse(endDay + 'T00:00:00Z') - i * DAY).toISOString().slice(0, 10), row]));
+
+test('the number before is the week ending the day before the merge, the number after is the last 7 days: kept, or no change', () => {
+  const mergedAt = Date.parse('2026-12-05T12:00:00.000Z');
+  const rows = Object.assign(week('2026-12-04', { prs: 1, rounds: 3 }), week('2026-12-20', { prs: 1, rounds: 1 }));
+  const s = store(rows);
+  const before = improving.view(s, 'room', mergedAt - DAY).measures, after = improving.view(s, 'room', NOW).measures;
+  const item = { ticket: '9', measure: 'roundsPerPr', at: mergedAt };
+  const kept = plan.judge(item, before, after);
+  assert.deepStrictEqual([kept.was, kept.now, kept.outcome], [3, 1, 'kept']);
+  assert.match(plan.postText(item, kept), /^Ticket 9 said it would move "Review rounds per PR"\. It merged 14 days ago\. The week before the merge: 3\. The last week: 1\. Kept\.$/);
+  const worse = plan.judge({ ticket: '9', measure: 'merged', at: mergedAt }, before, after);
+  assert.strictEqual(worse.outcome, 'no change');
+  assert.match(plan.postText(item, worse), /No change\.$/);
+});
+
+test('with no number for a week the post says so, and does not judge', () => {
+  const s = store(week('2026-12-20', { prs: 1, rounds: 1 }));
+  const item = { ticket: '9', measure: 'roundsPerPr', at: Date.parse('2026-12-05T12:00:00.000Z') };
+  const r = plan.judge(item, improving.view(s, 'room', item.at - DAY).measures, improving.view(s, 'room', NOW).measures);
+  assert.strictEqual(r.outcome, null);
+  assert.match(plan.postText(item, r), /no number for one of the two weeks/);
+  assert.doesNotMatch(plan.postText(item, r), /Kept|No change/);
+});
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'moves-')), 'moves-outcome.json');
+process.env.RELAY_MOVES_OUTCOME_FILE = file;
+const outcome = require('../moves-outcome.js');
+
+function deps(log, tickets, mergedList, extra) {
+  const rows = Object.assign(week('2026-12-04', { prs: 1, rounds: 1 }), week('2026-12-20', { prs: 1, rounds: 3 }));
+  const s = store(rows);
+  return Object.assign({
+    merged: () => mergedList,
+    listAll: async () => tickets,
+    measures: (channel, at) => improving.view(s, 'room', at).measures,
+    note: async (channel, id, text) => { log.push(['note', id, text]); },
+    announce: (channel, text, id) => { log.push(['announce', id, text]); }
+  }, extra);
+}
+
+test('tick posts once for a due ticket, skips tickets that are missing or have no Moves line, and a second tick posts nothing', async () => {
+  const log = [], tickets = [ticket('1', 'Moves: Review rounds per PR'), ticket('2', 'No line.')];
+  const list = [merged('1', 15), merged('2', 15), merged('ghost', 15)];
+  const d = deps(log, tickets, list);
+  assert.strictEqual(await outcome.tick('room', NOW, d), 1);
+  assert.deepStrictEqual(log.map((x) => x.slice(0, 2)), [['note', '1'], ['announce', '1']]);
+  assert.match(log[0][2], /The week before the merge: 1\. The last week: 3\. No change\.$/, 'a number that got worse is no change');
+  assert.strictEqual(await outcome.tick('room', NOW + 1000, d), 0);
+  assert.strictEqual(log.length, 2);
+  assert.ok(JSON.parse(fs.readFileSync(file, 'utf8')).posted.room['1']);
+});
+
+test('a failing post is not repeated, and does not stop the tickets after it', async () => {
+  const log = [], tickets = [ticket('a', 'Moves: Review rounds per PR'), ticket('b', 'Moves: Review rounds per PR')];
+  const d = deps(log, tickets, [merged('a', 16), merged('b', 16)], { announce: (channel, text, id) => { if (id === 'a') throw new Error('boom'); log.push(['announce', id, text]); } });
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    assert.strictEqual(await outcome.tick('other', NOW, d), 1);
+    assert.strictEqual(await outcome.tick('other', NOW + 1000, d), 0);
+  } finally { console.error = quiet; }
+  assert.deepStrictEqual(log.filter((x) => x[0] === 'note').map((x) => x[1]), ['a', 'b']);
+  assert.deepStrictEqual(log.filter((x) => x[0] === 'announce').map((x) => x[1]), ['b']);
+});

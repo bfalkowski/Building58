@@ -1,5 +1,5 @@
 // Builds docs/openapi.json, the relay's API as an OpenAPI 3.1 document, from the route tables in
-// docs/manual/relay.html, so the manual stays the one place the routes are described. The document
+// relay/api-routes.json, the one place the routes are described. The document
 // carries a fixed version, since no pull request counts a version. npm run openapi writes the file, and
 // relay/test/openapi.test.js checks that the file is what this builds, that each route in it answers,
 // and that real answers fit their schemas (docs/constitution.md, article 15).
@@ -14,9 +14,8 @@ const { SCHEMAS, REQUESTS, RESPONSES, ref } = require('./api-schemas.js');
 const { tokenReaches } = require('./token-routes.js');
 
 const ROOT = path.join(__dirname, '..');
-const PAGE = path.join(ROOT, 'docs', 'manual', 'relay.html');
+const PAGE = path.join(__dirname, 'api-routes.json');
 const OUT = path.join(ROOT, 'docs', 'openapi.json');
-const MANUAL = 'docs/manual/relay.html';
 const VERSION = 'unversioned';
 
 const PARAMS = {
@@ -69,28 +68,6 @@ function tagOf(r) {
   return TAGS[key][0];
 }
 
-const text = (h) => h.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, '\'').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
-
-function rows(html) {
-  const out = [];
-  for (const id of ['calls', 'routes']) {
-    const start = html.indexOf('<h2 id="' + id + '">');
-    const body = html.slice(start, html.indexOf('</table>', start));
-    for (const m of body.matchAll(/<tr><td>(.*?)<\/td><td>(.*?)<\/td><td>(.*?)<\/td><\/tr>/g)) {
-      const head = text(m[2]), words = head.match(/^((?:GET|POST)(?:, (?:GET|POST))*) (\S.*)$/);
-      if (!words) continue;
-      const methods = words[1].split(', ');
-      const [first, ...more] = words[2].split(', ');
-      const stem = first.slice(0, first.lastIndexOf('/'));
-      const paths = [first, ...more.map((p) => stem + p)].map((p) => p.replace(/<(\w+)>/g, '{$1}'));
-      const names = text(m[1]).split(', '), ops = paths.flatMap((p) => methods.map((method) => ({ method, p })));
-      if (names.length !== ops.length) throw new Error(head + ' in ' + MANUAL + ' has ' + names.length + ' names for ' + ops.length + ' operations.');
-      ops.forEach(({ method, p }, i) => out.push({ section: id, name: names[i], method, path: id === 'routes' ? '/channels/{channel}' + p : p, about: text(m[3]) }));
-    }
-  }
-  return out;
-}
-
 function paramOf(name, full) {
   const before = full.slice(0, full.indexOf('{' + name + '}')).split('/').filter(Boolean);
   const key = PARAMS[before[before.length - 1] + '/' + name] ? before[before.length - 1] + '/' + name : name;
@@ -129,7 +106,7 @@ function operation(r) {
   const op = {
     tags: [tagOf(r)],
     summary: words(r.name),
-    description: r.about + (r.path === '/health' ? '' : '\n\nTokens: ' + (tokens.length ? 'the relay key, and the token of ' + tokens.join(', ') + '. A route a token reaches can still refuse it, as the description says.' : 'the relay key only.')) + '\n\nFrom ' + MANUAL + '#' + r.section + '.',
+    description: r.about + (r.path === '/health' ? '' : '\n\nTokens: ' + (tokens.length ? 'the relay key, and the token of ' + tokens.join(', ') + '. A route a token reaches can still refuse it, as the description says.' : 'the relay key only.')),
     operationId: r.name,
     'x-tokens': tokens,
     responses: { [/\/keys$/.test(r.path) ? '101' : '2XX']: success, default: { $ref: '#/components/responses/Problem' } }
@@ -141,11 +118,11 @@ function operation(r) {
   return op;
 }
 
-function build(html) {
+function build(routes) {
   const paths = {};
-  for (const r of rows(html)) {
+  for (const r of routes) {
     const at = paths[r.path] = paths[r.path] || {}, m = r.method.toLowerCase();
-    if (at[m]) throw new Error(r.method + ' ' + r.path + ' is in ' + MANUAL + ' twice.');
+    if (at[m]) throw new Error(r.method + ' ' + r.path + ' is in relay/api-routes.json twice.');
     at[m] = operation(r);
   }
   return {
@@ -153,7 +130,7 @@ function build(html) {
     info: {
       title: 'Building58 relay',
       version: VERSION,
-      description: 'The relay passes commands to a world\'s page and runs the room: tickets, tasks, sessions and reviews. It answers this computer only. Each route\'s description is the manual\'s, from ' + MANUAL + ', where the fields, the tokens and the errors are.',
+      description: 'The relay passes commands to a world\'s page and runs the room: tickets, tasks, sessions and reviews. It answers this computer only. Each route\'s description says its fields, the tokens that reach it and its errors.',
       license: { name: 'PolyForm Noncommercial 1.0.0', identifier: 'PolyForm-Noncommercial-1.0.0' }
     },
     servers: [{ url: 'http://localhost:8787', description: 'The relay on this computer. npm run office starts it on 8787.' }],
@@ -165,7 +142,7 @@ function build(html) {
         relayKey: { type: 'http', scheme: 'bearer', description: 'The relay key, RELAY_KEY: Authorization: Bearer <key>.' },
         relayKeyCookie: { type: 'apiKey', in: 'cookie', name: 'relay_key_<port>', description: 'The cookie the room page gets from a first load with the right ?key=. It is HttpOnly and SameSite=Strict. Its name is relay_key_ and then the relay\'s port (relay_key_8787), not literally relay_key_<port>. The relay refuses it, with 403, when the request has an Origin that is not the relay\'s own address.' },
         relayKeyQuery: { type: 'apiKey', in: 'query', name: 'key', description: 'The relay key in the address, as the page sends it.' },
-        sessionToken: { type: 'http', scheme: 'bearer', description: 'A session\'s own token, OFFICE_TICKET_TOKEN. It reaches only the routes its role needs: see ' + MANUAL + '#tokens.' }
+        sessionToken: { type: 'http', scheme: 'bearer', description: 'A session\'s own token, OFFICE_TICKET_TOKEN. It reaches only the routes its role needs: see the Tokens line of each route.' }
       },
       schemas: SCHEMAS,
       responses: {
@@ -175,7 +152,7 @@ function build(html) {
   };
 }
 
-const render = () => JSON.stringify(build(fs.readFileSync(PAGE, 'utf8')), null, 2) + '\n';
+const render = () => JSON.stringify(build(JSON.parse(fs.readFileSync(PAGE, 'utf8'))), null, 2) + '\n';
 
 if (require.main === module) {
   const want = render();
@@ -188,4 +165,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { VERSION, build, rows, render, OUT, PAGE, TAGS };
+module.exports = { VERSION, build, render, OUT, PAGE, TAGS };

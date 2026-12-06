@@ -6,13 +6,13 @@
 // against the old relay, and calling the restart off leaves nothing behind. The sessions keep running
 // in the session host, and the new relay takes each one back (relay/sessions.js).
 // While it waits, it holds saved messages only for RELAY_UPDATE_HOLD_MS. After Update waits at most, it restarts anyway.
-// See docs/manual/running.html#update and #update-hold.
+// and #update-hold.
 //
 // While RELAY_ROLLBACK=1, it takes main forward one merge at a time instead. A merge that changes no
 // relay file goes in at once and is checked on this relay. One that changes relay files restarts the
 // relay, and the next relay carries the loop on once the supervisor's check passes (begin, called from
 // relay/server.js). The loop stops at the first failed check, at its limit, or when the person stops it
-// between steps (relay/update-steps.js, docs/manual/running.html#update-steps).
+// between steps (relay/update-steps.js).
 //
 // It runs git on this computer, so like the terminal it answers only the room page on this machine,
 // and only while RELAY_TERMINAL=1.
@@ -21,9 +21,11 @@ const { execFileSync } = require('child_process');
 const path = require('path');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
+const { batchSsh } = require('./ref-mend.js');
 const checkouts = require('./checkouts.js');
 const huddles = require('./huddles.js');
 const { RESTART } = require('./supervisor.js');
+const { onceWords, onceIn } = require('./loaded-once.js');
 const coo = require('./coo.js');
 const { oneLine } = require('./clean.js');
 const hostLink = require('./host-link.js');
@@ -39,7 +41,7 @@ const noteForCoo = (channel, kind, detail) => { if (channel) coo.noteEvent(chann
 
 const DIR = path.resolve(process.env.RELAY_UPDATE_DIR || path.join(__dirname, '..'));
 const BRANCH = 'main';
-const PULL = { timeout: 60000, env: Object.assign({}, process.env, { GIT_TERMINAL_PROMPT: '0' }) };
+const pull = async () => ({ timeout: 60000, env: await batchSsh(DIR, process.env) });
 const SUPERVISED = process.env.RELAY_SUPERVISED === '1';
 const STEPPING = () => SUPERVISED && rollback.ON();
 
@@ -71,7 +73,6 @@ terminal.holdWhileUpdating({
 });
 
 const isRelayFile = (f) => f.startsWith('relay/') && !f.startsWith('relay/test/');
-const LOADED_ONCE = ['relay/supervisor.js', 'relay/session-host.js', 'relay/pty-bridge.py'];
 const JOB_LIMIT = () => config.get('autopilotStallMinutes') * 60 * 1000;
 const jobWaited = (t) => { const j = livenessOf(t, Date.now()).state === 'job' && jobsOf(t); return !!j && Date.now() - (j.since || Date.now()) < JOB_LIMIT(); };
 
@@ -122,7 +123,7 @@ async function refusal() {
 }
 
 async function fetchMain() {
-  try { await tasks.git(DIR, ['fetch', '--quiet'], PULL); } catch (e) {
+  try { await tasks.git(DIR, ['fetch', '--quiet'], await pull()); } catch (e) {
     return { refused: [409, { ok: false, error: 'pull_failed', message: 'git fetch in ' + DIR + ' failed: ' + e.message }] };
   }
   const to = await tasks.git(DIR, ['rev-parse', '--verify', '--quiet', BRANCH + '@{upstream}']).catch(() => '');
@@ -136,7 +137,7 @@ async function fastForward(to) {
   const refused = await refusal();
   if (refused) throw new Error(refused[1].message);
   const before = await tasks.git(DIR, ['rev-parse', 'HEAD']);
-  await tasks.git(DIR, ['merge', '--ff-only', '--quiet', to], PULL);
+  await tasks.git(DIR, ['merge', '--ff-only', '--quiet', to], await pull());
   try { await installIfLockChanged(DIR, before, to); } catch (e) { e.moved = true; throw e; }
 }
 
@@ -234,8 +235,7 @@ async function pullAndPlan(ctx, channel) {
   const pulled = from === to ? fetchedWords : 'Pulled ' + from.slice(0, 7) + '..' + to.slice(0, 7) + '.';
   if (STEPPING() && from !== to) return startLoop(ctx, channel, from, to, files, relayFiles);
   if (!relayFiles.length) return (await pullNow()) || [200, { ok: true, changed: true, from, to, files, reload: true, message: pulled + ' Only page files changed, so the page reloads.' }];
-  const once = LOADED_ONCE.filter((f) => relayFiles.includes(f));
-  const onceNote = once.length ? ' ' + once.join(' and ') + (once.length > 1 ? ' changed too. They run' : ' changed too. It runs') + ' until you stop the relay yourself, so stop and start it once to use the new code.' : '';
+  const onceNote = onceWords(onceIn(relayFiles));
   if (!SUPERVISED) {
     const failed = await pullNow();
     if (failed) return failed;
@@ -286,8 +286,6 @@ const updating = () => !!job || pulling;
 const restarting = () => !!job && job.state === 'restarting';
 const waiting = () => !!job && !job.steps && (job.state === 'waiting' || job.state === 'restarting');
 
-const onceWords = (once) => (once && once.length ? ' ' + once.join(' and ') + (once.length > 1 ? ' changed too. They run' : ' changed too. It runs') + ' until you stop the relay yourself, so stop and start it once to use the new code.' : '');
-const onceIn = (files) => LOADED_ONCE.filter((f) => files.includes(f));
 const stepFrom = () => (job.at ? job.steps[job.at - 1].sha : job.from);
 const stepWords = () => (job.at + 1) + ' of ' + job.steps.length + ', ' + steps.name(job.steps[job.at]);
 const waits = (n) => (n > 1 ? ' wait' : ' waits');

@@ -1,6 +1,6 @@
 // Connects the world to a relay so outside callers can send commands. Uses only window.run.
 // Off unless the page is opened with ?channel=<name>. It always talks to the relay that served
-// the page. See docs/manual/relay.html.
+// the page.
 (function () {
   'use strict';
   const params = new URLSearchParams(location.search);

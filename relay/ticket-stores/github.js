@@ -87,7 +87,7 @@ const MAX_NOTE = 2000;
 const MENTION = /@(?=[A-Za-z0-9])/g;
 const MENTION_SAFE = /@\u200b(?=[A-Za-z0-9])/g;
 const NOTE = /\n*<!-- office (\{(?:(?!-->).)*\}) -->\s*$/s;
-const clean = (v) => keepLines(v);
+const clean = (v) => noHidden(keepLines(v));
 const isNumber = (id) => /^[1-9]\d{0,9}$/.test(String(id));
 
 function repos(spec) {
@@ -109,7 +109,7 @@ function open(options) {
   const ttl = Number(o.cacheMs !== undefined ? o.cacheMs : process.env.RELAY_TICKET_CACHE_MS || 10000);
   const BASE_TTL = Number.isFinite(ttl) && ttl >= 0 ? ttl : 10000;
   const TTL_NOW = () => (door.paused() ? Infinity : BASE_TTL * door.spacing());
-  const FULL_EVERY_MS = msOf(o.fullReadMs, 'RELAY_TICKET_FULL_READ_MS', 30 * 60 * 1000);
+  const FULL_EVERY_MS = msOf(o.fullReadMs, 'RELAY_TICKET_FULL_READ_MS', 5 * 60 * 1000);
   const repoOf = (project) => map.get(project) || null;
   const RETRY = msOf(o.retryMs, 'RELAY_TICKET_RETRY_MS', 15000), CAP = msOf(o.retryCapMs, 'RELAY_TICKET_RETRY_CAP_MS', 300000);
   const clock = o.now || Date.now;
@@ -480,6 +480,9 @@ function open(options) {
         await api('PATCH', '/repos/' + repo + '/issues/' + n, { state: 'closed', state_reason: 'not_planned' }).catch(() => {});
         throw e;
       }
+    },
+    triaged(project) {
+      return [...cacheOf(project).tickets.values()].filter((t) => t.status === 'triage').sort((a, b) => Number(a.id) - Number(b.id)).map((t) => ({ id: t.id, title: t.title }));
     },
     changedTickets(project) {
       return [...cacheOf(project).tickets.values()].filter((t) => t.changedOnGitHub).sort((a, b) => Number(a.id) - Number(b.id)).map((t) => ({ id: t.id, title: t.title, fields: t.changedOnGitHub.fields.slice() }));

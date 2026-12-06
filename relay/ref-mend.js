@@ -1,7 +1,6 @@
 // Mending: a copy of a ref, such as refs/stash 2, that iCloud or Finder made in a synced folder makes git fail with
 // bad object. mending runs a git command, and when it fails on such a copy, takes the file away and runs it again.
 // Review fetches (relay/checkouts.js) and the base fetch when a task starts (relay/tasks.js) both use it.
-// See docs/manual/running.html#checkouts.
 'use strict';
 const { execFile } = require('child_process');
 const fs = require('fs');
@@ -71,4 +70,10 @@ async function mending(top, args, opts, log) {
   }
 }
 
-module.exports = { mending, git };
+async function batchSsh(cwd, base) {
+  const env = Object.assign({}, base, { GIT_TERMINAL_PROMPT: '0' });
+  const chosen = env.GIT_SSH_COMMAND || env.GIT_SSH || await git(cwd, ['config', 'core.sshCommand']).catch(() => '');
+  if (!chosen) env.GIT_SSH_COMMAND = 'ssh -o BatchMode=yes';
+  return env;
+}
+module.exports = { mending, git, batchSsh };

@@ -1,5 +1,5 @@
 // A PR's pipeline: what the checks on its latest commit say. Automatic reviews wait for it
-// (relay/reviews.js), and the Board shows it (relay/tasks.js). See docs/manual/roles.html#pipeline.
+// (relay/reviews.js), and the Board shows it (relay/tasks.js).
 //
 // The relay asks gh pr view --json headRefOid,statusCheckRollup every pipelinePollSeconds (Settings)
 // for each PR that someone here watches, and keeps the last answer in memory. 0 stops asking, and
@@ -15,6 +15,8 @@
 // the tests have not been queued. That is green by the rule above and is not the pipeline. Only the
 // aggregate check named pipeline, which needs every other job and always runs, says the run is over.
 // A green rollup without it (aggregate false) makes a review wait as a PR with no checks does.
+// A check name can appear once for each run on the commit. Only the newest run of each name counts
+// (startedAt, then completedAt), so a cancelled older run does not turn a passed newer run red.
 // It keeps the name and address of each failed check too (failed), for the shared failure channels (relay/failures.js).
 // It also keeps whether the PR is still open (open: false once it merged or closed), since a review
 // that waits for a PR that is gone never starts.
@@ -26,8 +28,22 @@ const CALM_MS = 10 * 60 * 1000;
 const OK = ['SUCCESS', 'SKIPPED', 'NEUTRAL'];
 const NOT_DONE = ['PENDING', 'EXPECTED', 'QUEUED', 'IN_PROGRESS', 'WAITING', 'REQUESTED'];
 
+function newestRuns(rollup) {
+  const all = Array.isArray(rollup) ? rollup : [];
+  const key = (c) => String(c.name || c.context || '');
+  const at = (c) => [Date.parse(c.startedAt) || 0, Date.parse(c.completedAt) || 0];
+  const newer = (a, b) => (a[0] - b[0]) || (a[1] - b[1]);
+  const best = new Map();
+  for (const c of all) {
+    if (!key(c) || !c.startedAt) continue;
+    const had = best.get(key(c));
+    if (!had || newer(at(c), had) > 0) best.set(key(c), at(c));
+  }
+  return all.filter((c) => !best.has(key(c)) || !c.startedAt || newer(at(c), best.get(key(c))) === 0);
+}
+
 function stateOf(rollup) {
-  const checks = Array.isArray(rollup) ? rollup : [];
+  const checks = newestRuns(rollup);
   if (!checks.length) return 'none';
   const result = (c) => String(c.conclusion || c.state || '').toUpperCase();
   if (checks.some((c) => result(c) && !OK.includes(result(c)) && !NOT_DONE.includes(result(c)))) return 'red';
@@ -38,14 +54,14 @@ function stateOf(rollup) {
 const BAD = ['FAILURE', 'ERROR', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'];
 const AGGREGATE = 'pipeline';
 function failingOf(rollup) {
-  return (Array.isArray(rollup) ? rollup : []).some((c) => BAD.includes(String(c.conclusion || c.state || '').toUpperCase()));
+  return newestRuns(rollup).some((c) => BAD.includes(String(c.conclusion || c.state || '').toUpperCase()));
 }
 function hasAggregate(rollup) {
-  return (Array.isArray(rollup) ? rollup : []).some((c) => String(c.name || c.context || '') === AGGREGATE);
+  return newestRuns(rollup).some((c) => String(c.name || c.context || '') === AGGREGATE);
 }
 function failedOf(rollup) {
   const out = [];
-  for (const c of Array.isArray(rollup) ? rollup : []) {
+  for (const c of newestRuns(rollup)) {
     const result = String(c.conclusion || c.state || '').toUpperCase(), name = String(c.name || c.context || '').slice(0, 80);
     if (name && name !== AGGREGATE && BAD.includes(result)) out.push({ name, url: String(c.detailsUrl || c.targetUrl || '').slice(0, 300) });
   }

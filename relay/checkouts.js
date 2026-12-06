@@ -1,6 +1,6 @@
 // Checkouts: a session's own git worktree, so sessions added on one folder cannot change each other's
 // files or the folder itself. Add worker gets one on a new branch, and an automatic PR review gets
-// one at the PR's latest commit. Tasks have their own (relay/tasks.js). See docs/manual/running.html#checkouts.
+// one at the PR's latest commit. Tasks have their own (relay/tasks.js).
 //
 // A checkout nobody can miss goes when its session ends. The rest wait in the panel for Clean up.
 //
@@ -21,7 +21,7 @@ const files = require('./store.js');
 const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const tasks = require('./tasks.js');
-const { mending } = require('./ref-mend.js');
+const { mending, batchSsh } = require('./ref-mend.js');
 const { serial } = require('./repo-lock.js');
 const gh = require('./gh.js');
 const { oneLine } = require('./clean.js');
@@ -182,18 +182,18 @@ function quietEnv(env) {
   const own = env.SSH_ASKPASS ? { SSH_ASKPASS_REQUIRE: env.SSH_ASKPASS_REQUIRE || 'prefer' } : { SSH_ASKPASS: '/usr/bin/false', SSH_ASKPASS_REQUIRE: 'force' };
   return Object.assign({}, env, { GIT_TERMINAL_PROMPT: '0' }, own);
 }
-const NO_PROMPT = { timeout: 30000, env: quietEnv(process.env) };
+const noPrompt = async (top) => ({ timeout: 30000, env: await batchSsh(top, quietEnv(process.env)) });
 const unsecret = (text) => String(text).replace(/(\/\/)[^/@\s]+@/g, '$1');
 const hasCommits = (top) => git(top, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']).then(() => true, () => false);
 const PR_VIEW = 'headRefName,headRefOid,headRepository,headRepositoryOwner';
 async function fetchRef(top, source, refspec, pr, owner, name, log) {
   const fetch = ['fetch', '--no-write-fetch-head', '--no-tags'];
   if (source.remote) {
-    try { await serial(top, () => mending(top, fetch.concat(source.remote, refspec), NO_PROMPT, log)); return null; } catch (e) { return 'Could not fetch ' + pr + ': ' + unsecret(e.message); }
+    try { await serial(top, async () => mending(top, fetch.concat(source.remote, refspec), await noPrompt(top), log)); return null; } catch (e) { return 'Could not fetch ' + pr + ': ' + unsecret(e.message); }
   }
   const failed = [];
   for (const url of source.urls) {
-    try { await serial(top, () => mending(top, fetch.concat(url, refspec), NO_PROMPT, log)); return null; } catch (e) { failed.push(unsecret(url + ': ' + e.message)); }
+    try { await serial(top, async () => mending(top, fetch.concat(url, refspec), await noPrompt(top), log)); return null; } catch (e) { failed.push(unsecret(url + ': ' + e.message)); }
   }
   return 'No remote of ' + top + ' is ' + owner + '/' + name + ', and fetching ' + pr + ' from its own repo failed. ' + failed.join(' ');
 }

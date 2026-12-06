@@ -7,7 +7,6 @@
 // board is on, and to Needs you otherwise. A new head starts over. A rerun that gh refuses is kept for that head and not
 // tried again, and a log that names no test file gets no rerun, since the PR's own changes could not be checked. The records are kept in RELAY_FLAKE_FILE
 // (flake-reruns.json in the state folder), so a restart does not rerun a head again. See
-// docs/manual/roles.html#flake-rerun.
 'use strict';
 const state = require('./state.js');
 const files = require('./store.js');

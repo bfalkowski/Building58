@@ -1,5 +1,5 @@
 // The COO: when the person asks, a session reads how the room runs and writes a one-page report with
-// at most three recommendations. It proposes only. See docs/manual/roles.html#coo.
+// at most three recommendations. It proposes only.
 //
 // The relay keeps the measures the report needs, from what it already sees. Most come from the tasks'
 // own history (relay/tasks.js) and the Board. What nothing else keeps, this file keeps in coo.json:
@@ -68,7 +68,7 @@ function noteHook(channel, ev) {
   cap(s.hands, MAX_HANDS); cap(s.events, MAX_EVENTS);
   if (changed) save();
   const coo = live.find((t) => t.role === 'coo' && t.reportedAt && sid(ev) && t.sessionId.startsWith(sid(ev)));
-  if (coo && ev.hook_event_name === 'Stop') endAfterReport(coo);
+  if (coo && ['Stop', 'StopFailure'].includes(ev.hook_event_name)) endAfterReport(coo);
 }
 
 const spells = new Map();

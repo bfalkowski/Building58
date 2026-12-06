@@ -30,6 +30,7 @@ const mainCi = require('./main-ci.js');
 const { livenessOf } = require('./liveness.js');
 const { claim } = require('./lockfile.js');
 const plan = require('./metrics-plan.js');
+const roomMemory = require('./room-memory.js');
 const improving = require('./improving-plan.js');
 const findingsPlan = require('./findings-plan.js');
 const { loopDelay, resetLoopDelay } = require('./loop-delay.js');
@@ -88,11 +89,16 @@ function roomNow() {
     if (now.host) cpu = now.total > was.total ? ((now.busy - was.busy) / (now.total - was.total)) * os.cpus().length * 100 : null;
     else cpu = now.at > was.at ? ((now.used - was.used) / ((now.at - was.at) * 1000)) * 100 : null;
   }
-  const current = Number((read(CGROUP + '/memory.current') || '').trim()), max = Number((read(CGROUP + '/memory.max') || '').trim());
+  const cg = roomMemory.readCgroup(CGROUP);
   const total = (read('/proc/meminfo') || '').match(/^MemTotal:\s+(\d+) kB/m), free = (read('/proc/meminfo') || '').match(/^MemAvailable:\s+(\d+) kB/m);
-  const limit = max > 0 && Number.isFinite(max) ? max : total ? Number(total[1]) * 1024 : os.totalmem();
-  const memory = current > 0 ? current : total && free ? (Number(total[1]) - Number(free[1])) * 1024 : os.totalmem() - os.freemem();
-  return cpu === null ? null : { cpu: Math.round(cpu * 10) / 10, memory: Math.round(memory), limit: Math.round(limit), delayMs: loopDelay().p99 };
+  const limit = cg.limit ? cg.limit : total ? Number(total[1]) * 1024 : os.totalmem();
+  const memory = cg.current ? cg.current : total && free ? (Number(total[1]) - Number(free[1])) * 1024 : os.totalmem() - os.freemem();
+  const parts = cg.current && cg.anon !== null && cg.file !== null ? { anon: Math.round(cg.anon), file: Math.round(cg.file), oomKill: cg.oomKill, max: cg.max } : null;
+  return cpu === null ? null : { cpu: Math.round(cpu * 10) / 10, memory: Math.round(memory), limit: Math.round(limit), delayMs: loopDelay().p99, ...(parts ? { parts } : {}) };
+}
+
+function oomKills(now) {
+  return plan.oomKillsOf(store.room, now - 24 * 60 * 60 * 1000);
 }
 
 function desksOf(channel, now) {
@@ -137,8 +143,8 @@ function watchSkills() {
     try { size = fs.statSync(file).size; } catch (e) { continue; }
     if (seen.get(file) === size) continue;
     seen.set(file, size);
-    const at = Date.parse(t.startedAt) || Date.now(), got = seatSteps.read(file, { steps: false, calls: role === 'dev', trace: role === 'dev' });
-    changed = plan.noteSkills(store, t.sessionId, role, at, got.skills, role === 'dev' ? skillSteps.measure(got.events, got.first, skills.wanted('dev')) : null, ticketOf(t)) || changed;
+    const at = Date.parse(t.startedAt) || Date.now(), got = seatSteps.read(file, { steps: false, calls: role === 'dev', trace: role === 'dev', cwd: t.cwd });
+    changed = plan.noteSkills(store, t.sessionId, role, at, got.skills, role === 'dev' ? skillSteps.measure(got.events, got.first, skills.wanted('dev')) : null, ticketOf(t), got.names) || changed;
     changed = plan.noteSpend(store, t.sessionId, role, ticketOf(t), at, got.tokens, got.usd) || changed;
     if (got.trace) changed = plan.noteTrace(store, t.sessionId, ticketOf(t), t.task, at, got.trace) || changed;
     if (role === 'lead' || role === 'pm') changed = plan.noteWakes(store, t.sessionId, role, at, wakeSpend.read(file)) || changed;
@@ -168,12 +174,16 @@ function start(channel) {
   setImmediate(() => backfillTraces(Date.now()));
   setInterval(() => backfillTraces(Date.now()), 24 * 60 * 60 * 1000).unref();
   setInterval(() => { for (const c of channels) noteProgress(c, Date.now()); }, 10 * 60 * 1000).unref();
+  if (channel) require('./moves-outcome.js').start(channel);
 }
 function noteFindings(input) {
   if (plan.noteRounds(store, input)) save();
 }
 function topFindings(days, n) {
   return findingsPlan.top(store.findings, Date.now(), days, n);
+}
+function noteRefused(limit) {
+  if (plan.noteRefused(store, limit, Date.now())) save();
 }
 function notePm(channel, verdict) {
   const n = (k) => Math.max(0, Number(verdict[k]) || 0);
@@ -188,7 +198,7 @@ function briefEvalReport() {
 function inputOf(channel, range, now) {
   const runs = Object.values(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, traces: store.traces, briefEval: briefEvalReport(), jams: jams.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
+  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, traces: store.traces, briefEval: briefEvalReport(), jams: jams.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {
@@ -213,4 +223,4 @@ async function handle(req, res, channel, rest, ctx) {
 
 const improvingOf = (channel, now) => improving.view(progress, channel, now);
 
-module.exports = { improvingOf, handle, start, notePm, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };
+module.exports = { oomKills, improvingOf, handle, start, notePm, noteRefused, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };

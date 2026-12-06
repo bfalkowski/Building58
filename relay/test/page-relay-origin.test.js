@@ -1,5 +1,4 @@
 // The room page talks only to the relay that served it: ?relay= in the address changes nothing.
-// See docs/manual/relay.html#page-origin.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');

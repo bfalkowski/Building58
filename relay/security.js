@@ -1,6 +1,6 @@
 // The security officer: when the person asks, a session reads what access the room's sessions run
 // with and writes a one-page report with at most three recommendations. It frames the risk and says
-// when to escalate, and it does not decide: it proposes only. See docs/manual/roles.html#security.
+// when to escalate, and it does not decide: it proposes only.
 //
 // The measures come from relay/access.js, names only. The last reports stay in security.json, each with
 // the measures it was written from. A report that holds a key, or the value of a variable the measures
@@ -87,7 +87,7 @@ function endAfterReport(t) {
 }
 function noteHook(channel, ev) {
   const sid = String((ev && ev.session_id) || '');
-  if (!sid || ev.hook_event_name !== 'Stop') return;
+  if (!sid || !['Stop', 'StopFailure'].includes(ev.hook_event_name)) return;
   const t = terminal.all(channel).find((x) => x.role === 'security' && x.reportedAt && x.sessionId.startsWith(sid));
   if (t) endAfterReport(t);
 }

@@ -1,18 +1,26 @@
 // Who owes the next move on one open task PR, and what the PR watch does about it (relay/pr-watch.js).
-// Plain functions with no side effects, so the tests can run them without a relay. See
-// docs/manual/roles.html#pr-watch.
+// Plain functions with no side effects, so the tests can run them without a relay.
+// For a task Autopilot moves, the watch still tells an idle Dev to push commits the
+// PR lacks, and that a check failed on a head with no verdict: Autopilot only brings back a Dev that is gone.
 'use strict';
 const { ciOf, PROTECTED } = require('./autopilot-plan.js');
 
 const CLEAN = ['CLEAN', 'BEHIND', 'HAS_HOOKS'];
 const short = (sha) => String(sha || '').slice(0, 7);
 
+function autopilotLeavesToWatch(s, dev) {
+  if (dev.state !== 'idle') return false;
+  if (s.unpushed) return true;
+  const pr = s.pr, conflicts = pr.mergeable === 'CONFLICTING' || pr.mergeStateStatus === 'DIRTY';
+  return !conflicts && ciOf(pr.statusCheckRollup) === 'red' && !(s.verdict && s.verdict.commit === pr.headRefOid);
+}
+
 function nextMove(s) {
   const pr = s.pr, head = pr.headRefOid;
   const at = (owner, cause, act, why) => ({ owner, cause, act, why });
   const dev = s.dev || { state: 'gone' };
   if (s.task.state === 'waiting_on_you') return at('you', 'waiting', null, 'Its task is in Waiting on you.');
-  if (s.task.autopilot) return at('Autopilot', 'autopilot', null, 'Autopilot moves it.');
+  if (s.task.autopilot && !autopilotLeavesToWatch(s, dev)) return at('Autopilot', 'autopilot', null, 'Autopilot moves it.');
   if (s.unpushed) {
     const n = s.unpushed + ' commit' + (s.unpushed === 1 ? '' : 's');
     if (dev.state === 'idle') return at('Dev', 'push', 'tell-dev', 'Its Dev is idle with ' + n + ' in its checkout that the PR does not have.');

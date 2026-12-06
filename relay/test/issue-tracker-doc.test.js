@@ -30,8 +30,3 @@ test('the doc sends no read or change through gh issue or gh label', () => {
   const lines = DOC.split('\n').filter((l) => /`[^`]*\bgh (issue|label)\b[^`]*`/.test(l));
   assert.deepStrictEqual(lines.filter((l) => !/never|not |no /i.test(l)), []);
 });
-
-test('the doc points at the glossary, which exists', () => {
-  assert.ok(DOC.includes('docs/manual/glossary.html'));
-  assert.ok(fs.existsSync(path.join(REPO, 'docs', 'manual', 'glossary.html')));
-});

@@ -12,9 +12,10 @@ the room does or says. A finding about taste is a follow-up.
 
 ## Words match the code
 
-**The manual says what the code does now.** When behavior changes, the manual in `docs/manual/`
-changes in the same PR. Why: a reader trusts the manual over the code, so a stale sentence sends
-a person the wrong way. Check: read the diff, then find each page that describes that behavior.
+**Behavior lives in the tests and the header block of each file.** When behavior changes, its test
+and the header block at the top of its file change in the same PR. Why: a reader trusts a sentence
+over the code, so a stale one sends a person the wrong way. Check: read the diff, then find each
+test and header block that describes that behavior.
 
 **Settings text says what the switch does.** A label or a hint in Settings describes the code
 behind it, including what it does not do and when it is off. Why: a person decides from that
@@ -24,7 +25,7 @@ text and cannot read the code.
 checked. Why: the review and the person merge from the PR, not from the code.
 
 **A name says what a thing is.** One word for one thing, and the same word in the code, the
-manual and the room page. Why: two words for one thing read as two things.
+tests and the room page. Why: two words for one thing read as two things.
 
 ## Tests prove the change
 
@@ -86,6 +87,6 @@ the fix is a better check.
 - Comments in product code, em dashes, long lines, fixed waits and unused code: lint and
   `relay/test/plain-words.test.js`.
 - Lint counts going up: `relay/test/lint-ratchet.test.js`.
-- The manual and the code agreeing on a route: `relay/test/openapi.test.js`.
+- The route rows and the code agreeing on a route: `relay/test/openapi.test.js`.
 - Keys in a commit: the secret check.
 - A package added without article 9: `relay/test/install-free.test.js`.

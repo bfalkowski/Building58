@@ -52,12 +52,15 @@ function supervise(file) {
       console.error('\nThe relay on ' + String(commit).slice(0, 7) + ' failed its check: ' + why + '.' + (p.rollback ? '' : ' ' + p.why));
       if (!p.rollback) return;
       const good = rollback.read().commit;
-      back = () => {
-        try { rollback.checkout(good); } catch (e) {
-          console.error('Could not check out ' + good.slice(0, 7) + ', so the folder is as it was: ' + e.message + '. Starting the relay again on ' + String(commit).slice(0, 7) + '.');
-          run(false, true); return;
+      back = async () => {
+        try { await rollback.checkoutAndInstall(good, commit, why); } catch (e) {
+          if (!e.moved) {
+            console.error('Could not check out ' + good.slice(0, 7) + ', so the folder is as it was: ' + e.message + '. Starting the relay again on ' + String(commit).slice(0, 7) + '.');
+            run(false, true); return;
+          }
+          console.error('The folder is on ' + good.slice(0, 7) + ', but its packages do not match: ' + e.message + ' Run npm ci in the relay\'s folder.');
         }
-        rollback.noteRollback(commit, good, why);
+        if (stopping) { finish(0); return; }
         console.error('Rolled back to ' + good.slice(0, 7) + ', the last commit that passed. Starting the relay again.');
         if (hostOnDisk() || hostGone()) { run(false, true); return; }
         console.error(good.slice(0, 7) + ' has no session host, so its relay would start each session a second time. Stopping the host first, which ends the sessions, and that relay brings them back.');

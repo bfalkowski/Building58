@@ -1,4 +1,4 @@
-// The PM's scheduled sort of the Board (docs/manual/roles.html#pm-trust). Every pmSortHours (Settings; 0 is
+// The PM's scheduled sort of the Board. Every pmSortHours (Settings; 0 is
 // off) the relay saves the sort brief for the newest running PM through relay/delivery.js, so it is typed only
 // when the PM is idle. It never runs while a start is in progress: a ticket starting, Autopilot starting one,
 // or a PM check that Autopilot waits on. A sort that is due then waits, and is tried again every

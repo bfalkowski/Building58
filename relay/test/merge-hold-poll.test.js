@@ -120,6 +120,11 @@ test('a gh pr review post that GitHub lists late holds the merge until a check l
   const before = c.checks();
   await until(() => c.checks() > before + 1, 'checks that list only an older review');
   assert.strictEqual(c.merged(), '', 'a review from before the post cleared the hold');
+  c.api[REVIEWS] = c.api[REVIEWS].concat([{ id: 299, html_url: PR + '#pullrequestreview-299', state: 'COMMENTED', user: { login: 'someone' }, body: 'another reviewer, just now', submitted_at: new Date(Date.now() + 500).toISOString() }]); c.answer();
+  const mid = c.checks();
+  await until(() => c.checks() > mid + 2, 'checks that list another author\'s review sent after the post');
+  assert.match(String(await c.floorHold()), /No comment check has listed/, 'another author\'s review cleared the hold');
+  assert.strictEqual(c.merged(), '', 'another author\'s review let the merge through');
   c.api[REVIEWS] = c.api[REVIEWS].concat([{ id: 301, html_url: PR + '#pullrequestreview-301', state: 'COMMENTED', user: { login: 'office-bot' }, body: '**Verdict: merge.**', submitted_at: new Date(Date.now() + 1000).toISOString() }]); c.answer();
   await until(() => c.merged().includes(PR + ' --merge --match-head-commit ' + c.head), 'the merge');
 });

@@ -1,10 +1,10 @@
 // Tickets: work that exists before anyone starts on it. Anyone can file one. What an agent files
 // waits in Triage for a person; what a person files is Ready. Starting a ticket makes a task
-// (relay/tasks.js), which brings the checkout and the worker. See docs/manual/roles.html#life.
+// (relay/tasks.js), which brings the checkout and the worker.
 //
 // Where tickets are kept is up to the store: see relay/ticket-stores/local.js.
 'use strict';
-const { keepLines, oneLine } = require('./clean.js');
+const { keepLines, oneLine, noHidden } = require('./clean.js');
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
@@ -59,7 +59,7 @@ function labelsFrom(value, all, agent) {
 }
 const MOVES = { triage: ['ready', 'rejected', 'done'], ready: ['rejected', 'done'], started: ['ready'], rejected: ['triage'] };
 const PR_LINK = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d{0,9}$/;
-const MAX_TITLE = 80, MAX_BODY = 8000, MAX_TRIAGE = 20;
+const MAX_TITLE = 80, MAX_BODY = 8000, MAX_TRIAGE = 100, MAX_PER_PR = 3;
 const PM_PARTS = ['What to build', 'Acceptance criteria', 'Blocked by', 'Out of scope'];
 const partsMissing = (text) => PM_PARTS.filter((part) => !new RegExp('^[\\s#*_>|\\d.)-]*' + part + '\\b', 'im').test(text));
 const CLI = path.join(__dirname, 'ticket.js');
@@ -118,12 +118,13 @@ function inTurn(channel, fn) {
   return run;
 }
 
-const clean = (v) => keepLines(v).trim();
+const clean = (v) => noHidden(keepLines(v)).trim();
 
 const blockersOf = (ticket, all, statuses) => (ticket.blockedBy || []).filter((id) => { const b = all.find((x) => x.id === id); return b && statuses.includes(b.status); });
 const waitingFor = (ticket, all) => blockersOf(ticket, all, ['triage', 'ready', 'started']);
 const startedBy = (task) => task.by || ((task.history || []).find((h) => h.type === 'created') || {}).by || 'you';
 const changedOnGitHub = (channel) => (typeof store.changedTickets === 'function' ? store.changedTickets(channel) : []);
+const triagedOf = (channel) => (typeof store.triaged === 'function' ? store.triaged(channel) : []);
 const changedWords = (fields) => 'the ' + fields.join(' and the ');
 const changedLine = (t) => (t.changedOnGitHub ? 'Changed on GitHub after you approved it: ' + changedWords(t.changedOnGitHub.fields) + '. Approve the new text, or reject it.' : null);
 const unreadNotes = (channel) => (typeof store.unreadNotes === 'function' ? store.unreadNotes(channel) : { count: 0, ids: [], line: null });
@@ -233,15 +234,31 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   if (same) return [200, { ok: true, duplicate: true, ticket: await view(channel, same, all) }];
   const approvedOnes = agent ? shapes.filter((id) => all.find((t) => t.id === id).status !== 'triage') : [];
   if (approvedOnes.length) return [403, { ok: false, error: 'bad_shapes', message: 'A session names only tickets in Triage with --shapes. ' + approvedOnes.join(', ') + ' left Triage, so only the person can make ' + (approvedOnes.length > 1 ? 'them' : 'it') + ' wait for a design ticket.' }];
+  const fromPr = prOfAgent(channel, agent);
+  const sameSource = fromPr ? all.filter((t) => t.fromPr === fromPr && t.status !== 'rejected') : [];
+  if (sameSource.length >= MAX_PER_PR) {
+    return refused(channel, agent, title, 'pr_tickets_full', { ok: false, error: 'pr_tickets_full', ticket: sameSource[0].id, message: 'PR ' + fromPr + ' already has ' + MAX_PER_PR + ' tickets from its sessions. Add this as a note on the first of them: ticket.js note ' + sameSource[0].id + ' --body - <<\'EOF\'.' });
+  }
   if (agent && all.filter((t) => t.status === 'triage').length >= MAX_TRIAGE) {
-    return [429, { ok: false, error: 'triage_full', message: 'Triage already has ' + MAX_TRIAGE + ' tickets waiting for a person. Stop filing and carry on.' }];
+    return refused(channel, agent, title, 'triage_full', { ok: false, error: 'triage_full', message: 'Triage already has ' + MAX_TRIAGE + ' tickets waiting for a person. Add this finding as a note on the closest open ticket instead: ticket.js note <id> --body - <<\'EOF\'.' });
   }
   if (kind === JAM) priority = 'high';
   const rank = kind === JAM ? firstRank(all, priority, Date.now()) : lastRank(all, priority, Date.now());
-  const ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, shapes.length ? { shapes } : {}, kind ? { kind } : {}, labels.length ? { labels } : {}, alert ? { alert } : {}, { status: agent ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent ? {} : { approvedBy: 'you' }));
+  const ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, fromPr ? { fromPr } : {}, shapes.length ? { shapes } : {}, kind ? { kind } : {}, labels.length ? { labels } : {}, alert ? { alert } : {}, { status: agent ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent ? {} : { approvedBy: 'you' }));
   history.add(channel, ticket, { stage: 'filed', by: ticket.createdBy }, agent || null);
   filed(channel, ticket, agent, ticket.createdAt);
   return [201, { ok: true, ticket: await view(channel, ticket, all.concat(ticket)), likely: likelyTwins(ticket, live) }];
+}
+function prOfAgent(channel, agent) {
+  if (!agent || agent.lead || ['pm', 'coo', 'security', 'manager', 'relay'].includes(agent.role)) return null;
+  const own = !agent.reviewOf && !agent.pr && tasks.list(channel).find((x) => x.owner && x.owner.terminal === agent.id && x.pr);
+  const pr = agent.reviewOf || agent.pr || (own && own.pr);
+  return typeof pr === 'string' && pr ? pr.toLowerCase() : null;
+}
+function refused(channel, agent, title, limit, out) {
+  console.log('Ticket refused by ' + limit + ' from ' + oneLine(agentName(agent), 60) + ': ' + oneLine(title, 120));
+  require('./metrics.js').noteRefused(limit);
+  return [429, out];
 }
 const agentName = (t) => (t.role === 'manager' ? 'Manager' : t.role === 'pm' ? 'PM' : t.role === 'coo' ? 'COO' : t.lead ? 'Lead' : t.title ? 'Worker on ' + t.title : 'Session ' + t.sessionId.slice(0, 8)).slice(0, 60);
 
@@ -946,5 +963,5 @@ async function noteAsRelay(channel, id, text) {
   const ticket = (await listAll(channel)).find((t) => t.id === id);
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
-module.exports = { storeName: store.name, noteAsRelay, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+module.exports = { storeName: store.name, noteAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 require('./kind-label.js').begin(module.exports);

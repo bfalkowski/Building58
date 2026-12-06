@@ -807,8 +807,8 @@ function noteReview(channel, t, name, ev) {
     t.relayTyped = 0;
     if (relays) pauseReview(t);
     else { if (t.posted) console.log('The review of ' + t.reviewOf + ' got a prompt that was not the relay\'s, so it stays.'); keepReviewer(t); }
-  } else if (name === 'Stop' && !t.posted) tell(turnEndFns, channel, t, 'After a review\'s turn ended');
-  else if (name === 'Stop' && !t.ending && !t.exited) t.ending = setTimeout(() => { t.ending = null; reviewDone(channel, t); }, REVIEW_GRACE());
+  } else if ((name === 'Stop' || name === 'StopFailure') && !t.posted) tell(turnEndFns, channel, t, 'After a review\'s turn ended');
+  else if ((name === 'Stop' || name === 'StopFailure') && !t.ending && !t.exited) t.ending = setTimeout(() => { t.ending = null; reviewDone(channel, t); }, REVIEW_GRACE());
 }
 function reviewFound(channel, t, url) {
   if (t.exited || t.stopped || t.posted || !t.reviewOf) return;

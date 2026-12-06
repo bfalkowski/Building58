@@ -41,3 +41,32 @@ test('ssh runs in batch mode unless an ssh was chosen', async (t) => {
   execFileSync('git', ['config', 'core.sshCommand', 'ssh -i theirs'], { cwd: dir });
   assert.strictEqual((await tasks.askRemote(dir)).env.GIT_SSH_COMMAND, undefined);
 });
+
+test('the shared helper keeps a chosen askpass and adds batch mode on top', async (t) => {
+  t.after(restore);
+  const dir = repo();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  clean();
+  const { batchSsh } = require('../ref-mend.js');
+  const { quietEnv } = require('../checkouts.js');
+  const env = await batchSsh(dir, quietEnv({ PATH: '/bin' }));
+  assert.deepStrictEqual([env.GIT_TERMINAL_PROMPT, env.SSH_ASKPASS_REQUIRE, env.GIT_SSH_COMMAND, env.PATH], ['0', 'force', 'ssh -o BatchMode=yes', '/bin']);
+});
+
+test('the workflow push check, a review fetch and Update ask the remote in batch mode', async (t) => {
+  t.after(restore);
+  clean();
+  const dir = repo();
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ask-remote-bin-'));
+  t.after(() => { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(bin, { recursive: true, force: true }); });
+  const seen = path.join(bin, 'seen');
+  fs.writeFileSync(path.join(bin, 'ssh'), '#!/bin/sh\necho "$@" >> ' + seen + '\nexit 255\n', { mode: 0o755 });
+  execFileSync('git', ['remote', 'add', 'origin', 'ssh://nobody@example.invalid/x.git'], { cwd: dir });
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'one'], { cwd: dir });
+  const oldPath = process.env.PATH;
+  t.after(() => { process.env.PATH = oldPath; });
+  process.env.PATH = bin + path.delimiter + oldPath;
+  const push = require('../workflow-push.js');
+  await push.open('#ask', { task: { id: 'a1' }, terminal: { id: 't', cwd: dir } });
+  assert.match(fs.readFileSync(seen, 'utf8'), /-o BatchMode=yes/);
+});

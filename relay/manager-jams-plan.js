@@ -2,7 +2,7 @@
 // jams. A cause is a kind of jam logged BURST times or more in one day. Each cause has one ticket: the first look
 // files it with the jams as evidence, and a later look that sees new jams of the kind adds them to that ticket. When
 // the ticket is done, three or more new jams of the kind make a new ticket. A rejected ticket is the person's answer,
-// so nothing is filed again for it. See docs/manual/roles.html#manager-jams.
+// so nothing is filed again for it.
 'use strict';
 const { oneLine, keepLines } = require('./clean.js');
 

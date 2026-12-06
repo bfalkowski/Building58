@@ -1,7 +1,7 @@
 // Moves a room's open tickets from the local store (tickets.json in its state folder) to GitHub issues,
 // through the GitHub ticket store (relay/ticket-stores/github.js), so each issue is the same as one the
 // room files itself. It runs gh, and no model. The closed tickets stay behind, saved to a file for history.
-// See docs/manual/running.html#move-tickets.
+//
 //
 //   node relay/move-tickets.js --to owner/repo [--state <folder>] [--channel office] [--folder <repo folder>] [--dry-run]
 //

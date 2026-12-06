@@ -51,7 +51,7 @@ With no browser to install, say so in the pull request, and check the page and t
 - Do what a person would do with the change: click the control, type in the box, open the panel.
 - Read what the page shows (`page.textContent`, `page.evaluate`) and what the relay answers (`curl -H "Authorization: Bearer stub" http://127.0.0.1:$PORT/channels/office/<route>`: routes sit under `/channels/<channel>`, and a wrong key answers 401). Do not only look that a step did not fail.
 - Ticket routes ask GitHub for the issues, and with no `gh` login they answer `store`. Use a route that does not, such as `/settings` or `/rules`, or say you could not check the ticket routes.
-- For a route, call it with a good request and a bad one, and compare the answer with its row in `docs/manual/relay.html`.
+- For a route, call it with a good request and a bad one, and compare the answer with its entry in `docs/openapi.json`.
 - Take a screenshot (`page.screenshot`) when how it looks is the change.
 - Put in the pull request what you ran, the values you read, and what you could not check.
 

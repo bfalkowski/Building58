@@ -1,6 +1,6 @@
 // The room page in a browser (relay/test/browser/page.js), with WebGL off: the Board moves a ticket
 // through every column a person moves it to, the Tasks dropdown moves its card, a raised hand shows,
-// and How work moves opens the manual.
+// and How work moves links to the docs.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -97,13 +97,11 @@ pageTest('a ticket goes in, out to Rejected, back to Triage, is approved and sta
 pageTest('a ticket that has likely twins says what it looks like on its card, in Triage and Ready only', get, async (p) => {
   const repo = makeRepo(o.R.home, 'twin-repo');
   const a = (await o.R.call('POST', '/tickets', { title: 'Show who is on each desk', repo })).body.ticket.id;
-  await p.page.route(/\/tickets(\?.*)?$/, async (route) => {
-    const res = await route.fetch();
-    const body = await res.json();
-    for (const t of body.tickets) if (t.id === a) t.likely = [{ id: 'T-900', title: 'Name each desk', status: 'ready' }];
-    await route.fulfill({ response: res, json: body });
-  });
   await p.open(); await unfold(p, 'board');
+  await p.page.locator('#board-cols > section').first().waitFor();
+  const base = (await o.R.call('GET', '/tickets')).body;
+  const tickets = base.tickets.map((t) => (t.id === a ? { ...t, likely: [{ id: 'T-900', title: 'Name each desk', status: 'ready' }] } : t));
+  await p.page.evaluate((detail) => window.dispatchEvent(new CustomEvent('office:tickets', { detail })), { ...base, tickets });
   const card = p.page.locator('#board-cols [data-col="ready"] li', { hasText: 'Show who is on each desk' });
   await card.locator('small', { hasText: /looks like T-900 \(Name each desk\), reject one if it is the same work/ }).waitFor();
   await o.R.call('POST', '/tickets/' + a + '/move', { to: 'rejected' });
@@ -287,13 +285,11 @@ pageTest('a raised hand shows in the title and the busy count', get, async (p) =
   assert.deepStrictEqual(p.errors, []);
 });
 
-pageTest('How work moves opens the manual in a new tab', get, async (p) => {
+pageTest('How work moves links to the docs and opens in a new tab', get, async (p) => {
   await p.open();
-  const [tab] = await Promise.all([p.context.waitForEvent('page'), p.page.locator('#board .help-link', { hasText: 'How work moves' }).click()]);
-  await tab.waitForLoadState();
-  assert.match(tab.url(), /\/docs\/manual\/roles\.html$/);
-  assert.match(await tab.title(), /\S/);
-  assert.strictEqual(p.page.url(), o.address.replace('&key=test-key', ''), 'the room stays open in its own tab, with no key in its address');
+  const link = p.page.locator('#board .help-link', { hasText: 'How work moves' });
+  assert.strictEqual(await link.getAttribute('href'), 'https://docs.building58.ai/concepts/roles');
+  assert.strictEqual(await link.getAttribute('target'), '_blank');
   assert.deepStrictEqual(p.errors, []);
 });
 
@@ -402,4 +398,18 @@ pageTest('a card can be put on hold, shaped, and rejected as replaced by a desig
   assert.deepStrictEqual([gone.status, gone.closedAs, gone.closedFor], ['rejected', 'replaced', [design]]);
   await o.R.call('POST', '/tickets/' + design + '/move', { to: 'rejected' });
   assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('with tickets in Triage and none in Ready or Started, the Board says the first step, and the line goes once one is approved', get, async (p) => {
+  const base = (await o.R.call('GET', '/tickets')).body;
+  const ticket = (status) => ({ ...(base.tickets[0] || {}), id: 'T-901', title: 'First step', status, blockedBy: [], waitingFor: [], rejectedBlockers: [], notes: [], history: [], task: null, labels: [], priority: 'normal', createdBy: 'PM', repo: 'o/r', approved: status === 'ready' });
+  const show = (status) => p.page.evaluate((detail) => window.dispatchEvent(new CustomEvent('office:tickets', { detail })), { ...base, tickets: [ticket(status)] });
+  await p.open(); await unfold(p, 'board');
+  await p.page.locator('#board-cols > section').first().waitFor();
+  const line = p.page.locator('#board-first-step');
+  await show('triage');
+  await line.getByText('Your first step: approve T-901, or ask the PM to change it.').waitFor();
+  assert.deepStrictEqual(await line.getByRole('button').allInnerTexts(), ['Open T-901', 'Open the PM chat']);
+  await show('ready');
+  await line.waitFor({ state: 'hidden' });
 });

@@ -39,7 +39,7 @@ test('with the default lists each role\'s brief names each skill at its step, a 
   const file = path.join(dir, 'plugins', 'cache', 'claude-plugins-official', 'mattpocock-skills', '1.0.0', 'skills', 'implement', 'SKILL.md');
   assert.ok(of('dev').includes('For the whole build, run mattpocock-skills:implement (it cannot be called, so read ' + file + ' and follow it) (it runs tdd at agreed seams, the full suite at the end). When a test fails'), of('dev'));
   assert.ok(!of('dev').includes('Before you write code'), 'tdd is not on the default list, implement runs it');
-  assert.ok(of('reviewer').includes('mattpocock-skills:code-review with the ticket body as its spec (node ' + path.resolve(__dirname, '..', 'ticket.js') + ' show, then the number the PR title starts with)'), of('reviewer'));
+  assert.ok(of('reviewer').includes('mattpocock-skills:code-review with the ticket body as its spec (node ' + path.resolve(__dirname, '..', 'ticket.js') + ' show, then the number the PR title starts with). Give it this room\'s rules to check: a route change needs its row in relay/api-routes.json and its schema in relay/api-schemas.js, the PR needs evidence from a real run, and one ticket is one PR, then pstack:blast-radius on the diff.'), of('reviewer'));
   config.set({ values: { devExtraSkills: 'mattpocock-skills:tdd, ' + config.get('devExtraSkills') } });
   assert.ok(of('dev').includes('Before you write code, run mattpocock-skills:tdd (for a code change). When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run mattpocock-skills:code-review on your own diff against the ticket and CODING_STANDARDS.md, then pstack:blast-radius, then mattpocock-skills:pr for the PR body.'), of('dev'));
   assert.ok(of('dev').includes('Fix what it finds. Start another PR body line "Self-review: " with what you checked and fixed, or "nothing found".'), 'the Dev is told to write a Self-review line');
@@ -60,7 +60,7 @@ test('with the default lists each role\'s brief names each skill at its step, a 
   assert.ok(require('../manager-brief.js').managerBrief({ cli: 'x', skills: of('manager') }).includes('For a pattern ticket'), 'the manager session gets it');
   assert.ok(of('coo').includes('Use these skills where they fit: pstack:principle-explain-the-number.'));
   config.set({ reset: ['devExtraSkills'] });
-  const limits = { dev: 1100, reviewer: 600, pm: 1500, lead: 800, manager: 800, coo: 300, security: 300 };
+  const limits = { dev: 1100, reviewer: 850, pm: 1500, lead: 800, manager: 800, coo: 300, security: 300 };
   for (const role of skills.ROLES) assert.ok(Buffer.byteLength(of(role)) <= limits[role], role + ' brief is ' + Buffer.byteLength(of(role)) + ' bytes, over ' + limits[role]);
 
   config.set({ values: { devExtraSkills: '' } });
@@ -96,6 +96,16 @@ test('the sampler counts a running session\'s Skill calls by its role, and skips
     fs.writeFileSync(file, call(1) + call(2) + call(3));
     metrics.watchSkills();
     assert.strictEqual(stored()[0].calls, 3, 'a log that grew is read again');
+    assert.deepStrictEqual(stored()[0].names, { 'a:b': 3 }, 'the skill names reach the stored record');
+    assert.strictEqual(stored()[0].steps.owes, false, 'no edit yet, so nothing is owed');
+    const edit = (n, file) => JSON.stringify({ type: 'assistant', uuid: 'e' + n, message: { id: 'me' + n, role: 'assistant', content: [{ type: 'tool_use', id: 'te' + n, name: 'Edit', input: { file_path: file } }] } }) + '\n';
+    fs.writeFileSync(file, call(1) + call(2) + call(3) + edit(1, path.join(path.dirname(cwd), 'other', 'relay', 'a.js')));
+    metrics.watchSkills();
+    assert.strictEqual(stored()[0].steps.owes, false, 'an absolute edit outside the session\'s cwd owes nothing');
+    fs.writeFileSync(file, call(1) + call(2) + call(3) + edit(2, path.join(cwd, 'relay', 'a.js')));
+    metrics.watchSkills();
+    assert.strictEqual(stored()[0].steps.owes, true, 'an absolute edit under the session\'s cwd reaches the measure with cwd, so it owes verify');
+    assert.strictEqual(stored()[0].steps.verify, false);
     const seatSteps = require('../seat-steps.js'), read = seatSteps.read;
     let reads = 0;
     seatSteps.read = (...args) => { reads++; return read(...args); };

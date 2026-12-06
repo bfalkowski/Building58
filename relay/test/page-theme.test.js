@@ -138,7 +138,7 @@ test('a page that sets its own data-theme before the script keeps it, whatever i
   assert.strictEqual(page.theme(), 'light', 'nor does a choice made in another tab');
 });
 
-test('All worlds, every world page, the room, the board tab, help.html and every manual page load the theme before their styles', () => {
+test('All worlds, every world page, the room, the board tab, and help.html load the theme before their styles', () => {
   // A world is a folder with a world.json (relay/server.js); its page is the index.html in it.
   const worlds = fs.readdirSync(ROOT, { withFileTypes: true })
     .filter((d) => d.isDirectory() && fs.existsSync(path.join(ROOT, d.name, 'world.json')) && fs.existsSync(path.join(ROOT, d.name, 'index.html')))
@@ -146,8 +146,7 @@ test('All worlds, every world page, the room, the board tab, help.html and every
   assert.ok(worlds.length >= 1, 'it finds the world pages');
   assert.ok(worlds.includes(path.join(ROOT, 'office', 'index.html')), 'and the room page is one of them');
   const pages = [path.join(ROOT, 'index.html'), path.join(ROOT, 'office', 'board.html'), path.join(ROOT, 'office', 'help.html')]
-    .concat(worlds)
-    .concat(fs.readdirSync(path.join(ROOT, 'docs', 'manual')).filter((f) => f.endsWith('.html')).map((f) => path.join(ROOT, 'docs', 'manual', f)));
+    .concat(worlds);
   for (const p of pages) {
     const html = fs.readFileSync(p, 'utf8');
     const script = html.search(/<script src="[./]*shared\/theme\.js"><\/script>/);

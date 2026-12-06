@@ -2,12 +2,13 @@
 // what relay/metrics.js samples, so the tests can run them on made-up data. build() makes the answer of
 // GET /metrics, and csv() the same numbers as rows. Only ids, times, counts, states and reason words go in:
 // a ticket's title or body, a prompt and a key never reach this file's answer, because each field is picked
-// here by name. The sources of each chart are in docs/manual/how-it-works.html#metrics.
+// here by name.
 'use strict';
 const runsOf = require('./autopilot-runs.js');
 const dora = require('./dora.js');
 const findings = require('./findings-plan.js');
 const traceModes = require('./trace-modes.js');
+const skillSteps = require('./skill-steps.js');
 
 const KEEP_DAYS = 90;
 const EVERY_MS = 5 * 60 * 1000;
@@ -56,12 +57,12 @@ function median(list) {
 }
 const rangeOf = (text) => (Object.hasOwn(RANGES, text) ? text : null);
 
-function blank() { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], traces: [], at: 0 }; }
+function blank() { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], refused: [], traces: [], at: 0 }; }
 function shape(store) {
   const s = store && typeof store === 'object' ? store : {};
   const out = blank();
   out.desks = s.desks && typeof s.desks === 'object' ? s.desks : {};
-  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes', 'traces']) if (Array.isArray(s[k])) out[k] = s[k];
+  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes', 'refused', 'traces']) if (Array.isArray(s[k])) out[k] = s[k];
   out.at = Number(s.at) || 0;
   return out;
 }
@@ -80,6 +81,7 @@ function prune(store, now) {
   store.findings = keep(store.findings, (x) => x.at);
   store.spend = keep(store.spend, (x) => x.at);
   store.wakes = keep(store.wakes, (x) => x.at);
+  store.refused = keep(store.refused, (x) => x.at);
   store.traces = keep(store.traces, (x) => x.at);
   return changed;
 }
@@ -87,37 +89,44 @@ function take(store, now, desks, room) {
   if (now - store.at < EVERY_MS) return false;
   store.at = now;
   for (const [channel, row] of Object.entries(desks)) (store.desks[channel] || (store.desks[channel] = [])).push([now, ...row]);
-  if (room) store.room.push([now, room.cpu, room.memory, room.limit, room.delayMs]);
+  if (room) store.room.push(room.parts ? [now, room.cpu, room.memory, room.limit, room.delayMs, room.parts.anon, room.parts.file, room.parts.oomKill, room.parts.max] : [now, room.cpu, room.memory, room.limit, room.delayMs]);
   prune(store, now);
   return true;
 }
 const SKILL_ROLES = ['lead', 'dev', 'reviewer', 'pm', 'manager', 'coo', 'security'];
-const stepsOf = (x) => (x && Array.isArray(x.asked) && Array.isArray(x.ran) ? { asked: x.asked.filter((n) => typeof n === 'string').slice(0, 20), ran: x.ran.filter((n) => typeof n === 'string').slice(0, 20), pr: !!x.pr, review: !!x.review } : null);
-function noteSkills(store, session, role, at, calls, steps, ticket) {
+const stepsOf = (x) => (x && Array.isArray(x.asked) && Array.isArray(x.ran) ? { asked: x.asked.filter((n) => typeof n === 'string').slice(0, 20), ran: x.ran.filter((n) => typeof n === 'string').slice(0, 20), pr: !!x.pr, review: !!x.review, owes: !!x.owes, verify: !!x.owes && !!x.verify } : null);
+const namesOf = (x) => { const out = {}; if (x && typeof x === 'object') for (const k of Object.keys(x).slice(0, 30)) { const v = Math.floor(Number(x[k])); if (v > 0 && /^[\w.:-]{1,100}$/.test(k)) skillSteps.put(out, k, v); } return out; };
+function noteSkills(store, session, role, at, calls, steps, ticket, names) {
   const id = idOf(session);
   if (!id || !SKILL_ROLES.includes(role) || !Number.isFinite(at)) return false;
   const n = Math.max(0, Math.floor(Number(calls) || 0));
   const got = role === 'dev' ? stepsOf(steps) : null;
+  const by = namesOf(names);
   const was = store.skills.find((x) => x.id === id);
   const keep = ticket || (was && was.ticket) || undefined;
   if (was) {
-    if (was.calls === n && was.role === role && JSON.stringify(was.steps || null) === JSON.stringify(got) && was.ticket === keep) return false;
-    was.calls = n; was.role = role; was.steps = got || undefined; was.ticket = keep;
+    if (was.calls === n && was.role === role && JSON.stringify(was.steps || null) === JSON.stringify(got) && JSON.stringify(was.names || {}) === JSON.stringify(by) && was.ticket === keep) return false;
+    was.calls = n; was.names = by; was.role = role; was.steps = got || undefined; was.ticket = keep;
     return true;
   }
-  store.skills.push({ id, at, role, calls: n, steps: got || undefined, ticket: keep });
+  store.skills.push({ id, at, role, calls: n, names: by, steps: got || undefined, ticket: keep });
   return true;
 }
 function skillsOf(list, from) {
   const roles = {};
   for (const r of SKILL_ROLES) roles[r] = { sessions: 0, calls: 0 };
   const selfReview = { prs: 0, without: 0, share: null };
+  const names = {};
+  for (const r of SKILL_ROLES) names[r] = {};
+  const owed = { sessions: 0, owed: 0, ran: 0 };
   for (const x of list || []) if (x.at >= from && Object.hasOwn(roles, x.role)) {
     roles[x.role].sessions++; roles[x.role].calls += x.calls;
+    for (const k of Object.keys(x.names || {})) skillSteps.bump(names[x.role], k, x.names[k]);
+    if (x.role === 'dev' && x.steps) { owed.sessions++; if (x.steps.owes) { owed.owed++; if (x.steps.verify) owed.ran++; } }
     if (x.steps && x.steps.pr) { selfReview.prs++; if (!x.steps.review) selfReview.without++; }
   }
   if (selfReview.prs) selfReview.share = Math.round(1000 * selfReview.without / selfReview.prs) / 10;
-  return { roles, calls: SKILL_ROLES.reduce((a, r) => a + roles[r].calls, 0), sessions: SKILL_ROLES.reduce((a, r) => a + roles[r].sessions, 0), selfReview };
+  return { roles, calls: SKILL_ROLES.reduce((a, r) => a + roles[r].calls, 0), sessions: SKILL_ROLES.reduce((a, r) => a + roles[r].sessions, 0), selfReview, names, verifyOwed: owed };
 }
 function noteRounds(store, input) {
   const pr = idOf(input.pr);
@@ -187,6 +196,18 @@ function tracesOf(list, from, now) {
   const totals = {};
   for (const k of keys) totals[k] = { label: traceModes.KEYS[k], sessions: total(mine, k), count: mine.reduce((a, x) => a + x.counts[k], 0), share: share(total(mine, k), mine.length) };
   return { sessions: mine.length, keys: traceModes.KEYS, totals, days };
+}
+const REFUSED_LIMITS = { triage_full: 'Triage full', pr_tickets_full: 'Too many tickets for one PR' };
+function noteRefused(store, limit, at) {
+  if (!REFUSED_LIMITS[limit] || !Number.isFinite(at)) return false;
+  store.refused.push({ at, limit });
+  return true;
+}
+function refusedOf(list, from, now) {
+  const mine = (list || []).filter((x) => x.at >= from && REFUSED_LIMITS[x.limit]);
+  const counts = {};
+  for (const k of Object.keys(REFUSED_LIMITS)) counts[k] = mine.filter((x) => x.limit === k).length;
+  return { total: mine.length, limits: REFUSED_LIMITS, counts, days: perDay(from, now, (day) => { const row = { day }; for (const k of Object.keys(REFUSED_LIMITS)) row[k] = mine.filter((x) => x.limit === k && dayOf(x.at) === day).length; return row; }) };
 }
 const WAKE_ROLES = ['lead', 'pm'];
 const WAKE_COUNTS = ['turns', 'steps', 'input', 'cacheRead', 'cacheWrite', 'output', 'usd'];
@@ -283,6 +304,34 @@ function bucketed(rows, from, size, fields) {
   }
   return [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([at, g]) => Object.assign({ at: iso(at) }, ...fields.map((f, i) => ({ [f]: round1(g.sum[i] / g.n) }))));
 }
+
+const MB = 1048576;
+const kills = (r) => (Number.isFinite(r[7]) ? r[7] : null);
+function oomKillsOf(room, from) {
+  const rows = (room || []).filter((r) => kills(r) !== null), out = [];
+  for (let i = 1; i < rows.length; i++) if (rows[i][0] >= from && rows[i][7] > rows[i - 1][7]) out.push(rows[i][0]);
+  return out;
+}
+function memoryPoints(room, from, bucket) {
+  const groups = new Map();
+  let last = null;
+  for (const r of room || []) {
+    const was = last;
+    if (kills(r) !== null) last = kills(r);
+    if (r[0] < from) continue;
+    const at = Math.floor(r[0] / bucket) * bucket, g = groups.get(at) || { n: 0, mem: 0, lim: 0, parts: 0, anon: 0, file: 0, killed: false };
+    g.n++; g.mem += r[2] / MB; g.lim += r[3] / MB;
+    if (Number.isFinite(r[5]) && Number.isFinite(r[6])) { g.parts++; g.anon += r[5] / MB; g.file += r[6] / MB; }
+    if (was !== null && kills(r) !== null && kills(r) > was) g.killed = true;
+    groups.set(at, g);
+  }
+  return [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([at, g]) => ({
+    at: iso(at), memoryMb: round1(g.mem / g.n), limitMb: round1(g.lim / g.n),
+    programMb: g.parts ? round1(g.anon / g.parts) : null, cacheMb: g.parts ? round1(g.file / g.parts) : null, killed: g.killed,
+  }));
+}
+
+const mergePoints = (cpu, mem) => cpu.map((p, i) => ({ ...p, ...mem[i] }));
 
 function mergedAtOf(task) {
   const m = (task.history || []).find((x) => x.type === 'merged');
@@ -498,11 +547,12 @@ function build(input) {
     waits: { reasons: WAIT_REASONS, days: waitDays, items: waits.slice(-MAX_ITEMS).map((w) => ({ at: iso(w.at), minutes: round1(Math.max(0, w.millis) / 60000), reason: w.reason })) },
     rounds: { prs: [{ rounds: '1', count: rounds[1] }, { rounds: '2', count: rounds[2] }, { rounds: '3 or more', count: rounds[3] }] },
     desks: { points: bucketed(desks, from, size.bucket, ['working', 'idle', 'waiting', 'stuck', 'free']) },
-    load: { points: bucketed((input.room || []).map((r) => [r[0], r[1], r[2] / 1048576, r[3] / 1048576]), from, size.bucket, ['cpu', 'memoryMb', 'limitMb']), delay: { points: bucketed((input.room || []).filter((r) => Number.isFinite(r[4])).map((r) => [r[0], r[4]]), from, size.bucket, ['delayMs']) } },
+    load: { points: mergePoints(bucketed((input.room || []).map((r) => [r[0], r[1]]), from, size.bucket, ['cpu']), memoryPoints(input.room, from, size.bucket)), delay: { points: bucketed((input.room || []).filter((r) => Number.isFinite(r[4])).map((r) => [r[0], r[4]]), from, size.bucket, ['delayMs']) } },
     lead: leadOf(input.jams, from),
     skills: skillsOf(input.skills, from),
     findings: findings.summary(input.findings || [], from),
     wakes: wakesOf(input.wakes, from),
+    refused: refusedOf(input.refused, from, now),
     traces: tracesOf(input.traces, from, now),
     spend: spendOf(input.spend, from, now, new Set(items.map((x) => x.ticket).filter(Boolean)), items.reduce((m, x) => m.set(dayOf(x.at), (m.get(dayOf(x.at)) || 0) + 1), new Map())),
     dora: dora.build({ now, from, days: size.days, updates: input.updates, reds: input.reds, tickets }),
@@ -533,9 +583,10 @@ function csv(data) {
   for (const w of data.waits.items) add('wait_minutes', w.at, w.reason, 'minutes', w.minutes);
   for (const r of data.rounds.prs) add('review_rounds', '', r.rounds, 'prs', r.count);
   for (const p of data.desks.points) for (const s of ['working', 'idle', 'waiting', 'stuck', 'free']) add('desks', p.at, '', s, p[s]);
-  for (const p of data.load.points) { add('room_load', p.at, '', 'cpu_percent_of_one_core', p.cpu); add('room_load', p.at, '', 'memory_mb', p.memoryMb); }
+  for (const p of data.load.points) { add('room_load', p.at, '', 'cpu_percent_of_one_core', p.cpu); add('room_load', p.at, '', 'memory_mb', p.memoryMb); if (p.programMb !== null) add('room_load', p.at, '', 'program_memory_mb', p.programMb); }
   for (const p of data.load.delay.points) add('relay_delay', p.at, '', 'p99_ms', p.delayMs);
   for (const m of data.improving ? data.improving.measures : []) for (const w of ['first', 'last', 'now']) add('improving', w, m.name, m.key, m[w]);
+  for (const d of data.refused.days) for (const k of Object.keys(data.refused.limits)) add('refused_tickets', d.day, '', k, d[k]);
   const lead = data.lead;
   add('lead', '', '', 'minutes_to_act_median', lead.timeToAct.medianMinutes);
   for (const x of lead.timeToAct.slowest) add('lead_slowest', '', (x.pr || x.ticket || '') + ' ' + x.kind, 'minutes', x.minutes);
@@ -566,9 +617,13 @@ function csv(data) {
   for (const d of data.traces.days) for (const k of Object.keys(data.traces.keys)) { add('trace_failure_modes', d.day, k, 'sessions', d[k]); add('trace_failure_modes', d.day, k, 'share_percent', d[k + 'Share']); }
   for (const k of Object.keys(data.traces.keys)) add('trace_failure_modes', '', k, 'count', data.traces.totals[k].count);
   for (const r of Object.keys(data.skills.roles)) { add('skill_calls', '', r, 'calls', data.skills.roles[r].calls); add('skill_calls', '', r, 'sessions', data.skills.roles[r].sessions); }
+  for (const r of Object.keys(data.skills.names)) for (const k of Object.keys(data.skills.names[r]).sort()) add('skill_calls_by_name', '', r + ' ' + k, 'calls', data.skills.names[r][k]);
+  add('verify_owed', '', 'dev', 'sessions', data.skills.verifyOwed.sessions);
+  add('verify_owed', '', 'dev', 'sessions_owing', data.skills.verifyOwed.owed);
+  add('verify_owed', '', 'dev', 'sessions_owing_ran', data.skills.verifyOwed.ran);
   add('self_review', '', 'dev', 'prs', data.skills.selfReview.prs);
   add('self_review', '', 'dev', 'prs_without', data.skills.selfReview.without);
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
-module.exports = { shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, noteWakes, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
+module.exports = { oomKillsOf, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, noteWakes, noteRefused, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };

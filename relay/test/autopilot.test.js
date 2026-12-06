@@ -994,7 +994,7 @@ for (const how of ['comment', 'review']) {
     fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
     sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
     sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
-    const api = { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] };
+    const api = { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], user: { login: 'office-bot' } };
     let head = null;
     const answer = () => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api }));
     const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
@@ -1023,7 +1023,7 @@ for (const how of ['comment', 'review']) {
       api['repos/acme/widgets/issues/7/comments'] = [{ id: 201, html_url: PR + '#issuecomment-201', body: 'No findings. Verdict: merge.', created_at: now }];
     } else {
       await say(r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'review', url: null } });
-      api['repos/acme/widgets/pulls/7/reviews'] = [{ id: 301, html_url: PR + '#pullrequestreview-301', body: 'No findings. Verdict: merge.', state: 'COMMENTED', submitted_at: now }];
+      api['repos/acme/widgets/pulls/7/reviews'] = [{ id: 301, html_url: PR + '#pullrequestreview-301', body: 'No findings. Verdict: merge.', state: 'COMMENTED', user: { login: 'office-bot' }, submitted_at: now }];
     }
     answer();
     await say(r, 'Stop');

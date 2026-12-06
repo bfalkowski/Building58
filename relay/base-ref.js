@@ -1,7 +1,7 @@
 // The base ref of a task: one place that lists refs/remotes/<remote>/<base>, so relay/autopilot.js
 // (giveVerdict) and relay/push-hold.js (check, which also runs in the Dev's checkout) cannot drift.
 // refsOf lists the task's remote first, then origin. baseRef reads it with a sync git, as the hook does,
-// and baseRefLater with the relay's own async git. See docs/manual/roles.html#push-hold.
+// and baseRefLater with the relay's own async git.
 'use strict';
 const { execFile } = require('child_process');
 

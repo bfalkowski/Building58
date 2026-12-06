@@ -9,7 +9,6 @@
 //   commits, prs        the first-parent commits it brought in, and for each merged PR its number, merge
 //                       commit, merge time, its first commit's time, and the PR it reverts, if it is a revert
 // A step of the one-merge-at-a-time Update (RELAY_ROLLBACK=1) is an entry of its own.
-// See docs/manual/how-it-works.html#metrics-dora.
 'use strict';
 const state = require('./state.js');
 const files = require('./store.js');

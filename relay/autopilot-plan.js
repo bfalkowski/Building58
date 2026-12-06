@@ -1,5 +1,11 @@
 // What Autopilot does next (relay/autopilot.js). Plain functions with no side effects, so the tests
-// can load them without starting a relay. See docs/manual/roles.html#autopilot.
+// can load them without starting a relay.
+// A review counts only if its comment has a verdict line and words on what was checked. The verdict is
+// read from the last line that starts with Verdict (up to three spaces and * _ # - may come first; a line
+// that starts with > or sits in a fenced block is not one), else from the last match in the comment, so a
+// finding that quotes "verdict fix" earlier does not change it. It must be the one the reviewer kept. When
+// a review does not count, the log line and the channel note say which part failed: no verdict line, a
+// verdict that differs from the one kept, or too few words.
 'use strict';
 
 const PROTECTED = ['CLAUDE.md', 'docs/constitution.md', 'eslint.config.js', 'eslint-local.js'];
@@ -110,7 +116,7 @@ function forPersonMerge(pr, locked, verdict, d) {
   return { ready: null, main: now !== d.why || /^(Waiting for CI|CI failed)/.test(now), why: onlyAPerson(locked) + ' ' + now };
 }
 
-const API_FILES = ['docs/manual/relay.html', 'docs/openapi.json', 'relay/api-schemas.js'];
+const API_FILES = ['relay/api-routes.json', 'docs/openapi.json', 'relay/api-schemas.js'];
 const touchesApi = (files) => (files || []).some((f) => API_FILES.includes(f));
 const CONFLICT_ASKS = 2;
 function conflictStep({ known, sameHead, dropped, mergedMain, mainMerges, asks, cap }) {

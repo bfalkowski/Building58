@@ -1,4 +1,4 @@
-# Exhibit on this repo's PRs, once a night, in shadow mode (docs/manual/roles.html, Exhibit in shadow mode).
+# Exhibit on this repo's PRs, once a night, in shadow mode.
 # It is not on pull_request: a comment on each PR would wake each PR's Dev, for a verdict that needs no
 # action, and the tests would run twice for each PR. Each night it checks every merged PR of this repo
 # that has no stored exhibit for its merge head yet (at most the cap, newest first, and the summary says how

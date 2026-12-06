@@ -1,5 +1,5 @@
 // Did a push add a merge of origin/main? Reads the Dev's checkout through the git function it is given.
-// Used by relay/autopilot.js to tell a Dev that merged main from one that did not. See docs/manual/roles.html#autopilot-conflict-count.
+// Used by relay/autopilot.js to tell a Dev that merged main from one that did not.
 'use strict';
 
 async function mergedMain(git, from, head) {

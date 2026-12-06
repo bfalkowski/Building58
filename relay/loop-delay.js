@@ -1,6 +1,6 @@
 // The relay's own event-loop delay, in milliseconds, since the last reset: the 99th percentile and the longest.
 // monitorEventLoopDelay records the whole gap between its timer fires, so the timer's own resolution is taken off,
-// and an idle relay reads about 0. relay/metrics.js samples it every 5 minutes. See docs/manual/how-it-works.html#metrics.
+// and an idle relay reads about 0. relay/metrics.js samples it every 5 minutes.
 'use strict';
 const { monitorEventLoopDelay } = require('perf_hooks');
 
