@@ -2,7 +2,9 @@
 // hands them over in order). A skill ran when the session called it with the Skill tool, started it with an Agent
 // call that names it, read its whole SKILL.md (a skill only a person can run cannot be called), or the relay
 // typed its slash command as the session's first message. A part of a SKILL.md, such as the Read tool with a
-// limit or a cat piped into head, does not count. A skill was asked for when the brief names it.
+// limit or a cat piped into head, does not count for a Dev's steps. SKILL_FILE finds a SKILL.md in a nested skills folder too.
+// The Metrics counts differ: there any read of a SKILL.md under a skills folder (skillOfPath) or a name on a 'Skills run:'
+// line (runLine, an item of words with no spaces; 'none' and prose count nothing) counts a skill once. A skill was asked for when the brief names it.
 // A Dev change owes /verify when the session edited a file under office/ or relay/ of its checkout (not relay/test or office/baked).
 // The record holds skill names and flags only, no words from the session. The share of PRs opened with no
 // self-review (code-review before the first gh pr create) is on the Metrics page.
@@ -79,7 +81,7 @@ function runLine(text) {
   const out = [];
   for (const m of String(text || '').matchAll(RUN_LINE)) {
     for (const item of m[1].replace(/\([^)]*\)/g, '').split(/,|\band\b/)) {
-      const n = item.replace(/[`*_.\s]/g, (c) => (c === '_' ? c : ''));
+      const n = item.trim().replace(/^[`*_]+|[`*_.]+$/g, '');
       if (/^[\w.:-]{1,100}$/.test(n) && n.toLowerCase() !== 'none') out.push(n);
     }
   }

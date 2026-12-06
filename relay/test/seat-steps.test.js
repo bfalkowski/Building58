@@ -96,6 +96,9 @@ test('a skill counts once per session however it was run: a Skill call, a read o
   assert.deepStrictEqual(names(turn({ type: 'text', text: 'Skills run: none' })), { names: {}, skills: 0 }, 'none counts nothing');
   assert.deepStrictEqual(names({ type: 'user', message: { role: 'user', content: 'Put a line that starts "Skills run: implement"' } }), { names: {}, skills: 0 }, 'a brief that shows the line counts nothing');
   assert.deepStrictEqual(names(turn(use('Skill', { skill: 'mattpocock-skills:implement' })), turn(use('Read', { file_path: skillFile('implement') })), turn({ type: 'text', text: 'Skills run: implement' })), { names: { 'mattpocock-skills:implement': 1 }, skills: 1 }, 'one skill counted three ways counts once');
+  assert.deepStrictEqual(names(turn(use('Read', { file_path: skillFile('implement') })), turn(use('Skill', { skill: 'mattpocock-skills:implement' }))), { names: { implement: 1 }, skills: 1 }, 'a read before the Skill call counts once');
+  assert.deepStrictEqual(names(turn({ type: 'text', text: 'Skills run: implement' }), turn(use('Skill', { skill: 'implement' }))), { names: { implement: 1 }, skills: 1 }, 'a line before the Skill call counts once');
+  assert.deepStrictEqual(names(turn({ type: 'text', text: 'Skills run: none yet\nSkills run: implement then pr' })), { names: {}, skills: 0 }, 'prose after the colon is not a skill name');
   assert.deepStrictEqual(names(turn(use('Skill', { skill: 'pstack:recall' })), turn(use('Skill', { skill: 'pstack:recall' }))).names, { 'pstack:recall': 2 }, 'a repeated Skill call counts as before');
   assert.deepStrictEqual(names(turn(use('Read', { file_path: '/repo/docs/SKILL.md' }))), { names: {}, skills: 0 }, 'a SKILL.md outside a skills folder is not a skill');
 });
