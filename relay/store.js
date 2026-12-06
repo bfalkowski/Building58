@@ -1,8 +1,9 @@
 // The one place the relay reads and writes a state file (a JSON file in the state folder, see state.js).
 // load: the parsed file, or the empty value when there is none. A file that cannot be read, or that
 // fails the optional isShape check, is set aside as <file>.unreadable-<time> and the caller starts
-// empty, with a line in the log that says why. isRecord, isRecordOfRecords (an object whose entries are all objects) and isRecordOfLists (an object whose entries are lists of objects) are the checks for a file of records. A file that is there
-// is made 0600.
+// empty, with a line in the log that says why. isRecord, isRecordOfRecords (an object whose entries
+// are all objects) and isRecordOfLists (an object whose entries are lists of objects) are the checks
+// for a file of records. A file that is there is made 0600.
 // save: the file is written to a temporary file (0600), fsynced, renamed over the old one, and the folder
 // is fsynced, so a power loss leaves the old file or the new one, never an empty one. A new folder is 0700.
 // It throws when the save fails: the caller says what could not be saved.

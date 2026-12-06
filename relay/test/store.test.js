@@ -177,16 +177,15 @@ test('load sets aside a file with a null entry when asked for records of records
   removeDir(root);
 });
 
-test('every state file read in relay/ passes a shape check', () => {
+test('every state file read in relay/ passes a shape check, except the files that check their own', () => {
+  const own = ['metrics.js', 'pause.js', 'rollback.js', 'update-steps.js'];
   const dir = path.join(__dirname, '..');
   const files = [dir, path.join(dir, 'ticket-stores')].flatMap((d) => fs.readdirSync(d).filter((f) => f.endsWith('.js')).map((f) => path.join(d, f)));
-  const bare = [];
+  const bare = new Set();
   for (const f of files) {
-    fs.readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
-      if (/\bfiles\.load\(/.test(line) && !/isRecord|Array\.isArray|shape\(files\.load|\.shape\(files\.load/.test(line)) bare.push(path.basename(f) + ':' + (i + 1));
-    });
+    for (const call of fs.readFileSync(f, 'utf8').match(/files\.load\((?:[^()]|\([^()]*\))*\)/g) || []) {
+      if (!/files\.isRecord|Array\.isArray/.test(call)) bare.add(path.basename(f));
+    }
   }
-  const names = bare.map((b) => b.split(':')[0]).sort();
-  assert.deepStrictEqual(names, ['metrics.js', 'pause.js', 'rollback.js', 'update-steps.js', 'updates.js'].filter((n) => names.includes(n)));
-  assert.ok(names.every((n) => ['metrics.js', 'pause.js', 'rollback.js', 'update-steps.js', 'updates.js'].includes(n)), bare.join(' '));
+  assert.deepStrictEqual([...bare].sort(), own);
 });
