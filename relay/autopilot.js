@@ -15,6 +15,9 @@
 //      checkout that is not pushed goes to the person. A PR handed over only because it changes a file
 //      only a person merges is still read at each look (follow): its reason follows its review, CI and
 //      GitHub, and says ready for your merge when the same merge test passes. It is never merged here.
+//   1a. While a review that was just posted is being read (judgePost), its verdict is not yet counted, so the look before it
+//      would take the last counted verdict, of an older commit, for the latest and hand a newer commit to the person. A look
+//      in that time waits instead (mergeTest).
 //   1b. A verdict saved after its review was posted is linked at once (giveVerdict). A verdict still unposted after 5 minutes
 //      (RELAY_AUTOPILOT_LATE_MS), in a room where Autopilot is on and on a PR whose task is not done, is looked for on GitHub every 3 minutes and linked when its review is there (findPost).
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open, it starts the next Ready ticket a
@@ -459,7 +462,10 @@ async function readPr(task, rec) {
   }
   return { pr, files };
 }
+const JUDGING = 'Checking the review that was just posted.';
+const judging = (rec) => rec.verdicts.some((x) => !x.posted && checking.has(x.sessionId));
 function mergeTest(channel, task, rec, decide, head, dev = terminal.find(channel, task.owner && task.owner.terminal)) {
+  if (judging(rec)) return { act: 'wait', why: JUDGING };
   const v = latest(rec), d = decide(v && task.pr ? mainMerge.coveredVerdict(v, reviews.coveredHead(channel, task.pr, v.commit)) : v, !dev || dev.exited);
   const hold = d.act === 'merge' && holdOf(task, dev, Date.now(), undefined, head);
   if (hold && hold.reason === 'news-untold') return { act: 'bring-back', for: 'news', why: 'There is review news its Dev was never told, and its session has ended, so Autopilot brings it back to tell it.' };
