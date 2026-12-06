@@ -427,17 +427,15 @@ async function proposeNotNeeded(channel, ticket, body, agent, task) {
   if (!SHA.test(commit)) return no(400, 'bad_commit', 'Give the commit that did the work, with --commit and its hash (7 to 40 hex digits).');
   if (!why) return no(400, 'bad_why', 'Give the reason in one line, with --why.');
   if (why.length > MAX_WHY) return no(400, 'bad_why', 'Keep the reason to ' + MAX_WHY + ' characters.');
+  const checked = await tasks.checkRemote(task.repo, task.base);
+  if (['unpushed', 'unreachable'].includes(checked.state)) return no(409, 'not_on_main', 'The relay cannot check the commit ' + commit + ' against ' + checked.remote + '/' + task.base + ' (' + task.base + ' is ' + (checked.state === 'unpushed' ? 'not on ' + checked.remote + ' yet' : checked.remote + ' could not be reached') + '), so it cannot take it as the work.');
+  const home = checked.remote ? 'refs/remotes/' + checked.remote + '/' + task.base : task.base;
+  const homeName = checked.remote ? checked.remote + '/' + task.base : task.base;
   let full;
   try {
     full = await tasks.git(task.repo, ['rev-parse', '--verify', '--quiet', commit + '^{commit}']);
-    await tasks.git(task.repo, ['merge-base', '--is-ancestor', full, task.base]);
-  } catch (e) { return no(409, 'not_on_main', 'The commit ' + commit + ' is not on ' + task.base + ', so the relay cannot take it as the work. Open a PR for the work instead.'); }
-  const checked = await tasks.checkRemote(task.repo, task.base);
-  if (['unpushed', 'unreachable'].includes(checked.state)) return no(409, 'not_on_main', 'The relay cannot check the commit ' + commit + ' against ' + checked.remote + '/' + task.base + ' (' + task.base + ' is ' + (checked.state === 'unpushed' ? 'not on ' + checked.remote + ' yet' : checked.remote + ' could not be reached') + '), so it cannot take it as the work.');
-  if (checked.remote) {
-    const onRemote = await tasks.git(task.repo, ['merge-base', '--is-ancestor', full, 'refs/remotes/' + checked.remote + '/' + task.base]).then(() => true, () => false);
-    if (!onRemote) return no(409, 'not_on_main', 'The commit ' + commit + ' is on local ' + task.base + ' but not on ' + checked.remote + '/' + task.base + ', so it is not merged yet. Push it or open a PR for the work.');
-  }
+    await tasks.git(task.repo, ['merge-base', '--is-ancestor', full, home]);
+  } catch (e) { return no(409, 'not_on_main', 'The commit ' + commit + ' is not on ' + homeName + ', so the relay cannot take it as the work. Open a PR for the work instead.'); }
   const made = await inTurn(channel, async () => {
     if (task.state === 'done' || !tasks.list(channel).includes(task)) return no(409, 'bad_move', 'This task is already done.');
     if (hasPr(task)) return no(409, 'has_pr', 'This task has a PR, so it is done when the PR merges.');
