@@ -369,3 +369,15 @@ test('processes the relay stopped in done tasks are counted per day', () => {
   assert.strictEqual(plan.leftoversOf(store.leftovers, ago(2), NOW).total, 37);
   assert.deepStrictEqual(plan.shape({ leftovers: store.leftovers }).leftovers, store.leftovers);
 });
+
+test('a task with two PRs ships when its current PR merges, not when its first one did', () => {
+  const history = (more) => [
+    { at: iso(ago(10)), type: 'created' }, { at: iso(ago(9)), type: 'pr', pr: PR(1) }, { at: iso(ago(8)), type: 'merged', pr: PR(1) },
+    { at: iso(ago(5)), type: 'pr', pr: PR(2) }, ...more
+  ];
+  const open = task('h8', 'T-8', 10, history([]), { state: 'in_review', pr: PR(2) });
+  assert.deepStrictEqual(plan.shipped({ now: NOW, tasks: [open], runs: [] }, ago(20)), [], 'the first PR\'s merge is not the second\'s');
+  const both = task('h8', 'T-8', 10, history([{ at: iso(ago(2)), type: 'merged', pr: PR(2) }]), { state: 'done', pr: PR(2) });
+  const got = plan.shipped({ now: NOW, tasks: [both], runs: [] }, ago(20));
+  assert.deepStrictEqual(got.map((x) => x.at), [NOW - 2 * 60 * 60000]);
+});
