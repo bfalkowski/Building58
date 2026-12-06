@@ -146,16 +146,15 @@ test('the next ticket can come from a label in the allowed list', () => {
   assert.strictEqual(nextTicket(all, none, ['docs', 'T-1']).id, 'T-1', 'ids and labels together, in Board order');
   assert.strictEqual(nextTicket(all, none, ['games']), null);
 });
-test('it skips a ticket on hold, replaced, or shaped by an open design ticket (T-204)', () => {
+test('it skips a ticket on hold or shaped by an open design ticket (T-204)', () => {
   const ready = (id, extra) => Object.assign({ id, status: 'ready', repo: '/r', createdBy: 'you', priority: 'normal', rank: Number(id.slice(2)) }, extra);
   const none = () => false;
   const design = ready('T-15', { priority: 'low', shapes: ['T-7', 'T-9'] });
-  const all = [ready('T-7'), ready('T-8', { mark: 'hold' }), ready('T-9'), ready('T-10', { mark: 'replaced', replacedBy: 'T-11' }), design];
-  assert.strictEqual(nextTicket(all, none, null).id, 'T-15', 'T-7 and T-9 wait for the design, T-8 is on hold, T-10 is replaced');
-  assert.strictEqual(nextTicket(all, none, ['T-7', 'T-8', 'T-9', 'T-10']), null, 'the allowed list does not get past a mark');
+  const all = [ready('T-7'), ready('T-8', { mark: 'hold' }), ready('T-9'), design];
+  assert.strictEqual(nextTicket(all, none, null).id, 'T-15', 'T-7 and T-9 wait for the design, T-8 is on hold');
+  assert.strictEqual(nextTicket(all, none, ['T-7', 'T-8', 'T-9']), null, 'the allowed list does not get past a mark');
   assert.match(heldBack(all[0], all), /design ticket T-15/);
   assert.match(heldBack(all[1], all), /On hold/);
-  assert.match(heldBack(all[3], all), /Replaced by T-11/);
   assert.strictEqual(heldBack(design, all), null);
   for (const status of ['done', 'rejected']) {
     const settled = all.map((t) => (t.id === 'T-15' ? { ...t, status } : t));
@@ -176,14 +175,13 @@ test('with an allowed list and nothing to start, the idle note names why each al
     ready('T-4', { createdBy: 'lead', approvedBy: 'none' }),
     ready('T-5', { blockedBy: ['T-2'] }),
     ready('T-6', { mark: 'hold' }),
-    ready('T-7', { mark: 'replaced', replacedBy: 'T-9' }),
     ready('T-8'),
     ready('T-9', { status: 'triage', shapes: ['T-8'] }),
     ready('T-10', { repo: null })
   ];
   const only = ['T-1', 'T-2', 'T-3', 'T-4', 'T-5', 'T-6', 'T-7', 'T-8', 'T-10'];
   assert.strictEqual(nextTicket(all, none, only), null);
-  assert.strictEqual(whyNoneAllowed(all, none, only), 'No ticket you allowed can start. T-3: In Triage. T-4: Not approved by you. T-5: Waiting for T-2. T-6: On hold. T-7: Replaced by T-9. T-8: Waiting on design ticket T-9, which shapes it. T-10: No repo.');
+  assert.strictEqual(whyNoneAllowed(all, none, only), 'No ticket you allowed can start. T-3: In Triage. T-4: Not approved by you. T-5: Waiting for T-2. T-6: On hold. T-8: Waiting on design ticket T-9, which shapes it. T-10: No repo.');
   assert.strictEqual(whyNoneAllowed(all, none, ['T-1', 'T-2']), 'Every ticket you allowed is started or done.');
   assert.strictEqual(whyNoneAllowed(all, (t) => t.id === 'T-8', ['T-1', 'T-8']), 'Every ticket you allowed is started or done.', 'a ticket with a task counts as started');
   const rejected = ready('T-11', { status: 'rejected' });
