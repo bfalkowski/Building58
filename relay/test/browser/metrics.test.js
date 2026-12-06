@@ -201,7 +201,7 @@ pageTest('a download the relay refuses shows its message and saves no file', () 
   assert.strictEqual(saved, false);
 });
 
-const PLAIN_CARDS = ['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'pm'];
+const PLAIN_CARDS = ['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes'];
 const lobby = (o, p) => p.page.goto(address(o));
 const ids = (p) => p.page.evaluate(() => [...document.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart));
 
@@ -268,7 +268,7 @@ pageTest('the Lobby shows the station board, eight dials each with a number, a z
   const tip = p.page.locator('#tip');
   await tip.waitFor({ state: 'visible' });
   assert.match(await tip.innerText(), /Reading\s+33\.3%[\s\S]*Good\s+under 15%[\s\S]*Act\s+over 22%/);
-  assert.deepStrictEqual(await p.page.locator('.gobar a').allTextContents(), ['Lobby', '1 Flow', '2 Trouble', '3 People', '4 Tokens', 'B Plant room']);
+  assert.deepStrictEqual(await p.page.locator('.gobar a').allTextContents(), ['Lobby', '1 Flow', '2 Trouble', '3 People', '4 Tokens', 'H Health', 'B Plant room']);
   assert.strictEqual(await p.page.locator('#chart-rounds .lamp.lit').count(), 1, 'the elevator lights one floor');
   assert.ok(await p.page.locator('#chart-outcomes .directory li').count() >= 3);
   assert.match(await p.page.locator('#notice-stall').innerText(), /top stall[\s\S]*Dev stopped with no PR[\s\S]*2 h lost, 1 time/i);
@@ -301,6 +301,7 @@ pageTest('every card of the Plain page is in the Lobby, on its floor, with its q
   assert.deepStrictEqual(floors['floor-1'], ['improving', 'moves', 'merged', 'per-ticket', 'where']);
   assert.deepStrictEqual(floors['floor-2'], ['stalls', 'waits', 'findings', 'traces', 'refused', 'leftovers']);
   assert.deepStrictEqual(floors['floor-3'], ['desks', 'lead', 'pm']);
+  assert.deepStrictEqual(floors['floor-h'], ['health-memory', 'health-events', 'health-processes']);
   assert.deepStrictEqual(floors['floor-b'], ['cpu', 'delay', 'memory', 'dora']);
   assert.deepStrictEqual(floors['floor-lobby'], ['rounds', 'outcomes']);
   for (const id of PLAIN_CARDS) {
