@@ -30,6 +30,7 @@ const trust = require('./pm-trust.js');
 const pmCheck = require('./pm-check.js');
 const { ANSWERS } = require('./pm-check-brief.js');
 const parts = require('./parts.js');
+const replacedMarks = require('./replaced-marks.js');
 
 const STATUSES = ['triage', 'ready', 'started', 'done', 'rejected'];
 const PRIORITIES = ['high', 'normal', 'low'];
@@ -153,7 +154,14 @@ async function followTasks(channel, list) {
   }
   return list;
 }
-async function listAll(channel) { return followTasks(channel, await store.list(channel)); }
+const unmarked = new Set();
+async function listAll(channel) {
+  let list = await store.list(channel);
+  if (!unmarked.has(channel) && list.some((t) => t.mark === 'replaced')) {
+    if (await replacedMarks.sweep(channel, list, (c, id, changes) => store.update(c, id, changes))) { unmarked.add(channel); list = await store.list(channel); }
+  } else unmarked.add(channel);
+  return followTasks(channel, list);
+}
 
 async function create(channel, body, agent) {
   const title = clean(body.title).replace(/\s+/g, ' ');

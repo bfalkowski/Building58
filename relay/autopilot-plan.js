@@ -139,7 +139,7 @@ function apiTurn({ touches, seen, seq, asked, head, turn, me, base = 'main' }) {
   return { act: 'ask-main' };
 }
 
-const MARKS = ['hold', 'replaced'];
+const MARKS = ['hold'];
 const OPEN = ['triage', 'ready', 'started'];
 function proposalWords(p, id) {
   const ids = (p.ids || []).join(', ');
@@ -152,7 +152,6 @@ function heldBack(t, all) {
   if (t.proposal) return 'A proposal to ' + proposalWords(t.proposal, t.id) + ' waits on you. Nothing starts it by itself until you approve or decline it.';
   const after = ' Nothing starts it by itself until you clear the mark.';
   if (t.mark === 'hold') return 'On hold.' + after;
-  if (t.mark === 'replaced') return 'Replaced' + (t.replacedBy ? ' by ' + t.replacedBy : '') + '.' + after;
   const designs = all.filter((d) => d.id !== t.id && OPEN.includes(d.status) && Array.isArray(d.shapes) && d.shapes.includes(t.id)).map((d) => d.id);
   if (!designs.length) return null;
   const them = designs.join(', ');
