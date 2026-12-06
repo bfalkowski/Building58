@@ -83,7 +83,9 @@ pageTest('the swap to the baked look compiles no shader, with the effects and wi
 }, SOFTWARE);
 
 // The steam over the espresso machine is hidden until someone makes coffee, and nobody can say when that
-// is. Its shader has to be ready before then, or the people stand still while it compiles.
+// is. Its shader has to be ready before then, or the people stand still while it compiles. The test waits
+// on the room's own worker.doing events, which a slow frame cannot skip, and not on a label that a poll
+// may never see.
 pageTest('the first coffee after the swap compiles no shader', () => o, async (p) => {
   const page = p.page;
   await page.addInitScript(countLinks);
@@ -92,14 +94,21 @@ pageTest('the first coffee after the swap compiles no shader', () => o, async (p
   await page.evaluate(() => window.run.ready());
   await page.waitForFunction(() => window.OfficeLook.state.status === 'baked' && window.OfficeLook.state.fx !== 'loading');
   await frames(page, 10);
+  await page.evaluate(() => {
+    window.__doing = [];
+    window.run.on('worker.doing', (e) => window.__doing.push([e.who, e.doing]));
+  });
   await page.waitForFunction(async () => {
     for (const w of window.run.state().workers) {
-      if (!w.lead && w.status === 'idle' && (await window.run.do({ action: 'idle', who: w.id, do: 'coffee' })).ok) return true;
+      if (!w.lead && w.status === 'idle' && (await window.run.do({ action: 'idle', who: w.id, do: 'coffee' })).ok) { window.__barista = w.id; return true; }
     }
     return false;
   });
-  await page.waitForFunction(() => window.run.state().workers.some((w) => w.doing === 'Making coffee'));
-  await page.waitForFunction(() => !window.run.state().workers.some((w) => w.doing === 'Making coffee'));
+  await page.waitForFunction(() => {
+    const mine = window.__doing.filter((d) => d[0] === window.__barista).map((d) => d[1]);
+    const brewed = mine.indexOf('Making coffee');
+    return brewed >= 0 && mine.length > brewed + 1;
+  });
   const s = await page.evaluate(() => ({ atSwap: window.__atSwap, links: window.__links, late: window.__late || [] }));
   assert.ok(s.atSwap > 0, 'the room linked its shaders before the swap');
   assert.strictEqual(s.links - s.atSwap, 0, 'shaders linked at the swap or after it: ' + JSON.stringify(s.late));
