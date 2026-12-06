@@ -331,7 +331,7 @@
   function drawMoves(d) {
     var rows = d.moves || [];
     var unread = d.moves === null;
-    var c = card('moves', 'Improvements and their outcomes', 'Each ticket that said which number it should move, and what happened 14 days after it merged. Not yet means the 14-day post has not been made.', true);
+    var c = card('moves', 'Improvements and their outcomes', 'Each ticket that said which number it should move, and what happened 14 days after it merged. Not yet means the 14-day post has not been made: the ticket merged less than 14 days ago, or more than 28 days ago, which the room does not post for.', true);
     if (unread) return empty(c, 'The room could not read the tickets, so the list is not shown.');
     if (!rows.length) return empty(c, 'No ticket has a Moves line yet.');
     var box = document.createElement('div');

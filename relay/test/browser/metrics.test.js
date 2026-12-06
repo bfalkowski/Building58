@@ -164,6 +164,47 @@ pageTest('the failure modes card shows each count as a share of the day\'s Dev s
   assert.deepStrictEqual(p.errors, []);
 });
 
+const withMoves = async (p, moves) => {
+  await p.page.route(/\/metrics\?(?!.*format=)/, async (route) => {
+    const got = await route.fetch();
+    const body = await got.json();
+    body.moves = moves;
+    await route.fulfill({ response: got, json: body });
+  });
+};
+
+pageTest('the Improvements card says the tickets could not be read when moves is null, and that none has a Moves line when it is empty', () => full, async (p) => {
+  await withMoves(p, null);
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  assert.strictEqual(await p.page.locator('#chart-moves').getAttribute('data-empty'), '1');
+  assert.match(await p.page.locator('#chart-moves .empty').innerText(), /could not read the tickets/);
+  await p.page.unroute(/\/metrics\?(?!.*format=)/);
+  await withMoves(p, []);
+  await p.page.reload();
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  assert.strictEqual(await p.page.locator('#chart-moves').getAttribute('data-empty'), '1');
+  assert.match(await p.page.locator('#chart-moves .empty').innerText(), /No ticket has a Moves line yet/);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('the Improvements card draws a tile and a Table row for each ticket, with the numbers only for kept and no change, and a hint for not yet', () => full, async (p) => {
+  const row = (ticket, outcome, was, now) => ({ ticket, title: 'Title ' + ticket, status: 'done', measure: 'Review rounds per PR', outcome, was, now, unit: '%', at: null });
+  await withMoves(p, [row('9', 'not yet', null, null), row('7', 'kept', 3, 1), row('5', 'no change', 1, 4), row('3', 'no number', null, 2)]);
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const card = p.page.locator('#chart-moves');
+  assert.strictEqual(await card.getAttribute('data-empty'), null);
+  assert.deepStrictEqual(await card.locator('.tile .v').allTextContents(), ['not yet', 'kept', 'no change', 'no number']);
+  assert.deepStrictEqual(await card.locator('.tile .d').allTextContents(), ['Moves: Review rounds per PR. ', 'Moves: Review rounds per PR. 3% before, 1% after.', 'Moves: Review rounds per PR. 1% before, 4% after.', 'Moves: Review rounds per PR. ']);
+  assert.deepStrictEqual(await card.locator('.tile.better').count(), 1);
+  assert.match(await card.locator('.q').innerText(), /or more than 28 days ago, which the room does not post for/);
+  await card.locator('.tbl-btn').click();
+  const rows = (await card.locator('table.data tr').allInnerTexts()).map((r) => r.split('\t'));
+  assert.deepStrictEqual(rows.slice(1), [['9', 'Title 9', 'Review rounds per PR', 'not yet', '', ''], ['7', 'Title 7', 'Review rounds per PR', 'kept', '3', '1'], ['5', 'Title 5', 'Review rounds per PR', 'no change', '1', '4'], ['3', 'Title 3', 'Review rounds per PR', 'no number', '', '2']]);
+  assert.deepStrictEqual(p.errors, []);
+});
+
 pageTest('with no data, every chart says No data yet', () => bare, async (p) => {
   await metrics(bare, p);
   await p.page.waitForSelector('body[data-drawn="7d"]');

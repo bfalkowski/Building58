@@ -149,7 +149,9 @@ test('the route lists every ticket with a Moves line and its outcome, kept in th
   assert.deepStrictEqual(list.map((x) => [x.title, x.outcome]), [['Later one', 'not yet'], ['Fewer rounds', 'kept']]);
   assert.deepStrictEqual([list[1].was, list[1].now], [3, 1]);
   const csv = await fetch(R.base + '/metrics?range=7d&format=csv', { headers: { Authorization: 'Bearer test-key' } });
-  assert.match(await csv.text(), /improvement_tickets,[^\n]*kept/);
+  const lines = (await csv.text()).split('\n');
+  assert.ok(lines.includes('improvement_tickets,' + list[1].ticket + ',Review rounds per PR,kept,1'));
+  assert.ok(lines.includes('improvement_tickets,' + list[0].ticket + ',Tickets merged,not yet,'));
 });
 
 test('when the tickets cannot be read, moves is null and the rest of the numbers still come back', async (t) => {
