@@ -35,7 +35,7 @@ const ROOT = path.join(__dirname, '..');
 const CLI = path.join(__dirname, 'ticket.js');
 
 let store = {};
-store = files.load(FILE, {});
+store = files.load(FILE, {}, files.isRecord);
 const ownsFile = claim(FILE);
 function save() {
   if (!ownsFile) return;

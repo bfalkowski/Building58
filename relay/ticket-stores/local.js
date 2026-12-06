@@ -25,7 +25,7 @@ const { claim } = require('../lockfile.js');
 function open(options) {
   const file = (options && options.file) || state.file('tickets.json', 'RELAY_TICKETS_FILE');
   const owns = claim(file);
-  const data = new Map(Object.entries(files.load(file, {})));
+  const data = new Map(Object.entries(files.load(file, {}, files.isRecord)));
   const projectOf = (p) => { if (!data.has(p)) data.set(p, { next: 1, tickets: [] }); return data.get(p); };
   function save() {
     if (!owns) return;

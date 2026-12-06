@@ -36,7 +36,7 @@ const said = (e) => oneLine((e && (e.stderr || e.message)) || e, 200);
 function claudeConfig(env, trusted) {
   const dir = env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
   const file = path.join(dir, '.claude.json');
-  const config = files.load(file, {});
+  const config = files.load(file, {}, files.isRecord);
   config.hasCompletedOnboarding = true;
   if (!config.theme) config.theme = 'dark';
   if (env.ANTHROPIC_API_KEY) {

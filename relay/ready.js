@@ -45,7 +45,7 @@ const log = (text) => { if (ctx) ctx.log(text); };
 
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) store = files.load(FILE, {});
+if (ownsFile) store = files.load(FILE, {}, files.isRecord);
 function save() {
   if (!ownsFile) return;
   try {

@@ -37,7 +37,7 @@ const VERIFY_SKILL = '.claude/skills/verify/SKILL.md';
 const MAX_TITLE = 80, MAX_BRIEF = 16000, MAX_HISTORY = 200;
 
 let store = {};
-store = files.load(FILE, {});
+store = files.load(FILE, {}, files.isRecord);
 const ownsFile = claim(FILE);
 function save() {
   if (!ownsFile) return;

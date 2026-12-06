@@ -15,7 +15,7 @@ const plan = require('./moves-outcome-plan.js');
 
 const FILE = state.file('moves-outcome.json', 'RELAY_MOVES_OUTCOME_FILE');
 const ownsFile = claim(FILE);
-const store = ownsFile ? files.load(FILE, { posted: {}, results: {} }) : { posted: {}, results: {} };
+const store = ownsFile ? files.load(FILE, { posted: {}, results: {} }, files.isRecord) : { posted: {}, results: {} };
 store.results = store.results || {};
 const postedOf = (channel) => store.posted[channel] || (store.posted[channel] = {});
 const resultsOf = (channel) => store.results[channel] || (store.results[channel] = {});

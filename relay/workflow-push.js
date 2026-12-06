@@ -29,7 +29,7 @@ const ownsFile = claim(FILE);
 
 let store = {};
 function reload() {
-  store = files.load(FILE, {});
+  store = files.load(FILE, {}, files.isRecord);
 }
 reload();
 function save() {
