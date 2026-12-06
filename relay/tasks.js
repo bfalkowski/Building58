@@ -21,6 +21,7 @@ const { WORDING_TICKET } = require('./autopilot-plan.js');
 const history = require('./ticket-history.js');
 const stubEnv = require('./stub-env.js');
 const worktrees = require('./worktrees.js');
+const leftovers = require('./leftovers.js');
 const { git, mending, batchSsh } = require('./ref-mend.js');
 
 const FILE = state.file('tasks.json', 'RELAY_TASKS_FILE');
@@ -347,6 +348,7 @@ async function clean(channel, task, body) {
   const late = await ask();
   if (late) return late;
   if (fs.existsSync(task.worktree)) {
+    await leftovers.stopIn(task.worktree);
     try { await serial(task.repo, () => git(task.repo, ['worktree', 'remove', task.worktree])); } catch (e) {
       return [409, { ok: false, error: 'dirty', message: 'Git kept the checkout: ' + e.message }];
     }
@@ -387,13 +389,23 @@ async function readHooked(channel, task, url) {
     refused.add(channel + '/' + task.id + ' ' + url);
     return log('Dropped the link ' + url + ' for task ' + task.id + ': it is not a repo of ' + task.repo + '.');
   }
-  if (!task.branch || !task.repo || !fs.existsSync(task.repo)) return takeHooked(channel, task, url);
+  const head = await headOf(task, url);
+  if (head) return log('Left the link ' + url + ' to the PR search: its branch is ' + head + ', not ' + task.branch + '.');
+  takeHooked(channel, task, url);
+}
+const looking = new Map();
+function headOf(task, url) {
+  if (!task.branch || !task.repo || !fs.existsSync(task.repo)) return Promise.resolve(null);
+  const key = task.id + ' ' + url;
+  if (!looking.has(key)) looking.set(key, readHead(task, url).finally(() => looking.delete(key)));
+  return looking.get(key);
+}
+async function readHead(task, url) {
   const head = await gh.run(['pr', 'view', url, '--json', 'headRefName,isCrossRepository'], { cwd: task.repo, timeout: 20000 }).then((out) => JSON.parse(out)).catch((e) => {
     log('Could not read the branch of ' + url + ': ' + e.message);
     return {};
   });
-  if (head.headRefName && (head.headRefName !== task.branch || head.isCrossRepository)) return log('Left the link ' + url + ' to the PR search: its branch is ' + head.headRefName + ', not ' + task.branch + '.');
-  takeHooked(channel, task, url);
+  return head.headRefName && (head.headRefName !== task.branch || head.isCrossRepository) ? head.headRefName : null;
 }
 function noteHook(channel, ev) {
   if (!ev || !ev.pr_url || !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(ev.pr_url)) return;
@@ -532,4 +544,4 @@ const list = (channel) => tasksOf(channel);
 
 const channels = () => Object.keys(store);
 
-module.exports = { COMMON_FINDINGS, briefing, begin, followAll, findPrs, handle, checkRemote, askRemote, noteHook, linking: (channel, task) => hooking.has(channel + '/' + task.id), noteMerged, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, pipelineOf, busy: () => [...creating.values()].reduce((a, b) => a + b, 0), building, leadRefusal, list, ofTicket, workOf, mainCheckout, writeStubEnv, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, onRemove, wipLimit, WORKTREES, STATES };
+module.exports = { COMMON_FINDINGS, briefing, begin, followAll, findPrs, handle, checkRemote, askRemote, noteHook, headOf, linking: (channel, task) => hooking.has(channel + '/' + task.id), noteMerged, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, pipelineOf, busy: () => [...creating.values()].reduce((a, b) => a + b, 0), building, leadRefusal, list, ofTicket, workOf, mainCheckout, writeStubEnv, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, onRemove, wipLimit, WORKTREES, STATES };

@@ -5,6 +5,7 @@
 //     a base branch is red
 //   a room sample every 5 minutes: the container's CPU and memory, from the cgroup files or /proc
 //   when each review's session started, for the time a PR waited for its review
+//   the processes the relay stopped in done tasks' checkouts (relay/leftovers-watch.js), each stop with its count
 //   the PM's verdicts, once something writes them (notePm)
 //   each session's Skill calls and its role, counted from Claude Code's transcript of the session
 //   each Dev session's failure modes, counted from its transcript in the same read (relay/trace-modes.js), with its
@@ -185,6 +186,9 @@ function noteFindings(input) {
 function topFindings(days, n) {
   return findingsPlan.top(store.findings, Date.now(), days, n);
 }
+function noteLeftovers(count) {
+  if (plan.noteLeftovers(store, count, Date.now())) save();
+}
 function noteRefused(limit) {
   if (plan.noteRefused(store, limit, Date.now())) save();
 }
@@ -201,7 +205,7 @@ function briefEvalReport() {
 function inputOf(channel, range, now) {
   const runs = Object.values(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, traces: store.traces, briefEval: briefEvalReport(), jams: jams.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
+  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, leftovers: store.leftovers, traces: store.traces, briefEval: briefEvalReport(), jams: jams.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {
@@ -227,4 +231,4 @@ async function handle(req, res, channel, rest, ctx) {
 
 const improvingOf = (channel, now) => improving.view(progress, channel, now);
 
-module.exports = { oomKills, improvingOf, handle, start, notePm, noteRefused, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };
+module.exports = { oomKills, improvingOf, handle, start, notePm, noteRefused, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };
