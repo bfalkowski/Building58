@@ -163,3 +163,15 @@ test('when the tickets cannot be read, moves is null and the rest of the numbers
   assert.strictEqual(answer.body.moves, null);
   assert.strictEqual(answer.body.numbers.merged, 2);
 });
+
+test('when the tickets are not read within the limit, moves is null and the rest of the numbers still come back', async (t) => {
+  const home = seeded();
+  const gh = path.join(home, 'gh-hangs.js');
+  fs.writeFileSync(gh, '#!/usr/bin/env node\nsetInterval(() => {}, 1000);\n', { mode: 0o755 });
+  const R = await relay({ RELAY_TICKET_STORE: path.join(__dirname, '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: gh, RELAY_METRICS_MOVES_LIMIT_MS: '300' }, home);
+  t.after(async () => { await R.kill(); await R.remove(); });
+  const answer = await R.call('GET', '/metrics');
+  assert.strictEqual(answer.status, 200);
+  assert.strictEqual(answer.body.moves, null);
+  assert.strictEqual(answer.body.numbers.merged, 2);
+});
