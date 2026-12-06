@@ -2,6 +2,10 @@
 // waits in Triage for a person; what a person files is Ready. Starting a ticket makes a task
 // (relay/tasks.js), which brings the checkout and the worker.
 //
+// In the GitHub store a started ticket has builtFrom: { at, changed }, the time of the text its Dev was briefed
+// with and which of title and body the issue has changed since. POST /tickets/{id}/send-change (the person only)
+// reads the issue again, keeps that text as the one built from, and saves a message with it for the Dev's session.
+//
 // Where tickets are kept is up to the store: see relay/ticket-stores/local.js.
 'use strict';
 const { keepLines, oneLine, noHidden } = require('./clean.js');
@@ -127,6 +131,7 @@ const changedOnGitHub = (channel) => (typeof store.changedTickets === 'function'
 const triagedOf = (channel) => (typeof store.triaged === 'function' ? store.triaged(channel) : []);
 const changedWords = (fields) => 'the ' + fields.join(' and the ');
 const changedLine = (t) => (t.changedOnGitHub ? 'Changed on GitHub after you approved it: ' + changedWords(t.changedOnGitHub.fields) + '. Approve the new text, or reject it.' : null);
+const builtFromOf = (t) => (t.status === 'started' && t.builtFrom && t.builtFrom.at ? { at: t.builtFrom.at, changed: t.changedSinceStart ? t.changedSinceStart.fields.slice() : [] } : null);
 const unreadNotes = (channel) => (typeof store.unreadNotes === 'function' ? store.unreadNotes(channel) : { count: 0, ids: [], line: null });
 const writeErrors = (channel, now) => (typeof store.writeErrors === 'function' ? store.writeErrors(channel) : []).map((w) => Object.assign({}, w, { inMs: w.nextAt - now }));
 const needsYouOf = (channel) => require('./needs-you.js').boardOf(channel, Date.now());
@@ -136,7 +141,7 @@ async function view(channel, ticket, all, needs) {
   const board = task && task.state !== 'done' && (needs === undefined ? needsYouOf(channel) : needs);
   const look = board ? board.get(task.id) || { needsYou: null, reviewRuns: false } : null;
   const failed = writeErrors(channel, Date.now()).find((w) => w.id === ticket.id);
-  return Object.assign({}, ticket, { writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), assignee, history: steps, approved: personApproved(ticket), notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: partsHeld.get(channel + '/' + ticket.id) || heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
+  return Object.assign({}, ticket, { writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), builtFrom: builtFromOf(ticket), assignee, history: steps, approved: personApproved(ticket), notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: partsHeld.get(channel + '/' + ticket.id) || heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
 }
 async function followTasks(channel, list) {
   for (const t of list) {
@@ -703,7 +708,7 @@ async function startTicket(channel, ticket, body, ctx, agent, by) {
       if (open.length) return [list, now, [409, { ok: false, error: 'blocked', message: 'Waiting for ' + open.join(', ') + '.' }]];
       const no = agent && leadMayStart(channel, now, list, agent);
       if (no) return [list, now, no];
-      await store.update(channel, now.id, Object.assign({ status: 'started' }, now.proposal ? { proposal: null } : {}));
+      await store.update(channel, now.id, Object.assign({ status: 'started' }, now.proposal ? { proposal: null } : {}, store.name === 'github' ? { builtFrom: { title: now.title, body: now.body } } : {}));
       if (now.proposal) history.add(channel, now, { stage: 'proposal-dropped', by: by || (agent ? 'Lead' : 'you'), action: now.proposal.action, ids: now.proposal.ids, from: now.proposal.by }, agent || null);
       return [list, now, null];
     });
@@ -882,7 +887,7 @@ async function edit(channel, ticket, body, agent) {
 }
 
 async function handle(req, res, channel, rest, ctx) {
-  const route = rest.match(/^\/tickets(?:\/(ask|approve-ready)|\/([\w-]{1,64})\/(move|start|order|edit|propose|proposal|note|advice)|\/([\w-]{1,64}))?$/);
+  const route = rest.match(/^\/tickets(?:\/(ask|approve-ready)|\/([\w-]{1,64})\/(move|start|order|edit|propose|proposal|note|advice|send-change)|\/([\w-]{1,64}))?$/);
   if (!route) { if (!/^\/tickets(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown ticket route.'); return true; }
   const deny = terminal.localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
@@ -921,6 +926,10 @@ async function handle(req, res, channel, rest, ctx) {
         out = await addNote(channel, ticket, body || {}, ctx.agent);
         if (ctx.agent && out[1].ok) ctx.log(noteBy(ctx.agent) + ' added a note to ' + ticket.id);
       }
+      else if (req.method === 'POST' && verb === 'send-change') {
+        if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person sends the Dev a change.'); return true; }
+        out = await sendChange(channel, ticket);
+      }
       else if (req.method === 'POST' && verb === 'propose') {
         out = await propose(channel, ticket, body || {}, ctx.agent);
         if (ctx.agent && out[1].ok) ctx.log(out[1].message);
@@ -952,6 +961,22 @@ async function handle(req, res, channel, rest, ctx) {
   ctx.send(res, out[0], out[1]);
   if (closing) terminal.stop(closing);
   return true;
+}
+
+const SEND_KEY = (task) => 'issue change ' + task.id;
+const changeText = (t) => oneLine('The ticket changed on GitHub since you started. Build from this text now, in place of the text you started from. Title: ' + t.title + '. ' + notes.withNotes(t.body, t.notes) + '\n\n' + notes.COMMENTS, MAX_BODY + notes.MAX_IN_BRIEF + 600);
+function sendChange(channel, ticket) {
+  return inTurn(channel, async () => {
+    const live = typeof store.get === 'function' ? await store.get(channel, ticket.id, { fresh: true }) : null;
+    const now = live || ticket;
+    const task = tasks.ofTicket(channel, now);
+    if (now.status !== 'started' || !task || task.state === 'done' || !task.owner || !task.owner.sessionId) return [409, { ok: false, error: 'no_dev', message: 'Only a started ticket with a Dev can be sent a change.' }];
+    if (!builtFromOf(now) || !now.changedSinceStart) return [409, { ok: false, error: 'unchanged', message: 'The issue has not changed since the Dev was briefed.' }];
+    await store.update(channel, now.id, { builtFrom: { title: now.title, body: now.body } });
+    delivery.save(channel, { key: SEND_KEY(task), terminal: task.owner.terminal, sessionId: task.owner.sessionId, text: changeText(now) });
+    const fresh = await listAll(channel);
+    return [200, { ok: true, ticket: await view(channel, fresh.find((t) => t.id === now.id) || now, fresh) }];
+  });
 }
 
 const startingNow = (channel) => leadStarting.has(channel) || [...starting].some((k) => k.startsWith(channel + '/'));

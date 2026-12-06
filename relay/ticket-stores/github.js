@@ -25,6 +25,10 @@
 //              changedOnGitHub: { fields: ['title', 'body'] }, until it is approved again (which stores the new hash)
 //              or rejected. A ticket approved before this has no hash: the first read takes its text as approved and
 //              writes the hash. A ticket that has started, or closed, is not checked.
+//   builtFrom  when a ticket starts (update with builtFrom: { title, body }, the text the Dev is briefed with), the note
+//              keeps the time and a hash of that text: builtFrom: { at, title, body }. Read back while the ticket is
+//              started, a title or body that no longer matches adds changedSinceStart: { fields }. Sending the change
+//              to the Dev writes builtFrom again with the new text, which clears it. It reuses approvedText's hashes.
 //   repo       the note keeps the repo by its GitHub name, owner/name, read from the folder's origin, so
 //              the tickets do not name a folder on one computer. Read back, the name becomes this
 //              computer's clone of it: RELAY_TICKET_FOLDER if that is a clone of it, or else the folder of
@@ -81,7 +85,7 @@ const COLORS = { 'office:triage': 'fbca04', 'office:ready': '0e8a16', 'office:st
 const MAX_TITLE = 80, MAX_BODY = 8000;
 const LABEL_EXISTS = 422;
 const ISSUE_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+$/;
-const NATIVE = ['id', 'title', 'body', 'status', 'priority', 'blockedBy', 'notes', 'createdAt', 'updatedAt', 'issueUrl', 'changedOnGitHub'];
+const NATIVE = ['id', 'title', 'body', 'status', 'priority', 'blockedBy', 'notes', 'createdAt', 'updatedAt', 'issueUrl', 'changedOnGitHub', 'changedSinceStart'];
 const NOTE_MARK = /^<!-- office-note (\{(?:(?!-->).)*\}) -->\n?/s;
 const MAX_NOTE = 2000;
 const MENTION = /@(?=[A-Za-z0-9])/g;
@@ -202,7 +206,8 @@ function open(options) {
   const hashOf = (text) => crypto.createHash('sha256').update(String(text)).digest('hex').slice(0, 32);
   const textHashes = (t) => ({ title: hashOf(t.title), body: hashOf(t.body) });
   const approvedNow = (t) => t.approvedBy === 'you' || t.approvedBy === 'Lead' || (!('approvedBy' in t) && t.createdBy === 'you');
-  const changedFields = (t) => (t.approvedText && typeof t.approvedText === 'object' ? ['title', 'body'].filter((k) => t.approvedText[k] !== hashOf(t[k])) : []);
+  const differing = (hashes, t) => (hashes && typeof hashes === 'object' ? ['title', 'body'].filter((k) => hashes[k] !== hashOf(t[k])) : []);
+  const changedFields = (t) => differing(t.approvedText, t);
   const noteOf = (body) => { const m = NOTE.exec(body || ''); if (!m) return null; try { return JSON.parse(m[1]); } catch (e) { return null; } };
   const withNote = (text, note, number) => (text ? text + '\n\n' : '') + '<!-- office ' + JSON.stringify(signed(note, number)).replace(/>/g, '\\u003e') + ' -->';
   const labelNames = (issue) => (issue.labels || []).map((l) => String(l.name || l));
@@ -252,7 +257,8 @@ function open(options) {
       body: clean(String(issue.body || '').replace(NOTE, '')).trim().slice(0, MAX_BODY)
     };
     const fields = status === 'triage' || status === 'ready' ? changedFields(Object.assign({}, rest, text)) : [];
-    return Object.assign({}, rest, text, {
+    const since = status === 'started' && rest.builtFrom ? differing(rest.builtFrom, text) : [];
+    return Object.assign({}, rest, text, since.length ? { changedSinceStart: { fields: since } } : {}, {
       id: String(issue.number),
       status: fields.length ? 'triage' : status, priority,
       blockedBy: [...new Set([...blockers.map(String), ...(Array.isArray(extra) ? extra.map(String) : [])])],
@@ -522,6 +528,7 @@ function open(options) {
     const { id: _id, createdAt: _at, updatedAt: _up, notes: _notes, ...rest } = changes;
     const ticket = Object.assign(ticketOf(issue, now, held), rest);
     const want = (ticket.blockedBy || []).map(String);
+    if (rest.builtFrom) ticket.builtFrom = { at: new Date(clock()).toISOString(), ...textHashes(rest.builtFrom) };
     if ('approvedBy' in rest) { if (approvedNow(ticket)) ticket.approvedText = textHashes(ticket); else delete ticket.approvedText; }
     else if (ticket.approvedText && !ticket.changedOnGitHub && ('title' in rest || 'body' in rest)) ticket.approvedText = textHashes(ticket);
     const foreign = person ? null : foreignNote(issue);

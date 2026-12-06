@@ -100,7 +100,18 @@
     return m ? { url: t.issueUrl, text: 'Issue #' + m[1] } : null;
   }
 
-  const api = { COLUMNS, issueLinkOf, DONE_SHOWN, PRIORITIES, GROUP_FROM, NO_LABEL, priorityOf, labelsOf, groupsOf, stateOf, columnOf, matches, filtering, repos, cardsOf, peopleOn, alsoWith, proposalText, closedText, noteTime, waitsOnYou };
+  function builtFromOf(t) {
+    const b = t.builtFrom;
+    if (!b || !b.at) return null;
+    const at = new Date(b.at);
+    if (isNaN(at)) return null;
+    const today = at.toDateString() === new Date().toDateString();
+    const when = (today ? '' : at.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ') + at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const changed = Array.isArray(b.changed) ? b.changed : [];
+    return { text: 'Built from the issue as of ' + when, changed: changed.length ? 'The issue changed after Start: the ' + changed.join(' and the ') + '.' : '' };
+  }
+
+  const api = { COLUMNS, issueLinkOf, builtFromOf, DONE_SHOWN, PRIORITIES, GROUP_FROM, NO_LABEL, priorityOf, labelsOf, groupsOf, stateOf, columnOf, matches, filtering, repos, cardsOf, peopleOn, alsoWith, proposalText, closedText, noteTime, waitsOnYou };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.BoardModel = api;
 })(this);

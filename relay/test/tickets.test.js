@@ -372,7 +372,7 @@ test('a ticket filed on GitHub with only a label lists, works in the relay\'s fo
   assert.strictEqual(r.body.task.brief, 'Fix it.\n\n' + require('../ticket-notes.js').COMMENTS);
   const issue = JSON.parse(fs.readFileSync(path.join(env.FAKE_GITHUB_DIR, 'state.json'), 'utf8'))['o/r'].issues[0];
   assert.ok(issue.labels.includes('office:started'));
-  assert.match(issue.body, /"repo":"[^"]+","createdBy":"someone on GitHub","sig":"[0-9a-f]{32}"/, 'the relay signs the folder it chose');
+  assert.match(issue.body, /"repo":"[^"]+","createdBy":"someone on GitHub","builtFrom":\{"at":"[^"]+","title":"[0-9a-f]{32}","body":"[0-9a-f]{32}"\},"sig":"[0-9a-f]{32}"/, 'the relay signs the folder it chose, and the text the Dev was briefed with');
 });
 test('a GitHub write that fails: the Board still reads, the card and Needs you name it once, and a later write clears it', async (t) => {
   const env = githubEnv(), fakeDir = env.FAKE_GITHUB_DIR;
