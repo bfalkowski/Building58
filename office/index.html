@@ -7,6 +7,7 @@
 <meta name="author" content="Bryan Falkowski">
 <title>Building58</title>
 <script src="../shared/theme.js"></script>
+<script src="metrics-look.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -915,6 +916,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
       <div class="set-panel" role="tabpanel" id="set-panel-room" aria-labelledby="set-tab-room" tabindex="0" hidden>
       <section aria-labelledby="set-view-title"><h3 id="set-view-title">Room view</h3>
         <div class="set-row"><div><label for="set-view3d">3D view <select id="set-view3d"><option value="live">Live</option><option value="frozen">Frozen</option></select></label></div><p class="set-what">Live draws the 3D room. Frozen takes one picture of the room, shows it flat, and frees the 3D room from this page's memory, so a slow page gets light. Nothing stops: the Board, Needs you, Chat, Settings, the session panels, typing into a session and the room's Pause all work as before, and no session is touched. Choosing Live builds the room again from its state. A terminal screen stays open only if you opened it. This browser keeps your choice, so a page loaded frozen never builds the 3D room. It applies at once, with no reload.</p></div>
+        <div class="set-row"><div><label for="set-metrics-look">Metrics page look <select id="set-metrics-look" data-metrics-look-select><option value="lobby">Lobby</option><option value="plain">Plain</option></select></label></div><p class="set-what">Lobby draws the Metrics page as the building: flip letters, dials and floors. Plain draws every card in one grid. The Metrics page has the same switch in its header. This browser keeps your choice, and it applies at once.</p></div>
         <div class="set-row"><div><label><input id="set-navpad" type="checkbox" checked> Show the camera pad</label></div><p class="set-what">The pad at the bottom right of the room that turns, raises and zooms the camera. Off hides the whole pad. The arrow keys, + and - still move the camera with the room in focus. The pad's own hide button changes this same choice. This browser keeps it.</p></div>
       </section>
       <section aria-labelledby="set-cfg-room-title"><h3 id="set-cfg-room-title">Sessions and updates</h3><div id="set-cfg-room"></div></section>

@@ -1,0 +1,103 @@
+/* The Lobby look of the Metrics page: brass and amber on dark brown, a station board of flip letters, an
+   instrument panel of dials, and a brass plate on each floor. It is dark in Light and in Dark. Plain is the
+   page without these rules. The tokens here replace the ones in tokens.css for the Lobby only. */
+:root[data-look="lobby"] {
+  --bg: #1b120b; --fg: #ecdcbc; --muted: #b59d78; --line: #3d2c1b; --accent: #e8b04a; --accent-fg: #1b120b;
+  --pane: #261a10; --pane-edge: rgba(214, 168, 83, 0.34); --pane-fg: #ead8b6; --pane-dim: #b9a07a; --pane-strong: #fff3d8; --pane-line: rgba(214, 168, 83, 0.26);
+  --pane-tint: rgba(214, 168, 83, 0.07); --pane-hover: rgba(214, 168, 83, 0.1); --pane-press: rgba(214, 168, 83, 0.16);
+  --link: #efb94f; --link-fg: #1b120b; --ok: #7fd1a0; --work: #8fd19e; --wait: #f0c25e; --idle: #8c7a5e; --err: #f08c7e;
+  --grid: #3a2a1a; --axis: #5d4630; --tip: #2f2113; --tip-fg: #fff3d8; --free: #3a2a1a;
+  --s1: #5b9bea; --s2: #e8743a; --s3: #3fbf8b; --s4: #e8b04a; --s5: #e08ab0; --s6: #a79cf0;
+  --brass: #d6a853; --brass-dark: #8f6a26; --amber: #f6c453; --green: #4fae6a; --red: #d9483b;
+  color-scheme: dark;
+}
+[data-look="lobby"] .card { box-shadow: inset 0 0 0 1px var(--pane-edge), 0 2px 0 rgba(0, 0, 0, 0.35); border-radius: 6px; }
+[data-look="lobby"] .card h2 { color: var(--amber); letter-spacing: 0.02em; }
+[data-look="lobby"] .head-dl, [data-look="plain"] #lobby { display: none; }
+[data-look="lobby"] .top h1 { font-family: var(--sans); color: var(--amber); letter-spacing: 0.04em; }
+
+#lobby { display: block; }
+#lobby[hidden] { display: none; }
+.gobar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 0 0 14px; padding: 8px 10px; background: #120b06; border: 1px solid var(--brass-dark); border-radius: 6px; }
+.gobar .go { font: 600 12px var(--sans); text-transform: uppercase; letter-spacing: 0.08em; color: var(--brass); margin-right: 4px; }
+.gobar a, .gobar button { font: 600 13px/1 var(--sans); padding: 7px 10px; border-radius: 4px; border: 1px solid var(--brass-dark); background: #2b1d10; color: var(--amber); text-decoration: none; cursor: pointer; }
+.gobar a:hover, .gobar button:hover { background: #3a2813; }
+.gobar a:focus-visible, .gobar button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.gobar .sp { flex: 1; }
+.gobar button:disabled { opacity: 0.45; cursor: default; }
+
+.fl-row { display: inline-flex; gap: 2px; vertical-align: middle; }
+.fl { --fs: 14px; position: relative; display: inline-block; min-width: 0.66em; padding: 0.12em 0.14em; border-radius: 3px; background: linear-gradient(#2e2012 50%, #21160c 50%); color: var(--amber); font: 500 var(--fs)/1.15 var(--mono); text-align: center; box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.6); animation: flip 0.45s ease-out both; animation-delay: calc(var(--i, 0) * 40ms); }
+.fl::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0, 0, 0, 0.75); }
+.fl.sp { background: none; box-shadow: none; min-width: 0.4em; }
+.fl.sp::after { display: none; }
+.fl-row.big .fl { --fs: 34px; }
+.fl-row.small .fl { --fs: 13px; }
+@keyframes flip { from { transform: rotateX(-90deg); opacity: 0.2; } to { transform: none; opacity: 1; } }
+
+.board { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 0 0 16px; }
+.board-tile { background: #120b06; border: 2px solid var(--brass-dark); border-radius: 6px; padding: 10px 12px; box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6); }
+.board-tile .k { font: 600 12px var(--sans); color: var(--brass); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+.board-tile .d { margin-top: 6px; font: 12px var(--mono); color: var(--pane-dim); }
+
+.plate { display: flex; align-items: center; gap: 10px; margin: 22px 0 12px; padding: 6px 14px; font: 700 18px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: #2b1d0c; background: linear-gradient(180deg, #e9c878, #b88a35 55%, #d6a853); border-radius: 4px; box-shadow: 0 2px 0 #000, inset 0 1px 0 rgba(255, 255, 255, 0.45); scroll-margin-top: 64px; }
+.plate .no { display: inline-grid; place-items: center; min-width: 30px; height: 30px; border-radius: 50%; background: #2b1d0c; color: var(--amber); font: 700 16px var(--mono); }
+
+.panel-title { margin: 6px 0 8px; font: 700 13px var(--sans); text-transform: uppercase; letter-spacing: 0.1em; color: var(--brass); }
+.dials { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px; }
+.dial { background: #1e140b; border: 1px solid var(--brass-dark); border-radius: 8px; padding: 8px 8px 10px; text-align: center; min-width: 0; }
+.dial h3 { margin: 0; font: 700 14px var(--sans); color: var(--pane-strong); }
+.dial svg { max-width: 190px; margin: 0 auto; }
+.dial .sub { margin: 2px 0 4px; font-size: 12px; color: var(--pane-dim); }
+.dial .zone { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 9px; font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: 0.06em; border: 1px solid currentColor; }
+.dial[data-zone="green"] .zone { color: var(--green); }
+.dial[data-zone="amber"] .zone { color: var(--amber); }
+.dial[data-zone="red"] .zone { color: var(--red); }
+.dial[data-zone="none"] .zone { color: var(--pane-dim); }
+svg .face-speed { fill: #120c07; stroke: #6b5230; stroke-width: 4; }
+svg .face-gauge { fill: #f1e6c9; stroke: #b98a35; stroke-width: 7; }
+svg .z { fill: none; stroke-width: 7; stroke-linecap: butt; }
+svg .z-green { stroke: #4fae6a; }
+svg .z-amber { stroke: #e8a92e; }
+svg .z-red { stroke: #d9483b; }
+svg .tick { stroke-width: 1.5; }
+svg .face-speed ~ .tick { stroke: #8e7448; }
+svg .face-gauge ~ .tick { stroke: #6a5430; }
+svg .needle { stroke-width: 3; stroke-linecap: round; }
+svg .needle-speed { stroke: #f6a62e; }
+svg .needle-gauge { stroke: #c8281e; }
+svg .hub-speed { fill: #f6a62e; }
+svg .hub-gauge { fill: #3b2a14; }
+svg text.dial-num { font: 700 17px var(--mono); text-anchor: middle; }
+svg text.dial-num.on-speed { fill: #fff3d8; }
+svg text.dial-num.on-gauge { fill: #2b1d0c; }
+svg text.dial-end { font: 10px var(--mono); }
+svg text.dial-end.on-speed { fill: #b59d78; }
+svg text.dial-end.on-gauge { fill: #5a4426; }
+
+.under { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin: 0 0 16px; }
+.under .card { min-width: 0; }
+.elevator { display: flex; gap: 10px; margin: 8px 0 4px; }
+.lamp { flex: 1; text-align: center; padding: 8px 4px; border: 2px solid var(--brass-dark); border-radius: 6px; background: #120b06; color: var(--pane-dim); }
+.lamp b { display: block; font: 700 22px var(--mono); }
+.lamp span { display: block; font: 12px var(--sans); }
+.lamp.lit { border-color: var(--amber); color: var(--amber); box-shadow: 0 0 12px rgba(246, 196, 83, 0.45), inset 0 0 10px rgba(246, 196, 83, 0.18); }
+.directory { list-style: none; margin: 8px 0 0; padding: 0; }
+.directory li { display: flex; align-items: baseline; gap: 6px; margin: 5px 0; font: 14px var(--sans); }
+.directory .name { color: var(--pane-strong); font-weight: 600; }
+.directory .leader { flex: 1; min-width: 12px; border-bottom: 2px dotted var(--brass-dark); transform: translateY(-3px); }
+.directory .n { font: 600 14px var(--mono); color: var(--amber); }
+
+.notices { display: grid; gap: 10px; align-content: start; }
+.notice { background: #f1e6c9; color: #2b1d0c; border-radius: 3px; padding: 10px 12px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
+.notice h3 { margin: 0 0 2px; font: 700 12px var(--sans); text-transform: uppercase; letter-spacing: 0.08em; color: #7a5518; }
+.notice p { margin: 0; font: 15px/1.35 var(--sans); }
+.notice p.d { margin-top: 3px; font: 12px var(--mono); color: #5a4426; }
+.more { margin: 0 0 16px; }
+.tokens-note { margin: 4px 0 0; font-size: 12.5px; color: var(--pane-dim); }
+.good { margin: 6px 0 0; font-size: 12.5px; color: var(--pane-dim); }
+.good b { color: var(--brass); }
+.guide { margin-top: 24px; }
+.guide td.what { text-align: left; white-space: normal; min-width: 240px; }
+.directory .why { flex: 0 1 45%; margin: 0; text-align: right; }
+@media (min-width: 700px) { .dials { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
