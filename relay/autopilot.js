@@ -16,7 +16,7 @@
 //      only a person merges is still read at each look (follow): its reason follows its review, CI and
 //      GitHub, and says ready for your merge when the same merge test passes. It is never merged here.
 //   1b. A verdict saved after its review was posted is linked at once (giveVerdict). A verdict still unposted after 5 minutes
-//      (RELAY_AUTOPILOT_LATE_MS) is looked for on GitHub every 3 minutes and linked when its review is there (findPost).
+//      (RELAY_AUTOPILOT_LATE_MS), in a room where Autopilot is on and on a PR whose task is not done, is looked for on GitHub every 3 minutes and linked when its review is there (findPost).
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open, it starts the next Ready ticket a
 //      person approved, in Board order. With "only" set, just those tickets. While the latest CI run on the
 //      ticket's base branch failed (relay/main-ci.js), it starts none, and its idle line says main is red. When every desk is taken, it
@@ -304,8 +304,9 @@ let lateAt = 0;
 async function findLatePosts() {
   if (Date.now() - lateAt < LATE_EVERY_MS) return;
   lateAt = Date.now();
-  for (const channel of Object.keys(store)) {
-    for (const [pr, rec] of Object.entries(store[channel].prs || {})) {
+  for (const channel of Object.keys(store).filter(isOn)) {
+    const live = new Set(tasks.list(channel).filter((x) => x.pr && x.state !== 'done').map((x) => x.pr));
+    for (const [pr, rec] of Object.entries(store[channel].prs || {}).filter(([k]) => live.has(k))) {
       for (const v of rec.verdicts.filter((x) => !x.posted && x.sessionId && Date.now() - Date.parse(x.at) > LATE_MS)) {
         await findPost(channel, pr, v, terminal.all(channel).find((x) => x.sessionId === v.sessionId) || null);
       }
