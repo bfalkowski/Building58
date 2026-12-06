@@ -1,5 +1,7 @@
 // T-249: With the GitHub ticket store, an approval holds for the text the person approved. The signed note keeps
 // a hash of the title and the body. An edit made on GitHub, with the note kept, takes the approval away.
+// Each test stops its relay before it removes the folder the fake GitHub keeps its issues in, so a relay never
+// reads a folder that is gone while a failed assertion ends the test.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -19,11 +21,18 @@ function editOnGitHub(dir, id, fields) {
 const issueOf = (dir, id) => JSON.parse(fs.readFileSync(stateFile(dir), 'utf8'))['o/r'].issues.find((i) => String(i.number) === String(id));
 const bodyEdit = (dir, id, text) => { const body = issueOf(dir, id).body; editOnGitHub(dir, id, { body: text + body.slice(body.indexOf('\n\n<!-- office ')) }); };
 
+const remove = (dir) => fs.rmSync(dir, { recursive: true, force: true });
+async function relayOn(t, dir, extra) {
+  let R;
+  try { R = await H.relay(env(dir, extra)); } catch (e) { remove(dir); throw e; }
+  t.after(R.stop);
+  t.after(() => remove(dir));
+  return R;
+}
+
 async function room(t, extra) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-github-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const R = await H.relay(env(dir, extra));
-  t.after(R.stop);
+  const R = await relayOn(t, dir, extra);
   const repo = H.makeRepo(R.home);
   const file = async (title, body) => (await R.call('POST', '/tickets', { title, repo, body })).body.ticket;
   const read = async (id) => (await R.call('GET', '/tickets/' + id)).body.ticket;
@@ -103,14 +112,12 @@ test('an edit through the relay by the person keeps the approval of the new text
 
 test('an approval with no hash yet takes the text as first read, and an edit after that is caught', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-github-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const key = crypto.createHash('sha256').update('office-ticket-key\nkey A').digest();
   const note = { approvedBy: 'you', createdBy: 'you' };
   const sig = crypto.createHmac('sha256', key).update(1 + '\n' + JSON.stringify(note)).digest('hex').slice(0, 32);
   const at = '2026-01-01T00:00:00Z';
   fs.writeFileSync(stateFile(dir), JSON.stringify({ 'o/r': { next: 2, labels: ['office:ready', 'office:priority-normal'], issues: [{ number: 1, id: 9001, title: 'Old approval', body: 'Do the old thing.\n\n<!-- office ' + JSON.stringify({ ...note, sig }) + ' -->', state: 'open', state_reason: null, labels: ['office:ready', 'office:priority-normal'], blockedBy: [], created_at: at, updated_at: at }] } }));
-  const R = await H.relay(env(dir));
-  t.after(R.stop);
+  const R = await relayOn(t, dir);
   const first = (await R.call('GET', '/tickets/1')).body.ticket;
   assert.strictEqual(first.approved, true, 'the first read takes the text as approved');
   await H.until(() => /"approvedText"/.test(issueOf(dir, 1).body) || null, 'the hash is kept in the note');
@@ -136,9 +143,8 @@ test('a ticket in Triage is on Needs you until the person approves it', async (t
   assert.deepStrictEqual(await line(), []);
 });
 
-async function legacy(t) {
+async function legacy() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-github-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const key = crypto.createHash('sha256').update('office-ticket-key\nkey A').digest();
   const note = { approvedBy: 'you', createdBy: 'you' };
   const sig = crypto.createHmac('sha256', key).update(1 + '\n' + JSON.stringify(note)).digest('hex').slice(0, 32);
@@ -153,10 +159,9 @@ for (const [name, race, field] of [
   ['a title edited just before the backfill write', { when: 'before', edit: { title: 'Another title' } }, 'title']
 ]) {
   test('the approval backfill keeps no approval for ' + name, async (t) => {
-    const dir = await legacy(t);
+    const dir = await legacy();
     fs.writeFileSync(path.join(dir, 'race.json'), JSON.stringify({ number: 1, ...race }));
-    const R = await H.relay(env(dir));
-    t.after(R.stop);
+    const R = await relayOn(t, dir);
     await R.call('GET', '/tickets/1');
     await H.until(() => (issueOf(dir, 1).labels.includes('office:triage') ? true : null), 'the issue is back in Triage');
     const issue = issueOf(dir, 1);
