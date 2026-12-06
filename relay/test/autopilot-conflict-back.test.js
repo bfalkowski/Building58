@@ -55,7 +55,7 @@ test('a Dev brought back for a conflict after it heard the ask is asked once, an
   await sleep(1500);
 
   const fetches = fs.readFileSync(traceFile, 'utf8').split('\n').filter((l) => /built-in: git fetch -q origin/.test(l)).length;
-  assert.ok(fetches <= 1, 'the conflict files were read once for the head, not on each pending tick: ' + fetches + ' fetches');
+  assert.strictEqual(fetches, 1, 'the conflict files were read once for the head, not on each pending tick: ' + fetches + ' fetches');
   assert.strictEqual(asks(await R.screen(back.worker.terminal)), 1, 'the ask was typed once');
   const notes = (await ap()).notes.map((n) => n.text);
   assert.strictEqual(notes.filter((n) => /conflicts with main, so its Dev was asked to merge main/.test(n)).length, 1, JSON.stringify(notes));

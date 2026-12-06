@@ -52,3 +52,18 @@ test('the files are read once for a task and head, and again for a new head or a
   assert.deepStrictEqual(await text.filesOnce('c 7', 'b'.repeat(40), read), ['f2.js']);
   assert.deepStrictEqual(await text.filesOnce('c 8', 'b'.repeat(40), read), ['f3.js']);
 });
+
+test('a read that fails is not kept, so the next call reads again', async () => {
+  let reads = 0;
+  await assert.rejects(text.filesOnce('c 9', HEAD, async () => { reads++; throw new Error('fetch failed'); }));
+  assert.deepStrictEqual(await text.filesOnce('c 9', HEAD, async () => { reads++; return ['a.js']; }), ['a.js']);
+  assert.deepStrictEqual(await text.filesOnce('c 9', HEAD, async () => { reads++; return []; }), ['a.js']);
+  assert.strictEqual(reads, 2);
+});
+
+test('a read that finds no files is kept', async () => {
+  let reads = 0;
+  const read = async () => { reads++; return []; };
+  await text.filesOnce('c 10', HEAD, read); await text.filesOnce('c 10', HEAD, read);
+  assert.strictEqual(reads, 1);
+});
