@@ -455,7 +455,7 @@ function noteHook(channel, ev) {
     const from = ev.cwd || (t && t.cwd), pr = ev.pr_url;
     const owed = () => from && switchesOf(channel).auto && !recOf(channel, pr);
     const task = tasks.ofHook(channel, ev);
-    if (owed() && task && task.branch && task.pr !== pr) {
+    if (owed() && t && task && task.branch && task.pr !== pr) {
       tasks.headOf(task, pr).then((other) => {
         if (other) ctx.log('No review of ' + pr + ' from the hook: its branch is ' + other + ', not ' + task.branch + '.');
         else if (owed()) queueFirst(channel, pr, from, t);

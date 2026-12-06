@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, until, sleep } = require('./helpers.js');
+const { relay, makeRepo, removeDir, until } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = (n) => 'https://github.com/acme/widgets/pull/' + n;
@@ -38,7 +38,6 @@ test('a review starts for a hooked link on the task\'s branch, not for one from 
   await until(() => R.output().includes('No review of ' + PR(2)), 'the relay to say it left the link');
   await opens(PR(3));
   await until(() => R.output().includes('No review of ' + PR(3)), 'the relay to say it left the fork link');
-  await sleep(1000);
   assert.deepStrictEqual(await reviewersOf(PR(2)), [], 'no reviewer for another branch');
   assert.deepStrictEqual(await reviewersOf(PR(3)), [], 'no reviewer for a fork');
   assert.strictEqual((await R.call('GET', '/reviews')).body.prs.find((y) => y.pr === PR(2) || y.pr === PR(3)), undefined, 'no review is queued or kept');

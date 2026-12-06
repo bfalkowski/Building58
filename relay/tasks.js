@@ -391,8 +391,14 @@ async function readHooked(channel, task, url) {
   if (head) return log('Left the link ' + url + ' to the PR search: its branch is ' + head + ', not ' + task.branch + '.');
   takeHooked(channel, task, url);
 }
-async function headOf(task, url) {
-  if (!task.branch || !task.repo || !fs.existsSync(task.repo)) return null;
+const looking = new Map();
+function headOf(task, url) {
+  if (!task.branch || !task.repo || !fs.existsSync(task.repo)) return Promise.resolve(null);
+  const key = task.id + ' ' + url;
+  if (!looking.has(key)) looking.set(key, readHead(task, url).finally(() => looking.delete(key)));
+  return looking.get(key);
+}
+async function readHead(task, url) {
   const head = await gh.run(['pr', 'view', url, '--json', 'headRefName,isCrossRepository'], { cwd: task.repo, timeout: 20000 }).then((out) => JSON.parse(out)).catch((e) => {
     log('Could not read the branch of ' + url + ': ' + e.message);
     return {};
