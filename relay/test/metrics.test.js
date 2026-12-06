@@ -175,3 +175,22 @@ test('when the tickets are not read within the limit, moves is null and the rest
   assert.strictEqual(answer.body.moves, null);
   assert.strictEqual(answer.body.numbers.merged, 2);
 });
+
+test('when the tickets are not read within the limit, the gh child that read them is killed', async (t) => {
+  const home = seeded();
+  const gh = path.join(home, 'gh-records.js');
+  const marks = path.join(home, 'marks');
+  fs.mkdirSync(marks);
+  fs.writeFileSync(gh, '#!/usr/bin/env node\nconst fs = require("fs"), path = require("path");\nconst dir = ' + JSON.stringify(marks) + ';\nfs.writeFileSync(path.join(dir, "started"), "1");\nprocess.on("SIGTERM", () => { fs.writeFileSync(path.join(dir, "killed"), "1"); process.exit(143); });\nsetInterval(() => {}, 1000);\n', { mode: 0o755 });
+  const R = await relay({ RELAY_TICKET_STORE: path.join(__dirname, '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: gh, RELAY_METRICS_MOVES_LIMIT_MS: '300' }, home);
+  t.after(async () => { await R.kill(); await R.remove(); });
+  const killed = path.join(marks, 'killed');
+  const seen = new Promise((resolve) => { const w = fs.watch(marks, () => { if (fs.existsSync(killed)) { w.close(); resolve(true); } }); t.after(() => w.close()); if (fs.existsSync(killed)) resolve(true); });
+  const answer = await R.call('GET', '/metrics');
+  assert.strictEqual(answer.body.moves, null);
+  assert.ok(fs.existsSync(path.join(marks, 'started')), 'the stub ran');
+  let deadline;
+  const late = new Promise((resolve) => { deadline = setTimeout(() => resolve(false), 10000); });
+  assert.strictEqual(await Promise.race([seen, late]), true, 'the child was killed at the limit, not by the 30 second gh timeout');
+  clearTimeout(deadline);
+});

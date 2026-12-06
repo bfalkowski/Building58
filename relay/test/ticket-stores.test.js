@@ -625,3 +625,45 @@ test('github: zero-width and direction-changing characters in an issue are taken
   assert.strictEqual(filed.title, 'ABC');
   assert.strictEqual(filed.body, 'xyz');
 });
+
+// A read that is given up on kills the gh child only when no other reader waits on the same refresh.
+function slowGh() {
+  const d = fs.mkdtempSync(path.join(dir, 'slow-'));
+  const gh = path.join(d, 'gh.js');
+  fs.writeFileSync(gh, '#!/usr/bin/env node\nconst fs = require("fs"), path = require("path");\nconst d = ' + JSON.stringify(d) + ';\nfs.appendFileSync(path.join(d, "started"), "1");\nprocess.on("SIGTERM", () => { fs.writeFileSync(path.join(d, "killed"), "1"); process.exit(143); });\nconst t = setInterval(() => { if (fs.existsSync(path.join(d, "go"))) { clearInterval(t); console.log("[[]]"); } }, 20);\n', { mode: 0o755 });
+  const s = github.open({ repo: 'p=o/r', gh, cacheMs: 60000, folder: '/home/repo', keyFile: path.join(d, 'key') });
+  const has = (name) => fs.existsSync(path.join(d, name));
+  return { s, has, release: () => fs.writeFileSync(path.join(d, 'go'), '1'), started: () => until(() => has('started'), 'the gh stub to start') };
+}
+test('github: a reader that gives up while another reader waits does not kill the shared read', async () => {
+  const { s, has, release, started } = slowGh();
+  const stop = new AbortController();
+  const metrics = s.list('p', { signal: stop.signal });
+  await started();
+  const board = s.list('p');
+  stop.abort();
+  await assert.rejects(metrics, /given up/);
+  assert.ok(!has('killed'));
+  release();
+  assert.deepStrictEqual(await board, []);
+  assert.ok(!has('killed'));
+});
+test('github: a reader that gives up with no other reader kills the gh child', async () => {
+  const { s, has, started } = slowGh();
+  const stop = new AbortController();
+  const read = s.list('p', { signal: stop.signal });
+  await started();
+  stop.abort();
+  await assert.rejects(read, /given up/);
+  await until(() => has('killed'), 'the gh child to be killed');
+});
+test('github: a read that finishes before its signal aborts is not cut off', async () => {
+  const { s, has, release, started } = slowGh();
+  const stop = new AbortController();
+  const read = s.list('p', { signal: stop.signal });
+  await started();
+  release();
+  assert.deepStrictEqual(await read, []);
+  stop.abort();
+  assert.ok(!has('killed'));
+});

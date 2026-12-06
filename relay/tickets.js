@@ -155,10 +155,10 @@ async function followTasks(channel, list) {
   return list;
 }
 const unmarked = new Set();
-async function listAll(channel) {
-  let list = await store.list(channel);
+async function listAll(channel, options) {
+  let list = await store.list(channel, options);
   if (!unmarked.has(channel) && list.some((t) => t.mark === 'replaced')) {
-    if (await replacedMarks.sweep(channel, list, (c, id, changes) => store.update(c, id, changes))) { unmarked.add(channel); list = await store.list(channel); }
+    if (await replacedMarks.sweep(channel, list, (c, id, changes) => store.update(c, id, changes))) { unmarked.add(channel); list = await store.list(channel, options); }
   } else unmarked.add(channel);
   return followTasks(channel, list);
 }

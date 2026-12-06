@@ -53,7 +53,10 @@
 //
 // list() is cached for RELAY_TICKET_CACHE_MS (10 seconds by default). After that the Board gets the
 // cached list at once while a new one is fetched, so a change made on GitHub shows a poll later.
-// What the relay writes through this store shows at once.
+// What the relay writes through this store shows at once. A read that waits for the first list may take an
+// options.signal. Readers share one refresh. When the signal aborts, that reader stops waiting and fails at once; the
+// gh child is killed only if no other reader (the Board, or the background refresh after the cache ages) still waits
+// on that refresh. Only the list's own gh call is covered, not the per-issue blocker and note reads after it.
 //
 // The first time a refresh or a get reads an issue it has not seen, and not on the first read after the relay starts, the
 // store checks it against the open tickets with likelyTwins (relay/ticket-twins.js). A ticket with twins
@@ -181,9 +184,9 @@ function open(options) {
     return said ? ' (' + said + ')' : '';
   }
 
-  async function api(method, route, input, paginate) {
+  async function api(method, route, input, paginate, signal) {
     const args = ['api', '--method', method, route, ...(input ? ['--input', '-'] : []), ...(paginate ? ['--paginate', '--slurp'] : [])];
-    const r = await door.exec(args, { cmd: o.gh, input: input ? JSON.stringify(input) : '' });
+    const r = await door.exec(args, { cmd: o.gh, input: input ? JSON.stringify(input) : '', signal });
     if (r.err) {
       if (r.err.code === 'ENOENT') throw new Error('Could not run gh: ' + r.err.message);
       const err = r.stderr, m = /HTTP (\d{3})/.exec(err);
@@ -303,19 +306,37 @@ function open(options) {
   }
 
   const caches = new Map();
-  const cacheOf = (project) => { if (!caches.has(project)) caches.set(project, { tickets: new Map(), listedAt: 0, sinceAt: null, fullAt: 0, writes: 0, wrote: new Map(), wroteAt: new Map(), refreshing: null, unread: new Set(), told: false, seen: new Set(), twins: new Map() }); return caches.get(project); };
+  const cacheOf = (project) => { if (!caches.has(project)) caches.set(project, { tickets: new Map(), listedAt: 0, sinceAt: null, fullAt: 0, writes: 0, wrote: new Map(), wroteAt: new Map(), refreshing: null, readers: 0, control: null, unread: new Set(), told: false, seen: new Set(), twins: new Map() }); return caches.get(project); };
   const copy = (t) => (t ? JSON.parse(JSON.stringify(t)) : null);
   const shown = (c, t) => (c.twins.has(t.id) ? Object.assign(copy(t), { likely: copy(c.twins.get(t.id)) }) : copy(t));
   const keep = (project, t) => { const c = cacheOf(project); c.seen.add(t.id); c.tickets.set(t.id, t); c.wrote.set(t.id, ++c.writes); c.wroteAt.set(t.id, Date.now()); return shown(c, t); };
   const sorted = (c) => [...c.tickets.values()].sort((a, b) => Number(a.id) - Number(b.id)).map((t) => shown(c, t));
 
-  function refresh(project, repo) {
+  function refresh(project, repo, signal) {
     const c = cacheOf(project);
-    if (c.refreshing) return c.refreshing;
+    const running = c.refreshing || begin(project, repo);
+    c.readers++;
+    if (!signal) return running;
+    return new Promise((resolve, reject) => {
+      const leave = () => {
+        if (--c.readers === 0 && c.refreshing === running) c.control.abort();
+        reject(new Error('The ticket read was given up on.'));
+      };
+      if (signal.aborted) { leave(); return; }
+      signal.addEventListener('abort', leave, { once: true });
+      running.then(resolve, reject).finally(() => signal.removeEventListener('abort', leave));
+    });
+  }
+
+  function begin(project, repo) {
+    const c = cacheOf(project);
+    c.readers = 0;
+    c.control = new AbortController();
+    const signal = c.control.signal;
     const began = Date.now(), seen = c.writes;
     c.refreshing = (async () => {
       const full = !c.listedAt || !c.sinceAt || began - c.fullAt > FULL_EVERY_MS;
-      const pages = await api('GET', '/repos/' + repo + '/issues?state=all&sort=created&direction=asc&per_page=100' + (full ? '' : '&since=' + encodeURIComponent(c.sinceAt)), null, true);
+      const pages = await api('GET', '/repos/' + repo + '/issues?state=all&sort=created&direction=asc&per_page=100' + (full ? '' : '&since=' + encodeURIComponent(c.sinceAt)), null, true, signal);
       const all = (pages || []).flat();
       const issues = all.filter(isTicket);
       const fresh = full ? new Map() : new Map(c.tickets), unread = full ? new Set() : new Set(c.unread);
@@ -451,11 +472,11 @@ function open(options) {
 
   return {
     name: 'github',
-    async list(project) {
+    async list(project, options) {
       const repo = repoOf(project);
       if (!repo) return [];
       const c = cacheOf(project);
-      if (!c.listedAt) await refresh(project, repo);
+      if (!c.listedAt) await refresh(project, repo, options && options.signal);
       else if (Date.now() - c.listedAt > TTL_NOW()) refresh(project, repo).catch((e) => console.error('Ticket store (github): ' + e.message));
       return sorted(c);
     },
