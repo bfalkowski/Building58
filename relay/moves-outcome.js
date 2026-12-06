@@ -4,7 +4,7 @@
 // the relay keeps the tickets it posted, and what each post said (the tile name, the two numbers, the outcome and the
 // time), in RELAY_MOVES_OUTCOME_FILE (moves-outcome.json in the state folder), so the list stays after a restart.
 // listOf() gives the Metrics page its list. When the tickets cannot be read it throws, and relay/metrics.js answers
-// moves: null.
+// moves: null. It takes { signal }: aborting it kills the gh read that list started.
 'use strict';
 const state = require('./state.js');
 const files = require('./store.js');
@@ -61,6 +61,6 @@ function start(channel) {
   setImmediate(run);
 }
 
-const listOf = async (channel) => plan.listOf({ tickets: await tickets.listAll(channel), results: resultsOf(channel) });
+const listOf = async (channel, options) => plan.listOf({ tickets: await tickets.listAll(channel, options), results: resultsOf(channel) });
 
 module.exports = { tick, start, listOf, resultsOf, FILE };
