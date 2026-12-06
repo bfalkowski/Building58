@@ -345,3 +345,18 @@ pageTest('on a narrow screen the Lobby does not scroll sideways', () => full, as
   const wide = await p.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert.ok(wide <= 0, 'the page is ' + wide + 'px too wide');
 });
+
+pageTest('the Merges today dial takes its cap from the Merges a day setting, and uses 10 when the setting cannot be read', () => full, async (p) => {
+  await p.page.route('**/settings', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, settings: [{ name: 'autopilotMerges', value: 25 }] }) }));
+  await lobby(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"][data-look="lobby"]');
+  assert.strictEqual(await p.page.locator('#dial-merges .sub').innerText(), 'of 25 a day');
+  assert.match(await p.page.locator('#dial-merges svg').getAttribute('aria-label'), /1, /);
+  assert.strictEqual(await p.page.locator('#dial-merges text.dial-end').last().innerHTML(), '25', 'the scale ends at the cap');
+  await p.page.unroute('**/settings');
+  await p.page.route('**/settings', (route) => route.abort());
+  await p.page.reload();
+  await p.page.waitForSelector('body[data-drawn="7d"][data-look="lobby"]');
+  assert.strictEqual(await p.page.locator('#dial-merges .sub').innerText(), 'of 10 a day');
+  assert.strictEqual(await p.page.locator('#dial-merges text.dial-end').last().innerHTML(), '10');
+});
