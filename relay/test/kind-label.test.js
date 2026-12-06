@@ -1,5 +1,5 @@
 // A task's PR gets the label kind:<kind> of its ticket when the relay links the PR, with the GitHub ticket
-// store. Through a real relay with a fake `claude` and a fake `gh`.
+// store, and a bug ticket's PR also gets the label bug. Through a real relay with a fake `claude` and a fake `gh`.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -27,8 +27,8 @@ test('a task\'s PR gets its ticket\'s kind label once the task links the PR, and
   const none = await open({ title: 'Plain' }, 'https://github.com/acme/widgets/pull/8');
   await until(async () => (await R.call('GET', '/tasks/' + none.id)).body.task.pr, 'the task with no kind to link its PR');
   await open({ title: 'Fix it', kind: 'bug' }, PR);
-  await until(() => edited().includes(PR + ' --add-label kind:bug'), 'the PR to get its kind label');
-  assert.deepStrictEqual(edited().trim().split('\n'), [PR + ' --add-label kind:bug'], 'the earlier ticket, with no kind, added no label');
+  await until(() => edited().includes(PR + ' --add-label bug'), 'the PR to get its labels');
+  assert.deepStrictEqual(edited().trim().split('\n'), [PR + ' --add-label kind:bug', PR + ' --add-label bug'], 'the earlier ticket, with no kind, added no label');
 });
 
 function direct() {
@@ -38,27 +38,39 @@ function direct() {
   return { ghDir, answers, log };
 }
 
-function runOnPr(ghDir) {
+function runOnPr(ghDir, kind = 'bug') {
   const { spawnSync } = require('child_process');
   const script = `
     const kind = require(${JSON.stringify(path.join(ROOT, 'relay', 'kind-label.js'))});
-    const tickets = { storeName: 'github', listAll: async () => [{ id: 'T-1', kind: 'bug' }] };
+    const tickets = { storeName: 'github', listAll: async () => [{ id: 'T-1', kind: ${JSON.stringify(kind)} }] };
     kind.onPr('t', { ticket: 'T-1', pr: ${JSON.stringify(PR)} }, tickets).then(() => process.exit(0));
   `;
   return spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', env: Object.assign({}, process.env, { HOME: ghDir, GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir }) });
 }
 
-test('a missing kind label is created in the PR\'s repo, then the PR is labeled', (t) => {
+test('a missing kind label is created in the PR\'s repo, then the PR is labeled, and a bug PR also gets the label bug', (t) => {
   const { ghDir, answers, log } = direct();
   t.after(() => removeDir(ghDir));
   answers({ labels: ['bug'], prs: { [PR]: { labels: [] } } });
   const r = runOnPr(ghDir);
   assert.strictEqual(r.stderr, '');
   const calls = log('calls.log');
-  assert.deepStrictEqual(calls.map((c) => c.split(' ').slice(0, 2).join(' ')), ['pr edit', 'label create', 'pr edit']);
+  assert.deepStrictEqual(calls.map((c) => c.split(' ').slice(0, 2).join(' ')), ['pr edit', 'label create', 'pr edit', 'pr edit']);
   assert.match(calls[1], /^label create kind:bug --repo acme\/widgets --color c5def5 /);
-  assert.deepStrictEqual(log('edited.log'), [PR + ' --add-label kind:bug']);
-  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(ghDir, 'answers.json'), 'utf8')).prs[PR].labels, [{ name: 'kind:bug' }]);
+  assert.deepStrictEqual(log('edited.log'), [PR + ' --add-label kind:bug', PR + ' --add-label bug']);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(ghDir, 'answers.json'), 'utf8')).prs[PR].labels, [{ name: 'kind:bug' }, { name: 'bug' }]);
+});
+
+test('a repo with no bug label gets one in GitHub\'s red, and a PR of another kind gets no bug label', (t) => {
+  const { ghDir, answers, log } = direct();
+  t.after(() => removeDir(ghDir));
+  answers({ labels: ['kind:bug', 'kind:feature'], prs: { [PR]: { labels: [] } } });
+  assert.strictEqual(runOnPr(ghDir).stderr, '');
+  assert.match(log('calls.log')[2], /^label create bug --repo acme\/widgets --color d73a4a /);
+  assert.deepStrictEqual(log('edited.log'), [PR + ' --add-label kind:bug', PR + ' --add-label bug']);
+  fs.rmSync(path.join(ghDir, 'edited.log'));
+  assert.strictEqual(runOnPr(ghDir, 'feature').stderr, '');
+  assert.deepStrictEqual(log('edited.log'), [PR + ' --add-label kind:feature']);
 });
 
 test('a label that cannot be created is logged, and nothing else stops', (t) => {
@@ -68,6 +80,7 @@ test('a label that cannot be created is logged, and nothing else stops', (t) => 
   const r = runOnPr(ghDir);
   assert.strictEqual(r.status, 0);
   assert.match(r.stderr, /Could not label .*pull\/7 with kind:bug: label denied/);
-  assert.deepStrictEqual(log('calls.log').map((c) => c.split(' ').slice(0, 2).join(' ')), ['pr edit', 'label create'], 'no retry after a failed create');
+  assert.match(r.stderr, /Could not label .*pull\/7 with bug: label denied/);
+  assert.deepStrictEqual(log('calls.log').map((c) => c.split(' ').slice(0, 2).join(' ')), ['pr edit', 'label create', 'pr edit', 'label create'], 'no retry after a failed create, and the bug label is still tried');
   assert.deepStrictEqual(log('edited.log'), []);
 });
