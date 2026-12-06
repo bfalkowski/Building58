@@ -161,9 +161,14 @@ function heldBack(t, all) {
 const allowed = (t, only) => !only || only.includes(t.id) || (Array.isArray(t.labels) && t.labels.some((l) => only.includes(l)));
 const approved = (t) => ('approvedBy' in t ? t.approvedBy === 'you' : t.createdBy === 'you');
 const unsettled = (t, all) => (t.blockedBy || []).filter((id) => { const b = all.find((x) => x.id === id); return !b || b.status !== 'done'; });
+const startableOf = (all, hasTask, only) => boardOrder(all.filter((t) => t.status === 'ready' && t.repo && approved(t) && !unsettled(t, all).length && !heldBack(t, all) && !hasTask(t) && allowed(t, only)));
 function nextTicket(all, hasTask, only, prefer) {
-  const startable = boardOrder(all.filter((t) => t.status === 'ready' && t.repo && approved(t) && !unsettled(t, all).length && !heldBack(t, all) && !hasTask(t) && allowed(t, only)));
+  const startable = startableOf(all, hasTask, only);
   return (prefer && startable.find((t) => t.id === prefer)) || startable[0] || null;
+}
+function fixTicket(all, hasTask, only, fixes) {
+  if (all.some((t) => hasTask(t) && fixes(t))) return null;
+  return startableOf(all, hasTask, only).find(fixes) || null;
 }
 function waitsWhy(t, all) {
   if (t.status === 'rejected') return 'Rejected';
@@ -242,4 +247,4 @@ function droppedAsk(rec, dev) {
   return !!rec.conflictTurnAt && dev.state === 'idle' && (dev.turnAt || 0) >= rec.conflictTurnAt;
 }
 
-module.exports = { baseOf, noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };
+module.exports = { baseOf, noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };

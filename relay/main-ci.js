@@ -15,7 +15,7 @@
 //   none     there is no such run yet
 //   unknown  gh did not answer, or sent something unreadable
 // Only red holds anything back: Needs you shows it with the failed run's link (relay/needs-you-plan.js), the
-// Lead's Floor shows it (relay/floor.js), and Autopilot starts no new ticket on that base branch (relay/autopilot.js).
+// Lead's Floor shows it (relay/floor.js), and Autopilot starts no new ticket on that base branch (relay/autopilot.js), except the one that fixes the red (relay/main-red.js).
 // Below half the hour's calls it asks spacing() times less often, and under 100 calls it does not ask, and keeps the
 // last answer (relay/gh.js). A run that is still going changes nothing, so main stays red until a run passes.
 'use strict';
@@ -135,4 +135,6 @@ function redOf(channel) {
   return out;
 }
 
-module.exports = { stateOf, check, poll, redOf };
+const latest = (repo, branch) => seen.get(keyOf(repo, branch)) || null;
+
+module.exports = { stateOf, check, poll, redOf, latest };
