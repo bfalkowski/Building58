@@ -135,3 +135,36 @@ test('a ticket in Triage is on Needs you until the person approves it', async (t
   assert.strictEqual(moved.status, 200, JSON.stringify(moved.body));
   assert.deepStrictEqual(await line(), []);
 });
+
+async function legacy(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-github-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const key = crypto.createHash('sha256').update('office-ticket-key\nkey A').digest();
+  const note = { approvedBy: 'you', createdBy: 'you' };
+  const sig = crypto.createHmac('sha256', key).update(1 + '\n' + JSON.stringify(note)).digest('hex').slice(0, 32);
+  const at = '2026-01-01T00:00:00Z';
+  const labels = ['office:ready', 'office:priority-normal'];
+  fs.writeFileSync(stateFile(dir), JSON.stringify({ 'o/r': { next: 2, labels, issues: [{ number: 1, id: 9001, title: 'Old approval', body: 'Do the old thing.\n\n<!-- office ' + JSON.stringify({ ...note, sig }) + ' -->', state: 'open', state_reason: null, labels, blockedBy: [], created_at: at, updated_at: at }] } }));
+  return dir;
+}
+
+for (const [name, race, field] of [
+  ['a body edited just after the backfill write', { when: 'after', text: 'Do something else.' }, 'body'],
+  ['a title edited just before the backfill write', { when: 'before', edit: { title: 'Another title' } }, 'title']
+]) {
+  test('the approval backfill keeps no approval for ' + name, async (t) => {
+    const dir = await legacy(t);
+    fs.writeFileSync(path.join(dir, 'race.json'), JSON.stringify({ number: 1, ...race }));
+    const R = await H.relay(env(dir));
+    t.after(R.stop);
+    await R.call('GET', '/tickets/1');
+    await H.until(() => (issueOf(dir, 1).labels.includes('office:triage') ? true : null), 'the issue is back in Triage');
+    const issue = issueOf(dir, 1);
+    assert.ok(!issue.labels.includes('office:ready'));
+    assert.ok(!/"approvedText"/.test(issue.body), 'no hash of the edited text is kept');
+    const got = (await R.call('GET', '/tickets/1')).body.ticket;
+    assert.strictEqual(got.approved, false);
+    assert.strictEqual(got.status, 'triage');
+    assert.strictEqual(field === 'body' ? got.body : got.title, field === 'body' ? 'Do something else.' : 'Another title');
+  });
+}
