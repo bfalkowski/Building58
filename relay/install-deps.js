@@ -6,7 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
-const tasks = require('./tasks.js');
+const { git } = require('./ref-mend.js');
 
 const npm = (cwd, args) => new Promise((resolve, reject) => {
   execFile('npm', args, { cwd, timeout: 300000, env: Object.assign({}, process.env, { npm_config_audit: 'false', npm_config_fund: 'false' }) }, (err, stdout, stderr) => (err ? reject(new Error(String(stderr || err.message).trim().split('\n').pop())) : resolve()));
@@ -14,7 +14,7 @@ const npm = (cwd, args) => new Promise((resolve, reject) => {
 
 async function installIfLockChanged(dir, from, to, run) {
   if (from === to) return false;
-  const changed = await tasks.git(dir, ['diff', '--name-only', from, to, '--', 'package-lock.json']);
+  const changed = await git(dir, ['diff', '--name-only', from, to, '--', 'package-lock.json']);
   if (!changed) return false;
   const withTools = fs.existsSync(path.join(dir, 'node_modules', '.bin', 'eslint'));
   try { await (run || npm)(dir, withTools ? ['ci'] : ['ci', '--omit=dev']); } catch (e) { throw new Error('npm ci failed in ' + dir + ': ' + e.message); }
