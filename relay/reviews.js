@@ -6,6 +6,8 @@
 //   once the PR's pipeline is green (relay/pipeline.js). A hook from a session the room does not run counts
 //   only for a PR of a repo the room has a clone of (roomKnows in relay/checkouts.js). Any other PR is
 //   ignored with a log line, since the person's global hooks report every session on this computer (T-192).
+//   A hook from a task's Dev whose PR head is not the task's branch, or is a fork, starts no first review, the
+//   same check that keeps the link off the task (headOf in relay/tasks.js). When gh cannot tell, the review starts.
 //   A review the checkout refuses as unrelated, of another project, is dropped and not tried again, and the
 //   panel says so once, since a line may already say its review starts.
 //   A follow-up review. While Review again after each push is on (it starts off, article 5), a reviewed
@@ -454,7 +456,13 @@ function noteHook(channel, ev) {
     if (t) opened.set(t.id, ev.pr_url);
     const from = ev.cwd || (t && t.cwd), pr = ev.pr_url;
     const owed = () => from && switchesOf(channel).auto && !recOf(channel, pr);
-    if (owed() && t) queueFirst(channel, pr, from, t);
+    const task = tasks.ofHook(channel, ev);
+    if (owed() && t && task && task.branch && task.pr !== pr) {
+      tasks.headOf(task, pr).then((other) => {
+        if (other) ctx.log('No review of ' + pr + ' from the hook: its branch is ' + other + ', not ' + task.branch + '.');
+        else if (owed()) queueFirst(channel, pr, from, t);
+      }).catch((e) => ctx.log('No review of ' + pr + ': ' + e.message));
+    } else if (owed() && t) queueFirst(channel, pr, from, t);
     else if (owed()) {
       checkouts.roomKnows(channel, pr).then((known) => {
         if (!known) ctx.log('PR ' + pr + ' is not of a repo the room works in, so it gets no automatic review.');

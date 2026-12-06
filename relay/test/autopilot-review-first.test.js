@@ -48,6 +48,7 @@ test('every desk holds an idle Dev and a review waits, with a Ready ticket: the 
   await o.R.call('POST', '/autopilot', { on: true, only: next.id });
   await o.say(waits, 'UserPromptSubmit');
   await o.say(waits, 'PostToolUse', { pr_url: PR(1), cwd: o.repo });
+  await until(async () => (await o.R.call('GET', '/reviews')).body.prs.some((x) => x.pr === PR(1)), 'the review to be queued');
   await o.say(waits, 'Stop');
   const reviewer = await until(async () => (await o.terminals()).find((x) => x.role === 'reviewer' && x.pr === PR(1)), 'the review');
   const now = await o.terminals();
@@ -64,6 +65,7 @@ test('a free desk, a review that waits and a Ready ticket: the review starts, no
   const next = await o.ticket();
   await o.say(waits, 'UserPromptSubmit');
   await o.say(waits, 'PostToolUse', { pr_url: PR(1), cwd: o.repo });
+  await until(async () => (await o.R.call('GET', '/reviews')).body.prs.some((x) => x.pr === PR(1)), 'the review to be queued');
   await o.say(waits, 'Stop');
   await o.R.call('POST', '/autopilot', { on: true, only: next.id });
   const started = async () => (await o.terminals()).some((x) => x.role === 'reviewer' && x.pr === PR(1));
@@ -86,6 +88,7 @@ test('a review that is starting still goes before the Ready ticket', async (t) =
   const next = await o.ticket();
   await o.say(waits, 'UserPromptSubmit');
   await o.say(waits, 'PostToolUse', { pr_url: PR(1), cwd: o.repo });
+  await until(async () => (await o.R.call('GET', '/reviews')).body.prs.some((x) => x.pr === PR(1)), 'the review to be queued');
   await o.say(waits, 'Stop');
   await o.R.call('POST', '/autopilot', { on: true, only: next.id });
   await until(async () => {
