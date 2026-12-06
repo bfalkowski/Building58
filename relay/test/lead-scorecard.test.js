@@ -49,13 +49,22 @@ test('jams the Lead fixed do not count as fixed by hand, and the range holds', (
 test('each shared failure channel is one jam by the room, with how many PRs it blocked and the time to the fix', () => {
   const jams = [
     jam({ by: 'room', kind: 'main-red', blocked: 5, since: iso(NOW - 5 * HOUR), at: iso(NOW - HOUR) }),
-    jam({ by: 'room', kind: 'other', blocked: 2, since: iso(NOW - 3 * HOUR), at: iso(NOW - HOUR) })
+    jam({ by: 'room', kind: 'check-blocks', blocked: 2, since: iso(NOW - 3 * HOUR), at: iso(NOW - HOUR) })
   ];
   const d = build(jams);
   assert.deepStrictEqual(d.lead.failures, { channels: 2, prsBlocked: 7, medianHours: 3 });
   assert.strictEqual(d.numbers.jamsFixedByHand, 0);
   const red = d.stalls.kinds.find((k) => k.kind === 'main-red');
   assert.deepStrictEqual([red.detected.count, red.hand.count], [1, 0], 'the room found it, nobody fixed it by hand');
+});
+
+test('only failure-channel jams count as failure channels, not other jams the room signs', () => {
+  const jams = [
+    jam({ by: 'room', kind: 'check-blocks', blocked: 3, since: iso(NOW - 2 * HOUR) }),
+    jam({ by: 'room', kind: 'stuck-job', since: iso(NOW - 4 * HOUR) })
+  ];
+  assert.deepStrictEqual(build(jams).lead.failures, { channels: 1, prsBlocked: 3, medianHours: 1 });
+  assert.strictEqual(build([jam({ by: 'room', kind: 'stuck-job' })]).lead.available, false);
 });
 
 test('the scorecard carries ids, kinds and counts, and the csv has its rows', () => {

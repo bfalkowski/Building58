@@ -2,13 +2,16 @@
 // what relay/metrics.js samples, so the tests can run them on made-up data. build() makes the answer of
 // GET /metrics, and csv() the same numbers as rows. Only ids, times, counts, states and reason words go in:
 // a ticket's title or body, a prompt and a key never reach this file's answer, because each field is picked
-// here by name.
+// here by name. The Lead section's failure channels are the room's jams of the kinds relay/failures-plan.js
+// signs for a shared failure (main-red, flake-blocks, check-blocks); other jams the room signs, such as a
+// stuck job, show only in the stall table.
 'use strict';
 const runsOf = require('./autopilot-runs.js');
 const dora = require('./dora.js');
 const findings = require('./findings-plan.js');
 const traceModes = require('./trace-modes.js');
 const skillSteps = require('./skill-steps.js');
+const failuresPlan = require('./failures-plan.js');
 
 const KEEP_DAYS = 90;
 const EVERY_MS = 5 * 60 * 1000;
@@ -493,7 +496,7 @@ function leadOf(jams, from) {
   };
   const fixed = part('fixed'), passed = part('passed'), seen = part('seen');
   const acts = fixed.filter((j) => j.since).map((j) => ({ ticket: idOf(j.ticket), pr: idOf(j.pr), kind: j.kind, minutes: round1(Math.max(0, ms(j.at) - ms(j.since)) / 60000) }));
-  const channels = (jams || []).filter((j) => ms(j.at) >= from && counted(j) && j.by === ROOM);
+  const channels = (jams || []).filter((j) => ms(j.at) >= from && counted(j) && j.by === ROOM && failuresPlan.JAM_KINDS.includes(j.kind));
   return {
     available: mine.length > 0 || channels.length > 0,
     timeToAct: { count: acts.length, medianMinutes: median(acts.map((x) => x.minutes)), slowest: acts.slice().sort((a, b) => b.minutes - a.minutes).slice(0, SLOWEST) },
@@ -530,6 +533,8 @@ function build(input) {
   const tickets = items.map((x) => ({ ticket: x.ticket, mergedAt: iso(x.at), minutes: x.minutes, parts: Object.fromEntries(Object.keys(PARTS).map((p) => [p, round1((x.parts[p] || 0) / 60000)])) }));
   const totals = Object.fromEntries(Object.keys(PARTS).map((p) => [p, round1(tickets.reduce((a, t) => a + t.parts[p], 0))]));
   const withRun = items.filter((x) => x.run);
+  const handFixed = new Set((input.jams || []).filter((j) => byHand(j) && idOf(j.ticket)).map((j) => idOf(j.ticket)));
+  const noPerson = withRun.filter((x) => x.by === 'autopilot' && !x.run.handed && !handFixed.has(x.ticket));
   const waitDays = perDay(from, now, (day) => {
     const mine = waits.filter((w) => dayOf(w.at) === day), row = { day, count: mine.length, minutes: round1(mine.reduce((a, w) => a + w.millis, 0) / 60000) };
     for (const r of Object.keys(WAIT_REASONS)) row[r] = mine.filter((w) => w.reason === r).length;
@@ -547,7 +552,8 @@ function build(input) {
       merged: items.length, medianMinutes: median(items.map((x) => x.minutes)), waitingOnYouHours: hours(waits.reduce((a, w) => a + w.millis, 0)),
       stalledHours: round1(stalls.reduce((a, s) => a + s.hours, 0)),
       jamsFixedByHand: (input.jams || []).filter((j) => ms(j.at) >= from && byHand(j)).length,
-      noHelpShare: withRun.length ? round1((withRun.filter((x) => runsOf.outcomeOf(x.run) === 'success').length / withRun.length) * 100) : null
+      noHelpShare: withRun.length ? round1((withRun.filter((x) => runsOf.outcomeOf(x.run) === 'success').length / withRun.length) * 100) : null,
+      noPersonShare: withRun.length ? round1((noPerson.length / withRun.length) * 100) : null
     },
     merged: { days: mergedDays },
     perTicket: { parts: PARTS, medianMinutes: median(items.map((x) => x.minutes)), tickets: tickets.slice(-MAX_ITEMS) },

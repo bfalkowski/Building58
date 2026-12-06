@@ -1,6 +1,11 @@
 // The Metrics page (office/metrics.html): asks GET /metrics of the relay for 1, 7 or 30 days and draws each
 // chart as plain SVG, with its own legend, a Table of the same numbers, and a number on hover. A chart with
 // no data says "No data yet".
+// The page has two looks, kept by office/metrics-look.js as data-look on <html>. Plain is every card in one
+// grid. Lobby (the start) draws the same cards, with the same ids, questions, tooltips and Table buttons, in
+// the building of office/metrics-dials.js: a board of flip letters, 8 dials, the review rounds as an
+// elevator panel and the outcomes as a directory, and the other cards on floors 1 to 4 and the Plant room.
+// Lobby also has the Tokens floor's own cards, which Plain does not. No dollar amount is shown in either look.
 (function () {
   'use strict';
   var params = new URLSearchParams(location.search);
@@ -8,8 +13,10 @@
   var NS = 'http://www.w3.org/2000/svg';
   var SERIES = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6'].map(function (v) { return 'var(' + v + ')'; });
   var $ = function (id) { return document.getElementById(id); };
-  var grid = $('grid'), tiles = $('tiles'), tip = $('tip'), status = $('status');
-  var range = '7d', data = null;
+  var grid = $('grid'), tiles = $('tiles'), lobby = $('lobby'), tip = $('tip'), status = $('status');
+  var range = '7d', data = null, cap = null, into = grid;
+  var Dials = window.MetricsDials;
+  var lobbyOn = function () { return document.documentElement.getAttribute('data-look') !== 'plain'; };
 
   function el(tag, attrs, parent) {
     var e = document.createElementNS(NS, tag);
@@ -18,8 +25,8 @@
     return e;
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function hoursText(h) { return h >= 1 ? (Math.round(h * 10) / 10) + ' h' : Math.round(h * 60) + ' min'; }
-  function minutesText(m) { return m === null || m === undefined ? 'none' : hoursText(m / 60); }
+  var hoursText = Dials.hoursText;
+  var minutesText = Dials.minutesText;
   function dayText(d) { return Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)); }
   function timeText(at) { return range === '1d' ? at.slice(11, 16) : Number(at.slice(5, 7)) + '/' + Number(at.slice(8, 10)) + ' ' + at.slice(11, 13) + 'h'; }
   function sum(list) { return list.reduce(function (a, b) { return a + b; }, 0); }
@@ -40,7 +47,7 @@
     c.id = 'chart-' + id;
     c.dataset.chart = id;
     c.innerHTML = '<header><div><h2>' + esc(title) + '</h2><p class="q">' + esc(question) + '</p></div><button class="tbl-btn" type="button" hidden>Table</button></header>';
-    grid.appendChild(c);
+    into.appendChild(c);
     c.W = Math.max(260, Math.round(c.clientWidth - 28));
     return c;
   }
@@ -67,7 +74,7 @@
     b.addEventListener('click', function () {
       t.hidden = !t.hidden;
       b.textContent = t.hidden ? 'Table' : 'Chart';
-      c.querySelectorAll('svg, .legend, .dora').forEach(function (x) { x.style.display = t.hidden ? '' : 'none'; });
+      c.querySelectorAll('svg, .legend, .dora, .lobby-body').forEach(function (x) { x.style.display = t.hidden ? '' : 'none'; });
     });
   }
   function axis(svg, W, H, L, B, T, max, steps, fmt) {
@@ -237,34 +244,38 @@
     return b.passed + ' of ' + b.total + ' passed, score ' + b.score + (b.on ? ' on ' + b.on : '');
   }
 
-  function drawTiles(d) {
+  var BOARD = ['Merged', 'Median time per ticket', 'Jams fixed by hand'];
+  var SKILLS = ['Skill calls', 'Skill calls by name', 'Verify when owed', 'PRs with no self-review', 'PM-brief eval'];
+  function tileList(d) {
     var n = d.numbers;
-    var list = [
+    return [
       ['Merged', String(n.merged), 'in ' + d.days + (d.days === 1 ? ' day' : ' days')],
       ['Median time per ticket', minutesText(n.medianMinutes), 'start to merge'],
       ['Waiting on you', hoursText(n.waitingOnYouHours), 'all waits in the range'],
       ['Stalled', hoursText(n.stalledHours), 'detected by the room'],
       ['Jams fixed by hand', String(n.jamsFixedByHand), 'in the jam log'],
-      ['Merged with no help', n.noHelpShare === null ? 'none yet' : Math.round(n.noHelpShare) + '%', 'of tickets Autopilot started'],
+      ['Clean first try', n.noHelpShare === null ? 'none yet' : Math.round(n.noHelpShare) + '%', 'merged by Autopilot, no review sent it back, never blocked'],
+      ['Merged with no person', n.noPersonShare === null ? 'none yet' : Math.round(n.noPersonShare) + '%', 'merged by Autopilot, no hand-over, no jam fixed by hand'],
       ['Skill calls', String(d.skills.calls), skillRoles(d.skills)],
       ['Skill calls by name', String(d.skills.calls), skillNames(d.skills)],
       ['Verify when owed', d.skills.verifyOwed && d.skills.verifyOwed.owed ? Math.round(100 * d.skills.verifyOwed.ran / d.skills.verifyOwed.owed) + '%' : 'none yet', verifyOwedText(d.skills.verifyOwed)],
       ['PRs with no self-review', d.skills.selfReview.share === null ? 'none yet' : Math.round(d.skills.selfReview.share) + '%', d.skills.selfReview.without + ' of ' + d.skills.selfReview.prs + ' Dev PRs, no code-review before gh pr create'],
       ['PM-brief eval', briefEvalText(d.briefEval), 'last report, run by hand']
     ];
-    tiles.innerHTML = list.map(function (t) { return '<div class="tile"><div class="k">' + esc(t[0]) + '</div><div class="v">' + esc(t[1]) + '</div><div class="d">' + esc(t[2]) + '</div></div>'; }).join('');
   }
+  function tilesHtml(list) { return list.map(function (t) { return '<div class="tile"><div class="k">' + esc(t[0]) + '</div><div class="v">' + esc(t[1]) + '</div><div class="d">' + esc(t[2]) + '</div></div>'; }).join(''); }
+  function drawTiles(d) { tiles.innerHTML = tilesHtml(tileList(d)); }
 
   function drawWakes(d) {
-    var x = d.wakes, c = card('wakes', 'What wakes the Lead and the PM', 'Each step re-reads the whole conversation from the cache, so a prompt costs as much as the context is big. Steps are grouped under the prompt that started their turn. Cost is an estimate at list prices.', true);
+    var x = d.wakes, c = card('wakes', 'What wakes the Lead and the PM', 'Each step re-reads the whole conversation from the cache, so a prompt costs as much as the context is big. Steps are grouped under the prompt that started their turn.', true);
     var rows = [], sessions = [];
     ['lead', 'pm'].forEach(function (r) {
-      x.roles[r].groups.forEach(function (g) { rows.push([r, g.group + (g.kind ? ' (' + g.kind + ')' : ''), g.turns, g.steps, g.cacheRead, g.cacheWrite, g.output, '$' + g.usd.toFixed(2)]); });
+      x.roles[r].groups.forEach(function (g) { rows.push([r, g.group + (g.kind ? ' (' + g.kind + ')' : ''), g.turns, g.steps, g.cacheRead, g.cacheWrite, g.output]); });
       x.roles[r].sessions.forEach(function (s) { sessions.push([r, s.at.slice(0, 16).replace('T', ' '), s.steps, s.medianContext, s.maxContext, s.compactions]); });
     });
     if (!rows.length) return empty(c, 'No data yet. A Lead or PM session shows here once the relay has read it.');
     var box = document.createElement('div');
-    box.innerHTML = '<table class="data">' + '<tr>' + ['Role', 'Woken by', 'Turns', 'Steps', 'Cache read', 'Cache write', 'Output', 'Est. cost'].map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr>' + rows.map(function (r) { return '<tr>' + r.map(function (v) { return '<td>' + esc(typeof v === 'number' ? v.toLocaleString() : v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>' +
+    box.innerHTML = '<table class="data">' + '<tr>' + ['Role', 'Woken by', 'Turns', 'Steps', 'Cache read', 'Cache write', 'Output'].map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr>' + rows.map(function (r) { return '<tr>' + r.map(function (v) { return '<td>' + esc(typeof v === 'number' ? v.toLocaleString() : v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>' +
       '<p class="q">Per session: the median and largest context of a step, and compactions.</p><table class="data">' + '<tr>' + ['Role', 'Started', 'Steps', 'Median context', 'Largest context', 'Compactions'].map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr>' + sessions.map(function (r) { return '<tr>' + r.map(function (v) { return '<td>' + esc(typeof v === 'number' ? v.toLocaleString() : v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
     c.appendChild(box);
   }
@@ -396,6 +407,11 @@
       var why = d.outcomes.reasons[o[0]] || [];
       return { k: o[1], v: counts[o[0]], c: o[2], unit: 'Tickets', extra: why.map(function (r) { return { k: r.label, v: String(r.count) }; }) };
     });
+    if (lobbyOn()) directory(c, rows);
+    else drawReasons(c, rows);
+    table(c, ['Outcome', 'Tickets', 'Top reasons'], rows.map(function (r) { return [r.k, r.v, r.extra.map(function (x) { return x.k + ' (' + x.v + ')'; }).join(', ')]; }));
+  }
+  function drawReasons(c, rows) {
     hBars(c, rows, String);
     var list = document.createElement('ul');
     list.className = 'reasons';
@@ -403,7 +419,6 @@
       return '<li><b>' + esc(r.k) + '</b>: ' + r.extra.map(function (x) { return esc(x.k) + ' (' + esc(x.v) + ')'; }).join(', ') + '</li>';
     }).join('');
     c.appendChild(list);
-    table(c, ['Outcome', 'Tickets', 'Top reasons'], rows.map(function (r) { return [r.k, r.v, r.extra.map(function (x) { return x.k + ' (' + x.v + ')'; }).join(', ')]; }));
   }
   function drawStalls(d) {
     var c = card('stalls', 'Stalls by kind', 'Hours lost to each kind of stall: those the room detected, and the jams you fixed by hand. The top bar is the bug to fix next.');
@@ -430,7 +445,8 @@
     var c = card('rounds', 'Review rounds per PR', 'How many merged PRs took 1, 2, or 3 or more rounds.');
     var rows = d.rounds.prs.map(function (r) { return { k: r.rounds === '1' ? '1 round' : r.rounds === '2' ? '2 rounds' : '3 or more', v: r.count, unit: 'PRs' }; });
     if (!sum(rows.map(function (r) { return r.v; }))) return empty(c);
-    hBars(c, rows, String);
+    if (lobbyOn()) elevator(c, d.rounds.prs, rows);
+    else hBars(c, rows, String);
     table(c, ['Rounds', 'PRs'], rows.map(function (r) { return [r.k, r.v]; }));
   }
   function drawDesks(d) {
@@ -524,23 +540,228 @@
     table(c, ['Measure', 'Count'], [['Fixed by the Lead', l.fixed.total], ['Passed to you', l.passed.total], ['Seen and never acted on', l.neverActed.total], ['Median minutes to act', l.timeToAct.medianMinutes === null ? '' : l.timeToAct.medianMinutes], ['Shared failure channels', l.failures.channels], ['PRs they blocked', l.failures.prsBlocked]]);
   }
 
+  function tokensText(n) { return n >= 1e6 ? (Math.round(n / 1e5) / 10) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(Math.round(n)); }
+  function flipHtml(text, size) {
+    return '<span class="fl-row ' + size + '" role="img" aria-label="' + esc(text) + '" data-text="' + esc(text) + '">' + Dials.flipText(text).map(function (ch, i) {
+      return '<span class="fl' + (ch === ' ' ? ' sp' : '') + '" style="--i:' + i + '" aria-hidden="true">' + esc(ch === ' ' ? ' ' : ch) + '</span>';
+    }).join('') + '</span>';
+  }
+  function goodLine(c, words) {
+    var p = document.createElement('p');
+    p.className = 'good';
+    p.innerHTML = '<b>Good looks like:</b> ' + esc(words);
+    c.querySelector('header > div').appendChild(p);
+  }
+  function lobbyBody(c, html) {
+    var box = document.createElement('div');
+    box.className = 'lobby-body';
+    box.innerHTML = html;
+    c.appendChild(box);
+    return box;
+  }
+
+  function elevator(c, prs, rows) {
+    var top = Math.max.apply(null, rows.map(function (r) { return r.v; })), lit = rows.map(function (r) { return r.v === top; }).indexOf(true);
+    var box = lobbyBody(c, '<div class="elevator">' + rows.map(function (r, i) {
+      var floor = prs[i].rounds === '1' ? '1' : prs[i].rounds === '2' ? '2' : '3+';
+      return '<div class="lamp' + (i === lit ? ' lit' : '') + '" data-floor="' + esc(floor) + '"><b>' + esc(floor) + '</b><span>' + esc(r.v + (r.v === 1 ? ' PR' : ' PRs') + (i === lit ? ', most common' : '')) + '</span></div>';
+    }).join('') + '</div>');
+    box.querySelectorAll('.lamp').forEach(function (lamp, i) {
+      lamp.addEventListener('pointermove', function (ev) { showTip(ev, rows[i].k, [{ k: 'PRs', v: String(rows[i].v) }]); });
+      lamp.addEventListener('pointerleave', hideTip);
+    });
+  }
+  function directory(c, rows) {
+    var box = lobbyBody(c, '<ul class="directory">' + rows.map(function (r) {
+      var why = r.extra[0];
+      return '<li><span class="name">' + esc(r.k) + '</span><span class="leader"></span><span class="n">' + esc(r.v) + '</span>' + (why ? '<span class="why">top reason: ' + esc(why.k) + ' (' + esc(why.v) + ')</span>' : '') + '</li>';
+    }).join('') + '</ul>');
+    box.querySelectorAll('li').forEach(function (li, i) {
+      li.addEventListener('pointermove', function (ev) { showTip(ev, rows[i].k, [{ k: 'Tickets', v: String(rows[i].v) }].concat(rows[i].extra)); });
+      li.addEventListener('pointerleave', hideTip);
+    });
+  }
+
+  var ZONE_WORD = { green: 'Good', amber: 'Watch', red: 'Act', none: 'No data' };
+  function dialHtml(x) {
+    var speed = x.style === 'speedometer', face = speed ? 'speed' : 'gauge', cx = 100, cy = 100, i;
+    var svg = '<circle class="face-' + face + '" cx="100" cy="100" r="92"/>';
+    x.arcs.forEach(function (a) { if (a.to > a.from) svg += '<path class="z z-' + a.zone + '" data-zone="' + a.zone + '" d="' + Dials.arcPath(cx, cy, 70, a.from, a.to) + '"/>'; });
+    for (i = 0; i <= 10; i++) {
+      var deg = Dials.START + Dials.SWEEP * i / 10, p = Dials.point(cx, cy, 77, deg), q = Dials.point(cx, cy, 84, deg);
+      svg += '<line class="tick" x1="' + p.x.toFixed(1) + '" y1="' + p.y.toFixed(1) + '" x2="' + q.x.toFixed(1) + '" y2="' + q.y.toFixed(1) + '"/>';
+    }
+    var lo = Dials.point(cx, cy, 52, Dials.START), hi = Dials.point(cx, cy, 52, Dials.START + Dials.SWEEP);
+    svg += '<text class="dial-end on-' + face + '" x="' + (lo.x - 4).toFixed(1) + '" y="' + (lo.y + 18).toFixed(1) + '" text-anchor="middle">' + esc(x.scale.min) + '</text><text class="dial-end on-' + face + '" x="' + (hi.x + 4).toFixed(1) + '" y="' + (hi.y + 18).toFixed(1) + '" text-anchor="middle">' + esc(x.scale.max) + '</text>';
+    svg += '<line class="needle needle-' + face + '" x1="100" y1="100" x2="100" y2="38" transform="rotate(' + x.angle + ' 100 100)" data-angle="' + x.angle + '"/><circle class="hub-' + face + '" cx="100" cy="100" r="7"/>';
+    svg += '<text class="dial-num on-' + face + '" x="100" y="150">' + esc(x.text) + '</text>';
+    return '<div class="dial" id="dial-' + x.key + '" data-dial="' + x.key + '" data-style="' + x.style + '" data-zone="' + x.zone + '"><h3>' + esc(x.title) + '</h3>' +
+      '<svg viewBox="0 0 200 200" role="img" aria-label="' + esc(x.title + ': ' + x.text + ', ' + ZONE_WORD[x.zone]) + '">' + svg + '</svg>' + flipHtml(x.text, 'small') +
+      '<div class="sub">' + esc(x.sub) + '</div><span class="zone">' + ZONE_WORD[x.zone] + '</span></div>';
+  }
+  function drawDials(d) {
+    var list = Dials.dials(d, { cap: cap });
+    var box = document.createElement('div');
+    box.className = 'dials';
+    box.innerHTML = list.map(dialHtml).join('');
+    box.querySelectorAll('.dial').forEach(function (el2, i) {
+      var x = list[i];
+      el2.addEventListener('pointermove', function (ev) {
+        showTip(ev, x.title, [{ k: 'Reading', v: x.text }, { k: 'Good', v: x.limits.green, c: 'var(--green)' }, { k: 'Watch', v: x.limits.amber, c: 'var(--amber)' }, { k: 'Act', v: x.limits.red, c: 'var(--red)' }]);
+      });
+      el2.addEventListener('pointerleave', hideTip);
+    });
+    return box;
+  }
+  function drawBoard(d) {
+    var n = d.numbers, spend = d.spend;
+    var list = [
+      ['Merged', String(n.merged), 'in ' + d.days + (d.days === 1 ? ' day' : ' days')],
+      ['Median time to merge', minutesText(n.medianMinutes), 'start to merge'],
+      ['Jams fixed by hand', String(n.jamsFixedByHand), 'in the jam log'],
+      ['Tokens per merged ticket', spend.tokensPerMerged === null ? 'none yet' : tokensText(spend.tokensPerMerged), 'all tokens, input, cache and output']
+    ];
+    var box = document.createElement('div');
+    box.className = 'board';
+    box.innerHTML = list.map(function (t) { return '<div class="board-tile"><div class="k">' + esc(t[0]) + '</div>' + flipHtml(t[1], 'big') + '<div class="d">' + esc(t[2]) + '</div></div>'; }).join('');
+    return box;
+  }
+  function drawNotices(d) {
+    var stall = d.stalls.kinds[0], times = stall ? stall.detected.count + stall.hand.count : 0, waits = d.waits, minutes = sum(waits.days.map(function (x) { return x.minutes; })), count = sum(waits.days.map(function (x) { return x.count; }));
+    var byReason = Object.keys(waits.reasons).map(function (r) { return { name: waits.reasons[r], n: sum(waits.days.map(function (x) { return x[r]; })) }; }).sort(function (a, b) { return b.n - a.n; })[0];
+    var box = document.createElement('div');
+    box.className = 'notices';
+    box.innerHTML = '<div class="notice" id="notice-stall"><h3>Top stall</h3>' + (stall ? '<p>' + esc(stall.label) + '</p><p class="d">' + esc(hoursText(stall.detected.hours + stall.hand.hours)) + ' lost, ' + esc(times) + (times === 1 ? ' time' : ' times') + '. The bug to fix next.</p>' : '<p>No stalls in this range.</p>') + '</div>' +
+      '<div class="notice" id="notice-waits"><h3>Waits on you</h3>' + (count ? '<p>' + esc(count) + (count === 1 ? ' wait' : ' waits') + ', ' + esc(hoursText(minutes / 60)) + ' in all</p><p class="d">Most often: ' + esc(byReason.name) + ' (' + esc(byReason.n) + ')</p>' : '<p>The room did not wait for you.</p>') + '</div>';
+    return box;
+  }
+  function goBar() {
+    var bar = document.createElement('nav');
+    bar.className = 'gobar';
+    bar.setAttribute('aria-label', 'Go to');
+    bar.innerHTML = '<span class="go">Go to</span><a href="#floor-lobby">Lobby</a>' + Dials.FLOORS.map(function (f) { return '<a href="#floor-' + f.id + '">' + (f.id === 'b' ? 'B' : f.id) + ' ' + esc(f.name) + '</a>'; }).join('') +
+      '<span class="sp"></span><button type="button" id="bar-csv">Download CSV</button><button type="button" id="bar-json">Download JSON</button>';
+    bar.querySelector('#bar-csv').addEventListener('click', function () { download('csv'); });
+    bar.querySelector('#bar-json').addEventListener('click', function () { download('json'); });
+    return bar;
+  }
+  function floor(id, no, name) {
+    var f = document.createElement('section');
+    f.className = 'floor';
+    f.id = 'floor-' + id;
+    f.innerHTML = '<h2 class="plate"><span class="no">' + esc(no) + '</span>' + esc(name) + '</h2>';
+    var g = document.createElement('div');
+    g.className = 'grid';
+    f.appendChild(g);
+    lobby.appendChild(f);
+    return g;
+  }
+
+  function drawTokensDay(d) {
+    var c = card('tokens-day', 'Tokens per merged ticket, by day', 'All the tokens the room used each day, divided by the tickets merged that day.', true);
+    var days = d.spend.days;
+    if (!sum(days.map(function (x) { return x.tokens; }))) return empty(c);
+    goodLine(c, 'a steady line. A spike is a day when sessions reread a big context, or merged little.');
+    legend(c, ['Tokens per merged ticket']);
+    stackedBars(c, days.map(function (x) { return dayText(x.day); }), [{ name: 'Tokens per merged ticket', vals: days.map(function (x) { return x.tokensPerMerged || 0; }) }], tokensText, { extra: function (i) { return [{ k: 'Tokens', v: tokensText(days[i].tokens) }, { k: 'Merged', v: String(days[i].merged) }]; } });
+    table(c, ['Day', 'Tokens', 'Merged', 'Tokens per merged'], days.map(function (x) { return [x.day, x.tokens, x.merged, x.tokensPerMerged === null ? '' : x.tokensPerMerged]; }));
+  }
+  function drawTokensRoles(d) {
+    var c = card('tokens-roles', 'Tokens by role', 'All the tokens each kind of session used in the range, input, cache and output together.', true);
+    var roles = d.spend.roles, names = { dev: 'Dev', reviewer: 'Reviewer', lead: 'Lead', pm: 'PM', manager: 'Manager' };
+    var rows = Object.keys(roles).map(function (r, k) { return { k: names[r] || r, v: roles[r].tokens, c: SERIES[k % SERIES.length], unit: 'Tokens', extra: [{ k: 'Sessions', v: String(roles[r].sessions) }] }; });
+    if (!sum(rows.map(function (r) { return r.v; }))) return empty(c);
+    goodLine(c, 'most tokens on the Dev and reviewer sessions that make the merges, and few on the Lead, PM and manager.');
+    hBars(c, rows, tokensText);
+    table(c, ['Role', 'Sessions', 'Tokens'], rows.map(function (r) { return [r.k, r.extra[0].v, r.v]; }));
+  }
+
+  var DRAW = {
+    improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, merged: drawMerged, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
+    stalls: drawStalls, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
+    memory: drawLoad, lead: drawLead, pm: drawPm, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles
+  };
+  function drawCards(ids, target, d) {
+    var done = [];
+    into = target;
+    ids.forEach(function (id) {
+      var f = DRAW[id];
+      if (done.indexOf(f) < 0) { done.push(f); f(d); }
+    });
+  }
+  function drawLobby(d) {
+    var all = tileList(d), top = document.createElement('section'), under = document.createElement('div'), more = document.createElement('div');
+    top.id = 'floor-lobby';
+    lobby.hidden = false;
+    lobby.appendChild(goBar());
+    top.innerHTML = '<h2 class="plate"><span class="no">L</span>Lobby</h2>';
+    top.appendChild(drawBoard(d));
+    var title = document.createElement('div');
+    title.className = 'panel-title';
+    title.textContent = 'Instrument panel';
+    top.appendChild(title);
+    top.appendChild(drawDials(d));
+    under.className = 'under';
+    top.appendChild(under);
+    lobby.appendChild(top);
+    drawCards(Dials.LAYOUT.lobby, under, d);
+    under.appendChild(drawNotices(d));
+    more.className = 'tiles more';
+    more.id = 'more-numbers';
+    more.innerHTML = tilesHtml(all.filter(function (t) { return BOARD.indexOf(t[0]) < 0 && SKILLS.indexOf(t[0]) < 0; }));
+    top.appendChild(more);
+    Dials.FLOORS.forEach(function (f) {
+      var g = floor(f.id, f.id === 'b' ? 'B' : f.id, f.name);
+      drawCards(Dials.LAYOUT[f.id], g, d);
+      if (f.id === '2') {
+        var skills = document.createElement('div');
+        skills.className = 'tiles';
+        skills.id = 'skills-used';
+        skills.innerHTML = tilesHtml(all.filter(function (t) { return SKILLS.indexOf(t[0]) >= 0; }));
+        g.parentNode.insertBefore(skills, g.nextSibling);
+      }
+    });
+    lobby.appendChild(drawGuide(d));
+  }
+  function drawGuide(d) {
+    var g = document.createElement('section');
+    g.id = 'dial-guide';
+    g.className = 'card wide guide';
+    g.innerHTML = '<h2>How to read the dials</h2><p class="q">Each dial shows its number, and its zone as a word: Good, Watch or Act. The limits are one table in office/metrics-dials.js.</p><table class="data"><tr><th>Dial</th><th>What it reads</th><th>Good</th><th>Watch</th><th>Act</th></tr>' +
+      Dials.dials(d, { cap: cap }).map(function (x) { return '<tr><td>' + esc(x.title) + '</td><td class="what">' + esc(x.reads) + '</td><td>' + esc(x.limits.green) + '</td><td>' + esc(x.limits.amber) + '</td><td>' + esc(x.limits.red) + '</td></tr>'; }).join('') + '</table>';
+    return g;
+  }
+
   function draw() {
     grid.innerHTML = '';
+    lobby.innerHTML = '';
+    tiles.innerHTML = '';
+    lobby.hidden = true;
     hideTip();
     if (!data) return;
-    drawTiles(data);
-    [drawImproving, drawMoves, drawWakes, drawTraces, drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawFindings, drawRefused, drawLeftovers, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
+    if (lobbyOn()) drawLobby(data);
+    else {
+      drawTiles(data);
+      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'pm'], grid, data);
+    }
     document.body.dataset.drawn = range;
+    document.body.dataset.look = lobbyOn() ? 'lobby' : 'plain';
   }
 
   function problem(text) { status.textContent = text || ''; status.hidden = !text; }
   var base = location.origin + '/channels/' + encodeURIComponent(channel || '') + '/metrics';
   function url(format) { return base + '?range=' + range + (format ? '&format=' + format : ''); }
+  function loadCap() {
+    return fetch(location.origin + '/channels/' + encodeURIComponent(channel || '') + '/settings').then(function (r) { return r.json(); }).then(function (r) {
+      var s = (r.settings || []).filter(function (x) { return x.name === 'autopilotMerges'; })[0];
+      cap = s ? Number(s.value) : null;
+    }).catch(function () { cap = null; });
+  }
   function load() {
     document.querySelectorAll('[data-range]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.range === range)); });
     delete document.body.dataset.drawn;
-    fetch(url()).then(function (r) { return r.json(); }).catch(function () { return { ok: false, message: 'The relay did not answer.' }; }).then(function (r) {
-      if (!r.ok) { data = null; grid.innerHTML = ''; tiles.innerHTML = ''; problem(r.message || 'The relay did not answer.'); return; }
+    loadCap().then(function () { return fetch(url()); }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, message: 'The relay did not answer.' }; }).then(function (r) {
+      if (!r.ok) { data = null; grid.innerHTML = ''; tiles.innerHTML = ''; lobby.innerHTML = ''; problem(r.message || 'The relay did not answer.'); return; }
       problem('');
       data = r;
       draw();
@@ -565,6 +786,7 @@
   document.querySelectorAll('[data-range]').forEach(function (b) { b.addEventListener('click', function () { range = b.dataset.range; load(); }); });
   $('download-csv').addEventListener('click', function () { download('csv'); });
   $('download-json').addEventListener('click', function () { download('json'); });
+  document.addEventListener('metricslook', function () { if (data) draw(); });
   var back = $('back');
   if (channel) back.href = 'index.html?channel=' + encodeURIComponent(channel);
   var width = window.innerWidth, queued = false;
