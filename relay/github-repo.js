@@ -1,6 +1,6 @@
 // Which GitHub repo a folder is a clone of, as owner/name in lower case, from its origin remote.
 // Two clones of one repo share it, so the relay can tell that a merge landed in its own repo even when
-// the task works in another folder. See docs/manual/running.html#update.
+// the task works in another folder.
 'use strict';
 const { execFileSync } = require('child_process');
 

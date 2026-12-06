@@ -5,7 +5,7 @@
 // MIN_SHARE and they share at least MIN_WORDS words. A pair that shares only MIN_WORDS words needs a
 // share of at least SHORT_SHARE (80%), so a short title that another title only contains is not a
 // twin. The best MAX_TWINS come back, closest first.
-// It only warns: filing goes ahead. See docs/manual/roles.html#likely-duplicates.
+// It only warns: filing goes ahead.
 'use strict';
 const OPEN = ['triage', 'ready', 'started'];
 const MIN_SHARE = 0.4, MIN_WORDS = 2, SHORT_SHARE = 0.8, MAX_TWINS = 3;

@@ -1,7 +1,10 @@
 // Fourteen days after a ticket with a Moves line merges, the room posts on the ticket and in #office what that number
 // was the week before the merge, what it is now, and kept or no change. relay/moves-outcome-plan.js decides which
 // tickets are due and says it. The numbers are the Improving card's (relay/metrics.js). Each ticket is posted once:
-// the relay keeps the tickets it posted, and what each post said, in RELAY_MOVES_OUTCOME_FILE. listOf() gives the Metrics page its list. See docs/manual/how-it-works.html#metrics-moves.
+// the relay keeps the tickets it posted, and what each post said (the tile name, the two numbers, the outcome and the
+// time), in RELAY_MOVES_OUTCOME_FILE (moves-outcome.json in the state folder), so the list stays after a restart.
+// listOf() gives the Metrics page its list. When the tickets cannot be read it throws, and relay/metrics.js answers
+// moves: null.
 'use strict';
 const state = require('./state.js');
 const files = require('./store.js');

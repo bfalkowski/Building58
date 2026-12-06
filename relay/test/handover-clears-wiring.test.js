@@ -1,7 +1,7 @@
 // 590: handBackWhenClear through the pass (relay/autopilot.js look), in process with a fake gh. A PR handed over for
 // red CI comes back when CI is green on a newer head: the task moves, the hand-over clears, one Activity line is
 // written, and the desk that feeds Needs you no longer shows it. The pass is called directly, so no timer decides when.
-// 583 deleted the same check as a whole-room test that timed out on CI (docs/manual/roles.html).
+// 583 deleted the same check as a whole-room test that timed out on CI.
 'use strict';
 const fs = require('fs');
 const os = require('os');

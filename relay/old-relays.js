@@ -7,7 +7,7 @@
 // To stop a relay it sends SIGTERM to each of its processes, then SIGCONT, so a relay paused with Ctrl+Z
 // wakes up to take it. Its supervisor then stops its session host. One still running after STOP_MS gets
 // SIGKILL, and its host ends when the supervisor's pipe closes. ps and lsof run only at start and before
-// a stop, and the list drops a relay once its process is gone. See docs/manual/running.html#old-relays.
+// a stop, and the list drops a relay once its process is gone.
 'use strict';
 const fs = require('fs');
 const path = require('path');

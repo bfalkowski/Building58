@@ -2,7 +2,7 @@
 // or review headed "Review of <commit>"), its verdict, its findings, and how the Dev answered each one
 // (the comments that start with the Dev mark, until the next round). A round that does not fit is cut to
 // its findings, and the text says so. A closed earlier PR of the same ticket is named, with why it closed
-// when the room knows. See docs/manual/roles.html#auto-review.
+// when the room knows.
 'use strict';
 const { keepLines, oneLine } = require('./clean.js');
 const { DEV_MARK } = require('./pr-comments.js');

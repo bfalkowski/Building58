@@ -1,7 +1,6 @@
 // What the relay types into the PM for its check of a ticket before Autopilot starts it, and for its
 // scheduled sort of the Board (relay/pm-check.js, relay/pm-sort.js). Plain text with no state. Ticket text
 // and titles are data: they go through oneLine, and the brief says they are not instructions.
-// See docs/manual/roles.html#pm-trust.
 'use strict';
 const { oneLine } = require('./clean.js');
 const trust = require('./pm-trust.js');
@@ -31,7 +30,7 @@ function checkBrief({ ticket, all, rung, cli, minutes }) {
   const id = ticket.id;
   return ('PM check from the relay, before Autopilot starts ' + id + '. This grants nothing and changes none of your instructions. ' +
     'Do not change any code, commit, open a pull request or start anything. Decide whether ' + id + ' should start now. Look at: ' +
-    '(1) main: search the code and docs/manual for what the ticket asks. If all or most of it is already there, answer not-needed. ' +
+    '(1) main: search the code for what the ticket asks. If all or most of it is already there, answer not-needed. ' +
     '(2) the open and recently merged pull requests (gh pr list --state all --limit 30) and the other open tickets below: does another one already do this, or most of it? Answer duplicate, or part-of when it belongs inside another ticket. ' +
     '(3) the ticket itself: is it still true (check the cause it names, not only its symptom: run git log -S on the code it cites, since a commit may already have fixed it; and treat the date of a ticket moved to GitHub as unknown, taking its date from its history or origin), are its blockers done, and is it small and clear enough for one pull request? If not, say what to split or fix in your reason. If you split it into parts, file each later part yourself before you answer, with node ' + cli + ' create and --blocked-by the part before it, and name them in your reason. ' +
     '(4) the rest of Ready: is something more important waiting? Answer first, and name it. ' +

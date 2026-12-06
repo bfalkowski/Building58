@@ -3,7 +3,7 @@
 //   memory.max      the most it may hold
 //   memory.stat     anon, the memory programs hold, and file, the cache the system frees when programs need room
 //   memory.events   oom_kill, the programs the system killed, and max, the times the container hit its limit
-// A value the folder does not give is null, so a sample made without it still reads. See docs/manual/how-it-works.html#metrics.
+// A value the folder does not give is null, so a sample made without it still reads.
 'use strict';
 const fs = require('fs');
 

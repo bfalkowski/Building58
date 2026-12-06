@@ -1,4 +1,4 @@
-// relay/store.js is the one place a state file is read and written (CLAUDE.md, docs/manual/relay.html#state).
+// relay/store.js is the one place a state file is read and written (CLAUDE.md).
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');

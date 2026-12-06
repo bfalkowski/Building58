@@ -1,6 +1,5 @@
 // What the Lead's Ready to merge note says, and why the relay refuses to post one (relay/ready.js, T-107).
 // Plain functions with no side effects, so the tests can load them without starting a relay.
-// See docs/manual/roles.html#ready.
 'use strict';
 const path = require('path');
 const { stateOf } = require('./pipeline.js');

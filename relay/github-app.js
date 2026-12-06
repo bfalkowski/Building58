@@ -1,4 +1,4 @@
-// The room on GitHub as a GitHub App, not as a person (docs/manual/running.html#container-github-app).
+// The room on GitHub as a GitHub App, not as a person.
 // A fine-grained personal token cannot read check runs, and the relay reads them in every gh pr view, while
 // a classic token reaches every repo of the account. An App reaches only the repos it is installed on, reads
 // checks, and acts as its own bot, with tokens that last one hour.

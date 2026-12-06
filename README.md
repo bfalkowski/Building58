@@ -9,7 +9,7 @@ pull requests.
 
 [Watch the trailer](https://bfalkowski.github.io/building58/) (79 seconds, with
 sound). The room makes it itself: `npm run trailer` records it, with its own 80s music. This cut
-was also edited by hand after 1:00. See [the trailer](docs/manual/running.html#trailer) in the manual.
+was also edited by hand after 1:00.
 
 A room is a world: a browser page with the API `window.run`. Other worlds can live in repos of
 their own and be linked in. The relay passes commands from outside callers (curl, a
@@ -33,13 +33,13 @@ Then, in a clone of this repo:
 ./setup.sh
 ```
 
-It asks only for what it cannot make itself (the Claude sign-in, the repos, and whether to install the Claude Code plugins the briefs use), makes the room's GitHub App, starts the room, and opens its page. It is safe to run again. See [In a container](docs/manual/running.html#container) and the [quickstart](https://docs.building58.ai/quickstart).
+It asks only for what it cannot make itself (the Claude sign-in, the repos, and whether to install the Claude Code plugins the briefs use), makes the room's GitHub App, starts the room, and opens its page. It is safe to run again. See the [quickstart](https://docs.building58.ai/quickstart).
 
-**Skills.** The briefs name skills from Claude Code plugins, which are installed per machine, not in the repo. `plugins.json` pins the plugins (version and commit), `.claude/settings.json` makes Claude Code offer them when you trust a clone of this repo, and a container installs the ones in `ROOM_PLUGINS`. A missing skill leaves the brief without it, and Needs you says so. See [Skills](docs/manual/running.html#container-plugins).
+**Skills.** The briefs name skills from Claude Code plugins, which are installed per machine, not in the repo. `plugins.json` pins the plugins (version and commit), `.claude/settings.json` makes Claude Code offer them when you trust a clone of this repo, and a container installs the ones in `ROOM_PLUGINS`. A missing skill leaves the brief without it, and Needs you says so.
 
 ### On a server
 
-The room can run on a server with no screen, so it keeps working while your laptop sleeps. Run `./setup.sh` on the server. It prints each link in place of opening it, and the `ssh -L` command to run on your laptop, first for the GitHub App step and at the end for the room's page. The page then reaches the room through that tunnel, and counts as the room's own computer. See [On a server with no screen](docs/manual/running.html#container-server). To reach a room from anywhere without SSH, see [Remote mode](docs/manual/relay.html#remote).
+The room can run on a server with no screen, so it keeps working while your laptop sleeps. Run `./setup.sh` on the server. It prints each link in place of opening it, and the `ssh -L` command to run on your laptop, first for the GitHub App step and at the end for the room's page. The page then reaches the room through that tunnel, and counts as the room's own computer. See the [docs](https://docs.building58.ai).
 
 ### Without Docker
 
@@ -69,9 +69,8 @@ RELAY_KEY=key-two npm run world -- <folder>    # another world, on the port in i
 
 Each prints its link, for example `http://localhost:8787/office/?channel=office&key=key-one`.
 A world can live in a repo of its own and be linked in as a folder: the relay finds any folder
-with a `world.json`. See [Worlds](docs/manual/relay.html#worlds).
-`RELAY_KEY=pick-a-key npm run relay` still serves every world from one relay on 8787. See
-[One relay per world](docs/manual/relay.html#one-relay).
+with a `world.json`.
+`RELAY_KEY=pick-a-key npm run relay` still serves every world from one relay on 8787.
 
 To connect Claude Code to the room, see [office/README.md](office/README.md). Without the
 relay, serve the folder (`python3 -m http.server`) and open `office/`. The room works on its own,
@@ -82,7 +81,7 @@ The room's briefs name skills from two Claude Code plugins, if they are installe
 Code, run `/plugin install mattpocock-skills@claude-plugins-official`, then
 `/plugin marketplace add cursor/plugins` and `/plugin install pstack@cursor-plugins`. The room
 works without them: a brief names only the skills installed, and the chat board says which are
-missing. See [Models and skills](docs/manual/settings.html#models).
+missing.
 
 ## Lint and test
 
@@ -101,7 +100,7 @@ once (`TEST_JOBS` sets it), and all runs on one computer share one test slot for
 (`TEST_SLOTS` sets the number, `0` turns the limit off, and a value that is not a whole number counts as
 the number of cores). So on a 10-core computer, when four checkouts run the suite together, 10 files run at once,
 not 24. Sessions the room starts take the same slots for the test files of every repo they work in
-(see Given to sessions in `docs/manual/settings.html`). A run that finds every slot taken
+(the Given to sessions setting). A run that finds every slot taken
 prints `waiting for a test slot` once, and when a slot frees, the run that started first takes it.
 A run killed while it held or waited for a slot blocks no one for more than 30 seconds. A run
 that was frozen for more than 30 seconds, for example while the computer slept, writes its wait
@@ -121,10 +120,10 @@ npm run test:browser
 
 A failed test leaves a screenshot and the page's console in `test-results/browser/`.
 
-GitHub runs lint and `npm test` on every pull request, and the room's browser tests on a pull request that touches the page (and on every push to main), on the current LTS, as jobs that run side by side on arm64 Linux runners, the cheaper kind. A pull request waits for the slowest job, not for all of them in a row. A change to docs only runs just the manual's checks. A last job named `pipeline`, the check `main` requires, passes when every job passed or was skipped. GitHub runs lint and `npm test` on Node 24 and 26
-once a week, and when you press Run workflow on the CI workflow in Actions, and those runs include every test. Each push to `main` runs what a pull request runs, since two pull requests that each passed can break `main` when they merge close together. The room shows a red `main`, see [A red main](docs/manual/roles.html#red-main). In the room, an automatic review waits until a pull request's
-pipeline is green. See [A clean pipeline before review](docs/manual/roles.html#pipeline). A separate Audit workflow runs `npm audit`
-every Monday and when the libraries change, see [The code](docs/manual/how-it-works.html#code).
+GitHub runs lint and `npm test` on every pull request, and the room's browser tests on a pull request that touches the page (and on every push to main), on the current LTS, as jobs that run side by side on arm64 Linux runners, the cheaper kind. A pull request waits for the slowest job, not for all of them in a row. A last job named `pipeline`, the check `main` requires, passes when every job passed or was skipped. GitHub runs lint and `npm test` on Node 24 and 26
+once a week, and when you press Run workflow on the CI workflow in Actions, and those runs include every test. Each push to `main` runs what a pull request runs, since two pull requests that each passed can break `main` when they merge close together. The room shows a red `main`. In the room, an automatic review waits until a pull request's
+pipeline is green. A separate Audit workflow runs `npm audit`
+every Monday and when the libraries change.
 
 A pre-commit hook stops commits that add keys or passwords. `npm ci` turns it on, or run
 `npm run hooks` once, which needs no install. For a false alarm, put `secret-check: allow` on
@@ -132,7 +131,7 @@ that line. It looks for known patterns, so it can miss a secret, and `--no-verif
 the same check on what each pull request adds, so a secret that gets past the hook still fails the
 `pipeline` check. The same hook then runs lint on the JavaScript files the commit changes, and stops
 the commit when lint fails. In a Dev's worktree it finds ESLint in the main checkout. With no ESLint
-installed, it lets the commit through and says so. See [Guards at each boundary](docs/manual/how-it-works.html#guards).
+installed, it lets the commit through and says so.
 
 ### Code standards enforced by lint
 
@@ -154,7 +153,7 @@ after ` -- `.
 Put what a comment would say in its own place instead:
 
 - A rule the code must keep becomes a test or a lint rule.
-- Behavior goes in the manual, in `docs/manual/`.
+- Behavior goes in the tests and in the header block at the top of the file.
 - History, such as a ticket number or why a change was made, goes in the pull request.
 
 The comments that were there when the rule came in are counted, per file, in
@@ -174,22 +173,12 @@ so a `--suppress-all` that hides a new comment fails `npm test`. Only a person m
 
 Your editor's ESLint may not read the suppressions file, so it can show every old comment.
 
-## The manual
+## The docs
 
-How the room and the relay behave is in one place, the manual in
-[docs/manual/](docs/manual/index.html). The pages are HTML, so GitHub shows their source. Read
-them at `http://localhost:8787/docs/manual/` while the relay runs, or open the files. It has the relay's
-calls and routes, every setting, and where each part of the code lives. The relay's calls and routes are also in
+How the room and the relay behave is in [the docs](https://docs.building58.ai), which are built in their own repo and are not kept current from this one. What the code does now is in the tests and in the header block at the top of each file. The relay's calls and routes are in
 [docs/openapi.json](docs/openapi.json), an OpenAPI 3.1 document with a version, which the relay serves at
-`/docs/openapi.json`. `npm run openapi` builds it from the manual (see
-[the API's version](docs/manual/relay.html#openapi)). The rules for sessions
-are in [CLAUDE.md](CLAUDE.md) and [docs/constitution.md](docs/constitution.md).
-
-`relay/test/words-match-code.test.js` (in `npm test` and CI) fails when the Settings tables in
-`docs/manual/settings.html` and the code in `relay/config.js` differ. Each setting needs one row with
-its label, default, range, variable and the first sentences of its `what` text, word for word, and
-each row must be a setting. To fix a failure, change the row (or the setting) until the message
-goes. The per-role model and skills settings are not in these tables: one row, "Each role", points to Models and skills. A row for something the settings file does not hold gets `class="kept"`.
+`/docs/openapi.json`. `npm run openapi` builds it from `relay/api-routes.json` and `relay/api-schemas.js`.
+The rules for sessions are in [CLAUDE.md](CLAUDE.md) and [docs/constitution.md](docs/constitution.md).
 
 ## License
 

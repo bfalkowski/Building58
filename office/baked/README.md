@@ -1,6 +1,6 @@
 # The baked look
 
-What `?look=baked` does is in the manual: [The baked look](../../docs/manual/how-it-works.html#baked-look).
+What `?look=baked` does is in the header block of `office/look.js`.
 This file is only for baking again.
 
 Bake again when a part of the room that the bake covers changes: a new desk, a moved wall, a new

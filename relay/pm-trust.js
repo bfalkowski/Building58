@@ -1,6 +1,6 @@
 // PM trust: the one setting that says how much the PM may do (docs/constitution.md, article 5). Each rung
 // does everything the rungs below it do. A room that had Let the PM set the order on reads as ORDER
-// (relay/config.js). See docs/manual/roles.html#pm-trust.
+// (relay/config.js).
 'use strict';
 const config = require('./config.js');
 

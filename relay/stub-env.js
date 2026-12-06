@@ -1,7 +1,7 @@
 // Stub env: a task checkout's own .env, with the names the project uses, placeholder values, no real
 // keys, and ports no other checkout of the repo holds. So tests in two checkouts do not
 // collide, and a tool that looks for .env finds this one, not the main checkout's. The main
-// checkout's .env gives only its names, never a value. See docs/manual/running.html#stub-env.
+// checkout's .env gives only its names, never a value.
 'use strict';
 const crypto = require('crypto');
 const fs = require('fs');

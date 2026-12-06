@@ -1,7 +1,7 @@
 // Who sits where: which person in the roster each of the relay's sessions is. relay/terminal.js asks
 // each time its sessions or its Lead change, saves the answer with its sessions, and sends it in
 // GET /terminals. The room page draws it, and the Floor and ticket history use the same names.
-// See docs/manual/roles.html#seats.
+//
 //
 // seatAll (people, sessions, before) returns { session id: person id }.
 //   people   the roster in its order: [{ id, lead }]. The one with lead: true is the Lead's desk.

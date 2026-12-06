@@ -1,5 +1,5 @@
 // The gate from round 3 on: who decides each finding, and what a PR owes once they have. Autopilot keeps the gate
-// on the posted verdict and applies gateOf (relay/autopilot.js). See docs/manual/roles.html#round-gate.
+// on the posted verdict and applies gateOf (relay/autopilot.js).
 //
 // findingsOf(body) reads a posted review: each finding that is blocking or fix now, with the id f1, f2 and so on in
 // the order it appears, its tag (technical unless the line says functional) and whether the line says blocking.

@@ -13,6 +13,8 @@
 //     (relay/improving-plan.js)
 //   each session's tokens and estimated cost (list prices, relay/seat-steps.js), with its role and its ticket
 //     if it had one, so a ticket's cost stays after its task is cleaned up
+// The list of improvement tickets and their outcomes (moves in the answer, improvement_tickets in the CSV) comes from
+// relay/moves-outcome.js, and is null when the tickets cannot be read, so the other numbers still come back.
 // The DORA measures come from the Update record (relay/updates.js), made by relay/dora.js.
 // It reads the rest from Autopilot's run records (relay/autopilot.js), the COO's store (relay/coo.js) and
 // the tasks (relay/tasks.js). Like the terminal, it answers only the room page on this machine.

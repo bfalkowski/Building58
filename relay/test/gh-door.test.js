@@ -1,6 +1,6 @@
 'use strict';
 // GitHub's hourly limit (T-264): one PR lookup is shared, a PR waiting on the person is asked about less, and
-// the relay backs off as the count runs low. See docs/manual/how-it-works.html#github-polling.
+// the relay backs off as the count runs low.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
