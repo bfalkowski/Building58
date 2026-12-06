@@ -17,6 +17,15 @@ test('a cause is a kind of jam logged three times in a day, by anyone but Autopi
   assert.deepStrictEqual(plan.bursts(list, NOW).map((b) => [b.kind, b.count]), [['flake-blocks', 3]]);
 });
 
+test('jams the relay signed for its own red-CI lift are records, not a cause, and do not count after a fix either', () => {
+  const list = [jam('push-hold-red-ci', 10, 'the relay'), jam('push-hold-red-ci', 20, 'the relay'), jam('push-hold-red-ci', 30, 'the relay')];
+  assert.deepStrictEqual(plan.bursts(list, NOW), []);
+  const mixed = list.concat([jam('push-hold-red-ci', 40), jam('push-hold-red-ci', 50)]);
+  assert.deepStrictEqual(plan.bursts(mixed, NOW), [], 'two by hand are not three');
+  assert.deepStrictEqual(plan.bursts(mixed.concat(jam('push-hold-red-ci', 60)), NOW).map((b) => b.count), [3], 'only those by hand count');
+  assert.strictEqual(plan.outcomeOf({ kind: 'push-hold-red-ci', before: 4, fixedAt: NOW - 24 * 3600000 }, list, NOW).after, 0);
+});
+
 test('one ticket for a cause: file it, add new jams to it, file again only when its fix is done and the jams come back', () => {
   const burst = plan.bursts([jam('flake-blocks', 10), jam('flake-blocks', 20), jam('flake-blocks', 30)], NOW)[0];
   assert.deepStrictEqual(plan.decide(burst, undefined, undefined, NOW), { act: 'file', earlier: null });
