@@ -17,7 +17,7 @@ const SHOWN_DAYS = 3;
 const DAY = 24 * 60 * 60 * 1000;
 const FILE = state.file('incidents.json', 'RELAY_INCIDENTS_FILE');
 const ownsFile = claim(FILE);
-let store = files.load(FILE, {});
+let store = files.load(FILE, {}, files.isRecord);
 if (!store || typeof store !== 'object' || Array.isArray(store)) store = {};
 
 function save() {

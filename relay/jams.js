@@ -24,7 +24,7 @@ const MAX_JAMS = 5000;
 const ID = /^[\w.:/#-]{1,300}$/;
 const FILE = state.file('jams.json', 'RELAY_JAMS_FILE');
 
-const store = files.load(FILE, {});
+const store = files.load(FILE, {}, files.isRecord);
 const ownsFile = claim(FILE);
 function save() {
   if (!ownsFile) return;

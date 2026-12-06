@@ -25,7 +25,7 @@ const MAX_LOG = 400000;
 const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
 const repoOf = (pr) => pr.split('/').slice(3, 5).join('/');
 let recs = {};
-recs = files.load(FILE, {});
+recs = files.load(FILE, {}, files.isRecord);
 function save() { try { files.save(FILE, recs, { compact: true }); } catch (e) { console.error('Flake reruns: could not save: ' + e.message); } }
 
 const checked = new Map();

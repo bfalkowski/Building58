@@ -151,7 +151,7 @@ function info(t) {
 
 const LEAD_FILE = state.file('lead.json', 'RELAY_LEAD_FILE');
 let leads = new Map();
-leads = new Map(Object.entries(files.load(LEAD_FILE, {}, files.isRecord)));
+leads = new Map(Object.entries(files.load(LEAD_FILE, {}, files.isRecordOfRecords)));
 const offered = new Map(leads);
 const ownsLeadFile = claim(LEAD_FILE);
 function saveLeads() {
@@ -230,7 +230,7 @@ function rebriefLead(channel) {
 config.onChange((names) => { if (names.includes('leadOrder') || names.includes('leadUnstick')) for (const channel of channels.keys()) rebriefLead(channel); });
 const SESSIONS_FILE = state.file('sessions.json', 'RELAY_SESSIONS_FILE');
 let lastRun = {};
-lastRun = files.load(SESSIONS_FILE, {}, files.isRecord);
+lastRun = files.load(SESSIONS_FILE, {}, files.isRecordOfLists);
 const ownsSessionsFile = claim(SESSIONS_FILE);
 let closing = false, savedText = null;
 function keepOf(t) {

@@ -11,7 +11,7 @@ const FILE = state.file('needs-dismissed.json', 'RELAY_NEEDS_DISMISSED_FILE');
 const KEPT = 200;
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) store = files.load(FILE, {});
+if (ownsFile) store = files.load(FILE, {}, files.isRecord);
 function save() {
   if (!ownsFile) return;
   try { files.save(FILE, store); } catch (e) { console.error('Could not save the dismissed Needs you items to ' + FILE + ': ' + e.message); }
