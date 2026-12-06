@@ -24,7 +24,10 @@
 //              then. A read whose title or body no longer matches shows the ticket in Triage with no approval and with
 //              changedOnGitHub: { fields: ['title', 'body'] }, until it is approved again (which stores the new hash)
 //              or rejected. A ticket approved before this has no hash: the first read takes its text as approved and
-//              writes the hash. A ticket that has started, or closed, is not checked.
+//              writes the hash. GitHub has no conditional update for an issue, so the write is read back: if the
+//              title or body is not what was hashed, the hash is dropped and the ticket goes to Triage. An edit
+//              made between the check and the write is overwritten by the write and cannot be seen.
+//              A ticket that has started, or closed, is not checked.
 //   repo       the note keeps the repo by its GitHub name, owner/name, read from the folder's origin, so
 //              the tickets do not name a folder on one computer. Read back, the name becomes this
 //              computer's clone of it: RELAY_TICKET_FOLDER if that is a clone of it, or else the folder of
@@ -342,8 +345,19 @@ function open(options) {
       if (now.body !== issue.body || now.title !== issue.title) return;
       const read = ticketOf(now, []);
       const text = String(now.body || '').replace(NOTE, '').trimEnd();
-      await api('PATCH', '/repos/' + repo + '/issues/' + issue.number, { body: withNote(text, Object.assign({}, note, { approvedText: textHashes(read) }), issue.number) });
+      const wrote = withNote(text, Object.assign({}, note, { approvedText: textHashes(read) }), issue.number);
+      await api('PATCH', '/repos/' + repo + '/issues/' + issue.number, { body: wrote });
+      const after = await api('GET', '/repos/' + repo + '/issues/' + issue.number);
+      if (after.title !== now.title || after.body !== wrote) await unapprove(repo, after, note);
     } catch (e) { console.error('Ticket store (github): could not keep the approved text of #' + issue.number + ': ' + oneLine(e.message, 200)); }
+  }
+
+  async function unapprove(repo, issue, note) {
+    const { approvedText: _hashes, ...rest } = note;
+    const labels = labelNames(issue).filter((l) => l.toLowerCase() !== STATUS_LABELS.ready).concat(STATUS_LABELS.triage);
+    await ensureLabels(repo, [STATUS_LABELS.triage]);
+    await api('PATCH', '/repos/' + repo + '/issues/' + issue.number, { labels, body: withNote(String(issue.body || '').replace(NOTE, '').trimEnd(), Object.assign(rest, { approvedBy: 'none' }), issue.number) });
+    console.error('Ticket store (github): #' + issue.number + ' was edited while its approval was being kept, so it is back in Triage.');
   }
 
   function warnOfTwins(c, fresh, first) {
