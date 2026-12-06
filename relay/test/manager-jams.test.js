@@ -10,7 +10,7 @@ const jamsMod = require('../manager-jams.js');
 const NOW = Date.parse('2026-11-25T12:00:00.000Z');
 const jam = (kind, minutesAgo, by) => ({ at: new Date(NOW - minutesAgo * 60000).toISOString(), kind, ticket: null, pr: null, since: null, fix: 'Fixed by hand.', by: by || 'you' });
 
-test('a cause is a kind of jam logged three times in a day, by anyone but Autopilot', () => {
+test('a cause is a kind of jam logged three times in a day, by anyone but Autopilot or the relay', () => {
   const list = [jam('flake-blocks', 10), jam('flake-blocks', 600), jam('flake-blocks', 1500), jam('dev-idle', 5), jam('dev-idle', 6), jam('main-red', 1, 'autopilot'), jam('main-red', 2, 'autopilot'), jam('main-red', 3, 'autopilot')];
   assert.deepStrictEqual(plan.bursts(list, NOW).map((b) => [b.kind, b.count]), [], 'two in a day and one a day old is not three');
   list.push(jam('flake-blocks', 20));

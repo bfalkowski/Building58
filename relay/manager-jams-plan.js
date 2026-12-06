@@ -3,8 +3,8 @@
 // files it with the jams as evidence, and a later look that sees new jams of the kind adds them to that ticket. When
 // the ticket is done, three or more new jams of the kind make a new ticket. A rejected ticket is the person's answer,
 // so nothing is filed again for it. Jams signed autopilot or the relay are records of work the room did itself (a
-// red-CI lift, a flake rerun, a refused push it told the Dev about), not stalls fixed by hand, so they are no cause, as in
-// the Metrics page (relay/metrics-plan.js).
+// red-CI lift, a flake rerun, a refused push it told the Dev about), not stalls fixed by hand, so they are no cause. Metrics skips them too, and Lead,
+// room and pause notes as well (relay/metrics-plan.js), which this still counts.
 'use strict';
 const { oneLine, keepLines } = require('./clean.js');
 
