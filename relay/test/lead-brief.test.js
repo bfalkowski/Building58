@@ -61,12 +61,12 @@ test('the Lead\'s brief leaves reviews to the relay and checks that Devs act on 
 // Claude Code reads a typed line about 1024 bytes at a time (T-34). The brief now goes in as a paste
 // (T-85), but it is kept under one read from a checkout root of 120 characters, so it stays short to
 // read after each /clear and compact. Merging on is the longest, and Autopilot replaces that part.
-test('every brief the Lead can get with Let the Lead set priority off is under 1280 bytes from a checkout root of 120 characters', () => {
+test('every brief the Lead can get with Let the Lead set priority off is under 1344 bytes from a checkout root of 120 characters', () => {
   const { leadBrief } = require('../lead-brief.js');
   const relayDir = path.join('/', 'r'.repeat(119), 'relay');
   for (const opts of KINDS) {
     const bytes = Buffer.byteLength(leadBrief(relayDir, opts));
-    assert.ok(bytes < 1280, bytes + ' bytes: ' + JSON.stringify(opts));
+    assert.ok(bytes < 1344, bytes + ' bytes: ' + JSON.stringify(opts));
   }
 });
 
@@ -86,6 +86,20 @@ test('the Lead\'s brief starts reviews through the relay, never in its own sessi
     assert.ok(brief.includes('ticket.js has move, tasks, task, start, stop, review <PR>'), JSON.stringify(opts));
     assert.ok(brief.includes('Never review yourself or by subagent.'), JSON.stringify(opts));
   }
+});
+
+// A Dev posts "@Lead ... needs a bake" before it builds (relay/tasks.js). No bake can be run by a session, and the
+// Lead has no route of its own to Needs you, so the Lead passes the post to the manager, who decides if the person
+// needs to know and writes the Needs you note (relay/manager-brief.js).
+test('the Lead\'s brief passes a post that a ticket needs a bake to the manager, and the manager\'s brief puts it on Needs you', () => {
+  const { leadBrief } = require('../lead-brief.js');
+  const { managerBrief } = require('../manager-brief.js');
+  for (const opts of ALL) {
+    const brief = leadBrief(path.join(ROOT, 'relay'), opts);
+    assert.ok(brief.includes('When a Dev posts that a ticket needs a bake, post @Manager on its chat.'), JSON.stringify(opts));
+  }
+  const manager = managerBrief({ cli: '"/r/relay/ticket.js"', skills: '' });
+  assert.ok(manager.includes('When the Lead posts that a ticket needs a bake, no session can run it: decide if the person must know, and if so put a note on Needs you with --ids naming the ticket.'), 'the manager acts on it');
 });
 
 test('the Lead\'s brief', async (t) => {
