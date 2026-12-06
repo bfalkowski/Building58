@@ -2,7 +2,8 @@
 // Stands in for `gh api` with the few GitHub issue routes relay/ticket-stores/github.js calls, so its
 // tests need no network. FAKE_GITHUB_DIR holds state.json (the repos' issues and labels) and calls.log.
 // Write { "fail": "message" } to fail.json to make every call fail, and add "match": "text" to fail
-// only the calls whose arguments hold that text.
+// only the calls whose arguments hold that text. Write { "number": 1, "when": "before" or "after", "edit": {...}
+// fields to set, "text": new body text above the note } to race.json to edit that issue once around its next PATCH.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -37,6 +38,18 @@ try { out = handle(); } finally {
 }
 if (status >= 400) stop(status, out);
 console.log(JSON.stringify(args.includes('--slurp') ? [out] : out));
+
+function takeRace(issue, when) {
+  const f = path.join(dir, 'race.json');
+  let race;
+  try { race = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; return null; }
+  if (race.number !== issue.number || race.when !== when) return null;
+  fs.rmSync(f);
+  Object.assign(issue, race.edit || {});
+  if (race.text !== undefined) issue.body = race.text + issue.body.slice(issue.body.indexOf('\n\n<!-- office '));
+  issue.updated_at = new Date().toISOString();
+  return race;
+}
 
 function handle() {
   const m = /^\/repos\/([\w.-]+\/[\w.-]+)\/(labels|issues)(?:\/(\d+))?(?:\/(comments)|\/dependencies\/blocked_by(?:\/(\d+))?)?$/.exec(where);
@@ -79,10 +92,12 @@ function handle() {
     issue.updated_at = now(); return view(issue);
   }
   if (method === 'PATCH') {
+    takeRace(issue, 'before');
     for (const k of ['title', 'body', 'state']) if (input[k] !== undefined) issue[k] = input[k];
     if (input.labels) issue.labels = label(input.labels);
     if (input.state) issue.state_reason = input.state === 'closed' ? input.state_reason || 'completed' : issue.state_reason ? 'reopened' : null;
     issue.updated_at = now();
+    takeRace(issue, 'after');
   }
   return view(issue);
 }

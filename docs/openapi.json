@@ -5493,8 +5493,7 @@
               "null"
             ],
             "enum": [
-              "hold",
-              "replaced"
+              "hold"
             ]
           },
           "likely": {
