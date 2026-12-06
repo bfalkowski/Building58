@@ -2,7 +2,7 @@
 // relay/main-ci.js shows. For a run the relay has not looked at, it reads the failed tests from the run's log. If an open flaky
 // ticket names every one (relay/flake-plan.js knownBy, the rule for a task PR), it reruns the failed jobs once (gh run rerun
 // --failed), notes it on that ticket with the run, tells the room, and logs a main-red jam by the relay. It never reruns a run
-// twice, and a rerun that gh refuses is not tried again. If no open ticket names a failing test of the run (relay/main-red-plan.js),
+// twice, and a rerun that gh refuses is not tried again, and a look that fails (the log is not there yet) is tried again after a minute. If no open ticket names a failing test of the run (relay/main-red-plan.js),
 // it files one as the person would, priority high, kind bug. When the rerun passes and no open ticket names the flake, the ticket
 // it files is kind flaky. Autopilot starts that ticket first while main is red (relay/autopilot.js). When the same run is red again
 // after a run that was not red, the flake note says so and Needs you shows "Main is red on <test> since <time>: <ticket> is the
@@ -60,6 +60,7 @@ async function ensureFix(channel, rec, passed) {
   const [status, out] = await tickets().fileAsRelay(channel, Object.assign(plan.filing(rec, passed), { repo: rec.repo, base: rec.branch }));
   if (status >= 400) { rec.filed = false; save(); throw new Error('could not file the fix ticket: ' + out.message); }
   rec.fix = out.ticket.id; save();
+  if (out.duplicate) { await tickets().noteAsRelay(channel, rec.fix, 'Main is red again: ' + rec.url + '. This ticket fixes it too.'); return; }
   chat.announce(channel, 'Main is red and no open ticket names why, so the relay filed ' + rec.fix + ', priority high. Autopilot starts it first.');
 }
 
@@ -78,10 +79,13 @@ async function judge(channel, main) {
 }
 
 const asking = new Map();
+const failedAt = new Map();
+const RETRY_MS = 60000;
 function look(channel, main) {
   if (!main || main.state !== 'red' || !main.run || !plan.runOf(main.run.url)) return Promise.resolve(null);
   const key = keyOf(channel, main.run.url);
-  if (!asking.has(key)) asking.set(key, judge(channel, main).catch((e) => { console.error('Main red: ' + e.message); return recs[key] || null; }).finally(() => asking.delete(key)));
+  if (!asking.has(key) && Date.now() - (failedAt.get(key) || 0) < RETRY_MS) return Promise.resolve(recs[key] || null);
+  if (!asking.has(key)) asking.set(key, judge(channel, main).catch((e) => { failedAt.set(key, Date.now()); console.error('Main red: ' + e.message); return recs[key] || null; }).finally(() => asking.delete(key)));
   return asking.get(key);
 }
 

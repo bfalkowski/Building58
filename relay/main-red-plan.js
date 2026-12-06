@@ -8,7 +8,7 @@
 //   needsLine(red)   what Needs you says once the red outlived its rerun
 //
 // red is { tests: { names, files }, url, workflow, at, repo, branch }. A ticket fixes the red when its title or body names a failing
-// test or the file of one, whatever its kind. A red whose log names no test is fixed by the ticket that holds the run's address,
+// test or the file of one, or a note of it does, whatever its kind. A red whose log names no test is fixed by the ticket that holds the run's address,
 // which is the ticket the relay files for it.
 'use strict';
 const { oneLine } = require('./clean.js');
@@ -23,7 +23,8 @@ function runOf(url) {
 }
 
 const namesOf = (red) => [...((red.tests && red.tests.names) || []), ...((red.tests && red.tests.files) || []), red.url].filter(Boolean);
-const fixes = (t, red) => flake.OPEN.includes(t.status) && namesOf(red).some((n) => flake.says(t, n));
+const noted = (t, n) => (t.notes || []).some((x) => String((x && x.text) || '').includes(n));
+const fixes = (t, red) => flake.OPEN.includes(t.status) && namesOf(red).some((n) => flake.says(t, n) || noted(t, n));
 const fixOf = (tickets, red) => (tickets || []).find((t) => fixes(t, red)) || null;
 
 const testOf = (red) => oneLine(((red.tests && red.tests.names) || [])[0] || red.workflow || 'CI', 120);

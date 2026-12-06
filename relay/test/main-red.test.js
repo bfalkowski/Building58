@@ -26,6 +26,7 @@ test('a ticket fixes the red when it names a failing test, its file or the run, 
   assert.strictEqual(plan.fixes(ready('9', { body: 'See ' + RUN }), red), true, 'the run, for a red whose log names no test');
   assert.strictEqual(plan.fixes(ready('7', { kind: 'flaky' }), red), false, 'a flaky ticket that names nothing of this red fixes nothing');
   assert.strictEqual(plan.fixes(ready('9', { title: TEST, status: 'done' }), red), false);
+  assert.strictEqual(plan.fixes(ready('9', { title: 'Main is red on CI', notes: [{ text: 'Main is red again: ' + RUN }] }), red), true, 'a note of the run counts, for a second red with no test named');
   assert.strictEqual(plan.fixOf([ready('7'), ready('9', { title: TEST })], red).id, '9');
   assert.strictEqual(plan.fixOf([ready('7')], red), null);
 });
@@ -131,4 +132,19 @@ test('with no ticket that names the failing test, one is filed high, and it star
   assert.deepStrictEqual(await taskTickets(), [filed.id], 'the next ticket waits');
   assert.deepStrictEqual(reruns(), [], 'a test no flaky ticket names is not rerun');
   assert.strictEqual((await R.call('GET', '/tickets')).body.tickets.length, 2, 'filed once');
+});
+
+test('a second red with no test named in its log notes the open ticket of the first, instead of filing another', async (t) => {
+  const { R, answer, ticket, taskTickets } = await room(t);
+  const next = await ticket({ title: 'Next work' });
+  answer({ runs: [FAILED, run()] });
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
+  const first = await until(async () => (await R.call('GET', '/tickets')).body.tickets.find((x) => x.id !== next.id), 'the filed ticket');
+  assert.strictEqual(first.title, 'Main is red on CI');
+  await until(async () => (await taskTickets()).includes(first.id), 'the filed ticket to start');
+  const again = 'https://github.com/acme/widgets/actions/runs/44';
+  answer({ runs: [run({ databaseId: 44, conclusion: 'failure', url: again, createdAt: '2026-11-20T13:00:00Z' }), run()] });
+  const note = await until(async () => ((await R.call('GET', '/tickets/' + first.id)).body.ticket.notes || [])[0], 'the note');
+  assert.ok(note.text.includes(again), note.text);
+  assert.strictEqual((await R.call('GET', '/tickets')).body.tickets.length, 2, 'no second ticket');
 });
