@@ -24,7 +24,7 @@ const plan = require('./main-red-plan.js');
 const FILE = state.file('main-red.json', 'RELAY_MAIN_RED_FILE');
 const MAX_LOG = 400000;
 const KEEP = 50;
-const recs = files.load(FILE, {});
+const recs = files.load(FILE, {}, files.isRecord);
 function save() {
   const keys = Object.keys(recs);
   for (const k of keys.slice(0, Math.max(0, keys.length - KEEP))) delete recs[k];
