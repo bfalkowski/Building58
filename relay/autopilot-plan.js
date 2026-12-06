@@ -182,7 +182,7 @@ const HEADING = /^#{1,6}[ \t]+review of[ \t]+`?(?:[0-9a-f]{7,40}\.\.\.?)?([0-9a-
 const COMMENT_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+#issuecomment-\d+$/;
 const VERDICT = /verdict\W+(merge|fix)\b/i;
 const MIN_CHECKED = 20;
-const VERDICT_LINE = /^ {0,3}(?:[*_#-]+ ?)*verdict\W+(merge|fix)\b/i;
+const VERDICT_LINE = /^ {0,3}(?:[*_#-]+ )*[*_#-]*verdict\W+(merge|fix)\b/i;
 function verdictOf(text) {
   let fenced = false;
   const lines = text.split(/\r?\n/).map((l) => {

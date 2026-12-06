@@ -31,6 +31,25 @@ test('a finding that quotes verdict fix does not beat the closing verdict line',
   assert.strictEqual(countsAsReview('## Review of 04fe778\n\nVerdict: fix here, I read and ran all the tests.\n\nVerdict: merge\n', 'merge'), true, 'the last verdict line wins');
 });
 
+test('a long run of mark characters before the closing line is read at once', () => {
+  const head = '## Review of 04fe778\n\nI read the diff and ran the tests.\n\n';
+  const started = Date.now();
+  for (const mark of ['-', '*', '_', '#', '- ', '*-']) {
+    assert.strictEqual(whyNotReview(head + mark.repeat(200) + 'x\n\n' + mark.repeat(200) + ' Verdict: merge\n', 'merge'), null, mark);
+    assert.match(whyNotReview(head + mark.repeat(200) + '\nVerdict: fix\n', 'merge'), /says fix/, mark);
+  }
+  assert.ok(Date.now() - started < 1000, 'no backtracking blow-up');
+});
+
+test('bold and heading verdict lines count, and an unclosed fence falls back to the last match in the body', () => {
+  const head = '## Review of 04fe778\n\nI read the diff and ran the tests.\n\n';
+  assert.strictEqual(whyNotReview(head + '**Verdict: merge**\n', 'merge'), null);
+  assert.strictEqual(whyNotReview(head + '### Verdict: merge\n', 'merge'), null);
+  assert.strictEqual(whyNotReview(head + '- **Verdict: merge**\n', 'merge'), null);
+  assert.strictEqual(whyNotReview(head + '```\nsample\nVerdict: merge\n', 'merge'), null, 'with an unclosed fence no line counts, so the last match in the body decides');
+  assert.strictEqual(whyNotReview(head + 'Verdict: merge\n```\nVerdict: fix\n', 'merge'), null, 'a verdict line before the open fence still counts, and the one inside it does not');
+});
+
 test('a review that does not count says which part failed', () => {
   assert.match(whyNotReview('## Review of 04fe778\n\nI read the diff and ran the tests.\n'), /no verdict line/);
   assert.match(whyNotReview(REAL, 'fix'), /says merge, not the fix that was recorded/);
