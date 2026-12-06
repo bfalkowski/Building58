@@ -109,7 +109,7 @@ function open(options) {
   const ttl = Number(o.cacheMs !== undefined ? o.cacheMs : process.env.RELAY_TICKET_CACHE_MS || 10000);
   const BASE_TTL = Number.isFinite(ttl) && ttl >= 0 ? ttl : 10000;
   const TTL_NOW = () => (door.paused() ? Infinity : BASE_TTL * door.spacing());
-  const FULL_EVERY_MS = msOf(o.fullReadMs, 'RELAY_TICKET_FULL_READ_MS', 30 * 60 * 1000);
+  const FULL_EVERY_MS = msOf(o.fullReadMs, 'RELAY_TICKET_FULL_READ_MS', 5 * 60 * 1000);
   const repoOf = (project) => map.get(project) || null;
   const RETRY = msOf(o.retryMs, 'RELAY_TICKET_RETRY_MS', 15000), CAP = msOf(o.retryCapMs, 'RELAY_TICKET_RETRY_CAP_MS', 300000);
   const clock = o.now || Date.now;
