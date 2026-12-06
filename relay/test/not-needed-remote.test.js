@@ -1,4 +1,4 @@
-// T-534: the not-needed close checks the commit against the remote base, so a commit only on unpushed local main is refused.
+// T-534, T-1192: the not-needed close checks the commit against the remote base after a fetch, so a commit only on unpushed local main is refused and one only on origin/main is taken.
 'use strict';
 const { execFileSync } = require('child_process');
 const fs = require('fs');
@@ -63,4 +63,25 @@ test('a base not on the remote yet, or a remote that is gone, is refused', async
   const gone = await propose();
   assert.deepStrictEqual([gone.status, gone.body.error], [409, 'not_on_main']);
   assert.match(gone.body.message, /origin could not be reached/);
+});
+
+test('a commit only on origin/main is taken when local main is behind it', async (t) => {
+  const R = await H.relay({});
+  t.after(R.stop);
+  const repo = H.makeRepo(R.home);
+  const bare = path.join(R.home, 'remote.git');
+  git(repo, 'init', '-q', '--bare', bare);
+  git(repo, 'remote', 'add', 'origin', bare);
+  git(repo, 'push', '-q', 'origin', 'main');
+  const other = path.join(R.home, 'other');
+  git(R.home, 'clone', '-q', '-b', 'main', bare, other);
+  const merged = commit(other, 'merged.txt');
+  git(other, 'push', '-q', 'origin', 'main');
+  assert.throws(() => git(repo, 'cat-file', '-e', merged), /./);
+
+  const mine = (await R.call('POST', '/tickets', { title: 'Already done', repo })).body.ticket;
+  const task = (await R.call('POST', '/tickets/' + mine.id + '/start', {})).body.task;
+  const token = await H.until(() => { try { return { 'X-Office-Token': H.sessionToken(task.owner.sessionId) }; } catch (e) { return null; } }, 'the token');
+  const taken = await R.call('POST', '/tickets/' + mine.id + '/propose', { action: 'close', commit: merged, why: 'x' }, token);
+  assert.deepStrictEqual([taken.status, taken.body.did], [200, 'proposed'], JSON.stringify(taken.body));
 });
