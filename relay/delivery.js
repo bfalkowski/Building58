@@ -16,7 +16,8 @@
 //   sendNow(channel, key, done)                                       types that one now, with the same checks, without waiting
 //                                                                     for the next round; returns why not, or null and done(problem) once typed
 //
-// `on` runs once: on ('delivered') or on ('expired', why). It is not saved, so after a restart a
+// `on` runs once: on ('delivered', typedAt) or on ('expired', why). typedAt is when the typing began,
+// not when the relay heard it was done, so a turn the session ends at once still counts as after it. It is not saved, so after a restart a
 // delivery still goes in and nobody is told, unless its caller saves it again: a save that changes
 // neither its text nor its session keeps where it was, and only takes the new `on`.
 // Treat text as data: callers keep it to one plain line.
@@ -77,7 +78,7 @@ const NEVER = 24 * 60 * 60 * 1000;
 
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) store = files.load(FILE, {});
+if (ownsFile) store = files.load(FILE, {}, files.isRecord);
 function persist() {
   if (!ownsFile) return;
   try {
@@ -196,7 +197,7 @@ function heldBy(channel, t, d) {
 }
 function landing(channel, d, t) {
   if (!d.typedAt) return false;
-  if (t && t.id === d.typedTo && tookUp(t, d.typedAt)) { unwatch(t.id); remove(channel, d); tell(channel, d.key, 'delivered'); return true; }
+  if (t && t.id === d.typedTo && tookUp(t, d.typedAt)) { unwatch(t.id); remove(channel, d); tell(channel, d.key, 'delivered', d.typedAt); return true; }
   if (t && t.id === d.typedTo) {
     if (!watching.has(t.id) && !t.stuck) watch(channel, d, t, d.typedAt);
     return true;
@@ -252,7 +253,7 @@ function type(channel, d, t, done) {
     watch(channel, d, t, at);
     if (d.untilTurn) { d.typedAt = at; d.typedTo = t.id; persist(); done(null); return; }
     remove(channel, d);
-    if (!d.heldFor) tell(channel, d.key, 'delivered');
+    if (!d.heldFor) tell(channel, d.key, 'delivered', at);
     done(null);
   }, how(d));
 }

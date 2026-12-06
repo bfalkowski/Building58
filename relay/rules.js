@@ -16,7 +16,7 @@ const MAX_RULES = 10, MAX_TEXT = 200, MAX_REASON = 200;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 let saved = [];
-try { const r = files.load(FILE, []); saved = Array.isArray(r) ? r.filter((x) => x && typeof x.id === 'string' && typeof x.text === 'string') : []; } catch { saved = []; }
+try { const r = files.load(FILE, [], Array.isArray); saved = Array.isArray(r) ? r.filter((x) => x && typeof x.id === 'string' && typeof x.text === 'string') : []; } catch { saved = []; }
 function save() {
   try {
     files.save(FILE, saved);

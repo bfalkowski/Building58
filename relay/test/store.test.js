@@ -155,3 +155,37 @@ test('no module but relay/store.js writes a temporary file and renames it', () =
   walk(root);
   assert.deepStrictEqual(found, [], 'these keep their own write-and-rename block: use store.save');
 });
+
+test('isRecordOfRecords accepts an object of objects and refuses a null entry, a number, an array or a non-object', () => {
+  assert.ok(store.isRecordOfRecords({}));
+  assert.ok(store.isRecordOfRecords({ a: { cwd: '/x' } }));
+  for (const bad of [{ a: null }, { a: 0 }, { a: [] }, { a: {}, b: 'x' }, 0, [], 'x']) assert.ok(!store.isRecordOfRecords(bad), JSON.stringify(bad));
+});
+
+test('isRecordOfLists accepts channels of session lists and refuses a null session, a non-list or a non-object', () => {
+  assert.ok(store.isRecordOfLists({}));
+  assert.ok(store.isRecordOfLists({ a: [], b: [{ sessionId: 'x' }] }));
+  for (const bad of [{ a: [null] }, { a: {} }, { a: 0 }, { a: [1] }, [], 0]) assert.ok(!store.isRecordOfLists(bad), JSON.stringify(bad));
+});
+
+test('load sets aside a file with a null entry when asked for records of records, and starts empty', () => {
+  const root = dirOf();
+  const file = path.join(root, 'lead.json');
+  fs.writeFileSync(file, '{"a":null}');
+  assert.deepStrictEqual(store.load(file, {}, store.isRecordOfRecords), {});
+  assert.ok(fs.readdirSync(root).some((f) => f.startsWith('lead.json.unreadable-')));
+  removeDir(root);
+});
+
+test('every state file read in relay/ passes a shape check, except the files that check their own', () => {
+  const own = ['metrics.js', 'pause.js', 'rollback.js', 'update-steps.js'];
+  const dir = path.join(__dirname, '..');
+  const files = [dir, path.join(dir, 'ticket-stores')].flatMap((d) => fs.readdirSync(d).filter((f) => f.endsWith('.js')).map((f) => path.join(d, f)));
+  const bare = new Set();
+  for (const f of files) {
+    for (const call of fs.readFileSync(f, 'utf8').match(/files\.load\((?:[^()]|\([^()]*\))*\)/g) || []) {
+      if (!/files\.isRecord|Array\.isArray/.test(call)) bare.add(path.basename(f));
+    }
+  }
+  assert.deepStrictEqual([...bare].sort(), own);
+});

@@ -33,7 +33,7 @@ function save() {
   } catch (e) { console.error('Could not save the stuck items to ' + FILE + ': ' + e.message); }
 }
 function load() {
-  const saved = files.load(FILE, {});
+  const saved = files.load(FILE, {}, files.isRecord);
   for (const [channel, items] of Object.entries(saved && typeof saved === 'object' ? saved : {})) {
     for (const i of Array.isArray(items) ? items : []) {
       if (!i || typeof i.id !== 'string' || !Object.hasOwn(JAM_KINDS, i.kind) || !Number.isFinite(Date.parse(i.since))) continue;

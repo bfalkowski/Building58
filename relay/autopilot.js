@@ -95,7 +95,7 @@ const BY = 'Autopilot';
 
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) store = files.load(FILE, {});
+if (ownsFile) store = files.load(FILE, {}, files.isRecord);
 function save() {
   if (!ownsFile) return;
   try {
@@ -590,9 +590,9 @@ async function conflictAsk(channel, task, rec, pr, dev) {
   const files = again ? (task.worktree ? await conflictText.filesOnce(channel + ' ' + task.pr, pr.headRefOid, () => conflictText.readFiles(task.worktree, base)).catch(() => []) : []) : [];
   const text = again ? conflictText.retry(task.pr, pr.headRefOid, task.branch, files, jobs, base) : 'Your PR ' + task.pr + ' was reviewed, but it conflicts with ' + base + '.' + mergeBase(task);
   delivery.save(channel, { key: CONFLICT_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text,
-    on: (what) => {
+    on: (what, typedAt) => {
       if (rec.conflictAt !== pr.headRefOid) return;
-      if (what === 'delivered') { rec.conflictTypedAt = Date.now(); rec.conflictTurnAt = null; save(); }
+      if (what === 'delivered') { rec.conflictTypedAt = typedAt || Date.now(); rec.conflictTurnAt = null; save(); }
       else if (what === 'expired') { rec.conflictExpired = true; save(); }
     } });
 }
