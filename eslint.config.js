@@ -2,8 +2,12 @@
 const js = require('@eslint/js');
 const globals = require('globals');
 
+function copiesOfTracked() {
+  try { return require('./relay/icloud-copies.js').copiesIn(__dirname).map((f) => f.replace(/[\\*?[\]{}()!]/g, '\\$&')); } catch (e) { return []; }
+}
+
 module.exports = [
-  { ignores: ['node_modules/', '.worktrees/', 'test-results/'] },
+  { ignores: ['node_modules/', '.worktrees/', 'test-results/', ...copiesOfTracked()] },
   js.configs.recommended,
   {
     rules: {

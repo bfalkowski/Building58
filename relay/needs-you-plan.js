@@ -12,7 +12,7 @@
 // only once it has been open 5 minutes, and then menu is { text, choices } as the screen shows them, relay/known-prompts.js),
 // spoke says a turn of it has begun, fresh says it started under a minute ago with no turn yet, and continuing
 // says the relay still has a continue prompt for it after a restart cut its turn short (relay/sessions.js).
-// A task is one started ticket: { id, ticket, title, state, pr, prOpen, prMerged, prClosed, owner, note, reviewRuns, pipelineWaits,
+// A task is one started ticket: { id, copies, ticket, title, state, pr, prOpen, prMerged, prClosed, owner, note, reviewRuns, pipelineWaits,
 // handedOver, devSaysBug, workflowPush, pushRefused, reviewedSince, onlyYouMerge, reviewFailed }, where workflowPush is { branch, commits: [{ sha, subject }], files: [{ file, diff }], command } while a refused workflow push waits on the person, and pushRefused is { why } when the push hold refused its Dev's push, and owner is the terminal of its Dev while
 // that session runs, pipelineWaits says its open PR's pipeline is running or failing, devSaysBug says Autopilot handed
 // it over because its Dev says a finding the merge review marked non-blocking is a bug, reviewedSince is the last
@@ -73,6 +73,8 @@
 //   stuck-job    a job of a session with no CPU and no new output for 30 minutes (relay/jobs.js): the line has an
 //                End it button, which ends that one process and not the session (relay/stuck-jobs.js)
 //   undelivered  a saved message for a running session has waited long, unless that session has another item
+//   copies       a task's checkout holds untracked iCloud copies of tracked files, named like them plus " 2"
+//                (relay/icloud-copies.js): they hold no merge and fail no lint, and the line names them with a Move them away button
 //   prompt       an idle Dev on a task in Building or Changes requested with no PR, unless it has just started or
 //                the relay still has a continue prompt for it; or an idle PM that relay/stuck-watch.js holds as left idle
 //   gone         a task in Building or Changes requested with no PR whose session has ended
@@ -84,7 +86,7 @@
 const { oneLine, keepLines } = require('./clean.js');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'permission', 'question', 'desks', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone'];
+const KINDS = ['relay', 'permission', 'question', 'desks', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
 const { BUILDING } = require('./building-states.js');
 const TRIAGE_WARN = 20;
 const BUSY = ['working', 'quiet', 'job'];
@@ -132,6 +134,11 @@ function workflowItem(t, item, onPr) {
   return Object.assign(item('workflow-push', line, t.pr ? { url: t.pr } : { ticket: t.ticket || t.id }), { branch: oneLine(w.branch, 120), commits: w.commits.map((c) => ({ sha: oneLine(c.sha, 12), subject: oneLine(c.subject, 200) })), files: w.files.map((f) => ({ file: oneLine(f.file, 200), diff: keepLines(f.diff, DIFF_LIMIT) })), command: oneLine(w.command, 400) });
 }
 
+function copiesItem(t, item) {
+  const n = t.copies.length, shown = t.copies.slice(0, 5).map((f) => oneLine(f, 120)).join(', ') + (n > 5 ? ' and ' + (n - 5) + ' more' : '');
+  return item('copies', 'Move away ' + n + (n === 1 ? ' iCloud copy' : ' iCloud copies') + ' in the checkout of ' + nameOf(t) + ': ' + shown + '. Each is a copy of a tracked file, named like it plus a number, and holds no work. The merge hold and lint ignore them. Press Move them away. They go to a folder inside the checkout\'s git folder, and nothing is deleted.', { ticket: t.ticket || t.id, moveCopies: t.id });
+}
+
 function taskItem(t, dev) {
   const who = dev ? oneLine(dev.who, 40) || 'its Dev' : 'Worker on ' + nameOf(t);
   const pr = t.pr || null;
@@ -154,6 +161,7 @@ function taskItem(t, dev) {
   if (pr && t.prOpen !== false && t.onlyYouMerge) return item('merge', 'Merge PR ' + numberOf(pr) + onPr + ' yourself: ' + oneLine(t.onlyYouMerge, 300), { url: pr });
   if (t.bringBackWhy && !dev && BUILDING.includes(t.state)) return item('waiting', 'Free a desk or a slot for ' + nameOf(t) + ': Autopilot waits to bring back its Dev to fix PR ' + numberOf(pr) + '. ' + oneLine(t.bringBackWhy, 300), { ticket: t.ticket || t.id });
   if (!dev && BUILDING.includes(t.state) && !pr) return item('gone', 'Bring back the worker on ' + nameOf(t) + ', or move its card: its session ended with no PR.', { ticket: t.ticket || t.id });
+  if (Array.isArray(t.copies) && t.copies.length) return copiesItem(t, item);
   return null;
 }
 

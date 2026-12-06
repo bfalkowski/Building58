@@ -18,7 +18,8 @@
 //     not stuck until RELAY_TOLD_CHECK_MS has passed (T-238). It is about to start, so wait, but only for
 //     RELAY_TOLD_HOLD_MS, the time delivery itself gives a note to start a turn before it types another.
 //   - Does its checkout hold uncommitted changes, or commits that are on no remote? Then the PR does
-//     not hold them. Commits the PR's head on GitHub already has count as pushed, whatever the checkout's
+//     not hold them. An untracked copy that iCloud made of a tracked file, named like it plus " 2"
+//     (relay/icloud-copies.js), is no change: it holds nothing, and Needs you names it. Commits the PR's head on GitHub already has count as pushed, whatever the checkout's
 //     copies of the remote branches say: a push from outside the room leaves those stale.
 // holdOf(task, dev, now) -> null, or { act, why }, with a reason word when act is 'person'. act is 'wait'
 // while the Dev may still push, and 'person' when nothing will: the Dev is idle or gone with work its PR
@@ -31,6 +32,7 @@ const { livenessOf, jobWords } = require('./liveness.js');
 const config = require('./config.js');
 const { TOLD_HOLD } = require('./stop-verdict.js');
 const pushHold = require('./push-hold.js');
+const icloudCopies = require('./icloud-copies.js');
 
 function onPrHead(git, head) {
   try {
@@ -41,10 +43,22 @@ function onPrHead(git, head) {
   } catch (e) { return false; }
 }
 
+function changedPaths(status) {
+  const out = [], parts = status.split('\0').filter(Boolean);
+  for (let i = 0; i < parts.length; i++) {
+    out.push({ code: parts[i].slice(0, 2), file: parts[i].slice(3) });
+    if (/[RC]/.test(parts[i].slice(0, 2))) i++;
+  }
+  return out;
+}
+
 function unsavedWork(dir, head = null) {
-  const git = (...args) => execFileSync('git', ['-C', dir].concat(args), { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  const raw = (...args) => execFileSync('git', ['-C', dir].concat(args), { encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+  const git = (...args) => raw(...args).trim();
   try {
-    if (git('status', '--porcelain')) return 'its checkout has uncommitted changes';
+    const copies = new Set(icloudCopies.copiesIn(dir));
+    icloudCopies.note(dir, [...copies]);
+    if (changedPaths(raw('status', '--porcelain', '-z', '--untracked-files=all')).some((c) => c.code !== '??' || !copies.has(c.file))) return 'its checkout has uncommitted changes';
     if (head && onPrHead(git, head)) return null;
     const n = Number(git('rev-list', '--count', 'HEAD', '--not', '--remotes'));
     return n ? 'its checkout has ' + n + ' commit' + (n === 1 ? '' : 's') + ' that ' + (n === 1 ? 'is' : 'are') + ' not pushed' : null;

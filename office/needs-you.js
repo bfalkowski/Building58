@@ -5,6 +5,8 @@
 // A PR Autopilot handed over because its Dev says a finding is a bug has a Fix it button: the person agrees, and
 // the relay lifts the push hold and tells the Dev (POST /autopilot/fix, relay/autopilot.js). A Push this as you line has a
 // details block with the commits, the diff of each workflow file and the command to run (relay/workflow-push.js).
+// A line about iCloud copies in a task's checkout has a Move them away button. It asks the relay to move them under
+// the checkout's git folder (POST /floor/move-copies, relay/icloud-copies.js).
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -65,6 +67,18 @@
           .then((r) => { end.textContent = r && r.ok ? 'Ended' : 'Not ended'; end.title = (r && r.message) || end.title; drawn = ''; read().then(draw); });
       });
       li.append(end);
+    }
+    if (typeof link.moveCopies === 'string' && link.moveCopies) {
+      const move = document.createElement('button');
+      move.type = 'button'; move.className = 'needs-stop'; move.textContent = 'Move them away';
+      move.title = 'Move these copies into the checkout\'s git folder. Nothing is deleted.';
+      move.addEventListener('click', () => {
+        move.disabled = true; move.textContent = 'Moving';
+        fetch(base + '/floor/move-copies', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task: link.moveCopies }) })
+          .then((r) => r.json()).catch(() => null)
+          .then((r) => { move.textContent = r && r.ok ? 'Moved' : 'Not moved'; move.title = (r && r.message) || move.title; drawn = ''; read().then(draw); });
+      });
+      li.append(move);
     }
     if (typeof link.fix === 'string' && link.fix) {
       const fix = document.createElement('button');
