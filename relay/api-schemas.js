@@ -159,7 +159,7 @@ const SCHEMAS = {
   JamList: okWith({ range: S({ enum: ['1d', '7d', '30d'] }), keptDays: N(), kinds: { type: 'object' }, jams: list(ref('Jam')) }, ['range', 'jams']),
   Metrics: okWith({
     at: S(), range: S({ enum: ['1d', '7d', '30d'] }), days: N(), since: S(), keptDays: N(), bucketMinutes: N(),
-    numbers: obj({ merged: N(), medianMinutes: orNull(N()), waitingOnYouHours: N(), stalledHours: N(), noHelpShare: orNull(N()), jamsFixedByHand: N() }, ['merged', 'waitingOnYouHours', 'stalledHours', 'jamsFixedByHand']),
+    numbers: obj({ merged: N(), medianMinutes: orNull(N()), waitingOnYouHours: N(), stalledHours: N(), noHelpShare: orNull(N()), noPersonShare: orNull(N()), jamsFixedByHand: N() }, ['merged', 'waitingOnYouHours', 'stalledHours', 'jamsFixedByHand']),
     merged: obj({ days: list(obj({ day: S(), autopilot: N(), person: N() }, ['day', 'autopilot', 'person'])) }, ['days']),
     perTicket: obj({ parts: { type: 'object' }, medianMinutes: orNull(N()), tickets: list(obj({ ticket: orNull(S()), mergedAt: S(), minutes: N(), parts: { type: 'object' } }, ['mergedAt', 'minutes', 'parts'])) }, ['tickets']),
     where: obj({ parts: { type: 'object' }, minutes: { type: 'object' } }, ['minutes']),
