@@ -42,3 +42,13 @@ test('a base other than main is named in each message and in the merge command',
   assert.ok(m.includes('git merge origin/develop --no-edit'));
   for (const x of [text.first(PR, 'develop'), text.again(PR, HEAD, [], 'develop'), m]) assert.ok(!/origin\/main|with main/.test(x));
 });
+
+test('the files are read once for a task and head, and again for a new head or another task', async () => {
+  let reads = 0;
+  const read = async () => { reads++; return ['f' + reads + '.js']; };
+  assert.deepStrictEqual(await text.filesOnce('c 7', HEAD, read), ['f1.js']);
+  assert.deepStrictEqual(await text.filesOnce('c 7', HEAD, read), ['f1.js']);
+  assert.strictEqual(reads, 1);
+  assert.deepStrictEqual(await text.filesOnce('c 7', 'b'.repeat(40), read), ['f2.js']);
+  assert.deepStrictEqual(await text.filesOnce('c 8', 'b'.repeat(40), read), ['f3.js']);
+});

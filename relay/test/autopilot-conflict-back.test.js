@@ -16,8 +16,8 @@ const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }]
 const asks = (screen) => (screen.match(/GOT\[[^\]]*conflicts with main/g) || []).length;
 
 test('a Dev brought back for a conflict after it heard the ask is asked once, and the count and the note stay single', async (t) => {
-  const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ FAKE_CLAUDE_REPROMPT: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: '600000', RELAY_WIP_LIMIT: '2' });
+  const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-')), traceFile = path.join(ghDir, 'trace.log');
+  const R = await relay({ FAKE_CLAUDE_REPROMPT: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: '600000', RELAY_WIP_LIMIT: '2', GIT_TRACE: traceFile });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
@@ -54,6 +54,8 @@ test('a Dev brought back for a conflict after it heard the ask is asked once, an
   await until(async () => (await ap()).notes.some((n) => /its Dev was not running, so Autopilot brought it back for a merge of main/.test(n.text)), 'the bring-back note');
   await sleep(1500);
 
+  const fetches = fs.readFileSync(traceFile, 'utf8').split('\n').filter((l) => /built-in: git fetch -q origin/.test(l)).length;
+  assert.ok(fetches <= 1, 'the conflict files were read once for the head, not on each pending tick: ' + fetches + ' fetches');
   assert.strictEqual(asks(await R.screen(back.worker.terminal)), 1, 'the ask was typed once');
   const notes = (await ap()).notes.map((n) => n.text);
   assert.strictEqual(notes.filter((n) => /conflicts with main, so its Dev was asked to merge main/.test(n)).length, 1, JSON.stringify(notes));

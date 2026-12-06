@@ -583,7 +583,7 @@ const mergeBase = (task) => ' ' + conflictText.STEPS(plan.baseOf(task)) + ' A fo
 async function conflictAsk(channel, task, rec, pr, dev) {
   const again = rec.conflictAsks > 1, base = plan.baseOf(task);
   const jobs = again && dev ? stuckJobsOf(dev).map((j) => ({ command: oneLine(j.command, 120), minutes: Math.floor((Date.now() - j.since) / 60000) })) : [];
-  const files = again ? await conflictText.conflictFiles(task.worktree, base) : [];
+  const files = again ? await conflictText.filesOnce(channel + ' ' + task.pr, pr.headRefOid, () => conflictText.conflictFiles(task.worktree, base)) : [];
   const text = again ? conflictText.retry(task.pr, pr.headRefOid, task.branch, files, jobs, base) : 'Your PR ' + task.pr + ' was reviewed, but it conflicts with ' + base + '.' + mergeBase(task);
   delivery.save(channel, { key: CONFLICT_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text,
     on: (what) => {

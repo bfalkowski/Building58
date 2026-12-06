@@ -1,5 +1,6 @@
 // What the relay tells a Dev whose PR conflicts with main: the exact steps, and, after a push that did
-// not clear it, the files that still conflict.
+// not clear it, the files that still conflict. The files are read once for each task and head (filesOnce): a
+// pending ask is saved again on each Autopilot tick, and none of those saves runs git fetch again.
 'use strict';
 const { execFile } = require('child_process');
 
@@ -23,4 +24,13 @@ async function conflictFiles(cwd, base = 'main') {
   } catch (e) { return []; }
 }
 
-module.exports = { STEPS, first, again, retry, conflictFiles };
+const kept = new Map();
+async function filesOnce(key, head, read) {
+  const have = kept.get(key);
+  if (have && have.head === head) return have.files;
+  const files = await read();
+  kept.set(key, { head, files });
+  return files;
+}
+
+module.exports = { STEPS, first, again, retry, conflictFiles, filesOnce };
