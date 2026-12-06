@@ -1,5 +1,5 @@
 // Shared failure channels, as plain functions of what the relay already keeps, so the tests run them on made-up
-// data. relay/failures.js gathers the state and carries the actions out. See docs/manual/roles.html#failures.
+// data. relay/failures.js gathers the state and carries the actions out.
 //
 //   failing(prs) -> Map of check name -> the open PRs on which that check failed
 //   plan({ rooms, prs, now }) -> [{ do, key, ... }]

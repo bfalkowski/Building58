@@ -526,6 +526,26 @@ test('github: a read after the first asks only for issues changed since, and sti
   assert.deepStrictEqual(tickets.map((t) => t.id + ' ' + t.status), [a.id + ' done', b.id + ' triage']);
 });
 
+test('github: GitHub does not move updated_at for a blocker change, so the default full read comes within 5 minutes', async (t) => {
+  const s = onGithub();
+  await s.create('p', { title: 'A', body: 'B', status: 'ready', priority: 'normal', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] });
+  const clock = { now: Date.now() };
+  t.mock.method(Date, 'now', () => clock.now);
+  const fresh = github.open({ repo: 'p=o/r', gh: fakeGh, cacheMs: 1000, keyFile: path.join(s.dir, 'key') });
+  const lists = () => fs.readFileSync(path.join(s.dir, 'calls.log'), 'utf8').split('\n').filter((l) => /issues\?state=all/.test(l));
+  await fresh.list('p');
+  const first = lists().length;
+  clock.now += 4 * 60 * 1000;
+  await fresh.list('p');
+  const since = await until(async () => lists().length > first && lists(), 'a read after 4 minutes');
+  assert.ok(/since=/.test(since[since.length - 1]), 'at 4 minutes the read asks only for changes');
+  const before = lists().length;
+  clock.now += 2 * 60 * 1000;
+  await fresh.list('p');
+  const all = await until(async () => lists().length > before && lists(), 'a read after 6 minutes');
+  assert.ok(!/since=/.test(all[all.length - 1]), 'at 6 minutes the read takes every issue');
+});
+
 test('github: every call of the store is counted by the one door, and a paused budget stops the refresh', async () => {
   const door = require('../gh.js');
   const s = github.open({ repo: 'p=o/r', gh: fakeGh, cacheMs: 0, folder: '/home/repo', keyFile: path.join(onGithub().dir, 'key') });

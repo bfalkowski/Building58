@@ -1,4 +1,4 @@
-// The page's colours, Light, Dark or Auto, shared by the room page and the manual. Each page loads this
+// The page's colours, Light, Dark or Auto, shared by the room page. Each page loads this
 // in <head>, before its styles, so data-theme is set before the first paint and nothing flashes. Auto is
 // the start: no data-theme is set and the CSS follows the computer's own setting. Light or Dark is kept
 // in this browser under office.pageTheme, and Auto removes it. When storage is blocked the choice still

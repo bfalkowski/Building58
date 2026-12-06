@@ -1,5 +1,5 @@
 // Tasks: a piece of work that outlives any one worker. The relay keeps them on disk, gives each
-// its own git worktree and branch, and starts a worker there with the brief. See docs/manual/running.html#checkouts.
+// its own git worktree and branch, and starts a worker there with the brief.
 //
 // Like the terminal, this runs commands on this computer, so it answers only the room page on
 // this machine, and only while RELAY_TERMINAL=1.
@@ -136,7 +136,7 @@ function lintLine(folder) {
 }
 
 const COMMON_FINDINGS = [
-  'Manual, Settings, PR match the code.',
+  'Settings, PR match the code.',
   'Tests cover edges and wiring.',
   'Each test fails without the change.',
   'No fixed waits.',

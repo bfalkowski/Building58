@@ -7,7 +7,7 @@
 // and a list of keys to try, safest first. Each key chooses what dismisses the prompt for good, or for now,
 // and none of them chooses Yes. A prompt not in the list is never answered: menuText gives its text and its
 // choices for Needs you and the Lead's look. Plain functions, so the tests run them without a relay.
-// See docs/manual/how-it-works.html#known-prompts.
+//
 //
 //   identify(rows) -> { id, label, answer, keys } or null, for the last known prompt in the rows of a screen
 //   menuText(plain) -> { text, choices }, the words of the menu at the end of a terminal's text, its escapes taken out

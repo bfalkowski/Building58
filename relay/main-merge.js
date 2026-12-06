@@ -1,5 +1,5 @@
 // A push whose own changes are the same as at the last review is a merge of main, not a round. Reads the Dev's checkout
-// through the git function it is given. See docs/manual/roles.html#auto-review.
+// through the git function it is given.
 'use strict';
 
 async function ownDiff(git, head, base) {

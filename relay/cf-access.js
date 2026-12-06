@@ -1,6 +1,6 @@
 // Remote mode: the relay checks a Cloudflare Access sign-in itself, so a wrong Access setting cannot
 // open the room. Off unless RELAY_REMOTE=1. With RELAY_REMOTE_FULL=1, a request that passed counts as
-// local for the local-only rule (ownerHere). Node's built-in crypto only. See docs/manual/relay.html#remote.
+// local for the local-only rule (ownerHere). Node's built-in crypto only.
 'use strict';
 const crypto = require('crypto');
 

@@ -1,6 +1,6 @@
 // Who owes the next move on one open task PR, and what the PR watch does about it (relay/pr-watch.js).
-// Plain functions with no side effects, so the tests can run them without a relay. See
-// docs/manual/roles.html#pr-watch. For a task Autopilot moves, the watch still tells an idle Dev to push commits the
+// Plain functions with no side effects, so the tests can run them without a relay.
+// For a task Autopilot moves, the watch still tells an idle Dev to push commits the
 // PR lacks, and that a check failed on a head with no verdict: Autopilot only brings back a Dev that is gone.
 'use strict';
 const { ciOf, PROTECTED } = require('./autopilot-plan.js');

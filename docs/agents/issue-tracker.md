@@ -4,7 +4,7 @@ The tracker is the room's Board. It is backed by GitHub issues in `bfalkowski/Bu
 
 Every read and every change goes through `node relay/ticket.js`. Never run `gh issue` or `gh label`
 on this repo's tickets. They skip the room's approvals, its signed notes, its labels, Triage and
-Ready, and blockers. The relay is the one door (`docs/manual/relay.html`).
+Ready, and blockers. The relay is the one door (`docs/openapi.json`, and https://docs.building58.ai).
 
 ## What a skill does, and the command for it
 

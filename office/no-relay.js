@@ -2,7 +2,6 @@
 // of the page on a website. The room still plays, but every control that needs the relay would do
 // nothing. So the page says so once under the room bar, points to Run a demo, and turns off each
 // control marked data-needs-relay in office/index.html, with "Needs a relay" beside it.
-// See docs/manual/running.html#no-relay.
 (function () {
   'use strict';
   if (new URLSearchParams(location.search).get('channel')) return;

@@ -19,7 +19,7 @@ test('gh pr create that runs gives its pull request', () => {
 });
 
 test('a command that only mentions gh pr create opens no pull request', () => {
-  const cmd = 'sed -n 1,70p test/pr-watch.test.js; grep -n "pr-watch\\|how a task\\|gh pr create" ../docs/manual/roles.html | head -20';
+  const cmd = 'sed -n 1,70p test/pr-watch.test.js; grep -n "pr-watch\\|how a task\\|gh pr create" ../docs/constitution.md | head -20';
   assert.strictEqual(prMade(cmd, { stdout: "12:const PR = '" + FAKE + "';\n" + FAKE + '\n' }), null);
   assert.strictEqual(prMade('echo "run gh pr create next"', { stdout: REAL }), null);
   assert.strictEqual(prMade("rg 'gh pr create' relay/", { stdout: REAL }), null);

@@ -1,6 +1,6 @@
 // The Needs you route: GET /channels/<channel>/needs-you answers the room page with one list of what the
 // person has to do now. It reads only what the relay already keeps, so it asks gh and git nothing, and the
-// page can read it often. relay/needs-you-plan.js holds the rules. See docs/manual/roles.html#needs-you.
+// page can read it often. relay/needs-you-plan.js holds the rules.
 //
 // What it reads: each running session (relay/terminal.js) with its state from relay/liveness.js and any
 // question on its screen; each task that is not done (relay/tasks.js); Autopilot's hand-over reason and, for a

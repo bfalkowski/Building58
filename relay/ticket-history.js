@@ -1,7 +1,7 @@
 // A ticket's history: who filed it, who approved it, who started it, its Dev, each reviewer, and each
 // move, with when, and the session of each one that was a session. It is kept in its own file, not on
 // the task, so it stays through a relay restart and through Clean up, which removes the task.
-// See docs/manual/roles.html#ticket-history.
+//
 //
 // Names. The relay picks the person each session is (relay/seats.js, through relay/terminal.js). This
 // file keeps each name against its session id the moment the relay gives it, so a restart shows the

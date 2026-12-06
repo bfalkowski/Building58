@@ -1,5 +1,5 @@
 // A PR's pipeline: what the checks on its latest commit say. Automatic reviews wait for it
-// (relay/reviews.js), and the Board shows it (relay/tasks.js). See docs/manual/roles.html#pipeline.
+// (relay/reviews.js), and the Board shows it (relay/tasks.js).
 //
 // The relay asks gh pr view --json headRefOid,statusCheckRollup every pipelinePollSeconds (Settings)
 // for each PR that someone here watches, and keeps the last answer in memory. 0 stops asking, and

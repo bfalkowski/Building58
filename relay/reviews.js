@@ -1,11 +1,13 @@
 // Automatic reviews: the relay, not the page, starts them, so they start while the page is closed.
-// See docs/manual/roles.html#auto-review.
+//
 //
 //   The first review. A session runs gh pr create, and its hook sends the PR. While Review PRs
 //   automatically is on (it starts on), the relay starts a reviewer in its own checkout of the PR,
 //   once the PR's pipeline is green (relay/pipeline.js). A hook from a session the room does not run counts
 //   only for a PR of a repo the room has a clone of (roomKnows in relay/checkouts.js). Any other PR is
 //   ignored with a log line, since the person's global hooks report every session on this computer (T-192).
+//   A hook from a task's Dev whose PR head is not the task's branch, or is a fork, starts no first review, the
+//   same check that keeps the link off the task (headOf in relay/tasks.js). When gh cannot tell, the review starts.
 //   A review the checkout refuses as unrelated, of another project, is dropped and not tried again, and the
 //   panel says so once, since a line may already say its review starts.
 //   A follow-up review. While Review again after each push is on (it starts off, article 5), a reviewed

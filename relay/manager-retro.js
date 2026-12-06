@@ -5,7 +5,7 @@
 // the last 30 days), and posts the retro note in #office. It also sorts the open "Follow-ups of PR N" tickets: a
 // follow-up that can mislead gets a ticket of its own, two in one file are merged by a note, and an old one nobody
 // asked for gets a note that it is ready to close. It never closes a ticket, which is the person's, and it starts,
-// moves and merges nothing. It keeps its state in RELAY_MANAGER_RETRO_FILE. See docs/manual/roles.html#manager-retro.
+// moves and merges nothing. It keeps its state in RELAY_MANAGER_RETRO_FILE.
 'use strict';
 const state = require('./state.js');
 const files = require('./store.js');

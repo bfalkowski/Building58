@@ -5,7 +5,7 @@
 // limit or a cat piped into head, does not count. A skill was asked for when the brief names it.
 // A Dev change owes /verify when the session edited a file under office/ or relay/ of its checkout (not relay/test or office/baked).
 // The record holds skill names and flags only, no words from the session. The share of PRs opened with no
-// self-review (code-review before the first gh pr create) is on the Metrics page (docs/manual/how-it-works.html).
+// self-review (code-review before the first gh pr create) is on the Metrics page.
 'use strict';
 
 const path = require('path');

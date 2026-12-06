@@ -1,5 +1,5 @@
 // The manager's brief: what the manager session is told when the room starts it (relay/manager-seat.js). It is
-// plain text with no state. See docs/manual/roles.html#manager-session.
+// plain text with no state.
 'use strict';
 
 function managerBrief({ cli, skills }) {

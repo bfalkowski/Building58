@@ -1,5 +1,5 @@
 // What Autopilot does next (relay/autopilot.js). Plain functions with no side effects, so the tests
-// can load them without starting a relay. See docs/manual/roles.html#autopilot.
+// can load them without starting a relay.
 'use strict';
 
 const PROTECTED = ['CLAUDE.md', 'docs/constitution.md', 'eslint.config.js', 'eslint-local.js'];
@@ -110,7 +110,7 @@ function forPersonMerge(pr, locked, verdict, d) {
   return { ready: null, main: now !== d.why || /^(Waiting for CI|CI failed)/.test(now), why: onlyAPerson(locked) + ' ' + now };
 }
 
-const API_FILES = ['docs/manual/relay.html', 'docs/openapi.json', 'relay/api-schemas.js'];
+const API_FILES = ['relay/api-routes.json', 'docs/openapi.json', 'relay/api-schemas.js'];
 const touchesApi = (files) => (files || []).some((f) => API_FILES.includes(f));
 const CONFLICT_ASKS = 2;
 function conflictStep({ known, sameHead, dropped, mergedMain, mainMerges, asks, cap }) {

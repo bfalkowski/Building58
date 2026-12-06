@@ -5,7 +5,7 @@
 // hooksPath). Each hook there runs the repo's own hook of the same name with the same arguments and
 // input, from the folder core.hooksPath named before, else the repo's hooks folder. pre-push first runs
 // push-hold.js --pre-push, when the mark is there. A repo whose pre-push already runs push-hold.js, as
-// Building58's does, is left alone. See docs/manual/roles.html#push-hold.
+// Building58's does, is left alone.
 'use strict';
 const fs = require('fs');
 const path = require('path');

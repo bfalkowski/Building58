@@ -81,7 +81,7 @@ test('a Dev change owes verify when it edits office/ or relay/ at the top of its
   }
   const note = transcript(BRIEF, [['NotebookEdit', { notebook_path: '/w/relay/n.ipynb' }]]);
   assert.strictEqual(note.measure.owes, true, 'NotebookEdit reads notebook_path');
-  for (const file of ['/w/relay/test/a.test.js', '/w/office/baked/x.glb', '/w/docs/manual/a.html', '/w/shared/a.js', '/w/docs/relay/a.md', '/w/worlds/x/office/a.js', '/elsewhere/relay/a.js', '/w/../w2/relay/a.js', 'docs/relay/a.md']) {
+  for (const file of ['/w/relay/test/a.test.js', '/w/office/baked/x.glb', '/w/docs/guide/a.html', '/w/shared/a.js', '/w/docs/relay/a.md', '/w/worlds/x/office/a.js', '/elsewhere/relay/a.js', '/w/../w2/relay/a.js', 'docs/relay/a.md']) {
     const t = transcript(BRIEF, [['Edit', { file_path: file }], ['Skill', { skill: 'verify' }]]);
     assert.deepStrictEqual([t.measure.owes, t.measure.verify], [false, false], file + ' owes none, so a verify call is not counted as owed');
   }

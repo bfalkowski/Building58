@@ -1,4 +1,4 @@
-// The PM's check of a ticket before Autopilot starts it (docs/manual/roles.html#pm-trust). Autopilot asks
+// The PM's check of a ticket before Autopilot starts it. Autopilot asks
 // consult() on each look at the ticket it would start next. The first ask saves the check brief for the
 // newest running PM through relay/delivery.js, so it is typed only when the PM is idle. Before that, it reads the
 // advice the PM already saved on the ticket. An answer is kept until it is used or the ticket is edited or moved,

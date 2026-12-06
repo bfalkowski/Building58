@@ -2,7 +2,7 @@
 // state, a Dev's status icon, what it is doing now, the next step and who owns it, and whether it is safe to stop.
 // relay/floor.js gathers what the relay already knows (tasks, the pipeline it polls, reviews,
 // Autopilot) and hands it here, so drawing a desk asks GitHub nothing. Plain, so the tests can run
-// it on its own. See docs/manual/how-it-works.html#desks.
+// it on its own.
 'use strict';
 const { COLUMNS, columnOf } = require('../office/board-model.js');
 const { heldBy } = require('./held-words.js');

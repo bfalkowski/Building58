@@ -2,7 +2,7 @@
 // and not from the bytes the session wrote. Text that was cleared or drawn over is gone from the rows, and
 // text drawn with cursor moves is where the cursor put it. One screen per session, fed the same output as
 // the viewers and resized with the pty. Plain functions, so the tests run them without a relay.
-// See docs/manual/how-it-works.html#known-prompts.
+//
 //
 //   open(cols, rows) -> screen, an empty screen of that size
 //   feed(screen, bytes) -> void, bytes the session wrote, a Buffer or a string

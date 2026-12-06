@@ -1,5 +1,5 @@
 // Which PRs the nightly Exhibit run checks (.github/workflows/exhibit.yml). A plain function with no side
-// effects, so the tests run it without GitHub. See docs/manual/roles.html#exhibit.
+// effects, so the tests run it without GitHub.
 //
 //   plan({ prs, stored, now, hours, max, minPr }) -> { picked: [{ pr, head }], waiting }
 //

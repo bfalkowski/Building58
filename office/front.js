@@ -2,7 +2,7 @@
 // (GET /floor, relay/floor.js), Needs you (relay/needs-you.js), the Board's tickets (office/tickets.js) and the
 // PM's numbers on the Floor's answer. office/front-view.js draws what these return, and relay/test/front.test.js
 // checks them in a sandbox with a window of its own. A card or a seat waits on you only when Needs you names it, so the two always agree, and is
-// stuck when its desk says stuck. See docs/manual/how-it-works.html#front-office.
+// stuck when its desk says stuck.
 (function (root) {
   'use strict';
   const WORKER_DESKS = 6;
