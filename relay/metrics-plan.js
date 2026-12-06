@@ -533,6 +533,8 @@ function build(input) {
   const tickets = items.map((x) => ({ ticket: x.ticket, mergedAt: iso(x.at), minutes: x.minutes, parts: Object.fromEntries(Object.keys(PARTS).map((p) => [p, round1((x.parts[p] || 0) / 60000)])) }));
   const totals = Object.fromEntries(Object.keys(PARTS).map((p) => [p, round1(tickets.reduce((a, t) => a + t.parts[p], 0))]));
   const withRun = items.filter((x) => x.run);
+  const handFixed = new Set((input.jams || []).filter((j) => byHand(j) && idOf(j.ticket)).map((j) => idOf(j.ticket)));
+  const noPerson = withRun.filter((x) => x.by === 'autopilot' && !x.run.handed && !handFixed.has(x.ticket));
   const waitDays = perDay(from, now, (day) => {
     const mine = waits.filter((w) => dayOf(w.at) === day), row = { day, count: mine.length, minutes: round1(mine.reduce((a, w) => a + w.millis, 0) / 60000) };
     for (const r of Object.keys(WAIT_REASONS)) row[r] = mine.filter((w) => w.reason === r).length;
@@ -550,7 +552,8 @@ function build(input) {
       merged: items.length, medianMinutes: median(items.map((x) => x.minutes)), waitingOnYouHours: hours(waits.reduce((a, w) => a + w.millis, 0)),
       stalledHours: round1(stalls.reduce((a, s) => a + s.hours, 0)),
       jamsFixedByHand: (input.jams || []).filter((j) => ms(j.at) >= from && byHand(j)).length,
-      noHelpShare: withRun.length ? round1((withRun.filter((x) => runsOf.outcomeOf(x.run) === 'success').length / withRun.length) * 100) : null
+      noHelpShare: withRun.length ? round1((withRun.filter((x) => runsOf.outcomeOf(x.run) === 'success').length / withRun.length) * 100) : null,
+      noPersonShare: withRun.length ? round1((noPerson.length / withRun.length) * 100) : null
     },
     merged: { days: mergedDays },
     perTicket: { parts: PARTS, medianMinutes: median(items.map((x) => x.minutes)), tickets: tickets.slice(-MAX_ITEMS) },

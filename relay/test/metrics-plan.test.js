@@ -158,6 +158,26 @@ test('the share of tickets that merged with no help from the person', () => {
   assert.strictEqual(plan.build({ ...INPUT, runs: [], tasks: [] }).numbers.noHelpShare, null);
 });
 
+test('clean first try and merged with no person differ: a review round or an Autopilot nudge is not a person', () => {
+  const merged = (id, ticket, extra) => run(id, ticket, 5, Object.assign({ mergedAt: iso(ago(1)), mergedBy: 'Autopilot' }, extra));
+  const fix = [{ kind: 'fix', commit: 'abc', at: iso(ago(2)) }];
+  const success = merged('s1', 'S-1'), flawed = merged('f2', 'F-2', { verdicts: fix });
+  const blocked = merged('b3', 'B-3', { blocked: { reason: 'stalled', at: iso(ago(3)) } });
+  const handed = merged('h4', 'H-4', { handed: { reason: 'protected-file', at: iso(ago(3)) } });
+  const person = merged('p5', 'P-5', { mergedBy: 'person' });
+  const byHand = merged('y6', 'Y-6'), byRoom = merged('r7', 'R-7');
+  const all = [success, flawed, blocked, handed, person, byHand, byRoom];
+  assert.deepStrictEqual(all.slice(0, 5).map((r) => runs.outcomeOf(r)), ['success', 'flawed', 'blocked', 'manual', 'manual']);
+  const jams = [
+    { at: iso(ago(2)), kind: 'no-first-review', ticket: 'Y-6', since: null, fix: 'x', by: 'you' },
+    { at: iso(ago(2)), kind: 'no-first-review', ticket: 'R-7', since: null, fix: 'x', by: 'autopilot' }
+  ];
+  const n = plan.build({ ...INPUT, runs: all, tasks: [], jams }).numbers;
+  assert.strictEqual(n.noHelpShare, round(300 / 7), 'success, and the two merges with no review fix: the jam log does not touch it');
+  assert.strictEqual(n.noPersonShare, round(400 / 7), 'success, flawed, blocked and the jam the room fixed; not the hand-over, the person merge or the jam by hand');
+  assert.strictEqual(plan.build({ ...INPUT, runs: [], tasks: [] }).numbers.noPersonShare, null);
+});
+
 test('desks and room load come in buckets of 5 minutes for a day, an hour for 7 days and 6 hours for 30', () => {
   const day = plan.build({ ...INPUT, range: '1d' }), week = plan.build(INPUT), month = plan.build({ ...INPUT, range: '30d' });
   assert.strictEqual(day.desks.points.length, 4);
