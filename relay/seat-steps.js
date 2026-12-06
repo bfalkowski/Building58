@@ -65,6 +65,16 @@ function read(file, opts) {
   const usageByMessage = new Map();
   const trace = opts && opts.trace ? traceModes.collector(clean) : null;
   let chars = 0, briefed = false;
+  const ranShort = new Set();
+  const named = (...list) => {
+    for (const name of list) {
+      const key = name && skillSteps.short(name);
+      if (!key || ranShort.has(key) || Object.keys(out.names).length >= MAX_NAMES) continue;
+      ranShort.add(key);
+      out.skills++;
+      skillSteps.bump(out.names, name, 1);
+    }
+  };
   const add = (kind, s, more) => {
     if (!withSteps) return;
     if (out.steps.length >= MAX_STEPS || chars >= MAX_CHARS) { out.truncated = true; return; }
@@ -89,14 +99,16 @@ function read(file, opts) {
       if (p.type === 'text') {
         const s = clean(p.text);
         if (!s) continue;
-        if (e.type === 'assistant') add('says', s);
+        if (e.type === 'assistant') { named(...skillSteps.runLine(s)); add('says', s); }
         else { if (withCalls && !briefed) out.first = s.slice(0, MAX_FIRST); add(briefed ? 'prompt' : 'brief', s); briefed = true; }
       } else if (p.type === 'tool_use') {
         if (p.name === 'Skill') {
           out.skills++;
           const name = p.input && typeof p.input.skill === 'string' && SKILL_NAME.test(p.input.skill) ? p.input.skill : '';
           if (name && (Object.hasOwn(out.names, name) || Object.keys(out.names).length < MAX_NAMES)) skillSteps.bump(out.names, name, 1);
-        }
+          if (name) ranShort.add(skillSteps.short(name));
+        } else if (p.name === 'Read') named(skillSteps.skillOfPath(p.input && p.input.file_path));
+        else if (p.name === 'Bash' && p.input) named(...skillSteps.runLine(p.input.command));
         const event = withCalls && skillSteps.classify(p.name, p.input, opts && opts.cwd);
         if (event) out.events.push(event);
         const input = p.input || {};

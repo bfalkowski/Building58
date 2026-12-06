@@ -12,7 +12,9 @@ const path = require('path');
 
 const SELF_REVIEW = 'mattpocock-skills:code-review';
 const COMMAND = /<command-name>\/?([\w.:-]+)<\/command-name>|^\s*\/([\w.-]+:[\w.-]+)(?=\s|$)/;
-const SKILL_FILE = /([^\s'"]*skills\/([\w.-]+)\/SKILL\.md)/;
+const SKILL_FILE = /([^\s'"]*skills\/(?:[\w.-]+\/)*?([\w.-]+)\/SKILL\.md)/;
+const SKILL_PATH = /(?:^|\/)skills\/(?:[\w.-]+\/)*?([\w.-]+)\/SKILL\.md$/;
+const RUN_LINE = /^[ \t>*_`-]*Skills run:[ \t*_`]*(.*)$/gim;
 const PARTIAL = /\|\s*\w|\b(head|tail|sed|grep|awk|wc)\b/;
 
 function classify(name, input, root) {
@@ -72,4 +74,16 @@ function measure(events, first, wanted) {
   return { asked, ran: want.filter((n) => at.has(n)), pr: pr >= 0, review, owes, verify: owes && verify };
 }
 
-module.exports = { classify, measure, SELF_REVIEW, owesVerify, put, bump };
+const skillOfPath = (file) => { const m = typeof file === 'string' && SKILL_PATH.exec(file); return m ? m[1] : null; };
+function runLine(text) {
+  const out = [];
+  for (const m of String(text || '').matchAll(RUN_LINE)) {
+    for (const item of m[1].replace(/\([^)]*\)/g, '').split(/,|\band\b/)) {
+      const n = item.replace(/[`*_.\s]/g, (c) => (c === '_' ? c : ''));
+      if (/^[\w.:-]{1,100}$/.test(n) && n.toLowerCase() !== 'none') out.push(n);
+    }
+  }
+  return out;
+}
+
+module.exports = { classify, skillOfPath, runLine, short, measure, SELF_REVIEW, owesVerify, put, bump };

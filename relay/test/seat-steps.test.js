@@ -76,3 +76,26 @@ test('a missing or broken transcript reads as not found, or skips its bad lines'
   assert.deepStrictEqual(r.steps, [{ kind: 'brief', text: 'Hi' }]);
   assert.strictEqual(r.worked, false);
 });
+
+test('a skill counts once per session however it was run: a Skill call, a read of its SKILL.md, or a Skills run line', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skill-names-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const use = (name, input) => ({ type: 'tool_use', id: 't' + Math.random(), name, input });
+  const turn = (...content) => ({ type: 'assistant', uuid: 'u' + Math.random(), message: { id: 'm' + Math.random(), role: 'assistant', content } });
+  const names = (...lines) => {
+    const file = path.join(dir, 's' + Math.random() + '.jsonl');
+    fs.writeFileSync(file, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+    const got = seatSteps.read(file, { steps: false });
+    return { names: got.names, skills: got.skills };
+  };
+  const skillFile = (name) => '/home/x/.claude/plugins/cache/p/mattpocock-skills/1.3.1/skills/engineering/' + name + '/SKILL.md';
+  assert.deepStrictEqual(names(turn(use('Read', { file_path: skillFile('implement') }))), { names: { implement: 1 }, skills: 1 }, 'a read of a nested SKILL.md counts');
+  assert.deepStrictEqual(names(turn(use('Read', { file_path: skillFile('implement') })), turn(use('Read', { file_path: skillFile('implement'), offset: 20, limit: 5 }))).names, { implement: 1 }, 'reading it twice counts once');
+  assert.deepStrictEqual(names(turn({ type: 'text', text: 'Done.\nSkills run: implement, pr' })).names, { implement: 1, pr: 1 }, 'a Skills run line counts each name');
+  assert.deepStrictEqual(names(turn(use('Bash', { command: "gh pr create --title t --body - <<'EOF'\nbody\n\nSkills run: `mattpocock-skills:code-review`, tdd (typed) and pr.\nSelf-review: nothing found\nEOF" }))).names, { 'mattpocock-skills:code-review': 1, tdd: 1, pr: 1 }, 'the line in a PR body counts');
+  assert.deepStrictEqual(names(turn({ type: 'text', text: 'Skills run: none' })), { names: {}, skills: 0 }, 'none counts nothing');
+  assert.deepStrictEqual(names({ type: 'user', message: { role: 'user', content: 'Put a line that starts "Skills run: implement"' } }), { names: {}, skills: 0 }, 'a brief that shows the line counts nothing');
+  assert.deepStrictEqual(names(turn(use('Skill', { skill: 'mattpocock-skills:implement' })), turn(use('Read', { file_path: skillFile('implement') })), turn({ type: 'text', text: 'Skills run: implement' })), { names: { 'mattpocock-skills:implement': 1 }, skills: 1 }, 'one skill counted three ways counts once');
+  assert.deepStrictEqual(names(turn(use('Skill', { skill: 'pstack:recall' })), turn(use('Skill', { skill: 'pstack:recall' }))).names, { 'pstack:recall': 2 }, 'a repeated Skill call counts as before');
+  assert.deepStrictEqual(names(turn(use('Read', { file_path: '/repo/docs/SKILL.md' }))), { names: {}, skills: 0 }, 'a SKILL.md outside a skills folder is not a skill');
+});
