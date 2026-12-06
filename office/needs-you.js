@@ -66,6 +66,18 @@
       });
       li.append(end);
     }
+    if (typeof link.moveCopies === 'string' && link.moveCopies) {
+      const move = document.createElement('button');
+      move.type = 'button'; move.className = 'needs-stop'; move.textContent = 'Move them away';
+      move.title = 'Move these copies into the checkout\'s git folder. Nothing is deleted.';
+      move.addEventListener('click', () => {
+        move.disabled = true; move.textContent = 'Moving';
+        fetch(base + '/floor/move-copies', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task: link.moveCopies }) })
+          .then((r) => r.json()).catch(() => null)
+          .then((r) => { move.textContent = r && r.ok ? 'Moved' : 'Not moved'; move.title = (r && r.message) || move.title; drawn = ''; read().then(draw); });
+      });
+      li.append(move);
+    }
     if (typeof link.fix === 'string' && link.fix) {
       const fix = document.createElement('button');
       fix.type = 'button'; fix.className = 'needs-stop'; fix.textContent = 'Fix it';

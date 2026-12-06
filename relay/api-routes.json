@@ -421,6 +421,13 @@
  },
  {
   "section": "routes",
+  "name": "moveCopies",
+  "method": "POST",
+  "path": "/channels/{channel}/floor/move-copies",
+  "about": "Only with the relay key, from the room page on this computer: a session's token gets 401. Moves the iCloud copies out of one task's checkout, as Move them away on a Needs you line does. Body {\"task\"}: a task id. A copy is an untracked file whose name, or the name of a folder above it, is a tracked name plus a number before the extension, such as relay/autopilot 2.js beside relay/autopilot.js. The merge hold and lint ignore them. Each moves under the checkout's git folder, in icloud-copies and a folder named for the time, with its own folders kept, and nothing is deleted. It looks again first, so a file that is no longer a copy stays. Answers {\"ok\", \"moved\", \"to\"}. A task with no checkout is 404 no_task, and a move that fails part way is 500 not_moved, with what is left still on Needs you."
+ },
+ {
+  "section": "routes",
   "name": "getFloor",
   "method": "GET",
   "path": "/channels/{channel}/floor",

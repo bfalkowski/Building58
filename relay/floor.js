@@ -3,6 +3,7 @@
 // node relay/ticket.js floor. It reads only what the relay already knows, so it interrupts nobody.
 // Whether each can be stopped comes from relay/stop-verdict.js. Above the sessions it shows each base branch
 // whose latest CI run failed (relay/main-ci.js), with the run's link.
+// POST /floor/move-copies moves the iCloud copies out of a task's checkout, for the person (relay/icloud-copies.js).
 //
 // A Lead the person let move the board can also stop one session, with node relay/ticket.js stop,
 // while the relay runs with RELAY_LEAD_STOPS=1 (article 3, a rung in article 5). The relay asks the
@@ -13,6 +14,7 @@
 //
 // Like the terminal, this answers only the room page and the sessions on this machine.
 'use strict';
+const fs = require('fs');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const chat = require('./chat.js');
@@ -196,6 +198,17 @@ function endJob(channel, body, ctx, now, viaRung) {
   return [200, { ok: true, ended: { name: nameOf(t), terminal: t.id, pid } }];
 }
 
+function moveCopies(channel, body, ctx) {
+  const task = tasks.list(channel).find((t) => t.id === String((body && body.task) || ''));
+  if (!task || !task.worktree || !fs.existsSync(task.worktree)) return [404, { ok: false, error: 'no_task', message: 'That task has no checkout here.' }];
+  const icloudCopies = require('./icloud-copies.js');
+  try {
+    const out = icloudCopies.moveAway(task.worktree);
+    ctx.log('The person moved ' + out.moved.length + ' iCloud copies out of the checkout of task ' + task.id + ' on ' + channel + ' to ' + out.to + '.');
+    return [200, { ok: true, moved: out.moved, to: out.to }];
+  } catch (e) { return [500, { ok: false, error: 'not_moved', message: 'Nothing more moved: ' + oneLine(e.message, 200) + '. The copies left stay on Needs you.' }]; }
+}
+
 function personStop(channel, body, ctx, now) {
   const taskOf = taskFinder(channel);
   const all = terminal.all(channel).filter((t) => !t.exited && !t.stopped);
@@ -281,13 +294,19 @@ function freeForReview(channel, now, waits, purpose) {
 
 async function handle(req, res, channel, rest, ctx) {
   if (!/^\/floor(\/|$)/.test(rest)) return false;
-  const isRead = rest === '/floor' && req.method === 'GET', isStop = rest === '/floor/stop' && req.method === 'POST', isEnd = rest === '/floor/end-job' && req.method === 'POST';
-  if (!isRead && !isStop && !isEnd) { ctx.problem(res, 404, 'not_found', 'Unknown floor route.'); return true; }
+  const isRead = rest === '/floor' && req.method === 'GET', isStop = rest === '/floor/stop' && req.method === 'POST', isEnd = rest === '/floor/end-job' && req.method === 'POST', isMove = rest === '/floor/move-copies' && req.method === 'POST';
+  if (!isRead && !isStop && !isEnd && !isMove) { ctx.problem(res, 404, 'not_found', 'Unknown floor route.'); return true; }
   const deny = terminal.localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'The floor needs the terminal. Start the relay with npm run office, or with RELAY_TERMINAL=1.'); return true; }
   if (isRead) { ctx.send(res, 200, { ok: true, sessions: floorOf(channel, Date.now()), ended: endedOf(channel, Date.now()), pm: pmOf(Date.now()), manager: require('./manager-watch.js').seatView(channel, Date.now()), leadEnded: terminal.leadEndedOf(channel), mainRed: mainCi.redOf(channel).map((m) => ({ branch: m.branch, repo: m.name, url: m.run.url || null, says: 'Red: ' + redMain(m) })) }); return true; }
   const body = await ctx.readJson(req);
+  if (isMove) {
+    if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person moves iCloud copies away.'); return true; }
+    const [code, answer] = moveCopies(channel, body, ctx);
+    ctx.send(res, code, answer);
+    return true;
+  }
   if (isEnd) { const [code, answer] = endJob(channel, body, ctx, Date.now()); ctx.send(res, code, answer); return true; }
   const [status, out] = ctx.agent ? stopOne(channel, body.who, ctx, Date.now()) : personStop(channel, body, ctx, Date.now());
   ctx.send(res, status, out);

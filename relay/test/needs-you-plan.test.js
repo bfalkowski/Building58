@@ -9,6 +9,18 @@ const seat = (o) => Object.assign({ terminal: 'aaaaaaaaaaaa', who: 'Ada', role: 
 const task = (o) => Object.assign({ id: 'k1', ticket: 'T-5', title: 'Fix it', state: 'building', pr: null, prOpen: null, owner: null, note: null, reviewRuns: false, handedOver: null, onlyYouMerge: null }, o);
 const kinds = (items) => items.map((i) => i.kind);
 
+test('a task whose checkout holds iCloud copies: name them, with a Move them away button', () => {
+  const t = task({ pr: PR, prOpen: true, copies: ['relay/autopilot 2.js', 'a 2.txt'] });
+  const [item] = listOf({ seats: [], tasks: [t] });
+  assert.strictEqual(item.kind, 'copies');
+  assert.match(item.line, /^Move away 2 iCloud copies in the checkout of T-5: relay\/autopilot 2\.js, a 2\.txt\. .* The merge hold and lint ignore them\. Press Move them away\./);
+  assert.deepStrictEqual(item.link, { ticket: 'T-5', moveCopies: 'k1' });
+  assert.match(listOf({ seats: [], tasks: [task({ pr: PR, prOpen: true, copies: ['a 2.txt'] })] })[0].line, /^Move away 1 iCloud copy in /);
+  assert.match(listOf({ seats: [], tasks: [task({ pr: PR, prOpen: true, copies: [1, 2, 3, 4, 5, 6, 7].map((n) => 'f' + n + ' 2.js') })] })[0].line, /f5 2\.js and 2 more\./);
+  assert.deepStrictEqual(listOf({ seats: [], tasks: [task({ pr: PR, prOpen: true, copies: [] })] }), []);
+  assert.strictEqual(listOf({ seats: [], tasks: [task({ pr: PR, prOpen: true, copies: ['a 2.txt'], state: 'waiting_on_you' })] })[0].kind, 'waiting', 'a bigger item for the task comes first');
+});
+
 test('nothing needs the person: the list is empty', () => {
   assert.deepStrictEqual(listOf({ seats: [], tasks: [] }), []);
   assert.deepStrictEqual(listOf({}), []);
@@ -228,7 +240,7 @@ test('the most urgent kind comes first, and every kind has a rule', () => {
   const dev = seat({ task: 'k1' }), asker = seat({ terminal: 'bbbbbbbbbbbb', who: 'Bo', live: 'waiting', message: 'Claude needs your permission to use Bash' });
   const items = listOf({ seats: [dev, asker], tasks: [task({ owner: dev.terminal }), task({ id: 'k2', ticket: 'T-6', state: 'in_review', pr: PR, prOpen: true, onlyYouMerge: 'only you' })] });
   assert.deepStrictEqual(kinds(items), ['permission', 'merge', 'prompt']);
-  assert.deepStrictEqual(KINDS, ['relay', 'permission', 'question', 'desks', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'prompt', 'gone']);
+  assert.deepStrictEqual(KINDS, ['relay', 'permission', 'question', 'desks', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone']);
 });
 
 // T-374: reviews waited for a desk, and every desk was held by a session the relay may not stop.
