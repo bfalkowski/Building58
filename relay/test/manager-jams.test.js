@@ -26,6 +26,15 @@ test('jams the relay signed for its own red-CI lift are records, not a cause, an
   assert.strictEqual(plan.outcomeOf({ kind: 'push-hold-red-ci', before: 4, fixedAt: NOW - 24 * 3600000 }, list, NOW).after, 0);
 });
 
+test('jams signed Lead or room, such as a shared failure channel, are records like Metrics skips them, not a cause', () => {
+  for (const by of ['Lead', 'room']) {
+    const list = [jam('main-red', 10, by), jam('main-red', 20, by), jam('main-red', 30, by)];
+    assert.deepStrictEqual(plan.bursts(list, NOW), [], by + ' alone is no cause');
+    assert.deepStrictEqual(plan.bursts(list.concat([jam('main-red', 40), jam('main-red', 50)]), NOW), [], 'two by hand are not three');
+    assert.strictEqual(plan.outcomeOf({ kind: 'main-red', before: 4, fixedAt: NOW - 24 * 3600000 }, list, NOW).after, 0);
+  }
+});
+
 test('one ticket for a cause: file it, add new jams to it, file again only when its fix is done and the jams come back', () => {
   const burst = plan.bursts([jam('flake-blocks', 10), jam('flake-blocks', 20), jam('flake-blocks', 30)], NOW)[0];
   assert.deepStrictEqual(plan.decide(burst, undefined, undefined, NOW), { act: 'file', earlier: null });
