@@ -141,3 +141,14 @@ test('a merge that Autopilot did not make is a person\'s, also when the task rea
   runs.fromTask(mine, { history: [{ type: 'merged', at: at(50) }] }, true);
   assert.deepStrictEqual([mine.mergedBy, runs.outcomeOf(mine)], ['Autopilot', 'success']);
 });
+
+test('a merge of an earlier PR does not count for the PR the task has now', () => {
+  const PR2 = 'https://github.com/acme/widgets/pull/8';
+  const history = [{ type: 'pr', pr: PR, at: at(10) }, { type: 'merged', pr: PR, at: at(20) }, { type: 'pr', pr: PR2, at: at(30) }];
+  const open = fresh();
+  runs.fromTask(open, { pr: PR2, history }, true);
+  assert.strictEqual(open.mergedAt, null);
+  history.push({ type: 'merged', pr: PR2, at: at(40) });
+  runs.fromTask(open, { pr: PR2, history }, true);
+  assert.deepStrictEqual([open.mergedAt, open.mergedBy], [at(40), 'Autopilot']);
+});
