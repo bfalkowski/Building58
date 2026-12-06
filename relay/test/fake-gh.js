@@ -21,6 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { writeAnswers } = require('./helpers.js');
 
 const dir = process.env.FAKE_GH_DIR;
 fs.appendFileSync(path.join(dir, 'calls.log'), process.argv.slice(2).join(' ') + '\n');
@@ -66,7 +67,7 @@ if (verb === 'pr' && sub === 'merge') {  // appends its arguments to merged.log
 if (verb === 'label' && sub === 'create') {
   if (answers.failLabel) { console.error(answers.failLabel); process.exit(1); }
   answers.labels = (answers.labels || []).concat(process.argv[4]);
-  fs.writeFileSync(path.join(dir, 'answers.json'), JSON.stringify(answers));
+  writeAnswers(dir, JSON.stringify(answers));
   process.exit(0);
 }
 if (verb === 'pr' && sub === 'edit') {
@@ -77,7 +78,7 @@ if (verb === 'pr' && sub === 'edit') {
     const names = (shown.labels || []).map((l) => l.name).filter((n) => !(remove > 0 && n === process.argv[remove + 1]));
     if (add > 0 && !names.includes(process.argv[add + 1])) names.push(process.argv[add + 1]);
     shown.labels = names.map((name) => ({ name }));
-    fs.writeFileSync(path.join(dir, 'answers.json'), JSON.stringify(answers));
+    writeAnswers(dir, JSON.stringify(answers));
   }
   fs.appendFileSync(path.join(dir, 'edited.log'), process.argv.slice(4).join(' ') + '\n');
   process.exit(0);
