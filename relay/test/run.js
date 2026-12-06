@@ -16,6 +16,9 @@
 // the session that runs the tests (OFFICE_*, RELAY_*, CLAUDE_CODE_*, PORT, HOST). Some tests load relay modules in their
 // own process, and those keep their files under ~/.office-world, so with your HOME they would read
 // your room's files and fight every other checkout that runs the tests at the same time.
+// A run that is killed leaves its files in groups of their own, so each file loads relay/test/orphan-guard.js,
+// which kills the file's group once its parent is no longer this run. Before it, a killed run left files running
+// with their relays, and a done task's checkout held 140 processes and 2.7 GiB (T-1191).
 // Every run on this computer shares TEST_SLOTS test slots, one for each core by default, so at most that many files run at once
 // across all checkouts (relay/test/slots.js). Four Devs once ran the suite together, 24 files at a time,
 // and the runs took 20 minutes instead of 6, with files failing on the slow machine (T-351). A run
@@ -64,7 +67,7 @@ function runOne(file) {
     // Its own process group, so a file that runs out of time is stopped with every process it started.
     // Those hold its output open, and the file is not over until they let go. Windows has no groups.
     const group = process.platform !== 'win32';
-    const child = spawn(process.execPath, [...timeout, file], { env: { ...env, HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, TEST_SLOTS: '0' }, stdio: ['ignore', 'pipe', 'pipe'], detached: group });
+    const child = spawn(process.execPath, [...timeout, '--require', path.join(__dirname, 'orphan-guard.js'), file], { env: { ...env, HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, TEST_SLOTS: '0' }, stdio: ['ignore', 'pipe', 'pipe'], detached: group });
     if (group) running.add(child.pid);
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { out += d; });
