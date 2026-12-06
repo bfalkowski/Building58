@@ -44,6 +44,8 @@
 //   desks        reviews wait for a desk, and the relay may stop none of the sessions that hold them all
 //   main         the latest push run of CI on main failed, so Autopilot starts no new ticket on that branch
 //   oom          the system killed a program for lack of memory in the last day, from the room sample: one line with the last time
+//                or, when none was killed, memory held by programs at 85% of the limit or more for 5 minutes (relay/health-plan.js).
+//                One item either way, with the top process groups by memory (input.memory, from relay/room-health.js).
 //   skills       a skill named in a role's settings is not installed, or a pinned plugin is installed at another version
 //                or commit: one line with the roles, the install commands and the versions, until it is put right
 //   ticket-write the last write to a ticket's GitHub issue failed, until a write goes through, GitHub shows what it
@@ -259,11 +261,8 @@ function listOf(input) {
     const one = triage.length === 1, id = String(triage[0].id);
     items.push({ kind: 'triage', who: 'the PM', terminal: null, task: null, ticket: id, pr: null, line: one ? 'Approve ' + id + ', or ask the PM to change it.' : 'Approve the ' + triage.length + ' tickets in Triage, or ask the PM to change them. The first is ' + id + '.', link: { ticket: id }, id: 'triage' });
   }
-  const kills = ((input && input.oomKills) || []).filter(Number.isFinite);
-  if (kills.length) {
-    const at = new Date(Math.max(...kills)).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-    items.push({ kind: 'oom', who: 'the room', terminal: null, task: null, ticket: null, pr: null, line: 'The system killed a program for lack of memory, last seen at ' + at + '. See Room memory on the Metrics page.', link: {}, id: 'oom|' + Math.max(...kills) });
-  }
+  const mem = memoryItem(input && input.oomKills, input && input.memory);
+  if (mem) items.push(mem);
   const claude = claudeItem(input && input.claude);
   if (claude) items.push(claude);
   const skills = skillsItem(input && input.skills);
@@ -282,6 +281,22 @@ function listOf(input) {
   const unread = input && input.unread;
   if (unread && unread.count > 0) items.push({ kind: 'ticket-key', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(unread.line, 400) || 'Fix the ticket key: ' + unread.count + ' tickets have notes signed with another key: approvals and order are not read.', link: {} });
   return items.map((it, i) => [it, i]).sort((a, b) => KINDS.indexOf(a[0].kind) - KINDS.indexOf(b[0].kind) || a[1] - b[1]).map((x) => x[0]);
+}
+
+function groupsText(groups) {
+  const top = (groups || []).filter((g) => g && Number.isFinite(g.mb) && Number.isFinite(g.count)).slice(0, 5);
+  return top.length ? ' Most memory: ' + top.map((g) => oneLine(g.name, 80) + ' ' + g.mb + ' MB in ' + g.count + (g.count === 1 ? ' process' : ' processes')).join(', ') + '.' : '';
+}
+function memoryItem(oomKills, memory) {
+  const kills = (oomKills || []).filter(Number.isFinite), groups = groupsText(memory && memory.groups);
+  if (kills.length) {
+    const last = Math.max(...kills), at = new Date(last).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+    return { kind: 'oom', who: 'the room', terminal: null, task: null, ticket: null, pr: null, line: 'The system killed a program for lack of memory, last seen at ' + at + '.' + groups + ' See Health on the Metrics page.', link: {}, id: 'oom|' + last };
+  }
+  const high = memory && memory.high;
+  if (!high || !Number.isFinite(high.since) || !Number.isFinite(high.percent)) return null;
+  const minutes = Math.max(5, Math.floor((Number.isFinite(memory.now) ? memory.now - high.since : 0) / 60000));
+  return { kind: 'oom', who: 'the room', terminal: null, task: null, ticket: null, pr: null, line: 'Memory has stayed at 85% of the limit or more for ' + minutes + ' minutes, now ' + high.percent + '%. Stop what you do not need before the system kills programs.' + groups + ' See Health on the Metrics page.', link: {}, id: 'memory|' + high.since };
 }
 
 function claudeItem(c) {
