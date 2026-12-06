@@ -7,10 +7,9 @@
 // runs (a tool it called) and result (what came back). Claude Code adds its own notes to a session's
 // prompts and tool results in <system-reminder> blocks, with the person's own rules and account. Those are
 // dropped, so a step holds only what the seat was told by the round and what it did. With { trace: true } the
+// same pass also counts a Dev's failure modes (relay/trace-modes.js), so a transcript is read once.
 // The names and skills it returns count a skill once per session (by its name after the last colon) when the seat
 // called it with the Skill tool, read its SKILL.md, or named it on a 'Skills run:' line of its own words or a command.
-// With { trace: true } the
-// same pass also counts a Dev's failure modes (relay/trace-modes.js), so a transcript is read once.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -109,9 +108,9 @@ function read(file, opts) {
         if (p.name === 'Skill') {
           out.skills++;
           const name = p.input && typeof p.input.skill === 'string' && SKILL_NAME.test(p.input.skill) ? p.input.skill : '';
-          if (name && viaFile.has(skillSteps.short(name))) out.skills--;
+          if (name && viaFile.delete(skillSteps.short(name))) out.skills--;
           else if (name && (Object.hasOwn(out.names, name) || Object.keys(out.names).length < MAX_NAMES)) skillSteps.bump(out.names, name, 1);
-          if (name && !viaFile.has(skillSteps.short(name))) ranShort.add(skillSteps.short(name));
+          if (name) ranShort.add(skillSteps.short(name));
         } else if (p.name === 'Read') named(skillSteps.skillOfPath(p.input && p.input.file_path));
         else if (p.name === 'Bash' && p.input) named(...skillSteps.runLine(p.input.command));
         const event = withCalls && skillSteps.classify(p.name, p.input, opts && opts.cwd);
