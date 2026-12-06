@@ -6,8 +6,7 @@
 //     any of them wants, and keeps the answer for a few seconds, or for minutes while the PR waits on the person;
 //   - the relay backs off as the hour's calls run out: it reads gh api rate_limit (which costs no call) every
 //     minute, for core and GraphQL (gh pr view spends GraphQL), whichever is lower, polls less often below half, a quarter and a tenth left, and stops polling below 100 until the reset.
-// A call a person or a session asked for (a merge, a comment, a label) always goes through, and so does Autopilot's fresh read of a PR just before it merges (pr with reserve: true), which spends the last calls. See
-// docs/manual/how-it-works.html#github-polling.
+// A call a person or a session asked for (a merge, a comment, a label) always goes through, and so does Autopilot's fresh read of a PR just before it merges (pr with reserve: true), which spends the last calls.
 'use strict';
 const { execFile } = require('child_process');
 const fs = require('fs');

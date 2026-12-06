@@ -2,7 +2,7 @@
 // to the latest (relay/update.js). This lists the steps and keeps the loop in a file, since a step that
 // changes relay files ends the relay, and the next relay carries the loop on once its check passes
 // (relay/rollback.js). A record for another folder reads as none. resume is pure, so its rules are
-// tested on their own. See docs/manual/running.html#update-steps.
+// tested on their own.
 'use strict';
 const fs = require('fs');
 const state = require('./state.js');

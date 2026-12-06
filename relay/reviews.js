@@ -1,5 +1,5 @@
 // Automatic reviews: the relay, not the page, starts them, so they start while the page is closed.
-// See docs/manual/roles.html#auto-review.
+//
 //
 //   The first review. A session runs gh pr create, and its hook sends the PR. While Review PRs
 //   automatically is on (it starts on), the relay starts a reviewer in its own checkout of the PR,

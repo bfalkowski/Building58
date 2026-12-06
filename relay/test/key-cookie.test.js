@@ -1,5 +1,5 @@
 // The room page trades the relay key in its address for an HttpOnly, SameSite=Strict cookie, and routes
-// and streams accept that cookie in place of ?key=. See docs/manual/running.html#relay-key.
+// and streams accept that cookie in place of ?key=.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');

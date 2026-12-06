@@ -1,6 +1,6 @@
 // A ticket whose merged PR says "part N of M" is one part of a split. It is not done until the
 // parts after it are tickets on the Board, so lost work cannot look finished. Pure: relay/tickets.js
-// reads the PR text and the Board and asks here. See docs/manual/roles.html#parts.
+// reads the PR text and the Board and asks here.
 'use strict';
 const { oneLine } = require('./clean.js');
 

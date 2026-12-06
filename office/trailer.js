@@ -123,7 +123,7 @@
     priya: [['Read relay/server.js', 'read'], ['Edit relay/server.js', 'edit'], ['npm test: 84 passed', 'bash']],
     marcus: [['Write relay/test/party.test.js', 'edit'], ['npm test', 'bash']],
     theo: [['gh pr create', 'bash'], ['PR #16 opened', 'tool']],
-    ines: [['Read docs/manual/how-it-works.html', 'read']]
+    ines: [['Read docs/constitution.md', 'read']]
   };
   const speed = (value) => () => run.speed({ value });
   const CUES = [

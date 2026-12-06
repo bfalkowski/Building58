@@ -1,5 +1,5 @@
 // What holds a PR's review, in words: "held: check browser failed". Plain, so Autopilot's reason and the Floor say it
-// the same way (relay/autopilot-plan.js, relay/desk.js). See docs/manual/roles.html#flake-rerun.
+// the same way (relay/autopilot-plan.js, relay/desk.js).
 'use strict';
 
 function heldBy(names) {

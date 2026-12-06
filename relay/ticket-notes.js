@@ -1,6 +1,6 @@
 // Notes on a ticket: words any session adds without editing the ticket. A note never changes the title,
 // body, status, priority or approval, so it is not the person's approved text. The brief of a ticket
-// that starts carries its notes under a heading that says so. See docs/manual/roles.html#notes.
+// that starts carries its notes under a heading that says so.
 'use strict';
 
 const MAX_NOTE = 2000, MAX_NOTES = 30, MAX_IN_BRIEF = 8000;

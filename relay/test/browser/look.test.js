@@ -92,10 +92,11 @@ pageTest('the first coffee after the swap compiles no shader', () => o, async (p
   await page.evaluate(() => window.run.ready());
   await page.waitForFunction(() => window.OfficeLook.state.status === 'baked' && window.OfficeLook.state.fx !== 'loading');
   await frames(page, 10);
-  await page.evaluate(async () => {
+  await page.waitForFunction(async () => {
     for (const w of window.run.state().workers) {
-      if (!w.lead && w.status === 'idle' && (await window.run.do({ action: 'idle', who: w.id, do: 'coffee' })).ok) return;
+      if (!w.lead && w.status === 'idle' && (await window.run.do({ action: 'idle', who: w.id, do: 'coffee' })).ok) return true;
     }
+    return false;
   });
   await page.waitForFunction(() => window.run.state().workers.some((w) => w.doing === 'Making coffee'));
   await page.waitForFunction(() => !window.run.state().workers.some((w) => w.doing === 'Making coffee'));

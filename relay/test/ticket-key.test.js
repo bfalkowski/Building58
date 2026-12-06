@@ -1,6 +1,6 @@
 'use strict';
 // A room on a new server with another key: Needs you names the tickets whose notes it cannot check, and a
-// person's move to Ready signs a new note with the person's approval (docs/manual/running.html#ticket-key-moves).
+// person's move to Ready signs a new note with the person's approval.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

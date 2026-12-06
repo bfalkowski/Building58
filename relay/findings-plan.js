@@ -1,5 +1,5 @@
 // Review findings, kept for counting (T-995): what a review comment says, as plain functions, so the tests
-// can run them on made-up comments. See docs/manual/roles.html#finding-labels.
+// can run them on made-up comments.
 //
 // parse(body) reads each finding of a review comment: a list line that starts with a label in square
 // brackets, as "- [test-timing] fix now, technical: text in a file and line". A finding with no label, or

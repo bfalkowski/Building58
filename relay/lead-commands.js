@@ -3,7 +3,7 @@
 // a stuck command, each through its own route here, and rerun a known flaky job (relay/failures.js). They work
 // while Autopilot is on too: leadRefusal in relay/autopilot.js lets them through only with the rung on, and
 // answers 403 with the reason when it is off. Each one that acts writes a jam by: Lead (relay/jams.js).
-// Autopilot still starts and merges. See docs/manual/roles.html#unstick.
+// Autopilot still starts and merges.
 'use strict';
 const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');

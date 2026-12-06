@@ -1,4 +1,4 @@
-// The title you give a session with /rename shows beside its person's name (docs/manual/how-it-works.html#named).
+// The title you give a session with /rename shows beside its person's name.
 // The hook reads it from the transcript and sends it as customTitle. The relay keeps it for each session
 // it runs, whatever its job, saves it with the session, and sends it with the session in GET /terminals.
 'use strict';

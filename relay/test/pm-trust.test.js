@@ -54,7 +54,7 @@ test('rung 1, Advise: the PM checks the ticket, the advice is on it, and Autopil
   assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
   await H.until(() => seat.asked(id), 'the check brief');
   const screen = await R.screen(seat.pm.id);
-  assert.match(screen, /main: search the code and docs\/manual/);
+  assert.match(screen, /main: search the code for/);
   assert.match(screen, /what keeps the room working \(stalls, lost work, broken setup\), security, what the person marked high, then the rest/);
   assert.match(screen, /A low priority ticket at the top of Ready is the first thing to question/);
   assert.strictEqual((await taskOf(id)), undefined, 'nothing starts before the PM answers');

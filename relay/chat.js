@@ -1,5 +1,5 @@
 // The chat board: a few chat channels on the room page, for the person, the Lead, workers and the
-// relay. The relay keeps it on this computer and sends it nowhere. It is not Slack. See docs/manual/roles.html#chat.
+// relay. The relay keeps it on this computer and sends it nowhere. It is not Slack.
 //
 // Three kinds of chat channel:
 //   #office    the relay's own news: a ticket started, a PR opened, review comments, a pipeline that

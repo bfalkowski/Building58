@@ -26,9 +26,8 @@ test('a finding with no label or an unknown label counts as other, and a plain b
   assert.strictEqual(r.unlabeled, 1);
   assert.deepStrictEqual(r.unknown, ['made-up']);
 });
-test('the brief and the manual list every label', () => {
-  const manual = require('fs').readFileSync(require('path').join(__dirname, '../../docs/manual/roles.html'), 'utf8');
-  for (const [name] of LABELS) { assert.ok(prBrief('https://github.com/a/b/pull/1').includes(name)); assert.ok(manual.includes('<code>' + name + '</code>')); }
+test('the brief lists every label', () => {
+  for (const [name] of LABELS) assert.ok(prBrief('https://github.com/a/b/pull/1').includes(name));
 });
 
 const mk = (label, file, text, o) => Object.assign({ label, weight: 'fix-now', side: 'technical', file, line: null, text, state: 'open' }, o);

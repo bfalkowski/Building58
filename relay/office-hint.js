@@ -18,8 +18,7 @@ function isDefaultOffice(relayUrl, stateDir) {
 function hookHint(relayUrl, stateDir, channel) {
   if (!isDefaultOffice(relayUrl, stateDir)) {
     return 'This is a second room. The sessions it starts report here on their own. Do not install\n' +
-      'the hooks for it: that would take them away from the first room. See "A second room" in\n' +
-      'docs/manual/running.html.';
+      'the hooks for it: that would take them away from the first room.';
   }
   const pick = channel && channel !== 'office' ? " --channel '" + String(channel).replace(/'/g, "'\\''") + "'" : '';
   return 'To send sessions from your own terminal here too, add the hooks once:\n  OFFICE_RELAY_KEY=<your relay key> node relay/office-hook.js --install' + pick;

@@ -3,7 +3,7 @@
 // and says which proposals become tickets in Triage (at most MAX_FILE, each with a Moves line that names a number
 // of the Improving card), which are a note on a ticket that is open, or done in the last 30 days, and which are
 // refused. followUps() sorts the open "Follow-ups of PR N" tickets. outcomes() says whether the change of an
-// earlier retro moved its number. noteText() is the retro note for #office. See docs/manual/roles.html#manager-retro.
+// earlier retro moved its number. noteText() is the retro note for #office.
 'use strict';
 const { oneLine, keepLines } = require('./clean.js');
 const { MEASURES } = require('./improving-plan.js');

@@ -1,5 +1,5 @@
 // Exhibit runs on this repo's PRs once a night, in shadow mode: it stores a verdict for each PR and nothing
-// waits on it (docs/manual/roles.html, Exhibit in shadow mode). It posts no comment on a PR, because the room
+// waits on it (Exhibit in shadow mode). It posts no comment on a PR, because the room
 // tells a Dev about every new comment. These checks keep the workflow nightly and quiet, keep the job that
 // runs a PR's code away from any write token, and keep the Exhibit code pinned by commit, so a change to
 // any of these shows here and goes to a person.

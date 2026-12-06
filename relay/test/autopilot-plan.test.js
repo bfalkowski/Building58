@@ -47,7 +47,7 @@ test('the person merges CLAUDE.md and the constitution, and a failed or closed P
 test('a code-only PR merges while the grouped wording PR waits for the person', () => {
   const { WORDING_TICKET } = require('../autopilot-plan.js');
   assert.strictEqual(WORDING_TICKET, 'CLAUDE.md and constitution updates');
-  assert.strictEqual(act(pr(), merge, 1, 2, ['relay/autopilot.js', 'relay/test/autopilot.test.js', 'docs/manual/roles.html']), 'merge');
+  assert.strictEqual(act(pr(), merge, 1, 2, ['relay/autopilot.js', 'relay/test/autopilot.test.js', 'relay/api-routes.json']), 'merge');
   const wording = forPr(pr(), ['CLAUDE.md', 'docs/constitution.md'], merge, 1, 2);
   assert.strictEqual(wording.act, 'person');
   assert.match(wording.why, /CLAUDE\.md and docs\/constitution\.md, which only a person merges/);
