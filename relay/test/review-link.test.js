@@ -25,7 +25,7 @@ const GRACE = 1500;
 
 test('a posted review stays linked to its verdict, whatever comes after it', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: String(GRACE) });
+  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_LATE_MS: '1500', RELAY_REVIEW_GRACE_MS: String(GRACE) });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
@@ -126,6 +126,18 @@ test('a posted review stays linked to its verdict, whatever comes after it', asy
     await said('was posted, so its session is ending: ' + PR + '#issuecomment-604');
     assert.doesNotMatch(R.output(), /session is ending: \S+#issuecomment-60[123]/, 'another account, a comment from before the review, or another commit is not its review');
     await until(async () => !(await running(r)), 'the reviewer to leave');
+  });
+
+  await t.test('1193: a verdict still unposted after its review is on the PR is linked by the timed look, with no turn end', async () => {
+    await push();
+    fs.rmSync(path.join(ghDir, 'merged.log'), { force: true });
+    const r = await reviewer();
+    await verdict(r);
+    const at = new Date(Date.now() + 1000).toISOString();
+    answers({ 'repos/acme/widgets/issues/7/comments': [{ id: 9, html_url: PR + '#issuecomment-701', user: { login: 'office-bot' }, created_at: at, body: '## Review of 99296df..' + head.slice(0, 7) + '\n\nI read the diff and ran the tests.\n**Verdict: merge.**' }], user: { login: 'office-bot' } });
+    await mergedHead();
+    await said('is on the PR, though its post was not seen, so its verdict counts: ' + PR + '#issuecomment-701');
+    await stop(r);
   });
 });
 

@@ -15,6 +15,8 @@
 //      checkout that is not pushed goes to the person. A PR handed over only because it changes a file
 //      only a person merges is still read at each look (follow): its reason follows its review, CI and
 //      GitHub, and says ready for your merge when the same merge test passes. It is never merged here.
+//   1b. A verdict saved after its review was posted is linked at once (giveVerdict). A verdict still unposted after 5 minutes
+//      (RELAY_AUTOPILOT_LATE_MS), in a room where Autopilot is on and on a PR whose task is not done, is looked for on GitHub every 3 minutes and linked when its review is there (findPost).
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open, it starts the next Ready ticket a
 //      person approved, in Board order. With "only" set, just those tickets. While the latest CI run on the
 //      ticket's base branch failed (relay/main-ci.js), it starts none, and its idle line says main is red. When every desk is taken, it
@@ -170,6 +172,8 @@ async function giveVerdict(channel, agent, kind) {
   }
   rec.verdicts.push(verdict);
   save();
+  const posted = terminal.all(channel).find((x) => x.sessionId === agent.sessionId && x.posted && x.reviewOf === pr);
+  if (posted) await judgePost(channel, posted);
   note(channel, 'The review of PR ' + number(pr) + ' at ' + commit.slice(0, 7) + ' says ' + kind + '.');
   return [200, { ok: true, pr, kind, commit, message: 'Verdict kept: ' + kind + ' for ' + commit.slice(0, 7) + '. Now post your review.' }];
 }
@@ -273,27 +277,42 @@ terminal.onReviewBack((channel, t) => {
 });
 const looking = new Set();
 const CLOCK_SKEW_MS = 60 * 1000;
-terminal.onReviewTurnEnd(async (channel, t) => {
-  const rec = chOf(channel).prs[t.reviewOf], v = unposted(rec, t);
-  const m = String(t.reviewOf).match(/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/);
-  if (!v || !m || looking.has(t.sessionId)) return;
-  looking.add(t.sessionId);
+async function findPost(channel, pr, v, t) {
+  const rec = chOf(channel).prs[pr];
+  const m = String(pr).match(/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/);
+  if (!rec || !v || v.posted || !m || looking.has(v.sessionId)) return;
+  looking.add(v.sessionId);
   try {
     const login = JSON.parse(await gh(['api', 'user'])).login || null;
     const comments = JSON.parse(await gh(['api', '--paginate', '--slurp', 'repos/' + m[1] + '/issues/' + m[2] + '/comments?per_page=100'])).flat();
-    const since = Math.min(Date.parse(t.startedAt) || Infinity, Date.parse(v.at) || Infinity) - CLOCK_SKEW_MS;
+    const since = Math.min(Date.parse(t && t.startedAt) || Infinity, Date.parse(v.at) || Infinity) - CLOCK_SKEW_MS;
     const url = plan.reviewPostFor(comments, { login, since, commit: v.commit, kind: v.kind });
     if (!url || v.posted || rec.verdicts.some((x) => x.posted === url)) return;
     v.posted = url; save(); holdPushes(channel);
-    await openGate(channel, t.reviewOf, v);
-    reviews.reviewCounted(channel, t.reviewOf);
-    terminal.reviewFound(channel, t, url);
-    prComments.reviewPosted(channel, t.reviewOf, url);
-    note(channel, 'The review of PR ' + number(t.reviewOf) + ' at ' + v.commit.slice(0, 7) + ' is on the PR, though its post was not seen, so its verdict counts: ' + url);
+    await openGate(channel, pr, v);
+    reviews.reviewCounted(channel, pr);
+    if (t) terminal.reviewFound(channel, t, url);
+    prComments.reviewPosted(channel, pr, url);
+    note(channel, 'The review of PR ' + number(pr) + ' at ' + v.commit.slice(0, 7) + ' is on the PR, though its post was not seen, so its verdict counts: ' + url);
   } catch (e) {
-    console.error('Could not look on ' + t.reviewOf + ' for its review: ' + e.message);
-  } finally { looking.delete(t.sessionId); }
-});
+    console.error('Could not look on ' + pr + ' for its review: ' + e.message);
+  } finally { looking.delete(v.sessionId); }
+}
+terminal.onReviewTurnEnd((channel, t) => findPost(channel, t.reviewOf, unposted(chOf(channel).prs[t.reviewOf], t), t));
+const LATE_MS = Number(process.env.RELAY_AUTOPILOT_LATE_MS) || 5 * 60 * 1000, LATE_EVERY_MS = Math.min(LATE_MS, 3 * 60 * 1000);
+let lateAt = 0;
+async function findLatePosts() {
+  if (Date.now() - lateAt < LATE_EVERY_MS) return;
+  lateAt = Date.now();
+  for (const channel of Object.keys(store).filter(isOn)) {
+    const live = new Set(tasks.list(channel).filter((x) => x.pr && x.state !== 'done').map((x) => x.pr));
+    for (const [pr, rec] of Object.entries(store[channel].prs || {}).filter(([k]) => live.has(k))) {
+      for (const v of rec.verdicts.filter((x) => !x.posted && x.sessionId && Date.now() - Date.parse(x.at) > LATE_MS)) {
+        await findPost(channel, pr, v, terminal.all(channel).find((x) => x.sessionId === v.sessionId) || null);
+      }
+    }
+  }
+}
 const postedOf = (rec) => rec.verdicts.filter((v) => v.posted);
 const gateOfVerdict = roundGate.gateOfVerdict;
 const latest = (rec) => roundGate.gatedVerdict(postedOf(rec).slice(-1)[0] || rec.verdicts.slice(-1)[0] || null, Date.now());
@@ -407,6 +426,7 @@ async function tick() {
   try {
     logRefusals();
     for (const channel of Object.keys(store)) settleGates(channel);
+    await findLatePosts();
     for (const channel of Object.keys(store)) if (isOn(channel)) await look(channel);
   } catch (e) { if (ctx) ctx.log('Autopilot: ' + e.message); } finally { ticking = false; }
 }
