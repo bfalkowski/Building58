@@ -317,6 +317,22 @@
     } else table(c, ['Measure', 'First week', 'Last week', 'This week'], x.measures.map(function (m) { return [m.name, m.first === null ? '' : m.first, m.last === null ? '' : m.last, m.now === null ? '' : m.now]; }));
   }
 
+  function drawMoves(d) {
+    var rows = d.moves || [];
+    var unread = d.moves === null;
+    var c = card('moves', 'Improvements and their outcomes', 'Each ticket that said which number it should move, and what happened 14 days after it merged. Not yet means the 14-day post has not been made.', true);
+    if (unread) return empty(c, 'The room could not read the tickets, so the list is not shown.');
+    if (!rows.length) return empty(c, 'No ticket has a Moves line yet.');
+    var box = document.createElement('div');
+    box.className = 'improving';
+    box.innerHTML = rows.map(function (m) {
+      var nums = m.outcome === 'kept' || m.outcome === 'no change' ? m.was + m.unit + ' before, ' + m.now + m.unit + ' after.' : '';
+      return '<div class="tile improve ' + (m.outcome === 'kept' ? 'better' : '') + '"><div class="k">' + esc(m.ticket) + ' ' + esc(m.title) + '</div><div class="v">' + esc(m.outcome) + '</div><div class="d">Moves: ' + esc(m.measure) + '. ' + esc(nums) + '</div></div>';
+    }).join('');
+    c.appendChild(box);
+    table(c, ['Ticket', 'Title', 'Moves', 'Outcome', 'Before', 'After'], rows.map(function (m) { return [m.ticket, m.title, m.measure, m.outcome, m.was === null ? '' : m.was, m.now === null ? '' : m.now]; }));
+  }
+
   function drawDora(d) {
     var x = d.dora, c = card('dora', 'DORA: how fast and how safely changes reach the room', 'The four DORA measures for the range, from the record of each Update. Each tile says how its number is counted.', true);
     var NO = 'not enough data';
@@ -513,7 +529,7 @@
     hideTip();
     if (!data) return;
     drawTiles(data);
-    [drawImproving, drawWakes, drawTraces, drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawFindings, drawRefused, drawLeftovers, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
+    [drawImproving, drawMoves, drawWakes, drawTraces, drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawFindings, drawRefused, drawLeftovers, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
     document.body.dataset.drawn = range;
   }
 

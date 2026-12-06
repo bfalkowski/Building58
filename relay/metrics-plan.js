@@ -597,6 +597,7 @@ function csv(data) {
   for (const p of data.load.points) { add('room_load', p.at, '', 'cpu_percent_of_one_core', p.cpu); add('room_load', p.at, '', 'memory_mb', p.memoryMb); if (p.programMb !== null) add('room_load', p.at, '', 'program_memory_mb', p.programMb); }
   for (const p of data.load.delay.points) add('relay_delay', p.at, '', 'p99_ms', p.delayMs);
   for (const m of data.improving ? data.improving.measures : []) for (const w of ['first', 'last', 'now']) add('improving', w, m.name, m.key, m[w]);
+  for (const t of data.moves || []) add('improvement_tickets', t.ticket, t.measure, t.outcome, t.now);
   for (const d of data.leftovers.days) add('leftover_processes_stopped', d.day, '', 'count', d.count);
   for (const d of data.refused.days) for (const k of Object.keys(data.refused.limits)) add('refused_tickets', d.day, '', k, d[k]);
   const lead = data.lead;

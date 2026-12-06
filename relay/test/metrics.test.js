@@ -135,3 +135,31 @@ test('the event-loop delay takes the timer\'s own 10 ms off, and a blocked loop 
   for (let i = 0; i < 50 && loopDelay().max <= 100; i++) await new Promise((r) => setTimeout(r, 20));
   assert.ok(loopDelay().max > 100, 'blocked max was ' + loopDelay().max);
 });
+
+test('the route lists every ticket with a Moves line and its outcome, kept in the state folder, and the CSV has them', async (t) => {
+  const home = seeded();
+  const dir = path.join(home, '.office-world');
+  fs.writeFileSync(path.join(dir, 'moves-outcome.json'), JSON.stringify({ posted: { t: { 'T-1': iso(ago(1)) } }, results: { t: { 'T-1': { name: 'Review rounds per PR', unit: '', was: 3, now: 1, outcome: 'kept', at: iso(ago(1)) } } } }));
+  const R = await relay({}, home);
+  t.after(async () => { await R.kill(); await R.remove(); });
+  const repo = require('./helpers.js').makeRepo(R.home);
+  for (const [title, body] of [['Fewer rounds', 'Why.\nMoves: Review rounds per PR'], ['Later one', 'Moves: Tickets merged'], ['Plain', 'No line.']]) assert.strictEqual((await R.call('POST', '/tickets', { title, body, repo })).status, 201);
+
+  const list = (await R.call('GET', '/metrics')).body.moves;
+  assert.deepStrictEqual(list.map((x) => [x.title, x.outcome]), [['Later one', 'not yet'], ['Fewer rounds', 'kept']]);
+  assert.deepStrictEqual([list[1].was, list[1].now], [3, 1]);
+  const csv = await fetch(R.base + '/metrics?range=7d&format=csv', { headers: { Authorization: 'Bearer test-key' } });
+  assert.match(await csv.text(), /improvement_tickets,[^\n]*kept/);
+});
+
+test('when the tickets cannot be read, moves is null and the rest of the numbers still come back', async (t) => {
+  const home = seeded();
+  const gh = path.join(home, 'gh-fails.js');
+  fs.writeFileSync(gh, '#!/usr/bin/env node\nconsole.error("no login");process.exit(1);\n', { mode: 0o755 });
+  const R = await relay({ RELAY_TICKET_STORE: path.join(__dirname, '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: gh }, home);
+  t.after(async () => { await R.kill(); await R.remove(); });
+  const answer = await R.call('GET', '/metrics');
+  assert.strictEqual(answer.status, 200);
+  assert.strictEqual(answer.body.moves, null);
+  assert.strictEqual(answer.body.numbers.merged, 2);
+});
