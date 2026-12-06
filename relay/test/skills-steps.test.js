@@ -96,6 +96,16 @@ test('the sampler counts a running session\'s Skill calls by its role, and skips
     fs.writeFileSync(file, call(1) + call(2) + call(3));
     metrics.watchSkills();
     assert.strictEqual(stored()[0].calls, 3, 'a log that grew is read again');
+    assert.deepStrictEqual(stored()[0].names, { 'a:b': 3 }, 'the skill names reach the stored record');
+    assert.strictEqual(stored()[0].steps.owes, false, 'no edit yet, so nothing is owed');
+    const edit = (n, file) => JSON.stringify({ type: 'assistant', uuid: 'e' + n, message: { id: 'me' + n, role: 'assistant', content: [{ type: 'tool_use', id: 'te' + n, name: 'Edit', input: { file_path: file } }] } }) + '\n';
+    fs.writeFileSync(file, call(1) + call(2) + call(3) + edit(1, path.join(path.dirname(cwd), 'other', 'relay', 'a.js')));
+    metrics.watchSkills();
+    assert.strictEqual(stored()[0].steps.owes, false, 'an absolute edit outside the session\'s cwd owes nothing');
+    fs.writeFileSync(file, call(1) + call(2) + call(3) + edit(2, path.join(cwd, 'relay', 'a.js')));
+    metrics.watchSkills();
+    assert.strictEqual(stored()[0].steps.owes, true, 'an absolute edit under the session\'s cwd reaches the measure with cwd, so it owes verify');
+    assert.strictEqual(stored()[0].steps.verify, false);
     const seatSteps = require('../seat-steps.js'), read = seatSteps.read;
     let reads = 0;
     seatSteps.read = (...args) => { reads++; return read(...args); };

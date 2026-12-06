@@ -219,6 +219,19 @@
     return Object.keys(k.roles).filter(function (r) { return k.roles[r].sessions; }).map(function (r) { return r + ' ' + k.roles[r].calls + ' in ' + k.roles[r].sessions; }).join(', ');
   }
 
+  function skillNames(k) {
+    var parts = Object.keys(k.names || {}).map(function (r) {
+      var by = k.names[r], list = Object.keys(by).sort(function (a, b) { return by[b] - by[a] || (a < b ? -1 : 1); });
+      return list.length ? r + ': ' + list.map(function (n) { return n + ' ' + by[n]; }).join(', ') : '';
+    }).filter(Boolean);
+    return parts.length ? parts.join('; ') : 'no skill called';
+  }
+
+  function verifyOwedText(v) {
+    if (!v || !v.sessions) return 'no Dev sessions seen';
+    return v.ran + ' of ' + v.owed + ' Dev sessions that changed office/ or relay/ ran verify, of ' + v.sessions + ' Dev sessions';
+  }
+
   function briefEvalText(b) {
     if (!b || !b.available) return 'not run yet';
     return b.passed + ' of ' + b.total + ' passed, score ' + b.score + (b.on ? ' on ' + b.on : '');
@@ -234,6 +247,8 @@
       ['Jams fixed by hand', String(n.jamsFixedByHand), 'in the jam log'],
       ['Merged with no help', n.noHelpShare === null ? 'none yet' : Math.round(n.noHelpShare) + '%', 'of tickets Autopilot started'],
       ['Skill calls', String(d.skills.calls), skillRoles(d.skills)],
+      ['Skill calls by name', String(d.skills.calls), skillNames(d.skills)],
+      ['Verify when owed', d.skills.verifyOwed && d.skills.verifyOwed.owed ? Math.round(100 * d.skills.verifyOwed.ran / d.skills.verifyOwed.owed) + '%' : 'none yet', verifyOwedText(d.skills.verifyOwed)],
       ['PRs with no self-review', d.skills.selfReview.share === null ? 'none yet' : Math.round(d.skills.selfReview.share) + '%', d.skills.selfReview.without + ' of ' + d.skills.selfReview.prs + ' Dev PRs, no code-review before gh pr create'],
       ['PM-brief eval', briefEvalText(d.briefEval), 'last report, run by hand']
     ];
