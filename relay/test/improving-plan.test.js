@@ -100,7 +100,7 @@ test('the numbers file outlives a restart: the card on the new relay still has t
   const dir = path.join(home, '.office-world');
   fs.mkdirSync(dir, { recursive: true });
   const now = Date.now(), at = (d) => iso(now - d * DAY);
-  const task = { id: 'a1', ticket: 'T-1', title: 'x', state: 'done', pr: 'https://github.com/o/r/pull/1', createdAt: at(2.1), history: [{ at: at(2.1), type: 'created' }, { at: at(2), type: 'merged', pr: 'x' }] };
+  const task = { id: 'a1', ticket: 'T-1', title: 'x', state: 'done', pr: 'https://github.com/o/r/pull/1', createdAt: at(2.1), history: [{ at: at(2.1), type: 'created' }, { at: at(2), type: 'merged', pr: 'https://github.com/o/r/pull/1' }] };
   fs.writeFileSync(path.join(dir, 'tasks.json'), JSON.stringify({ t: [task] }));
   const R = await relay({}, home);
   t.after(async () => { await R.kill(); await R.remove(); });
