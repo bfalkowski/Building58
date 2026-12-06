@@ -1286,7 +1286,7 @@ async function handOverRig(t) {
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
   sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
-  const rig = { R, repo, origin, ghDir, head: null, comments: [], rollup: GREEN, n: 0, gate: {} };
+  const rig = { R, repo, origin, ghDir, head: null, comments: [], rollup: GREEN, n: 0, gate: {}, fail: {} };
   rig.merged = () => { try { return fs.readFileSync(path.join(ghDir, 'merged.log'), 'utf8'); } catch (e) { return ''; } };
   rig.terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
   rig.say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
@@ -1299,7 +1299,7 @@ async function handOverRig(t) {
   rig.dev = (await rig.terminals()).find((y) => y.id === x.worker.terminal);
   rig.pause = async () => assert.strictEqual((await R.call('POST', '/autopilot', { on: false })).status, 200);
   rig.resume = async () => assert.strictEqual((await R.call('POST', '/autopilot', { on: true, only: ticket.id })).status, 200);
-  rig.answer = () => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: rig.head, mergeStateStatus: 'CLEAN', statusCheckRollup: rig.rollup } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': rig.comments }, gateApi: rig.gate }));
+  rig.answer = () => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: rig.head, mergeStateStatus: 'CLEAN', statusCheckRollup: rig.rollup } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': rig.comments }, gateApi: rig.gate, failApi: rig.fail }));
   rig.push = () => { pushPr(rig.wt, origin); rig.head = sh(rig.wt, 'rev-parse', 'HEAD'); rig.answer(); };
   rig.commit = () => {
     fs.writeFileSync(path.join(rig.wt, 'a.txt'), 'hello ' + (++rig.n) + '\n');
@@ -1413,6 +1413,26 @@ test('a look while a posted review is still being read waits, and does not hand 
   assert.deepStrictEqual(await k.decisions(), []);
   fs.writeFileSync(gate, '');
   await until(() => k.merged().includes(PR + ' --merge --match-head-commit ' + k.head), 'the merge of the new commit');
+});
+
+test('a review whose post cannot be read ends the wait, and its verdict counts', async (t) => {
+  const k = await handOverRig(t);
+  k.rollup = RED;
+  k.commit();
+  await k.say(k.dev, 'UserPromptSubmit');
+  await k.say(k.dev, 'PostToolUse', { pr_url: PR, cwd: k.wt });
+  await k.say(k.dev, 'Stop');
+  await k.review(101);
+  await until(async () => (await k.task()).state === 'waiting_on_you', 'the hand-over');
+
+  await k.pause();
+  k.rollup = GREEN;
+  k.commit();
+  k.fail['repos/acme/widgets/issues/comments/103'] = 'gh could not read the comment';
+  k.answer();
+  await k.review(103);
+  await k.resume();
+  await until(() => k.merged().includes(PR + ' --merge --match-head-commit ' + k.head), 'the merge of the new commit, though its review could not be read');
 });
 
 test('Clean up copies the task\'s moves into its run record, and a task with no record cleans up with nothing copied', async (t) => {
