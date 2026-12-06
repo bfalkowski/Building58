@@ -38,6 +38,7 @@
 .proposal { margin: 6px 0 4px; font-size: 12px; }
 .ticket-notes { margin: 6px 0 4px; padding-left: 16px; font-size: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .ticket-notes b { color: var(--pane-dim); font-weight: 600; }
+.built-from { margin: 6px 0 4px; font-size: 12px; color: var(--pane-dim); }
 .changed-on-github { margin: 6px 0 4px; font-size: 12px; font-weight: 600; color: var(--err); }
 li.changed { border-color: var(--err); }
 .write-error { margin: 6px 0 4px; font-size: 12px; color: var(--err); }

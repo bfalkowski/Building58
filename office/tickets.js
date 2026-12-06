@@ -240,6 +240,8 @@
     meta.textContent = [(t.priority || 'normal') + ' priority', t.kind ? 'kind ' + t.kind : 'no kind', M.labelsOf(t).length ? 'labels ' + M.labelsOf(t).join(', ') : '', orderedNote(t), t.createdBy, startedNote(t), state ? 'task ' + (STATE_WORDS[state] || state) : '', pipelineNote(t), mergedNote(t), waitsOnNote(t), window.officeTicketHistory ? window.officeTicketHistory.assigneeText(t) : '', others.length ? 'also with ' + others.join(', ') : '', (t.repo || 'no repo').split('/').pop(), t.base ? 'base ' + t.base : '', t.waitingFor.length ? 'waiting for ' + t.waitingFor.join(', ') : '', t.rejectedBlockers.length ? t.rejectedBlockers.join(', ') + ' was rejected' : '', after.length ? 'after ' + after.join(', ') : '', t.status === 'done' && !t.task && t.pr ? 'merged outside the room' : '', t.status === 'ready' && !t.approved ? 'not approved by you, so nothing starts it by itself' : '', (t.shapes || []).length ? 'shapes ' + t.shapes.join(', ') : '', (t.status === 'triage' || t.status === 'ready') && t.heldBack ? t.heldBack : '', likelyNote(t)].filter(Boolean).join(' · ');
     li.append(meta);
     if (t.changedLine) { const w = document.createElement('p'); w.className = 'changed-on-github'; w.setAttribute('role', 'status'); w.textContent = t.changedLine; li.classList.add('changed'); li.append(w); }
+    const built = t.status === 'started' ? M.builtFromOf(t) : null;
+    if (built) { const w = document.createElement('p'); w.className = 'built-from'; w.textContent = built.text; li.append(w); if (built.changed) { const c = document.createElement('p'); c.className = 'changed-on-github'; c.setAttribute('role', 'status'); c.textContent = built.changed; li.classList.add('changed'); li.append(c); } }
     if (t.writeError) { const w = document.createElement('p'); w.className = 'write-error'; w.setAttribute('role', 'status'); w.textContent = t.writeError; li.append(w); }
     if (t.proposal) {
       const p = document.createElement('p'); p.className = 'proposal'; p.textContent = M.proposalText(t);
@@ -251,6 +253,7 @@
       li.append(p, decide);
     }
     const row = document.createElement('div'); row.className = 'card-actions';
+    if (built && built.changed && t.task) row.append(button('Send the change to the Dev', true, () => act(t, 'send-change', {})));
     if (t.status === 'started' && !t.task) row.append(button('Start again', true, () => act(t, 'start', {})), button('Back to Ready', false, () => act(t, 'move', { to: 'ready' })));
     if (t.status === 'triage') { row.append(button('Approve', true, () => act(t, 'move', { to: 'ready' })), button('Reject', false, () => act(t, 'move', { to: 'rejected' }))); }
     if (t.status === 'ready') { const go = button('Start', true, () => act(t, 'start', {})); go.disabled = t.waitingFor.length > 0; row.append(go, button('Reject', false, () => act(t, 'move', { to: 'rejected' }))); }

@@ -141,6 +141,13 @@
  },
  {
   "section": "routes",
+  "name": "sendTicketChange",
+  "method": "POST",
+  "path": "/channels/{channel}/tickets/{id}/send-change",
+  "about": "Send the Dev the text of a started ticket in the GitHub store, after the issue's title or body changed since the Dev was briefed (the ticket's builtFrom.changed lists which). The relay reads the issue again, keeps the new text as the one the Dev builds from, with the time (builtFrom.at), and saves a message for the Dev's session with the title, the body and the notes. The answer has the ticket. 409 no_dev for a ticket that is not started or has no Dev session, 409 unchanged when the text is the same, and 401 for a session's token: only the person sends it."
+ },
+ {
+  "section": "routes",
   "name": "addTicketNote",
   "method": "POST",
   "path": "/channels/{channel}/tickets/{id}/note",

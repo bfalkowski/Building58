@@ -51,6 +51,7 @@ const SCHEMAS = {
     task: { type: ['object', 'null'], description: 'Its task once started.' },
     history: list(ref('TicketStep')),
     notes: list(ref('TicketNote')),
+    builtFrom: orNull(obj({ at: S({ description: 'When the Dev was briefed with this text, or sent the change.' }), changed: list(S({ enum: ['title', 'body'] })) }, ['at', 'changed'], { description: 'A started ticket in the GitHub store: the time of the text the Dev builds from, and which of title and body the issue has changed since. Empty changed means the text is the same.' })),
     issueUrl: S({ description: 'The ticket\'s issue on GitHub. Only the GitHub ticket store sets it.' }),
     createdAt: S(),
     updatedAt: S()
