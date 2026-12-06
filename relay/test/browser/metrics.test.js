@@ -1,6 +1,8 @@
 // The Metrics page in a real browser (office/metrics.html): every chart draws when the room has data and
 // says "No data yet" when it has none, a number shows on hover, Table and Download work, the room page
-// links to it, and a narrow screen does not scroll sideways.
+// links to it, and a narrow screen does not scroll sideways. Most tests open the Plain look, the page as it
+// was. The Lobby look (the start) has its own tests at the end: the switch and its Settings twin, the dials
+// and floors, every card of Plain in the Lobby, and no console error in either look.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -47,7 +49,11 @@ let full, bare, home;
 test.before(async () => { home = seeded(); full = await office({ home }); bare = await office(); });
 test.after(async () => { if (full) await full.stop(); if (bare) await bare.stop(); if (home) fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
-const metrics = (o, p, query) => p.page.goto('http://127.0.0.1:' + o.R.port + '/office/metrics.html?channel=t&key=test-key' + (query || ''));
+const address = (o, query) => 'http://127.0.0.1:' + o.R.port + '/office/metrics.html?channel=t&key=test-key' + (query || '');
+const metrics = async (o, p, query) => {
+  await p.page.addInitScript(() => { if (!window.localStorage.getItem('office.metricsLook')) window.localStorage.setItem('office.metricsLook', 'plain'); });
+  return p.page.goto(address(o, query));
+};
 
 pageTest('the room page links to Metrics with its channel, and the page reads the room with the cookie', () => bare, async (p) => {
   await p.open();
@@ -133,13 +139,13 @@ pageTest('the range switch asks again, and the downloads give the same numbers a
   assert.strictEqual(JSON.parse(fs.readFileSync(await json.path(), 'utf8')).range, '30d');
 });
 
-pageTest('the wakes card lists each group of prompts with its turns, steps and cost, and each session with its contexts', () => full, async (p) => {
+pageTest('the wakes card lists each group of prompts with its turns and steps, and each session with its contexts', () => full, async (p) => {
   await metrics(full, p);
   await p.page.waitForSelector('body[data-drawn="7d"]');
   const card = p.page.locator('#chart-wakes');
   assert.strictEqual(await card.getAttribute('data-empty'), null);
   const rows = await card.locator('table.data').first().locator('tr').allInnerTexts();
-  assert.deepStrictEqual(rows.slice(1).map((r) => r.split('\t')), [['pm', 'pm-check', '3', '9', '900,000', '2,000', '300', '$1.50'], ['pm', 'stuck (dev-idle)', '1', '2', '1,000', '0', '50', '$0.10']]);
+  assert.deepStrictEqual(rows.slice(1).map((r) => r.split('\t')), [['pm', 'pm-check', '3', '9', '900,000', '2,000', '300'], ['pm', 'stuck (dev-idle)', '1', '2', '1,000', '0', '50']]);
   const sessions = await card.locator('table.data').nth(1).locator('tr').allInnerTexts();
   assert.deepStrictEqual(sessions[1].split('\t').slice(2), ['11', '120,000', '300,000', '1']);
   assert.deepStrictEqual(p.errors, []);
@@ -193,4 +199,149 @@ pageTest('a download the relay refuses shows its message and saves no file', () 
   await p.page.click('#download-csv');
   await p.page.locator('#status', { hasText: 'That key is not this relay' }).waitFor();
   assert.strictEqual(saved, false);
+});
+
+const PLAIN_CARDS = ['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'pm'];
+const lobby = (o, p) => p.page.goto(address(o));
+const ids = (p) => p.page.evaluate(() => [...document.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart));
+
+pageTest('the Lobby is the start, and Plain shows the cards as they were, with no dials and no floors', () => full, async (p) => {
+  await lobby(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"][data-look="lobby"]');
+  assert.strictEqual(await p.page.getAttribute('[data-metrics-look="lobby"]', 'aria-pressed'), 'true');
+  assert.strictEqual(await p.page.locator('#lobby .dial').count(), 8);
+  assert.ok(await p.page.locator('#tiles').isHidden() || (await p.page.locator('#tiles .tile').count()) === 0);
+  await p.page.click('[data-metrics-look="plain"]');
+  await p.page.waitForSelector('body[data-look="plain"][data-drawn="7d"]');
+  assert.strictEqual(await p.page.locator('.dial').count(), 0);
+  assert.strictEqual(await p.page.locator('.plate').count(), 0);
+  assert.strictEqual(await p.page.locator('#tiles .tile').count(), 11);
+  assert.strictEqual(await p.page.getAttribute('[data-metrics-look="plain"]', 'aria-pressed'), 'true');
+  assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('the choice of look survives a reload, as Light and Dark do', () => full, async (p) => {
+  await lobby(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"][data-look="lobby"]');
+  await p.page.click('[data-metrics-look="plain"]');
+  await p.page.waitForSelector('body[data-look="plain"][data-drawn="7d"]');
+  await p.page.reload();
+  await p.page.waitForSelector('body[data-look="plain"][data-drawn="7d"]');
+  assert.strictEqual(await p.page.evaluate(() => document.documentElement.getAttribute('data-look')), 'plain');
+  await p.page.click('[data-metrics-look="lobby"]');
+  await p.page.reload();
+  await p.page.waitForSelector('body[data-look="lobby"][data-drawn="7d"]');
+  assert.strictEqual(await p.page.locator('.dial').count(), 8);
+});
+
+pageTest('Settings has the same choice, and the Metrics page follows it', () => full, async (p) => {
+  await p.page.goto('http://127.0.0.1:' + full.R.port + '/office/?channel=t&key=test-key');
+  await p.page.waitForSelector('#cc-settings');
+  await p.page.click('#cc-settings');
+  await p.page.click('#set-tab-room');
+  assert.strictEqual(await p.page.inputValue('#set-metrics-look'), 'lobby');
+  await p.page.selectOption('#set-metrics-look', 'plain');
+  await p.page.goto(address(full));
+  await p.page.waitForSelector('body[data-look="plain"][data-drawn="7d"]');
+  assert.strictEqual(await p.page.getAttribute('[data-metrics-look="plain"]', 'aria-pressed'), 'true');
+});
+
+pageTest('the Lobby shows the station board, eight dials each with a number, a zone word and flip letters, and the Go to bar', () => full, async (p) => {
+  await lobby(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"][data-look="lobby"]');
+  assert.deepStrictEqual(await p.page.locator('.board-tile .k').allTextContents(), ['Merged', 'Median time to merge', 'Jams fixed by hand', 'Tokens per merged ticket']);
+  assert.strictEqual(await p.page.locator('.board-tile .fl-row').first().getAttribute('data-text'), '2');
+  const dials = p.page.locator('.dial');
+  assert.deepStrictEqual(await dials.locator('h3').allTextContents(), ['Merges today', 'Deploys a day', 'Review pressure', 'Change failure', 'Desks working', 'Lead time', 'Restore', 'No help']);
+  for (const d of await dials.all()) {
+    assert.ok(['green', 'amber', 'red', 'none'].includes(await d.getAttribute('data-zone')));
+    assert.ok((await d.locator('text.dial-num').innerHTML()).length > 0, 'a number on the face');
+    assert.strictEqual(await d.locator('.fl-row').getAttribute('data-text'), await d.locator('text.dial-num').innerHTML(), 'the reading again in flip letters');
+    assert.match(await d.locator('.zone').textContent(), /^(Good|Watch|Act|No data)$/);
+    assert.ok(await d.locator('path.z').count() >= 2, 'the zones are drawn');
+  }
+  const styles = await dials.evaluateAll((list) => list.map((d) => d.dataset.style));
+  assert.deepStrictEqual(styles, ['speedometer', 'speedometer', 'gauge', 'gauge', 'speedometer', 'speedometer', 'gauge', 'gauge']);
+  assert.strictEqual(await p.page.locator('#dial-failure').getAttribute('data-zone'), 'red', 'one red main in three Updates is a 33.3% failure rate');
+  assert.strictEqual(await p.page.locator('#dial-failure text.dial-num').innerHTML(), '33.3%');
+  await p.page.locator('#dial-failure').hover();
+  const tip = p.page.locator('#tip');
+  await tip.waitFor({ state: 'visible' });
+  assert.match(await tip.innerText(), /Reading\s+33\.3%[\s\S]*Good\s+under 15%[\s\S]*Act\s+over 22%/);
+  assert.deepStrictEqual(await p.page.locator('.gobar a').allTextContents(), ['Lobby', '1 Flow', '2 Trouble', '3 People', '4 Tokens', 'B Plant room']);
+  assert.strictEqual(await p.page.locator('#chart-rounds .lamp.lit').count(), 1, 'the elevator lights one floor');
+  assert.ok(await p.page.locator('#chart-outcomes .directory li').count() >= 3);
+  assert.match(await p.page.locator('#notice-stall').innerText(), /top stall[\s\S]*Dev stopped with no PR[\s\S]*2 h lost, 1 time/i);
+  assert.match(await p.page.locator('#dial-guide').innerText(), /Review pressure[\s\S]*under 40%[\s\S]*over 60%/);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('the Go to bar jumps to a floor, and its downloads work', () => full, async (p) => {
+  await lobby(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"][data-look="lobby"]');
+  await p.page.click('.gobar a[href="#floor-b"]');
+  assert.match(p.page.url(), /#floor-b$/);
+  const [csv] = await Promise.all([p.page.waitForEvent('download'), p.page.click('#bar-csv')]);
+  assert.strictEqual(csv.suggestedFilename(), 'building58-metrics-7d.csv');
+  const [json] = await Promise.all([p.page.waitForEvent('download'), p.page.click('#bar-json')]);
+  assert.strictEqual(json.suggestedFilename(), 'building58-metrics-7d.json');
+});
+
+pageTest('every card of the Plain page is in the Lobby, on its floor, with its question, its Table button and its hover', () => full, async (p) => {
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"][data-look="plain"]');
+  const plain = await ids(p);
+  assert.deepStrictEqual([...plain].sort(), [...PLAIN_CARDS].sort());
+  await p.page.click('[data-metrics-look="lobby"]');
+  await p.page.waitForSelector('body[data-look="lobby"][data-drawn="7d"]');
+  const inLobby = await ids(p);
+  for (const id of PLAIN_CARDS) assert.ok(inLobby.includes(id), id + ' is in the Lobby');
+  assert.deepStrictEqual(inLobby.filter((i) => !PLAIN_CARDS.includes(i)).sort(), ['tokens-day', 'tokens-roles']);
+  const floors = await p.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('section.floor, #floor-lobby')].map((f) => [f.id, [...f.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart)])));
+  assert.deepStrictEqual(floors['floor-1'], ['improving', 'moves', 'merged', 'per-ticket', 'where']);
+  assert.deepStrictEqual(floors['floor-2'], ['stalls', 'waits', 'findings', 'traces', 'refused', 'leftovers']);
+  assert.deepStrictEqual(floors['floor-3'], ['desks', 'lead', 'pm']);
+  assert.deepStrictEqual(floors['floor-b'], ['cpu', 'delay', 'memory', 'dora']);
+  assert.deepStrictEqual(floors['floor-lobby'], ['rounds', 'outcomes']);
+  for (const id of PLAIN_CARDS) {
+    const card = p.page.locator('#chart-' + id);
+    assert.ok((await card.locator('.q').first().innerText()).length > 0, id + ' keeps its question line');
+    if (await card.getAttribute('data-empty') === null && !['improving', 'moves', 'dora', 'lead', 'wakes'].includes(id)) assert.ok(await card.locator('.tbl-btn').isVisible(), id + ' keeps its Table button');
+  }
+  await p.page.locator('#chart-rounds .lamp').first().hover();
+  assert.match(await p.page.locator('#tip').innerText(), /PRs/);
+  await p.page.locator('#chart-where .hit').first().hover();
+  assert.match(await p.page.locator('#tip').innerText(), /\d/);
+  await p.page.click('#chart-outcomes .tbl-btn');
+  assert.ok(await p.page.locator('#chart-outcomes table.data').isVisible());
+  assert.ok(await p.page.locator('#chart-outcomes .directory').isHidden());
+});
+
+pageTest('the Lobby shows no dollar amount, in a card or a Table', () => full, async (p) => {
+  await lobby(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"][data-look="lobby"]');
+  for (const b of await p.page.locator('.tbl-btn:visible').all()) await b.click();
+  assert.ok(!/\$\d/.test(await p.page.locator('body').innerText()));
+  await p.page.click('[data-metrics-look="plain"]');
+  await p.page.waitForSelector('body[data-look="plain"][data-drawn="7d"]');
+  for (const b of await p.page.locator('.tbl-btn:visible').all()) await b.click();
+  assert.ok(!/\$\d/.test(await p.page.locator('body').innerText()));
+});
+
+pageTest('the page loads in both looks with data and with none, and prints no console error', () => bare, async (p) => {
+  for (const look of ['lobby', 'plain']) {
+    await p.page.addInitScript((l) => window.localStorage.setItem('office.metricsLook', l), look);
+    await p.page.goto(address(bare));
+    await p.page.waitForSelector('body[data-drawn="7d"][data-look="' + look + '"]');
+    for (const x of PLAIN_CARDS) assert.strictEqual(await p.page.locator('#chart-' + x).count(), 1, x + ' in ' + look);
+    assert.deepStrictEqual(p.errors, [], look);
+  }
+});
+
+pageTest('on a narrow screen the Lobby does not scroll sideways', () => full, async (p) => {
+  await p.page.setViewportSize({ width: 375, height: 800 });
+  await lobby(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"][data-look="lobby"]');
+  const wide = await p.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert.ok(wide <= 0, 'the page is ' + wide + 'px too wide');
 });

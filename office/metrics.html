@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Metrics</title>
 <script src="../shared/theme.js"></script>
+<script src="metrics-look.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -84,14 +85,16 @@
   .notes li { margin: 3px 0; }
   @media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 </style>
+<link href="metrics-lobby.css" rel="stylesheet">
 </head>
 <body>
   <div class="top">
     <div><h1>Metrics</h1><div class="sub">How the room works over time · <a id="back" href="index.html">Back to the room</a></div></div>
     <div class="controls">
       <div class="seg" role="group" aria-label="Range"><button type="button" data-range="1d" aria-pressed="false">1 day</button><button type="button" data-range="7d" aria-pressed="true">7 days</button><button type="button" data-range="30d" aria-pressed="false">30 days</button></div>
-      <button class="btn" id="download-csv" type="button">Download CSV</button>
-      <button class="btn" id="download-json" type="button">Download JSON</button>
+      <div class="seg" role="group" aria-label="Look"><button type="button" data-metrics-look="lobby" aria-pressed="true">Lobby</button><button type="button" data-metrics-look="plain" aria-pressed="false">Plain</button></div>
+      <button class="btn head-dl" id="download-csv" type="button">Download CSV</button>
+      <button class="btn head-dl" id="download-json" type="button">Download JSON</button>
       <div class="page-theme" role="group" aria-label="Page colours">Page
         <button class="btn" type="button" data-page-theme="light" aria-pressed="false">Light</button>
         <button class="btn" type="button" data-page-theme="dark" aria-pressed="false">Dark</button>
@@ -101,12 +104,14 @@
   </div>
   <p id="status" role="alert" hidden></p>
   <div class="tiles" id="tiles"></div>
+  <div id="lobby" hidden></div>
   <div class="grid" id="grid"></div>
   <ul class="notes">
     <li>Each chart says what it answers. Hover a bar, point or band for its numbers. <b>Table</b> shows the same numbers as text. All times are UTC.</li>
     <li>The numbers come from Autopilot's run records, the COO's waits and stalls, the tasks, and a desk and load sample every 5 minutes. They stay in the room's state folder for 90 days. No ticket words, prompts or keys are kept in them.</li>
   </ul>
   <div class="tip" id="tip" hidden></div>
+  <script src="metrics-dials.js"></script>
   <script src="metrics.js"></script>
 </body>
 </html>
