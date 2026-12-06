@@ -194,9 +194,10 @@ const SCHEMAS = {
       restore: obj({ available: B, count: N(), open: N(), medianMinutes: orNull(N()), longestMinutes: orNull(N()) }, ['available', 'count', 'open', 'medianMinutes', 'longestMinutes'])
     }, ['enough', 'minUpdates', 'recordSince', 'updatesKept', 'deployment', 'leadTime', 'changeFailure', 'restore']),
     improving: obj({ available: B, since: orNull(S()), daysKept: N(), weeks: { type: 'object' }, measures: list(obj({ key: S(), name: S(), better: S({ enum: ['up', 'down'] }), unit: S(), first: orNull(N()), last: orNull(N()), now: orNull(N()), arrow: S(), verdict: S({ enum: ['better', 'worse', 'same', 'unknown'] }), sinceFirst: S(), line: S(), note: S(), firstDays: N(), lastDays: N(), nowDays: N() }, ['key', 'name', 'first', 'last', 'now', 'arrow', 'verdict', 'line'])), labels: list({ type: 'object' }) }, ['available', 'measures', 'labels']),
+    moves: orNull(list(obj({ ticket: S(), title: S(), status: S(), measure: S(), outcome: S({ enum: ['kept', 'no change', 'no number', 'not yet'] }), was: orNull(N()), now: orNull(N()), unit: S(), at: orNull(S()) }, ['ticket', 'title', 'measure', 'outcome']))),
     pm: obj({ available: B, days: list({ type: 'object' }) }, ['available', 'days']),
     briefEval: obj({ available: B, on: orNull(S()), passed: orNull(N()), total: orNull(N()), score: orNull(N()) }, ['available'])
-  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'skills', 'findings', 'spend', 'wakes', 'refused', 'leftovers', 'traces', 'pm', 'briefEval', 'dora', 'improving']),
+  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'skills', 'findings', 'spend', 'wakes', 'refused', 'leftovers', 'traces', 'pm', 'briefEval', 'dora', 'improving', 'moves']),
   Command: obj({
     action: S({ minLength: 1, description: 'A command of the world, such as say or idle. GET /channels/{channel} lists them as unknown_action does.' }),
     wait: { type: ['boolean', 'string'], description: 'false sends it and answers at once with its id.' },

@@ -1,5 +1,6 @@
 // What the relay tells a Dev whose PR conflicts with main: the exact steps, and, after a push that did
-// not clear it, the files that still conflict.
+// not clear it, the files that still conflict. The files are read once for each task and head (filesOnce, kept only when the read worked, and two reads at once both run): a
+// pending ask is saved again on each Autopilot tick, and none of those saves runs git fetch again.
 'use strict';
 const { execFile } = require('child_process');
 
@@ -14,13 +15,23 @@ const stuckWords = (jobs) => (jobs || []).length ? ' Your command ' + jobs.map((
 const retry = (pr, head, branch, files, jobs, base = 'main') => 'Your PR ' + pr + ' still conflicts with ' + base + ' at ' + head.slice(0, 7) + ', and your last turn ended without a merge of ' + base + '.' + stuckWords(jobs) + (files && files.length ? ' The conflicting files are: ' + files.join(', ') + '.' : '')
   + ' Run exactly these, one at a time, in your checkout: git fetch origin; git merge origin/' + base + ' --no-edit; git status; edit each conflicting file and keep both sides; git add <file>; git commit --no-edit; npm test, in the foreground; git push origin ' + (branch || 'HEAD') + '. Push nothing else.';
 
+async function readFiles(cwd, base = 'main') {
+  await git(cwd, ['fetch', '-q', 'origin']);
+  const out = await git(cwd, ['merge-tree', '--write-tree', '--name-only', '--no-messages', 'HEAD', 'origin/' + base]).catch((e) => (e && e.stdout ? String(e.stdout) : ''));
+  return [...new Set(out.split('\n').slice(1).map((l) => l.trim()).filter(Boolean))].slice(0, 20);
+}
 async function conflictFiles(cwd, base = 'main') {
   if (!cwd) return [];
-  try {
-    await git(cwd, ['fetch', '-q', 'origin']);
-    const out = await git(cwd, ['merge-tree', '--write-tree', '--name-only', '--no-messages', 'HEAD', 'origin/' + base]).catch((e) => (e && e.stdout ? String(e.stdout) : ''));
-    return [...new Set(out.split('\n').slice(1).map((l) => l.trim()).filter(Boolean))].slice(0, 20);
-  } catch (e) { return []; }
+  return readFiles(cwd, base).catch(() => []);
 }
 
-module.exports = { STEPS, first, again, retry, conflictFiles };
+const kept = new Map();
+async function filesOnce(key, head, read) {
+  const have = kept.get(key);
+  if (have && have.head === head) return have.files;
+  const files = await read();
+  kept.set(key, { head, files });
+  return files;
+}
+
+module.exports = { STEPS, first, again, retry, conflictFiles, readFiles, filesOnce };

@@ -143,3 +143,20 @@ test('a running job does not hold a merge while the push hold covers the reviewe
   assert.strictEqual(holdOf(task(dir), dev('waiting'), now, undefined, head).act, 'wait', 'a Dev at a question still holds');
   assert.strictEqual(holdOf(task(dir, { reviews: { pending: { links: ['x'], count: 1 } } }), job, now, undefined, head).act, 'wait', 'untold news still holds');
 });
+
+test('an untracked iCloud copy of a tracked file holds nothing, and any other change still does', (t) => {
+  const dir = checkout(t);
+  fs.writeFileSync(path.join(dir, 'a 2.txt'), 'one\n');
+  assert.strictEqual(unsavedWork(dir), null);
+  assert.strictEqual(holdOf(task(dir), dev('idle'), now), null);
+  assert.deepStrictEqual(require('../icloud-copies.js').seen(dir), ['a 2.txt'], 'Needs you can name it');
+  fs.writeFileSync(path.join(dir, 'b.txt'), 'new\n');
+  assert.strictEqual(unsavedWork(dir), 'its checkout has uncommitted changes', 'a new file that is no copy');
+  fs.rmSync(path.join(dir, 'b.txt'));
+  fs.writeFileSync(path.join(dir, 'a.txt'), 'two\n');
+  assert.strictEqual(unsavedWork(dir), 'its checkout has uncommitted changes', 'a changed tracked file, beside a copy');
+  sh(dir, 'checkout', '--', 'a.txt');
+  sh(dir, 'add', '-f', 'a 2.txt');
+  assert.strictEqual(unsavedWork(dir), 'its checkout has uncommitted changes', 'a copy that was added is work');
+  assert.deepStrictEqual(require('../icloud-copies.js').seen(dir), []);
+});
