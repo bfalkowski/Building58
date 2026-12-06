@@ -1,0 +1,88 @@
+{
+  "exhibit_version": "0.1.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "5ae60c16c876528eb52def326ceb7d7e4218e1de012822bb920f8fc26e04c420"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1219,
+  "base": "8568de52234499367ea30808f38ac2ae825418f3",
+  "head": "76b3f8807094b56b39e458d476735448d89255b4",
+  "classification": {
+    "kinds": [
+      "code"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code"
+      ],
+      "status": "failed",
+      "details": {
+        "base": {
+          "passed": 2590,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 2589,
+          "failed": 1,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": [
+          "relay/test/review-desk.test.js > test > reviews wait and no session may be stopped: nobody is stopped, Needs you names the wait, and each review starts once a session may be stopped"
+        ]
+      },
+      "author": "builder",
+      "duration_ms": 1871084
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "tests-before-after",
+      "status": "failed",
+      "how_to_fix": "1 test fails on the head, also when run again: relay/test/review-desk.test.js > test > reviews wait and no session may be stopped: nobody is stopped, Needs you names the wait, and each review starts once a session may be stopped. Fix the change so that it passes, and run exhibit check again."
+    }
+  ],
+  "checks_by_author": {
+    "builder": 1,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "node": "26.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-06T13:51:20.685Z"
+}
