@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, until } = require('./helpers.js');
+const { relay, makeRepo, until, writeAnswers } = require('./helpers.js');
 
 const NEWS = /GOT\[[^\]a-z]{0,8}There is news on your pull request/g;
 const pr = (n) => 'https://github.com/o/r/pull/' + n;
@@ -20,7 +20,7 @@ test('review news reaches a session with no task', async (t) => {
   let R = await relay(env, home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const api = {}, prs = {};
-  const say = () => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ api, prs }));
+  const say = () => writeAnswers(ghDir, JSON.stringify({ api, prs }));
   const issue = (n) => api['repos/o/r/issues/' + n + '/comments'] || (api['repos/o/r/issues/' + n + '/comments'] = []);
   const posted = () => { try { return fs.readFileSync(path.join(ghDir, 'posted.log'), 'utf8').split('\n---\n').filter(Boolean); } catch (e) { return []; } };
   const asked = (n) => { try { return fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((c) => c.includes('repos/o/r/issues/' + n + '/comments')).length; } catch (e) { return 0; } };

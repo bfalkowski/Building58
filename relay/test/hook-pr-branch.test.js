@@ -21,8 +21,9 @@ execFileSync('git', ['init', '-q'], { cwd: repo });
 const task = (id) => ({ id, title: 'Work', state: 'building', pr: null, repo, branch: 'task/mine', owner: { terminal: 't-' + id, sessionId: 'session-' + id }, history: [] });
 fs.writeFileSync(process.env.RELAY_TASKS_FILE, JSON.stringify({ test: [task('aaaaaa'), task('bbbbbb'), task('cccccc'), task('dddddd'), task('eeeeee'), task('ffffff')] }));
 const tasks = require('../tasks.js');
+const { writeAnswers } = require('./helpers.js');
 const link = (n) => 'https://github.com/o/r/pull/' + n;
-fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: {
+writeAnswers(ghDir, JSON.stringify({ prs: {
   [link(1)]: { headRefName: 'task/mine', isCrossRepository: false },
   [link(2)]: { headRefName: 'task/other', isCrossRepository: false },
   [link(3)]: { headRefName: 'task/mine', isCrossRepository: true },

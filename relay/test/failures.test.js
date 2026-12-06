@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, sleep, until, sessionToken } = require('./helpers.js');
+const { relay, makeRepo, removeDir, sleep, until, sessionToken, writeAnswers } = require('./helpers.js');
 
 const url = (n) => 'https://github.com/acme/widgets/pull/' + n;
 const RUN = 'https://github.com/acme/widgets/actions/runs/777/job/1';
@@ -27,7 +27,7 @@ test('a failure on two PRs: one channel, both Devs told, the fix tells the other
   git(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   git(repo, 'push', '-q', 'origin', 'main');
   await R.call('POST', '/reviews', { auto: false });
-  const answers = (prs) => fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs }));
+  const answers = (prs) => writeAnswers(gh, JSON.stringify({ prs }));
   const rollup = (n, checks, state, extra) => ({ [url(n)]: Object.assign({ state: state || 'OPEN', headRefOid: String(n).repeat(40).slice(0, 40), statusCheckRollup: checks }, extra || {}) });
   const hook = async (s, event) => { await R.hook({ session_id: s.sessionId.slice(0, 12), ...event }); await sleep(150); };
   const taskOf = async (id) => (await R.call('GET', '/tasks/' + id)).body.task;

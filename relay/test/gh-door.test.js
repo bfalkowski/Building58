@@ -6,17 +6,14 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
+const { writeAnswers } = require('./helpers.js');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gh-door-'));
 process.env.FAKE_GH_DIR = dir;
 process.env.GH_CMD = path.join(__dirname, 'fake-gh.js');
 process.env.RELAY_GH_BUDGET = 'off';
 const PR = 'https://github.com/o/r/pull/7';
-const say = (more) => {
-  const next = path.join(dir, 'answers.json.next');
-  fs.writeFileSync(next, JSON.stringify(Object.assign({ prs: { [PR]: { state: 'OPEN', headRefOid: 'abc', statusCheckRollup: [] } } }, more)));
-  fs.renameSync(next, path.join(dir, 'answers.json'));
-};
+const say = (more) => writeAnswers(dir, JSON.stringify(Object.assign({ prs: { [PR]: { state: 'OPEN', headRefOid: 'abc', statusCheckRollup: [] } } }, more)));
 say({});
 const door = require('../gh.js');
 const calls = () => (fs.existsSync(path.join(dir, 'calls.log')) ? fs.readFileSync(path.join(dir, 'calls.log'), 'utf8') : '').split('\n').filter((l) => l.startsWith('pr view'));

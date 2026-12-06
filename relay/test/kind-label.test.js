@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, until, removeDir, ROOT } = require('./helpers.js');
+const { relay, makeRepo, until, removeDir, ROOT, writeAnswers } = require('./helpers.js');
 
 const PR = 'https://github.com/acme/widgets/pull/7';
 
@@ -33,7 +33,7 @@ test('a task\'s PR gets its ticket\'s kind label once the task links the PR, and
 
 function direct() {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const answers = (x) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify(x));
+  const answers = (x) => writeAnswers(ghDir, JSON.stringify(x));
   const log = (name) => { try { return fs.readFileSync(path.join(ghDir, name), 'utf8').trim().split('\n'); } catch (e) { return []; } };
   return { ghDir, answers, log };
 }

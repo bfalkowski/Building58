@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { pushHead, relay, makeRepo, removeDir, until, sessionToken } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';
@@ -41,7 +41,7 @@ async function office(t) {
   pushHead(wt, origin); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
   const head = sh(wt, 'rev-parse', 'HEAD');
   const comments = [{ id: 102, html_url: NEWS, body: 'Please also rename the helper.', created_at: new Date().toISOString(), user: { login: 'someone' } }];
-  const answer = (list) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': list } }));
+  const answer = (list) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': list } }));
   answer(comments);
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
   await say(dev, 'Stop');
@@ -100,7 +100,7 @@ test('a new untold comment at the same head brings the Dev back again', async (t
   const o = await office(t);
   await mergeVerdict(o);
   const first = await until(async () => { const y = await o.task(); return y.worker && y.worker.terminal !== o.dev.id && y; }, 'the Dev brought back');
-  const file = path.join(o.ghDir, 'answers.json'), edit = (f) => { const a = JSON.parse(fs.readFileSync(file, 'utf8')); f(a); fs.writeFileSync(file, JSON.stringify(a)); };
+  const file = path.join(o.ghDir, 'answers.json'), edit = (f) => { const a = JSON.parse(fs.readFileSync(file, 'utf8')); f(a); writeAnswers(path.dirname(file), JSON.stringify(a)); };
   edit((a) => { a.prs[PR].mergeStateStatus = 'BLOCKED'; });
   await told(o, first);
   await o.R.call('POST', '/terminals/' + first.worker.terminal + '/stop', {});

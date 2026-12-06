@@ -13,7 +13,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { pushHead, relay, makeRepo, removeDir, until, sessionToken } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
 const { summarize } = require('../office-hook.js');
 const { prBrief } = require('../../office/reviews.js');
 const { reviewPostFor } = require('../autopilot-plan.js');
@@ -48,7 +48,7 @@ test('a posted review stays linked to its verdict, whatever comes after it', asy
   const x = await until(async () => (await R.call('GET', '/tasks')).body.tasks[0], 'the task'), wt = x.worktree;
   const dev = (await terminals()).find((y) => y.id === x.worker.terminal);
   let n = 0, head;
-  const answers = (api) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: Object.assign({ 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] }, api) }));
+  const answers = (api) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: Object.assign({ 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] }, api) }));
   // The Dev pushes a new head, so a merge verdict on the old one no longer merges.
   const push = async () => {
     fs.writeFileSync(path.join(wt, 'a.txt'), 'hello ' + (++n) + '\n');

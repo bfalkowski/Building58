@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, sleep, until, sessionToken, sessionTokens, ROOT } = require('./helpers.js');
+const { relay, makeRepo, sleep, until, sessionToken, sessionTokens, ROOT, writeAnswers } = require('./helpers.js');
 
 const PR = 'https://github.com/o/r/pull/7';
 const POINTER = /GOT\[[^\]a-z]{0,8}The room chat board has/g;  // what the fake claude got, not the echo of typing
@@ -15,7 +15,7 @@ test('the chat board', async (t) => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-chat-')));
   const ghDir = path.join(home, 'gh');
   fs.mkdirSync(ghDir);
-  const answers = (a) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify(a));
+  const answers = (a) => writeAnswers(ghDir, JSON.stringify(a));
   const views = () => { try { return fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((c) => c.startsWith('pr view ' + PR)).length; } catch (e) { return 0; } };
   answers({});
   const R = await relay({ FAKE_CLAUDE_REPROMPT: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_CHAT_POLL_SECONDS: '1', RELAY_CHAT_KEEP: '5' }, home);
@@ -276,7 +276,7 @@ test('a closed PR is asked about less often', async (t) => {
   fs.mkdirSync(ghDir);
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_CHAT_POLL_SECONDS: '1' }, home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'CLOSED', statusCheckRollup: [] } } }));
+  writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'CLOSED', statusCheckRollup: [] } } }));
   const views = () => { try { return fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((c) => c.startsWith('pr view ' + PR + ' --json state')).length; } catch (e) { return 0; } };
   const repo = makeRepo(home);
   const ticket = (await R.call('POST', '/tickets', { title: 'Closed', repo })).body.ticket;

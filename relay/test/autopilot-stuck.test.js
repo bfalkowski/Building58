@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, writeAnswers } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const commit = (cwd, file, text, message) => {
@@ -143,7 +143,7 @@ test('an update waits on a session in a turn, Autopilot still merges a task it s
   pushHead(task.worktree, origin);
   sh(task.worktree, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');  // as a real push records it, so nothing is unpushed (relay/merge-hold.js)
   const head = sh(task.worktree, 'rev-parse', 'HEAD');
-  fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  writeAnswers(gh, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
   await say(task.owner.sessionId, 'UserPromptSubmit');
   await say(task.owner.sessionId, 'PostToolUse', { pr_url: PR, cwd: task.worktree });
   await say(task.owner.sessionId, 'Stop');
@@ -160,7 +160,7 @@ test('an update waits on a session in a turn, Autopilot still merges a task it s
 
   // Once GitHub shows it merged, the task is done. The PR was in the project, not the relay's repo, so the
   // merge is not fetched into the waiting update and the relay's folder is not touched.
-  fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'MERGED', headRefOid: head, mergeStateStatus: 'UNKNOWN', statusCheckRollup: GREEN } } }));
+  writeAnswers(gh, JSON.stringify({ prs: { [PR]: { state: 'MERGED', headRefOid: head, mergeStateStatus: 'UNKNOWN', statusCheckRollup: GREEN } } }));
   await until(async () => (await taskOf(ticket)).state === 'done', 'the task to be done');
   const still = (await R.call('GET', '/update')).body.update;
   assert.notStrictEqual(still.to, mergedMain, 'a project merge is not pulled into the relay\'s update');
@@ -205,7 +205,7 @@ test('a merge in the relay\'s own repo joins the waiting update, so the update g
   pushHead(task.worktree, relayOrigin);
   sh(task.worktree, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
   const head = sh(task.worktree, 'rev-parse', 'HEAD');
-  fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  writeAnswers(gh, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
   await say(task.owner.sessionId, 'UserPromptSubmit');
   await say(task.owner.sessionId, 'PostToolUse', { pr_url: PR, cwd: task.worktree });
   await say(task.owner.sessionId, 'Stop');
@@ -219,7 +219,7 @@ test('a merge in the relay\'s own repo joins the waiting update, so the update g
   await say(r.sessionId, 'Stop');
   await until(() => merged().includes(PR + ' --merge --match-head-commit ' + head), 'Autopilot to merge while the update waits');
 
-  fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'MERGED', headRefOid: head, mergeStateStatus: 'UNKNOWN', statusCheckRollup: GREEN } } }));
+  writeAnswers(gh, JSON.stringify({ prs: { [PR]: { state: 'MERGED', headRefOid: head, mergeStateStatus: 'UNKNOWN', statusCheckRollup: GREEN } } }));
   await until(async () => (await taskOf(ticket)).state === 'done', 'the task to be done');
   const joined = await until(async () => { const x = (await R.call('GET', '/update')).body.update; return x && x.to === mergedMain && x; }, 'the merge to join the waiting update');
   assert.strictEqual(joined.state, 'waiting', 'the update still waits for the session in its turn');

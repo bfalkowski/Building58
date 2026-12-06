@@ -10,7 +10,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, ROOT } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, ROOT, writeAnswers } = require('./helpers.js');
 
 const CLI = path.join(ROOT, 'relay', 'ticket.js');
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -37,7 +37,7 @@ async function office(t, env, home) {
   o.finish = async (s) => { await o.say(s, 'UserPromptSubmit'); await o.say(s, 'Stop'); await sleep(150); };
   o.terminals = async () => (await o.R.call('GET', '/terminals')).body.terminals;
   // What gh pr view prints for the PR, and the files GitHub lists for it.
-  o.answer = (pr) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: Object.assign({ state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN }, pr) },
+  o.answer = (pr) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: Object.assign({ state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN }, pr) },
     api: { 'repos/acme/widgets/pulls/7/files': o.files.map((f) => ({ filename: f })) } }));
   o.watch = async () => (await o.R.call('GET', '/pr-watch')).body;
   o.line = async () => (await o.watch()).prs.find((p) => p.pr === PR) || {};
@@ -227,7 +227,7 @@ test('a task with no PR finds the open PR whose head is its branch, and no other
   const R = o.R, branch = o.task.branch;
   const prOf = async () => (await R.call('GET', '/tasks/' + o.task.id)).body.task.pr;
   const OTHER = 'https://github.com/acme/widgets/pull/9', MINE = PR;
-  const list = (lists) => fs.writeFileSync(path.join(o.ghDir, 'answers.json'), JSON.stringify({ lists }));
+  const list = (lists) => writeAnswers(o.ghDir, JSON.stringify({ lists }));
   list({ [branch]: [{ url: OTHER, headRefName: 'someone-elses', isCrossRepository: false }, { url: 'https://github.com/acme/widgets/pull/8', headRefName: branch, isCrossRepository: true }], other: [{ url: MINE, headRefName: 'other', isCrossRepository: false }] });
   await sleep(2500);
   assert.strictEqual(await prOf(), null, 'a PR on another branch, or from a fork, is not taken');
@@ -261,7 +261,7 @@ test('a task with no PR finds the open PR whose head is its branch, and no other
 test('a task with no PR is not looked up while the hourly GitHub budget is used up', async (t) => {
   const o = await office(t, { RELAY_REVIEW_POLL_SECONDS: '1' });
   const reset = Math.floor(Date.now() / 1000) + 3600, bucket = { limit: 5000, remaining: 10, reset };
-  fs.writeFileSync(path.join(o.ghDir, 'answers.json'), JSON.stringify({ api: { rate_limit: { resources: { core: bucket, graphql: bucket } } } }));
+  writeAnswers(o.ghDir, JSON.stringify({ api: { rate_limit: { resources: { core: bucket, graphql: bucket } } } }));
   const asks = () => (fs.readFileSync(path.join(o.ghDir, 'calls.log'), 'utf8').match(/^pr list /gm) || []).length;
   await until(async () => /rate_limit/.test(fs.readFileSync(path.join(o.ghDir, 'calls.log'), 'utf8')), 'the relay to read its limit', 900);
   await sleep(1500);
@@ -274,7 +274,7 @@ test('a PR found by its branch gets its first review, with the PR watch off', as
   const o = await office(t, { RELAY_REVIEW_POLL_SECONDS: '1' });
   const R = o.R, branch = o.task.branch;
   o.commit(true);
-  fs.writeFileSync(path.join(o.ghDir, 'answers.json'), JSON.stringify({ lists: { [branch]: [{ url: PR, headRefName: branch, isCrossRepository: false }] } }));
+  writeAnswers(o.ghDir, JSON.stringify({ lists: { [branch]: [{ url: PR, headRefName: branch, isCrossRepository: false }] } }));
   await until(async () => (await R.call('GET', '/tasks/' + o.task.id)).body.task.pr === PR, 'the task to find its PR by its branch');
   assert.strictEqual((await o.watch()).on, false);
   await until(async () => (await o.terminals()).find((x) => x.role === 'reviewer' && x.pr === PR), 'a reviewer for the PR found by its branch');
@@ -285,7 +285,7 @@ test('a PR found by its branch that already has a review record gets no second r
   const o = await office(t, { RELAY_REVIEW_POLL_SECONDS: '1' });
   const R = o.R, branch = o.task.branch;
   o.commit(true);
-  const lists = (...tasks) => fs.writeFileSync(path.join(o.ghDir, 'answers.json'), JSON.stringify({ lists: Object.fromEntries(tasks.map((b) => [b, [{ url: PR, headRefName: b, isCrossRepository: false }]])) }));
+  const lists = (...tasks) => writeAnswers(o.ghDir, JSON.stringify({ lists: Object.fromEntries(tasks.map((b) => [b, [{ url: PR, headRefName: b, isCrossRepository: false }]])) }));
   lists(branch);
   const r1 = await until(async () => (await o.terminals()).find((x) => x.role === 'reviewer' && x.pr === PR), 'the first review');
   const token = { 'X-Office-Token': await until(() => { try { return sessionToken(r1.sessionId); } catch (e) { return null; } }, 'its token') };
@@ -373,7 +373,7 @@ for (const end of ['Stop', 'StopFailure']) test('a fix review, then a Dev reply 
   o.answer({ headRefOid: head });
   const answers = JSON.parse(fs.readFileSync(path.join(o.ghDir, 'answers.json'), 'utf8'));
   answers.api['repos/acme/widgets/issues/7/comments'] = [{ id: 7, html_url: PR + '#issuecomment-7', body: '<!-- office:dev -->\n' + reply, created_at: new Date().toISOString(), user: { login: 'dev' } }];
-  fs.writeFileSync(path.join(o.ghDir, 'answers.json'), JSON.stringify(answers));
+  writeAnswers(o.ghDir, JSON.stringify(answers));
   await sleep(1500);
   assert.ok(!(await o.terminals()).some((x) => x.role === 'reviewer' && x.pr === PR), 'no review starts before the Dev answers');
   await o.say(o.dev, 'UserPromptSubmit');

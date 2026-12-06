@@ -9,6 +9,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
+const { writeAnswers } = require('./helpers.js');
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-review-clock-')));
 const ghDir = path.join(home, 'gh');
@@ -41,7 +42,7 @@ const api = {
   'repos/o/r/issues/14/comments': [comment(14, 1401, '2020-01-01T00:00:00Z')],
   'repos/o/r/issues/17/comments': [comment(17, 1701, '2026-11-03T11:00:01Z')],
 };
-fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ api }));
+writeAnswers(ghDir, JSON.stringify({ api }));
 
 const fake = {
   all: () => [], leadOf: () => null, notSafeToType: () => 'ended', onWork: () => {}, onEnd: () => {}, find: () => null, typeIfSafe: () => {},

@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, until } = require('./helpers.js');
+const { relay, makeRepo, until, writeAnswers } = require('./helpers.js');
 const history = require('../review-history.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -17,7 +17,7 @@ test('the third review of a PR is given rounds 1 and 2, and the first is not', a
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir }, null, { autoReview: true }), repo = makeRepo(R.home);
   t.after(R.stop);
-  const answers = (items) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ api: { 'repos/acme/widgets/issues/51/comments': items } }));
+  const answers = (items) => writeAnswers(ghDir, JSON.stringify({ api: { 'repos/acme/widgets/issues/51/comments': items } }));
   answers([]);
   const origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);

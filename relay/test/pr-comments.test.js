@@ -6,7 +6,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { spawnSync } = require('child_process');
-const { relay, makeRepo, removeDir, sleep, until, ROOT } = require('./helpers.js');
+const { relay, makeRepo, removeDir, sleep, until, ROOT, writeAnswers } = require('./helpers.js');
 
 const PR = 'https://github.com/o/r/pull/7';
 const ISSUE = 'repos/o/r/issues/7/comments', REVIEWS = 'repos/o/r/pulls/7/reviews', INLINE = 'repos/o/r/pulls/7/comments';
@@ -21,7 +21,7 @@ test('review comments reach the Dev', async (t) => {
   let R = await relay(env, home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   // Written whole and then renamed, so a gh call never reads half a file and takes it for no answers.
-  const answers = (a) => { const tmp = path.join(ghDir, 'answers.json.tmp'); fs.writeFileSync(tmp, JSON.stringify(a)); fs.renameSync(tmp, path.join(ghDir, 'answers.json')); };
+  const answers = (a) => writeAnswers(ghDir, JSON.stringify(a));
   const calls = () => { try { return fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter(Boolean); } catch (e) { return []; } };
   const posted = () => { try { return fs.readFileSync(path.join(ghDir, 'posted.log'), 'utf8').split('\n---\n').filter(Boolean); } catch (e) { return []; } };
   const api = { [ISSUE]: [], [REVIEWS]: [], [INLINE]: [] };
@@ -179,7 +179,7 @@ async function office(t, extra) {
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_REVIEW_POLL_SECONDS: '1', ...(extra || {}) }, home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const api = {};
-  const say = () => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ api }));
+  const say = () => writeAnswers(ghDir, JSON.stringify({ api }));
   const posted = () => { try { return fs.readFileSync(path.join(ghDir, 'posted.log'), 'utf8').split('\n---\n').filter(Boolean); } catch (e) { return []; } };
   say();
   const repo = makeRepo(home);

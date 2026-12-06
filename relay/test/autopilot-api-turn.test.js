@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { pushHead, relay, makeRepo, removeDir, until, sessionToken } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
 const { prBrief } = require('../../office/reviews.js');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
@@ -36,7 +36,7 @@ test('a PR whose head holds the API merge before it merges is not asked to merge
     const head = sh(wt, 'rev-parse', 'HEAD');
     prs[PR(n)] = { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN };
     api['repos/acme/widgets/pulls/' + n + '/files'] = [{ filename: 'docs/openapi.json' }];
-    fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs, api }));
+    writeAnswers(ghDir, JSON.stringify({ prs, api }));
     return head;
   };
   const dev = async (n, task) => {

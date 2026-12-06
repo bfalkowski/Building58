@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, until } = require('./helpers.js');
+const { relay, makeRepo, removeDir, until, writeAnswers } = require('./helpers.js');
 const { stateOf } = require('../main-ci.js');
 const { listOf } = require('../needs-you-plan.js');
 
@@ -43,7 +43,7 @@ test('Needs you puts a red main after desks and before a merge', () => {
 
 test('a red main holds Autopilot and shows in Needs you and on the Floor, and a pass clears it', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-main-ci-'));
-  const answer = (runs) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ runs }));
+  const answer = (runs) => writeAnswers(ghDir, JSON.stringify({ runs }));
   answer([FAILED, run()]);
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_MAIN_CI_POLL_SECONDS: '1', RELAY_AUTOPILOT_AT_ONCE: '3', RELAY_WIP_LIMIT: '8' });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });

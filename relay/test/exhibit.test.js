@@ -14,7 +14,7 @@ const want = { repo: 'acme/widgets', pr: '7', head: HEAD };
 
 function withGh(answers) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-exhibit-'));
-  fs.writeFileSync(path.join(dir, 'answers.json'), JSON.stringify(answers));
+  writeAnswers(dir, JSON.stringify(answers));
   process.env.GH_CMD = path.join(__dirname, 'fake-gh.js');
   process.env.FAKE_GH_DIR = dir;
   delete require.cache[require.resolve('../gh.js')];
@@ -24,6 +24,7 @@ function withGh(answers) {
 const AT = 'repos/acme/widgets/contents/prs/7/' + HEAD + '.json';
 
 const { verdictOf } = require('../exhibit.js');
+const { writeAnswers } = require('./helpers.js');
 
 test('it reads the verdict of an exhibit stored for this PR, head and repo', () => {
   assert.deepStrictEqual(verdictOf(stored(), want), { verdict: 'meets_policy', commit: HEAD });

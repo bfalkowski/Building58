@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { until } = require('./helpers.js');
+const { until, writeAnswers } = require('./helpers.js');
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-review-gaps-')));
 const ghDir = path.join(home, 'gh');
@@ -30,7 +30,7 @@ fs.writeFileSync(process.env.RELAY_TASKS_FILE, JSON.stringify({ test: [
   task('dddddd', 't4', 'session-four-000'),
   task('eeeeee', 't9', 'session-nine-0000'),
 ] }));
-fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({}));
+writeAnswers(ghDir, JSON.stringify({}));
 
 // t4, the session task dddddd started in, is gone: it is not in the list.
 const sessions = [dev('t1', 'session-one-0000')];
@@ -94,12 +94,12 @@ test('a note on the PR still owed when the task is Done is posted once, and not 
 
 test('a note that cannot be posted when the task is Done is dropped, with a note on the task', async () => {
   // Task cccccc owes a note on PR 8. gh fails, then the task goes to Done, so the relay gives the note up.
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ fail: 'HTTP 404: Not Found' }));
+  writeAnswers(ghDir, JSON.stringify({ fail: 'HTTP 404: Not Found' }));
   const t = byId('cccccc');
   tasks.setState('test', t, 'done', 'you');
   try {
     await until(() => t.reviews.owesPost === null, 'the owed note dropped');
-  } finally { fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({})); }
+  } finally { writeAnswers(ghDir, JSON.stringify({})); }
   assert.ok(t.history.some((h) => /Could not say on the PR that the Dev was told, and the task is done, so the relay stopped trying: HTTP 404/.test(h.note || '')), JSON.stringify(t.history));
   assert.strictEqual(posted().filter((p) => p.includes('pull/8')).length, 0);
 });

@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, until } = require('./helpers.js');
+const { relay, makeRepo, until, writeAnswers } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const commit = (cwd, file, text) => { fs.writeFileSync(path.join(cwd, file), text); sh(cwd, 'add', file); sh(cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'change ' + file); return sh(cwd, 'rev-parse', 'HEAD'); };
@@ -23,7 +23,7 @@ test('a review of a PR with no refs/pull ref fetches its branch by name', async 
   sh(repo, 'checkout', '-q', '-b', 'feature');
   const tip = commit(repo, 'pr.txt', 'the pr\n');
   const refs = () => sh(repo, 'for-each-ref', '--format=%(refname)', 'refs/office');
-  const answer = (view) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify(view === null ? { fail: 'gh is down' } : { prs: { [PR]: view } }));
+  const answer = (view) => writeAnswers(ghDir, JSON.stringify(view === null ? { fail: 'gh is down' } : { prs: { [PR]: view } }));
   const view = (extra) => Object.assign({ headRefName: 'feature', headRefOid: tip, headRepository: { name: 'widgets' }, headRepositoryOwner: { login: 'acme' } }, extra);
   const review = () => R.call('POST', '/checkouts', { from: repo, pr: PR });
   const refused = async (message) => {

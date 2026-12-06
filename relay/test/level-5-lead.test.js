@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT } = require('./helpers.js');
+const { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers } = require('./helpers.js');
 const { leadBrief, AUTOPILOT } = require('../lead-brief.js');
 
 const CLI = path.join(ROOT, 'relay', 'ticket.js');
@@ -41,7 +41,7 @@ test('at level 5 the Lead keeps stops and moving merged tasks to Done, and nothi
   git(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   git(repo, 'push', '-q', 'origin', 'main');
   await R.call('POST', '/reviews', { auto: false });
-  const answers = (a) => fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify(a));
+  const answers = (a) => writeAnswers(gh, JSON.stringify(a));
   const hook = async (s, event) => { await R.hook({ session_id: s.sessionId.slice(0, 12), ...event }); await sleep(150); };
   const finish = async (s) => { await hook(s, { hook_event_name: 'UserPromptSubmit', title: '' }); await hook(s, { hook_event_name: 'Stop' }); };
   const running = async (s) => (await R.call('GET', '/terminals')).body.terminals.some((x) => x.id === s.id);

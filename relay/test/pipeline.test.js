@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, until, sleep } = require('./helpers.js');
+const { relay, makeRepo, removeDir, until, sleep, writeAnswers } = require('./helpers.js');
 const { stateOf, gate, failedOf, failingOf, hasAggregate } = require('../pipeline.js');
 
 const PASSED = { __typename: 'CheckRun', name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' };
@@ -98,7 +98,7 @@ test('automatic reviews wait for a green pipeline', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   t.after(() => removeDir(ghDir));
   const prs = {};
-  const answer = (pr, head, checks, state) => { prs[pr] = { state: state || 'OPEN', headRefOid: head, statusCheckRollup: checks }; fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs })); };
+  const answer = (pr, head, checks, state) => { prs[pr] = { state: state || 'OPEN', headRefOid: head, statusCheckRollup: checks }; writeAnswers(ghDir, JSON.stringify({ prs })); };
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_PIPELINE_POLL_SECONDS: '1', RELAY_PIPELINE_NO_CHECKS_MS: '2000' }, null, { autoReview: true });
   t.after(R.stop);
   const repo = makeRepo(R.home);
@@ -169,7 +169,7 @@ test('automatic reviews wait for a green pipeline', async (t) => {
   });
 
   await t.test('conflict: no review, the Dev gets the steps, then the files after a push that did not clear it', async () => {
-    const d = await dev(), pr = PR(6), dirty = (head, checks) => { prs[pr] = { state: 'OPEN', headRefOid: head, mergeStateStatus: 'DIRTY', mergeable: 'CONFLICTING', statusCheckRollup: checks }; fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs })); };
+    const d = await dev(), pr = PR(6), dirty = (head, checks) => { prs[pr] = { state: 'OPEN', headRefOid: head, mergeStateStatus: 'DIRTY', mergeable: 'CONFLICTING', statusCheckRollup: checks }; writeAnswers(ghDir, JSON.stringify({ prs })); };
     dirty(commit(pr), []);
     await opens(d, pr);
     await noReviewer(pr, 'it conflicts with main');
@@ -296,7 +296,7 @@ test('automatic reviews wait for a green pipeline', async (t) => {
 test('the Board shows a task in review with a running or failed pipeline as waiting on it', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   t.after(() => removeDir(ghDir));
-  const answer = (checks, state) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR(9)]: { state: state || 'OPEN', headRefOid: 'a'.repeat(40), statusCheckRollup: checks } } }));
+  const answer = (checks, state) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR(9)]: { state: state || 'OPEN', headRefOid: 'a'.repeat(40), statusCheckRollup: checks } } }));
   answer([RUNNING]);
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_PIPELINE_POLL_SECONDS: '1' });
   t.after(R.stop);

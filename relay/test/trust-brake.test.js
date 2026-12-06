@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { relay, makeRepo, until, removeDir } = require('./helpers.js');
+const { relay, makeRepo, until, removeDir, writeAnswers } = require('./helpers.js');
 
 const PR = 'https://github.com/acme/widgets/pull/7';
 
@@ -24,7 +24,7 @@ async function room(extra) {
     for (let i = 0; i < times; i++) {
       const want = ++run.count;
       const head = String(++n).padStart(40, 'a');
-      fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', statusCheckRollup: [{ name, status: 'COMPLETED', conclusion: 'FAILURE' }] } } }));
+      writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', statusCheckRollup: [{ name, status: 'COMPLETED', conclusion: 'FAILURE' }] } } }));
       await until(async () => ((await call('GET', '/manager')).body.checks.find((c) => c.pr === PR && c.name === name) || { commits: 0 }).commits === want, 'the look at ' + head.slice(0, 3));
     }
   };

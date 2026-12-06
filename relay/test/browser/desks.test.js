@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const path = require('path');
 const fs = require('fs');
 const { execFileSync } = require('child_process');
-const { makeRepo, until, sleep } = require('../helpers.js');
+const { makeRepo, until, sleep, writeAnswers } = require('../helpers.js');
 const { office, pageTest } = require('./page.js');
 
 let o, ghDir;
@@ -61,7 +61,7 @@ pageTest('a reviewer sits in the card of the Dev whose PR it reviews, and the ca
   const repo = makeRepo(R.home, 'pair-repo'), PR = 'https://github.com/o/r/pull/31', LONE = 'https://github.com/o/r/pull/77';
   const built = await dev(repo, 'Work with a PR');
   const mine = (await R.call('GET', '/tasks')).body.tasks.find((x) => x.id === built.task.id), wt = mine.worktree;
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { headRefName: mine.branch, isCrossRepository: false } } }));
+  writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { headRefName: mine.branch, isCrossRepository: false } } }));
   await R.hook({ session_id: built.task.owner.sessionId.slice(0, 12), hook_event_name: 'PostToolUse', pr_url: PR, cwd: wt });
   const reviewer = (await R.call('POST', '/terminals', { cwd: repo, role: 'reviewer', pr: PR, title: 'Review' })).body;
   const lone = (await R.call('POST', '/terminals', { cwd: repo, role: 'reviewer', pr: LONE, title: 'Review' })).body;

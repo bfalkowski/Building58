@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, until } = require('./helpers.js');
+const { relay, makeRepo, removeDir, until, writeAnswers } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = (n) => 'https://github.com/acme/widgets/pull/' + n;
@@ -26,7 +26,7 @@ test('a review starts for a hooked link on the task\'s branch, not for one from 
   const x = await until(async () => (await R.call('GET', '/tasks')).body.tasks[0], 'the task');
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
   const dev = (await terminals()).find((y) => y.id === x.worker.terminal);
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: {
+  writeAnswers(ghDir, JSON.stringify({ prs: {
     [PR(1)]: { headRefName: x.branch, isCrossRepository: false },
     [PR(2)]: { headRefName: 'task/other', isCrossRepository: false },
     [PR(3)]: { headRefName: x.branch, isCrossRepository: true },
