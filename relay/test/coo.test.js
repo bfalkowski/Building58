@@ -289,3 +289,20 @@ test('a task Autopilot took back by itself after a stall is no wait on the perso
   assert.strictEqual(run.outcome, 'stuck');
   assert.strictEqual(run.stuckMinutes, 5);
 });
+
+test('a task with a second PR counts as merged when that PR merges, not when the first did', async (t) => {
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-coo-')));
+  const one = task('ccccc1', 'T-1', 'A lamp on the desk', 'in_review', [
+    { at: at(9), type: 'created', to: 'building', by: 'you' }, { at: at(9, 30), type: 'pr', pr: PR(1) }, { at: at(10), type: 'merged', pr: PR(1) },
+    { at: at(11), type: 'pr', pr: PR(2) }
+  ], { pr: PR(2) });
+  fs.mkdirSync(path.join(home, '.office-world'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.office-world', 'tasks.json'), JSON.stringify({ t: [one] }));
+  fs.writeFileSync(path.join(home, '.office-world', 'tickets.json'), JSON.stringify({ t: { next: 2, tickets: [{ id: 'T-1', title: one.title, body: '', status: 'started', priority: 'normal', repo: '/nowhere', base: 'main', blockedBy: [], createdBy: 'you', createdAt: at(8), updatedAt: at(11) }] } }));
+  const R = await relay({}, home);
+  t.after(async () => { await R.kill(); await R.remove(); });
+  const measures = (await R.call('GET', '/officers/coo/measures')).body.measures;
+  const run = measures.runs.find((x) => x.ticket === 'T-1');
+  assert.strictEqual(run.mergedAt, null, 'PR 2 is still open');
+  assert.strictEqual(run.outcome, 'open');
+});
