@@ -42,6 +42,7 @@ const wakeSpend = require('./wake-spend.js');
 const skills = require('./skills.js');
 const skillSteps = require('./skill-steps.js');
 const history = require('./ticket-history.js');
+const { oneLine } = require('./clean.js');
 const updates = require('./updates.js');
 
 const FILE = state.file('metrics.json', 'RELAY_METRICS_FILE');
@@ -218,7 +219,7 @@ async function handle(req, res, channel, rest, ctx) {
   noteProgress(channel, now);
   const data = plan.build(inputOf(channel, range, now));
   data.improving = improvingOf(channel, now);
-  data.moves = await require('./moves-outcome.js').listOf(channel).catch((e) => { console.error('The improvement list could not read the tickets: ' + e.message); return null; });
+  data.moves = await require('./moves-outcome.js').listOf(channel).catch((e) => { console.error('The improvement list could not read the tickets: ' + oneLine(e.message, 300)); return null; });
   if (format === 'csv') ctx.send(res, 200, plan.csv(data), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="building58-metrics-' + range + '.csv"' });
   else ctx.send(res, 200, data);
   return true;
