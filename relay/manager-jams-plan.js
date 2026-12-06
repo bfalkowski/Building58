@@ -2,16 +2,17 @@
 // jams. A cause is a kind of jam logged BURST times or more in one day. Each cause has one ticket: the first look
 // files it with the jams as evidence, and a later look that sees new jams of the kind adds them to that ticket. When
 // the ticket is done, three or more new jams of the kind make a new ticket. A rejected ticket is the person's answer,
-// so nothing is filed again for it. Jams signed autopilot or the relay are records of work the room did itself (a
-// red-CI lift, a flake rerun, a refused push it told the Dev about), not stalls fixed by hand, so they are no cause. Metrics skips them too, and Lead,
-// room and pause notes as well (relay/metrics-plan.js), which this still counts.
+// so nothing is filed again for it. Jams signed autopilot, the relay, Lead or room are records of work the room did
+// itself (a red-CI lift, a flake rerun, a refused push it told the Dev about, a shared failure channel that the Devs
+// fix in their own PRs, relay/failures.js), not stalls fixed by hand, so they are no cause. Metrics skips the same four
+// signatures (relay/metrics-plan.js). Pause notes are still counted here, on purpose.
 'use strict';
 const { oneLine, keepLines } = require('./clean.js');
 
 const DAY = 24 * 60 * 60 * 1000;
 const BURST = 3;
 const SHOWN = 8;
-const HANDLED = ['autopilot', 'the relay'];
+const HANDLED = ['autopilot', 'the relay', 'Lead', 'room'];
 
 function bursts(jams, now) {
   const by = new Map();

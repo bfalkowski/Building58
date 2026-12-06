@@ -10,7 +10,7 @@ const jamsMod = require('../manager-jams.js');
 const NOW = Date.parse('2026-11-25T12:00:00.000Z');
 const jam = (kind, minutesAgo, by) => ({ at: new Date(NOW - minutesAgo * 60000).toISOString(), kind, ticket: null, pr: null, since: null, fix: 'Fixed by hand.', by: by || 'you' });
 
-test('a cause is a kind of jam logged three times in a day, by anyone but Autopilot or the relay', () => {
+test('a cause is a kind of jam logged three times in a day, by anyone but Autopilot, the relay, Lead or room', () => {
   const list = [jam('flake-blocks', 10), jam('flake-blocks', 600), jam('flake-blocks', 1500), jam('dev-idle', 5), jam('dev-idle', 6), jam('main-red', 1, 'autopilot'), jam('main-red', 2, 'autopilot'), jam('main-red', 3, 'autopilot')];
   assert.deepStrictEqual(plan.bursts(list, NOW).map((b) => [b.kind, b.count]), [], 'two in a day and one a day old is not three');
   list.push(jam('flake-blocks', 20));
@@ -24,6 +24,15 @@ test('jams the relay signed for its own red-CI lift are records, not a cause, an
   assert.deepStrictEqual(plan.bursts(mixed, NOW), [], 'two by hand are not three');
   assert.deepStrictEqual(plan.bursts(mixed.concat(jam('push-hold-red-ci', 60)), NOW).map((b) => b.count), [3], 'only those by hand count');
   assert.strictEqual(plan.outcomeOf({ kind: 'push-hold-red-ci', before: 4, fixedAt: NOW - 24 * 3600000 }, list, NOW).after, 0);
+});
+
+test('jams signed Lead or room, such as a shared failure channel, are records like Metrics skips them, not a cause', () => {
+  for (const by of ['Lead', 'room']) {
+    const list = [jam('main-red', 10, by), jam('main-red', 20, by), jam('main-red', 30, by)];
+    assert.deepStrictEqual(plan.bursts(list, NOW), [], by + ' alone is no cause');
+    assert.deepStrictEqual(plan.bursts(list.concat([jam('main-red', 40), jam('main-red', 50)]), NOW), [], 'two by hand are not three');
+    assert.strictEqual(plan.outcomeOf({ kind: 'main-red', before: 4, fixedAt: NOW - 24 * 3600000 }, list, NOW).after, 0);
+  }
 });
 
 test('one ticket for a cause: file it, add new jams to it, file again only when its fix is done and the jams come back', () => {
