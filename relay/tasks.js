@@ -21,6 +21,7 @@ const { WORDING_TICKET } = require('./autopilot-plan.js');
 const history = require('./ticket-history.js');
 const stubEnv = require('./stub-env.js');
 const worktrees = require('./worktrees.js');
+const leftovers = require('./leftovers.js');
 const { git, mending, batchSsh } = require('./ref-mend.js');
 
 const FILE = state.file('tasks.json', 'RELAY_TASKS_FILE');
@@ -347,6 +348,7 @@ async function clean(channel, task, body) {
   const late = await ask();
   if (late) return late;
   if (fs.existsSync(task.worktree)) {
+    await leftovers.stopIn(task.worktree);
     try { await serial(task.repo, () => git(task.repo, ['worktree', 'remove', task.worktree])); } catch (e) {
       return [409, { ok: false, error: 'dirty', message: 'Git kept the checkout: ' + e.message }];
     }

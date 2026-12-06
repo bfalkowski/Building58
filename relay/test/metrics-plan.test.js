@@ -336,3 +336,16 @@ test('a block that is not stalled ends at the next move too', () => {
   const k = plan.build({ ...INPUT, runs: [pair.run], tasks: [pair.task], events: [] }).stalls.kinds.find((x) => x.kind === 'dev-stopped');
   assert.strictEqual(k.detected.hours, 3);
 });
+
+test('processes the relay stopped in done tasks are counted per day', () => {
+  const store = plan.blank();
+  assert.strictEqual(plan.noteLeftovers(store, 0, NOW), false);
+  assert.strictEqual(plan.noteLeftovers(store, 59, ago(30)), true);
+  assert.strictEqual(plan.noteLeftovers(store, 37, ago(1)), true);
+  const built = plan.leftoversOf(store.leftovers, NOW - 7 * DAY, NOW);
+  assert.strictEqual(built.total, 96);
+  assert.strictEqual(built.stops, 2);
+  assert.strictEqual(built.days.reduce((a, d) => a + d.count, 0), 96);
+  assert.strictEqual(plan.leftoversOf(store.leftovers, ago(2), NOW).total, 37);
+  assert.deepStrictEqual(plan.shape({ leftovers: store.leftovers }).leftovers, store.leftovers);
+});

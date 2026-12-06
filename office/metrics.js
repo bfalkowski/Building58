@@ -476,6 +476,12 @@
     stackedBars(c, r.days.map(function (x) { return dayText(x.day); }), keys.map(function (k, i) { return { name: names[i], vals: r.days.map(function (x) { return x[k]; }) }; }), String, { whole: true });
     table(c, ['Limit', 'Refused'], keys.map(function (k) { return [r.limits[k], r.counts[k]]; }));
   }
+  function drawLeftovers(d) {
+    var l = d.leftovers, c = card('leftovers', 'Processes left in done tasks', l.total ? l.total + ' processes stopped in ' + l.stops + ' stops. Each one was left running in the checkout of a task that was done, and held memory.' : 'Processes a test run left running in the checkout of a done task. The relay stops them when a task is done and every 10 minutes.', true);
+    if (!l.total) return empty(c, 'None stopped in this range.');
+    stackedBars(c, l.days.map(function (x) { return dayText(x.day); }), [{ name: 'Stopped', vals: l.days.map(function (x) { return x.count; }) }], String, { whole: true });
+    table(c, ['Day', 'Stopped'], l.days.map(function (x) { return [x.day, x.count]; }));
+  }
   function drawPm(d) {
     var c = card('pm', 'PM', 'Tickets the PM checked, and the hours of building its holds, closes and merges saved.', true);
     if (!d.pm.available) return empty(c, 'No data yet. This fills in once the PM keeps its verdicts.');
@@ -507,7 +513,7 @@
     hideTip();
     if (!data) return;
     drawTiles(data);
-    [drawImproving, drawWakes, drawTraces, drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawFindings, drawRefused, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
+    [drawImproving, drawWakes, drawTraces, drawDora, drawMerged, drawPerTicket, drawWhere, drawOutcomes, drawStalls, drawWaits, drawRounds, drawFindings, drawRefused, drawLeftovers, drawDesks, drawLoad, drawLead, drawPm].forEach(function (f) { f(data); });
     document.body.dataset.drawn = range;
   }
 

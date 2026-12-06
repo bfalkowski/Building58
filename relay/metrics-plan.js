@@ -57,12 +57,12 @@ function median(list) {
 }
 const rangeOf = (text) => (Object.hasOwn(RANGES, text) ? text : null);
 
-function blank() { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], refused: [], traces: [], at: 0 }; }
+function blank() { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], refused: [], leftovers: [], traces: [], at: 0 }; }
 function shape(store) {
   const s = store && typeof store === 'object' ? store : {};
   const out = blank();
   out.desks = s.desks && typeof s.desks === 'object' ? s.desks : {};
-  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes', 'refused', 'traces']) if (Array.isArray(s[k])) out[k] = s[k];
+  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes', 'refused', 'leftovers', 'traces']) if (Array.isArray(s[k])) out[k] = s[k];
   out.at = Number(s.at) || 0;
   return out;
 }
@@ -82,6 +82,7 @@ function prune(store, now) {
   store.spend = keep(store.spend, (x) => x.at);
   store.wakes = keep(store.wakes, (x) => x.at);
   store.refused = keep(store.refused, (x) => x.at);
+  store.leftovers = keep(store.leftovers, (x) => x.at);
   store.traces = keep(store.traces, (x) => x.at);
   return changed;
 }
@@ -208,6 +209,15 @@ function refusedOf(list, from, now) {
   const counts = {};
   for (const k of Object.keys(REFUSED_LIMITS)) counts[k] = mine.filter((x) => x.limit === k).length;
   return { total: mine.length, limits: REFUSED_LIMITS, counts, days: perDay(from, now, (day) => { const row = { day }; for (const k of Object.keys(REFUSED_LIMITS)) row[k] = mine.filter((x) => x.limit === k && dayOf(x.at) === day).length; return row; }) };
+}
+function noteLeftovers(store, count, at) {
+  if (!(count > 0) || !Number.isFinite(at)) return false;
+  store.leftovers.push({ at, count: Math.floor(count) });
+  return true;
+}
+function leftoversOf(list, from, now) {
+  const mine = (list || []).filter((x) => x.at >= from);
+  return { total: mine.reduce((a, x) => a + x.count, 0), stops: mine.length, days: perDay(from, now, (day) => ({ day, count: mine.filter((x) => dayOf(x.at) === day).reduce((a, x) => a + x.count, 0) })) };
 }
 const WAKE_ROLES = ['lead', 'pm'];
 const WAKE_COUNTS = ['turns', 'steps', 'input', 'cacheRead', 'cacheWrite', 'output', 'usd'];
@@ -553,6 +563,7 @@ function build(input) {
     findings: findings.summary(input.findings || [], from),
     wakes: wakesOf(input.wakes, from),
     refused: refusedOf(input.refused, from, now),
+    leftovers: leftoversOf(input.leftovers, from, now),
     traces: tracesOf(input.traces, from, now),
     spend: spendOf(input.spend, from, now, new Set(items.map((x) => x.ticket).filter(Boolean)), items.reduce((m, x) => m.set(dayOf(x.at), (m.get(dayOf(x.at)) || 0) + 1), new Map())),
     dora: dora.build({ now, from, days: size.days, updates: input.updates, reds: input.reds, tickets }),
@@ -586,6 +597,7 @@ function csv(data) {
   for (const p of data.load.points) { add('room_load', p.at, '', 'cpu_percent_of_one_core', p.cpu); add('room_load', p.at, '', 'memory_mb', p.memoryMb); if (p.programMb !== null) add('room_load', p.at, '', 'program_memory_mb', p.programMb); }
   for (const p of data.load.delay.points) add('relay_delay', p.at, '', 'p99_ms', p.delayMs);
   for (const m of data.improving ? data.improving.measures : []) for (const w of ['first', 'last', 'now']) add('improving', w, m.name, m.key, m[w]);
+  for (const d of data.leftovers.days) add('leftover_processes_stopped', d.day, '', 'count', d.count);
   for (const d of data.refused.days) for (const k of Object.keys(data.refused.limits)) add('refused_tickets', d.day, '', k, d[k]);
   const lead = data.lead;
   add('lead', '', '', 'minutes_to_act_median', lead.timeToAct.medianMinutes);
@@ -626,4 +638,4 @@ function csv(data) {
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
-module.exports = { oomKillsOf, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, noteWakes, noteRefused, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
+module.exports = { oomKillsOf, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, noteWakes, noteRefused, noteLeftovers, leftoversOf, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };

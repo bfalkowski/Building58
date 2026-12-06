@@ -7498,6 +7498,29 @@
             ],
             "additionalProperties": true
           },
+          "leftovers": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "stops": {
+                "type": "number"
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "total",
+              "stops",
+              "days"
+            ],
+            "additionalProperties": true
+          },
           "traces": {
             "type": "object",
             "properties": {
@@ -7935,6 +7958,7 @@
           "spend",
           "wakes",
           "refused",
+          "leftovers",
           "traces",
           "pm",
           "briefEval",
