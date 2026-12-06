@@ -121,7 +121,11 @@ const BASE_NOTES = {
   has_local_commits: (b, r) => 'You started from local commits on ' + b + ' that are not on ' + r + ', so your pull request will include them. Say so when you open it.'
 };
 
-const LINT_FILES = ['eslint.config.js', 'eslint-local.js', 'eslint-suppressions.json'];
+const LINT_FILES = [
+  'eslint.config.js', 'eslint.config.mjs', 'eslint.config.cjs', 'eslint.config.ts', 'eslint.config.mts', 'eslint.config.cts',
+  '.eslintrc', '.eslintrc.js', '.eslintrc.cjs', '.eslintrc.mjs', '.eslintrc.json', '.eslintrc.yaml', '.eslintrc.yml',
+  'eslint-local.js', 'eslint-suppressions.json'
+];
 function lintLine(folder) {
   let scripts = null;
   try { scripts = JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8')).scripts; } catch (e) { scripts = null; }

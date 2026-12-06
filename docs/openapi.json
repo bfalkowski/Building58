@@ -1899,7 +1899,7 @@
           "Metrics"
         ],
         "summary": "Get metrics",
-        "description": "Only with the relay key, and only from the room page on this computer. The numbers behind the Metrics page. ?range= is 1d, 7d (the default) or 30d, and anything else is 400 bad_param. ?format=csv answers the same numbers as CSV, with the columns chart, when, label, series and value, as a download. The JSON has numbers (merged, medianMinutes, waitingOnYouHours, stalledHours, noHelpShare), and one part for each chart: merged, perTicket, where, outcomes, stalls, waits, rounds, desks, load (points with cpu, memoryMb the total, limitMb, programMb and cacheMb, null for a sample kept without the split, and killed; with delay, the relay's event-loop delay in milliseconds, the 99th percentile of each sample), lead (time to act, what the Lead fixed, passed to the person and never acted on, by kind, and the shared failure channels), findings (total, fixNowShare, labels with the count, fix-now count, false alarms and fixed of each label, days and files), skills (with selfReview: prs, without, share) (calls and sessions in all, and for each role in roles, from the Skill calls in the sessions' logs), spend (the estimated cost, see Cost per ticket and per role), refused (total, limits with the label of each limit, counts for each limit and days: tickets a session could not file; see Tickets the relay refused), wakes (for the Lead and the PM in roles: groups, each with turns, steps, input, cacheRead, cacheWrite, output and usd, and sessions with medianContext, maxContext and compactions; see What wakes the Lead and the PM), traces (sessions, keys with the label of each failure mode, totals with each one's sessions, count and share of Dev sessions, and days with sessions and, for each key, the sessions with it and, under the key with Share added, the share in percent; see Dev failure modes), pm, briefEval (the date, passed, total and score of the last PM-brief eval report, or only available: false when there is none) and dora (the four DORA measures: deployment, leadTime with ticketToMerge, changeFailure and restore, each with available, and enough for all four, which stay false until the Update record holds minUpdates Updates). The CSV has the same measures as dora rows. It holds only ids, times, counts, states and reason words: no ticket title or body, no prompt and no key.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
+        "description": "Only with the relay key, and only from the room page on this computer. The numbers behind the Metrics page. ?range= is 1d, 7d (the default) or 30d, and anything else is 400 bad_param. ?format=csv answers the same numbers as CSV, with the columns chart, when, label, series and value, as a download. The JSON has numbers (merged, medianMinutes, waitingOnYouHours, stalledHours, noHelpShare), and one part for each chart: merged, perTicket, where, outcomes, stalls, waits, rounds, desks, load (points with cpu, memoryMb the total, limitMb, programMb and cacheMb, null for a sample kept without the split, and killed; with delay, the relay's event-loop delay in milliseconds, the 99th percentile of each sample), lead (time to act, what the Lead fixed, passed to the person and never acted on, by kind, and the shared failure channels), findings (total, fixNowShare, labels with the count, fix-now count, false alarms and fixed of each label, days and files), skills (with selfReview: prs, without, share) (calls and sessions in all, and for each role in roles, from the Skill calls in the sessions' logs; names, the calls for each role by skill name; verifyOwed: sessions of Devs, owed that changed office/ or relay/, and ran of those that ran verify), spend (the estimated cost, see Cost per ticket and per role), refused (total, limits with the label of each limit, counts for each limit and days: tickets a session could not file; see Tickets the relay refused), wakes (for the Lead and the PM in roles: groups, each with turns, steps, input, cacheRead, cacheWrite, output and usd, and sessions with medianContext, maxContext and compactions; see What wakes the Lead and the PM), traces (sessions, keys with the label of each failure mode, totals with each one's sessions, count and share of Dev sessions, and days with sessions and, for each key, the sessions with it and, under the key with Share added, the share in percent; see Dev failure modes), pm, briefEval (the date, passed, total and score of the last PM-brief eval report, or only available: false when there is none) and dora (the four DORA measures: deployment, leadTime with ticketToMerge, changeFailure and restore, each with available, and enough for all four, which stay false until the Update record holds minUpdates Updates). The CSV has the same measures as dora rows. It holds only ids, times, counts, states and reason words: no ticket title or body, no prompt and no key.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
         "operationId": "getMetrics",
         "x-tokens": [
           "the manager"
@@ -7336,13 +7336,38 @@
                   "share"
                 ],
                 "additionalProperties": true
+              },
+              "names": {
+                "type": "object"
+              },
+              "verifyOwed": {
+                "type": "object",
+                "properties": {
+                  "sessions": {
+                    "type": "number"
+                  },
+                  "owed": {
+                    "type": "number"
+                  },
+                  "ran": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "sessions",
+                  "owed",
+                  "ran"
+                ],
+                "additionalProperties": true
               }
             },
             "required": [
               "roles",
               "calls",
               "sessions",
-              "selfReview"
+              "selfReview",
+              "names",
+              "verifyOwed"
             ],
             "additionalProperties": true
           },

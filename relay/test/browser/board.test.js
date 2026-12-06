@@ -97,13 +97,11 @@ pageTest('a ticket goes in, out to Rejected, back to Triage, is approved and sta
 pageTest('a ticket that has likely twins says what it looks like on its card, in Triage and Ready only', get, async (p) => {
   const repo = makeRepo(o.R.home, 'twin-repo');
   const a = (await o.R.call('POST', '/tickets', { title: 'Show who is on each desk', repo })).body.ticket.id;
-  await p.page.route(/\/tickets(\?.*)?$/, async (route) => {
-    const res = await route.fetch();
-    const body = await res.json();
-    for (const t of body.tickets) if (t.id === a) t.likely = [{ id: 'T-900', title: 'Name each desk', status: 'ready' }];
-    await route.fulfill({ response: res, json: body });
-  });
   await p.open(); await unfold(p, 'board');
+  await p.page.locator('#board-cols > section').first().waitFor();
+  const base = (await o.R.call('GET', '/tickets')).body;
+  const tickets = base.tickets.map((t) => (t.id === a ? { ...t, likely: [{ id: 'T-900', title: 'Name each desk', status: 'ready' }] } : t));
+  await p.page.evaluate((detail) => window.dispatchEvent(new CustomEvent('office:tickets', { detail })), { ...base, tickets });
   const card = p.page.locator('#board-cols [data-col="ready"] li', { hasText: 'Show who is on each desk' });
   await card.locator('small', { hasText: /looks like T-900 \(Name each desk\), reject one if it is the same work/ }).waitFor();
   await o.R.call('POST', '/tickets/' + a + '/move', { to: 'rejected' });

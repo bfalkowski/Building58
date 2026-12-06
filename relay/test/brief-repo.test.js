@@ -43,6 +43,13 @@ test('a repo with a lint script names only the eslint files that exist', () => {
   assert.ok(!text.includes('eslint-local.js'));
 });
 
+test('a repo with another eslint config name gets the Never change sentence for it', () => {
+  for (const name of ['eslint.config.mjs', 'eslint.config.cjs', 'eslint.config.ts', '.eslintrc', '.eslintrc.js', '.eslintrc.cjs', '.eslintrc.json', '.eslintrc.yaml', '.eslintrc.yml']) {
+    const text = briefOf(repo('cfg-' + name, { 'package.json': '{"scripts":{"lint":"x"}}', [name]: '' }));
+    assert.ok(text.includes('Never change ' + name + ' to pass it.'), name);
+  }
+});
+
 test('the wait advice does not name timeout', () => {
   assert.ok(!/\btimeout\b/.test(briefOf(repo('wait', {}))));
 });
