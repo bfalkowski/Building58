@@ -8,6 +8,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
+const { writeAnswers } = require('./helpers.js');
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-unlisted-')));
 const ghDir = path.join(home, 'gh');
@@ -19,7 +20,7 @@ Object.assign(process.env, {
 });
 delete process.env.RELAY_UNLISTED_MIN_MS;
 const pr = (n) => 'https://github.com/o/r/pull/' + n;
-fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ api: { 'repos/o/r/issues/21/comments': [] } }));
+writeAnswers(ghDir, JSON.stringify({ api: { 'repos/o/r/issues/21/comments': [] } }));
 const fake = { all: () => [], leadOf: () => null, notSafeToType: () => 'ended', onWork: () => {}, onEnd: () => {}, find: () => null, typeIfSafe: () => {} };
 require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
 const sessionPrs = require('../session-prs.js');
@@ -51,7 +52,7 @@ test('a session PR whose posted review no check lists goes to the person, but no
   assert.match(items[0].text, /was not listed by 5 comment checks that worked/);
   assert.ok(w.history.some((h) => /was not listed by 5 comment checks/.test(h.note || '')));
   assert.strictEqual(stuck.raise('test', { kind: 'handed-over', id: 'pr ' + pr(21), text: 'Autopilot says so.' }).fresh, false, 'a second hand-over of the same PR is kept once');
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ api: { 'repos/o/r/issues/21/comments': [] }, prs: { [pr(21)]: { state: 'MERGED' } } }));
+  writeAnswers(ghDir, JSON.stringify({ api: { 'repos/o/r/issues/21/comments': [] }, prs: { [pr(21)]: { state: 'MERGED' } } }));
   at += 1000;
   await prComments.checkNow('test', w);
   assert.deepStrictEqual(stuck.list('test'), [], 'a merged PR leaves no item on the stuck list');

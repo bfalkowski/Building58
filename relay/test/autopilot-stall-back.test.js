@@ -10,7 +10,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { pushHead, relay, makeRepo, removeDir, until, sessionToken } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
 const { prBrief } = require('../../office/reviews.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -47,7 +47,7 @@ async function rig(t) {
     pushHead(wt, origin);
     sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
     const head = sh(wt, 'rev-parse', 'HEAD');
-    fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] }, gatePrView: held ? gate : undefined }));
+    writeAnswers(gh, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] }, gatePrView: held ? gate : undefined }));
     await say(dev, 'PostToolUse', { tool_name: 'Bash', pr_url: PR, cwd: wt });
     return head;
   };

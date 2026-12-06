@@ -11,10 +11,11 @@ const test = require('node:test');
 const assert = require('node:assert');
 const history = require('../review-history.js');
 const door = require('../gh.js');
+const { writeAnswers } = require('./helpers.js');
 
 const NOW = 'https://github.com/acme/widgets/pull/52', OLD = 'https://github.com/acme/widgets/pull/9';
 const task = (notes) => ({ history: [{ type: 'pr', pr: OLD }, { type: 'pr', pr: NOW }].concat(notes) });
-const answer = (pr) => fs.writeFileSync(path.join(dir, 'answers.json'), JSON.stringify({ prs: { [OLD]: pr } }));
+const answer = (pr) => writeAnswers(dir, JSON.stringify({ prs: { [OLD]: pr } }));
 
 test('a closed, unmerged earlier PR is named, with the note that names it and says it closed', async () => {
   answer({ state: 'CLOSED', mergedAt: null });

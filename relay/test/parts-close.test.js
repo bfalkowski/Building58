@@ -6,13 +6,13 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, until, makeRepo, removeDir } = require('./helpers.js');
+const { relay, until, makeRepo, removeDir, writeAnswers } = require('./helpers.js');
 
 const PR = 'https://github.com/o/r/pull/7';
 
 async function merged(t, title) {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'MERGED', title, body: 'Does the first part.' } } }));
+  writeAnswers(gh, JSON.stringify({ prs: { [PR]: { state: 'MERGED', title, body: 'Does the first part.' } } }));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
   t.after(async () => { try { await R.stop(); } finally { removeDir(gh); } });
   const repo = makeRepo(R.home);

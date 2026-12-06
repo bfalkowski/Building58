@@ -11,7 +11,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, writeAnswers } = require('./helpers.js');
 const { prBrief } = require('../../office/reviews.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -43,7 +43,7 @@ test('a hold reply posted while a poll is reading the PR stops the merge', async
   sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
   pushHead(wt, origin); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
   const head = sh(wt, 'rev-parse', 'HEAD');
-  const answer = (comments) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], [COMMENTS]: comments }, gateApi: { [REVIEWS]: gate } }));
+  const answer = (comments) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], [COMMENTS]: comments }, gateApi: { [REVIEWS]: gate } }));
   answer([]);
   await say(dev, 'UserPromptSubmit');
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });

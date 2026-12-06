@@ -191,4 +191,11 @@ const pushHead = (wt, origin, n) => {
   const sh = (...a) => execFileSync('git', a, { cwd: wt, encoding: 'utf8' }).trim();
   sh('push', '-qf', '--no-verify', origin, 'HEAD:refs/pull/' + (n || 7) + '/head');
 };
-module.exports = { pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, ROOT };
+// Replaces the fake gh's answers.json whole. A write in place truncates first, so a fake gh call that begins in the gap reads an empty file;
+// a rename never shows a half file.
+function writeAnswers(dir, json) {
+  const next = path.join(dir, 'answers.json.' + process.pid + '.next');
+  fs.writeFileSync(next, json);
+  fs.renameSync(next, path.join(dir, 'answers.json'));
+}
+module.exports = { writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, ROOT };

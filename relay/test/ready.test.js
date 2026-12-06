@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT } = require('./helpers.js');
+const { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers } = require('./helpers.js');
 
 const CLI = path.join(ROOT, 'relay', 'ticket.js');
 const PR = 'https://github.com/acme/widgets/pull/12';
@@ -49,7 +49,7 @@ test('ticket.js ready', async (t) => {
   const R = await relay({ RELAY_PIPELINE_POLL_SECONDS: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
   t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } });
   const repo = makeRepo(R.home);
-  const answers = (a) => fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify(a));
+  const answers = (a) => writeAnswers(gh, JSON.stringify(a));
   const pr = (extra) => Object.assign({ state: 'OPEN', baseRefName: 'main', headRefOid: HEAD, statusCheckRollup: GREEN, mergeable: 'MERGEABLE', labels: [] }, extra);
   const files = (...names) => ({ [FILES]: names.map((n) => (typeof n === 'string' ? { filename: n } : n)) });
   const read = (f) => { try { return fs.readFileSync(path.join(gh, f), 'utf8'); } catch (e) { return ''; } };
@@ -171,7 +171,7 @@ test('with the pipeline check at 0, a new commit still takes the label off, and 
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_READY_POLL_SECONDS: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
   t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } });
-  const answers = (a) => fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify(a));
+  const answers = (a) => writeAnswers(gh, JSON.stringify(a));
   const read = (f) => { try { return fs.readFileSync(path.join(gh, f), 'utf8'); } catch (e) { return ''; } };
   const pr = (extra) => Object.assign({ state: 'OPEN', baseRefName: 'main', headRefOid: HEAD, statusCheckRollup: GREEN, mergeable: 'MERGEABLE', labels: [] }, extra);
   const api = { [FILES]: [{ filename: 'relay/x.js' }] };

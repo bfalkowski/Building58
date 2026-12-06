@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, sleep, until } = require('./helpers.js');
+const { relay, makeRepo, removeDir, sleep, until, writeAnswers } = require('./helpers.js');
 const plan = require('../flake-plan.js');
 const { heldBy } = require('../held-words.js');
 
@@ -68,7 +68,7 @@ test('a PR red only on a known flake is rerun once, noted, logged, and a second 
   git(repo, 'push', '-q', 'origin', 'main');
   await R.call('POST', '/reviews', { auto: false });
   const logs = {}, files = {};
-  const answers = (prs) => fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs, logs, api: files, failRerun: { 4: 'HTTP 403: Resource not accessible by integration' } }));
+  const answers = (prs) => writeAnswers(gh, JSON.stringify({ prs, logs, api: files, failRerun: { 4: 'HTTP 403: Resource not accessible by integration' } }));
   const pr = (n, checks, head) => ({ [url(n)]: { state: 'OPEN', headRefOid: head || String(n).repeat(40).slice(0, 40), statusCheckRollup: checks } });
   const started = async (title, link) => {
     const ticket = (await R.call('POST', '/tickets', { title, body: 'Do it.', repo })).body.ticket;

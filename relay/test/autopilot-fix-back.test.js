@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { pushHead, relay, makeRepo, removeDir, sleep, until, sessionToken } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, sleep, until, sessionToken, writeAnswers } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';
@@ -42,7 +42,7 @@ async function office(t, stallMs = NEVER_STALLS_MS) {
   sh(wt, 'commit', '-qam', 'change');
   pushHead(wt, origin); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
   const head = sh(wt, 'rev-parse', 'HEAD');
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': [] } }));
+  writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': [] } }));
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
   await say(dev, 'Stop');
   const r = await until(async () => (await terminals()).find((y) => y.role === 'reviewer' && y.pr === PR), 'a reviewer');
@@ -102,7 +102,7 @@ test('a look that is reading the PR when Autopilot is turned off does not bring 
   const answers = path.join(o.ghDir, 'answers.json'), gate = path.join(o.ghDir, 'gate'), FILES = 'repos/acme/widgets/pulls/7/files';
   const held = JSON.parse(fs.readFileSync(answers, 'utf8'));
   held.gateApi = { [FILES]: gate };
-  fs.writeFileSync(answers, JSON.stringify(held));
+  writeAnswers(path.dirname(answers), JSON.stringify(held));
   const asked = () => fs.readFileSync(path.join(o.ghDir, 'calls.log'), 'utf8').split('\n').filter((c) => c.includes(FILES)).length;
   const before = asked();
   await o.R.call('POST', '/autopilot', { on: true, only: null });
@@ -121,7 +121,7 @@ test('CI goes red on a PR whose Dev ended: Autopilot brings the Dev back once an
   await o.R.call('POST', '/autopilot', { on: false });
   const answers = path.join(o.ghDir, 'answers.json'), held = JSON.parse(fs.readFileSync(answers, 'utf8'));
   held.prs[PR].statusCheckRollup = [{ name: 'browser', status: 'COMPLETED', conclusion: 'FAILURE' }];
-  fs.writeFileSync(answers, JSON.stringify(held));
+  writeAnswers(path.dirname(answers), JSON.stringify(held));
   await o.R.call('POST', '/autopilot', { on: true, only: null });
   const back = await until(async () => { const y = (await o.tasks())[0]; return y.worker && y.worker.terminal !== o.dev.id && y; }, 'the Dev back');
   assert.ok(back.history.some((h) => h.type === 'resumed' && h.by === 'Autopilot'));

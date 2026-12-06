@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, until, sessionToken } = require('./helpers.js');
+const { relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
 const pushHold = require('../push-hold.js');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -38,7 +38,7 @@ test('under a push hold, a merge of main with a fix on a file it changed is push
   const x = await until(task, 'the task'), wt = x.worktree;
   const dev = (await terminals()).find((y) => y.id === x.worker.terminal);
   let head = null, n = 0;
-  const answer = () => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: PENDING } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': [] } }));
+  const answer = () => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: PENDING } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': [] } }));
   const edit = (cwd, file) => { fs.writeFileSync(path.join(cwd, file), 'change ' + (++n) + '\n'); sh(cwd, 'commit', '-qam', 'change ' + n); return sh(cwd, 'rev-parse', 'HEAD'); };
   const push = () => {
     const r = spawnSync('git', ['push', origin, 'HEAD:refs/pull/7/head'], { cwd: wt, encoding: 'utf8' });

@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { pushHead, relay, makeRepo, removeDir, until, sessionToken } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';
@@ -41,7 +41,7 @@ async function office(t, stallMs = STALL_MS) {
   sh(wt, 'commit', '-qam', 'change');
   pushHead(wt, origin); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
   const head = sh(wt, 'rev-parse', 'HEAD');
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': [] } }));
+  writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': [] } }));
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
   await say(dev, 'Stop');
   const r = await until(async () => (await terminals()).find((y) => y.role === 'reviewer' && y.pr === PR), 'a reviewer');
@@ -66,7 +66,7 @@ const resumes = (task) => task.history.filter((h) => h.type === 'resumed' && h.b
 const setPr = (o, change) => {
   const answers = path.join(o.ghDir, 'answers.json'), held = JSON.parse(fs.readFileSync(answers, 'utf8'));
   Object.assign(held.prs[PR], change);
-  fs.writeFileSync(answers, JSON.stringify(held));
+  writeAnswers(path.dirname(answers), JSON.stringify(held));
 };
 
 test('a task the person started, with no Dev and a fix verdict, gets its Dev back once, and is not handed over when it ends again', async (t) => {

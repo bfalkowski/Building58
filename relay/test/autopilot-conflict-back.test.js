@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { pushHead, relay, makeRepo, removeDir, sleep, until } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, sleep, until, writeAnswers } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';
@@ -39,7 +39,7 @@ test('a Dev brought back for a conflict after it heard the ask is asked once, an
   sh(wt, 'commit', '-qam', 'change');
   pushHead(wt, origin); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
   const head = sh(wt, 'rev-parse', 'HEAD');
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'DIRTY', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'DIRTY', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
   await say(dev, 'Stop');
   await until(async () => asks(await R.screen(dev.id)) === 1, 'the first ask to reach the Dev', 60).catch(async (e) => { throw new Error(e.message + ' ' + JSON.stringify((await ap()).notes) + ' ' + (await R.screen(dev.id)).slice(-600)); });

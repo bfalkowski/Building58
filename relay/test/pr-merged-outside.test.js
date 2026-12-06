@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, sleep, until, sessionToken } = require('./helpers.js');
+const { relay, makeRepo, removeDir, sleep, until, sessionToken, writeAnswers } = require('./helpers.js');
 
 const url = (n) => 'https://github.com/acme/widgets/pull/' + n;
 
@@ -24,7 +24,7 @@ test('a PR merged or closed on GitHub shows in Needs you and on the card', async
   git(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   git(repo, 'push', '-q', 'origin', 'main');
   await R.call('POST', '/reviews', { auto: false });
-  const answers = (a) => fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify(a));
+  const answers = (a) => writeAnswers(gh, JSON.stringify(a));
   const hook = async (s, event) => { await R.hook({ session_id: s.sessionId.slice(0, 12), ...event }); await sleep(150); };
   const taskOf = async (id) => (await R.call('GET', '/tasks/' + id)).body.task;
   const needs = async () => (await R.call('GET', '/needs-you')).body.items;

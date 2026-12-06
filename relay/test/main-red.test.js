@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, until } = require('./helpers.js');
+const { relay, makeRepo, removeDir, until, writeAnswers } = require('./helpers.js');
 const plan = require('../main-red-plan.js');
 const autopilot = require('../autopilot-plan.js');
 
@@ -65,7 +65,7 @@ test('Needs you shows the fix line in place of the plain main line for the same 
 async function room(t, extra) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-main-red-'));
   const answers = { runs: [], logs: {} };
-  const answer = (o) => { Object.assign(answers, o); fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify(answers)); };
+  const answer = (o) => { Object.assign(answers, o); writeAnswers(ghDir, JSON.stringify(answers)); };
   answer({});
   const R = await relay(Object.assign({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_MAIN_CI_POLL_SECONDS: '1', RELAY_CHAT_POLL_SECONDS: '1' }, extra));
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });

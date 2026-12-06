@@ -14,7 +14,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { pushHead, relay, makeRepo, until, sleep, sessionToken, removeDir } = require('./helpers.js');
+const { pushHead, relay, makeRepo, until, sleep, sessionToken, removeDir, writeAnswers } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';
@@ -32,7 +32,7 @@ async function ready(t, env) {
   sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
   const c = { R, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], user: { login: 'office-bot' } }, head: null, failApi: null };
-  c.answer = () => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: c.head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: c.api, failApi: c.failApi }));
+  c.answer = () => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: c.head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: c.api, failApi: c.failApi }));
   c.checks = () => { try { return fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((l) => l.includes(REVIEWS)).length; } catch (e) { return 0; } };
   c.merged = () => { try { return fs.readFileSync(path.join(ghDir, 'merged.log'), 'utf8'); } catch (e) { return ''; } };
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;

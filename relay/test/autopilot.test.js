@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, writeAnswers } = require('./helpers.js');
 const { prBrief } = require('../../office/reviews.js');
 const pushHold = require('../push-hold.js');
 
@@ -30,7 +30,7 @@ test('Autopilot runs a ticket from Ready to merged', async (t) => {
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
   sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
-  const answer = (pr, files) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: pr }, api: { 'repos/acme/widgets/pulls/7/files': (files || ['a.txt']).map((f) => ({ filename: f })) } }));
+  const answer = (pr, files) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: pr }, api: { 'repos/acme/widgets/pulls/7/files': (files || ['a.txt']).map((f) => ({ filename: f })) } }));
   const merged = () => { try { return fs.readFileSync(path.join(ghDir, 'merged.log'), 'utf8'); } catch (e) { return ''; } };
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
   const say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
@@ -232,7 +232,7 @@ test('Get a review asks for a verdict, and its merge verdict merges, while one w
   sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
   pushPr(wt, origin);
   const head = sh(wt, 'rev-parse', 'HEAD');
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
   // What the page's Get a review sends for a Dev with a PR (office/terminal.js, reviewPr).
   let posts = 0;
@@ -275,7 +275,7 @@ test('Get a review asks for a verdict, and its merge verdict merges, while one w
   await t.test('a review whose comment says only a dash gives a merge verdict that does not count, and no merge follows', async () => {
     const answers = JSON.parse(fs.readFileSync(path.join(ghDir, 'answers.json'), 'utf8'));
     answers.api['repos/acme/widgets/issues/comments/101'] = { body: '-' };
-    fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify(answers));
+    writeAnswers(ghDir, JSON.stringify(answers));
     const before = merged();
     const r0 = await getAReview();
     assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind: 'merge' }, await token(r0))).status, 200);
@@ -317,7 +317,7 @@ test('a merge verdict waits while the Dev works, and work left unpushed goes to 
   sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
   pushPr(wt, origin);
   const head = sh(wt, 'rev-parse', 'HEAD');
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
   const r = (await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: prBrief(PR) })).body;
   const token = { 'X-Office-Token': await until(() => { try { return sessionToken(r.sessionId); } catch (e) { return null; } }, 'its token') };
@@ -347,7 +347,7 @@ test('a merge verdict waits while the Dev works, and work left unpushed goes to 
   await t.test('with Autopilot off, a PR closed without a merge clears the mark when the pipeline poll sees it', async () => {
     assert.ok(markOf(wt), 'the mark is there first');
     assert.strictEqual((await R.call('POST', '/autopilot', { on: false })).status, 200);
-    fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'CLOSED', headRefOid: head, mergeStateStatus: 'UNKNOWN', statusCheckRollup: GREEN } } }));
+    writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'CLOSED', headRefOid: head, mergeStateStatus: 'UNKNOWN', statusCheckRollup: GREEN } } }));
     await until(() => markOf(wt) === null, 'the mark to go');
   });
 });
@@ -374,7 +374,7 @@ test('Autopilot reads the PR again just before it merges, so a check that went r
   sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
   pushPr(wt, origin);
   const head = sh(wt, 'rev-parse', 'HEAD');
-  const answer = (rollup) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: rollup } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  const answer = (rollup) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: rollup } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
   answer(GREEN);
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
   await say(dev, 'UserPromptSubmit');
@@ -420,7 +420,7 @@ for (const [name, after, merged] of [['a stored meets_policy lets level 6 merge'
     const head = sh(wt, 'rev-parse', 'HEAD');
     const STORED = 'repos/acme/widgets/contents/prs/7/' + head + '.json';
     const summary = (verdict) => ({ pr: 7, head, repo: 'acme/widgets', verdict });
-    const answer = (verdict, gated) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } },
+    const answer = (verdict, gated) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } },
       api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], [STORED]: summary(verdict) }, gateApi: gated ? { [STORED]: gate } : {} }));
     answer('meets_policy', false);
     await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
@@ -478,7 +478,7 @@ test('a Dev reply with the hold mark sends a merge-verdict PR to the person, eve
   sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
   pushPr(wt, origin);
   const head = sh(wt, 'rev-parse', 'HEAD');
-  const answer = (comments) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': comments } }));
+  const answer = (comments) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': comments } }));
   answer([]);
   await say(dev, 'UserPromptSubmit');  // the Dev is in a turn, so the merge waits for it
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
@@ -540,7 +540,7 @@ test('a merge review of a newer commit clears a Dev\'s hand-over and merges, and
   const x = await until(task, 'the task'), wt = x.worktree;
   const dev = (await terminals()).find((y) => y.id === x.worker.terminal);
   let head = null, comments = [], n = 0;
-  const answer = () => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': comments } }));
+  const answer = () => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': comments } }));
   const commit = () => {
     fs.writeFileSync(path.join(wt, 'a.txt'), 'hello ' + (++n) + '\n');
     sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello ' + n);
@@ -630,7 +630,7 @@ test('the person\'s Fix it lifts the push hold, a later review counts, and the L
   const x = await until(task, 'the task'), wt = x.worktree;
   const dev = (await terminals()).find((y) => y.id === x.worker.terminal);
   let head = null, comments = [], n = 0;
-  const answer = () => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': comments } }));
+  const answer = () => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': comments } }));
   const commit = () => {
     fs.writeFileSync(path.join(wt, 'a.txt'), 'hello ' + (++n) + '\n');
     sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello ' + n);
@@ -740,7 +740,7 @@ test('Fix it on a PR handed over for a protected file lifts the push hold and ke
   const dev = (await terminals()).find((y) => y.id === x.worker.terminal);
   const comments = [];
   let head = null, n = 0;
-  const answer = () => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }, { filename: 'CLAUDE.md' }], 'repos/acme/widgets/issues/7/comments': comments } }));
+  const answer = () => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }, { filename: 'CLAUDE.md' }], 'repos/acme/widgets/issues/7/comments': comments } }));
   const commit = () => {
     fs.writeFileSync(path.join(wt, 'a.txt'), 'hello ' + (++n) + '\n');
     sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello ' + n);
@@ -789,7 +789,7 @@ test('a PR that changes CLAUDE.md waits on the person, and is done once the pers
   const ticket = (await R.call('POST', '/tickets', { title: 'Change the rules', repo })).body.ticket;
   await R.call('POST', '/autopilot', { on: true, only: [ticket.id] });
   const x = await until(async () => (await R.call('GET', '/tasks')).body.tasks[0], 'the task');
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: 'a'.repeat(40), mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } },
+  writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: 'a'.repeat(40), mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } },
     api: { 'repos/acme/widgets/pulls/7/files': Array.from({ length: 120 }, (x, i) => ({ filename: 'f' + i })).concat([{ filename: 'RULES.md', previous_filename: 'CLAUDE.md' }]) } }));
   const dev = (await R.call('GET', '/terminals')).body.terminals.find((y) => y.id === x.worker.terminal);
   await R.hook({ hook_event_name: 'PostToolUse', session_id: dev.sessionId.slice(0, 12), pr_url: PR, cwd: x.worktree });
@@ -798,7 +798,7 @@ test('a PR that changes CLAUDE.md waits on the person, and is done once the pers
   assert.match(why, /CLAUDE\.md, which only a person merges/);
   await R.hook({ hook_event_name: 'Stop', session_id: dev.sessionId.slice(0, 12) });
   // The person merges it, as only they may: the next look marks it done and frees the Dev's desk.
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'MERGED', headRefOid: 'a'.repeat(40), mergeStateStatus: 'UNKNOWN', statusCheckRollup: GREEN } } }));
+  writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'MERGED', headRefOid: 'a'.repeat(40), mergeStateStatus: 'UNKNOWN', statusCheckRollup: GREEN } } }));
   await until(async () => (await R.call('GET', '/tasks/' + x.id)).body.task.state === 'done', 'the handed-over task to be done once its PR merged');
   await until(async () => !(await R.call('GET', '/terminals')).body.terminals.some((y) => y.id === dev.id), 'the Dev\'s desk to be free');
   assert.strictEqual(fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').includes('pr merge'), false, 'Autopilot did not merge it');
@@ -817,7 +817,7 @@ test('a PR only a person merges follows its review, CI and GitHub, and says once
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
   sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
-  const answer = (head, extra) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: Object.assign({ state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN }, extra) },
+  const answer = (head, extra) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: Object.assign({ state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN }, extra) },
     api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }, { filename: 'CLAUDE.md' }] } }));
   const calls = () => { try { return fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8'); } catch (e) { return ''; } };
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
@@ -918,7 +918,7 @@ test('a PR only a person merges follows its review, CI and GitHub, and says once
   await review(await reviewer(), 'merge');
   await reason('Ready for your merge: the review of ' + h5.slice(0, 7) + ' says merge, CI is green, and GitHub can merge it.');
   const h6 = await push(false);
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: h6, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: h6, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
   await until(async () => (await task()).state !== 'waiting_on_you', 'the task back with Autopilot');
   const back = (await ap()).prs[0];
   assert.strictEqual(back.ready, null, 'ready is cleared');
@@ -936,7 +936,7 @@ test('two rounds that say fix hand the task to the person, and a later merge ver
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
   sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
-  const answer = (head) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  const answer = (head) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
   const merged = () => { try { return fs.readFileSync(path.join(ghDir, 'merged.log'), 'utf8'); } catch (e) { return ''; } };
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
   const say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
@@ -996,7 +996,7 @@ for (const how of ['comment', 'review']) {
     sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
     const api = { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], user: { login: 'office-bot' } };
     let head = null;
-    const answer = () => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api }));
+    const answer = () => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api }));
     const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
     const say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
     const task = async () => (await R.call('GET', '/tasks')).body.tasks[0];
@@ -1070,7 +1070,7 @@ test('a fix verdict whose Dev is not running brings the Dev back to fix it', asy
   fs.writeFileSync(path.join(wt, 'a.txt'), 'change\n');
   sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'change');
   pushPr(wt, origin);
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: sh(wt, 'rev-parse', 'HEAD'), mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: sh(wt, 'rev-parse', 'HEAD'), mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
   await say(dev, 'Stop');
   const r = await until(async () => (await terminals()).find((y) => y.role === 'reviewer' && y.pr === PR), 'a reviewer');
@@ -1112,7 +1112,7 @@ test('a fix verdict on a PR only a person merges brings its Dev back when none r
   fs.writeFileSync(path.join(wt, 'a.txt'), 'change\n');
   sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'change');
   pushPr(wt, origin);
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: sh(wt, 'rev-parse', 'HEAD'), mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }, { filename: 'CLAUDE.md' }] } }));
+  writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: sh(wt, 'rev-parse', 'HEAD'), mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }, { filename: 'CLAUDE.md' }] } }));
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
   await say(dev, 'Stop');
   const r = await until(async () => (await terminals()).find((y) => y.role === 'reviewer' && y.pr === PR), 'a reviewer');
@@ -1162,7 +1162,7 @@ for (const base of ['main', 'develop']) test('a Dev whose turn ends without merg
   sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'change');
   pushPr(wt, origin);
   const head = sh(wt, 'rev-parse', 'HEAD');
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'DIRTY', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'DIRTY', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
   await say(dev, 'Stop');
   const r = await until(async () => (await terminals()).find((y) => y.role === 'reviewer' && y.pr === PR), 'a reviewer');
@@ -1224,7 +1224,7 @@ test('the ask to merge names the task\'s base, not main, when the base is anothe
   sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'change');
   pushPr(wt, origin);
   const head = sh(wt, 'rev-parse', 'HEAD');
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'DIRTY', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'DIRTY', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
   await say(dev, 'Stop');
   const r = await until(async () => (await terminals()).find((y) => y.role === 'reviewer' && y.pr === PR), 'a reviewer');
@@ -1260,7 +1260,7 @@ test('a merge verdict on its head merges although the Dev is running a job', asy
   sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
   pushPr(wt, origin);
   const head = sh(wt, 'rev-parse', 'HEAD');
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
   await until(async () => (await R.screen(dev.id)).includes('❯'), 'the Dev\'s prompt');
   await say(dev, 'UserPromptSubmit');
@@ -1299,7 +1299,7 @@ async function handOverRig(t) {
   rig.dev = (await rig.terminals()).find((y) => y.id === x.worker.terminal);
   rig.pause = async () => assert.strictEqual((await R.call('POST', '/autopilot', { on: false })).status, 200);
   rig.resume = async () => assert.strictEqual((await R.call('POST', '/autopilot', { on: true, only: ticket.id })).status, 200);
-  rig.answer = () => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: rig.head, mergeStateStatus: 'CLEAN', statusCheckRollup: rig.rollup } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': rig.comments }, gateApi: rig.gate, failApi: rig.fail }));
+  rig.answer = () => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: rig.head, mergeStateStatus: 'CLEAN', statusCheckRollup: rig.rollup } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': rig.comments }, gateApi: rig.gate, failApi: rig.fail }));
   rig.push = () => { pushPr(rig.wt, origin); rig.head = sh(rig.wt, 'rev-parse', 'HEAD'); rig.answer(); };
   rig.commit = () => {
     fs.writeFileSync(path.join(rig.wt, 'a.txt'), 'hello ' + (++rig.n) + '\n');

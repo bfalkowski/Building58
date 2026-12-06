@@ -25,8 +25,9 @@ fs.writeFileSync(path.join(dir, 'tasks.json'), JSON.stringify({ [CH]: [mine('t1'
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const autopilot = require('../autopilot.js');
 const tasks = require('../tasks.js');
+const { writeAnswers } = require('./helpers.js');
 
-const answer = (head, rollup) => fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: rollup } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+const answer = (head, rollup) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: rollup } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
 const task = () => tasks.list(CH)[0];
 const saved = () => JSON.parse(fs.readFileSync(path.join(dir, 'autopilot.json'), 'utf8'))[CH];
 const moves = () => task().history.filter((h) => h.type === 'moved');
@@ -44,7 +45,7 @@ test('a PR handed over for red CI stays with the person while the head is the sa
 });
 
 test('a gh failure leaves the hand-over as it was', async () => {
-  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ fail: 'gh is down' }));
+  writeAnswers(ghDir, JSON.stringify({ fail: 'gh is down' }));
   await autopilot.look(CH);
   assert.strictEqual(task().state, 'waiting_on_you');
   assert.ok(saved().prs[PR].handedOver);

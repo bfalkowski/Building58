@@ -14,10 +14,11 @@ process.env.RELAY_GH_BUDGET = 'off';
 process.env.RELAY_STATE_DIR = dir;
 const door = require('../gh.js');
 const pass = require('../github-pass.js');
+const { writeAnswers } = require('./helpers.js');
 
 const link = (n) => 'https://github.com/o/r/pull/' + n;
 const node = (n, head) => ({ url: link(n), state: 'OPEN', headRefOid: head || 'h' + n, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', updatedAt: '2026-11-25T10:00:00Z', mergedAt: null, commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [{ __typename: 'CheckRun', name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }] } } } }] } });
-const say = (nodes) => fs.writeFileSync(path.join(dir, 'answers.json'), JSON.stringify({ api: { graphql: { data: { repository: { pullRequests: { pageInfo: { hasNextPage: false }, nodes } } } } } }));
+const say = (nodes) => writeAnswers(dir, JSON.stringify({ api: { graphql: { data: { repository: { pullRequests: { pageInfo: { hasNextPage: false }, nodes } } } } } }));
 const log = () => (fs.existsSync(path.join(dir, 'calls.log')) ? fs.readFileSync(path.join(dir, 'calls.log'), 'utf8') : '').split('\n').filter(Boolean);
 const ten = Array.from({ length: 10 }, (_, i) => i + 1);
 

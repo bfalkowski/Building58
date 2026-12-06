@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, ROOT } = require('./helpers.js');
+const { relay, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, ROOT, writeAnswers } = require('./helpers.js');
 
 const tokenFor = (s) => until(() => { try { return { 'X-Office-Token': sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the session');
 const CLI = path.join(ROOT, 'relay', 'ticket.js');
@@ -25,7 +25,7 @@ test('moving the board', async (t) => {
   Object.assign(prs, { [pull(50)]: { state: 'OPEN', url: pull(50) }, [pull(51)]: { state: 'CLOSED', url: pull(51) },
     [pull(5, 'x/y')]: { state: 'MERGED', url: pull(5, 'x/y') }, [pull(52, 'O/R')]: { state: 'MERGED', url: pull(52) }, [pull(40, 'O/R')]: { state: 'MERGED', url: pull(40) },
     [pull(6, 'p/q')]: { state: 'MERGED', url: pull(6, 'p/q') }, [pull(8, 'm/r')]: { state: 'MERGED', url: pull(8, 'm/r') }, [pull(54)]: { state: 'MERGED', url: pull(54, 'o/r-renamed') } });
-  fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs }));
+  writeAnswers(gh, JSON.stringify({ prs }));
   const ghEnv = { GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh };
   R = await relay({ RELAY_WIP_LIMIT: '5', ...ghEnv });
   const home = R.home, repo = makeRepo(home), file = path.join(home, '.office-world', 'lead.json');
@@ -325,7 +325,7 @@ test('the Lead is held to the WIP limit like anyone', async (t) => {
 test('a ticket that changes while the Lead\'s move to Done waits is not marked Done unchecked', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   t.after(() => removeDir(gh));
-  fs.writeFileSync(path.join(gh, 'answers.json'), JSON.stringify({ prs: {} }));
+  writeAnswers(gh, JSON.stringify({ prs: {} }));
   // Each write takes a second, so the Lead's move, sent 200 ms after the person's, lands inside that write
   // even on a loaded machine.
   const R = await relay({ RELAY_WIP_LIMIT: '5', RELAY_TICKET_STORE: path.join(__dirname, 'slow-store.js'), SLOW_STORE_UPDATE_MS: '1000', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
