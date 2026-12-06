@@ -454,7 +454,13 @@ function noteHook(channel, ev) {
     if (t) opened.set(t.id, ev.pr_url);
     const from = ev.cwd || (t && t.cwd), pr = ev.pr_url;
     const owed = () => from && switchesOf(channel).auto && !recOf(channel, pr);
-    if (owed() && t) queueFirst(channel, pr, from, t);
+    const task = tasks.ofHook(channel, ev);
+    if (owed() && task && task.branch && task.pr !== pr) {
+      tasks.headOf(task, pr).then((other) => {
+        if (other) ctx.log('No review of ' + pr + ' from the hook: its branch is ' + other + ', not ' + task.branch + '.');
+        else if (owed()) queueFirst(channel, pr, from, t);
+      }).catch((e) => ctx.log('No review of ' + pr + ': ' + e.message));
+    } else if (owed() && t) queueFirst(channel, pr, from, t);
     else if (owed()) {
       checkouts.roomKnows(channel, pr).then((known) => {
         if (!known) ctx.log('PR ' + pr + ' is not of a repo the room works in, so it gets no automatic review.');
