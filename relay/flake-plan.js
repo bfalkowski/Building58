@@ -48,4 +48,4 @@ function decide({ failed, head, rec, seenNotRed, known }) {
   return known ? { act: 'rerun', ticket: known } : { act: 'wait' };
 }
 
-module.exports = { testsOf, knownBy, decide, flaky, OPEN };
+module.exports = { testsOf, knownBy, decide, flaky, says, OPEN };

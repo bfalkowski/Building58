@@ -4,7 +4,9 @@
 // list, so all three agree. A plain function with no side effects, so the tests run it without a relay.
 //
 //
-//   listOf({ seats, tasks, waits, relays, desks, mains, writes, claude, skills }) -> [{ kind, who, terminal, task, ticket, pr, line, link }]
+//   listOf({ seats, tasks, waits, relays, desks, mains, mainFixes, writes, claude, skills }) -> [{ kind, who, terminal, task, ticket, pr, line, link }]
+//   A main fix is { url, line } for a red main that is still red after the relay reran it once (relay/main-red.js). It shows as kind
+//   main-fix, in place of the plain main line for the same run.
 //   writeLine(write) -> the line for one GitHub write that failed, which the ticket's card shows too
 //
 // A seat is one running session: { terminal, who, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing },
@@ -86,7 +88,7 @@
 const { oneLine, keepLines } = require('./clean.js');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'permission', 'question', 'desks', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'permission', 'question', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
 const { BUILDING } = require('./building-states.js');
 const TRIAGE_WARN = 20;
 const BUSY = ['working', 'quiet', 'job'];
@@ -220,8 +222,10 @@ function listOf(input) {
   }
   const desks = desksItem(input && input.desks);
   if (desks) items.push(desks);
+  const fixed = ((input && input.mainFixes) || []).filter((f) => f && f.line);
+  for (const f of fixed) items.push({ kind: 'main-fix', who: 'CI', terminal: null, task: null, ticket: null, pr: null, line: oneLine(f.line, 500), link: f.url ? { url: oneLine(f.url, 300) } : {} });
   for (const m of (input && input.mains) || []) {
-    if (!m || !m.run) continue;
+    if (!m || !m.run || fixed.some((f) => f.url === m.run.url)) continue;
     const url = oneLine(m.run.url, 300);
     items.push({ kind: 'main', who: 'CI', terminal: null, task: null, ticket: null, pr: null, line: 'Look at the failed CI run on ' + redMain(m), link: url ? { url } : {} });
   }

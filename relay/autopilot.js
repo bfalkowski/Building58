@@ -19,7 +19,9 @@
 //      (RELAY_AUTOPILOT_LATE_MS), in a room where Autopilot is on and on a PR whose task is not done, is looked for on GitHub every 3 minutes and linked when its review is there (findPost).
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open, it starts the next Ready ticket a
 //      person approved, in Board order. With "only" set, just those tickets. While the latest CI run on the
-//      ticket's base branch failed (relay/main-ci.js), it starts none, and its idle line says main is red. When every desk is taken, it
+//      ticket's base branch failed (relay/main-ci.js), it starts none, and its idle line says main is red. The one exception is the open
+//      Ready ticket that fixes the red (relay/main-red.js: it names a failing test, its file or the run), which it starts first even when it
+//      is not first in order, with the idle line "Main is red; starting N, which fixes it", unless one of them already has a task. When every desk is taken, it
 //      frees one of its own sessions the Lead may stop (freeADesk). If none is, it waits for a desk and
 //      tries again on its next look. It turns itself off only for a start that fails for another reason.
 // Reviews: relay/reviews.js starts the first review and, while Autopilot is on, a follow-up after each
@@ -53,6 +55,8 @@ const tasks = require('./tasks.js');
 const tickets = require('./tickets.js');
 const mainCi = require('./main-ci.js');
 const { redMain } = require('./needs-you-plan.js');
+const mainRed = require('./main-red.js');
+const mainRedPlan = require('./main-red-plan.js');
 const reviews = require('./reviews.js');
 const mainMerge = require('./main-merge.js');
 const owedFirst = require('./owed-first.js');
@@ -734,11 +738,18 @@ async function maybeStart(channel) {
   try {
     const all = await tickets.listAll(channel);
     const asked = pmCheck.prefer(channel);
-    const next = plan.nextTicket(all, (t) => !!tasks.ofTicket(channel, t), c.only, asked);
+    let next = plan.nextTicket(all, (t) => !!tasks.ofTicket(channel, t), c.only, asked);
     if (asked && (!next || next.id !== asked)) pmCheck.clearPrefer(channel);
     if (!next) { c.idle = c.only ? plan.whyNoneAllowed(all, (t) => !!tasks.ofTicket(channel, t), c.only) : 'Nothing in Ready that a person approved and that is not blocked, on hold, replaced or waiting on a design ticket.'; return; }
     const main = await mainCi.check(channel, next.repo, next.base || await tasks.git(next.repo, ['symbolic-ref', '--short', 'HEAD']).catch(() => 'main'));
-    if (main && main.state === 'red') { c.idle = 'Main is red, so ' + next.id + ' waits: ' + redMain({ name: path.basename(next.repo), branch: main.branch, run: main.run }); return; }
+    if (main && main.state === 'red') {
+      const rec = await mainRed.look(channel, main);
+      const hasTask = (t) => !!tasks.ofTicket(channel, t);
+      const fix = rec && plan.fixTicket(await tickets.listAll(channel), hasTask, c.only, (t) => mainRedPlan.fixes(t, rec));
+      if (!fix) { c.idle = 'Main is red, so ' + next.id + ' waits: ' + redMain({ name: path.basename(next.repo), branch: main.branch, run: main.run }); return; }
+      next = fix;
+      c.idle = 'Main is red; starting ' + next.id + ', which fixes it';
+    }
     const waitWip = (message) => { c.idle = 'Waiting for room under the WIP limit: ' + message; };
     const building = tasks.building(channel);
     if (building >= tasks.wipLimit()) { waitWip(building + (building === 1 ? ' task is' : ' tasks are') + ' being built, and the limit is ' + tasks.wipLimit() + '.'); return; }

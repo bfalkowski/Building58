@@ -1,0 +1,125 @@
+// A red main gets one rerun when it is only a known flake, and a ticket that fixes it. Each pass looks at each red main that
+// relay/main-ci.js shows. For a run the relay has not looked at, it reads the failed tests from the run's log. If an open flaky
+// ticket names every one (relay/flake-plan.js knownBy, the rule for a task PR), it reruns the failed jobs once (gh run rerun
+// --failed), notes it on that ticket with the run, tells the room, and logs a main-red jam by the relay. It never reruns a run
+// twice, and a rerun that gh refuses is not tried again. If no open ticket names a failing test of the run (relay/main-red-plan.js),
+// it files one as the person would, priority high, kind bug. When the rerun passes and no open ticket names the flake, the ticket
+// it files is kind flaky. Autopilot starts that ticket first while main is red (relay/autopilot.js). When the same run is red again
+// after a run that was not red, the flake note says so and Needs you shows "Main is red on <test> since <time>: <ticket> is the
+// fix" with the run link (needsOf). The records are kept in RELAY_MAIN_RED_FILE (main-red.json in the state folder), the newest
+// 50, so a restart does not rerun a run again. See
+'use strict';
+const state = require('./state.js');
+const files = require('./store.js');
+const config = require('./config.js');
+const tasks = require('./tasks.js');
+const chat = require('./chat.js');
+const gh = require('./gh.js');
+const jams = require('./jams.js');
+const mainCi = require('./main-ci.js');
+const { oneLine } = require('./clean.js');
+const flake = require('./flake-plan.js');
+const plan = require('./main-red-plan.js');
+
+const FILE = state.file('main-red.json', 'RELAY_MAIN_RED_FILE');
+const MAX_LOG = 400000;
+const KEEP = 50;
+const recs = files.load(FILE, {});
+function save() {
+  const keys = Object.keys(recs);
+  for (const k of keys.slice(0, Math.max(0, keys.length - KEEP))) delete recs[k];
+  try { files.save(FILE, recs, { compact: true }); } catch (e) { console.error('Main red: could not save: ' + e.message); }
+}
+
+const tickets = () => require('./tickets.js');
+const keyOf = (channel, url) => channel + '\n' + url;
+const short = (url) => '#' + String(url).split('/').pop();
+
+async function failedTests(url) {
+  const run = plan.runOf(url);
+  if (!run) return { names: [], files: [] };
+  return flake.testsOf((await gh.run(['run', 'view', run.id, '--log-failed', '-R', run.repo], { timeout: 60000 })).slice(-MAX_LOG));
+}
+
+async function rerun(channel, rec, known) {
+  const run = plan.runOf(rec.url);
+  rec.reran = true; rec.ticket = known.id; save();
+  try { await gh.run(['run', 'rerun', run.id, '--failed', '-R', run.repo]); } catch (e) { rec.refused = true; save(); console.error('Main red: gh could not rerun ' + rec.url + ': ' + e.message); return; }
+  const test = oneLine(rec.tests.names.slice(0, 3).join('; '), 200);
+  await tickets().noteAsRelay(channel, known.id, 'Main went red on ' + short(rec.url) + ' only on this known flake: ' + test + '. The relay reran the failed jobs once: ' + rec.url + '. A second failure of the same run is not rerun.');
+  jams.record(channel, { kind: 'main-red', ticket: known.id, by: 'the relay', since: rec.at, fix: oneLine('Reran the failed jobs of main run ' + short(rec.url) + ' once. Known flake, ticket ' + known.id + '.', 200) });
+  chat.announce(channel, 'The relay reran the failed jobs of main run ' + short(rec.url) + ' once. It is the known flake on ticket ' + known.id + '.');
+}
+
+async function ensureFix(channel, rec, passed) {
+  const all = await tickets().listAll(channel);
+  const found = plan.fixOf(all, rec);
+  if (found) { rec.fix = found.id; save(); return; }
+  if (rec.filed) return;
+  rec.filed = true; save();
+  const [status, out] = await tickets().fileAsRelay(channel, Object.assign(plan.filing(rec, passed), { repo: rec.repo, base: rec.branch }));
+  if (status >= 400) { rec.filed = false; save(); throw new Error('could not file the fix ticket: ' + out.message); }
+  rec.fix = out.ticket.id; save();
+  chat.announce(channel, 'Main is red and no open ticket names why, so the relay filed ' + rec.fix + ', priority high. Autopilot starts it first.');
+}
+
+async function judge(channel, main) {
+  const key = keyOf(channel, main.run.url);
+  let rec = recs[key];
+  if (!rec) {
+    const names = await failedTests(main.run.url);
+    rec = recs[key] = { channel, repo: main.repo, branch: main.branch, url: main.run.url, workflow: main.run.workflow, at: main.run.at, tests: names, reran: false, seenNotRed: false, second: false, filed: false };
+    save();
+    const known = flake.knownBy(await tickets().listAll(channel), names);
+    if (known) await rerun(channel, rec, known);
+  }
+  if (!rec.fix) await ensureFix(channel, rec, false);
+  return rec;
+}
+
+const asking = new Map();
+function look(channel, main) {
+  if (!main || main.state !== 'red' || !main.run || !plan.runOf(main.run.url)) return Promise.resolve(null);
+  const key = keyOf(channel, main.run.url);
+  if (!asking.has(key)) asking.set(key, judge(channel, main).catch((e) => { console.error('Main red: ' + e.message); return recs[key] || null; }).finally(() => asking.delete(key)));
+  return asking.get(key);
+}
+
+async function after(channel, rec) {
+  if (rec.refused || rec.second) return;
+  if (!mainCi.redOf(channel).some((m) => m.run && m.run.url === rec.url)) {
+    const last = mainCi.latest(rec.repo, rec.branch), passed = !rec.passed && !!last && last.state === 'green';
+    if (rec.seenNotRed && !passed) return;
+    rec.seenNotRed = true; rec.passed = rec.passed || passed; save();
+    if (passed) await ensureFix(channel, rec, true);
+    return;
+  }
+  if (!rec.seenNotRed) return;
+  rec.second = true; save();
+  await tickets().noteAsRelay(channel, rec.ticket, 'Main is red again on ' + short(rec.url) + ' after the relay reran it once: ' + rec.url + '. The relay does not rerun it again. This is a real break, so fix it first.');
+  chat.announce(channel, 'Main is red again on ' + short(rec.url) + ' after one rerun. It is on Needs you.');
+}
+
+let sweeping = false;
+async function sweep() {
+  if (sweeping || gh.paused()) return;
+  sweeping = true;
+  try {
+    for (const channel of tasks.channels()) {
+      for (const main of mainCi.redOf(channel)) await look(channel, Object.assign({ state: 'red' }, main));
+      for (const rec of Object.values(recs)) if (rec.channel === channel && rec.reran) await after(channel, rec).catch((e) => console.error('Main red: ' + e.message));
+    }
+  } finally { sweeping = false; }
+}
+
+function needsOf(channel) {
+  const red = mainCi.redOf(channel);
+  return Object.values(recs).filter((r) => r.channel === channel && r.second && r.fix && red.some((m) => m.run && m.run.url === r.url))
+    .map((r) => ({ url: r.url, line: plan.needsLine(r, r.fix) }));
+}
+
+const recOf = (channel, url) => recs[keyOf(channel, url)] || null;
+
+function begin() { config.every('chatPollSeconds', sweep, 1000); }
+
+module.exports = { begin, sweep, look, needsOf, recOf };
