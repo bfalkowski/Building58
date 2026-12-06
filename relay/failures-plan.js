@@ -60,4 +60,6 @@ function plan({ rooms, prs, now }) {
   return out;
 }
 
-module.exports = { plan, failing, keyOf, roomNameOf, cleared, QUIET_MS, MIN_PRS };
+const JAM_KINDS = ['main-red', 'flake-blocks', 'check-blocks'];
+
+module.exports = { JAM_KINDS, plan, failing, keyOf, roomNameOf, cleared, QUIET_MS, MIN_PRS };
