@@ -22,10 +22,10 @@ function repo(t, tracked) {
 }
 
 test('an untracked file named like a tracked one plus a number is a copy, and nothing else is', (t) => {
-  const dir = repo(t, ['x.js', 'lib/y.test.js', 'noext', 'src/z.js']);
-  for (const f of ['x 2.js', 'lib/y.test 2.js', 'noext 3', 'src 2/z.js']) put(dir, f);
+  const dir = repo(t, ['x.js', 'lib/y.test.js', 'noext', 'src/z.js', 'p.tar.gz']);
+  for (const f of ['x 2.js', 'lib/y.test 2.js', 'noext 3', 'src 2/z.js', 'p 2.tar.gz']) put(dir, f);
   for (const f of ['w 2.js', 'x 2y.js', 'x2.js', 'lib/q 2.js', 'x 2.md']) put(dir, f);
-  assert.deepStrictEqual(copiesIn(dir).sort(), ['lib/y.test 2.js', 'noext 3', 'src 2/z.js', 'x 2.js']);
+  assert.deepStrictEqual(copiesIn(dir).sort(), ['lib/y.test 2.js', 'noext 3', 'p 2.tar.gz', 'src 2/z.js', 'x 2.js']);
 });
 
 test('a tracked file, an ignored file and a clean checkout are no copies', (t) => {
@@ -46,7 +46,7 @@ test('moving copies away keeps their folders and content, leaves other files, an
   assert.strictEqual(seen(dir).length, 2);
   const out = moveAway(dir);
   assert.deepStrictEqual(out.moved.sort(), ['lib/y 2.js', 'x 2.js']);
-  assert.ok(out.to.startsWith(path.join(fs.realpathSync(dir), '.git', 'icloud-copies')) || out.to.startsWith(path.join(dir, '.git', 'icloud-copies')));
+  assert.ok(out.to.startsWith(path.join(dir, '.git', 'icloud-copies')));
   assert.strictEqual(fs.readFileSync(path.join(out.to, 'lib', 'y 2.js'), 'utf8'), 'copy two\n');
   assert.ok(!fs.existsSync(path.join(dir, 'x 2.js')));
   assert.ok(fs.existsSync(path.join(dir, 'mine.js')), 'work that is no copy stays');

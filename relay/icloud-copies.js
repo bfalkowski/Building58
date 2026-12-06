@@ -14,7 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-const COPY = /^(.*?) \d+(\.[^. /]+)?$/;
+const COPY = /^(.*?) \d+(\.[^ /]+)?$/;
 const git = (dir, args) => execFileSync('git', ['-C', dir].concat(args), { encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
 const lines = (out) => out.split('\0').filter(Boolean);
 
