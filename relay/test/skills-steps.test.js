@@ -133,7 +133,7 @@ test('the sampler adds a session\'s tokens to its ticket and role: a Dev by its 
   try {
     metrics.watchSkills();
     const spend = JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')).spend.filter((x) => x.tokens.input > 0);
-    assert.deepStrictEqual(spend.map((x) => [x.role, x.ticket, x.usd, x.tokens.input]), [['dev', 'T-7', 2, 1000000], ['reviewer', 'T-7', 2, 1000000], ['lead', null, 2, 1000000]]);
+    assert.deepStrictEqual(spend.map((x) => [x.role, x.ticket, x.turns, x.tokens.input]), [['dev', 'T-7', 0, 1000000], ['reviewer', 'T-7', 0, 1000000], ['lead', null, 0, 1000000]]);
     const wakes = JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')).wakes;
     assert.deepStrictEqual(wakes.map((x) => [x.role, x.steps, x.groups.map((g) => [g.group, g.steps])]), [['lead', 1, [['other', 1]]]], 'only the Lead and the PM are read for their wakes');
   } finally { terminal.everyone = was; tasks.list = wasList; delete process.env.CLAUDE_CONFIG_DIR; fs.rmSync(claude, { recursive: true, force: true }); }

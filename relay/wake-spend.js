@@ -2,8 +2,7 @@
 // Claude Code's transcript of a session holds each prompt and each model step. A turn is one prompt and the
 // steps after it, up to the next prompt. This file puts each step under the group of the prompt that started
 // its turn, from how the prompt starts.
-// It keeps counts, tokens and dollars only, never a prompt's text. The dollars come from the price table in
-// relay/seat-steps.js. A step's context is its input, cache write and cache read tokens.
+// It keeps counts and tokens only, never a prompt's text and never a dollar amount. A step's context is its input, cache write and cache read tokens.
 'use strict';
 const fs = require('fs');
 const seatSteps = require('./seat-steps.js');
@@ -57,19 +56,18 @@ function read(file) {
       const mine = current || (current = { group: 'other', kind: null, counted: false });
       const id = m.id || e.uuid || 'n' + seen.size;
       const was = seen.get(id);
-      seen.set(id, { turn: was ? was.turn : mine, model: m.model, usage: m.usage });
+      seen.set(id, { turn: was ? was.turn : mine, usage: m.usage });
     }
   }
   const contexts = [];
-  for (const { turn, model, usage } of seen.values()) {
+  for (const { turn, usage } of seen.values()) {
     const key = turn.group + ':' + (turn.kind || '');
     let r = rows.get(key);
-    if (!r) { r = { group: turn.group, kind: turn.kind, turns: 0, steps: 0, input: 0, cacheRead: 0, cacheWrite: 0, output: 0, usd: 0 }; rows.set(key, r); }
+    if (!r) { r = { group: turn.group, kind: turn.kind, turns: 0, steps: 0, input: 0, cacheRead: 0, cacheWrite: 0, output: 0 }; rows.set(key, r); }
     if (!turn.counted) { turn.counted = true; r.turns++; }
     r.steps++;
     const input = Number(usage.input_tokens) || 0, read = Number(usage.cache_read_input_tokens) || 0, write = Number(usage.cache_creation_input_tokens) || 0;
     r.input += input; r.cacheRead += read; r.cacheWrite += write; r.output += Number(usage.output_tokens) || 0;
-    r.usd += seatSteps.costOf(model, usage) || 0;
     contexts.push(input + read + write);
   }
   out.groups = [...rows.values()].sort((a, b) => b.cacheRead - a.cacheRead);
