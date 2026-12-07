@@ -706,4 +706,4 @@ function setSwitch(channel, k, on) {
   save();
 }
 
-module.exports = { devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, owedFollowUps, selfReviewHolds, ownCommitAt, lookedUp, coveredHead: (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit), ownChangedAt: (pr) => ownChanged.get(pr) };
+module.exports = { devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, owedFollowUps, selfReviewHolds, ownCommitAt, lookedUp, passes, coveredHead: (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit), ownChangedAt: (pr) => ownChanged.get(pr) };

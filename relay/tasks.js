@@ -3,6 +3,10 @@
 //
 // Like the terminal, this runs commands on this computer, so it answers only the room page on
 // this machine, and only while RELAY_TERMINAL=1.
+//
+// A task keeps its ticket's kind (task.kind, given by the ticket's Start in relay/tickets.js). The brief of a bug, flaky
+// or jam task starts with tdd typed in and carries implement's lines (keep to the ticket, the full suite at the end, then the
+// code-review the relay waits for); any other kind starts with implement (relay/skills.js, relay/test/fix-starts-with-tdd.test.js).
 'use strict';
 const { EventEmitter } = require('events');
 const crypto = require('crypto');

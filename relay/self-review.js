@@ -17,7 +17,7 @@ const WAITING = 'Waiting for the Dev\'s code-review.';
 const COMMAND = /<command-name>\/?([\w.:-]+)<\/command-name>/;
 const is = (name) => name === SKILL || name === skillSteps.short(SKILL);
 
-function callsOf(text, skill = SKILL) {
+function callsOf(text) {
   const calls = [];
   let typed = null;
   for (const line of String(text || '').split('\n')) {
@@ -29,10 +29,10 @@ function callsOf(text, skill = SKILL) {
     const parts = typeof m.content === 'string' ? [{ type: 'text', text: m.content }] : Array.isArray(m.content) ? m.content : [];
     if (e.type === 'assistant') {
       if (typed !== null) { calls.push({ at: typed, typed: true }); typed = null; }
-      if (parts.some((p) => p && p.type === 'tool_use' && p.name === 'Skill' && p.input && (p.input.skill === skill || p.input.skill === skillSteps.short(skill)))) calls.push({ at, typed: false });
+      if (parts.some((p) => p && p.type === 'tool_use' && p.name === 'Skill' && p.input && is(p.input.skill))) calls.push({ at, typed: false });
     } else if (e.type === 'user') {
       const c = parts.map((p) => (p && p.type === 'text' ? String(p.text) : '')).join('\n').match(COMMAND);
-      if (c && is(c[1]) && skill === SKILL) typed = at;
+      if (c && is(c[1])) typed = at;
     }
   }
   return calls;
@@ -40,9 +40,9 @@ function callsOf(text, skill = SKILL) {
 
 function check({ calls, commitAt, idle, record, head }) {
   const usable = (calls || []).filter((c) => !c.typed || idle);
-  if (usable.some((c) => c.at > commitAt)) return { ok: true, clear: true };
+  if (usable.some((c) => c.at > commitAt)) return { ok: true };
   const typed = record && record.head !== head ? record : null;
-  if (typed && usable.some((c) => c.at > typed.at)) return { ok: true, clear: true };
+  if (typed && usable.some((c) => c.at > typed.at)) return { ok: true };
   return { ok: false, type: !record || record.head !== head };
 }
 
