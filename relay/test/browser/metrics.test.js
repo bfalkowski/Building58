@@ -14,6 +14,7 @@ const runs = require('../../autopilot-runs.js');
 
 const HOUR = 3600000, NOW = Date.now();
 const ago = (h) => NOW - h * HOUR;
+const TODAY = Math.max(ago(1), NOW - (NOW % (24 * HOUR)));
 const iso = (at) => new Date(at).toISOString();
 const PR = (n) => 'https://github.com/o/r/pull/' + n;
 const ZERO = { npmInstalls: 0, packageNotFound: 0, noActionPrompts: 0, joinedPrompts: 0, blockedSleep: 0, monitorNoSchema: 0, wrongToolName: 0, ticketNoPriority: 0, ticketLongTitle: 0 };
@@ -25,7 +26,7 @@ function seeded() {
   fs.mkdirSync(dir, { recursive: true });
   const run = (id, ticket, from, extra) => Object.assign(runs.start({ task: id, ticket, kind: 'bug', at: ago(from) }), extra);
   const made = {
-    a1b2c1: run('a1b2c1', 'T-1', 6, { prAt: iso(ago(5)), mergedAt: iso(ago(1)), mergedBy: 'Autopilot', pr: PR(1) }),
+    a1b2c1: run('a1b2c1', 'T-1', 6, { prAt: iso(ago(5)), mergedAt: iso(TODAY), mergedBy: 'Autopilot', pr: PR(1) }),
     a1b2c2: run('a1b2c2', 'T-2', 30, { prAt: iso(ago(29)), mergedAt: iso(ago(20)), mergedBy: 'person', handed: { reason: 'protected-file', at: iso(ago(28)) }, pr: PR(2) }),
     a1b2c3: run('a1b2c3', 'T-3', 3, { blocked: { reason: 'dev-gone', at: iso(ago(2)) } })
   };
