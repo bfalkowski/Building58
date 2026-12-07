@@ -17,7 +17,7 @@ const PR = 'https://github.com/acme/widgets/pull/7';
 const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
 const queue = (isInMergeQueue) => ({ data: { repository: { pullRequest: { isInMergeQueue } } } });
 
-async function rig(t) {
+async function rig(t, asked = queue(true)) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
@@ -45,7 +45,7 @@ async function rig(t) {
   pushHead(wt, origin, 7);
   sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
   const head = sh(wt, 'rev-parse', 'HEAD');
-  answer({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], graphql: queue(true) } });
+  answer({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], graphql: asked } });
   await say(s, 'PostToolUse', { pr_url: PR, cwd: wt });
   const r = await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: prBrief(PR) });
   assert.strictEqual(r.status, 201, JSON.stringify(r.body));
@@ -79,4 +79,22 @@ test('a PR the merge queue removes goes back to in_review with the reason, and i
   await until(async () => /GOT\[The merge queue removed your PR .*failed at CI, pipeline/.test(await R.screen(s.id)), 'its Dev to be told the failed check');
   assert.strictEqual((await ap()).mergedToday, 0);
   assert.strictEqual(merged().trim().split('\n').length, 1, 'the PR is not queued again at the same commit');
+});
+
+test('when gh cannot say whether the PR is in the queue, it waits queued and is not counted, and counts once GitHub says MERGED', async (t) => {
+  const { ap, taskOf, answer, answers, head } = await rig(t, {});
+  assert.strictEqual((await ap()).mergedToday, 0, 'an unreadable answer is not a merge that landed');
+  await until(async () => /could not say/.test((await ap()).prs.find((x) => x.pr === PR).why), 'the wait for an answer');
+  assert.strictEqual((await taskOf()).state, 'queued');
+  answer({ prs: { [PR]: Object.assign({}, answers().prs[PR], { state: 'MERGED', headRefOid: head }) } });
+  await until(async () => (await taskOf()).state === 'done', 'the task to be done once GitHub says MERGED');
+  assert.strictEqual((await ap()).mergedToday, 1);
+});
+
+test('a PR closed while queued leaves queued, is not counted, and goes to the person', async (t) => {
+  const { ap, taskOf, answer, answers } = await rig(t);
+  answer({ prs: { [PR]: Object.assign({}, answers().prs[PR], { state: 'CLOSED' }) } });
+  await until(async () => (await taskOf()).state === 'waiting_on_you', 'the closed PR to go to the person');
+  assert.ok((await taskOf()).history.some((h) => /closed while in the merge queue/.test(h.note || '')), JSON.stringify((await taskOf()).history));
+  assert.strictEqual((await ap()).mergedToday, 0);
 });

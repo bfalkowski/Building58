@@ -45,7 +45,7 @@
 // Through a merge queue (relay/merge-queue.js): when gh pr merge adds the PR to GitHub's queue and does not merge it, the task moves to
 // "queued" and waits. It is done, and counts toward Merges a day, only once GitHub says MERGED. If the PR is open and no longer in the queue, the
 // queue removed it: the task goes back to in_review with the reason, its Dev is told which check failed in the group, and the PR is not queued again
-// until it has new commits. relay/test/autopilot-queue.test.js checks it.
+// until it has new commits. When gh cannot say whether it is in the queue, the PR waits queued and is not counted. relay/test/autopilot-queue.test.js checks it.
 // It merges at most MAX_MERGES_A_DAY PRs a day, and never one that changes CLAUDE.md or the
 // constitution. After a merge it pulls main into the relay's folder (relay/update.js), which
 // restarts the relay once no session is busy if relay files changed. While that update waits, Autopilot
@@ -629,7 +629,7 @@ async function lookAt(channel, task) {
       if (now && now.headRefOid !== pr.headRefOid) { rec.why = 'New commits arrived as it was about to merge, so they get a review first.'; return; }
       handOver(channel, task, rec, 'gh pr merge failed: ' + e.message, 'merge-failed', pr.headRefOid); return;
     }
-    if (await mergeQueue.inQueue(task.pr, task.repo)) { enqueued(channel, task, rec, pr.headRefOid); return; }
+    if (await mergeQueue.inQueue(task.pr, task.repo) !== false) { enqueued(channel, task, rec, pr.headRefOid); return; }
     counted(channel, task, rec, pr.headRefOid);
     note(channel, 'Merged PR ' + number(task.pr) + ' (' + (task.ticket || task.title) + '): ' + d.why);
   } else if (d.act === 'conflict') await askToMergeMain(channel, task, rec, pr, dev);
