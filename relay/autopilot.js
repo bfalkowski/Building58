@@ -24,6 +24,10 @@
 //      in that time waits instead (mergeTest).
 //   1b. A verdict saved after its review was posted is linked at once (giveVerdict). A verdict still unposted after 5 minutes
 //      (RELAY_AUTOPILOT_LATE_MS), in a room where Autopilot is on and on a PR whose task is not done, is looked for on GitHub every 3 minutes and linked when its review is there (findPost).
+//   1c. While the newest push run on a PR's base failed (relay/main-ci.js), it merges there only a PR whose ticket fixes the red (relay/main-red-plan.js
+//      fixes), or a PR whose checks all started after the red run started and all passed. Any other PR with a merge verdict waits, and its line says
+//      "Waiting: main is red (<test>), only its fix merges". PRs are looked at in Board order of their tickets, so when main is green the waiting ones merge in that
+//      order, each on its own checks as always. A person's own merge is not held.
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open, it starts the next Ready ticket a
 //      person approved, in Board order. With "only" set, just those tickets. While the latest CI run on the
 //      ticket's base branch failed (relay/main-ci.js), it starts none, and its idle line says main is red. The one exception is the open
@@ -469,7 +473,8 @@ async function look(channel) {
   for (const task of tasks.list(channel).filter(mineTask)) track(channel, task);
   const owedFirst = (t) => (t.bringBack ? t.bringBack.at : Infinity);
   for (const task of tasks.list(channel).filter((t) => t.pr && !mineTask(t) && t.state !== 'done' && t.state !== 'waiting_on_you' && !held(channel, t))) await lookAtPersons(channel, task);
-  for (const task of tasks.list(channel).filter((t) => t.pr && mineTask(t) && t.state !== 'done').sort((a, b) => (owedFirst(a) < owedFirst(b) ? -1 : owedFirst(a) > owedFirst(b) ? 1 : 0))) {
+  const withPr = tasks.list(channel).filter((t) => t.pr && mineTask(t) && t.state !== 'done');
+  for (const task of plan.lookOrder(withPr, await tickets.listAll(channel).catch(() => []), owedFirst)) {
     if (task.state === 'waiting_on_you') await handBackWhenClear(channel, task);
     if (!held(channel, task)) await lookAt(channel, task);
     else if (handedReasonOf(recOf(channel, task.pr)) === 'protected-file') await follow(channel, task);
@@ -565,6 +570,13 @@ async function lookAtPersons(channel, task) {
   if (task.bringBack && !(d.act === 'bring-back' && d.for === 'fix')) { delete task.bringBack; tasks.save(); }
   if (d.act === 'bring-back' && ['fix', 'conflict'].includes(d.for)) await bringBack(channel, task, rec, d, d.for === 'fix' ? v.commit : pr.headRefOid, pr);
 }
+async function redMainGate(channel, task, pr) {
+  const main = await mainCi.check(channel, task.repo, task.base || await tasks.git(task.repo, ['symbolic-ref', '--short', 'HEAD']).catch(() => 'main'));
+  if (!main || main.state !== 'red') return null;
+  const red = await mainRed.look(channel, main) || { url: main.run.url, workflow: main.run.workflow, at: main.run.at, tests: { names: [], files: [] } };
+  const mine = (await tickets.listAll(channel).catch(() => [])).find((t) => t.id === task.ticket);
+  return mainRedPlan.mergeGate(red, !!mine && mainRedPlan.fixes(mine, red), pr.statusCheckRollup);
+}
 async function lookAt(channel, task) {
   const rec = recOf(channel, task.pr);
   const dev = terminal.find(channel, task.owner && task.owner.terminal);
@@ -587,6 +599,8 @@ async function lookAt(channel, task) {
   if (d.act === 'done') markDone(channel, task);
   else if (d.act === 'merge') {
     const c = chOf(channel);
+    const waitsOnRed = await redMainGate(channel, task, pr);
+    if (waitsOnRed) { rec.why = waitsOnRed; rec.act = 'wait'; return; }
     const turn = chOf(channel).apiTurn && tasks.list(channel).some((x) => x.pr === c.apiTurn && x.pr !== task.pr && open(channel, x)) ? c.apiTurn : null;
     const seq = c.apiSeq || 0;
     if (plan.touchesApi(files) && task.worktree && rec.apiSeq !== seq && await holdsAll((args) => git(task.worktree, args), headsSince(c.apiHeads, rec.apiSeq || 0, seq), pr.headRefOid)) { rec.apiSeq = seq; save(); }

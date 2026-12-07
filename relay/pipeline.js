@@ -134,4 +134,4 @@ function begin() {
   config.every('pipelinePollSeconds', poll, 1000);
 }
 
-module.exports = { onClosed, failingOf, hasAggregate, stateOf, failedOf, gate, watch, of, soon, summary, on, begin, poll };
+module.exports = { newestRuns, onClosed, failingOf, hasAggregate, stateOf, failedOf, gate, watch, of, soon, summary, on, begin, poll };
