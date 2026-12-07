@@ -347,7 +347,7 @@ function memoryPoints(room, from, bucket) {
 const mergePoints = (cpu, mem) => cpu.map((p, i) => ({ ...p, ...mem[i] }));
 
 function mergedAtOf(task) {
-  const m = (task.history || []).find((x) => x.type === 'merged');
+  const m = (task.history || []).find((x) => x.type === 'merged' && x.pr === task.pr);
   if (m) return m.at;
   const d = (task.history || []).find((x) => x.type === 'moved' && x.to === 'done');
   return task.pr && task.state === 'done' && d ? d.at : null;

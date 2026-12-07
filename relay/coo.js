@@ -157,7 +157,7 @@ function timeInStates(task, now) {
 }
 const doneAt = (task) => { const h = (task.history || []).find((x) => x.type === 'moved' && x.to === 'done'); return h ? h.at : null; };
 function mergedAtOf(task) {
-  const m = (task.history || []).find((x) => x.type === 'merged');
+  const m = (task.history || []).find((x) => x.type === 'merged' && x.pr === task.pr);
   if (m) return m.at;
   return task.pr && task.state === 'done' ? doneAt(task) : null;
 }

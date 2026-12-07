@@ -14,9 +14,7 @@ const H = require('./helpers.js');
 const env = (dir, extra) => ({ RELAY_TICKET_STORE: path.join(__dirname, '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: path.join(__dirname, 'fake-github.js'), FAKE_GITHUB_DIR: dir, RELAY_TICKET_CACHE_MS: '0', RELAY_TICKET_FULL_READ_MS: '0', RELAY_TICKET_KEY: 'key A', ...extra });
 const stateFile = (dir) => path.join(dir, 'state.json');
 function editOnGitHub(dir, id, fields) {
-  const state = JSON.parse(fs.readFileSync(stateFile(dir), 'utf8'));
-  Object.assign(state['o/r'].issues.find((i) => String(i.number) === String(id)), fields);
-  fs.writeFileSync(stateFile(dir), JSON.stringify(state));
+  H.editFakeGitHub(dir, (state) => Object.assign(state['o/r'].issues.find((i) => String(i.number) === String(id)), fields));
 }
 const issueOf = (dir, id) => JSON.parse(fs.readFileSync(stateFile(dir), 'utf8'))['o/r'].issues.find((i) => String(i.number) === String(id));
 const bodyEdit = (dir, id, text) => { const body = issueOf(dir, id).body; editOnGitHub(dir, id, { body: text + body.slice(body.indexOf('\n\n<!-- office ')) }); };
@@ -116,7 +114,7 @@ test('an approval with no hash yet takes the text as first read, and an edit aft
   const note = { approvedBy: 'you', createdBy: 'you' };
   const sig = crypto.createHmac('sha256', key).update(1 + '\n' + JSON.stringify(note)).digest('hex').slice(0, 32);
   const at = '2026-01-01T00:00:00Z';
-  fs.writeFileSync(stateFile(dir), JSON.stringify({ 'o/r': { next: 2, labels: ['office:ready', 'office:priority-normal'], issues: [{ number: 1, id: 9001, title: 'Old approval', body: 'Do the old thing.\n\n<!-- office ' + JSON.stringify({ ...note, sig }) + ' -->', state: 'open', state_reason: null, labels: ['office:ready', 'office:priority-normal'], blockedBy: [], created_at: at, updated_at: at }] } }));
+  H.writeWhole(stateFile(dir), JSON.stringify({ 'o/r': { next: 2, labels: ['office:ready', 'office:priority-normal'], issues: [{ number: 1, id: 9001, title: 'Old approval', body: 'Do the old thing.\n\n<!-- office ' + JSON.stringify({ ...note, sig }) + ' -->', state: 'open', state_reason: null, labels: ['office:ready', 'office:priority-normal'], blockedBy: [], created_at: at, updated_at: at }] } }));
   const R = await relayOn(t, dir);
   const first = (await R.call('GET', '/tickets/1')).body.ticket;
   assert.strictEqual(first.approved, true, 'the first read takes the text as approved');
@@ -150,7 +148,7 @@ async function legacy() {
   const sig = crypto.createHmac('sha256', key).update(1 + '\n' + JSON.stringify(note)).digest('hex').slice(0, 32);
   const at = '2026-01-01T00:00:00Z';
   const labels = ['office:ready', 'office:priority-normal'];
-  fs.writeFileSync(stateFile(dir), JSON.stringify({ 'o/r': { next: 2, labels, issues: [{ number: 1, id: 9001, title: 'Old approval', body: 'Do the old thing.\n\n<!-- office ' + JSON.stringify({ ...note, sig }) + ' -->', state: 'open', state_reason: null, labels, blockedBy: [], created_at: at, updated_at: at }] } }));
+  H.writeWhole(stateFile(dir), JSON.stringify({ 'o/r': { next: 2, labels, issues: [{ number: 1, id: 9001, title: 'Old approval', body: 'Do the old thing.\n\n<!-- office ' + JSON.stringify({ ...note, sig }) + ' -->', state: 'open', state_reason: null, labels, blockedBy: [], created_at: at, updated_at: at }] } }));
   return dir;
 }
 

@@ -55,7 +55,7 @@ function fromTask(run, task, byAutopilot) {
   if (briefed) changed = once(run, 'briefedAt', iso(briefed.at)) || changed;
   const pr = first((x) => x.type === 'pr');
   if (pr) { changed = once(run, 'prAt', iso(pr.at)) || changed; changed = once(run, 'pr', id(pr.pr)) || changed; }
-  const merged = first((x) => x.type === 'merged');
+  const merged = first((x) => x.type === 'merged' && x.pr === task.pr);
   if (merged) changed = mergedBy(run, merged.at, byAutopilot ? 'Autopilot' : 'person') || changed;
   const lost = first((x) => x.type === 'note' && /was not delivered/.test(x.note || ''));
   if (lost) changed = block(run, 'brief-not-delivered', lost.at) || changed;
