@@ -1,0 +1,201 @@
+{
+  "exhibit_version": "0.1.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "5ae60c16c876528eb52def326ceb7d7e4218e1de012822bb920f8fc26e04c420"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1294,
+  "base": "cb20a0f413b3b9882859d2ffdbdf2a8344423a56",
+  "head": "c992c10bc3f2079b79ee1aa41f8b178b125f845f",
+  "classification": {
+    "kinds": [
+      "code",
+      "needs-you",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 2711,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 2716,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 1257913
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/auto-mode-denied.test.js",
+          "relay/test/autopilot-stall-back.test.js",
+          "relay/test/needs-you-plan.test.js"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/auto-mode-denied.test.js > test > a refusal is its own Needs you kind: the session, the command and the reason",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/auto-mode-denied.test.js > test > reviewerIdle: idle past the stall time with no review posted, and nothing else",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/auto-mode-denied.test.js > test > the hook sends the tool, the first line of the command and the reason of a refusal",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/auto-mode-denied.test.js > test > through a real relay: a refusal shows on Needs you with the command, a new prompt clears it, and --settings carries the allow rule",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/autopilot-stall-back.test.js > test > a reviewer idle past the stall time with no review posted does not hold the PR: its task waits on you and says so",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/needs-you-plan.test.js > test > the most urgent kind comes first, and every kind has a rule",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/autopilot-stall-back.test.js > test > a Dev that says its work is on main with a commit is handed over with that reason",
+          "relay/test/autopilot-stall-back.test.js > test > a Dev whose session ended says so",
+          "relay/test/autopilot-stall-back.test.js > test > a Dev with a hook is idle since that hook",
+          "relay/test/autopilot-stall-back.test.js > test > a Dev with no hook is idle since its session started, not for 0 minutes",
+          "relay/test/autopilot-stall-back.test.js > test > a card the person moved after the park stays with them when the task moves again",
+          "relay/test/autopilot-stall-back.test.js > test > a nudge saved but never typed in says so, not that the Dev ignored it",
+          "relay/test/autopilot-stall-back.test.js > test > a nudge typed in counts its turn and its minutes from when it went in",
+          "relay/test/autopilot-stall-back.test.js > test > a task parked only for a review that did not start comes back once a review starts",
+          "relay/test/autopilot-stall-back.test.js > test > a task parked with a PR comes back once a review is posted with a verdict, and then merges",
+          "relay/test/autopilot-stall-back.test.js > test > a task parked with a PR comes back once its Dev sends a hook",
+          "relay/test/autopilot-stall-back.test.js > test > a task parked with no PR comes back once its Dev opens one, and then merges",
+          "relay/test/autopilot-stall-back.test.js > test > an on-main hand-over comes back once its Dev opens a PR instead",
+          "relay/test/autopilot-stall-back.test.js > test > an on-main hand-over stays with the person while its Dev runs not-needed, and the task ends done",
+          "relay/test/autopilot-stall-back.test.js > test > with Autopilot off, a fix verdict posted after the park makes Needs you say to bring back the stopped Dev",
+          "relay/test/autopilot-stall-back.test.js > test > with Autopilot on, a parked task whose Dev was stopped comes back on a fix verdict, and Bring back resumes the same checkout",
+          "relay/test/autopilot-stall-back.test.js > test > working out the reason does not forget the nudge: only a park or a hand-over does",
+          "relay/test/needs-you-plan.test.js > test > Triage with 20 or more tickets: one line with the count in place of the triage line, gone at 19",
+          "relay/test/needs-you-plan.test.js > test > a Dev that stopped with no PR: prompt it",
+          "relay/test/needs-you-plan.test.js > test > a GitHub write that failed: one line for the issue, with GitHub's message and the next try, after the desks",
+          "relay/test/needs-you-plan.test.js > test > a PR Autopilot handed over stays a decision after review news moves its task out of Waiting on you",
+          "relay/test/needs-you-plan.test.js > test > a PR Autopilot handed over: decide on it, with its reason",
+          "relay/test/needs-you-plan.test.js > test > a PR handed over because no review can start offers Get a review",
+          "relay/test/needs-you-plan.test.js > test > a PR merged on GitHub gives a Done line, and one closed with no merge gives a line with no Done",
+          "relay/test/needs-you-plan.test.js > test > a PR only the person may merge: merge it",
+          "relay/test/needs-you-plan.test.js > test > a PR whose automatic review could not start: get a review, with the reason (T-350)",
+          "relay/test/needs-you-plan.test.js > test > a change failure gives one incident line, with the id it keeps when dismissed",
+          "relay/test/needs-you-plan.test.js > test > a hand-over whose Dev says a finding is a bug offers Fix it, and no other hand-over does",
+          "relay/test/needs-you-plan.test.js > test > a handed-over PR that merged or closed on GitHub is no decision, with its card still in Changes requested",
+          "relay/test/needs-you-plan.test.js > test > a handed-over verdict line is left out while a review of the newer commit runs",
+          "relay/test/needs-you-plan.test.js > test > a merge verdict does not say merge while the PR's latest commit is not known",
+          "relay/test/needs-you-plan.test.js > test > a merge verdict does not say merge while the pipeline runs or fails",
+          "relay/test/needs-you-plan.test.js > test > a posted fix verdict after the hand-over, with its Dev running: move the card, the Dev fixes it",
+          "relay/test/needs-you-plan.test.js > test > a posted fix verdict after the hand-over, with its Dev stopped: bring the Dev back to fix it",
+          "relay/test/needs-you-plan.test.js > test > a posted merge verdict after the hand-over: merge the PR, unless newer commits need a review",
+          "relay/test/needs-you-plan.test.js > test > a push the push hold refused: look at the PR, with a Fix it that lifts the hold, ahead of the hand-over",
+          "relay/test/needs-you-plan.test.js > test > a relay behind main says what it runs and how far behind, and a relay that is not behind says nothing",
+          "relay/test/needs-you-plan.test.js > test > a saved message that has waited long for a running session: open that session, with why",
+          "relay/test/needs-you-plan.test.js > test > a session that asks for permission: approve it, at its seat",
+          "relay/test/needs-you-plan.test.js > test > a session that waits on an answer, or shows a question on its screen: answer it",
+          "relay/test/needs-you-plan.test.js > test > a session the relay told something that did not start: open it",
+          "relay/test/needs-you-plan.test.js > test > a task in Waiting on you: look at it, with the note that put it there",
+          "relay/test/needs-you-plan.test.js > test > a task whose checkout holds iCloud copies: name them, with a Move them away button",
+          "relay/test/needs-you-plan.test.js > test > a task whose session ended before a PR: bring it back",
+          "relay/test/needs-you-plan.test.js > test > another relay on the room's state folder: stop it, with its Stop button, before anything else",
+          "relay/test/needs-you-plan.test.js > test > no item twice for the same cause",
+          "relay/test/needs-you-plan.test.js > test > notes signed with another key give one line that names the fix",
+          "relay/test/needs-you-plan.test.js > test > nothing needs the person: the list is empty",
+          "relay/test/needs-you-plan.test.js > test > reviews wait for a desk and the relay may stop no session: one line names the wait, after the questions",
+          "relay/test/needs-you-plan.test.js > test > text from a session is cleaned to one line",
+          "relay/test/needs-you-plan.test.js > test > tickets in Triage: one line, naming the ticket when one waits, a count when several do, linked to the Board",
+          "relay/test/needs-you-plan.test.js > test > with no review after the hand-over, the line keeps Autopilot's reason"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1267218
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]js$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; npm ci --ignore-scripts --no-audit --no-fund > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 node relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 95
+    }
+  ],
+  "verdict": "meets_policy",
+  "gaps": [],
+  "checks_by_author": {
+    "builder": 3,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "node": "26.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-07T15:01:09.082Z"
+}
