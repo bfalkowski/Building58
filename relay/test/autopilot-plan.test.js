@@ -249,6 +249,18 @@ test('level 6: with Exhibit read, a merge also needs meets_policy at the head', 
   assert.strictEqual(forPr(pr({ statusCheckRollup: [] }), FILES, merge, 1, 2, false, null).why, 'Waiting for CI.', 'CI is asked first');
 });
 
+test('level 6: the waits for the nightly run are named, and a failed read or a hand-over is not one', () => {
+  const at = (ex) => forPr(pr(), FILES, merge, 1, 2, false, ex);
+  const short = HEAD.slice(0, 7);
+  const { waitsForExhibit } = require('../autopilot-plan.js');
+  assert.strictEqual(waitsForExhibit(at(null).why), true, 'no verdict stored yet');
+  assert.strictEqual(waitsForExhibit(at({ verdict: 'meets_policy', commit: 'bbbbbbb' }).why), true, 'a verdict for an older head');
+  assert.strictEqual(waitsForExhibit(at({ failed: 'gh could not read the stored exhibit' }).why), false, 'a read that failed is a stall to hand over');
+  assert.strictEqual(waitsForExhibit(at({ verdict: 'needs_person', commit: short }).why), false);
+  assert.strictEqual(waitsForExhibit('Waiting for the review.'), false);
+  assert.strictEqual(waitsForExhibit(undefined), false);
+});
+
 const NONE = 'it is out of automatic reviews';
 const NEXT = 'out of automatic reviews: start one with Get a review, or merge or close it.';
 const fixed = { kind: 'fix', commit: HEAD, posted: true };
