@@ -50,7 +50,7 @@ test('nine failing sessions send one alert with the name, the reason, the time a
   assert.ok(Date.parse(b.at) >= before - 1000 && Date.parse(b.at) <= Date.now());
   assert.strictEqual(b.link, 'http://localhost:41017');
   assert.match(b.text, /Room C.*sign-in.*localhost:41017/);
-  assert.strictEqual(a.headers.title, 'Room C');
+  assert.strictEqual(a.headers.title, undefined);
   assert.ok(!a.text.includes(KEY) && !JSON.stringify(a.headers).includes(KEY), 'a token or key in the alert');
   assert.strictEqual(pause.view().why, 'sign-in');
   pause.resume('the person', 'c');
@@ -59,6 +59,16 @@ test('nine failing sessions send one alert with the name, the reason, the time a
   reset();
   assert.strictEqual(pause.fromSignIn('c', 'Dev 0'), true);
   await until(() => hook.got.length > 1, 'the alert of the next failure');
+});
+
+test('a room name outside Latin-1 still sends', async (t) => {
+  const hook = await webhook();
+  t.after(hook.close);
+  process.env.RELAY_ALERT_URL = hook.url;
+  process.env.RELAY_ROOM_NAME = '办公室';
+  t.after(() => { delete process.env.RELAY_ALERT_URL; process.env.RELAY_ROOM_NAME = 'Room C'; });
+  assert.strictEqual(await alert.send('x'), true);
+  assert.strictEqual(JSON.parse(hook.got[0].text).room, '办公室');
 });
 
 test('a link to a room in remote mode is its address with no path or query', () => {

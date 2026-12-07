@@ -2,8 +2,8 @@
 // as an ntfy topic or a Slack incoming webhook. The room sends one when it pauses for a Claude sign-in
 // failure (relay/pause.js fromSignIn), and other callers can reuse send.
 //
-//   send(what)       what is the one line of what happened. Posts JSON { text, room, what, at, link } with a
-//                    Title header (ntfy shows it; Slack reads text). Resolves true when the webhook answered 2xx.
+//   send(what)       what is the one line of what happened. Posts JSON { text, room, what, at, link } as the
+//                    body only: the room's name can be any text, so it is never put in a header. Slack reads text. Resolves true when the webhook answered 2xx.
 //                    With RELAY_ALERT_URL unset, or not an http(s) address, it makes no request and resolves false.
 //                    A failed send is logged once, by the host name only, since the address can hold a secret,
 //                    and never throws. There is no retry.
@@ -41,7 +41,7 @@ async function send(what, env) {
   if (!url) return false;
   const payload = body(what, Date.now(), env);
   try {
-    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Title: payload.room }, body: JSON.stringify(payload), signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!res.ok) throw new Error('answered ' + res.status);
     return true;
   } catch (e) {
