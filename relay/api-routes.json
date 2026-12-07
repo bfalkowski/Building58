@@ -193,7 +193,7 @@
   "name": "moveTask",
   "method": "POST",
   "path": "/channels/{channel}/tasks/{id}/move",
-  "about": "{\"to\": ...}: building, in_review, changes_requested, waiting_on_you or done."
+  "about": "{\"to\": ...}: building, in_review, queued, changes_requested, waiting_on_you or done."
  },
  {
   "section": "routes",

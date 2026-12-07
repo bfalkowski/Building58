@@ -28,7 +28,7 @@ const delivery = require('./delivery.js');
 const EVERY = Number(process.env.RELAY_AWAKE_EVERY_MS) >= 1 ? Number(process.env.RELAY_AWAKE_EVERY_MS) : 5000;
 const WAKE_GAP = Number(process.env.RELAY_WAKE_GAP_MS) >= 1 ? Number(process.env.RELAY_WAKE_GAP_MS) : 30000;
 const WAKE_WATCH = Number(process.env.RELAY_WAKE_WATCH_MS) >= 1 ? Number(process.env.RELAY_WAKE_WATCH_MS) : 2 * 60 * 1000;
-const WORKING = ['building', 'changes_requested', 'in_review'];
+const WORKING = ['building', 'changes_requested', 'in_review', 'queued'];
 const SLEPT = 'wenttosleepmid-response';
 const LAST = 1500;
 const CARRY_ON = 'The computer went to sleep during your turn, so that turn was cut short. Go on from where you stopped.';

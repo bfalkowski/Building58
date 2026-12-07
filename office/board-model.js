@@ -10,7 +10,7 @@
     { id: 'triage', label: 'Triage', holds: ['triage'] },
     { id: 'ready', label: 'Ready', holds: ['ready'] },
     { id: 'building', label: 'Building', holds: ['building'] },
-    { id: 'in_review', label: 'In review', holds: ['in_review'] },
+    { id: 'in_review', label: 'In review', holds: ['in_review', 'queued'] },
     { id: 'changes_requested', label: 'Changes requested', holds: ['changes_requested'] },
     { id: 'waiting_on_you', label: 'Waiting on you', holds: ['waiting_on_you'] },
     { id: 'done', label: 'Done', holds: ['done'] },

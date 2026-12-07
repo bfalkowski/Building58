@@ -18,7 +18,7 @@ const okWith = (properties, required) => obj(Object.assign({ ok: { const: true }
 
 const PRIORITIES = ['high', 'normal', 'low'];
 const STATUSES = ['triage', 'ready', 'started', 'done', 'rejected'];
-const STATES = ['building', 'in_review', 'changes_requested', 'waiting_on_you', 'done'];
+const STATES = ['building', 'in_review', 'queued', 'changes_requested', 'waiting_on_you', 'done'];
 const WORD = '^[a-z][a-z0-9-]{0,23}$';
 
 const SCHEMAS = {
