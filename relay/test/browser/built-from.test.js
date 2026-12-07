@@ -5,7 +5,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const assert = require('node:assert');
-const { makeRepo } = require('../helpers.js');
+const H = require('../helpers.js');
+const { makeRepo } = H;
 const { office, pageTest } = require('./page.js');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-github-'));
@@ -31,7 +32,7 @@ pageTest('a started card says what it was built from, then that the issue change
   const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
   const issue = state['o/r'].issues.find((i) => String(i.number) === String(a.id));
   issue.body = 'Build something else.' + issue.body.slice(issue.body.indexOf('\n\n<!-- office '));
-  fs.writeFileSync(stateFile, JSON.stringify(state));
+  H.writeWhole(stateFile, JSON.stringify(state));
   const note = card.locator('.changed-on-github', { hasText: 'The issue changed after Start: the body.' });
   await note.waitFor();
   await card.getByRole('button', { name: 'Send the change to the Dev' }).click();

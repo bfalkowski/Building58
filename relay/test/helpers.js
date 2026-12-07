@@ -8,6 +8,12 @@ const os = require('os');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
+// A whole-file swap: a reader sees the old file or the new one, never half of it.
+function writeWhole(file, text) {
+  const part = file + '.' + process.pid + '.part';
+  fs.writeFileSync(part, text);
+  fs.renameSync(part, file);
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // It waits for the event, so a longer limit costs a passing test nothing. 10 seconds was not enough on a machine
 // running several test suites at once (T-154), so the default is 30.
@@ -198,4 +204,4 @@ function writeAnswers(dir, json) {
   fs.writeFileSync(next, json);
   fs.renameSync(next, path.join(dir, 'answers.json'));
 }
-module.exports = { writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, ROOT };
+module.exports = { writeWhole, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, ROOT };

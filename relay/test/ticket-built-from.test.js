@@ -14,7 +14,7 @@ const issueOf = (dir, id) => JSON.parse(fs.readFileSync(stateFile(dir), 'utf8'))
 function editOnGitHub(dir, id, fields) {
   const state = JSON.parse(fs.readFileSync(stateFile(dir), 'utf8'));
   Object.assign(state['o/r'].issues.find((i) => String(i.number) === String(id)), fields);
-  fs.writeFileSync(stateFile(dir), JSON.stringify(state));
+  H.writeWhole(stateFile(dir), JSON.stringify(state));
 }
 const bodyEdit = (dir, id, text) => { const body = issueOf(dir, id).body; editOnGitHub(dir, id, { body: text + body.slice(body.indexOf('\n\n<!-- office ')) }); };
 const saved = (R) => { try { return Object.values(JSON.parse(fs.readFileSync(path.join(R.home, '.office-world', 'deliveries.json'), 'utf8'))).flat(); } catch (e) { return []; } };
