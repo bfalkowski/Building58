@@ -21,13 +21,17 @@
 //     not hold them. An untracked copy that iCloud made of a tracked file, named like it plus " 2"
 //     (relay/icloud-copies.js), is no change: it holds nothing, and Needs you names it. Commits the PR's head on GitHub already has count as pushed, whatever the checkout's
 //     copies of the remote branches say: a push from outside the room leaves those stale.
+//     Autopilot (relay/autopilot.js) does not hand a task over for commits that are not pushed until they
+//     have been there GRACE_MS, 5 minutes, since it first saw them (leftOutStep in relay/autopilot-plan.js),
+//     unless they change a file under .github/workflows, which only a person pushes (changesWorkflows).
+//     A task handed over for them returns to in_review once unpushedIn says its PR's head has them.
 // holdOf(task, dev, now) -> null, or { act, why }, with a reason word when act is 'person'. act is 'wait'
 // while the Dev may still push, and 'person' when nothing will: the Dev is idle or gone with work its PR
 // does not hold.
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { execFileSync } = require('child_process');
+const { execFile, execFileSync } = require('child_process');
 const { livenessOf, jobWords } = require('./liveness.js');
 const config = require('./config.js');
 const { TOLD_HOLD } = require('./stop-verdict.js');
@@ -65,6 +69,29 @@ function unsavedWork(dir, head = null) {
   } catch (e) { return 'git could not say whether its checkout has work that is not pushed'; }
 }
 
+const UNPUSHED = /commits? that (?:is|are) not pushed/;
+
+const gitAsync = (cwd, args) => new Promise((resolve, reject) => execFile('git', ['-C', cwd].concat(args), { timeout: 10000 }, (e, out) => (e ? reject(e) : resolve(String(out).trim()))));
+
+async function unpushedIn(dir, head) {
+  if (!dir || !fs.existsSync(dir)) return null;
+  try {
+    const known = await gitAsync(dir, ['cat-file', '-e', head + '^{commit}']).then(() => true, () => false);
+    const n = Number(await gitAsync(dir, known ? ['rev-list', '--count', 'HEAD', '^' + head] : ['rev-list', '--count', 'HEAD', '--not', '--remotes']));
+    return Number.isFinite(n) && n > 0 ? { count: n, at: await gitAsync(dir, ['rev-parse', 'HEAD']) } : null;
+  } catch (e) { return null; }
+}
+
+function changesWorkflows(dir, head) {
+  if (!dir || !fs.existsSync(dir)) return false;
+  const git = (...args) => execFileSync('git', ['-C', dir].concat(args), { encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try {
+    let known = false;
+    try { git('cat-file', '-e', head + '^{commit}'); known = !!head; } catch (e) { known = false; }
+    return !!git('log', '--name-only', '--format=', ...(known ? ['HEAD', '^' + head] : ['HEAD', '--not', '--remotes']), '--', '.github/workflows');
+  } catch (e) { return false; }
+}
+
 const UNSEEN = 'No comment check has listed the latest posted review on the PR yet, so its Dev was not told of it.';
 const unseen = (r) => !!r.posted && !r.posted.seen && config.get('reviewPollSeconds') > 0;
 
@@ -99,4 +126,4 @@ function holdOf(task, dev, now, unsaved = unsavedWork, head = null) {
   return null;
 }
 
-module.exports = { holdOf, unsavedWork };
+module.exports = { holdOf, unsavedWork, unpushedIn, changesWorkflows, UNPUSHED };
