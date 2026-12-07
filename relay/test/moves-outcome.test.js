@@ -120,15 +120,20 @@ test('the outcome of a post is kept in the file and read back by a relay that st
   assert.deepStrictEqual(restarted['1'], saved);
 });
 
-test('a file from before the list, with only posted and no results, loads, posts nothing again and lists not yet', async () => {
+test('a file from before the list, with only posted and no results, loads, is not posted again, and lists not yet', async () => {
   const old = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'moves-old-')), 'moves-outcome.json');
   fs.writeFileSync(old, JSON.stringify({ posted: { room: { 1: '2026-12-01T00:00:00.000Z' } } }));
   const child = require('child_process').spawnSync(process.execPath, ['-e', `
     const o = require(${JSON.stringify(require.resolve('../moves-outcome.js'))});
     const plan = require(${JSON.stringify(require.resolve('../moves-outcome-plan.js'))});
-    const list = plan.listOf({ tickets: [{ id: '1', title: 'T', status: 'done', body: 'Moves: Tickets merged' }], results: o.resultsOf('room') });
-    process.stdout.write(JSON.stringify([o.resultsOf('room'), list.map((x) => x.outcome)]));
+    const log = [];
+    const now = Date.now();
+    const d = { merged: () => [{ ticket: '1', at: now - 15 * 86400000 }], listAll: async () => [{ id: '1', title: 'T', status: 'done', body: 'Moves: Tickets merged' }], measures: () => [], note: async () => log.push('note'), announce: () => log.push('announce') };
+    o.tick('room', now, d).then((done) => {
+      const list = plan.listOf({ tickets: [{ id: '1', title: 'T', status: 'done', body: 'Moves: Tickets merged' }], results: o.resultsOf('room') });
+      process.stdout.write(JSON.stringify([done, log, o.resultsOf('room'), list.map((x) => x.outcome)]));
+    });
   `], { env: Object.assign({}, process.env, { RELAY_MOVES_OUTCOME_FILE: old }), encoding: 'utf8' });
   assert.strictEqual(child.status, 0, child.stderr);
-  assert.deepStrictEqual(JSON.parse(child.stdout), [{}, ['not yet']]);
+  assert.deepStrictEqual(JSON.parse(child.stdout), [0, [], {}, ['not yet']]);
 });
