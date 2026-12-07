@@ -1,5 +1,5 @@
 // The info icons of the Metrics page in a real browser (office/metrics-info.js, office/metrics.js). Every card,
-// dial and tile on the page, in Plain and in the Lobby, carries a data-info-key. Each key either has a text and so
+// dial and tile on the page, in Plain and in the Lobby, carries a data-info-id. Each key either has a text and so
 // an icon, or is on PENDING below, the named list of cards still to be written (part 2 of ticket 1276). A new
 // card, dial or tile with no text and not on the list fails here, and a card on the list that gains a text
 // fails too, so the list only gets shorter. The icon opens a panel with the four parts, and Escape, a second click
@@ -31,7 +31,7 @@ const survey = (p) => p.page.evaluate((selector) => {
   const out = { missing: [], keys: {} };
   for (const e of document.querySelectorAll(selector)) {
     if (e.classList.contains('tile') && e.closest('.card')) continue;
-    const key = e.getAttribute('data-info-key');
+    const key = e.getAttribute('data-info-id');
     if (!key) { out.missing.push(e.className + ' ' + (e.id || (e.querySelector('h2, h3, .k') || {}).textContent || '')); continue; }
     const b = e.querySelector(':scope > .info-btn, :scope > header .info-btn');
     out.keys[key] = b ? b.getAttribute('aria-label') : null;
@@ -44,7 +44,7 @@ pageTest('every card, dial and tile has an info text or is on the pending list, 
   for (const look of ['plain', 'lobby']) {
     await open(p, look);
     const got = await survey(p);
-    assert.deepStrictEqual(got.missing, [], look + ': each card, dial and tile names its info key');
+    assert.deepStrictEqual(got.missing, [], look + ': each card, dial and tile names its info id');
     assert.ok(Object.keys(got.keys).length >= 20, look + ' shows its cards');
     Object.assign(seen, got.keys);
     if (look === 'lobby') for (const k of ['merges', 'deploys', 'review', 'failure', 'desks', 'lead', 'restore', 'nohelp']) assert.ok(got.keys['dial:' + k], 'dial ' + k + ' has an icon');
