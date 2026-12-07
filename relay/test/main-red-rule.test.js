@@ -57,8 +57,11 @@ test('in a red room a jam naming a failing test is Ready, approved, noted and st
   assert.strictEqual(other.status, 'triage', 'a test the run did not fail');
   const bug = await filed({ title: 'Coffee bug', body: 'The test "' + TEST + '" fails.', kind: 'bug' });
   assert.strictEqual(bug.status, 'triage', 'a kind the rule does not cover');
+  for (let n = 1; n <= 97; n++) await filed({ title: 'Filler ' + n, body: 'Look.', kind: 'bug' });
+  const full = await R.call('POST', '/tickets', { title: 'One too many', body: 'Look.', repo, priority: 'normal', kind: 'bug' }, token);
+  assert.deepStrictEqual([full.status, full.body.error], [429, 'triage_full'], 'Triage holds 100');
   const flaky = await filed({ title: 'Coffee flake', body: 'coffee.test.js hangs.', kind: 'flaky' });
-  assert.deepStrictEqual([flaky.status, flaky.approvedBy], ['ready', 'you'], 'flaky, by the test file');
+  assert.deepStrictEqual([flaky.status, flaky.approvedBy], ['ready', 'you'], 'flaky, by the test file, though Triage is full');
 
   const jam = await filed({ title: 'Coffee jam', body: 'The test "' + TEST + '" fails.', kind: 'jam' });
   assert.deepStrictEqual([jam.status, jam.approvedBy, jam.createdBy === 'you'], ['ready', 'you', false]);

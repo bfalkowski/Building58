@@ -263,9 +263,14 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   }
   if (kind === JAM) priority = 'high';
   const rank = kind === JAM ? firstRank(all, priority, Date.now()) : lastRank(all, priority, Date.now());
-  const ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, fromPr ? { fromPr } : {}, shapes.length ? { shapes } : {}, kind ? { kind } : {}, labels.length ? { labels } : {}, alert ? { alert } : {}, { status: agent && !redTest ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent && !redTest ? {} : { approvedBy: 'you' }));
+  let ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, fromPr ? { fromPr } : {}, shapes.length ? { shapes } : {}, kind ? { kind } : {}, labels.length ? { labels } : {}, alert ? { alert } : {}, { status: agent && !redTest ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent && !redTest ? {} : { approvedBy: 'you' }));
   history.add(channel, ticket, { stage: 'filed', by: ticket.createdBy }, agent || null);
-  if (redTest) await appendNote(channel, ticket.id, RELAYER, redTest.note);
+  if (redTest) {
+    try { await appendNote(channel, ticket.id, RELAYER, redTest.note); } catch (e) {
+      console.error('Ticket ' + ticket.id + ' could not take the red-main note, so it waits in Triage: ' + e.message);
+      ticket = (await store.update(channel, ticket.id, { status: 'triage', approvedBy: 'none' })) || ticket;
+    }
+  }
   filed(channel, ticket, agent, ticket.createdAt);
   return [201, { ok: true, ticket: await view(channel, ticket, all.concat(ticket)), likely: likelyTwins(ticket, live) }];
 }
@@ -395,8 +400,9 @@ function orderOff(channel, agent, id) {
 const noteBy = (agent) => (!agent ? 'you' : agent.role === 'relay' ? 'the relay' : agent.role === 'reviewer' || agent.reviewOf ? 'Reviewer' : oneLine(agentName(agent), 60));
 async function appendNote(channel, id, agent, text) {
   const note = { by: noteBy(agent), role: agent ? oneLine(history.roleOf(agent) || '', 12) || null : null, at: new Date().toISOString(), text };
+  if (typeof store.addNote === 'function') { await store.addNote(channel, id, note); return; }
   const now = await store.get(channel, id);
-  if (typeof store.addNote === 'function') await store.addNote(channel, id, note); else await store.update(channel, id, { notes: ((now && now.notes) || []).concat(note) });
+  await store.update(channel, id, { notes: ((now && now.notes) || []).concat(note) });
 }
 function addNote(channel, ticket, body, agent) {
   const text = clean(body.text);

@@ -345,6 +345,13 @@ review. Each automatic start is an accelerator, and he warns that accelerators w
 "make a slop cannon". So add one automatic start at a time, slowly at first, and stop every loop
 after a few tries and give it to the person.
 
+One narrow exception to "only the person approves" holds at every level, the red-main rule. While main is red, a
+ticket of kind jam or flaky that a session files, and that names a test or test file failing in the newest red run
+on main, is Ready and approved on filing, with a note naming the test and the run. It is the same approval the
+relay's own red-main ticket gets. It is for no other kind and no other test, and the person decided it on
+2026-12-07. It does not wait for the PM's approval of listed kinds. Autopilot then starts it first, as it does the
+ticket that fixes a red main (`relay/test/main-red-rule.test.js`).
+
 The trust levels are the steps on this ladder. Settings > Trust level on the room page shows the
 same six levels in the same words, so the page and this article say the same thing. Each level
 adds one step the room does without the person. Each one is its own ticket, and each holds for
