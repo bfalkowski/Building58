@@ -50,12 +50,22 @@ test('the prompt sign must be on the screen now, not only in the bytes written',
   assert.strictEqual(terminal.notSafeToType(t), 'no_prompt');
 });
 
+test('a menu erased with cursor moves is not a menu, though its words were written', async () => {
+  const t = session(); t.heard = true;
+  await t.out('\x1b[2J\x1b[1;1HDo you want to proceed?\x1b[2;1H❯ 1. Yes\x1b[3;1H  2. No\x1b[4;1HEnter to confirm · Esc to cancel');
+  assert.strictEqual(terminal.questionOnScreen(t), 'menu');
+  await t.out('\x1b[1;1H\x1b[2K\x1b[2;1H\x1b[2K\x1b[3;1H\x1b[2K\x1b[4;1H\x1b[2K\x1b[1;1H❯ ');
+  assert.strictEqual(terminal.questionOnScreen(t), null);
+  assert.strictEqual(terminal.notSafeToType(t), null);
+});
+
 test('a menu is hidden once the room has answered it, until the next output is read', async () => {
   const t = session(); t.heard = true;
   await t.out(MENU);
   assert.strictEqual(terminal.questionOnScreen(t), 'menu');
-  t.sinceKey = ''; t.hiddenAt = t.fed;
+  terminal.noteTyping(t, '\r');
   assert.strictEqual(terminal.questionOnScreen(t), null);
+  await t.out('\x1b[2J\x1b[H');
   await t.out(MENU);
   assert.strictEqual(terminal.questionOnScreen(t), 'menu');
 });
