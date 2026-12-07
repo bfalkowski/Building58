@@ -131,8 +131,9 @@ test('every card of the Plain page is on a floor of the Lobby, once', () => {
   const placed = Object.values(D.LAYOUT).flat();
   for (const id of plainIds.filter((i) => !i.startsWith('tokens-'))) assert.strictEqual(placed.filter((p) => p === id).length, 1, id + ' is on exactly one floor');
   assert.deepStrictEqual([...new Set(placed)].sort(), [...new Set(plainIds)].sort(), 'the floors hold no id the page cannot draw');
-  assert.deepStrictEqual(D.FLOORS.map((f) => f.id), ['1', '2', '3', '4', 'b']);
-  assert.strictEqual(D.FLOORS[4].name, 'Plant room');
+  assert.deepStrictEqual(D.FLOORS.map((f) => f.id), ['1', '2', '3', '4', 'h', 'b']);
+  assert.strictEqual(D.FLOORS[4].name, 'Health');
+  assert.strictEqual(D.FLOORS[5].name, 'Plant room');
 });
 
 test('every card id on a floor has a drawing function', () => {
