@@ -7,6 +7,10 @@
 // a relay or other child that no cleanup stopped keeps the file running after its last test. So each
 // file also has a time limit of its own, TEST_FILE_SECONDS (600). A file still running then is stopped
 // with everything it started, and fails with a message that says so, and the run goes on (T-184).
+// When a file ends, passes or fails, and when the run is stopped with Ctrl-C, SIGTERM or SIGHUP, the run kills the file's whole
+// group at once, so no Chromium outlives its file (T-1226). That also ends what a file left in its own group before the held-output check below can see it, so only a process in a group of its own still fails that check. Browser files also share the room's 4 browser slots
+// (relay/test/browser/budget.js), which run.js tells each file about as BROWSER_SLOTS. In the room a run of only
+// browser files uses 3 files at a time, not 6, unless TEST_JOBS says otherwise, so two runs together fit in the 4 slots.
 // Each file runs as node <file>, not under node --test, so the file's own process is the child here.
 // node --test waits for every process that holds its child's output, so a file that left one running
 // in a group of its own (as the session host is) never ended, and its time limit stopped only the
@@ -33,6 +37,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { slots, sizeOf } = require('./slots.js');
 const { withoutRoom } = require('./helpers.js');
+const browserSlots = require('./browser/budget.js');
 
 const [major, minor] = process.versions.node.split('.').map(Number);
 const timeout = major > 21 || (major === 21 && minor >= 2) || (major === 20 && minor >= 11) ? ['--test-timeout=120000'] : [];
@@ -40,7 +45,9 @@ const asked = process.argv.slice(2);
 // A folder named here stands for its .test.js files, so a script needs no shell glob (cmd on Windows has none).
 const inFolder = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.test.js')).sort().map((f) => path.join(dir, f));
 const files = asked.length ? asked.map((f) => path.resolve(f)).flatMap((f) => (fs.statSync(f).isDirectory() ? inFolder(f) : [f])) : inFolder(__dirname);
-const JOBS = Math.max(1, Number(process.env.TEST_JOBS) || 6);
+const everyBrowser = files.every((f) => path.dirname(f) === path.join(__dirname, 'browser'));
+const BROWSER_SLOTS = browserSlots.sizeOf(process.env);
+const JOBS = browserSlots.jobsOf(process.env, everyBrowser);
 const LIMIT = Math.max(1, Number(process.env.TEST_FILE_SECONDS) || 600);
 const HELD_SECONDS = 5;
 const SLOTS = sizeOf(process.env.TEST_SLOTS);
@@ -51,7 +58,7 @@ const BROWSERS = process.env.PLAYWRIGHT_BROWSERS_PATH || path.join(CACHE || os.h
 
 // A file in its own group does not get the terminal's Ctrl-C, so the run passes it on, and ends.
 const running = new Set();
-for (const signal of ['SIGINT', 'SIGTERM']) {
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   process.on(signal, () => {
     for (const pid of running) { try { process.kill(-pid, 'SIGKILL'); } catch (e) { /* already gone */ } }
     process.exit(130);
@@ -67,7 +74,7 @@ function runOne(file) {
     // Its own process group, so a file that runs out of time is stopped with every process it started.
     // Those hold its output open, and the file is not over until they let go. Windows has no groups.
     const group = process.platform !== 'win32';
-    const child = spawn(process.execPath, [...timeout, '--require', path.join(__dirname, 'orphan-guard.js'), file], { env: { ...env, HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, TEST_SLOTS: '0' }, stdio: ['ignore', 'pipe', 'pipe'], detached: group });
+    const child = spawn(process.execPath, [...timeout, '--require', path.join(__dirname, 'orphan-guard.js'), file], { env: { ...env, HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, TEST_SLOTS: '0', BROWSER_SLOTS: String(BROWSER_SLOTS) }, stdio: ['ignore', 'pipe', 'pipe'], detached: group });
     if (group) running.add(child.pid);
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { out += d; });
@@ -82,6 +89,7 @@ function runOne(file) {
       resolve({ file, ok: code === 0 && !late && !held, out, seconds: Math.round((Date.now() - started) / 1000) });
     };
     child.on('exit', (code) => {
+      stopAll();
       wait = setTimeout(() => {
         held = true;
         out += '\n' + path.basename(file) + ' ended, but a process it started still held its output ' + HELD_SECONDS + ' seconds later, so the file failed. A test may have left a relay, session host or other process running in a group of its own.\n';

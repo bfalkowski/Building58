@@ -109,6 +109,11 @@ its slot. A file that has not ended after 10 minutes (`TEST_FILE_SECONDS` sets i
 everything it started, and fails, so one stuck file cannot hang the run. A file that has ended, but
 whose output a process it started still holds 5 seconds later, also fails at once, with a message
 that says so. A file you run with `node --test` yourself gets your own home folder.
+In the room, the browser tests (`npm run test:browser`) share a budget of 4 browsers (`BROWSER_SLOTS` sets it,
+`0` turns it off): a file takes one slot before it launches Chromium and gives it back when its browser closes,
+and one that finds all 4 taken prints `Waiting for a browser slot in this room`. A run of only browser files
+starts 3 at a time there, so two runs fit together. Outside the room, and on CI, there is no budget and a run keeps 6.
+When a file ends, the run stops everything in its process group, so no Chromium outlives its file.
 
 The browser tests open the room page in a headless Chromium, against a real relay. They need
 Node 24 or later. Install that browser once, then run them:
