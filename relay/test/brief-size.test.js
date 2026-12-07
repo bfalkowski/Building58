@@ -50,3 +50,8 @@ test('the Dev brief says at the start that a change to the baked room needs a ba
   assert.ok(brief.indexOf('needs a bake') < brief.indexOf('open a pull request against'), 'it comes before the PR step');
   assert.doesNotMatch(tasks.briefing(Object.assign({}, widest, { ticket: null })), /needs a bake/, 'with no ticket there is nothing to post on');
 });
+
+test('the Dev brief says to run only the browser tests of the files it changed, by name, and leave the whole browser suite to CI (T-1226)', () => {
+  const brief = tasks.briefing(widest);
+  assert.match(brief, /Run only the browser test files you changed; CI runs the rest\./);
+});
