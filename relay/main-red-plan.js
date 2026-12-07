@@ -6,6 +6,8 @@
 //   fixOf(tickets, red)   the open ticket that fixes the red, or null
 //   filing(red, passed)   the title, text and kind of the ticket to file when no open ticket fixes it
 //   needsLine(red)   what Needs you says once the red outlived its rerun
+//   namedBy(ticket, red)   the failing test or test file of the red run that a new jam or flaky ticket names, or null (the red-main rule, article 5)
+//   approval(test, url)   the note a ticket gets when the red-main rule approves it
 //
 // red is { tests: { names, files }, url, workflow, at, repo, branch }. A ticket fixes the red when its title or body names a failing
 // test or the file of one, or a note of it does, whatever its kind. A red whose log names no test is fixed by the ticket that holds the run's address,
@@ -42,4 +44,8 @@ function needsLine(red, ticket) {
   return 'Main is red on ' + testOf(red) + (since ? ' since ' + since + ' UTC' : '') + ': ' + ticket + ' is the fix. ' + red.url;
 }
 
-module.exports = { runOf, fixes, fixOf, filing, needsLine, testOf };
+const RULE_KINDS = ['jam', 'flaky'];
+const namedBy = (t, red) => (RULE_KINDS.includes(t.kind) ? [...((red.tests && red.tests.names) || []), ...((red.tests && red.tests.files) || [])].find((n) => n && flake.says(t, n)) || null : null);
+const approval = (test, url) => 'Approved by the red-main rule: it names ' + oneLine(test, 200) + ', failing on main in ' + url + '.';
+
+module.exports = { runOf, fixes, fixOf, filing, needsLine, testOf, namedBy, approval };
