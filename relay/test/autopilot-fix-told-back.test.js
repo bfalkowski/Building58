@@ -2,6 +2,9 @@
 // T-396: the Dev heard the review's fix verdict, was stopped before it pushed, and Autopilot brought it
 // back. The news was already delivered, so nothing new was saved and the resumed Dev sat idle. Now the
 // bring-back saves the review's fixes for the resumed Dev again.
+// The relay's 1 second comment check tells the Dev of the early comment 102 before the review exists, so
+// "the Dev heard the review" waits for the message that names the review's comment, 101. Any news message
+// would pass on a slow machine, and the Dev, now in a turn, could not be told of the review.
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -57,11 +60,11 @@ test('a fix verdict heard before the Dev was stopped: the brought-back Dev is to
   await o.say(o.r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-101' } });
   o.answer();
   await o.say(o.r, 'Stop');
-  await until(async () => /GOT\[There is news on your pull request/.test(await o.R.screen(o.dev.id)), 'the Dev to hear the review');
+  await until(async () => /GOT\[There is news on your pull request[^\]]*issuecomment-101\b/.test(await o.R.screen(o.dev.id)), 'the Dev to hear the review');
   await o.R.call('POST', '/terminals/' + o.dev.id + '/stop', {});
   const back = await until(async () => { const y = await o.task(); return y.worker && y.worker.terminal !== o.dev.id && y; }, 'the Dev brought back');
   await o.say((await o.terminals()).find((y) => y.id === back.worker.terminal), 'Stop');
-  await until(async () => /GOT\[Your PR .* was reviewed at \w{7}, and the review says fix: .*issuecomment-101/.test(await o.R.screen(back.worker.terminal)), 'the fixes told again');
+  await until(async () => /GOT\[Your PR .* was reviewed at \w{7}, and the review says fix: .*issuecomment-101\b/.test(await o.R.screen(back.worker.terminal)), 'the fixes told again');
 });
 
 test('news still pending when the Dev is stopped: the brought-back Dev is told the review fixes too', async (t) => {
@@ -72,7 +75,7 @@ test('news still pending when the Dev is stopped: the brought-back Dev is told t
   await o.say(o.r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-101' } });
   o.answer();
   await o.say(o.r, 'Stop');
-  await until(async () => /GOT\[There is news on your pull request/.test(await o.R.screen(o.dev.id)), 'the Dev to hear the review');
+  await until(async () => /GOT\[There is news on your pull request[^\]]*issuecomment-101\b/.test(await o.R.screen(o.dev.id)), 'the Dev to hear the review');
   await o.say(o.dev, 'UserPromptSubmit');
   await until(async () => !(await o.task()).reviews.pending, 'the review news delivered');
   const more = { id: 103, html_url: PR + '#issuecomment-103', body: 'One more thing.', created_at: new Date().toISOString(), user: { login: 'someone' } };
@@ -81,5 +84,5 @@ test('news still pending when the Dev is stopped: the brought-back Dev is told t
   await o.R.call('POST', '/terminals/' + o.dev.id + '/stop', {});
   const back = await until(async () => { const y = await o.task(); return y.worker && y.worker.terminal !== o.dev.id && y; }, 'the Dev brought back');
   await o.say((await o.terminals()).find((y) => y.id === back.worker.terminal), 'Stop');
-  await until(async () => /GOT\[Your PR .* was reviewed at \w{7}, and the review says fix: .*issuecomment-101/.test(await o.R.screen(back.worker.terminal)), 'the fixes told again');
+  await until(async () => /GOT\[Your PR .* was reviewed at \w{7}, and the review says fix: .*issuecomment-101\b/.test(await o.R.screen(back.worker.terminal)), 'the fixes told again');
 });
