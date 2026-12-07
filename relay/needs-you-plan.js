@@ -9,7 +9,7 @@
 //   main-fix, in place of the plain main line for the same run.
 //   writeLine(write) -> the line for one GitHub write that failed, which the ticket's card shows too
 //
-// A seat is one running session: { terminal, who, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing },
+// A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing },
 // where live and cause come from relay/liveness.js, screen is 'menu' or 'trust' when a question is on its screen (a menu
 // only once it has been open 5 minutes, and then menu is { text, choices } as the screen shows them, relay/known-prompts.js),
 // spoke says a turn of it has begun, fresh says it started under a minute ago with no turn yet, and continuing
@@ -43,6 +43,8 @@
 //   sign-in      Claude rejected the room's sign-in (relay/pause.js signInOf): one line with what to do, until the room is resumed
 //   permission   a session waits on the person, and its message asks for permission
 //   question     a session waits on the person for anything else, or a question is on its screen
+//   denied       auto mode refused a tool call of a session, and it has begun no turn since (relay/terminal.js): the session,
+//                the command and the reason
 //   desks        reviews wait for a desk, and the relay may stop none of the sessions that hold them all
 //   main         the latest push run of CI on main failed, so Autopilot starts no new ticket on that branch
 //   oom          the system killed a program for lack of memory in the last day, from the room sample: one line with the last time
@@ -92,7 +94,7 @@
 const { oneLine, keepLines } = require('./clean.js');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'permission', 'question', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
 const { BUILDING } = require('./building-states.js');
 const TRIAGE_WARN = 20;
 const BUSY = ['working', 'quiet', 'job'];
@@ -109,6 +111,7 @@ function seatItem(s, t) {
   const message = oneLine(s.message, 200);
   if (s.live === 'waiting' && PERMISSION.test(message)) return item('permission', 'Approve or deny the request from ' + who + ': ' + message);
   if (s.live === 'waiting') return item('question', 'Answer ' + who + ': ' + (message || 'it waits on you.'));
+  if (s.denied) return item('denied', 'Auto mode refused ' + who + (s.denied.command ? ': ' + oneLine(s.denied.command, 120) : ' a ' + (oneLine(s.denied.tool, 40) || 'tool') + ' call') + (s.denied.reason ? ' (' + oneLine(s.denied.reason, 160) + ')' : '') + '. Open its session and run it yourself, allow it, or tell the session what to do.');
   if (s.screen === 'trust') return item('question', 'Answer the question on the screen of ' + who + ': does it trust this folder?');
   if (s.screen === 'menu') {
     const m = s.menu || {}, text = oneLine(m.text, 300), choices = (m.choices || []).map((c) => oneLine(c, 80)).filter(Boolean);

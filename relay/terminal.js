@@ -11,6 +11,12 @@
 // relay's own page (its Origin). Other websites, tunnels and other computers get 403, even
 // with the right key.
 //
+// Each session gets an allow rule for node relay/ticket.js, by the relative path and by this relay's own path (ROOM_TOOLS in
+// --settings), so auto mode's classifier does not refuse the room's own tool (1261: a reviewer's ticket.js verdict was
+// denied twice and its review never posted). An allow rule runs before the classifier. A PermissionDenied hook event, which
+// Claude Code sends for each refusal, sets t.denied ({ tool, command, reason, at }) until the session's next prompt, and Needs
+// you shows it (relay/needs-you-plan.js).
+//
 // redraw(t) makes a session draw its whole screen again, as a resize does. It widens the terminal by one
 // column, and puts the width back at the next output, or after REDRAW_BACK. t.cols and t.rows do not change.
 'use strict';
@@ -26,6 +32,7 @@ const leadTired = require('./lead-tired.js');
 const actTime = require('./act-time.js');
 const { replayOf } = require('./replay.js');
 const STATUS_LINE = { type: 'command', command: 'node ' + JSON.stringify(path.join(__dirname, 'status-line.js')), padding: 0 };
+const ROOM_TOOLS = ['Bash(node relay/ticket.js:*)', 'Bash(node ' + path.join(__dirname, 'ticket.js') + ':*)'];
 const link = require('./host-link.js');
 const screens = require('./screen.js');
 const pause = require('./pause.js');
@@ -460,7 +467,7 @@ function start(channel, body, ctx, onExit, own) {
     const role = skills.roleOf(body, own, lead);
     if (!resume) args.push(...skills.modelArgs(role));
     if (role) skills.notice(channel);
-    const settings = { statusLine: STATUS_LINE };
+    const settings = { statusLine: STATUS_LINE, permissions: { allow: ROOM_TOOLS } };
     if (!global) settings.hooks = hook.hookSettings({ key: HOOK_KEY, url: 'http://localhost:' + ctx.port, channel });
     args.push('--settings', JSON.stringify(settings));
     const env = sessionEnv.build(process.env, {
@@ -724,7 +731,8 @@ function noteHook(channel, ev) {
   t.hooked = true; t.lastActAt = Date.now();
   if (ev.title && !t.task && !t.role) t.title = ev.title;
   if (typeof ev.customTitle === 'string') t.customTitle = customTitleOf(ev.customTitle);
-  if (name === 'UserPromptSubmit') t.talked = t.spoke = t.heard = true;
+  if (name === 'UserPromptSubmit') { t.talked = t.spoke = t.heard = true; t.denied = null; }
+  if (name === 'PermissionDenied' && ev.denied) t.denied = { tool: String(ev.denied.tool || ''), command: String(ev.denied.command || ''), reason: String(ev.denied.reason || ''), at: Date.now() };
   if (['PreToolUse', 'PostToolUse', 'Stop'].includes(name)) t.talked = t.spoke = true;
   if (['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop'].includes(name)) t.movedAt = Date.now();
   if (name === 'UserPromptSubmit' || (name === 'PreToolUse' && !ev.agent_id)) { t.state = 'working'; t.message = null; t.turnAt = Date.now(); t.stuck = null; t.onMain = null; }

@@ -273,3 +273,21 @@ test('an on-main hand-over comes back once its Dev opens a PR instead', async (t
   const back = await until(async () => { const x = await taskOf(); return x.state === 'building' && x; }, 'the task to go back to Building');
   assert.strictEqual(lastMove(back).note, 'Autopilot: its Dev opened PR #7, so the task is back.');
 });
+
+// On 2026-12-06 a reviewer's verdict was refused by auto mode (1261) and it sat idle at its desk for 9 hours. Autopilot
+// counted any reviewer session as a review under way, so the PR stayed at "Waiting for the review." and nobody was told.
+test('a reviewer idle past the stall time with no review posted does not hold the PR: its task waits on you and says so', async (t) => {
+  const { R, dev, taskOf, say, openPr, parked, lastMove, ap } = await rig(t);
+  const wt = (await taskOf()).worktree;
+  await openPr();
+  await say(dev, 'Stop');
+  const r = await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: prBrief(PR) });
+  assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+  await say(r.body.sessionId, 'UserPromptSubmit');
+  await say(r.body.sessionId, 'Stop');
+  const p = await parked();
+  assert.match(lastMove(p).note, /^Autopilot: Nothing moved it for \d+ minutes \(Waiting for the review\.\)\. Its reviewer is idle and has posted no review: open its session to see why\.$/);
+  assert.ok((await ap()).notes.some((n) => /waits on you: .*Its reviewer is idle and has posted no review/.test(n.text)), 'the Autopilot view says it too');
+  const reviewer = (await R.call('GET', '/terminals')).body.terminals.find((x) => x.sessionId === r.body.sessionId);
+  assert.ok(reviewer && reviewer.running, 'the reviewer is left at its desk');
+});
