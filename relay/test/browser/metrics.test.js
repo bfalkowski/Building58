@@ -15,6 +15,8 @@ const runs = require('../../autopilot-runs.js');
 const HOUR = 3600000, NOW = Date.now();
 const ago = (h) => NOW - h * HOUR;
 const iso = (at) => new Date(at).toISOString();
+const MERGED_AGO = [30, 20, 10];
+const MERGED_TODAY = MERGED_AGO.filter((h) => iso(ago(h)).slice(0, 10) === iso(NOW).slice(0, 10)).length;
 const PR = (n) => 'https://github.com/o/r/pull/' + n;
 const ZERO = { npmInstalls: 0, packageNotFound: 0, noActionPrompts: 0, joinedPrompts: 0, blockedSleep: 0, monitorNoSchema: 0, wrongToolName: 0, ticketNoPriority: 0, ticketLongTitle: 0 };
 const CHARTS = ['merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'cpu', 'delay', 'memory', 'pm'];
@@ -40,7 +42,7 @@ function seeded() {
   fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: desks }, room, reviews: [], traces: [{ id: 'd1', at: ago(5), ticket: 'T-1', task: 'a1b2c1', counts: { ...ZERO, blockedSleep: 2 } }, { id: 'd2', at: ago(4), ticket: 'T-2', task: 'a1b2c2', counts: ZERO }], wakes: [{ id: 'w1', at: ago(5), role: 'pm', groups: [{ group: 'pm-check', kind: null, turns: 3, steps: 9, input: 90, cacheRead: 900000, cacheWrite: 2000, output: 300, usd: 1.5 }, { group: 'stuck', kind: 'dev-idle', turns: 1, steps: 2, input: 20, cacheRead: 1000, cacheWrite: 0, output: 50, usd: 0.1 }], steps: 11, context: { median: 120000, max: 300000 }, compactions: 1 }], pm: [{ at: ago(2), checked: 4, held: 1, closed: 1, merged: 1, moved: 1, hoursSaved: 5 }], at: 0 }));
   const merge = (n, mergedAt, firstCommitAt) => ({ pr: n, sha: String(n).repeat(40).slice(0, 40), mergedAt: iso(mergedAt), firstCommitAt: iso(firstCommitAt), revert: null });
   const update = (endedAt, prs) => ({ startedAt: iso(endedAt - 60000), endedAt: iso(endedAt), from: 'a'.repeat(40), to: 'b'.repeat(40), waitedMs: 0, result: 'done', commits: prs.map((x) => x.sha), prs });
-  const prs = [merge(1, ago(30), ago(34)), merge(2, ago(20), ago(21)), merge(3, ago(10), ago(12))];
+  const prs = [merge(1, ago(MERGED_AGO[0]), ago(34)), merge(2, ago(MERGED_AGO[1]), ago(21)), merge(3, ago(MERGED_AGO[2]), ago(12))];
   fs.writeFileSync(path.join(dir, 'updates.json'), JSON.stringify({ updates: [update(ago(29), [prs[0]]), update(ago(19), [prs[1]]), update(ago(9), [prs[2]])], reds: [{ repo: '/r', branch: 'main', sha: prs[1].sha, since: iso(ago(20)), restoredAt: iso(ago(19)) }] }));
   return home;
 }
@@ -351,7 +353,7 @@ pageTest('the Merges today dial takes its cap from the Merges a day setting, and
   await lobby(full, p);
   await p.page.waitForSelector('body[data-drawn="7d"][data-look="lobby"]');
   assert.strictEqual(await p.page.locator('#dial-merges .sub').innerText(), 'of 25 a day');
-  assert.match(await p.page.locator('#dial-merges svg').getAttribute('aria-label'), /1, /);
+  assert.match(await p.page.locator('#dial-merges svg').getAttribute('aria-label'), new RegExp('^Merges today: ' + MERGED_TODAY + ', '));
   assert.strictEqual(await p.page.locator('#dial-merges text.dial-end').last().innerHTML(), '25', 'the scale ends at the cap');
   await p.page.unroute('**/settings');
   await p.page.route('**/settings', (route) => route.abort());
