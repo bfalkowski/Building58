@@ -3,7 +3,7 @@
 // ticket names every one (relay/flake-plan.js knownBy, the rule for a task PR), it reruns the failed jobs once (gh run rerun
 // --failed), notes it on that ticket with the run, tells the room, and logs a main-red jam by the relay. It never reruns a run
 // twice, and a rerun that gh refuses is not tried again, and a look that fails (the log is not there yet) is tried again after a minute. If no open ticket names a failing test of the run (relay/main-red-plan.js),
-// it files one as the person would, priority high, kind bug. When the rerun passes and no open ticket names the flake, the ticket
+// it files one as the person would (and a session's jam or flaky ticket that names such a test is approved on filing: relay/tickets.js), priority high, kind bug. When the rerun passes and no open ticket names the flake, the ticket
 // it files is kind flaky. Autopilot starts that ticket first while main is red (relay/autopilot.js). When the same run is red again
 // after a run that was not red, the flake note says so and Needs you shows "Main is red on <test> since <time>: <ticket> is the
 // fix" with the run link (needsOf). The records are kept in RELAY_MAIN_RED_FILE (main-red.json in the state folder), the newest

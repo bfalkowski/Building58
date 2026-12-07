@@ -1,6 +1,9 @@
 // Tickets: work that exists before anyone starts on it. Anyone can file one. What an agent files
 // waits in Triage for a person; what a person files is Ready. Starting a ticket makes a task
-// (relay/tasks.js), which brings the checkout and the worker.
+// (relay/tasks.js), which brings the checkout and the worker. One exception to Triage, the red-main rule (relay/main-red-plan.js
+// namedBy): while main is red, a session's ticket of kind jam or flaky that names a test, or the file of a test, that the newest
+// red run on the ticket's repo and base failed is Ready and approved, with a note that says so, and Autopilot starts it first.
+// See relay/test/main-red-rule.test.js.
 //
 // In the GitHub store a started ticket has builtFrom: { at, changed }, the time of the text its Dev was briefed
 // with and which of title and body the issue has changed since. POST /tickets/{id}/send-change (the person only)
@@ -31,6 +34,8 @@ const pmCheck = require('./pm-check.js');
 const { ANSWERS } = require('./pm-check-brief.js');
 const parts = require('./parts.js');
 const replacedMarks = require('./replaced-marks.js');
+const mainCi = require('./main-ci.js');
+const mainRedPlan = require('./main-red-plan.js');
 
 const STATUSES = ['triage', 'ready', 'started', 'done', 'rejected'];
 const PRIORITIES = ['high', 'normal', 'low'];
@@ -248,19 +253,35 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   const approvedOnes = agent ? shapes.filter((id) => all.find((t) => t.id === id).status !== 'triage') : [];
   if (approvedOnes.length) return [403, { ok: false, error: 'bad_shapes', message: 'A session names only tickets in Triage with --shapes. ' + approvedOnes.join(', ') + ' left Triage, so only the person can make ' + (approvedOnes.length > 1 ? 'them' : 'it') + ' wait for a design ticket.' }];
   const fromPr = prOfAgent(channel, agent);
+  const redTest = agent ? redMainTest(channel, { title, text, kind, repo, base }) : null;
   const sameSource = fromPr ? all.filter((t) => t.fromPr === fromPr && t.status !== 'rejected') : [];
   if (sameSource.length >= MAX_PER_PR) {
     return refused(channel, agent, title, 'pr_tickets_full', { ok: false, error: 'pr_tickets_full', ticket: sameSource[0].id, message: 'PR ' + fromPr + ' already has ' + MAX_PER_PR + ' tickets from its sessions. Add this as a note on the first of them: ticket.js note ' + sameSource[0].id + ' --body - <<\'EOF\'.' });
   }
-  if (agent && all.filter((t) => t.status === 'triage').length >= MAX_TRIAGE) {
+  if (agent && !redTest && all.filter((t) => t.status === 'triage').length >= MAX_TRIAGE) {
     return refused(channel, agent, title, 'triage_full', { ok: false, error: 'triage_full', message: 'Triage already has ' + MAX_TRIAGE + ' tickets waiting for a person. Add this finding as a note on the closest open ticket instead: ticket.js note <id> --body - <<\'EOF\'.' });
   }
   if (kind === JAM) priority = 'high';
   const rank = kind === JAM ? firstRank(all, priority, Date.now()) : lastRank(all, priority, Date.now());
-  const ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, fromPr ? { fromPr } : {}, shapes.length ? { shapes } : {}, kind ? { kind } : {}, labels.length ? { labels } : {}, alert ? { alert } : {}, { status: agent ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent ? {} : { approvedBy: 'you' }));
+  let ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, fromPr ? { fromPr } : {}, shapes.length ? { shapes } : {}, kind ? { kind } : {}, labels.length ? { labels } : {}, alert ? { alert } : {}, { status: agent && !redTest ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent && !redTest ? {} : { approvedBy: 'you' }));
   history.add(channel, ticket, { stage: 'filed', by: ticket.createdBy }, agent || null);
+  if (redTest) {
+    try { await appendNote(channel, ticket.id, RELAYER, redTest.note); } catch (e) {
+      console.error('Ticket ' + ticket.id + ' could not take the red-main note, so it waits in Triage: ' + e.message);
+      ticket = (await store.update(channel, ticket.id, { status: 'triage', approvedBy: 'none' })) || ticket;
+    }
+  }
   filed(channel, ticket, agent, ticket.createdAt);
   return [201, { ok: true, ticket: await view(channel, ticket, all.concat(ticket)), likely: likelyTwins(ticket, live) }];
+}
+function redMainTest(channel, t) {
+  const mainRed = require('./main-red.js');
+  for (const m of mainCi.redOf(channel)) {
+    const rec = m.run && m.repo === t.repo && m.branch === t.base ? mainRed.recOf(channel, m.run.url) : null;
+    const test = rec && mainRedPlan.namedBy({ title: t.title, body: t.text, kind: t.kind }, rec);
+    if (test) return { test, note: mainRedPlan.approval(test, rec.url) };
+  }
+  return null;
 }
 function prOfAgent(channel, agent) {
   if (!agent || agent.lead || ['pm', 'coo', 'security', 'manager', 'relay'].includes(agent.role)) return null;
@@ -377,6 +398,12 @@ function orderOff(channel, agent, id) {
   return no ? [403, { ok: false, error: 'forbidden', message: no }] : null;
 }
 const noteBy = (agent) => (!agent ? 'you' : agent.role === 'relay' ? 'the relay' : agent.role === 'reviewer' || agent.reviewOf ? 'Reviewer' : oneLine(agentName(agent), 60));
+async function appendNote(channel, id, agent, text) {
+  const note = { by: noteBy(agent), role: agent ? oneLine(history.roleOf(agent) || '', 12) || null : null, at: new Date().toISOString(), text };
+  if (typeof store.addNote === 'function') { await store.addNote(channel, id, note); return; }
+  const now = await store.get(channel, id);
+  await store.update(channel, id, { notes: ((now && now.notes) || []).concat(note) });
+}
 function addNote(channel, ticket, body, agent) {
   const text = clean(body.text);
   if (!text) return [400, { ok: false, error: 'bad_note', message: 'A note needs words.' }];
