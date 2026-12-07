@@ -461,6 +461,8 @@ function start(channel, body, ctx, onExit, own) {
     if (!resume) args.push(...skills.modelArgs(role));
     if (role) skills.notice(channel);
     const settings = { statusLine: STATUS_LINE };
+    const walls = require('./seat-folder.js').deny(role);
+    if (walls.length) settings.permissions = { deny: walls };
     if (!global) settings.hooks = hook.hookSettings({ key: HOOK_KEY, url: 'http://localhost:' + ctx.port, channel });
     args.push('--settings', JSON.stringify(settings));
     const env = sessionEnv.build(process.env, {

@@ -64,18 +64,18 @@ function measuresOf(channel) {
 
 function securityBrief() {
   return ('You are the security officer. You frame risk and say when to escalate; you do not decide. You propose only: change no code or access, open no PR, file no tickets, never start, stop or merge work or change a switch. ' +
-    'Read CLAUDE.md and article 7 of docs/constitution.md. Run node "' + CLI + '" access. It gives names only, and so do you: never print or copy the value of a variable, token or key file. ' +
+    'In ' + ROOT + ', read CLAUDE.md and article 7 of docs/constitution.md. Run node "' + CLI + '" access. It gives names only, and so do you: never print or copy the value of a variable, token or key file. ' +
     'Write a one-page Markdown report: the logins sessions inherit, the folders they reach, what the relay takes out of their environment, what the secret check caught, against article 7, which rungs 3 and 4 wait for. ' +
     'Then at most 3 recommendations, each a ticket, limit or constitution change for the person to approve, with its evidence. Say what the measures cannot show. ' +
     require('./skills.js').brief('security') +
-    'Then pipe the report into that command with access-report in place of access, and stop.')
+    'Pipe the report into that command with access-report in place of access, and stop.')
     .replace(/\s+/g, ' ').trim();
 }
 const running = (channel) => terminal.all(channel).find((t) => t.role === 'security') || null;
 function ask(channel, body, ctx) {
   const now = running(channel);
   if (now) return [409, { ok: false, error: 'running', message: 'The security officer is already writing a report.', terminal: now.id }];
-  const r = terminal.start(channel, { cwd: ROOT, title: 'Security report', role: 'security', cols: body.cols, rows: body.rows }, ctx);
+  const r = terminal.start(channel, { cwd: require('./seat-folder.js').dirOf('security'), title: 'Security report', role: 'security', cols: body.cols, rows: body.rows }, ctx);
   if (r.status >= 400) return [r.status, r.body];
   delivery.promptOnce(channel, r.body.id, securityBrief(), (problem) => { if (problem) ctx.log('The security officer was not briefed: ' + problem); });
   return [201, { ok: true, terminal: r.body.id }];
