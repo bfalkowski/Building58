@@ -273,7 +273,7 @@ function refused(channel, agent, title, limit, out) {
   require('./metrics.js').noteRefused(limit);
   return [429, out];
 }
-const agentName = (t) => (t.role === 'manager' ? 'Manager' : t.role === 'pm' ? 'PM' : t.role === 'coo' ? 'COO' : t.lead ? 'Lead' : t.title ? 'Worker on ' + t.title : 'Session ' + t.sessionId.slice(0, 8)).slice(0, 60);
+const agentName = (t) => (t.role === 'manager' ? 'Manager' : t.role === 'pm' ? 'PM' : t.role === 'coo' ? 'COO' : t.role === 'relay' ? 'The relay' : t.lead ? 'Lead' : t.title ? 'Worker on ' + t.title : 'Session ' + t.sessionId.slice(0, 8)).slice(0, 60);
 
 async function moveBlockers(channel, all, oldId, targets) {
   const moved = [];
@@ -990,7 +990,7 @@ function sendChange(channel, ticket) {
 const startingNow = (channel) => leadStarting.has(channel) || [...starting].some((k) => k.startsWith(channel + '/'));
 const startBy = (channel, ticket, by, ctx) => startTicket(channel, ticket, {}, ctx, null, by);
 
-const fileAsRelay = (channel, { title, text, priority, kind, repo, base }) => inTurn(channel, () => file(channel, { title: clean(title).replace(/\s+/g, ' ').slice(0, MAX_TITLE), text: clean(text).slice(0, MAX_BODY), priority, kind, repo, base }, null));
+const fileAsRelay = (channel, { title, text, priority, kind, repo, base, triage }) => inTurn(channel, () => file(channel, { title: clean(title).replace(/\s+/g, ' ').slice(0, MAX_TITLE), text: clean(text).slice(0, MAX_BODY), priority, kind, repo, base }, triage ? RELAYER : null));
 
 async function noteAsRelay(channel, id, text) {
   const ticket = (await listAll(channel)).find((t) => t.id === id);
