@@ -353,7 +353,7 @@ relay's own red-main ticket gets. It is for no other kind and no other test, and
 ticket that fixes a red main (`relay/test/main-red-rule.test.js`).
 
 The trust levels are the steps on this ladder. Settings > Trust level on the room page shows the
-same six levels in the same words, so the page and this article say the same thing. Each level
+same seven levels in the same words, so the page and this article say the same thing. Each level
 adds one step the room does without the person. Each one is its own ticket, and each holds for
 every kind of ticket, not one:
 
@@ -377,6 +377,9 @@ every kind of ticket, not one:
    rights: stop a session the Floor calls safe to stop, move a task to Done once its PR has
    merged, and ask the relay to review a task's PR. You approve tickets and do the work it puts
    in Waiting on you.
+6. **Autopilot with evidence.** Autopilot also waits for Exhibit's verdict on the PR's head
+   commit before it merges. It waits for the nightly Exhibit run to store one. When the verdict is
+   not `meets_policy`, it leaves the merge to you.
 
 The main office runs at level 5. A level is a set of switches, and the person can still change
 each switch by hand. When the switches match no level, the panel shows the level as custom.
@@ -953,7 +956,8 @@ than the hook trims to.
 
 Every hook gives up on the relay after one second and always exits 0. All of them run in the
 background except SessionEnd, which runs as the session closes, with a five-second limit. If the
-relay or the room page is not open, events are dropped.
+relay is not there, the hook keeps the event in `hook-queue.jsonl` in the room's state folder
+(`relay/hook-queue.js`), and the next relay applies it if it is less than an hour old.
 
 *Enforced by:* `relay/office-hook.js`.
 
@@ -1072,37 +1076,29 @@ left to review.
 
 *Check:* lint passes with no change to the lint config or the suppressions file.
 
-### 15. The API has a version
+### 15. The API is described in one file
 
 The relay's routes are an API: the room page, the hook, `ticket.js`, other worlds and your own
-scripts call them. A caller needs to know when a route it uses changed. So the API is described in
-`docs/openapi.json`, an OpenAPI document the relay serves at `/docs/openapi.json`, with a version.
+scripts call them. So the API is described in `docs/openapi.json`, an OpenAPI document. The relay
+serves it as it serves the rest of `docs/`, so `/docs/openapi.json` is the committed file.
 `npm run openapi` builds it from the route rows in `relay/api-routes.json` and the schemas in
-`relay/api-schemas.js`, so those stay the one place each route is described. The version is worked out when the relay serves the
-document, and the committed file holds a placeholder.
+`relay/api-schemas.js`, so those stay the one place each route is described.
 
-A pull request that changes the API adds a file to `docs/api-changes/` in the same pull request,
-whose first line is `MAJOR:`, `MINOR:` or `PATCH:` and what changed. The version is a base plus one
-for each file, in the part its first word names (`relay/api-version.js`), and is put in the document
-when the relay serves it:
+The document carries no version: its version is the fixed word `unversioned`. The room once counted
+a version, with one change file for each pull request that changed the API (ticket 685). Almost
+every caller is in this repo and changes in the same pull request as the route, and the change file
+failed CI for little gain, so the count was dropped. A pull request that changes a route changes
+its row in `relay/api-routes.json`, its schema in `relay/api-schemas.js` if it has one, and runs
+`npm run openapi`. Changes to the API still go together in one pull request when they can.
 
-- MAJOR for a change that can break a caller: a route, a field or an error code taken away or
-  renamed, a new required field, or a route that now does something else.
-- MINOR for something added that no caller has to use: a route, an optional field, an error code.
-- PATCH for a fix to a route's words that changes no behavior.
-
-Changes to the API go together in one pull request when they can, so each version is one pull
-request, and a caller reads one change, not a string of versions in a day. A ticket that needs a
-change to the API says so, and work that changes the API in one area is filed as one ticket.
-
-*Enforced by:* `relay/test/openapi.test.js`, in `npm test`. It fails when `docs/openapi.json` is not what `npm run openapi` builds from the route rows,
-when a route in it does not answer on a real relay, when a real answer does not fit its schema in
-`relay/api-schemas.js`, when a request that breaks its schema is not refused, and when it changed since the merge base with
-main without a new file in `docs/api-changes/`, or a file added with no change to the API. A new route the
-route rows leave out is left to review, as is whether a change is MAJOR, MINOR or PATCH, and grouping.
+*Enforced by:* `relay/test/openapi.test.js`, in `npm test`. It fails when `docs/openapi.json` is not
+what `npm run openapi` builds from the route rows, when a route in it does not answer on a real
+relay, when the relay does not serve the document at `/docs/openapi.json`, when a real answer does
+not fit its schema in `relay/api-schemas.js`, and when a request that breaks its schema is not
+refused. A new route the route rows leave out is left to review.
 
 *Check:* a pull request that touches a route also touches `relay/api-routes.json` and
-`docs/openapi.json`, and its description names its change file and why it is MAJOR, MINOR or PATCH.
+`docs/openapi.json`.
 
 ## Open questions
 
