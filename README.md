@@ -37,6 +37,14 @@ It asks only for what it cannot make itself (the Claude sign-in, the repos, and 
 
 **Skills.** The briefs name skills from Claude Code plugins, which are installed per machine, not in the repo. `plugins.json` pins the plugins (version and commit), `.claude/settings.json` makes Claude Code offer them when you trust a clone of this repo, and a container installs the ones in `ROOM_PLUGINS`. A missing skill leaves the brief without it, and Needs you says so.
 
+### What the room can reach
+
+The room runs on a network with no route out except one: the egress proxy, a second container. Its tools send their HTTPS through it, on port 443 only, and it allows the hosts in [`relay/egress-hosts.json`](relay/egress-hosts.json), plus the Cloudflare Access team host in remote mode. Plain HTTP, SSH and any other port have no route.
+
+The proxy starts in log mode (`EGRESS_MODE=log`): it lets every host through and writes each one off the list as `would refuse` to the room's log (`docker compose logs room`, or `docker compose logs egress`). Read that log for a day. To enforce the list, add each host the log shows the room needs, set `EGRESS_MODE=enforce` in `.env`, and run `docker compose up -d --build`. A refused host then gets a 403 and shows as `refused <host>:443` in the same log.
+
+To add a host, add its name to `relay/egress-hosts.json`, the one list, and rebuild with `docker compose up -d --build`. The proxy reads the list at start. The room page is published by a third container, the front, on `127.0.0.1` only.
+
 ### On a server
 
 The room can run on a server with no screen, so it keeps working while your laptop sleeps. Run `./setup.sh` on the server. It prints each link in place of opening it, and the `ssh -L` command to run on your laptop, first for the GitHub App step and at the end for the room's page. The page then reaches the room through that tunnel, and counts as the room's own computer. See the [docs](https://docs.building58.ai).

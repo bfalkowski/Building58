@@ -1,6 +1,5 @@
-// The egress proxy: the way out for the room's tools that read HTTPS_PROXY (compose.yaml sets it). It is not yet
-// the only way out: the room can still connect directly, and the relay's own Node requests do not use it (ticket 1266
-// ends that). It tunnels
+// The egress proxy: the room's only way out (compose.yaml). The room is on a network with no other route, and its
+// tools read HTTPS_PROXY (the relay's own Node requests too, with NODE_USE_ENV_PROXY). It tunnels
 // a CONNECT to a host on the list in relay/egress-hosts.json, port 443 only, plus the host of RELAY_ACCESS_TEAM
 // in remote mode. It answers any other request with 405, since sessions need only HTTPS.
 //
@@ -12,6 +11,7 @@
 // forwarder (relay/container-forward.js) follows the file and prints its lines in the relay's log
 // (relay/egress-tail.js). Past EGRESS_LOG_MAX bytes (1 MiB) the file is moved to <file>.1 and a new one starts.
 // EGRESS_PORT sets the port (3128). The list is read once at start, so a change to it needs a new image.
+// The one list is relay/egress-hosts.json: to allow a host, add its name there and rebuild (docker compose up -d --build).
 'use strict';
 const fs = require('fs');
 const http = require('http');

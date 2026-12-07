@@ -7,12 +7,14 @@
 //   folders      where each session runs, and the person's Claude Code permission settings
 //   rungs        which Lead may merge, start tickets or move the board (article 5)
 //   secretCheck  whether the pre-commit hook is on, and what the check finds in the tracked files
+//   egress       where the room's HTTPS may go: the proxy's mode (log or enforce) and the hosts it allows, in a container
 //   gaps         where that is short of article 7, local with the least access
 // measure() is a plain function of what it is given, so a test can call it with a made-up home.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const sessionEnv = require('./session-env.js');
+const EGRESS_HOSTS = path.join(__dirname, 'egress-hosts.json');
 
 const word = (v) => String(v).replace(/[^\w.@-]/g, '').slice(0, 64);
 const shown = (home, p) => (p === home || p.startsWith(home + path.sep) ? '~' + p.slice(home.length) : p);
@@ -64,6 +66,14 @@ function claudeSettings(dir) {
   return { read: true, defaultMode: typeof p.defaultMode === 'string' ? word(p.defaultMode) : null, additionalDirectories: Array.isArray(p.additionalDirectories) ? p.additionalDirectories.length : 0, allow: n(p.allow), ask: n(p.ask), deny: n(p.deny) };
 }
 
+function egress(env) {
+  if (env.RELAY_IN_CONTAINER !== '1') return { limit: 'none', note: 'The room does not run in a container, so nothing limits where a session connects.' };
+  let hosts = [];
+  try { hosts = JSON.parse(fs.readFileSync(EGRESS_HOSTS, 'utf8')).map(word); } catch (e) { hosts = []; }
+  const mode = env.EGRESS_MODE === 'enforce' ? 'enforce' : 'log';
+  return { limit: mode, hosts, note: mode === 'enforce' ? 'The room has no route out but the egress proxy, which refuses a host off the list (relay/egress-hosts.json) and logs it.' : 'The egress proxy only logs a host off the list ("would refuse") and still lets it through. Set EGRESS_MODE=enforce in .env and run docker compose up -d to refuse it.' };
+}
+
 function measure(input) {
   const home = input.home, root = input.root, live = input.live || [];
   const env = sessionEnv.names(input.env || {});
@@ -73,6 +83,7 @@ function measure(input) {
   const claude = input.claude || { read: false };
   const leads = (k) => live.filter((s) => s.role === 'Lead' && (k === 'starts' ? s.starts > 0 : !!s[k])).map((s) => word(s.who || 'the Lead'));
   const rungs = { leadMerges: leads('merge'), leadStarts: leads('starts'), leadMovesBoard: leads('board') };
+  const net = egress(input.env || {});
   const sc = input.secretCheck || {};
   const secretCheck = {
     hookOn: sc.hookOn === undefined ? null : !!sc.hookOn,
@@ -91,6 +102,7 @@ function measure(input) {
   if (own.length) gap(own.map((s) => s.who + ' (' + s.role + ')').join(', ') + ' run' + (own.length === 1 ? 's' : '') + ' in the relay\'s own folder, which the global hooks run from, so it can change the running relay\'s files.', 'article 7');
   const other = sessions.filter((s) => s.where === 'another folder');
   if (other.length) gap(other.map((s) => s.who + ' (' + s.role + ')').join(', ') + ' run' + (other.length === 1 ? 's' : '') + ' outside a checkout of its own.', 'article 7');
+  if (net.limit === 'log') gap('The room\'s egress proxy is in log mode, so a session can still reach any host over HTTPS: it is logged, not refused.', 'the person sets EGRESS_MODE=enforce');
   if (secretCheck.hookOn === false) gap('The secret check\'s pre-commit hook is off in the relay\'s folder: git core.hooksPath is not .githooks. CI still runs the check.', 'article 7');
   if (secretCheck.found.length) gap('The secret check finds ' + secretCheck.found.length + ' line(s) in the tracked files that look like a key.', 'article 7');
   if (claude.defaultMode === 'bypassPermissions') gap('Claude Code\'s default mode is bypassPermissions, so no session asks before it acts.', 'article 7');
@@ -103,7 +115,7 @@ function measure(input) {
       sessions, claude,
       note: 'The relay passes no permission flag, so each session runs with the person\'s Claude Code settings. The operating system lets a session read and change every file the person\'s user can: those settings and their prompts are the only fence.'
     },
-    rungs, secretCheck, gaps,
+    rungs, secretCheck, egress: net, gaps,
     cannotShow: ['logins kept in the macOS keychain or another credential store', 'what each login is allowed to do on its service, such as the scopes of the gh token', 'what a session read or ran: the relay sees hooks, not every command', 'the project settings in each checkout\'s own .claude folder', 'a secret in a saved report that matches none of the secret check\'s patterns and is not a value the relay holds, such as a .netrc password or a key body without its BEGIN line']
   };
 }

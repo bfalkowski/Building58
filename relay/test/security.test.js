@@ -105,6 +105,21 @@ test('the measures compare the access with article 7, and hold names only (relay
   noLeak('the measures', JSON.stringify(m, null, 2));
 });
 
+test('the measures say how far the room\'s HTTPS may reach: log mode is a gap, enforce is not, and outside a container nothing limits it (relay/access.js)', () => {
+  const of = (env) => access.measure({ env, home: '/nowhere-at-all', root: '/repo' });
+  const logging = of({ RELAY_IN_CONTAINER: '1' });
+  assert.strictEqual(logging.egress.limit, 'log');
+  assert.ok(logging.egress.hosts.includes('api.anthropic.com'), 'the hosts come from relay/egress-hosts.json');
+  assert.ok(logging.gaps.some((g) => /egress proxy is in log mode/.test(g.what) && /EGRESS_MODE=enforce/.test(g.waits)), 'log mode is a gap');
+  const enforcing = of({ RELAY_IN_CONTAINER: '1', EGRESS_MODE: 'enforce' });
+  assert.strictEqual(enforcing.egress.limit, 'enforce');
+  assert.ok(!enforcing.gaps.some((g) => /egress/.test(g.what)), 'enforce is no gap');
+  const bare = of({});
+  assert.strictEqual(bare.egress.limit, 'none');
+  assert.deepStrictEqual(bare.egress.hosts, undefined);
+  assert.ok(!bare.gaps.some((g) => /egress/.test(g.what)), 'outside a container the person cannot turn the limit on');
+});
+
 for (const end of ['Stop', 'StopFailure']) test('Ask security: a session with its brief, whose report is saved and shown, and holds no key, and leaves when its turn ends with ' + end, async (t) => {
   const R = await relay({ RELAY_SECURITY_GRACE_MS: '300', GH_TOKEN: GH, MY_API_SECRET: MADE_UP });
   t.after(() => R.stop());
@@ -118,7 +133,7 @@ for (const end of ['Stop', 'StopFailure']) test('Ask security: a session with it
 
   const screen = await until(async () => { const s = await R.screen(officer.id); return /GOT\[You are the security officer[^\]\r\n]*\]/.test(s) && s; }, 'the whole brief');
   const brief = screen.match(/GOT\[(You are the security officer[^\]\r\n]*)\]/)[1];
-  for (const words of ['do not decide', 'propose only', 'docs/constitution.md', 'article 7', 'rungs 3 and 4', 'names only', 'never print', 'at most 3 recommendations', 'node "' + CLI + '" access', 'access-report in place of access']) {
+  for (const words of ['do not decide', 'propose only', 'docs/constitution.md', 'article 7', 'rungs 3 and 4', 'names only', 'egress limit', 'never print', 'at most 3 recommendations', 'node "' + CLI + '" access', 'access-report in place of access']) {
     assert.ok(brief.includes(words), 'The brief says: ' + words);
   }
   assert.ok(Buffer.byteLength(brief.replace(CLI, '')) < 850, 'the brief fits one typed line');
