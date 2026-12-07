@@ -6,6 +6,7 @@ if [ -n "$FAKE_CLAUDE_FAIL_RESUME" ] && [ "$1" = "--resume" ]; then echo "No con
 # test finds the token without looking at other processes (sessionTokens in relay/test/helpers.js).
 echo "$2 $$ $OFFICE_TICKET_TOKEN" >> "$HOME/.fake-claude-tokens"
 echo "fake claude $*"
+echo "start folder: $PWD"
 echo "child session: ${CLAUDE_CODE_CHILD_SESSION:-none}"
 echo "office channel: ${OFFICE_CHANNEL:-none}"
 echo "office panel channel: ${OFFICE_PANEL_CHANNEL:-none}"
