@@ -14,9 +14,7 @@ const H = require('./helpers.js');
 const env = (dir, extra) => ({ RELAY_TICKET_STORE: path.join(__dirname, '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: path.join(__dirname, 'fake-github.js'), FAKE_GITHUB_DIR: dir, RELAY_TICKET_CACHE_MS: '0', RELAY_TICKET_FULL_READ_MS: '0', RELAY_TICKET_KEY: 'key A', ...extra });
 const stateFile = (dir) => path.join(dir, 'state.json');
 function editOnGitHub(dir, id, fields) {
-  const state = JSON.parse(fs.readFileSync(stateFile(dir), 'utf8'));
-  Object.assign(state['o/r'].issues.find((i) => String(i.number) === String(id)), fields);
-  H.writeWhole(stateFile(dir), JSON.stringify(state));
+  H.editFakeGitHub(dir, (state) => Object.assign(state['o/r'].issues.find((i) => String(i.number) === String(id)), fields));
 }
 const issueOf = (dir, id) => JSON.parse(fs.readFileSync(stateFile(dir), 'utf8'))['o/r'].issues.find((i) => String(i.number) === String(id));
 const bodyEdit = (dir, id, text) => { const body = issueOf(dir, id).body; editOnGitHub(dir, id, { body: text + body.slice(body.indexOf('\n\n<!-- office ')) }); };

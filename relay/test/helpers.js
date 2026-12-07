@@ -1,5 +1,6 @@
 // A real relay with a fake `claude` and its own home folder, so your settings, tasks and sessions
-// are not touched.
+// are not touched. writeWhole swaps a file in whole, so a reader sees the old file or the new one, never half.
+// editFakeGitHub changes the fake GitHub's state.json while holding the fake's lock, so no edit is lost.
 'use strict';
 const { spawn, execFileSync } = require('child_process');
 const fs = require('fs');
@@ -8,11 +9,22 @@ const os = require('os');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
-// A whole-file swap: a reader sees the old file or the new one, never half of it.
 function writeWhole(file, text) {
   const part = file + '.' + process.pid + '.part';
   fs.writeFileSync(part, text);
   fs.renameSync(part, file);
+}
+// Takes the fake GitHub's lock, so its read and write of state.json cannot fall between ours.
+function editFakeGitHub(dir, change) {
+  const lock = path.join(dir, 'lock'), file = path.join(dir, 'state.json');
+  for (let i = 0; ; i++) {
+    try { fs.mkdirSync(lock); break; } catch (e) { if (e.code !== 'EEXIST' || i > 500) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10); }
+  }
+  try {
+    const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+    change(state);
+    writeWhole(file, JSON.stringify(state));
+  } finally { fs.rmdirSync(lock); }
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // It waits for the event, so a longer limit costs a passing test nothing. 10 seconds was not enough on a machine
@@ -204,4 +216,4 @@ function writeAnswers(dir, json) {
   fs.writeFileSync(next, json);
   fs.renameSync(next, path.join(dir, 'answers.json'));
 }
-module.exports = { writeWhole, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, ROOT };
+module.exports = { writeWhole, editFakeGitHub, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, ROOT };
