@@ -21,6 +21,10 @@
 //   Either review waits for the pipeline. While it waits, no desk is used: the relay asks gh. A red
 //   pipeline starts no review, and the Dev is told once for each commit. A push that turns it green
 //   starts the review then.
+//   Either review also waits for the Dev's own code-review (relay/self-review.js, passes): until the Dev's transcript shows a
+//   call of the pre-PR review skill after the head's last commit of its own, the relay types the skill into the Dev's
+//   session once for each head and the PR's line says it waits. A merge of main alone needs none. The hand-over to the
+//   person after 30 minutes is ticket 1329.
 //   Either review that finds every desk taken waits for one, and frees one by itself (makeRoom, T-374). A first
 //   review's wait counts from the PR's hook, not from when the check of its branch ends, so the PR opened first
 //   waits longest even when that check is slower for it. Each
@@ -67,13 +71,16 @@ const delivery = require('./delivery.js');
 const { claim } = require('./lockfile.js');
 const reviewHistory = require('./review-history.js');
 const prComments = require('./pr-comments.js');
-const { keepLines } = require('./clean.js');
+const { keepLines, oneLine } = require('./clean.js');
 const door = require('./gh.js');
 const conflictText = require('./conflict-text.js');
 const { PR_URL, prBrief, followBrief, followUps, followUpOwed } = require('../office/reviews.js');
 const config = require('./config.js');
 const pipeline = require('./pipeline.js');
 const mainMerge = require('./main-merge.js');
+const selfReview = require('./self-review.js');
+const seatSteps = require('./seat-steps.js');
+const fs = require('fs');
 const { execFile } = require('child_process');
 const MAX_AUTO_REVIEWS = () => config.get('maxAutoReviews');
 
@@ -245,11 +252,50 @@ function passes(channel, pr, rec, held, lastHead) {
     if (rec.conflictAt) { rec.conflictAt = null; delivery.drop(channel, 'conflict ' + pr); save(); }
     if (rec.red) { rec.red = null; delivery.drop(channel, 'pipeline ' + pr); save(); }
     if (g.why) say(channel, 'PR ' + number(pr) + ': ' + g.why);
-    return true;
+    return !selfReviewHolds(channel, pr, rec, held, p.head);
   }
   if (g.conflict) { if (rec.conflictAt !== p.head) conflicted(channel, pr, rec, held, p.head); return false; }
   if (g.red && rec.red !== p.head) failed(channel, pr, rec, held, p.head);
   return false;
+}
+const ownCommits = new Map(), lookups = new Map(), transcripts = new Map();
+const lookedUp = (from, head) => lookups.get(from + ' ' + head);
+function ownCommitAt(from, head) {
+  const key = from + ' ' + head;
+  if (ownCommits.has(key)) return ownCommits.get(key);
+  ownCommits.set(key, undefined);
+  lookups.set(key, gitIn(from)(['log', '--no-merges', '-1', '--format=%ct', 'origin/main..' + head]).then((out) => ownCommits.set(key, Number(out.trim()) * 1000 || 0), (e) => { ownCommits.set(key, 0); if (ctx) ctx.log('No self-review check for ' + head + ': ' + e.message); }));
+  return undefined;
+}
+function callsFile(file) {
+  let st;
+  try { st = fs.statSync(file); } catch (e) { return null; }
+  const was = transcripts.get(file);
+  if (was && was.size === st.size && was.mtime === st.mtimeMs) return was.calls;
+  let calls;
+  try { calls = selfReview.callsOf(fs.readFileSync(file, 'utf8')); } catch (e) { return null; }
+  transcripts.set(file, { size: st.size, mtime: st.mtimeMs, calls });
+  return calls;
+}
+function selfReviewHolds(channel, pr, rec, held, head, o = {}) {
+  const dev = o.dev || (held.dev && terminal.find(channel, held.dev)) || devOf(channel, pr);
+  if (!dev || dev.exited || isReviewer(dev) || dev.role !== 'dev' || !head) return false;
+  const file = seatSteps.fileOf(dev.cwd, dev.sessionId, process.env.CLAUDE_CONFIG_DIR);
+  const calls = file && callsFile(file);
+  if (!calls) return false;
+  const commitAt = o.commitAt === undefined ? ownCommitAt(held.from || dev.cwd, head) : o.commitAt;
+  if (commitAt === undefined) { rec.why = selfReview.WAITING; return true; }
+  if (!commitAt) return false;
+  const r = selfReview.check({ calls, commitAt, idle: dev.state === 'idle', record: rec.selfReview, head });
+  if (r.ok) { if (rec.selfReview) { delete rec.selfReview; save(); } return false; }
+  rec.why = selfReview.WAITING;
+  if (r.type) {
+    rec.selfReview = { head, at: Date.now() };
+    delivery.save(channel, { key: 'self-review ' + pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt: Date.now() + LEAD_KEEP, text: oneLine(selfReview.typedText(pr, number(pr)), 600) });
+    save();
+    say(channel, 'PR ' + number(pr) + ' waits for its Dev\'s code-review. The Dev was asked to run it.', 'wait', dev.id);
+  }
+  return true;
 }
 function gone(channel, pr, rec, why) {
   delivery.drop(channel, 'pipeline ' + pr); delivery.drop(channel, 'conflict ' + pr);
@@ -660,4 +706,4 @@ function setSwitch(channel, k, on) {
   save();
 }
 
-module.exports = { devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, owedFollowUps, coveredHead: (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit), ownChangedAt: (pr) => ownChanged.get(pr) };
+module.exports = { devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, owedFollowUps, selfReviewHolds, ownCommitAt, lookedUp, passes, coveredHead: (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit), ownChangedAt: (pr) => ownChanged.get(pr) };

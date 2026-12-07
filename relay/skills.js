@@ -16,6 +16,9 @@
 // slash(role, name, { any: true }) names an installed skill even when a session could call it, and startWith
 // puts its command before the text. A brief told its step was typed leaves out "Start by running" for it and
 // keeps the step's note.
+// A Dev's ticket of kind bug, flaky or jam starts with tdd typed in, and not implement (FIX_KINDS, relay/tasks.js briefing):
+// slash(role, name, { always: true }) names the skill even when it is not on the role's list, and brief(role, { without })
+// leaves one skill out of the paragraph, so implement's step is not told twice. When tdd is not installed, implement starts it as before.
 //
 // What is installed comes from Claude Code's own files, read and never written:
 //   ~/.claude/plugins/installed_plugins.json   each plugin (name@marketplace) and the folder it is in
@@ -155,12 +158,13 @@ function setFor(repo, want) {
 const state = (n) => { const s = installed().skills.get(n); return { name: n, installed: !!s || !n.includes(':'), manual: !!(s && s.manual) }; };
 const aboutOf = (role) => (v) => ({ skills: (names(v) || []).map(state), coded: coded(role).map(state) });
 
-const IMPLEMENT = 'mattpocock-skills:implement', TO_TICKETS = 'mattpocock-skills:to-tickets', TRIAGE = 'mattpocock-skills:triage', RETRO_SKILL = 'mattpocock-skills:retro', REVIEW = 'mattpocock-skills:code-review';
+const IMPLEMENT = 'mattpocock-skills:implement', TO_TICKETS = 'mattpocock-skills:to-tickets', TRIAGE = 'mattpocock-skills:triage', RETRO_SKILL = 'mattpocock-skills:retro', REVIEW = 'mattpocock-skills:code-review', TDD = 'mattpocock-skills:tdd';
+const FIX_KINDS = ['bug', 'flaky', 'jam'];
 function slash(role, full, opts) {
   const skill = full.split(':').pop();
-  const { repo, set, any } = opts || {};
+  const { repo, set, any, always } = opts || {};
   const have = new Map([...installed().skills, ...repoSkills(repo)]);
-  const name = wanted(role).find((n) => n === full);
+  const name = always ? full : wanted(role).find((n) => n === full);
   const to = setFor(repo, set).steps[role + '.' + skill];
   const use = name && to && have.has(to) ? to : name;
   return use && have.has(use) && (any || have.get(use).manual) ? use : null;
@@ -168,11 +172,11 @@ function slash(role, full, opts) {
 const startWith = (name, text) => (name ? '/' + name + ' ' : '') + text;
 
 function brief(role, opts) {
-  const { repo, set, started } = opts || {};
+  const { repo, set, started, without } = opts || {};
   const here = repoSkills(repo);
   const have = new Map([...installed().skills, ...here]);
   const swaps = setFor(repo, set).steps;
-  const list = wanted(role).filter((n) => have.has(n));
+  const list = wanted(role).filter((n) => have.has(n) && n !== without);
   if (!list.length) return '';
   const short = (n) => n.split(':').pop();
   const label = (n) => (have.get(n).manual ? n + ' (it cannot be called, so read ' + have.get(n).file + ' and follow it)' : n);
@@ -254,4 +258,4 @@ function modelArgs(role) {
 
 const setName = (repo, set) => setFor(repo, set).name;
 
-module.exports = { REVIEW, IMPLEMENT, TO_TICKETS, TRIAGE, RETRO_SKILL, slash, startWith, BUILT_IN, repoSkills, repoSets, setName, STEPS, coded, wanted, migrate, ROLES, MODEL, modelOk, skillsOk, names, installed, aboutOf, brief, missingText, lacking, notice, roleOf, modelArgs };
+module.exports = { REVIEW, TDD, FIX_KINDS, IMPLEMENT, TO_TICKETS, TRIAGE, RETRO_SKILL, slash, startWith, BUILT_IN, repoSkills, repoSets, setName, STEPS, coded, wanted, migrate, ROLES, MODEL, modelOk, skillsOk, names, installed, aboutOf, brief, missingText, lacking, notice, roleOf, modelArgs };
