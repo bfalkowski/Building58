@@ -4,14 +4,18 @@
 // saved, within RELAY_ROLLBACK_SECONDS. A pass records the commit as the last good one, in
 // good-commit.json in the state folder. A fail after an Update's restart checks that commit out in the
 // relay's folder and starts the relay again on it, at most once in a row, and never over changes to
-// tracked files. The relay that comes back tells the page (relay/update.js). The install step loads relay/install-deps.js only when it runs, and
+// tracked files. It keeps the last lines the failed relay printed (tail), with keys and tokens taken out
+// (relay/scrub.js), in the record of the rollback. The relay that comes back tells the page (relay/update.js). The install step loads relay/install-deps.js only when it runs, and
 // before the checkout, since the commit it goes back to may not have that file. The supervisor does not load relay/tasks.js with it.
 'use strict';
 const { execFileSync } = require('child_process');
 const path = require('path');
 const state = require('./state.js');
 const files = require('./store.js');
+const { scrub } = require('./scrub.js');
 
+const TAIL_LINES = 40;
+const TAIL_WIDTH = 300;
 const ON = () => process.env.RELAY_ROLLBACK === '1';
 const WITHIN = () => Math.max(5, Number(process.env.RELAY_ROLLBACK_SECONDS) || 60) * 1000;
 const FILE = () => state.file('good-commit.json', 'RELAY_GOOD_FILE');
@@ -76,18 +80,32 @@ async function check({ port, key, alive, within }) {
 
 function onBranch() { try { git(['symbolic-ref', '-q', 'HEAD']); return true; } catch (e) { return false; } }
 function checkout(commit) { git(['-c', 'advice.detachedHead=false', 'checkout', '-q', '--detach', commit]); }
-async function checkoutAndInstall(commit, from, why, run) {
+async function checkoutAndInstall(commit, from, why, run, log) {
   let load = null, installIfLockChanged = null;
   try { installIfLockChanged = require('./install-deps.js').installIfLockChanged; } catch (e) { load = e; }
   checkout(commit);
-  noteRollback(from, commit, why);
+  noteRollback(from, commit, why, log);
   try {
     if (load) throw load;
     await installIfLockChanged(DIR(), from, commit, run);
   } catch (e) { e.moved = true; throw e; }
 }
-function noteRollback(failed, running, why) {
-  write({ dir: DIR(), commit: running, at: read().at || null, rollback: { failed, running, why, at: new Date().toISOString() } });
+function noteRollback(failed, running, why, log) {
+  const lines = Array.isArray(log) ? log.map((l) => scrub(l)).slice(-TAIL_LINES) : [];
+  write({ dir: DIR(), commit: running, at: read().at || null, rollback: { failed, running, why: scrub(why), log: lines, at: new Date().toISOString() } });
+}
+function tail() {
+  const lines = [];
+  let part = '';
+  return {
+    push(chunk) {
+      const rows = (part + chunk).split(/\r?\n/);
+      part = rows.pop().slice(-TAIL_WIDTH);
+      for (const r of rows) lines.push(r.slice(0, TAIL_WIDTH));
+      if (lines.length > TAIL_LINES) lines.splice(0, lines.length - TAIL_LINES);
+    },
+    lines: () => (part ? lines.concat(part) : lines.slice()).slice(-TAIL_LINES)
+  };
 }
 
-module.exports = { ON, WITHIN, FILE, DIR, host, head, changed, onBranch, read, passed, plan, check, checkout, checkoutAndInstall, noteRollback };
+module.exports = { ON, WITHIN, FILE, DIR, host, head, changed, onBranch, read, passed, plan, check, checkout, checkoutAndInstall, noteRollback, tail };

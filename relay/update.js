@@ -8,6 +8,11 @@
 // While it waits, it holds saved messages only for RELAY_UPDATE_HOLD_MS. After Update waits at most, it restarts anyway.
 // and #update-hold.
 //
+// After a rollback the folder is on the last good commit, off main, and Update refuses to pull there until a person
+// checks out main. Once origin's main has moved past the commit that failed, it does not refuse: it takes the new main
+// forward and puts the folder back on main. It never goes to the commit that failed (relay/relay-behind.js, and the
+// steps skip it). It files a ticket for each failed commit (relay/rollback-ticket.js).
+//
 // While RELAY_ROLLBACK=1, it takes main forward one merge at a time instead. A merge that changes no
 // relay file goes in at once and is checked on this relay. One that changes relay files restarts the
 // relay, and the next relay carries the loop on once the supervisor's check passes (begin, called from
@@ -107,10 +112,16 @@ function view() {
 }
 const note = (ctx, text, channel, kind) => { lastNote = text; noteAt = Date.now(); ctx.log(text); if (kind) noteForCoo(channel, kind, text); };
 
+async function movedPast(back) {
+  try { await tasks.git(DIR, ['fetch', '--quiet'], await pull()); } catch (e) { return false; }
+  const to = await tasks.git(DIR, ['rev-parse', '--verify', '--quiet', BRANCH + '@{upstream}']).catch(() => '');
+  return !!to && to !== back.failed && tasks.git(DIR, ['merge-base', '--is-ancestor', back.failed, to]).then(() => true, () => false);
+}
+
 async function refusal() {
   const branch = await tasks.git(DIR, ['symbolic-ref', '--short', '-q', 'HEAD']).catch(() => '');
-  if (branch !== BRANCH) {
-    const back = branch ? null : rolledBack();
+  const back = branch ? null : rolledBack();
+  if (branch !== BRANCH && !(back && await movedPast(back))) {
     const why = back ? ' It went back to ' + back.running.slice(0, 7) + ' when ' + back.failed.slice(0, 7) + ' failed its check. Fix main first.' : '';
     return [409, { ok: false, error: 'not_main', rollback: back, message: 'The relay\'s folder ' + DIR + ' is ' + (branch ? 'on ' + branch : 'not on a branch') + ', not ' + BRANCH + ', so Update will not pull there.' + why + ' Check out ' + BRANCH + ' in that folder first.' }];
   }
@@ -137,7 +148,12 @@ async function fastForward(to) {
   const refused = await refusal();
   if (refused) throw new Error(refused[1].message);
   const before = await tasks.git(DIR, ['rev-parse', 'HEAD']);
-  await tasks.git(DIR, ['merge', '--ff-only', '--quiet', to], await pull());
+  if (await tasks.git(DIR, ['symbolic-ref', '-q', 'HEAD']).catch(() => '')) await tasks.git(DIR, ['merge', '--ff-only', '--quiet', to], await pull());
+  else {
+    const ahead = (from) => tasks.git(DIR, ['merge-base', '--is-ancestor', from, to]).then(() => true, () => false);
+    if (!(await ahead('HEAD') && await ahead(BRANCH))) throw new Error('The folder is off ' + BRANCH + ' after a rollback, and ' + to.slice(0, 7) + ' is not ahead of both it and ' + BRANCH + ', so it cannot go back to ' + BRANCH + ' without losing commits.');
+    await tasks.git(DIR, ['-c', 'advice.detachedHead=false', 'checkout', '-q', '-B', BRANCH, to]);
+  }
   try { await installIfLockChanged(DIR, before, to); } catch (e) { e.moved = true; throw e; }
 }
 
@@ -316,7 +332,8 @@ const stepFailed = (ctx) => (e) => endLoop(ctx, 'Update stopped at ' + stepWords
 
 async function startLoop(ctx, channel, from, to, files, relayFiles) {
   let all;
-  try { all = await steps.list(DIR, from, to); } catch (e) { return [409, { ok: false, error: 'pull_failed', message: 'Could not list the merges ' + from.slice(0, 7) + '..' + to.slice(0, 7) + ': ' + e.message }]; }
+  const back = rolledBack();
+  try { all = (await steps.list(DIR, from, to)).filter((s) => !back || s.sha !== back.failed); } catch (e) { return [409, { ok: false, error: 'pull_failed', message: 'Could not list the merges ' + from.slice(0, 7) + '..' + to.slice(0, 7) + ': ' + e.message }]; }
   const now = all.slice(0, steps.LIMIT());
   job = { state: 'stepping', from, to: now[now.length - 1].sha, files: [], steps: now, at: 0, later: all.length - now.length, reloads: 0, stop: false, once: [], channel: channel || null, startedAt: new Date().toISOString(), timer: null, next: null };
   const words = 'Fetched ' + from.slice(0, 7) + '..' + to.slice(0, 7) + ': ' + all.length + (all.length === 1 ? ' merge' : ' merges') + (job.later ? ', ' + now.length + ' of them in this run' : '') + '. Update takes them one at a time, oldest first: ' + steps.names(now) + '.';
@@ -355,7 +372,8 @@ async function pageStep(ctx, step) {
       else back = 'Update could not go back to ' + prev.slice(0, 7) + ', so the folder is on ' + step.sha.slice(0, 7) + ': ' + e.message;
     }
     await logUpdate({ startedAt: job.stepStartedAt, from: prev, to: step.sha, result: 'rolled_back' });
-    return endLoop(ctx, 'Update stopped at ' + stepWords() + ' (' + step.sha.slice(0, 7) + '): it failed its check, since ' + r.why + '. ' + back + whereItStands(job.at, false) + ' Fix it on main, check out main in the relay\'s folder, and press Update.', 'update_failed');
+    fileRollbackTicket();
+    return endLoop(ctx, 'Update stopped at ' + stepWords() + ' (' + step.sha.slice(0, 7) + '): it failed its check, since ' + r.why + '. ' + back + whereItStands(job.at, false) + ' Fix it on main. Once main moves past it, Update takes the new main by itself.', 'update_failed');
   }
   rollback.passed(step.sha);
   await logUpdate({ startedAt: job.stepStartedAt, from: stepFrom(), to: step.sha, result: 'done' });
@@ -382,9 +400,15 @@ async function pageCheck(port) {
   return { ok: false, why };
 }
 
+function fileRollbackTicket() {
+  const back = rolledBack();
+  if (back) require('./rollback-ticket.js').look(DIR, back);
+}
+
 function noteRolledBack() {
   const back = rolledBack();
   if (!back) return;
+  fileRollbackTicket();
   require('./incidents.js').reportAll({ kind: 'rollback', id: back.failed, commit: back.failed, why: back.why, since: back.at });
 }
 
@@ -401,7 +425,7 @@ function begin(ctx) {
   if (r.go === 'failed') {
     job.once = loop.onceBefore || [];
     logUpdate({ startedAt: loop.stepStartedAt, from: loop.stepFrom, to: r.step.sha, waitedMs: loop.waitedMs, result: 'rolled_back' });
-    endLoop(ctx, 'Update stopped at ' + stepWords() + ' (' + r.step.sha.slice(0, 7) + '): the new relay failed its check, since ' + r.why + '. Update went back to ' + String(back.running).slice(0, 7) + ', so only that merge is out.' + whereItStands(job.at, false) + ' Fix it on main, check out main in the relay\'s folder, and press Update.', 'update_failed');
+    endLoop(ctx, 'Update stopped at ' + stepWords() + ' (' + r.step.sha.slice(0, 7) + '): the new relay failed its check, since ' + r.why + '. Update went back to ' + String(back.running).slice(0, 7) + ', so only that merge is out.' + whereItStands(job.at, false) + ' Fix it on main. Once main moves past it, Update takes the new main by itself.', 'update_failed');
     return;
   }
   job.once = loop.once || [];
@@ -443,4 +467,4 @@ async function pullMoreSteps(ctx) {
   } finally { pulling = false; }
 }
 
-module.exports = { handle, isRelayFile, run, updating, restarting, waiting, begin, DIR, BRANCH, loaded: () => LOADED, ctxOf: () => HOME_CTX };
+module.exports = { handle, isRelayFile, run, updating, restarting, waiting, begin, DIR, BRANCH, rolledBack, fileRollbackTicket, loaded: () => LOADED, ctxOf: () => HOME_CTX };

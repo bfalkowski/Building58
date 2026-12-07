@@ -456,7 +456,7 @@ server.on('error', (err) => {
 });
 server.listen(PORT, HOST, async () => {
     console.log('Relay on http://' + HOST + ':' + PORT);
-    const shown = process.stdout.isTTY;
+    const shown = process.stdout.isTTY || process.env.RELAY_STDOUT_TTY === '1';
     const keyFile = path.join(stateDir(), 'relay-key');
     if (shown) console.log('Key: ' + KEY + (KEY_GIVEN ? '' : '  (random; set RELAY_KEY to choose one)'));
     else {
