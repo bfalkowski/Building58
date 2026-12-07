@@ -3817,7 +3817,7 @@
           "Tasks"
         ],
         "summary": "Move task",
-        "description": "{\"to\": ...}: building, in_review, changes_requested, waiting_on_you or done.\n\nTokens: the relay key, and the token of a Lead you let move the board. A route a token reaches can still refuse it, as the description says.",
+        "description": "{\"to\": ...}: building, in_review, queued, changes_requested, waiting_on_you or done.\n\nTokens: the relay key, and the token of a Lead you let move the board. A route a token reaches can still refuse it, as the description says.",
         "operationId": "moveTask",
         "x-tokens": [
           "a Lead you let move the board"
@@ -6054,6 +6054,7 @@
             "enum": [
               "building",
               "in_review",
+              "queued",
               "changes_requested",
               "waiting_on_you",
               "done"
@@ -6156,6 +6157,7 @@
               "enum": [
                 "building",
                 "in_review",
+                "queued",
                 "changes_requested",
                 "waiting_on_you",
                 "done"
@@ -6231,6 +6233,7 @@
             "enum": [
               "building",
               "in_review",
+              "queued",
               "changes_requested",
               "waiting_on_you",
               "done"

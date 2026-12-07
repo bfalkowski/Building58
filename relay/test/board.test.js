@@ -45,7 +45,7 @@ test('a task state goes in exactly one column', () => {
   const { COLUMNS } = model();
   const held = COLUMNS.flatMap((c) => c.holds);
   assert.strictEqual(new Set(held).size, held.length);
-  for (const s of ['building', 'in_review', 'changes_requested', 'waiting_on_you', 'done']) assert.ok(held.includes(s), s);
+  for (const s of ['building', 'in_review', 'queued', 'changes_requested', 'waiting_on_you', 'done']) assert.ok(held.includes(s), s);
 });
 
 test('the filter matches text, repo and priority together', () => {

@@ -23,6 +23,13 @@ function ciOf(rollup) {
   return state === 'none' ? 'pending' : state;
 }
 
+function lookOrder(list, tickets, owedAt) {
+  const place = new Map(boardOrder(tickets || []).map((t, i) => [t.id, i]));
+  const at = (t) => (place.has(t.ticket) ? place.get(t.ticket) : Infinity);
+  const before = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
+  return [...list].sort((a, b) => before(owedAt(a), owedAt(b)) || before(at(a), at(b)));
+}
+
 const baseOf = (task) => (task && task.base) || 'main';
 function forPr(pr, files, verdict, rounds, maxRounds, devGone, exhibit, noReview, base) {
   if (!pr) return { act: 'wait', why: 'GitHub has not answered about the PR yet.' };
@@ -263,4 +270,4 @@ function droppedAsk(rec, dev) {
   return !!rec.conflictTurnAt && dev.state === 'idle' && (dev.turnAt || 0) >= rec.conflictTurnAt;
 }
 
-module.exports = { waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, baseOf, noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };
+module.exports = { lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, baseOf, noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };

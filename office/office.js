@@ -1902,7 +1902,7 @@ window.createOfficeRoom = function (host) {
       wrap(x, sub, 132, 2).forEach((t, k) => x.fillText(t, -64, 8 + k * 19)); x.restore();
     };
     if (taskList.length) {
-      const column = { building: 0, changes_requested: 0, in_review: 1, waiting_on_you: 2, done: 3 }, count = [0, 0, 0, 0];
+      const column = { building: 0, changes_requested: 0, in_review: 1, queued: 1, waiting_on_you: 2, done: 3 }, count = [0, 0, 0, 0];
       const put = (col, color, title, sub) => { const i = count[col]++; if (i < 4) sticky(cols[col][1], 70 + i * 104, color, title, sub, i + col); };
       taskList.forEach((t) => {
         const w = t.who && byId[t.who];

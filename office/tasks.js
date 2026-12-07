@@ -10,7 +10,7 @@
   if (!section) return;
   if (!channel) { section.hidden = true; return; }
 
-  const LABEL = { building: 'Building', in_review: 'In review', changes_requested: 'Changes requested', waiting_on_you: 'Waiting on you', done: 'Done' };
+  const LABEL = { building: 'Building', in_review: 'In review', queued: 'Queued', changes_requested: 'Changes requested', waiting_on_you: 'Waiting on you', done: 'Done' };
   const url = (p) => location.origin + '/channels/' + encodeURIComponent(channel) + '/tasks' + p;
   function api(p, body) {
     const opt = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {};

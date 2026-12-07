@@ -24,6 +24,10 @@
 //      in that time waits instead (mergeTest).
 //   1b. A verdict saved after its review was posted is linked at once (giveVerdict). A verdict still unposted after 5 minutes
 //      (RELAY_AUTOPILOT_LATE_MS), in a room where Autopilot is on and on a PR whose task is not done, is looked for on GitHub every 3 minutes and linked when its review is there (findPost).
+//   1c. While the newest push run on a PR's base failed (relay/main-ci.js), it merges there only a PR whose ticket fixes the red (relay/main-red-plan.js
+//      fixes), or a PR whose checks all started after the red run started and all passed. Any other PR with a merge verdict waits, and its line says
+//      "Waiting: main is red (<test>), only its fix merges". PRs are looked at in Board order of their tickets, so when main is green the waiting ones merge in that
+//      order, each on its own checks as always. A person's own merge is not held.
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open, it starts the next Ready ticket a
 //      person approved, in Board order. With "only" set, just those tickets. While the latest CI run on the
 //      ticket's base branch failed (relay/main-ci.js), it starts none, and its idle line says main is red. The one exception is the open
@@ -38,6 +42,10 @@
 // counts once its review is posted, and covers only the commit the reviewer read. After MAX_ROUNDS verdicts that still say fix, the person decides.
 // Fix it (POST /autopilot/fix, decideFix): the person, or the Lead under its merge rung, decides a finding a merge
 // review marked non-blocking must be fixed. That is a fix verdict on the reviewed commit, which lifts the push hold.
+// Through a merge queue (relay/merge-queue.js): when gh pr merge adds the PR to GitHub's queue and does not merge it, the task moves to
+// "queued" and waits. It is done, and counts toward Merges a day, only once GitHub says MERGED. If the PR is open and no longer in the queue, the
+// queue removed it: the task goes back to in_review with the reason, its Dev is told which check failed in the group, and the PR is not queued again
+// until it has new commits. When gh cannot say whether it is in the queue, the PR waits queued and is not counted. relay/test/autopilot-queue.test.js checks it.
 // It merges at most MAX_MERGES_A_DAY PRs a day, and never one that changes CLAUDE.md or the
 // constitution. After a merge it pulls main into the relay's folder (relay/update.js), which
 // restarts the relay once no session is busy if relay files changed. While that update waits, Autopilot
@@ -91,6 +99,7 @@ const conflictText = require('./conflict-text.js');
 
 const FILE = state.file('autopilot.json', 'RELAY_AUTOPILOT_FILE');
 const ghDoor = require('./gh.js');
+const mergeQueue = require('./merge-queue.js');
 const stuckLog = require('./stuck.js');
 const config = require('./config.js');
 const exhibit = require('./exhibit.js');
@@ -469,7 +478,8 @@ async function look(channel) {
   for (const task of tasks.list(channel).filter(mineTask)) track(channel, task);
   const owedFirst = (t) => (t.bringBack ? t.bringBack.at : Infinity);
   for (const task of tasks.list(channel).filter((t) => t.pr && !mineTask(t) && t.state !== 'done' && t.state !== 'waiting_on_you' && !held(channel, t))) await lookAtPersons(channel, task);
-  for (const task of tasks.list(channel).filter((t) => t.pr && mineTask(t) && t.state !== 'done').sort((a, b) => (owedFirst(a) < owedFirst(b) ? -1 : owedFirst(a) > owedFirst(b) ? 1 : 0))) {
+  const withPr = tasks.list(channel).filter((t) => t.pr && mineTask(t) && t.state !== 'done');
+  for (const task of plan.lookOrder(withPr, await tickets.listAll(channel).catch(() => []), owedFirst)) {
     if (task.state === 'waiting_on_you') await handBackWhenClear(channel, task);
     if (!held(channel, task)) await lookAt(channel, task);
     else if (handedReasonOf(recOf(channel, task.pr)) === 'protected-file') await follow(channel, task);
@@ -565,12 +575,20 @@ async function lookAtPersons(channel, task) {
   if (task.bringBack && !(d.act === 'bring-back' && d.for === 'fix')) { delete task.bringBack; tasks.save(); }
   if (d.act === 'bring-back' && ['fix', 'conflict'].includes(d.for)) await bringBack(channel, task, rec, d, d.for === 'fix' ? v.commit : pr.headRefOid, pr);
 }
+async function redMainGate(channel, task, pr) {
+  const main = await mainCi.check(channel, task.repo, task.base || await tasks.git(task.repo, ['symbolic-ref', '--short', 'HEAD']).catch(() => 'main'));
+  if (!main || main.state !== 'red') return null;
+  const red = await mainRed.look(channel, main) || { url: main.run.url, workflow: main.run.workflow, at: main.run.at, tests: { names: [], files: [] } };
+  const mine = (await tickets.listAll(channel).catch(() => [])).find((t) => t.id === task.ticket);
+  return mainRedPlan.mergeGate(red, !!mine && mainRedPlan.fixes(mine, red), pr.statusCheckRollup);
+}
 async function lookAt(channel, task) {
   const rec = recOf(channel, task.pr);
   const dev = terminal.find(channel, task.owner && task.owner.terminal);
   const got = await readPr(task, rec);
   if (!got || !isOn(channel)) return;
   const { pr, files } = got;
+  if (task.state === 'queued' && await whileQueued(channel, task, rec, pr)) return;
   if (files) { rec.apiFiles = plan.touchesApi(files); if (rec.apiSeq === undefined) rec.apiSeq = chOf(channel).apiSeq || 0; }
   if (pr.state === 'OPEN' && rec.mergedHead === pr.headRefOid) { rec.why = 'Merged, but GitHub still shows the PR open.'; rec.act = 'wait'; return; }
   if (await noCheck(channel, task, rec, pr)) return;
@@ -587,6 +605,9 @@ async function lookAt(channel, task) {
   if (d.act === 'done') markDone(channel, task);
   else if (d.act === 'merge') {
     const c = chOf(channel);
+    if (rec.removedHead === pr.headRefOid) { rec.why = 'The merge queue removed it at this commit, so it waits for new commits.'; rec.act = 'wait'; return; }
+    const waitsOnRed = await redMainGate(channel, task, pr);
+    if (waitsOnRed) { rec.why = waitsOnRed; rec.act = 'wait'; return; }
     const turn = chOf(channel).apiTurn && tasks.list(channel).some((x) => x.pr === c.apiTurn && x.pr !== task.pr && open(channel, x)) ? c.apiTurn : null;
     const seq = c.apiSeq || 0;
     if (plan.touchesApi(files) && task.worktree && rec.apiSeq !== seq && await holdsAll((args) => git(task.worktree, args), headsSince(c.apiHeads, rec.apiSeq || 0, seq), pr.headRefOid)) { rec.apiSeq = seq; save(); }
@@ -608,6 +629,7 @@ async function lookAt(channel, task) {
       if (now && now.headRefOid !== pr.headRefOid) { rec.why = 'New commits arrived as it was about to merge, so they get a review first.'; return; }
       handOver(channel, task, rec, 'gh pr merge failed: ' + e.message, 'merge-failed', pr.headRefOid); return;
     }
+    if (await mergeQueue.inQueue(task.pr, task.repo) !== false) { enqueued(channel, task, rec, pr.headRefOid); return; }
     counted(channel, task, rec, pr.headRefOid);
     note(channel, 'Merged PR ' + number(task.pr) + ' (' + (task.ticket || task.title) + '): ' + d.why);
   } else if (d.act === 'conflict') await askToMergeMain(channel, task, rec, pr, dev);
@@ -716,6 +738,36 @@ function counted(channel, task, rec, head) {
   if (rec.apiFiles) { c.apiHeads = withHead(c.apiHeads, c.apiSeq || 0, head); c.apiSeq = (c.apiSeq || 0) + 1; }
   if (run) runs.merged(run, Date.now(), BY);
   save();
+}
+const QUEUE_KEY = (task) => 'autopilot-queue-out ' + task.pr;
+function enqueued(channel, task, rec, head) {
+  rec.queuedHead = head; rec.act = 'wait'; rec.why = 'In the merge queue. It counts as merged once GitHub says MERGED.'; save();
+  tasks.setState(channel, task, 'queued', BY, 'Autopilot: PR ' + number(task.pr) + ' is in the merge queue.');
+  note(channel, 'PR ' + number(task.pr) + ' (' + (task.ticket || task.title) + ') is in the merge queue.');
+}
+async function failedInGroup(task) {
+  const n = task.pr.split('/').pop();
+  try {
+    const list = JSON.parse(await ghDoor.run(['run', 'list', '--event', 'merge_group', '--limit', '30', '--json', 'databaseId,workflowName,conclusion,url,headBranch'], { cwd: task.repo }));
+    const run = list.find((r) => new RegExp('/pr-' + n + '-').test(r.headBranch || '') && ['failure', 'timed_out', 'startup_failure'].includes(String(r.conclusion || '').toLowerCase()));
+    if (!run) return null;
+    let jobs = [];
+    try { jobs = JSON.parse(await ghDoor.run(['run', 'view', String(run.databaseId), '--json', 'jobs'], { cwd: task.repo })).jobs.filter((j) => String(j.conclusion).toLowerCase() === 'failure').map((j) => j.name); } catch (e) { jobs = []; }
+    return oneLine(run.workflowName + (jobs.length ? ', ' + jobs.join(', ') : '') + ' (' + run.url + ')');
+  } catch (e) { return null; }
+}
+async function whileQueued(channel, task, rec, pr) {
+  if (pr.state === 'MERGED') { counted(channel, task, rec, rec.queuedHead || pr.headRefOid); markDone(channel, task); return true; }
+  const queued = pr.state === 'OPEN' ? await mergeQueue.inQueue(task.pr, task.repo) : false;
+  if (queued !== false) { rec.act = 'wait'; rec.why = queued ? 'In the merge queue. It counts as merged once GitHub says MERGED.' : 'In the merge queue, but gh could not say whether it still is.'; return true; }
+  const failed = pr.state === 'OPEN' ? await failedInGroup(task) : null;
+  const why = pr.state === 'OPEN' ? 'The merge queue removed PR ' + number(task.pr) + (failed ? ': its group failed at ' + failed : ', and no failed check was found for its group') + '.' : 'PR ' + number(task.pr) + ' was closed while in the merge queue.';
+  rec.removedHead = rec.queuedHead || pr.headRefOid; rec.queuedHead = null; rec.act = 'wait'; rec.why = why; save();
+  tasks.setState(channel, task, 'in_review', BY, 'Autopilot: ' + why);
+  note(channel, (task.ticket || 'Task ' + task.id) + ' is back in review: ' + why);
+  if (pr.state === 'OPEN') delivery.save(channel, { key: QUEUE_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
+    text: 'The merge queue removed your PR ' + task.pr + ': its group, tested with the PRs ahead of it, failed' + (failed ? ' at ' + failed : '') + '. Run gh pr checks ' + task.pr + ' and the failed run to see why, fix it in this PR, and push. Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' });
+  return pr.state !== 'CLOSED';
 }
 function markDone(channel, task) {
   tasks.noteMerged(task);

@@ -25,7 +25,7 @@ const leftovers = require('./leftovers.js');
 const { git, mending, batchSsh } = require('./ref-mend.js');
 
 const FILE = state.file('tasks.json', 'RELAY_TASKS_FILE');
-const STATES = ['building', 'in_review', 'changes_requested', 'waiting_on_you', 'done'];
+const STATES = ['building', 'in_review', 'queued', 'changes_requested', 'waiting_on_you', 'done'];
 const WORKTREES = '.worktrees';
 const wipLimit = terminal.wipLimit;
 const events = new EventEmitter();

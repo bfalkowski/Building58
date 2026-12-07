@@ -360,7 +360,7 @@ function partsOf(task, run, reviews, start, end) {
     if (state === 'building') addTo(parts, 'building', b - a);
     else if (state === 'changes_requested') addTo(parts, 'fixing', b - a);
     else if (state === 'waiting_on_you') addTo(parts, 'waiting_you', b - a);
-    else if (state === 'in_review') {
+    else if (state === 'in_review' || state === 'queued') {
       const s = starts.find((x) => x >= a && x <= b);
       if (s) { addTo(parts, 'waiting_review', s - a); addTo(parts, 'in_review', b - s); } else addTo(parts, 'in_review', b - a);
     }
