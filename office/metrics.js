@@ -6,6 +6,10 @@
 // the building of office/metrics-dials.js: a board of flip letters, 8 dials, the review rounds as an
 // elevator panel and the outcomes as a directory, and the other cards on floors 1 to 4, Health and the Plant room.
 // Lobby also has the Tokens floor's own cards, which Plain does not. No dollar amount is shown in either look.
+// Each card, dial and tile carries data-info-key, and when office/metrics-info.js has a text for that key it also has an
+// info icon: a button that opens one shared panel (role dialog, aria-describedby from the button) with what the
+// number measures, how it is counted, a good value and what to do. A click on the icon, or Enter or Space on it, opens
+// the panel. Escape, a second click, a click outside, a scroll or a redraw closes it, and Escape puts focus back on the icon.
 (function () {
   'use strict';
   var params = new URLSearchParams(location.search);
@@ -16,6 +20,7 @@
   var grid = $('grid'), tiles = $('tiles'), lobby = $('lobby'), tip = $('tip'), status = $('status');
   var range = '7d', data = null, cap = null, into = grid;
   var Dials = window.MetricsDials;
+  var Info = window.MetricsInfo;
   var lobbyOn = function () { return document.documentElement.getAttribute('data-look') !== 'plain'; };
 
   function el(tag, attrs, parent) {
@@ -41,12 +46,59 @@
   }
   function hideTip() { tip.hidden = true; }
 
+  function infoButton(key, title) {
+    if (!Info.filled(Info.get(key))) return '';
+    return '<button class="info-btn" type="button" data-info="' + esc(key) + '" data-title="' + esc(title) + '" aria-label="' + esc('What ' + title + ' measures, how it is counted and what to do') + '" aria-haspopup="dialog" aria-expanded="false">i</button>';
+  }
+  var openInfo = null, panel = null;
+  function closeInfo(back) {
+    if (!openInfo) return;
+    var b = openInfo;
+    openInfo = null;
+    panel.hidden = true;
+    b.setAttribute('aria-expanded', 'false');
+    b.removeAttribute('aria-describedby');
+    if (back) b.focus();
+  }
+  function showInfo(b) {
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'info-panel';
+      panel.className = 'info-panel';
+      panel.setAttribute('role', 'dialog');
+      panel.tabIndex = -1;
+      document.body.appendChild(panel);
+    }
+    var title = b.dataset.title;
+    panel.setAttribute('aria-label', title);
+    panel.innerHTML = '<h3>' + esc(title) + '</h3>' + Info.panel(b.dataset.info, esc);
+    panel.hidden = false;
+    var r = b.getBoundingClientRect(), w = Math.min(340, innerWidth - 16);
+    panel.style.width = w + 'px';
+    panel.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+    var below = r.bottom + 6, room = innerHeight - below - 8;
+    panel.style.maxHeight = Math.max(160, room) + 'px';
+    panel.style.top = (room >= 160 ? below : Math.max(8, r.top - 6 - Math.min(panel.scrollHeight, r.top - 14))) + 'px';
+    openInfo = b;
+    b.setAttribute('aria-expanded', 'true');
+    b.setAttribute('aria-describedby', 'info-panel');
+    panel.focus();
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.info-btn');
+    if (b) { var same = openInfo === b; closeInfo(false); if (!same) showInfo(b); else b.focus(); return; }
+    if (openInfo && !(e.target.closest && e.target.closest('#info-panel'))) closeInfo(false);
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openInfo) { e.preventDefault(); closeInfo(true); } });
+  window.addEventListener('scroll', function (e) { if (!(panel && e.target === panel)) closeInfo(false); }, true);
+
   function card(id, title, question, wide) {
     var c = document.createElement('section');
     c.className = 'card' + (wide ? ' wide' : '');
     c.id = 'chart-' + id;
     c.dataset.chart = id;
-    c.innerHTML = '<header><div><h2>' + esc(title) + '</h2><p class="q">' + esc(question) + '</p></div><button class="tbl-btn" type="button" hidden>Table</button></header>';
+    c.dataset.infoKey = 'card:' + id;
+    c.innerHTML = '<header><div><h2>' + esc(title) + '</h2><p class="q">' + esc(question) + '</p></div><span class="head-tools">' + infoButton('card:' + id, title) + '<button class="tbl-btn" type="button" hidden>Table</button></span></header>';
     into.appendChild(c);
     c.W = Math.max(260, Math.round(c.clientWidth - 28));
     return c;
@@ -263,7 +315,7 @@
       ['PM-brief eval', briefEvalText(d.briefEval), 'last report, run by hand']
     ];
   }
-  function tilesHtml(list) { return list.map(function (t) { return '<div class="tile"><div class="k">' + esc(t[0]) + '</div><div class="v">' + esc(t[1]) + '</div><div class="d">' + esc(t[2]) + '</div></div>'; }).join(''); }
+  function tilesHtml(list) { return list.map(function (t) { return '<div class="tile" data-info-key="tile:' + esc(t[0]) + '">' + infoButton('tile:' + t[0], t[0]) + '<div class="k">' + esc(t[0]) + '</div><div class="v">' + esc(t[1]) + '</div><div class="d">' + esc(t[2]) + '</div></div>'; }).join(''); }
   function drawTiles(d) { tiles.innerHTML = tilesHtml(tileList(d)); }
 
   function drawWakes(d) {
@@ -655,7 +707,7 @@
     svg += '<text class="dial-end on-' + face + '" x="' + (lo.x - 4).toFixed(1) + '" y="' + (lo.y + 18).toFixed(1) + '" text-anchor="middle">' + esc(x.scale.min) + '</text><text class="dial-end on-' + face + '" x="' + (hi.x + 4).toFixed(1) + '" y="' + (hi.y + 18).toFixed(1) + '" text-anchor="middle">' + esc(x.scale.max) + '</text>';
     svg += '<line class="needle needle-' + face + '" x1="100" y1="100" x2="100" y2="38" transform="rotate(' + x.angle + ' 100 100)" data-angle="' + x.angle + '"/><circle class="hub-' + face + '" cx="100" cy="100" r="7"/>';
     svg += '<text class="dial-num on-' + face + '" x="100" y="150">' + esc(x.text) + '</text>';
-    return '<div class="dial" id="dial-' + x.key + '" data-dial="' + x.key + '" data-style="' + x.style + '" data-zone="' + x.zone + '"><h3>' + esc(x.title) + '</h3>' +
+    return '<div class="dial" id="dial-' + x.key + '" data-dial="' + x.key + '" data-info-key="dial:' + x.key + '" data-style="' + x.style + '" data-zone="' + x.zone + '">' + infoButton('dial:' + x.key, x.title) + '<h3>' + esc(x.title) + '</h3>' +
       '<svg viewBox="0 0 200 200" role="img" aria-label="' + esc(x.title + ': ' + x.text + ', ' + ZONE_WORD[x.zone]) + '">' + svg + '</svg>' + flipHtml(x.text, 'small') +
       '<div class="sub">' + esc(x.sub) + '</div><span class="zone">' + ZONE_WORD[x.zone] + '</span></div>';
   }
@@ -683,7 +735,7 @@
     ];
     var box = document.createElement('div');
     box.className = 'board';
-    box.innerHTML = list.map(function (t) { return '<div class="board-tile"><div class="k">' + esc(t[0]) + '</div>' + flipHtml(t[1], 'big') + '<div class="d">' + esc(t[2]) + '</div></div>'; }).join('');
+    box.innerHTML = list.map(function (t) { return '<div class="board-tile" data-info-key="tile:' + esc(t[0]) + '">' + infoButton('tile:' + t[0], t[0]) + '<div class="k">' + esc(t[0]) + '</div>' + flipHtml(t[1], 'big') + '<div class="d">' + esc(t[2]) + '</div></div>'; }).join('');
     return box;
   }
   function drawNotices(d) {
@@ -691,8 +743,8 @@
     var byReason = Object.keys(waits.reasons).map(function (r) { return { name: waits.reasons[r], n: sum(waits.days.map(function (x) { return x[r]; })) }; }).sort(function (a, b) { return b.n - a.n; })[0];
     var box = document.createElement('div');
     box.className = 'notices';
-    box.innerHTML = '<div class="notice" id="notice-stall"><h3>Top stall</h3>' + (stall ? '<p>' + esc(stall.label) + '</p><p class="d">' + esc(hoursText(stall.detected.hours + stall.hand.hours)) + ' lost, ' + esc(times) + (times === 1 ? ' time' : ' times') + '. The bug to fix next.</p>' : '<p>No stalls in this range.</p>') + '</div>' +
-      '<div class="notice" id="notice-waits"><h3>Waits on you</h3>' + (count ? '<p>' + esc(count) + (count === 1 ? ' wait' : ' waits') + ', ' + esc(hoursText(minutes / 60)) + ' in all</p><p class="d">Most often: ' + esc(byReason.name) + ' (' + esc(byReason.n) + ')</p>' : '<p>The room did not wait for you.</p>') + '</div>';
+    box.innerHTML = '<div class="notice" id="notice-stall" data-info-key="notice:stall"><h3>Top stall</h3>' + (stall ? '<p>' + esc(stall.label) + '</p><p class="d">' + esc(hoursText(stall.detected.hours + stall.hand.hours)) + ' lost, ' + esc(times) + (times === 1 ? ' time' : ' times') + '. The bug to fix next.</p>' : '<p>No stalls in this range.</p>') + '</div>' +
+      '<div class="notice" id="notice-waits" data-info-key="notice:waits"><h3>Waits on you</h3>' + (count ? '<p>' + esc(count) + (count === 1 ? ' wait' : ' waits') + ', ' + esc(hoursText(minutes / 60)) + ' in all</p><p class="d">Most often: ' + esc(byReason.name) + ' (' + esc(byReason.n) + ')</p>' : '<p>The room did not wait for you.</p>') + '</div>';
     return box;
   }
   function goBar() {
@@ -787,12 +839,14 @@
     var g = document.createElement('section');
     g.id = 'dial-guide';
     g.className = 'card wide guide';
+    g.dataset.infoKey = 'card:dial-guide';
     g.innerHTML = '<h2>How to read the dials</h2><p class="q">Each dial shows its number, and its zone as a word: Good, Watch or Act. The limits are one table in office/metrics-dials.js.</p><table class="data"><tr><th>Dial</th><th>What it reads</th><th>Good</th><th>Watch</th><th>Act</th></tr>' +
       Dials.dials(d, { cap: cap }).map(function (x) { return '<tr><td>' + esc(x.title) + '</td><td class="what">' + esc(x.reads) + '</td><td>' + esc(x.limits.green) + '</td><td>' + esc(x.limits.amber) + '</td><td>' + esc(x.limits.red) + '</td></tr>'; }).join('') + '</table>';
     return g;
   }
 
   function draw() {
+    closeInfo(false);
     grid.innerHTML = '';
     lobby.innerHTML = '';
     tiles.innerHTML = '';

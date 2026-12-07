@@ -59,6 +59,18 @@
   .card h2 { margin: 0; font: 700 15px var(--sans); color: var(--pane-strong); }
   .card .q { margin: 0 0 6px; font-size: 13px; color: var(--pane-dim); }
   .card header { display: flex; justify-content: space-between; gap: 8px; align-items: start; }
+  .head-tools { display: inline-flex; align-items: start; gap: 6px; }
+  .tile, .board-tile, .dial { position: relative; }
+  .tile > .info-btn, .board-tile > .info-btn, .dial > .info-btn { position: absolute; top: 6px; right: 6px; }
+  .info-btn { flex: none; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid currentColor; background: transparent; color: var(--link); font: italic 700 13px/1 Georgia, serif; cursor: pointer; }
+  .tile .k, .board-tile .k { padding-right: 26px; }
+  .dial h3 { padding: 0 26px; }
+  .info-btn:hover, .info-btn[aria-expanded="true"] { background: var(--link); color: var(--link-fg); }
+  .info-btn:focus-visible, .info-panel:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  .info-panel { position: fixed; z-index: 30; overflow-y: auto; padding: 10px 14px 12px; border-radius: 8px; border: 1px solid var(--pane-line); background: var(--tip); color: var(--tip-fg); font: 13px/1.45 var(--sans); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); text-align: left; text-transform: none; letter-spacing: normal; }
+  .info-panel h3 { margin: 0 0 4px; font: 700 14px var(--sans); }
+  .info-panel h4 { margin: 8px 0 1px; font: 700 11px var(--sans); text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.75; }
+  .info-panel p { margin: 0; }
   .tbl-btn { font: 12px var(--sans); background: none; border: 0; color: var(--link); cursor: pointer; text-decoration: underline; padding: 6px 2px; }
   .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--pane-fg); margin: 2px 0 6px; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
@@ -116,6 +128,7 @@
   </ul>
   <div class="tip" id="tip" hidden></div>
   <script src="metrics-dials.js"></script>
+  <script src="metrics-info.js"></script>
   <script src="metrics.js"></script>
 </body>
 </html>
