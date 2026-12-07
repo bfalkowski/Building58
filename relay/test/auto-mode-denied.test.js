@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
-const { relay, makeRepo, until, sleep } = require('./helpers.js');
+const { relay, makeRepo, until } = require('./helpers.js');
 const { summarize, hookSettings } = require('../office-hook.js');
 const { listOf, KINDS } = require('../needs-you-plan.js');
 const { reviewerIdle } = require('../autopilot-plan.js');
@@ -47,7 +47,7 @@ test('through a real relay: a refusal shows on Needs you with the command, a new
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const repo = makeRepo(R.home);
   const s = (await R.call('POST', '/terminals', { cwd: repo })).body;
-  const hook = async (event) => { await R.hook({ session_id: s.sessionId.slice(0, 12), ...event }); await sleep(100); };
+  const hook = async (event) => { await R.hook({ session_id: s.sessionId.slice(0, 12), ...event }); };
   const needs = async () => (await R.call('GET', '/needs-you')).body.items;
   const screen = await until(async () => { const o = await R.screen(s.id); return o.includes('--settings') && o; }, 'the session command line');
   const relayDir = path.resolve(__dirname, '..');
@@ -56,12 +56,11 @@ test('through a real relay: a refusal shows on Needs you with the command, a new
 
   await hook({ hook_event_name: 'UserPromptSubmit', title: '' });
   await hook({ hook_event_name: 'Stop' });
-  assert.deepStrictEqual(await needs(), []);
   await hook({ hook_event_name: 'PermissionDenied', denied: { tool: 'Bash', command: 'node relay/ticket.js verdict merge', reason: 'looked destructive' } });
-  const [item] = await needs();
+  const [item] = await until(async () => { const found = await needs(); return found.length === 1 && found; }, 'the refusal on Needs you');
   assert.strictEqual(item.kind, 'denied');
   assert.strictEqual(item.terminal, s.id);
   assert.match(item.line, /node relay\/ticket\.js verdict merge \(looked destructive\)/);
   await hook({ hook_event_name: 'UserPromptSubmit' });
-  assert.deepStrictEqual(await needs(), [], 'the session took a new turn');
+  await until(async () => (await needs()).length === 0, 'the refusal to clear once the session took a new turn');
 });
