@@ -6,6 +6,8 @@
 // finding that quotes "verdict fix" earlier does not change it. It must be the one the reviewer kept. When
 // a review does not count, the log line and the channel note say which part failed: no verdict line, a
 // verdict that differs from the one kept, or too few words.
+// At level 6 a PR that waits only for the nightly Exhibit verdict (waitsForExhibit) is not stalled: the Dev is idle and
+// no reviewer runs by design, so the stall check leaves it, and the verdict, when it comes, lets the merge go on.
 'use strict';
 
 const PROTECTED = ['CLAUDE.md', 'docs/constitution.md', 'eslint.config.js', 'eslint-local.js'];
@@ -35,6 +37,8 @@ const lockedOf = (files) => [...new Set((files || []).filter((f) => PROTECTED.in
 const onlyAPerson = (locked) => 'It changes ' + locked.join(' and ') + ', which only a person merges.';
 const NEXT = ': start one with Get a review, or merge or close it.';
 const WAITS_FOR_REVIEW = 'Waiting for the review.';
+const EXHIBIT_WAITS = /^(Level 6 waits for the nightly Exhibit run|Exhibit's verdict is for )/;
+const waitsForExhibit = (why) => EXHIBIT_WAITS.test(why || '');
 function exhibitStep(pr, exhibit) {
   if (exhibit === undefined) return null;
   if (exhibit && exhibit.failed) return { act: 'wait', why: 'Level 6 needs Exhibit\'s verdict, and ' + exhibit.failed + '.' };
@@ -259,4 +263,4 @@ function droppedAsk(rec, dev) {
   return !!rec.conflictTurnAt && dev.state === 'idle' && (dev.turnAt || 0) >= rec.conflictTurnAt;
 }
 
-module.exports = { LEFT_OUT_MS, leftOutStep, reviewerIdle, baseOf, noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };
+module.exports = { waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, baseOf, noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };
