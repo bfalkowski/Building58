@@ -129,7 +129,6 @@ test('passes() holds a green head with no call, types the skill once, and lets t
   fs.writeFileSync(path.join(dir, 'b'), 'b'); sh(when, 'add', 'b'); sh(when, 'commit', '-qm', 'work');
   const head = sh(when, 'rev-parse', 'HEAD');
   const s = setup(lines(says(1)));
-  s.dev.cwd = cwd;
   const held = { from: dir, dev: 'd1', at: 1 };
   const was = [pipeline.on, pipeline.of, pipeline.gate, terminal.find];
   Object.assign(pipeline, { on: () => true, of: () => ({ head }), gate: () => ({ go: true }) });

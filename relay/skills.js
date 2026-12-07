@@ -16,6 +16,9 @@
 // slash(role, name, { any: true }) names an installed skill even when a session could call it, and startWith
 // puts its command before the text. A brief told its step was typed leaves out "Start by running" for it and
 // keeps the step's note.
+// A Dev's ticket of kind bug, flaky or jam starts with tdd typed in, and not implement (FIX_KINDS, relay/tasks.js briefing):
+// slash(role, name, { always: true }) names the skill even when it is not on the role's list, and brief(role, { without })
+// leaves one skill out of the paragraph, so implement's step is not told twice. When tdd is not installed, implement starts it as before.
 //
 // What is installed comes from Claude Code's own files, read and never written:
 //   ~/.claude/plugins/installed_plugins.json   each plugin (name@marketplace) and the folder it is in
