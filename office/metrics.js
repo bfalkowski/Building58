@@ -5,7 +5,9 @@
 // grid. Lobby (the start) draws the same cards, with the same ids, questions, tooltips and Table buttons, in
 // the building of office/metrics-dials.js: a board of flip letters, 8 dials, the review rounds as an
 // elevator panel and the outcomes as a directory, and the other cards on floors 1 to 4, Health and the Plant room.
-// Lobby also has the Tokens floor's own cards, which Plain does not. No dollar amount is shown in either look.
+// The Tokens floor's cards (tokens per merged ticket, tokens by role, cache hit rate by role as a dial in Lobby
+// and as bars in Plain, cache writes, tokens by role and day, biggest sessions, tokens with no ticket) are in
+// both looks, each with a Good looks like line. No dollar amount is shown in either look.
 (function () {
   'use strict';
   var params = new URLSearchParams(location.search);
@@ -736,10 +738,80 @@
     table(c, ['Role', 'Sessions', 'Tokens'], rows.map(function (r) { return [r.k, r.extra[0].v, r.v]; }));
   }
 
+  var KINDS = [['input', 'Input'], ['cacheWrite', 'Cache writes'], ['cacheRead', 'Cache reads'], ['output', 'Output']];
+  function kindsText(x) { return KINDS.map(function (k) { return k[1].toLowerCase() + ' ' + tokensText(x[k[0]]); }).join(', '); }
+  function rolesByDay(d, kind) {
+    return Object.keys(d.spend.roles).map(function (r) { return { name: Dials.ROLE_NAMES[r] || r, vals: d.spend.days.map(function (x) { return x.roles[r] ? x.roles[r][kind] : 0; }) }; });
+  }
+  function drawTokensCache(d) {
+    var c = card('tokens-cache', 'Cache hit rate by role', 'The share of the input each kind of session read from the cache: cache reads over input, cache writes and cache reads.', true);
+    var list = Dials.cacheDials(d), roles = d.spend.roles;
+    if (!list.some(function (x) { return x.value !== null; })) return empty(c);
+    goodLine(c, Dials.CACHE_GOOD);
+    var rows = list.map(function (x) { return [x.title, x.text, ZONE_WORD[x.zone], roles[x.role].turns, roles[x.role].input, roles[x.role].cacheWrite, roles[x.role].cacheRead]; });
+    if (lobbyOn()) {
+      var box = lobbyBody(c, '<div class="dials">' + list.map(dialHtml).join('') + '</div>');
+      box.querySelectorAll('.dial').forEach(function (el2, i) {
+        var x = list[i];
+        el2.addEventListener('pointermove', function (ev) {
+          showTip(ev, x.title, [{ k: 'Reading', v: x.text }, { k: 'Turns', v: String(roles[x.role].turns) }, { k: 'Cache reads', v: tokensText(roles[x.role].cacheRead) }, { k: 'Good', v: x.limits.green, c: 'var(--green)' }, { k: 'Watch', v: x.limits.amber, c: 'var(--amber)' }, { k: 'Act', v: x.limits.red, c: 'var(--red)' }]);
+        });
+        el2.addEventListener('pointerleave', hideTip);
+      });
+    } else {
+      var seen = list.filter(function (x) { return x.value !== null; }), none = list.filter(function (x) { return x.value === null; });
+      hBars(c, seen.map(function (x, k) { return { k: x.title, v: x.value, c: SERIES[k % SERIES.length], tip: [{ k: 'Cache hit', v: x.text }, { k: 'Turns', v: String(roles[x.role].turns) }] }; }), function (v) { return Math.round(v * 10) / 10 + '%'; });
+      if (none.length) {
+        var note = document.createElement('p');
+        note.className = 'tokens-note';
+        note.textContent = 'No turns, so no rate: ' + none.map(function (x) { return x.title; }).join(', ') + '.';
+        c.appendChild(note);
+      }
+    }
+    table(c, ['Role', 'Cache hit', 'Zone', 'Turns', 'Input', 'Cache writes', 'Cache reads'], rows);
+  }
+  function drawTokensWrites(d) {
+    var c = card('tokens-writes', 'Cache writes by role, by day', 'The tokens each kind of session wrote to the cache each day. A write costs more than a read, so many writes mean the cache was gone.', true);
+    var days = d.spend.days, series = rolesByDay(d, 'cacheWrite');
+    if (!sum(days.map(function (x) { return x.cacheWrite; }))) return empty(c);
+    goodLine(c, 'low, steady writes. A big day is a session that came back after the cache ran out, and wrote its whole context again.');
+    legend(c, series.map(function (s) { return s.name; }));
+    stackedBars(c, days.map(function (x) { return dayText(x.day); }), series, tokensText);
+    table(c, ['Day', 'All'].concat(series.map(function (s) { return s.name; })), days.map(function (x, i) { return [x.day, x.cacheWrite].concat(series.map(function (s) { return s.vals[i]; })); }));
+  }
+  function drawTokensRoleDay(d) {
+    var c = card('tokens-role-day', 'Tokens by role, by day', 'All the tokens each kind of session used each day, input, cache and output together.', true);
+    var days = d.spend.days, series = rolesByDay(d, 'tokens');
+    if (!sum(days.map(function (x) { return x.tokens; }))) return empty(c);
+    goodLine(c, 'the Dev and reviewer bands tall on the days that merge, and the Lead, PM and manager bands thin.');
+    legend(c, series.map(function (s) { return s.name; }));
+    stackedBars(c, days.map(function (x) { return dayText(x.day); }), series, tokensText);
+    table(c, ['Day', 'All'].concat(series.map(function (s) { return s.name; })), days.map(function (x, i) { return [x.day, x.tokens].concat(series.map(function (s) { return s.vals[i]; })); }));
+  }
+  function drawTokensBiggest(d) {
+    var c = card('tokens-biggest', 'Biggest sessions', 'The sessions that used the most tokens in the range, with the kinds of token and the turns of each.', true);
+    var list = d.spend.biggest;
+    if (!list.length) return empty(c);
+    goodLine(c, 'no one session far above the rest. A giant session is one that kept going, rereading a big context each turn.');
+    facts(c, list.map(function (x) { return [(Dials.ROLE_NAMES[x.role] || x.role) + ', ' + (x.ticket ? 'ticket ' + x.ticket : 'no ticket'), tokensText(x.tokens) + ' (' + kindsText(x) + '), ' + x.turns + (x.turns === 1 ? ' turn' : ' turns')]; }));
+    table(c, ['Role', 'Ticket', 'Tokens', 'Input', 'Cache writes', 'Cache reads', 'Output', 'Turns'], list.map(function (x) { return [Dials.ROLE_NAMES[x.role] || x.role, x.ticket || 'none', x.tokens, x.input, x.cacheWrite, x.cacheRead, x.output, x.turns]; }));
+  }
+  function drawTokensNone(d) {
+    var c = card('tokens-none', 'Tokens with no ticket', 'The tokens of sessions that had no ticket, such as the Lead, the PM and the manager between tickets, by kind.');
+    var n = d.spend.noTicket;
+    if (!n.tokens) return empty(c);
+    goodLine(c, 'a small share of all tokens. Most of the spend should sit under a ticket.');
+    var share = d.spend.tokens ? Math.round(n.tokens / d.spend.tokens * 100) : 0;
+    var rows = KINDS.map(function (k, i) { return { k: k[1], v: n[k[0]], c: SERIES[i], unit: 'Tokens' }; });
+    hBars(c, rows, tokensText);
+    table(c, ['Kind', 'Tokens'], rows.map(function (r) { return [r.k, r.v]; }).concat([['All with no ticket', n.tokens + ' (' + share + '% of all tokens)']]));
+  }
+
   var DRAW = {
     improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, merged: drawMerged, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
     stalls: drawStalls, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
-    memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, lead: drawLead, pm: drawPm, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles
+    memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, lead: drawLead, pm: drawPm, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles,
+    'tokens-cache': drawTokensCache, 'tokens-writes': drawTokensWrites, 'tokens-role-day': drawTokensRoleDay, 'tokens-biggest': drawTokensBiggest, 'tokens-none': drawTokensNone
   };
   function drawCards(ids, target, d) {
     var done = [];
@@ -783,12 +855,16 @@
     });
     lobby.appendChild(drawGuide(d));
   }
+  function cacheGuide() {
+    var z = Dials.ZONES.cache;
+    return [{ title: z.title + ', for each role', reads: z.reads + ' Good looks like: ' + Dials.CACHE_GOOD, limits: Dials.limitsText('cache') }];
+  }
   function drawGuide(d) {
     var g = document.createElement('section');
     g.id = 'dial-guide';
     g.className = 'card wide guide';
     g.innerHTML = '<h2>How to read the dials</h2><p class="q">Each dial shows its number, and its zone as a word: Good, Watch or Act. The limits are one table in office/metrics-dials.js.</p><table class="data"><tr><th>Dial</th><th>What it reads</th><th>Good</th><th>Watch</th><th>Act</th></tr>' +
-      Dials.dials(d, { cap: cap }).map(function (x) { return '<tr><td>' + esc(x.title) + '</td><td class="what">' + esc(x.reads) + '</td><td>' + esc(x.limits.green) + '</td><td>' + esc(x.limits.amber) + '</td><td>' + esc(x.limits.red) + '</td></tr>'; }).join('') + '</table>';
+      Dials.dials(d, { cap: cap }).concat(cacheGuide()).map(function (x) { return '<tr><td>' + esc(x.title) + '</td><td class="what">' + esc(x.reads) + '</td><td>' + esc(x.limits.green) + '</td><td>' + esc(x.limits.amber) + '</td><td>' + esc(x.limits.red) + '</td></tr>'; }).join('') + '</table>';
     return g;
   }
 
@@ -802,7 +878,7 @@
     if (lobbyOn()) drawLobby(data);
     else {
       drawTiles(data);
-      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts'], grid, data);
+      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
     }
     document.body.dataset.drawn = range;
     document.body.dataset.look = lobbyOn() ? 'lobby' : 'plain';
