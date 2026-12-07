@@ -4,6 +4,8 @@
 // relay restart leaves them running, and the new relay takes each one back as it was. Stopping the
 // relay for good ends them, and they come back with claude --resume when it starts (relay/sessions.js).
 // Off unless the relay starts with RELAY_TERMINAL=1, which `npm run office` sets.
+// A start with role reviewer and a prompt (Get a review, no PR) types the reviewer's first step before the prompt,
+// when that skill is installed.
 //
 // A terminal that runs Claude Code can run any command, so it answers only the room page
 // itself, on this machine: the connection must come from 127.0.0.1, the address must be

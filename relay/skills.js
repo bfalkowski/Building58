@@ -12,6 +12,11 @@
 // if there are none (article 6 of docs/constitution.md). A skill on a list that is not installed is
 // left out of every brief, and #office says once which ones are missing and how to install them.
 //
+// A review starts with the reviewer's first step typed in as a slash command, as a Dev starts with implement:
+// slash(role, name, { any: true }) names an installed skill even when a session could call it, and startWith
+// puts its command before the text. A brief told its step was typed leaves out "Start by running" for it and
+// keeps the step's note.
+//
 // What is installed comes from Claude Code's own files, read and never written:
 //   ~/.claude/plugins/installed_plugins.json   each plugin (name@marketplace) and the folder it is in
 //   ~/.claude/settings.json, enabledPlugins     a plugin set to false there is turned off
