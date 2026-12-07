@@ -15,6 +15,8 @@ const runs = require('../../autopilot-runs.js');
 const HOUR = 3600000, NOW = Date.now();
 const ago = (h) => NOW - h * HOUR;
 const iso = (at) => new Date(at).toISOString();
+const MERGED_AGO = [20, 1];
+const MERGED_TODAY = MERGED_AGO.filter((h) => iso(ago(h)).slice(0, 10) === iso(NOW).slice(0, 10)).length;
 const PR = (n) => 'https://github.com/o/r/pull/' + n;
 const ZERO = { npmInstalls: 0, packageNotFound: 0, noActionPrompts: 0, joinedPrompts: 0, blockedSleep: 0, monitorNoSchema: 0, wrongToolName: 0, ticketNoPriority: 0, ticketLongTitle: 0 };
 const CHARTS = ['merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'cpu', 'delay', 'memory', 'pm'];
@@ -25,8 +27,8 @@ function seeded() {
   fs.mkdirSync(dir, { recursive: true });
   const run = (id, ticket, from, extra) => Object.assign(runs.start({ task: id, ticket, kind: 'bug', at: ago(from) }), extra);
   const made = {
-    a1b2c1: run('a1b2c1', 'T-1', 6, { prAt: iso(ago(5)), mergedAt: iso(ago(1)), mergedBy: 'Autopilot', pr: PR(1) }),
-    a1b2c2: run('a1b2c2', 'T-2', 30, { prAt: iso(ago(29)), mergedAt: iso(ago(20)), mergedBy: 'person', handed: { reason: 'protected-file', at: iso(ago(28)) }, pr: PR(2) }),
+    a1b2c1: run('a1b2c1', 'T-1', 6, { prAt: iso(ago(5)), mergedAt: iso(ago(MERGED_AGO[1])), mergedBy: 'Autopilot', pr: PR(1) }),
+    a1b2c2: run('a1b2c2', 'T-2', 30, { prAt: iso(ago(29)), mergedAt: iso(ago(MERGED_AGO[0])), mergedBy: 'person', handed: { reason: 'protected-file', at: iso(ago(28)) }, pr: PR(2) }),
     a1b2c3: run('a1b2c3', 'T-3', 3, { blocked: { reason: 'dev-gone', at: iso(ago(2)) } })
   };
   const task = (id, ticket, from, to) => ({ id, ticket, title: 'A title', brief: 'A brief', state: 'done', repo: '/r', pr: PR(Number(id.slice(-1))), createdAt: iso(ago(from)), history: [{ at: iso(ago(from)), type: 'created' }, { at: iso(ago(from - 1)), type: 'moved', to: 'in_review', by: 'relay' }, { at: iso(ago(to)), type: 'merged', pr: PR(1) }, { at: iso(ago(to)), type: 'moved', to: 'done', by: 'Autopilot' }] });
@@ -351,7 +353,7 @@ pageTest('the Merges today dial takes its cap from the Merges a day setting, and
   await lobby(full, p);
   await p.page.waitForSelector('body[data-drawn="7d"][data-look="lobby"]');
   assert.strictEqual(await p.page.locator('#dial-merges .sub').innerText(), 'of 25 a day');
-  assert.match(await p.page.locator('#dial-merges svg').getAttribute('aria-label'), /1, /);
+  assert.match(await p.page.locator('#dial-merges svg').getAttribute('aria-label'), new RegExp('^Merges today: ' + MERGED_TODAY + ', '));
   assert.strictEqual(await p.page.locator('#dial-merges text.dial-end').last().innerHTML(), '25', 'the scale ends at the cap');
   await p.page.unroute('**/settings');
   await p.page.route('**/settings', (route) => route.abort());

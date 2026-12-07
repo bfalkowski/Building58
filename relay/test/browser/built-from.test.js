@@ -5,11 +5,11 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const assert = require('node:assert');
-const { makeRepo } = require('../helpers.js');
+const H = require('../helpers.js');
+const { makeRepo } = H;
 const { office, pageTest } = require('./page.js');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-github-'));
-const stateFile = path.join(dir, 'state.json');
 const env = { RELAY_TICKET_STORE: path.join(__dirname, '..', '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: path.join(__dirname, '..', 'fake-github.js'), FAKE_GITHUB_DIR: dir, RELAY_TICKET_CACHE_MS: '0', RELAY_TICKET_FULL_READ_MS: '0', RELAY_TICKET_KEY: 'key A' };
 const test = require('node:test');
 let o;
@@ -28,10 +28,10 @@ pageTest('a started card says what it was built from, then that the issue change
   await card.locator('.built-from', { hasText: /^Built from the issue as of / }).waitFor();
   assert.strictEqual(await card.locator('.changed-on-github').count(), 0);
   assert.strictEqual(await card.getByRole('button', { name: 'Send the change to the Dev' }).count(), 0);
-  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-  const issue = state['o/r'].issues.find((i) => String(i.number) === String(a.id));
-  issue.body = 'Build something else.' + issue.body.slice(issue.body.indexOf('\n\n<!-- office '));
-  fs.writeFileSync(stateFile, JSON.stringify(state));
+  H.editFakeGitHub(dir, (state) => {
+    const issue = state['o/r'].issues.find((i) => String(i.number) === String(a.id));
+    issue.body = 'Build something else.' + issue.body.slice(issue.body.indexOf('\n\n<!-- office '));
+  });
   const note = card.locator('.changed-on-github', { hasText: 'The issue changed after Start: the body.' });
   await note.waitFor();
   await card.getByRole('button', { name: 'Send the change to the Dev' }).click();
