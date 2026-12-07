@@ -8,7 +8,8 @@
 // With GITHUB_APP_ID, it makes a new GitHub App token every 10 minutes (relay/github-app.js). Each lasts one
 // hour, so a renewal that fails, or a timer held up, still leaves a token that works. A failed renewal is
 // tried again a minute later. Each renewal says in the log when its token runs out. GITHUB_APP_RENEW_MS
-// sets the time between renewals, for tests.
+// sets the time between renewals, for tests. With EGRESS_LOG, the egress proxy's log file (relay/egress-proxy.js),
+// it prints each line the proxy adds, so each host it refuses, or would refuse in log mode, shows in the relay's log.
 'use strict';
 const net = require('net');
 const path = require('path');
@@ -34,6 +35,8 @@ if (process.env.GITHUB_APP_ID) {
   next = setTimeout(renew, EVERY);
   next.unref();
 }
+
+if (process.env.EGRESS_LOG) require('./egress-tail.js').follow(process.env.EGRESS_LOG, (line) => console.log(line));
 
 const server = net.createServer((client) => {
   const to = net.connect(RELAY_PORT, '127.0.0.1');
