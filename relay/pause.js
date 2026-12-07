@@ -19,6 +19,7 @@
 //   pause(opts) / resume(by) the same as the routes, for the relay itself
 //   fromUsageLimit(channel, at, who)  pauses until at, when no pause is on, the person did not resume that same limit early, and no pause ended in the last 10 minutes (an old message redrawn)
 //   fromSignIn(channel, who)  keeps a sign-in failure once, and pauses with no reset time: from a person's pause it leaves that pause as it is, from a usage-limit pause it takes the reset time away; none when the person resumed in the last 10 minutes
+//                            and sends one alert to RELAY_ALERT_URL (relay/alert.js), once per failure, never one per session
 //   signInOf()               { at, who } while a sign-in failure is kept, until the room is resumed, or null
 //   onPause(fn) / onResume(fn)  fn(state) runs after a pause starts; fn(state, heldMs) after it ends
 'use strict';
@@ -26,6 +27,7 @@ const state = require('./state.js');
 const files = require('./store.js');
 const plan = require('./pause-plan.js');
 const { oneLine } = require('./clean.js');
+const alert = require('./alert.js');
 
 const FILE = state.file('pause.json', 'RELAY_PAUSE_FILE');
 const MAX_WAIT = 24 * 60 * 60 * 1000;
@@ -117,6 +119,7 @@ function fromUsageLimit(channel, at, who) {
 function fromSignIn(channel, who) {
   if (saved.signIn || Date.now() - saved.resumedAt < STALE_FOR) return false;
   saved.signIn = { at: Date.now(), who: oneLine(who || 'a session', 60) };
+  alert.send('Claude rejected the room\'s sign-in, so the room is paused. Run claude setup-token, put the new token in .env, restart the room, then resume.');
   if (!saved.on) return pause({ why: 'sign-in', by: saved.signIn.who }, channel).status === 200;
   if (saved.on.why === 'usage-limit') {
     saved.on.why = 'sign-in'; saved.on.until = null;
