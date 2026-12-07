@@ -43,8 +43,7 @@ test('the free report', async (t) => {
   await talk(working);
   await talk(waiting); await R.hook({ hook_event_name: 'Notification', session_id: sid(waiting), message: 'Claude needs your permission to use Bash' });
   await finished(done);
-  await sleep(200);
-  const typedBefore = await Promise.all([working, waiting, done, fresh].map(o.typed));
+  const typedBefore = await Promise.all([working, waiting, done, fresh].map((x) => until(async () => { const v = await o.typed(x); return v.includes('\u276f') && v; }, 'the session to draw its prompt')));
   const s = await huddle({ names: { [working.id]: 'Ripley' } });
 
   await t.test('has a line for each session, saying what state it is in', () => {
