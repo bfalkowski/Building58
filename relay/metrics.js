@@ -150,7 +150,7 @@ function watchSkills() {
     seen.set(file, size);
     const at = Date.parse(t.startedAt) || Date.now(), got = seatSteps.read(file, { steps: false, calls: role === 'dev', trace: role === 'dev', cwd: t.cwd });
     changed = plan.noteSkills(store, t.sessionId, role, at, got.skills, role === 'dev' ? skillSteps.measure(got.events, got.first, skills.wanted('dev')) : null, ticketOf(t), got.names) || changed;
-    changed = plan.noteSpend(store, t.sessionId, role, ticketOf(t), at, got.tokens, got.usd) || changed;
+    changed = plan.noteSpend(store, t.sessionId, role, ticketOf(t), at, got.tokens, got.turns) || changed;
     if (got.trace) changed = plan.noteTrace(store, t.sessionId, ticketOf(t), t.task, at, got.trace) || changed;
     if (role === 'lead' || role === 'pm') changed = plan.noteWakes(store, t.sessionId, role, at, wakeSpend.read(file)) || changed;
   }

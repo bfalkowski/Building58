@@ -151,26 +151,21 @@ function noteRounds(store, input) {
 }
 const TOKEN_KINDS = ['input', 'cacheWrite', 'cacheRead', 'output'];
 const SPEND_TOP = 5;
-const cents = (n) => Math.round(n * 100) / 100;
-function medianOf(list) {
-  const s = [...list].sort((a, b) => a - b), m = Math.floor(s.length / 2);
-  return cents(s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2);
-}
 const tokenTotal = (t) => TOKEN_KINDS.reduce((a, k) => a + (Number(t && t[k]) || 0), 0);
-function noteSpend(store, session, role, ticket, at, tokens, usd) {
+function noteSpend(store, session, role, ticket, at, tokens, turns) {
   const id = idOf(session);
   if (!id || !SKILL_ROLES.includes(role) || !Number.isFinite(at)) return false;
   const t = {};
   for (const k of TOKEN_KINDS) t[k] = Math.max(0, Math.floor(Number(tokens && tokens[k]) || 0));
-  const cost = Math.max(0, Number(usd) || 0);
+  const n = Math.max(0, Math.floor(Number(turns) || 0));
   const was = store.spend.find((x) => x.id === id);
   const tk = idOf(ticket) || (was ? was.ticket : null);
   if (was) {
-    if (was.role === role && was.ticket === tk && was.usd === cost && TOKEN_KINDS.every((k) => was.tokens[k] === t[k])) return false;
-    Object.assign(was, { role, ticket: tk, tokens: t, usd: cost });
+    if (was.role === role && was.ticket === tk && was.turns === n && TOKEN_KINDS.every((k) => was.tokens[k] === t[k])) return false;
+    Object.assign(was, { role, ticket: tk, tokens: t, turns: n });
     return true;
   }
-  store.spend.push({ id, at, role, ticket: tk, tokens: t, usd: cost });
+  store.spend.push({ id, at, role, ticket: tk, tokens: t, turns: n });
   return true;
 }
 function noteTrace(store, session, ticket, task, at, counts) {
@@ -223,7 +218,7 @@ function leftoversOf(list, from, now) {
   return { total: mine.reduce((a, x) => a + x.count, 0), stops: mine.length, days: perDay(from, now, (day) => ({ day, count: mine.filter((x) => dayOf(x.at) === day).reduce((a, x) => a + x.count, 0) })) };
 }
 const WAKE_ROLES = ['lead', 'pm'];
-const WAKE_COUNTS = ['turns', 'steps', 'input', 'cacheRead', 'cacheWrite', 'output', 'usd'];
+const WAKE_COUNTS = ['turns', 'steps', 'input', 'cacheRead', 'cacheWrite', 'output'];
 function noteWakes(store, session, role, at, got) {
   const id = idOf(session);
   if (!id || !WAKE_ROLES.includes(role) || !Number.isFinite(at) || !got || !Array.isArray(got.groups)) return false;
@@ -257,47 +252,43 @@ function wakesOf(list, from) {
     }
   }
   for (const r of WAKE_ROLES) {
-    roles[r].groups = rows[r] ? [...rows[r].values()].sort((a, b) => b.cacheRead - a.cacheRead).map((g) => Object.assign(g, { usd: cents(g.usd) })) : [];
+    roles[r].groups = rows[r] ? [...rows[r].values()].sort((a, b) => b.cacheRead - a.cacheRead) : [];
     roles[r].sessions.sort((a, b) => a.at.localeCompare(b.at));
   }
   return { estimate: true, roles };
 }
+const zeroKinds = () => ({ tokens: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0 });
+const addKinds = (to, t) => { for (const k of TOKEN_KINDS) { const n = Number(t && t[k]) || 0; to[k] += n; to.tokens += n; } return to; };
 function spendOf(list, from, now, mergedTickets, mergedCounts) {
   const mine = (list || []).filter((x) => x.at >= from && SKILL_ROLES.includes(x.role));
   const roles = {};
-  for (const r of SKILL_ROLES) roles[r] = { sessions: 0, tokens: 0, usd: 0 };
-  const byTicket = new Map(), byDay = new Map();
+  for (const r of SKILL_ROLES) roles[r] = Object.assign({ sessions: 0, turns: 0 }, zeroKinds());
+  const byTicket = new Map(), byDay = new Map(), none = zeroKinds();
   for (const x of mine) {
-    const n = tokenTotal(x.tokens), usd = Number(x.usd) || 0;
-    roles[x.role].sessions++; roles[x.role].tokens += n; roles[x.role].usd += usd;
-    const day = byDay.get(dayOf(x.at)) || { tokens: 0, usd: 0 };
-    day.tokens += n; day.usd += usd; byDay.set(dayOf(x.at), day);
-    if (!x.ticket) continue;
-    const row = byTicket.get(x.ticket) || { ticket: x.ticket, tokens: 0, usd: 0, roles: {} };
-    row.tokens += n; row.usd += usd;
-    const r = row.roles[x.role] || (row.roles[x.role] = { tokens: 0, usd: 0 });
-    r.tokens += n; r.usd += usd;
+    const n = tokenTotal(x.tokens);
+    roles[x.role].sessions++; roles[x.role].turns += Number(x.turns) || 0; addKinds(roles[x.role], x.tokens);
+    const day = byDay.get(dayOf(x.at)) || Object.assign({ roles: {} }, zeroKinds());
+    addKinds(day, x.tokens); addKinds(day.roles[x.role] || (day.roles[x.role] = zeroKinds()), x.tokens); byDay.set(dayOf(x.at), day);
+    if (!x.ticket) { addKinds(none, x.tokens); continue; }
+    const row = byTicket.get(x.ticket) || { ticket: x.ticket, tokens: 0 };
+    row.tokens += n;
     byTicket.set(x.ticket, row);
   }
-  for (const r of SKILL_ROLES) { roles[r].usd = cents(roles[r].usd); }
-  const tickets = [...byTicket.values()].map((t) => ({ ticket: t.ticket, tokens: t.tokens, usd: cents(t.usd), roles: Object.fromEntries(Object.entries(t.roles).map(([k, v]) => [k, { tokens: v.tokens, usd: cents(v.usd) }])) })).sort((a, b) => b.usd - a.usd || b.tokens - a.tokens);
-  const merged = tickets.filter((t) => mergedTickets.has(t.ticket));
+  const merged = [...byTicket.values()].filter((t) => mergedTickets.has(t.ticket));
   const mergedTokens = merged.reduce((a, t) => a + t.tokens, 0);
+  const biggest = mine.map((x) => Object.assign({ role: x.role, ticket: x.ticket || null, turns: Number(x.turns) || 0 }, addKinds(zeroKinds(), x.tokens))).sort((a, b) => b.tokens - a.tokens).slice(0, SPEND_TOP);
   return {
     estimate: true,
     roles,
-    usd: cents(SKILL_ROLES.reduce((a, r) => a + roles[r].usd, 0)),
     tokens: SKILL_ROLES.reduce((a, r) => a + roles[r].tokens, 0),
-    noTicket: cents(mine.filter((x) => !x.ticket).reduce((a, x) => a + (Number(x.usd) || 0), 0)),
+    noTicket: none,
     days: perDay(from, now, (day) => {
-      const d = byDay.get(day) || { tokens: 0, usd: 0 }, m = mergedCounts.get(day) || 0;
-      return { day, usd: cents(d.usd), tokens: d.tokens, merged: m, tokensPerMerged: m ? Math.round(d.tokens / m) : null };
+      const d = byDay.get(day) || Object.assign({ roles: {} }, zeroKinds()), m = mergedCounts.get(day) || 0;
+      return Object.assign({ day }, { tokens: d.tokens, input: d.input, cacheWrite: d.cacheWrite, cacheRead: d.cacheRead, output: d.output, roles: d.roles, merged: m, tokensPerMerged: m ? Math.round(d.tokens / m) : null });
     }),
-    medianUsd: tickets.length ? medianOf(tickets.map((t) => t.usd)) : null,
-    mostExpensive: tickets.slice(0, SPEND_TOP),
+    biggest,
     mergedTickets: merged.length,
-    tokensPerMerged: merged.length ? Math.round(mergedTokens / merged.length) : null,
-    usdPerMerged: merged.length ? cents(merged.reduce((a, t) => a + t.usd, 0) / merged.length) : null
+    tokensPerMerged: merged.length ? Math.round(mergedTokens / merged.length) : null
   };
 }
 function noteReview(store, pr, round, at) {
@@ -631,8 +622,13 @@ function csv(data) {
   if (data.briefEval.available) for (const k of ['passed', 'total', 'score']) add('pm_brief_eval', data.briefEval.on || '', '', k, data.briefEval[k]);
   for (const l of data.findings.labels) for (const s of ['count', 'fixNow', 'falseAlarms', 'fixed']) add('review_findings', '', l.label, s, l[s]);
   for (const f of data.findings.files) add('finding_files', '', f.file, 'count', f.count);
-  for (const r of Object.keys(data.spend.roles)) { add('estimated_cost_usd', '', r, 'usd', data.spend.roles[r].usd); add('estimated_cost_usd', '', r, 'tokens', data.spend.roles[r].tokens); }
-  for (const d of data.spend.days) { add('estimated_cost_usd', d.day, '', 'usd', d.usd); add('tokens_per_merged', d.day, '', 'tokens', d.tokensPerMerged); }
+  for (const r of Object.keys(data.spend.roles)) for (const k of ['sessions', 'turns', 'tokens', ...TOKEN_KINDS]) add('tokens_by_role', '', r, k, data.spend.roles[r][k]);
+  for (const d of data.spend.days) {
+    add('tokens_per_merged', d.day, '', 'tokens', d.tokensPerMerged);
+    for (const r of Object.keys(d.roles)) for (const k of ['tokens', ...TOKEN_KINDS]) add('tokens_by_role_and_day', d.day, r, k, d.roles[r][k]);
+  }
+  for (const k of ['tokens', ...TOKEN_KINDS]) add('tokens_no_ticket', '', '', k, data.spend.noTicket[k]);
+  for (const x of data.spend.biggest) for (const k of ['tokens', 'turns', ...TOKEN_KINDS]) add('biggest_sessions', '', x.role + ' ' + (x.ticket || 'no ticket'), k, x[k]);
   for (const d of data.traces.days) for (const k of Object.keys(data.traces.keys)) { add('trace_failure_modes', d.day, k, 'sessions', d[k]); add('trace_failure_modes', d.day, k, 'share_percent', d[k + 'Share']); }
   for (const k of Object.keys(data.traces.keys)) add('trace_failure_modes', '', k, 'count', data.traces.totals[k].count);
   for (const r of Object.keys(data.skills.roles)) { add('skill_calls', '', r, 'calls', data.skills.roles[r].calls); add('skill_calls', '', r, 'sessions', data.skills.roles[r].sessions); }

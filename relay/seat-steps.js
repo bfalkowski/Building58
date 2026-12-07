@@ -10,6 +10,7 @@
 // same pass also counts a Dev's failure modes (relay/trace-modes.js), so a transcript is read once.
 // The names and skills it returns count a skill once per session (by its name after the last colon) when the seat
 // called it with the Skill tool, read its SKILL.md, or named it on a 'Skills run:' line of its own words or a command.
+// turns counts the seat's prompts, the brief included, and not a tool result.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -60,7 +61,7 @@ function fileOf(cwd, sessionId, configDir) {
 
 function read(file, opts) {
   const withSteps = !(opts && opts.steps === false), withCalls = !!(opts && opts.calls);
-  const out = { found: false, steps: [], truncated: false, worked: false, skills: 0, names: {}, events: [], first: '', tokens: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, usd: 0, unpriced: [] };
+  const out = { found: false, steps: [], truncated: false, worked: false, skills: 0, names: {}, events: [], first: '', tokens: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, usd: 0, unpriced: [], turns: 0 };
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return out; }
   out.found = true;
@@ -103,7 +104,7 @@ function read(file, opts) {
         const s = clean(p.text);
         if (!s) continue;
         if (e.type === 'assistant') { named(...skillSteps.runLine(s)); add('says', s); }
-        else { if (withCalls && !briefed) out.first = s.slice(0, MAX_FIRST); add(briefed ? 'prompt' : 'brief', s); briefed = true; }
+        else { out.turns++; if (withCalls && !briefed) out.first = s.slice(0, MAX_FIRST); add(briefed ? 'prompt' : 'brief', s); briefed = true; }
       } else if (p.type === 'tool_use') {
         if (p.name === 'Skill') {
           out.skills++;

@@ -60,8 +60,7 @@ test('each step goes under the prompt that started its turn, with its tokens and
   assert.strictEqual(g.other.cacheWrite, 100);
   assert.strictEqual(g.person.steps, 1);
   assert.ok(!JSON.stringify(r).includes('REMINDER-MARK'), 'no prompt text is kept');
-  const cost = (read, write, out) => (10 * 4 + write * 8 + read * 0.2 + out * 20) / 1e6;
-  assert.ok(Math.abs(g['pm-check'].usd - (cost(1000, 0, 10) + cost(1100, 0, 20))) < 1e-12);
+  assert.ok(!JSON.stringify(r).includes('usd'), 'no dollar amount');
 });
 
 test('the context of a step is its input, cache write and cache read; a session has its median, largest and compactions', (t) => {
@@ -91,7 +90,7 @@ test('one reply on several lines counts once, a sidechain and a synthetic reply 
 test('the metrics keep each session once, and add the groups of a role over the sessions in the range', () => {
   const store = plan.blank();
   const day = 24 * 3600 * 1000, now = Date.parse('2026-12-04T12:00:00Z');
-  const row = (group, kind, steps, cacheRead) => ({ group, kind: kind || null, turns: 1, steps, input: 0, cacheRead, cacheWrite: 0, output: 0, usd: steps });
+  const row = (group, kind, steps, cacheRead) => ({ group, kind: kind || null, turns: 1, steps, input: 0, cacheRead, cacheWrite: 0, output: 0 });
   const one = { groups: [row('pm-check', null, 2, 100)], context: { median: 10, max: 20 }, compactions: 1, steps: 2 };
   assert.strictEqual(plan.noteWakes(store, 's1', 'pm', now - day, one), true);
   assert.strictEqual(plan.noteWakes(store, 's1', 'pm', now - day, one), false, 'the same read changes nothing');
