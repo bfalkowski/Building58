@@ -1,7 +1,7 @@
 // Work left out of the PR (relay/merge-hold.js, relay/autopilot.js, T-1279): Autopilot waits 5 minutes
 // (RELAY_LEFT_OUT_MS here) before it hands a task over for commits that are not pushed, hands one over at
 // once when they change a workflow file. That a handed-over task comes back by itself once the PR has them is not
-// checked here: its test timed out on CI and passed alone,, and its cause was not found.
+// checked here: its test timed out on CI and passed alone, and its cause was not found.
 'use strict';
 const { execFileSync } = require('child_process');
 const fs = require('fs');
