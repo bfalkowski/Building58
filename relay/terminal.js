@@ -893,7 +893,9 @@ function startPrompted(channel, body, ctx) {
   const r = start(channel, body, ctx);
   if (prompt && r.status < 400) {
     const who = body.title ? String(body.title).slice(0, 80) : 'A session';
-    delivery().promptOnce(channel, r.body.id, prompt, (problem) => { if (problem) ctx.log(who + ' in ' + r.body.cwd + ' did not get its first prompt: ' + problem); });
+    const skills = require('./skills.js');
+    const typed = body.role === 'reviewer' ? skills.startWith(skills.slash('reviewer', skills.REVIEW, { repo: r.body.cwd, any: true }), prompt) : prompt;
+    delivery().promptOnce(channel, r.body.id, typed, (problem) => { if (problem) ctx.log(who + ' in ' + r.body.cwd + ' did not get its first prompt: ' + problem); });
   }
   return r;
 }
