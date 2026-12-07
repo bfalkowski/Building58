@@ -4,6 +4,8 @@
 // relay restart leaves them running, and the new relay takes each one back as it was. Stopping the
 // relay for good ends them, and they come back with claude --resume when it starts (relay/sessions.js).
 // Off unless the relay starts with RELAY_TERMINAL=1, which `npm run office` sets.
+// A start with role reviewer and a prompt (Get a review, no PR) types the reviewer's first step before the prompt,
+// when that skill is installed.
 //
 // A terminal that runs Claude Code can run any command, so it answers only the room page
 // itself, on this machine: the connection must come from 127.0.0.1, the address must be
@@ -893,7 +895,9 @@ function startPrompted(channel, body, ctx) {
   const r = start(channel, body, ctx);
   if (prompt && r.status < 400) {
     const who = body.title ? String(body.title).slice(0, 80) : 'A session';
-    delivery().promptOnce(channel, r.body.id, prompt, (problem) => { if (problem) ctx.log(who + ' in ' + r.body.cwd + ' did not get its first prompt: ' + problem); });
+    const skills = require('./skills.js');
+    const typed = body.role === 'reviewer' ? skills.startWith(skills.slash('reviewer', skills.REVIEW, { repo: r.body.cwd, any: true }), prompt) : prompt;
+    delivery().promptOnce(channel, r.body.id, typed, (problem) => { if (problem) ctx.log(who + ' in ' + r.body.cwd + ' did not get its first prompt: ' + problem); });
   }
   return r;
 }

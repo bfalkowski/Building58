@@ -2,6 +2,9 @@
 // files or the folder itself. Add worker gets one on a new branch, and an automatic PR review gets
 // one at the PR's latest commit. Tasks have their own (relay/tasks.js).
 //
+// A review of a PR types the reviewer's first step (mattpocock-skills:code-review) as the first line, then the
+// prompt and the reviewer brief. With that skill not installed it types the prompt and brief alone.
+//
 // A checkout nobody can miss goes when its session ends. The rest wait in the panel for Clean up.
 //
 // A copy of a ref, such as refs/stash 2, that iCloud or Finder made in a synced folder, makes git fetch fail with
@@ -286,7 +289,9 @@ async function make(channel, body, ctx, ask) {
   save();
   if (pr && reviewSeen) reviewSeen(channel, pr, c.commit, started.body.id);
   if (pr) noteReviewer(channel, pr, started.body.id, body.by === 'Lead' ? 'Lead' : body.auto ? 'automatic review' : 'you');
-  const typed = prompt && pr ? prompt + require('./skills.js').brief('reviewer').trimEnd() + require('./rules.js').brief().trimEnd() + (ask ? askOf(channel) : '') : prompt;
+  const skills = require('./skills.js');
+  const first = pr ? skills.slash('reviewer', skills.REVIEW, { repo: top, any: true }) : null;
+  const typed = prompt && pr ? skills.startWith(first, prompt + skills.brief('reviewer', { repo: top, started: first }).trimEnd() + require('./rules.js').brief().trimEnd() + (ask ? askOf(channel) : '')) : prompt;
   if (typed) delivery.promptOnce(channel, started.body.id, typed, (problem) => { if (problem) ctx.log('The review of ' + pr + ' did not get its prompt: ' + problem); });
   return [201, Object.assign({}, started.body, { checkout: view(channel, c) })];
 }

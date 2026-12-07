@@ -12,6 +12,11 @@
 // if there are none (article 6 of docs/constitution.md). A skill on a list that is not installed is
 // left out of every brief, and #office says once which ones are missing and how to install them.
 //
+// A review starts with the reviewer's first step typed in as a slash command, as a Dev starts with implement:
+// slash(role, name, { any: true }) names an installed skill even when a session could call it, and startWith
+// puts its command before the text. A brief told its step was typed leaves out "Start by running" for it and
+// keeps the step's note.
+//
 // What is installed comes from Claude Code's own files, read and never written:
 //   ~/.claude/plugins/installed_plugins.json   each plugin (name@marketplace) and the folder it is in
 //   ~/.claude/settings.json, enabledPlugins     a plugin set to false there is turned off
@@ -150,15 +155,15 @@ function setFor(repo, want) {
 const state = (n) => { const s = installed().skills.get(n); return { name: n, installed: !!s || !n.includes(':'), manual: !!(s && s.manual) }; };
 const aboutOf = (role) => (v) => ({ skills: (names(v) || []).map(state), coded: coded(role).map(state) });
 
-const IMPLEMENT = 'mattpocock-skills:implement', TO_TICKETS = 'mattpocock-skills:to-tickets', TRIAGE = 'mattpocock-skills:triage', RETRO_SKILL = 'mattpocock-skills:retro';
+const IMPLEMENT = 'mattpocock-skills:implement', TO_TICKETS = 'mattpocock-skills:to-tickets', TRIAGE = 'mattpocock-skills:triage', RETRO_SKILL = 'mattpocock-skills:retro', REVIEW = 'mattpocock-skills:code-review';
 function slash(role, full, opts) {
   const skill = full.split(':').pop();
-  const { repo, set } = opts || {};
+  const { repo, set, any } = opts || {};
   const have = new Map([...installed().skills, ...repoSkills(repo)]);
   const name = wanted(role).find((n) => n === full);
   const to = setFor(repo, set).steps[role + '.' + skill];
   const use = name && to && have.has(to) ? to : name;
-  return use && have.has(use) && have.get(use).manual ? use : null;
+  return use && have.has(use) && (any || have.get(use).manual) ? use : null;
 }
 const startWith = (name, text) => (name ? '/' + name + ' ' : '') + text;
 
@@ -176,6 +181,7 @@ function brief(role, opts) {
     return { st, name, use: name && to && have.has(to) ? to : name };
   }).filter((x) => x.name);
   const stepped = new Set(steps.map((x) => x.name));
+  const typed = steps.filter((x) => x.use === started && x.st.note && role === 'reviewer');
   steps.splice(0, steps.length, ...steps.filter((x) => x.use !== started));
   const groups = [];
   for (const { st, use } of steps) {
@@ -186,7 +192,8 @@ function brief(role, opts) {
   const word = (n) => { const why = role === 'dev' && FOR[short(n)]; return why ? n + ' (for ' + why + ')' : n; };
   const called = fits.filter((n) => !have.get(n).manual).map(word);
   const read = fits.filter((n) => have.get(n).manual).map((n) => word(n) + ' at ' + have.get(n).file);
-  return (groups.length ? ' ' + groups.map((g) => g.when + ' ' + g.items.join(', then ') + '.').join(' ') : '') +
+  return typed.map((x) => ' ' + x.use + ' is typed for you' + x.st.note + '.').join('') +
+    (groups.length ? ' ' + groups.map((g) => g.when + ' ' + g.items.join(', then ') + '.').join(' ') : '') +
     (called.length ? ' Use these skills where they fit: ' + called.join(', ') + '.' : '') +
     (read.length ? ' These skills cannot be called, so read the file of each and follow it where it fits: ' + read.join('; ') + '.' : '') +
     (LINE[role] ? ' Put a line in ' + LINE[role] + ' that starts "Skills run: " and lists the skills you ran, or says "Skills run: none".' + (started && role === 'dev' ? ' The command typed for you counts as run: list it.' : '') : '') +
@@ -247,4 +254,4 @@ function modelArgs(role) {
 
 const setName = (repo, set) => setFor(repo, set).name;
 
-module.exports = { IMPLEMENT, TO_TICKETS, TRIAGE, RETRO_SKILL, slash, startWith, BUILT_IN, repoSkills, repoSets, setName, STEPS, coded, wanted, migrate, ROLES, MODEL, modelOk, skillsOk, names, installed, aboutOf, brief, missingText, lacking, notice, roleOf, modelArgs };
+module.exports = { REVIEW, IMPLEMENT, TO_TICKETS, TRIAGE, RETRO_SKILL, slash, startWith, BUILT_IN, repoSkills, repoSets, setName, STEPS, coded, wanted, migrate, ROLES, MODEL, modelOk, skillsOk, names, installed, aboutOf, brief, missingText, lacking, notice, roleOf, modelArgs };
