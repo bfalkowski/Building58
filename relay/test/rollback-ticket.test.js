@@ -16,7 +16,7 @@ const waitFor = async (fn, what, ms) => {
   while (Date.now() < end) { let v = null; try { v = await fn(); } catch (e) { /* between two relays */ } if (v) return v; await sleep(200); }
   throw new Error('Timed out waiting for ' + what);
 };
-const BROKEN = 'console.error("room link ?key=" + process.env.RELAY_KEY + " and " + "sk-" + "a1B2".repeat(8));\nthrow new Error(\'a broken relay\');\n';
+const BROKEN = 'console.error("room link ?key=" + process.env.RELAY_KEY + " and " + "sk-" + "a1B2".repeat(8));\nprocess.stderr.write("x".repeat(150000) + "\\n");\nprocess.stderr.write("the last printed line\\n", () => process.exit(1));\nsetInterval(() => {}, 1000);\n';
 
 test('a rollback files one ticket per failed commit, and main moving past it brings the folder back to main', async (t) => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-test-')));
@@ -61,7 +61,7 @@ test('a rollback files one ticket per failed commit, and main moving past it bri
     assert.match(full.body, new RegExp('Failed commit: ' + broken));
     assert.match(full.body, /PRs it brought in: commit [0-9a-f]{7}/);
     assert.match(full.body, /Why the check failed: .*stopped with exit code 1/);
-    assert.match(full.body, /a broken relay/);
+    assert.match(full.body, /the last printed line/);
     assert.doesNotMatch(full.body + JSON.stringify(good()), /a1B2a1B2|test-key/);
     assert.match(full.body, /room link \?key=\[removed\]/);
     assert.strictEqual((await tickets()).length, 1);

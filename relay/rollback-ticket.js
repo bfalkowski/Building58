@@ -61,8 +61,8 @@ async function repoOf(dir) {
 }
 
 async function seen(channel, rec, back) {
-  rec.ats.push(back.at); save();
   await tickets().noteAsRelay(channel, rec.ticket, 'Update went back again from ' + back.failed + ' to ' + back.running + ' at ' + oneLine(back.at, 40) + ', since ' + oneLine(scrub(back.why), 300) + '. This is the same commit, so no new ticket.');
+  rec.ats.push(back.at); save();
 }
 
 async function stillOpen(channel) {
@@ -72,9 +72,9 @@ async function stillOpen(channel) {
 }
 
 async function laterFailure(channel, id, back) {
+  await tickets().noteAsRelay(channel, id, 'Update went back again, now from ' + back.failed + ' to ' + back.running + ' at ' + oneLine(back.at, 40) + ', since ' + oneLine(scrub(back.why), 300) + '. Main is still broken, so no new ticket.');
   recs[keyOf(channel, back.failed)] = { channel, failed: back.failed, ticket: id, ats: [back.at], filedAt: new Date().toISOString() };
   save();
-  await tickets().noteAsRelay(channel, id, 'Update went back again, now from ' + back.failed + ' to ' + back.running + ' at ' + oneLine(back.at, 40) + ', since ' + oneLine(scrub(back.why), 300) + '. Main is still broken, so no new ticket.');
 }
 
 async function one(channel, dir, back) {
