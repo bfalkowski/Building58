@@ -18,7 +18,7 @@ test('the chat board', async (t) => {
   const answers = (a) => writeAnswers(ghDir, JSON.stringify(a));
   const views = () => { try { return fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((c) => c.startsWith('pr view ' + PR)).length; } catch (e) { return 0; } };
   answers({});
-  const R = await relay({ FAKE_CLAUDE_REPROMPT: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_CHAT_POLL_SECONDS: '1', RELAY_CHAT_KEEP: '5' }, home);
+  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_CHAT_POLL_SECONDS: '1', RELAY_CHAT_KEEP: '5' }, home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const { call } = R;
   const repo = makeRepo(home);

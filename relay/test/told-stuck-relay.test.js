@@ -11,7 +11,7 @@ const CLI = path.join(ROOT, 'relay', 'ticket.js');
 const POINTER = /GOT\[[^\]a-z]{0,8}The room chat board has/g;  // what the fake claude got, not the echo of typing
 
 test('a session that was told something and did not start shows as stuck', async (t) => {
-  const R = await relay({ FAKE_CLAUDE_REPROMPT: '1', RELAY_TOLD_CHECK_MS: '1500' });
+  const R = await relay({ RELAY_TOLD_CHECK_MS: '1500' });
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const repo = makeRepo(R.home);
   const hook = async (s, event) => { await R.hook({ session_id: s.sessionId.slice(0, 12), ...event }); await sleep(150); };

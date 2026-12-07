@@ -24,7 +24,7 @@ const ENV = { RELAY_PR_WATCH_SECONDS: '1', RELAY_REVIEW_GRACE_MS: '200', RELAY_T
 async function office(t, env, home) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const o = { ghDir, files: ['a.txt'] };
-  o.R = await relay(Object.assign({ FAKE_CLAUDE_REPROMPT: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir }, ENV, env), home, { autoReview: true });
+  o.R = await relay(Object.assign({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir }, ENV, env), home, { autoReview: true });
   t.after(async () => { try { await o.R.kill().catch(() => {}); await o.R.remove(); } finally { removeDir(ghDir); } });
   const R = o.R;
   o.repo = makeRepo(R.home); o.origin = path.join(R.home, 'origin.git');
@@ -135,7 +135,7 @@ test('the PR watch moves an open task PR to its next step, once for each head an
     const before = fs.readFileSync(path.join(R.home, '.office-world', 'pr-watch.json'), 'utf8');
     assert.match(before, new RegExp(h1 + ' fix'));
     await R.kill();
-    o.R = R = await relay(Object.assign({ FAKE_CLAUDE_REPROMPT: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: o.ghDir }, ENV), R.home, { autoReview: true });
+    o.R = R = await relay(Object.assign({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: o.ghDir }, ENV), R.home, { autoReview: true });
     o.dev = await until(async () => (await o.terminals()).find((x) => x.task === o.task.id && x.running), 'the Dev to come back');
     await o.finish(o.dev);
     // It waits on the idle Dev for the same findings, the move that tells it, and the kept key stops a second telling.
@@ -216,7 +216,7 @@ test('a stuck item for a late PR is kept through a relay restart, and cleared on
   assert.strictEqual((await R.call('POST', '/settings', { values: { prWatch: true } })).status, 200);
   await until(() => items().some((i) => i.id === 'pr ' + PR), 'the late PR to be kept as a stuck item');
   await R.kill();
-  o.R = R = await relay(Object.assign({ FAKE_CLAUDE_REPROMPT: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: o.ghDir }, ENV, { RELAY_PR_WATCH_WAIT_MS: '3000' }), R.home, { autoReview: true });
+  o.R = R = await relay(Object.assign({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: o.ghDir }, ENV, { RELAY_PR_WATCH_WAIT_MS: '3000' }), R.home, { autoReview: true });
   assert.ok(items().some((i) => i.id === 'pr ' + PR), 'the item is still in the file after the restart');
   o.answer({ headRefOid: h, state: 'CLOSED' });
   await until(() => !items().some((i) => i.id === 'pr ' + PR), 'the closed PR to clear its item');
@@ -394,7 +394,7 @@ test('a relay that starts with a PR head newer than its last reviewed commit sta
   await R.kill();
   const h2 = o.commit(true);
   o.answer({ headRefOid: h2 });
-  o.R = await relay(Object.assign({ FAKE_CLAUDE_REPROMPT: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: o.ghDir }, ENV), R.home, { autoReview: true });
+  o.R = await relay(Object.assign({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: o.ghDir }, ENV), R.home, { autoReview: true });
   const r2 = await until(async () => (await o.terminals()).find((x) => x.role === 'reviewer' && x.pr === PR && x.id !== r1.id), 'a follow-up reviewer');
   assert.ok(r2);
   assert.match(o.R.output(), /PR watch: PR #7 had no review of [0-9a-f]{7}: a follow-up review\./);

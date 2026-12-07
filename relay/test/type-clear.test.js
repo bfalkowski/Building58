@@ -8,7 +8,7 @@ const session = () => {
   const writes = [];
   return {
     writes,
-    t: { id: 'x', io: { write: (s) => writes.push(s) }, tail: Buffer.from('❯ ').toString('latin1'), state: 'idle', lastOutAt: 1, lastEnterAt: 0, sinceKey: '', heard: true, hooked: true },
+    t: { id: 'x', io: { write: (s) => writes.push(s) }, shown: '❯ ', shownAt: 1, fed: 1, hiddenAt: 0, tail: '', state: 'idle', lastOutAt: 1, lastEnterAt: 0, sinceKey: '', heard: true, hooked: true },
   };
 };
 const typed = (t, text, wanted) => new Promise((resolve) => terminal.typeIfSafe(t, text, wanted, resolve));

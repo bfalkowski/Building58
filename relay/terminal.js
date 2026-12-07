@@ -19,6 +19,15 @@
 // Claude Code sends for each refusal, sets t.denied ({ tool, command, reason, at }) until the session's next prompt, and Needs
 // you shows it (relay/needs-you-plan.js).
 //
+// The checks that say whether it is safe to type (an open menu, the trust question, the prompt sign) read the rows
+// in view of the session's headless screen (relay/screen.js), as the room page's terminal shows them, so text that
+// was cleared or drawn over does not count and text drawn with cursor moves does. The rows are read after each
+// output (t.shown, t.shownAt is how much output they include). A menu is hidden from the check from the moment
+// the room types an answer (forgetMenu) until the next output has been read, as the byte tail since the last key
+// was. The byte tail (t.tail, the last 16 KB the session wrote, ANSI codes cut) is still read where the rows
+// cannot tell: the text of an open menu (menuOf), whether the room's note is in the draft since the last key
+// (noteShown), and the sleep notice (relay/awake.js, through screenOf).
+//
 // redraw(t) makes a session draw its whole screen again, as a resize does. It widens the terminal by one
 // column, and puts the width back at the next output, or after REDRAW_BACK. t.cols and t.rows do not change.
 'use strict';
@@ -403,7 +412,7 @@ function start(channel, body, ctx, onExit, own) {
   if (fresh) clearSavedGrants(channel);
   if (resume) forgetFailed(channel, resume);
   const talked = adopted ? !!adopted.talked : !!resume;
-  const t = { id, channel, cwd, from: body.from || null, title: body.title ? String(body.title).slice(0, 80) : null, task: body.task || null, role: body.role || null, pr: body.pr || null, token, lead, standing: !!(own && own.standing) || !!(kept && kept.standing), board, merge, starts, startsLeft, talked, spoke: adopted ? !!(adopted.spoke || adopted.talked) : talked, state: 'idle', message: null, drafting: false, sinceKey: null, screen: screens.open(cols, rows), lastEnterAt: 0, lastActAt: Date.now(), lastOutAt: 0, tail: '', sessionId, startedAt: new Date().toISOString(), hooks: global ? 'global' : 'session', cols, rows,
+  const t = { id, channel, cwd, from: body.from || null, title: body.title ? String(body.title).slice(0, 80) : null, task: body.task || null, role: body.role || null, pr: body.pr || null, token, lead, standing: !!(own && own.standing) || !!(kept && kept.standing), board, merge, starts, startsLeft, talked, spoke: adopted ? !!(adopted.spoke || adopted.talked) : talked, state: 'idle', message: null, drafting: false, sinceKey: null, screen: screens.open(cols, rows), shown: '', shownAt: 0, fed: 0, hiddenAt: 0, lastEnterAt: 0, lastActAt: Date.now(), lastOutAt: 0, tail: '', sessionId, startedAt: new Date().toISOString(), hooks: global ? 'global' : 'session', cols, rows,
     io: null, out: [], outSize: 0, viewers: new Set(), keySockets: new Set(), exited: false, exitCode: null, pendingOut: [], flush: null, reviewOf: (own && own.reviewOf) || null, round: (own && own.round) || null, posted: null, ending: null };
   if (restoring && resume && !adopted) { t.restoredAt = Date.now(); t.tries = restoring.tries || 0; }
   if (restoring) {
@@ -425,8 +434,7 @@ function start(channel, body, ctx, onExit, own) {
   const emitOut = (buf) => {
     t.out.push(buf); t.outSize += buf.length;
     t.lastOutAt = Date.now(); t.tail = (t.tail + buf.toString('latin1')).slice(-TAIL);
-    if (t.screen) screens.feed(t.screen, buf);
-    if (t.trustAnswered && !onTrustQuestion(screenOf(t))) t.trustAnswered = false;
+    if (t.screen) { screens.feed(t.screen, buf); readRows(t); }
     noteUsageLimit(channel, t, buf);
     if (t.redrawing) widthBack(t);
     if (t.sinceKey !== null) t.sinceKey = (t.sinceKey + buf.toString('latin1')).slice(-TAIL);
@@ -462,7 +470,7 @@ function start(channel, body, ctx, onExit, own) {
   if (adopted) {
     const got = link.adopt(id, { out: emitOut, exit: ended });
     t.io = got.io;
-    if (got.out.length) { t.out.push(got.out); t.outSize = got.out.length; t.tail = got.out.toString('latin1').slice(-TAIL); screens.feed(t.screen, got.out); }
+    if (got.out.length) { t.out.push(got.out); t.outSize = got.out.length; t.tail = got.out.toString('latin1').slice(-TAIL); screens.feed(t.screen, got.out); readRows(t); }
     t.lastOutAt = Date.now();
   } else {
     const args = resume ? ['--resume', sessionId] : ['--session-id', sessionId];
@@ -495,7 +503,6 @@ function start(channel, body, ctx, onExit, own) {
   return { status: 201, body: Object.assign({ ok: true }, info(t)) };
 }
 
-const PROMPT = Buffer.from('❯').toString('latin1');
 const { ENTER_SETTLES } = require('./stop-verdict.js');
 const CSI = /\x1b\[[0-?]*[ -/]*[@-~]/, OSC = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/, DCS = /\x1bP[^\x1b]*\x1b\\/;
 const CHARSET = /\x1b[()][A-Za-z0-9]/, ANY_OTHER_ESCAPE = /\x1b./;
@@ -548,7 +555,19 @@ function owePrompt(t, text) {
   t.owesPrompt = text || null;
   if (!closing) saveSessions();
 }
-const MENU = new RegExp('Entertoconfirm|Esctocancel|' + PROMPT + '\\d+\\.');
+const MENU = /Entertoconfirm|Esctocancel|❯\d+\./;
+const SIGN = '❯';
+function readRows(t) {
+  const at = ++t.fed;
+  screens.rows(t.screen, (shown) => {
+    if (at <= t.shownAt) return;
+    t.shownAt = at; t.shown = shown;
+    if (t.trustAnswered && !onTrustQuestion(rowsOf(t))) t.trustAnswered = false;
+  });
+}
+function rowsOf(t) { return t.shown.replace(/\s+/g, ''); }
+function menuRowsOf(t) { return t.shownAt > t.hiddenAt ? rowsOf(t) : ''; }
+function forgetMenu(t) { t.sinceKey = ''; t.hiddenAt = t.fed; }
 function flushOut(t) {
   if (t.flush) { clearTimeout(t.flush); t.flush = null; }
   if (!t.pendingOut.length) return;
@@ -563,8 +582,8 @@ function onTrustQuestion(screen) {
 
 function questionOnScreen(t) {
   if (t.knownPending) return 'menu';
-  if (!t.heard && !t.trustAnswered && onTrustQuestion(screenOf(t))) return 'trust';
-  if (MENU.test(screenOf({ tail: t.sinceKey === null ? t.tail : t.sinceKey }).slice(-AFTER_TRUST))) return 'menu';
+  if (!t.heard && !t.trustAnswered && onTrustQuestion(rowsOf(t))) return 'trust';
+  if (MENU.test(menuRowsOf(t).slice(-AFTER_TRUST))) return 'menu';
   return null;
 }
 
@@ -582,9 +601,9 @@ function menuOf(t) {
 function closeKnown(t, known) {
   const n = t.knownTries || 0;
   t.knownTries = n + 1;
-  t.knownPending = { known, at: Date.now(), before: sinceKeyOf(t) };
+  t.knownPending = { known, at: Date.now(), before: sinceKeyOf(t), hiddenAt: t.hiddenAt };
   t.io.write(known.keys[n]);
-  t.sinceKey = '';
+  forgetMenu(t);
   clearTimeout(t.menuLook);
   t.menuLook = setTimeout(() => lookAtMenu(t), KNOWN_RETRY);
   if (n === 0) console.log('Claude Code in ' + t.cwd + ' showed its own prompt "' + known.label + '". The relay chose "' + known.answer + '".');
@@ -605,6 +624,7 @@ function lookAtMenuOn(t, shown) {
     const gone = t.lastOutAt > pending.at && !knownPrompts.identify(shown);
     if (gone) { promptClosed(t, pending.known); return; }
     t.sinceKey = (pending.before + (t.sinceKey || '')).slice(-TAIL);
+    t.hiddenAt = pending.hiddenAt;
   }
   const open = questionOnScreen(t) === 'menu';
   if (!open) { t.menuSince = null; t.knownTries = 0; return; }
@@ -628,7 +648,7 @@ function notSafeToType(t, brief) {
   if (!t.lastOutAt || Date.now() - t.lastOutAt < SETTLED) return 'settling';
   const question = questionOnScreen(t);
   if (question) return question;
-  return screenOf(t).includes(PROMPT) ? null : 'no_prompt';
+  return t.shown.includes(SIGN) ? null : 'no_prompt';
 }
 const { asTyped } = require('./typed.js');
 const CLEAR_PROMPT = '\x15';
@@ -648,7 +668,7 @@ function typeIfSafe(t, text, wanted, done, brief) {
     t.typingFirst = false;
     const second = t.exited || t.stopped ? 'ended' : heldForUpdate(t, brief) ? 'restarting' : t.state !== 'idle' ? t.state : t.drafting ? 'typing' : !wanted() ? 'dropped' : null;
     if (second) { if (!t.exited && !t.stopped) t.io.write(CLEAR_PROMPT); done(second); return; }
-    t.io.write('\r'); t.spoke = true; t.relayTyped = Date.now(); t.lastEnterAt = Date.now(); t.sinceKey = '';
+    t.io.write('\r'); t.spoke = true; t.relayTyped = Date.now(); t.lastEnterAt = Date.now(); forgetMenu(t);
     done(null);
   }, TYPE_SETTLE);
 }
@@ -677,7 +697,7 @@ function nudge(t, text, wanted, done, brief) {
   const problem = notSafeToType(t, brief);
   if (problem) { done(problem); return; }
   if (noteShown(t, text)) {
-    t.io.write('\r'); t.spoke = true; t.relayTyped = Date.now(); t.lastEnterAt = Date.now(); t.sinceKey = '';
+    t.io.write('\r'); t.spoke = true; t.relayTyped = Date.now(); t.lastEnterAt = Date.now(); forgetMenu(t);
     done(null, 'enter'); return;
   }
   t.io.write(CLEAR_PROMPT);
@@ -688,9 +708,9 @@ function noteTyping(t, data) {
   const plain = data.replace(ANSI, '');
   const enter = Math.max(plain.lastIndexOf('\r'), plain.lastIndexOf('\n'));
   if (t.state === 'waiting' && (enter >= 0 || /[^\x00-\x1f\x7f]/.test(plain))) t.answeredAt = Date.now();
-  if (MENU.test(screenOf({ tail: t.sinceKey === null ? t.tail : t.sinceKey }).slice(-AFTER_TRUST))) { t.sinceKey = ''; return; }
+  if (MENU.test(menuRowsOf(t).slice(-AFTER_TRUST))) { forgetMenu(t); return; }
   if (enter >= 0) { t.drafting = false; t.lastEnterAt = Date.now(); }
-  if (enter >= 0 || plain.includes('\x1b')) t.sinceKey = '';
+  if (enter >= 0 || plain.includes('\x1b')) forgetMenu(t);
   if (/[^\x00-\x1f\x7f]/.test(plain.slice(enter + 1))) t.drafting = true;
   else if (/\x03|\x15/.test(plain)) t.drafting = false;
 }
@@ -1053,4 +1073,4 @@ function agentFor(req) {
 const all = (channel) => [...termsOf(channel).values()].filter((t) => !t.exited);
 const everyone = () => [...channels.values()].flatMap((terms) => [...terms.values()].filter((t) => !t.exited));
 
-module.exports = { noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, isClosing: () => closing, isUpdating: () => updating(), DESKS: MAX_TERMINALS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
+module.exports = { noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, isClosing: () => closing, isUpdating: () => updating(), DESKS: MAX_TERMINALS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, readRows, noteTyping, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
