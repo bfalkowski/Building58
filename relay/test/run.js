@@ -7,10 +7,15 @@
 // a relay or other child that no cleanup stopped keeps the file running after its last test. So each
 // file also has a time limit of its own, TEST_FILE_SECONDS (600). A file still running then is stopped
 // with everything it started, and fails with a message that says so, and the run goes on (T-184).
-// When a file ends, passes or fails, and when the run is stopped with Ctrl-C, SIGTERM or SIGHUP, the run kills the file's whole
-// group at once, so no Chromium outlives its file (T-1226). That also ends what a file left in its own group before the held-output check below can see it, so only a process in a group of its own still fails that check. Browser files also share the room's 4 browser slots
-// (relay/test/browser/budget.js), which run.js tells each file about as BROWSER_SLOTS. In the room a run of only
-// browser files uses 3 files at a time, not 6, unless TEST_JOBS says otherwise, so two runs together fit in the 4 slots.
+// When a file ends, passes or fails, or the run is stopped with Ctrl-C, SIGTERM or SIGHUP, the run kills
+// the file's whole group at once, so no Chromium outlives its file (T-1226). That also ends what a file
+// left behind in its group before the held-output check below can see it. Only a process in a group of
+// its own still fails that check.
+// Browser files share the room's 4 browser slots (relay/test/browser/budget.js), which run.js tells each
+// file about as BROWSER_SLOTS. In the room a run of only browser files uses 3 files at a time, not 6,
+// unless TEST_JOBS says otherwise, so two runs together fit in the 4 slots. A file that waits for a slot
+// says so in its output, and its time limit does not run while it waits, and starts over when it takes
+// the slot, so a busy room never fails a file for its wait.
 // Each file runs as node <file>, not under node --test, so the file's own process is the child here.
 // node --test waits for every process that holds its child's output, so a file that left one running
 // in a group of its own (as the session host is) never ended, and its time limit stopped only the
@@ -76,11 +81,18 @@ function runOne(file) {
     const group = process.platform !== 'win32';
     const child = spawn(process.execPath, [...timeout, '--require', path.join(__dirname, 'orphan-guard.js'), file], { env: { ...env, HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, TEST_SLOTS: '0', BROWSER_SLOTS: String(BROWSER_SLOTS) }, stdio: ['ignore', 'pipe', 'pipe'], detached: group });
     if (group) running.add(child.pid);
-    child.stdout.on('data', (d) => { out += d; });
-    child.stderr.on('data', (d) => { out += d; });
+    child.stdout.on('data', (d) => { out += d; watchWait(); });
+    child.stderr.on('data', (d) => { out += d; watchWait(); });
     let late = false, held = false, wait = null, over = false;
     const stopAll = () => { try { if (group) process.kill(-child.pid, 'SIGKILL'); else child.kill('SIGKILL'); } catch (e) { /* already gone */ } };
-    const limit = setTimeout(() => { late = true; stopAll(); }, LIMIT * 1000);
+    let limit = null;
+    const startLimit = () => { clearTimeout(limit); limit = setTimeout(() => { late = true; stopAll(); }, LIMIT * 1000); };
+    startLimit();
+    const waiting = () => out.lastIndexOf(browserSlots.WAITING) > out.lastIndexOf(browserSlots.TOOK);
+    let paused = false;
+    const watchWait = () => {
+      if (waiting() && !paused) { paused = true; clearTimeout(limit); } else if (!waiting() && paused) { paused = false; startLimit(); }
+    };
     const end = (code) => {
       if (over) return;
       over = true; clearTimeout(limit); clearTimeout(wait); running.delete(child.pid);

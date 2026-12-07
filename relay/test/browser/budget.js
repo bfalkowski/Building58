@@ -10,7 +10,9 @@
 // room (since <time>)" and waits, and the files that wait go first in, first out. A slot whose process
 // is gone is taken back by the next file that looks, so a file that was killed leaves no slot held. The
 // file's Chromium dies with it (relay/test/run.js stops the file's whole group), so a slot is never free
-// while its browser runs.
+// while its browser runs. The file says so when it waits and when it takes the slot, and run.js stops
+// the file's time limit while it waits. A file run by hand with node, not by run.js, holds the slot the
+// same way, but nothing stops a Chromium it leaves behind, so close the browser in the test.
 // sizeOf says how many slots there are: BROWSER_SLOTS when it is a whole number (0 is no limit), else 4
 // in the room, and 0 outside it. The room is a shell with OFFICE_HOOK_URL, which a room session has and
 // the CI runner has not. CI also sets CI, which counts as outside. relay/test/run.js reads it before it
@@ -33,16 +35,20 @@ const sizeOf = (env) => {
 const jobsOf = (env, onlyBrowser) => Math.max(1, Number(env.TEST_JOBS) || (sizeOf(env) && onlyBrowser ? ROOM_JOBS : 6));
 
 let held = null;
+const WAITING = 'Waiting for a browser slot in this room';
+const TOOK = 'Took a browser slot in this room';
 const clock = (d) => d.toISOString().slice(11, 19) + ' UTC';
 
 function hold(env = process.env) {
   const size = sizeOf(env);
   if (!size || held) return;
   const pool = slots({ dir: env.BROWSER_SLOTS_DIR || DIR, size });
-  held = pool.takeSync(() => process.stderr.write('Waiting for a browser slot in this room (since ' + clock(new Date()) + ')\n'));
+  let waited = false;
+  held = pool.takeSync(() => { waited = true; process.stderr.write(WAITING + ' (since ' + clock(new Date()) + ')\n'); });
+  if (waited) process.stderr.write(TOOK + '\n');
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     process.once(signal, () => { pool.close(); process.exit(128 + os.constants.signals[signal]); });
   }
 }
 
-module.exports = { hold, sizeOf, jobsOf, ROOM_SLOTS, DIR };
+module.exports = { hold, WAITING, TOOK, sizeOf, jobsOf, ROOM_SLOTS, DIR };

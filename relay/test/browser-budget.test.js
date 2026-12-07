@@ -8,6 +8,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { spawn, spawnSync } = require('child_process');
+const { slots } = require('./slots.js');
 const budget = require('./browser/budget.js');
 const { until, removeDir } = require('./helpers.js');
 
@@ -123,4 +124,23 @@ test('loading the browser test helper takes a slot in the room, and takes none o
   const run = (env) => spawnSync(process.execPath, ['-e', code], { env: runEnv({ BROWSER_SLOTS_DIR: dir, ...env }), encoding: 'utf8' });
   assert.strictEqual(run({ OFFICE_HOOK_URL: 'http://127.0.0.1:1/hook', CI: '', BROWSER_SLOTS: '' }).stdout.trim(), '1', 'in the room it holds a slot');
   assert.strictEqual(run({ OFFICE_HOOK_URL: '', BROWSER_SLOTS: '' }).stdout.trim(), '0', 'outside the room it holds none');
+});
+
+test('a file that waits for a slot is not stopped by its time limit while it waits, and the limit starts when it takes the slot', async (t) => {
+  const dir = tempDir(t);
+  const holders = [slots({ dir, size: 1 })];
+  t.after(() => holders.forEach((h) => h.close()));
+  const give = await holders[0].take();
+  const run = spawn(process.execPath, [path.join(__dirname, 'run.js'), path.join(__dirname, 'slow-slot.fixture.js')],
+    { env: runEnv({ TEST_SLOTS: '0', BROWSER_SLOTS: '1', BROWSER_SLOTS_DIR: dir, TEST_FILE_SECONDS: '1' }), stdio: ['ignore', 'pipe', 'pipe'] });
+  t.after(() => run.kill('SIGKILL'));
+  let out = '';
+  run.stdout.on('data', (d) => { out += d; }); run.stderr.on('data', (d) => { out += d; });
+  await until(() => fs.readdirSync(dir).some((f) => f.startsWith('wait-')), 'the file to wait for the slot');
+  await new Promise((r) => setTimeout(r, 2500));
+  assert.doesNotMatch(out, /did not end within/, 'its limit of 1 second does not run while it waits');
+  give();
+  const code = await new Promise((r) => run.once('exit', r));
+  assert.strictEqual(code, 0, out);
+  assert.match(out, /Took a browser slot in this room/);
 });
