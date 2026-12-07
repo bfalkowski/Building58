@@ -4,6 +4,7 @@
 // the relay's log (relay/egress-tail.js), and compose.yaml sends the room's HTTPS through it.
 const fs = require('fs');
 const net = require('net');
+const { spawn } = require('child_process');
 const os = require('os');
 const path = require('path');
 const test = require('node:test');
@@ -152,4 +153,26 @@ test('compose.yaml sends the room through the egress service, which holds no tok
   assert.match(egress, /relay\/egress-proxy\.js/);
   assert.doesNotMatch(egress, /env_file/, 'the proxy must not receive .env, where the tokens are');
   assert.match(fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8'), /install -d -o node -g node [^\n]*\/home\/node\/egress/);
+});
+
+const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+
+test('the room forwarder prints a line the proxy appends to EGRESS_LOG in its own output', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'egress-'));
+  const file = path.join(dir, 'refused.log');
+  const env = Object.assign({}, process.env, { PORT: String(await freePort()), FORWARD_PORT: String(await freePort()), HOST: '127.0.0.1', HOME: dir, RELAY_KEY: 'test-key-for-egress', EGRESS_LOG: file, TEST_SLOTS: '0' });
+  const child = spawn(process.execPath, [path.join(ROOT, 'relay', 'container-forward.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '';
+  const waiting = [];
+  const check = () => { for (const w of waiting.slice()) if (out.includes(w.text)) { waiting.splice(waiting.indexOf(w), 1); w.resolve(); } };
+  const saw = (text) => new Promise((resolve) => { waiting.push({ text, resolve }); check(); });
+  child.stdout.on('data', (d) => { out += d; check(); });
+  try {
+    await saw('Forwarding port');
+    proxy.fileLog(file, 1024)('12:00:00 Egress: would refuse wiring.example:443');
+    await saw('Egress: would refuse wiring.example:443');
+  } finally {
+    child.kill('SIGTERM');
+    await new Promise((r) => child.once('exit', r));
+  }
 });

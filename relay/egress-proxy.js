@@ -1,4 +1,6 @@
-// The egress proxy: the room container's only way out (compose.yaml sets HTTPS_PROXY to it). It tunnels
+// The egress proxy: the way out for the room's tools that read HTTPS_PROXY (compose.yaml sets it). It is not yet
+// the only way out: the room can still connect directly, and the relay's own Node requests do not use it (ticket 1266
+// ends that). It tunnels
 // a CONNECT to a host on the list in relay/egress-hosts.json, port 443 only, plus the host of RELAY_ACCESS_TEAM
 // in remote mode. It answers any other request with 405, since sessions need only HTTPS.
 //
