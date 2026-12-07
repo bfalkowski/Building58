@@ -334,6 +334,7 @@ async function startLoop(ctx, channel, from, to, files, relayFiles) {
   let all;
   const back = rolledBack();
   try { all = (await steps.list(DIR, from, to)).filter((s) => !back || s.sha !== back.failed); } catch (e) { return [409, { ok: false, error: 'pull_failed', message: 'Could not list the merges ' + from.slice(0, 7) + '..' + to.slice(0, 7) + ': ' + e.message }]; }
+  if (!all.length) return [409, { ok: false, error: 'pull_failed', message: 'No merge between ' + from.slice(0, 7) + ' and ' + to.slice(0, 7) + ' is left to take, since the one commit there is the one that failed its check.' }];
   const now = all.slice(0, steps.LIMIT());
   job = { state: 'stepping', from, to: now[now.length - 1].sha, files: [], steps: now, at: 0, later: all.length - now.length, reloads: 0, stop: false, once: [], channel: channel || null, startedAt: new Date().toISOString(), timer: null, next: null };
   const words = 'Fetched ' + from.slice(0, 7) + '..' + to.slice(0, 7) + ': ' + all.length + (all.length === 1 ? ' merge' : ' merges') + (job.later ? ', ' + now.length + ' of them in this run' : '') + '. Update takes them one at a time, oldest first: ' + steps.names(now) + '.';

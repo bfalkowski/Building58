@@ -16,6 +16,7 @@ const { scrub } = require('./scrub.js');
 
 const TAIL_LINES = 40;
 const TAIL_WIDTH = 300;
+const TAIL_KEEP = 4000;
 const ON = () => process.env.RELAY_ROLLBACK === '1';
 const WITHIN = () => Math.max(5, Number(process.env.RELAY_ROLLBACK_SECONDS) || 60) * 1000;
 const FILE = () => state.file('good-commit.json', 'RELAY_GOOD_FILE');
@@ -91,7 +92,7 @@ async function checkoutAndInstall(commit, from, why, run, log) {
   } catch (e) { e.moved = true; throw e; }
 }
 function noteRollback(failed, running, why, log) {
-  const lines = Array.isArray(log) ? log.map((l) => scrub(l)).slice(-TAIL_LINES) : [];
+  const lines = Array.isArray(log) ? log.map((l) => scrub(l).slice(0, TAIL_WIDTH)).slice(-TAIL_LINES) : [];
   write({ dir: DIR(), commit: running, at: read().at || null, rollback: { failed, running, why: scrub(why), log: lines, at: new Date().toISOString() } });
 }
 function tail() {
@@ -100,8 +101,8 @@ function tail() {
   return {
     push(chunk) {
       const rows = (part + chunk).split(/\r?\n/);
-      part = rows.pop().slice(-TAIL_WIDTH);
-      for (const r of rows) lines.push(r.slice(0, TAIL_WIDTH));
+      part = rows.pop().slice(0, TAIL_KEEP);
+      for (const r of rows) lines.push(r.slice(0, TAIL_KEEP));
       if (lines.length > TAIL_LINES) lines.splice(0, lines.length - TAIL_LINES);
     },
     lines: () => (part ? lines.concat(part) : lines.slice()).slice(-TAIL_LINES)

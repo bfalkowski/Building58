@@ -39,6 +39,7 @@ function supervise(file) {
   delete process.env.RELAY_KEY; delete process.env.RELAY_KEY_RANDOM;
   const guard = rollback.ON();
   if (guard && process.stdout.isTTY) env.RELAY_STDOUT_TTY = '1';
+  if (guard) for (const out of [process.stdout, process.stderr]) out.on('error', () => {});
   let child = null, stopping = false, host = null;
   const hostGone = () => !host || host.child.exitCode !== null || host.child.signalCode !== null;
   const hostOnDisk = () => fs.existsSync(path.join(path.dirname(file), 'session-host.js'));
@@ -49,7 +50,7 @@ function supervise(file) {
     else if (hostGone()) { host = sessionHost.launch(); env.RELAY_HOST_SOCKET = host.socket; }
     const me = child = spawn(process.execPath, [file].concat(process.argv.slice(2)), { env, stdio: guard ? ['inherit', 'pipe', 'pipe'] : 'inherit', detached: true });
     const log = rollback.tail();
-    if (guard) for (const [from, to] of [[me.stdout, process.stdout], [me.stderr, process.stderr]]) { from.on('data', (d) => { log.push(d.toString()); to.write(d); }); to.on('error', () => {}); }
+    if (guard) for (const [from, to] of [[me.stdout, process.stdout], [me.stderr, process.stderr]]) { from.setEncoding('utf8'); from.on('data', (d) => { log.push(d); to.write(d); }); }
     let checking = guard, back = null;
     function failed(why) {
       checking = false;
