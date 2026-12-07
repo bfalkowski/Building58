@@ -25,6 +25,7 @@
 // why }, where terminal is the running session it is for, and why says in plain words what holds it.
 // A relay is another relay on this room's state folder (relay/old-relays.js): { pid, file, port, started, paused, worker }.
 // desks is reviews that wait for a desk while the relay may stop no session: { prs, taken }, the longest wait first.
+// signIn is { at, who } while a Claude sign-in failure is kept (relay/pause.js signInOf), or null.
 // claude is the Claude Code the sessions run, from relay/claude-version.js: { version, oldest, newest, ok }.
 // skills is what relay/skills.js lacking() gives, or null: { roles: [{ role, names }], commands, differs: [{ id, want, have }] }, where
 // roles are the roles whose skills are not installed, commands install them (with docker compose exec in a container), and differs
@@ -39,6 +40,7 @@
 // One rule for each kind. A session gives at most one item, and so does a task. A task whose Dev already has an
 // item gives none, since answering the Dev is the one move. The kinds, most urgent first:
 //   relay        another relay uses this room's state folder, so it can erase what this relay saves
+//   sign-in      Claude rejected the room's sign-in (relay/pause.js signInOf): one line with what to do, until the room is resumed
 //   permission   a session waits on the person, and its message asks for permission
 //   question     a session waits on the person for anything else, or a question is on its screen
 //   desks        reviews wait for a desk, and the relay may stop none of the sessions that hold them all
@@ -90,7 +92,7 @@
 const { oneLine, keepLines } = require('./clean.js');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'permission', 'question', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'permission', 'question', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
 const { BUILDING } = require('./building-states.js');
 const TRIAGE_WARN = 20;
 const BUSY = ['working', 'quiet', 'job'];
@@ -263,6 +265,11 @@ function listOf(input) {
   }
   const mem = memoryItem(input && input.oomKills, input && input.memory);
   if (mem) items.push(mem);
+  const signIn = input && input.signIn;
+  if (signIn && Number.isFinite(signIn.at)) {
+    const at = new Date(signIn.at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+    items.push({ kind: 'sign-in', who: 'Claude Code', terminal: null, task: null, ticket: null, pr: null, line: 'Claude rejected the room\'s sign-in at ' + at + ', first seen on ' + (oneLine(signIn.who, 60) || 'a session') + ', so every session fails and the room is paused. Run claude setup-token, put the new token in .env, restart the room, then resume.', link: {}, id: 'sign-in|' + signIn.at });
+  }
   const claude = claudeItem(input && input.claude);
   if (claude) items.push(claude);
   const skills = skillsItem(input && input.skills);

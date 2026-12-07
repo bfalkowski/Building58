@@ -2451,7 +2451,7 @@
           "Pause"
         ],
         "summary": "Get pause",
-        "description": "Whether the room is paused (see Pause): paused, since, until (null until the person resumes), why (person or usage-limit), now and the reason in words. Only the person. A session's token gets 401.\n\nTokens: the relay key only.",
+        "description": "Whether the room is paused (see Pause): paused, since, until (null until the person resumes), why (person, usage-limit or sign-in), now and the reason in words. Only the person. A session's token gets 401.\n\nTokens: the relay key only.",
         "operationId": "getPause",
         "x-tokens": [],
         "responses": {

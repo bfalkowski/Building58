@@ -256,7 +256,7 @@
   "name": "getPause",
   "method": "GET",
   "path": "/channels/{channel}/pause",
-  "about": "Whether the room is paused (see Pause): paused, since, until (null until the person resumes), why (person or usage-limit), now and the reason in words. Only the person. A session's token gets 401."
+  "about": "Whether the room is paused (see Pause): paused, since, until (null until the person resumes), why (person, usage-limit or sign-in), now and the reason in words. Only the person. A session's token gets 401."
  },
  {
   "section": "routes",

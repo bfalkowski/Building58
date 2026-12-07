@@ -5,7 +5,7 @@
 // loop and the officers' timers do nothing that would start a turn. A session in a turn finishes it and is
 // then held, never killed. Timers that only read GitHub keep running.
 //
-//   GET /pause              { paused, since, until, why, reason, now }                       why is person or usage-limit
+//   GET /pause              { paused, since, until, why, reason, now }                       why is person, usage-limit or sign-in
 //   POST /pause             { until?, now? }  pauses; until is a time such as 18:00, now sends Esc to each working session
 //   POST /resume            resumes; the held messages go in, once each, in the order they were saved
 //
@@ -18,6 +18,8 @@
 //   view()                   the state as the routes and GET /autopilot give it
 //   pause(opts) / resume(by) the same as the routes, for the relay itself
 //   fromUsageLimit(channel, at, who)  pauses until at, when no pause is on, the person did not resume that same limit early, and no pause ended in the last 10 minutes (an old message redrawn)
+//   fromSignIn(channel, who)  keeps a sign-in failure once, and pauses with no reset time: from a person's pause it leaves that pause as it is, from a usage-limit pause it takes the reset time away; none when the person resumed in the last 10 minutes
+//   signInOf()               { at, who } while a sign-in failure is kept, until the room is resumed, or null
 //   onPause(fn) / onResume(fn)  fn(state) runs after a pause starts; fn(state, heldMs) after it ends
 'use strict';
 const state = require('./state.js');
@@ -29,10 +31,10 @@ const FILE = state.file('pause.json', 'RELAY_PAUSE_FILE');
 const MAX_WAIT = 24 * 60 * 60 * 1000;
 const STALE_FOR = 10 * 60 * 1000;
 
-let saved = { on: null, ignored: null, resumedAt: 0 };
+let saved = { on: null, ignored: null, resumedAt: 0, signIn: null };
 {
   const r = files.load(FILE, null);
-  if (r && typeof r === 'object') saved = { on: r.on && typeof r.on.since === 'number' ? r.on : null, ignored: typeof r.ignored === 'number' ? r.ignored : null, resumedAt: Number(r.resumedAt) || 0 };
+  if (r && typeof r === 'object') saved = { on: r.on && typeof r.on.since === 'number' ? r.on : null, ignored: typeof r.ignored === 'number' ? r.ignored : null, resumedAt: Number(r.resumedAt) || 0, signIn: r.signIn && typeof r.signIn.at === 'number' ? { at: r.signIn.at, who: oneLine(r.signIn.who, 60) } : null };
 }
 function keep() {
   try {
@@ -47,6 +49,7 @@ const run = (fns, what, ...args) => { for (const fn of fns) { try { fn(...args);
 
 function isPaused() { return !!saved.on; }
 function reasonOf(p) {
+  if (p.why === 'sign-in') return 'Paused because Claude rejected the room\'s sign-in at ' + plan.when(p.since, p.since) + '. Run claude setup-token, put the new token in .env, restart the room, then resume.';
   if (p.why === 'usage-limit') return 'Paused because Claude\'s usage limit was reached at ' + plan.when(p.since, p.since) + (p.until ? '. It resumes by itself at ' + plan.when(p.until, p.since) : '') + '.';
   return 'Paused by the person at ' + plan.when(p.since, p.since) + (p.until ? ', until ' + plan.when(p.until, p.since) : ', until they resume') + '.';
 }
@@ -82,11 +85,11 @@ function pause(opts, channel) {
   if (o.now !== undefined && typeof o.now !== 'boolean') return { status: 400, body: { ok: false, error: 'bad_param', message: '"now" is true or false.' } };
   const was = saved.on;
   if (was && until === null) until = was.until;
-  const why = o.why === 'usage-limit' ? 'usage-limit' : 'person';
+  const why = ['usage-limit', 'sign-in'].includes(o.why) ? o.why : 'person';
   saved.on = { since: was ? was.since : at, until, why: was && o.why === undefined ? was.why : why, now: !!o.now || !!(was && was.now), channel: channel || (was && was.channel) || null, by: o.by || 'the person' };
   saved.ignored = null;
   keep(); arm();
-  if (!was) jam(saved.on.channel, saved.on.why === 'usage-limit' ? 'paused for Claude\'s usage limit' + (until ? ' until ' + plan.when(until, at) : '') : 'paused by the person' + (until ? ' until ' + plan.when(until, at) : '') + (o.now ? ', sessions stopped at once' : ''));
+  if (!was) jam(saved.on.channel, saved.on.why === 'sign-in' ? 'paused because Claude rejected the sign-in' : saved.on.why === 'usage-limit' ? 'paused for Claude\'s usage limit' + (until ? ' until ' + plan.when(until, at) : '') : 'paused by the person' + (until ? ' until ' + plan.when(until, at) : '') + (o.now ? ', sessions stopped at once' : ''));
   else if (o.now && !was.now) jam(saved.on.channel, 'stopped the working sessions at once');
   console.log(reasonOf(saved.on));
   run(pauseFns, 'a pause', saved.on, !was || (!!o.now && !was.now));
@@ -96,6 +99,7 @@ function resume(by, channel) {
   const p = saved.on;
   if (!p) return { status: 409, body: { ok: false, error: 'not_paused', message: 'The room is not paused.' } };
   saved.on = null;
+  saved.signIn = null;
   saved.resumedAt = Date.now();
   saved.ignored = p.why === 'usage-limit' && by !== 'the clock' ? p.until : null;
   keep(); arm();
@@ -110,6 +114,18 @@ function fromUsageLimit(channel, at, who) {
   const r = pause({ until: at, why: 'usage-limit', by: who || 'a session' }, channel);
   return r.status === 200;
 }
+function fromSignIn(channel, who) {
+  if (saved.signIn || Date.now() - saved.resumedAt < STALE_FOR) return false;
+  saved.signIn = { at: Date.now(), who: oneLine(who || 'a session', 60) };
+  if (!saved.on) return pause({ why: 'sign-in', by: saved.signIn.who }, channel).status === 200;
+  if (saved.on.why === 'usage-limit') {
+    saved.on.why = 'sign-in'; saved.on.until = null;
+    keep(); arm();
+    jam(saved.on.channel, 'sign-in failed during the usage-limit pause, so it no longer ends by itself');
+  } else keep();
+  return true;
+}
+const signInOf = () => saved.signIn;
 
 async function handle(req, res, channel, rest, ctx) {
   if (rest !== '/pause' && rest !== '/resume') return false;
@@ -125,4 +141,4 @@ async function handle(req, res, channel, rest, ctx) {
 }
 
 arm();
-module.exports = { handle, isPaused, view, idleLine, pause, resume, fromUsageLimit, onPause, onResume };
+module.exports = { handle, isPaused, view, idleLine, pause, resume, fromUsageLimit, fromSignIn, signInOf, onPause, onResume };
