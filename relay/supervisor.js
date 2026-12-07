@@ -11,7 +11,9 @@
 // relay has stopped and saved its list, so that relay brings each session back once.
 //
 // While RELAY_ROLLBACK=1, it checks each relay it starts, and goes back to the last commit that
-// passed when the relay fails on an Update's new code (relay/rollback.js).
+// passed when the relay fails on an Update's new code (relay/rollback.js). For that it reads the lines each relay
+// prints, keeps the last ones for the ticket of a rollback (after the relay has stopped, it waits up to a second for what is left in the pipes), and passes them on to the terminal as before. A pipe is not a
+// terminal, so it tells the relay when its own is one (RELAY_STDOUT_TTY), and the relay still shows its key there.
 //
 // With RELAY_EXIT_WITH_STDIN=1 it stops, as on SIGTERM, when its standard input closes. The test helper
 // (relay/test/helpers.js) holds the other end, so a test file that is killed still ends its relay (T-263).
@@ -31,11 +33,15 @@ const sessionHost = require('./session-host.js');
 
 const RESTART = 75;
 
+const drained = (s) => new Promise((r) => (s.readableEnded || s.destroyed ? r() : s.once('end', r).once('close', r)));
+
 function supervise(file) {
   const env = Object.assign({}, process.env, { RELAY_WORKER: '1', RELAY_SUPERVISED: '1' });
   if (!env.RELAY_KEY) { env.RELAY_KEY = crypto.randomBytes(12).toString('hex'); env.RELAY_KEY_RANDOM = '1'; }
   delete process.env.RELAY_KEY; delete process.env.RELAY_KEY_RANDOM;
   const guard = rollback.ON();
+  if (guard && process.stdout.isTTY) env.RELAY_STDOUT_TTY = '1';
+  if (guard) for (const out of [process.stdout, process.stderr]) out.on('error', () => {});
   let child = null, stopping = false, host = null;
   const hostGone = () => !host || host.child.exitCode !== null || host.child.signalCode !== null;
   const hostOnDisk = () => fs.existsSync(path.join(path.dirname(file), 'session-host.js'));
@@ -44,7 +50,9 @@ function supervise(file) {
     const commit = guard ? rollback.head() : null;
     if (env.RELAY_TERMINAL !== '1' || !hostOnDisk()) delete env.RELAY_HOST_SOCKET;
     else if (hostGone()) { host = sessionHost.launch(); env.RELAY_HOST_SOCKET = host.socket; }
-    const me = child = spawn(process.execPath, [file].concat(process.argv.slice(2)), { env, stdio: 'inherit', detached: true });
+    const me = child = spawn(process.execPath, [file].concat(process.argv.slice(2)), { env, stdio: guard ? ['inherit', 'pipe', 'pipe'] : 'inherit', detached: true });
+    const log = rollback.tail();
+    if (guard) for (const [from, to] of [[me.stdout, process.stdout], [me.stderr, process.stderr]]) { from.setEncoding('utf8'); from.on('data', (d) => { log.push(d); to.write(d); }); }
     let checking = guard, back = null;
     function failed(why) {
       checking = false;
@@ -53,7 +61,7 @@ function supervise(file) {
       if (!p.rollback) return;
       const good = rollback.read().commit;
       back = async () => {
-        try { await rollback.checkoutAndInstall(good, commit, why); } catch (e) {
+        try { await rollback.checkoutAndInstall(good, commit, why, undefined, log.lines()); } catch (e) {
           if (!e.moved) {
             console.error('Could not check out ' + good.slice(0, 7) + ', so the folder is as it was: ' + e.message + '. Starting the relay again on ' + String(commit).slice(0, 7) + '.');
             run(false, true); return;
@@ -75,7 +83,8 @@ function supervise(file) {
         failed(r.why);
       });
     }
-    me.on('exit', (code, signal) => {
+    me.on('exit', async (code, signal) => {
+      if (guard) await Promise.race([Promise.all([me.stdout, me.stderr].map(drained)), new Promise((r) => setTimeout(r, 1000))]);
       if (back && !stopping) { const go = back; back = null; go(); return; }
       if (code === RESTART && !stopping) { console.log('Starting the relay again.'); run(true, false); return; }
       if (checking && !stopping) {

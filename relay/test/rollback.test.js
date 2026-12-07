@@ -275,3 +275,24 @@ for (const npmFails of [false, true]) {
     else assert.doesNotMatch(R.output(), /do not match/);
   });
 }
+
+test('the tail keeps the last lines a relay printed, and a rollback keeps them without keys', async (t) => {
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-test-')));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const was = { dir: process.env.RELAY_UPDATE_DIR, file: process.env.RELAY_GOOD_FILE };
+  t.after(() => { for (const [k, v] of [['RELAY_UPDATE_DIR', was.dir], ['RELAY_GOOD_FILE', was.file]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } });
+  process.env.RELAY_GOOD_FILE = path.join(home, 'good-commit.json');
+  process.env.RELAY_UPDATE_DIR = path.join(home, 'one');
+  const log = rollback.tail();
+  log.push('first\nsecond\nthi'); log.push('rd\r\n');
+  for (let i = 0; i < 60; i++) log.push('line ' + i + '\n');
+  log.push('last, no break');
+  assert.strictEqual(log.lines().length, 40);
+  assert.strictEqual(log.lines()[39], 'last, no break');
+  assert.strictEqual(log.lines()[38], 'line 59');
+  const value = ['0123456789', 'abcdef01234567'].join('');
+  rollback.noteRollback('bad', 'good', 'it said ' + 'token=' + value, ['room link ?' + 'key=' + value, 'plain']);
+  const saved = rollback.read().rollback;
+  assert.deepStrictEqual(saved.log, ['room link ?key=[removed]', 'plain']);
+  assert.strictEqual(saved.why, 'it said ' + 'token=[removed]');
+});

@@ -100,14 +100,14 @@ test('RELAY_LEAD=0 and RELAY_RESUME=0 start no Lead', async (t) => {
   }
 });
 
-test('with RELAY_REPO set, the Lead and the standing PM start in that folder, and the manager stays in the relay\'s', async (t) => {
+test('with RELAY_REPO set, the Lead and the standing PM start in that folder, and the manager sits in a folder of its own, not the relay\'s', async (t) => {
   const home = newHome(), repo = makeRepo(home);
   const R = await relay({ ...ON, RELAY_PM_SEAT: '1', RELAY_MANAGER_SEAT: '1', RELAY_REPO: repo }, home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const sat = await until(async () => { const l = (await room(R)).terminals.filter((x) => x.running); return l.some((x) => x.lead) && l.some((x) => x.role === 'pm' && x.standing) && l.some((x) => x.role === 'manager') && l; }, 'the Lead, the PM and the manager');
   assert.strictEqual(sat.find((x) => x.lead).cwd, fs.realpathSync(repo));
   assert.ok(sat.find((x) => x.role === 'pm').cwd.startsWith(path.join(fs.realpathSync(home), '.office-world', 'worktrees', path.basename(repo)) + path.sep), 'the PM sits in a worktree of the project repo, in the checkout folder');
-  assert.strictEqual(sat.find((x) => x.role === 'manager').cwd, fs.realpathSync(ROOT));
+  assert.strictEqual(sat.find((x) => x.role === 'manager').cwd, path.join(fs.realpathSync(home), '.office-world', 'seats', 'manager'));
 });
 
 test('with a RELAY_REPO that does not exist, no Lead and no PM start, and the relay says why', async (t) => {

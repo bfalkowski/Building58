@@ -153,8 +153,10 @@ test('Update goes through merges one at a time, by itself', async (t) => {
     assert.strictEqual(back.sessionId, s.sessionId);
   });
 
-  await t.test('merges after the failed one wait', async () => {
+  await t.test('with main already past the failed merge, Update goes on with the merges after it, and never the failed one', async () => {
     const r = await R.call('POST', '/update', {});
-    assert.strictEqual(r.status, 409); assert.strictEqual(r.body.error, 'not_main');
+    assert.strictEqual(r.status, 202, r.body.message);
+    assert.match(r.body.message, /Update takes them one at a time, oldest first: PR 47\./);
+    assert.doesNotMatch(r.body.message, /PR 46/);
   });
 });

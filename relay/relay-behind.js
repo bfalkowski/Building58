@@ -2,10 +2,12 @@
 // about it. main-moves.js calls check on each look at origin. An update that Autopilot or a person starts
 // is left to finish, and one the same target sees twice in a row starts here, so a merge in a clone of
 // another folder, or one made while the relay was down, still reaches the room. It tries each target once
-// every RETRY_MS.
+// every RETRY_MS. It never starts one for the commit an Update went back from (relay/rollback.js), even when a person
+// checked out main since, only for a main that moved past it, and it tries again to file that commit's ticket (relay/rollback-ticket.js).
 'use strict';
 const tasks = require('./tasks.js');
 const update = require('./update.js');
+const rollback = require('./rollback.js');
 
 const BEHIND_MS = 60 * 60 * 1000;
 const RETRY_MS = 10 * 60 * 1000;
@@ -28,6 +30,9 @@ async function check(target, now = Date.now()) {
   const running = update.loaded();
   if (!running || !target || running === target) { seen = null; measured = null; return null; }
   if (update.updating()) return null;
+  update.fileRollbackTicket();
+  const back = rollback.read().rollback;
+  if (back && back.failed === target && back.running === running) return null;
   measured = (await measure(running, target)) || measured || { running, target, date: 'an earlier commit', merges: 0, since: now };
   if (measured.running !== running) measured = { running, target, date: 'an earlier commit', merges: 0, since: now };
   const again = seen && seen.target === target;
