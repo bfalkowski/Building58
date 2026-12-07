@@ -201,8 +201,11 @@ const SCHEMAS = {
       memory: obj({ points: list(obj({ at: S(), usedMb: N(), currentMb: N(), limitMb: N() }, ['at', 'usedMb', 'currentMb', 'limitMb'])), peakMb: orNull(N()), events: list(obj({ at: S(), limitHits: N(), oomKills: N() }, ['at', 'limitHits', 'oomKills'])) }, ['points', 'peakMb', 'events']),
       processes: obj({ points: list(obj({ at: S(), claude: N(), chrome: N(), node: N(), nodeDone: N() }, ['at', 'claude', 'chrome', 'node', 'nodeDone'])) }, ['points']),
       groups: list(obj({ name: S(), count: N(), mb: N() }, ['name', 'count', 'mb'])),
-      high: orNull(obj({ since: S(), percent: N() }, ['since', 'percent']))
-    }, ['memory', 'processes', 'groups', 'high']),
+      high: orNull(obj({ since: S(), percent: N() }, ['since', 'percent'])),
+      uptime: obj({ containerSince: orNull(S()), hostSince: orNull(S()), relaySince: S(), reloads: N(), versions: obj({ relay: N(), host: orNull(N()), differs: B }, ['relay', 'host', 'differs']), warning: orNull(S()) }, ['containerSince', 'hostSince', 'relaySince', 'reloads', 'versions', 'warning']),
+      host: orNull(obj({ memoryMb: N(), peakMb: orNull(N()), cpuSeconds: orNull(N()), held: N(), relayHolds: N(), zombies: N(), openFiles: orNull(N()), socketAnswers: B, restore: obj({ done: B, saved: N(), back: N(), failed: N() }, ['done', 'saved', 'back', 'failed']), warnings: list(S()) }, ['memoryMb', 'peakMb', 'cpuSeconds', 'held', 'relayHolds', 'zombies', 'openFiles', 'socketAnswers', 'restore', 'warnings'])),
+      restarts: list(obj({ at: S(), cause: S({ enum: ['oom', 'restart', 'unknown'] }) }, ['at', 'cause']))
+    }, ['memory', 'processes', 'groups', 'high', 'uptime', 'host', 'restarts']),
     briefEval: obj({ available: B, on: orNull(S()), passed: orNull(N()), total: orNull(N()), score: orNull(N()) }, ['available'])
   }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'skills', 'findings', 'spend', 'wakes', 'refused', 'leftovers', 'traces', 'pm', 'health', 'briefEval', 'dora', 'improving', 'moves']),
   Command: obj({

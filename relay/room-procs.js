@@ -8,9 +8,11 @@
 // sees the memory item on Needs you knows what to stop. Groups are the Claude sessions, Chrome, node in each task's
 // checkout, and any other program by its name. Shared pages count once for each process that maps them, so a group
 // of many small processes reads as more than it holds.
-// readAll(dir) reads the process folders under dir (/proc), and skips a process that ends while it is read.
-// summarize(procs, checkouts) is plain: procs is [{ pid, comm, args, cwd, rssKb }], checkouts is [{ id, folder, done }]
-// with real paths.
+// readAll(dir) reads the process folders under dir (/proc), and skips a process that ends while it is read. It gives
+// each process's ppid, state (Z for a dead child its parent has not collected) and hwmKb (the most it held), and keeps
+// a zombie, which holds no memory, so relay/room-host.js can count them. summarize() leaves zombies out.
+// summarize(procs, checkouts) is plain: procs is [{ pid, ppid, state, comm, args, cwd, rssKb, hwmKb }], checkouts is
+// [{ id, folder, done }] with real paths.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -28,11 +30,12 @@ function readAll(dir) {
   for (const n of names) {
     const status = read(dir + '/' + n + '/status');
     if (!status) continue;
-    const comm = (status.match(/^Name:\s*(.+)$/m) || [])[1], rss = status.match(/^VmRSS:\s+(\d+) kB/m);
-    if (!comm || !rss) continue;
+    const comm = (status.match(/^Name:\s*(.+)$/m) || [])[1], rss = status.match(/^VmRSS:\s+(\d+) kB/m), hwm = status.match(/^VmHWM:\s+(\d+) kB/m);
+    const state = ((status.match(/^State:\s*(\S)/m) || [])[1] || '').toUpperCase(), ppid = status.match(/^PPid:\s+(\d+)/m);
+    if (!comm || (!rss && state !== 'Z')) continue;
     let cwd = null;
     try { cwd = fs.readlinkSync(dir + '/' + n + '/cwd'); } catch (e) { cwd = null; }
-    out.push({ pid: Number(n), comm: comm.trim(), args: (read(dir + '/' + n + '/cmdline') || '').split('\0').filter(Boolean).slice(0, 3), cwd, rssKb: Number(rss[1]) });
+    out.push({ pid: Number(n), comm: comm.trim(), args: (read(dir + '/' + n + '/cmdline') || '').split('\0').filter(Boolean).slice(0, 3), cwd, rssKb: rss ? Number(rss[1]) : 0, hwmKb: hwm ? Number(hwm[1]) : null, ppid: ppid ? Number(ppid[1]) : null, state });
   }
   return out;
 }
@@ -55,6 +58,7 @@ function summarize(procs, checkouts) {
     groups.set(name, g);
   };
   for (const p of procs || []) {
+    if (p.state === 'Z') continue;
     if (isClaude(p)) { count.claude++; add('Claude sessions', p); continue; }
     if (isChrome(p)) { count.chrome++; add('Chrome', p); continue; }
     const cwd = p.comm === 'node' ? cwdOf(p.cwd) : null, own = cwd ? checkoutOf(cwd, checkouts || []) : null;

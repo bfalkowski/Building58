@@ -1948,7 +1948,7 @@
           "Metrics"
         ],
         "summary": "Get metrics",
-        "description": "Only with the relay key, and only from the room page on this computer. The numbers behind the Metrics page. ?range= is 1d, 7d (the default) or 30d, and anything else is 400 bad_param. ?format=csv answers the same numbers as CSV, with the columns chart, when, label, series and value, as a download. The JSON has numbers (merged, medianMinutes, waitingOnYouHours, stalledHours, noHelpShare, the share of runs that merged clean on the first try, and noPersonShare, the share merged by Autopilot with no hand-over and no jam fixed by hand), and one part for each chart: merged, perTicket, where, outcomes, stalls, waits, rounds, desks, load (points with cpu, memoryMb the total, limitMb, programMb and cacheMb, null for a sample kept without the split, and killed; with delay, the relay's event-loop delay in milliseconds, the 99th percentile of each sample), lead (time to act, what the Lead fixed, passed to the person and never acted on, by kind, and the shared failure channels), findings (total, fixNowShare, labels with the count, fix-now count, false alarms and fixed of each label, days and files), skills (with selfReview: prs, without, share) (calls and sessions in all, and for each role in roles, from the sessions' logs, where a skill counts once per session when it was called with the Skill tool, its SKILL.md was read, or a Skills run line names it; names, the same counts for each role by skill name; verifyOwed: sessions of Devs, owed that changed office/ or relay/, and ran of those that ran verify), spend (the estimated cost, see Cost per ticket and per role), refused (total, limits with the label of each limit, counts for each limit and days: tickets a session could not file; see Tickets the relay refused), wakes (for the Lead and the PM in roles: groups, each with turns, steps, input, cacheRead, cacheWrite, output and usd, and sessions with medianContext, maxContext and compactions; see What wakes the Lead and the PM), traces (sessions, keys with the label of each failure mode, totals with each one's sessions, count and share of Dev sessions, and days with sessions and, for each key, the sessions with it and, under the key with Share added, the share in percent; see Dev failure modes), pm, health (the Health floor, from the container's samples every 30 seconds: memory with points of usedMb, the memory programs hold without the file cache, currentMb with it and limitMb, peakMb, and events, per hour, limitHits and oomKills; processes with points of claude, chrome, node and nodeDone, the node processes in a done task's checkout; groups, the top process groups by memory of the latest sample, with name, count and mb; and high, null or since and percent when memory has stayed at 85% of the limit or more for 5 minutes), briefEval (the date, passed, total and score of the last PM-brief eval report, or only available: false when there is none), moves (null when the tickets cannot be read; else every ticket with a Moves line but a rejected one: ticket, title, status, measure, outcome (kept, no change, no number or not yet), was, now, unit and at) and dora (the four DORA measures: deployment, leadTime with ticketToMerge, changeFailure and restore, each with available, and enough for all four, which stay false until the Update record holds minUpdates Updates). The CSV has the same measures as dora rows, and improvement_tickets rows with the number of each ticket, the tile, the outcome and the last week's number. It holds only ids, times, counts, states and reason words: no ticket title or body, no prompt and no key.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
+        "description": "Only with the relay key, and only from the room page on this computer. The numbers behind the Metrics page. ?range= is 1d, 7d (the default) or 30d, and anything else is 400 bad_param. ?format=csv answers the same numbers as CSV, with the columns chart, when, label, series and value, as a download. The JSON has numbers (merged, medianMinutes, waitingOnYouHours, stalledHours, noHelpShare, the share of runs that merged clean on the first try, and noPersonShare, the share merged by Autopilot with no hand-over and no jam fixed by hand), and one part for each chart: merged, perTicket, where, outcomes, stalls, waits, rounds, desks, load (points with cpu, memoryMb the total, limitMb, programMb and cacheMb, null for a sample kept without the split, and killed; with delay, the relay's event-loop delay in milliseconds, the 99th percentile of each sample), lead (time to act, what the Lead fixed, passed to the person and never acted on, by kind, and the shared failure channels), findings (total, fixNowShare, labels with the count, fix-now count, false alarms and fixed of each label, days and files), skills (with selfReview: prs, without, share) (calls and sessions in all, and for each role in roles, from the sessions' logs, where a skill counts once per session when it was called with the Skill tool, its SKILL.md was read, or a Skills run line names it; names, the same counts for each role by skill name; verifyOwed: sessions of Devs, owed that changed office/ or relay/, and ran of those that ran verify), spend (the estimated cost, see Cost per ticket and per role), refused (total, limits with the label of each limit, counts for each limit and days: tickets a session could not file; see Tickets the relay refused), wakes (for the Lead and the PM in roles: groups, each with turns, steps, input, cacheRead, cacheWrite, output and usd, and sessions with medianContext, maxContext and compactions; see What wakes the Lead and the PM), traces (sessions, keys with the label of each failure mode, totals with each one's sessions, count and share of Dev sessions, and days with sessions and, for each key, the sessions with it and, under the key with Share added, the share in percent; see Dev failure modes), pm, health (the Health floor, from the container's samples every 30 seconds: memory with points of usedMb, the memory programs hold without the file cache, currentMb with it and limitMb, peakMb, and events, per hour, limitHits and oomKills; processes with points of claude, chrome, node and nodeDone, the node processes in a done task's checkout; groups, the top process groups by memory of the latest sample, with name, count and mb; high, null or since and percent when memory has stayed at 85% of the limit or more for 5 minutes; uptime, with containerSince, hostSince and relaySince as times, reloads, the relay starts since the container started less the first, versions of the relay's and the host's messages with differs, and warning, null or words when they differ; host, null when no session host runs, else its memoryMb and peakMb (VmRSS and VmHWM), cpuSeconds, held, the live sessions under it, relayHolds, the sessions the relay thinks it has, zombies, its dead children nobody collected, openFiles, socketAnswers, whether the relay's link to it is open, restore with done, saved, back and failed, the count of the last start's restore, and warnings in words, one when held and relayHolds differ; and restarts, newest first, each with at and a cause of oom (the system killed programs near the last reading, or memory was at 95% of the limit), restart (the relay was told to stop: a person's restart or a new image) or unknown), briefEval (the date, passed, total and score of the last PM-brief eval report, or only available: false when there is none), moves (null when the tickets cannot be read; else every ticket with a Moves line but a rejected one: ticket, title, status, measure, outcome (kept, no change, no number or not yet), was, now, unit and at) and dora (the four DORA measures: deployment, leadTime with ticketToMerge, changeFailure and restore, each with available, and enough for all four, which stay false until the Update record holds minUpdates Updates). The CSV has the same measures as dora rows, and improvement_tickets rows with the number of each ticket, the tile, the outcome and the last week's number. It holds only ids, times, counts, states and reason words: no ticket title or body, no prompt and no key.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
         "operationId": "getMetrics",
         "x-tokens": [
           "the manager"
@@ -8254,13 +8254,185 @@
                   "percent"
                 ],
                 "additionalProperties": true
+              },
+              "uptime": {
+                "type": "object",
+                "properties": {
+                  "containerSince": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "hostSince": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "relaySince": {
+                    "type": "string"
+                  },
+                  "reloads": {
+                    "type": "number"
+                  },
+                  "versions": {
+                    "type": "object",
+                    "properties": {
+                      "relay": {
+                        "type": "number"
+                      },
+                      "host": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "differs": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "relay",
+                      "host",
+                      "differs"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "warning": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "containerSince",
+                  "hostSince",
+                  "relaySince",
+                  "reloads",
+                  "versions",
+                  "warning"
+                ],
+                "additionalProperties": true
+              },
+              "host": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "memoryMb": {
+                    "type": "number"
+                  },
+                  "peakMb": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "cpuSeconds": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "held": {
+                    "type": "number"
+                  },
+                  "relayHolds": {
+                    "type": "number"
+                  },
+                  "zombies": {
+                    "type": "number"
+                  },
+                  "openFiles": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "socketAnswers": {
+                    "type": "boolean"
+                  },
+                  "restore": {
+                    "type": "object",
+                    "properties": {
+                      "done": {
+                        "type": "boolean"
+                      },
+                      "saved": {
+                        "type": "number"
+                      },
+                      "back": {
+                        "type": "number"
+                      },
+                      "failed": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "done",
+                      "saved",
+                      "back",
+                      "failed"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "warnings": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "memoryMb",
+                  "peakMb",
+                  "cpuSeconds",
+                  "held",
+                  "relayHolds",
+                  "zombies",
+                  "openFiles",
+                  "socketAnswers",
+                  "restore",
+                  "warnings"
+                ],
+                "additionalProperties": true
+              },
+              "restarts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "string"
+                    },
+                    "cause": {
+                      "type": "string",
+                      "enum": [
+                        "oom",
+                        "restart",
+                        "unknown"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "cause"
+                  ],
+                  "additionalProperties": true
+                }
               }
             },
             "required": [
               "memory",
               "processes",
               "groups",
-              "high"
+              "high",
+              "uptime",
+              "host",
+              "restarts"
             ],
             "additionalProperties": true
           },
