@@ -39,7 +39,11 @@ function seeded() {
   const desks = [], room = [];
   for (let i = 0; i < 24; i++) { desks.push([at - i * 300000, 3 + (i % 3), 1, i % 2, 0, 4 - (i % 3), 0]); room.push([at - i * 300000, 20 + i, mb * (200 + i), mb * 2000, 5 + i]); }
   fs.writeFileSync(path.join(dir, 'jams.json'), JSON.stringify({ t: [{ at: iso(ago(1)), kind: 'no-first-review', ticket: null, pr: null, since: iso(ago(3)), fix: 'Pressed Get a review.', by: 'you' }] }));
-  fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: desks }, room, reviews: [], traces: [{ id: 'd1', at: ago(5), ticket: 'T-1', task: 'a1b2c1', counts: { ...ZERO, blockedSleep: 2 } }, { id: 'd2', at: ago(4), ticket: 'T-2', task: 'a1b2c2', counts: ZERO }], wakes: [{ id: 'w1', at: ago(5), role: 'pm', groups: [{ group: 'pm-check', kind: null, turns: 3, steps: 9, input: 90, cacheRead: 900000, cacheWrite: 2000, output: 300 }, { group: 'stuck', kind: 'dev-idle', turns: 1, steps: 2, input: 20, cacheRead: 1000, cacheWrite: 0, output: 50 }], steps: 11, context: { median: 120000, max: 300000 }, compactions: 1 }], pm: [{ at: ago(2), checked: 4, held: 1, closed: 1, merged: 1, moved: 1, hoursSaved: 5 }], at: 0 }));
+  fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: desks }, room, reviews: [], traces: [{ id: 'd1', at: ago(5), ticket: 'T-1', task: 'a1b2c1', counts: { ...ZERO, blockedSleep: 2 } }, { id: 'd2', at: ago(4), ticket: 'T-2', task: 'a1b2c2', counts: ZERO }], spend: [
+    { id: 's1', at: ago(5), role: 'dev', ticket: 'T-1', tokens: { input: 1000, cacheWrite: 4000, cacheRead: 95000, output: 500 }, turns: 10 },
+    { id: 's2', at: ago(30), role: 'reviewer', ticket: 'T-1', tokens: { input: 2000, cacheWrite: 8000, cacheRead: 40000, output: 300 }, turns: 5 },
+    { id: 's3', at: ago(4), role: 'pm', ticket: null, tokens: { input: 10, cacheWrite: 0, cacheRead: 0, output: 5 }, turns: 0 }
+  ], wakes: [{ id: 'w1', at: ago(5), role: 'pm', groups: [{ group: 'pm-check', kind: null, turns: 3, steps: 9, input: 90, cacheRead: 900000, cacheWrite: 2000, output: 300 }, { group: 'stuck', kind: 'dev-idle', turns: 1, steps: 2, input: 20, cacheRead: 1000, cacheWrite: 0, output: 50 }], steps: 11, context: { median: 120000, max: 300000 }, compactions: 1 }], pm: [{ at: ago(2), checked: 4, held: 1, closed: 1, merged: 1, moved: 1, hoursSaved: 5 }], at: 0 }));
   const merge = (n, mergedAt, firstCommitAt) => ({ pr: n, sha: String(n).repeat(40).slice(0, 40), mergedAt: iso(mergedAt), firstCommitAt: iso(firstCommitAt), revert: null });
   const update = (endedAt, prs) => ({ startedAt: iso(endedAt - 60000), endedAt: iso(endedAt), from: 'a'.repeat(40), to: 'b'.repeat(40), waitedMs: 0, result: 'done', commits: prs.map((x) => x.sha), prs });
   const prs = [merge(1, ago(30), ago(34)), merge(2, ago(20), ago(21)), merge(3, ago(10), ago(12))];
@@ -244,7 +248,7 @@ pageTest('a download the relay refuses shows its message and saves no file', () 
   assert.strictEqual(saved, false);
 });
 
-const PLAIN_CARDS = ['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts'];
+const PLAIN_CARDS = ['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
 const lobby = (o, p) => p.page.goto(address(o));
 const ids = (p) => p.page.evaluate(() => [...document.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart));
 
@@ -252,7 +256,7 @@ pageTest('the Lobby is the start, and Plain shows the cards as they were, with n
   await lobby(full, p);
   await p.page.waitForSelector('body[data-drawn="7d"][data-look="lobby"]');
   assert.strictEqual(await p.page.getAttribute('[data-metrics-look="lobby"]', 'aria-pressed'), 'true');
-  assert.strictEqual(await p.page.locator('#lobby .dial').count(), 8);
+  assert.strictEqual(await p.page.locator('#floor-lobby .dial').count(), 8);
   assert.ok(await p.page.locator('#tiles').isHidden() || (await p.page.locator('#tiles .tile').count()) === 0);
   await p.page.click('[data-metrics-look="plain"]');
   await p.page.waitForSelector('body[data-look="plain"][data-drawn="7d"]');
@@ -274,7 +278,7 @@ pageTest('the choice of look survives a reload, as Light and Dark do', () => ful
   await p.page.click('[data-metrics-look="lobby"]');
   await p.page.reload();
   await p.page.waitForSelector('body[data-look="lobby"][data-drawn="7d"]');
-  assert.strictEqual(await p.page.locator('.dial').count(), 8);
+  assert.strictEqual(await p.page.locator('#floor-lobby .dial').count(), 8);
 });
 
 pageTest('Settings has the same choice, and the Metrics page follows it', () => full, async (p) => {
@@ -294,7 +298,7 @@ pageTest('the Lobby shows the station board, eight dials each with a number, a z
   await p.page.waitForSelector('body[data-drawn="7d"][data-look="lobby"]');
   assert.deepStrictEqual(await p.page.locator('.board-tile .k').allTextContents(), ['Merged', 'Median time to merge', 'Jams fixed by hand', 'Tokens per merged ticket']);
   assert.strictEqual(await p.page.locator('.board-tile .fl-row').first().getAttribute('data-text'), '2');
-  const dials = p.page.locator('.dial');
+  const dials = p.page.locator('#floor-lobby .dial');
   assert.deepStrictEqual(await dials.locator('h3').allTextContents(), ['Merges today', 'Deploys a day', 'Review pressure', 'Change failure', 'Desks working', 'Lead time', 'Restore', 'No help']);
   for (const d of await dials.all()) {
     assert.ok(['green', 'amber', 'red', 'none'].includes(await d.getAttribute('data-zone')));
@@ -339,12 +343,13 @@ pageTest('every card of the Plain page is in the Lobby, on its floor, with its q
   await p.page.waitForSelector('body[data-look="lobby"][data-drawn="7d"]');
   const inLobby = await ids(p);
   for (const id of PLAIN_CARDS) assert.ok(inLobby.includes(id), id + ' is in the Lobby');
-  assert.deepStrictEqual(inLobby.filter((i) => !PLAIN_CARDS.includes(i)).sort(), ['tokens-day', 'tokens-roles']);
+  assert.deepStrictEqual(inLobby.filter((i) => !PLAIN_CARDS.includes(i)), []);
   const floors = await p.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('section.floor, #floor-lobby')].map((f) => [f.id, [...f.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart)])));
   assert.deepStrictEqual(floors['floor-1'], ['improving', 'moves', 'merged', 'per-ticket', 'where']);
   assert.deepStrictEqual(floors['floor-2'], ['stalls', 'waits', 'findings', 'traces', 'refused', 'leftovers']);
   assert.deepStrictEqual(floors['floor-3'], ['desks', 'lead', 'pm']);
   assert.deepStrictEqual(floors['floor-h'], ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts']);
+  assert.deepStrictEqual(floors['floor-4'], ['wakes', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none']);
   assert.deepStrictEqual(floors['floor-b'], ['cpu', 'delay', 'memory', 'dora']);
   assert.deepStrictEqual(floors['floor-lobby'], ['rounds', 'outcomes']);
   for (const id of PLAIN_CARDS) {
@@ -359,6 +364,41 @@ pageTest('every card of the Plain page is in the Lobby, on its floor, with its q
   await p.page.click('#chart-outcomes .tbl-btn');
   assert.ok(await p.page.locator('#chart-outcomes table.data').isVisible());
   assert.ok(await p.page.locator('#chart-outcomes .directory').isHidden());
+});
+
+pageTest('the Tokens floor draws the cache and session cards in both looks from made-up spend, with no dollar amount', () => full, async (p) => {
+  const NEW = ['tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
+  await lobby(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"][data-look="lobby"]');
+  assert.strictEqual(await p.page.locator('#dial-cache-dev text.dial-num').innerHTML(), '95%', 'cache reads over input, writes and reads: 95000 of 100000');
+  assert.strictEqual(await p.page.getAttribute('#dial-cache-dev', 'data-zone'), 'green');
+  assert.strictEqual(await p.page.locator('#dial-cache-reviewer text.dial-num').innerHTML(), '80%');
+  assert.strictEqual(await p.page.getAttribute('#dial-cache-reviewer', 'data-zone'), 'amber');
+  assert.strictEqual(await p.page.locator('#dial-cache-manager text.dial-num').innerHTML(), 'no turns', 'a role with no turns has an empty dial');
+  assert.strictEqual(await p.page.getAttribute('#dial-cache-manager', 'data-zone'), 'none');
+  assert.strictEqual(await p.page.getAttribute('#dial-cache-manager .needle', 'data-angle'), '-135');
+  assert.strictEqual(await p.page.getAttribute('#dial-cache-pm', 'data-zone'), 'none', 'a PM session with no turns is no data, not a zero');
+  assert.match(await p.page.locator('#dial-guide').innerText(), /Cache hit, for each role[\s\S]*Good looks like: most of what a turn reads comes from the cache/);
+  for (const look of ['lobby', 'plain']) {
+    if (look === 'plain') {
+      await p.page.click('[data-metrics-look="plain"]');
+      await p.page.waitForSelector('body[data-look="plain"][data-drawn="7d"]');
+    }
+    for (const id of NEW) {
+      const card = p.page.locator('#chart-' + id);
+      assert.strictEqual(await card.count(), 1, id + ' in ' + look);
+      assert.strictEqual(await card.getAttribute('data-empty'), null, id + ' has data in ' + look);
+      assert.match(await card.locator('.good').innerText(), /^Good looks like: \S/, id + ' says what good looks like');
+      assert.ok(await card.locator('.tbl-btn').isVisible(), id + ' has a Table button');
+    }
+    assert.match(await p.page.locator('#chart-tokens-biggest .facts').innerText(), /Dev, ticket T-1[\s\S]*10 turns/);
+    await p.page.click('#chart-tokens-biggest .tbl-btn');
+    assert.match(await p.page.locator('#chart-tokens-biggest table.data').innerText(), /Cache reads/);
+    assert.match(await p.page.locator('#chart-tokens-none').innerText(), /Input/);
+    for (const b of await p.page.locator('.tbl-btn:visible').all()) await b.click();
+    assert.ok(!/\$\d/.test(await p.page.locator('body').innerText()), 'no dollar amount in ' + look);
+  }
+  assert.strictEqual(await p.page.locator('.dial').count(), 0, 'Plain draws the cache hit as bars');
 });
 
 pageTest('the Lobby shows no dollar amount, in a card or a Table', () => full, async (p) => {
