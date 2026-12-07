@@ -1,0 +1,239 @@
+{
+  "exhibit_version": "0.1.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "5ae60c16c876528eb52def326ceb7d7e4218e1de012822bb920f8fc26e04c420"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1252,
+  "base": "6324b7f21bc2877a6a91e3f1b877a07763dcd239",
+  "head": "a7de09d645a54f9531062e025a08d400bd144c35",
+  "classification": {
+    "kinds": [
+      "code",
+      "docs",
+      "needs-you",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 2637,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 2647,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 1260842
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "openapi",
+        "run": "npm ci --ignore-scripts --no-audit --no-fund && node relay/test/run.js relay/test/openapi.test.js"
+      },
+      "kinds": [
+        "docs"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/openapi/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 4742
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/browser/metrics.test.js",
+          "relay/test/metrics-dials.test.js",
+          "relay/test/room-health.test.js"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/comment-paths.test.js > test > each repo file a code comment names exists",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/metrics-dials.test.js > test > every card of the Plain page is on a floor of the Lobby, once",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/room-health.test.js > test > Needs you shows one memory item with the top groups: for 5 minutes at 85%, and for a killed program, which wins",
+            "on_base": "did_not_load",
+            "files": [
+              "relay/test/room-health.test.js"
+            ]
+          },
+          {
+            "name": "relay/test/room-health.test.js > test > a gap in the samples ends the run, and a sampler that stopped clears the item",
+            "on_base": "did_not_load",
+            "files": [
+              "relay/test/room-health.test.js"
+            ]
+          },
+          {
+            "name": "relay/test/room-health.test.js > test > file cache does not make memory high: only what the programs hold counts",
+            "on_base": "did_not_load",
+            "files": [
+              "relay/test/room-health.test.js"
+            ]
+          },
+          {
+            "name": "relay/test/room-health.test.js > test > limit hits and killed programs are counted per hour from the counters, and a counter that restarts counts its new value",
+            "on_base": "did_not_load",
+            "files": [
+              "relay/test/room-health.test.js"
+            ]
+          },
+          {
+            "name": "relay/test/room-health.test.js > test > memory at 85% of the limit for 5 minutes in a row is high; it is not before, and it clears when memory falls",
+            "on_base": "did_not_load",
+            "files": [
+              "relay/test/room-health.test.js"
+            ]
+          },
+          {
+            "name": "relay/test/room-health.test.js > test > points older than 14 days are dropped, and a damaged file reads as empty",
+            "on_base": "did_not_load",
+            "files": [
+              "relay/test/room-health.test.js"
+            ]
+          },
+          {
+            "name": "relay/test/room-health.test.js > test > the answer holds memory in MB, the peak, the highest process counts of each bucket, and the groups",
+            "on_base": "did_not_load",
+            "files": [
+              "relay/test/room-health.test.js"
+            ]
+          },
+          {
+            "name": "relay/test/room-health.test.js > test > the route answers health, and Needs you shows the memory item from made-up cgroup and /proc folders",
+            "on_base": "did_not_load",
+            "files": [
+              "relay/test/room-health.test.js"
+            ]
+          },
+          {
+            "name": "relay/test/room-health.test.js > test > the sample counts Claude sessions, Chrome, and node in task checkouts, with those of a done task, from /proc",
+            "on_base": "did_not_load",
+            "files": [
+              "relay/test/room-health.test.js"
+            ]
+          },
+          {
+            "name": "relay/test/room-health.test.js > test > the sample takes program memory (anon) as used, and the cgroup's own peak, limit and counters",
+            "on_base": "did_not_load",
+            "files": [
+              "relay/test/room-health.test.js"
+            ]
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/metrics-dials.test.js > test > an arc path starts and ends at the sweep angles, and flags a long arc as large",
+          "relay/test/metrics-dials.test.js > test > each dial reads green, amber or red on each side of its limits",
+          "relay/test/metrics-dials.test.js > test > every card id on a floor has a drawing function",
+          "relay/test/metrics-dials.test.js > test > flip letters split a reading into one tile for each character",
+          "relay/test/metrics-dials.test.js > test > merges today is amber from 75% of the cap and red from 92%, whatever the cap",
+          "relay/test/metrics-dials.test.js > test > the eight readings come from the numbers GET /metrics already gives",
+          "relay/test/metrics-dials.test.js > test > the needle sits at the start of the sweep at the minimum, at the end at the maximum, and stops there past either",
+          "relay/test/metrics-dials.test.js > test > the page shows no dollar amount",
+          "relay/test/metrics-dials.test.js > test > the zone arcs cover the whole scale in order, and are drawn the right way round",
+          "relay/test/metrics-dials.test.js > test > the zone limits are the ones in the ticket",
+          "relay/test/metrics-dials.test.js > test > with no data every dial says so and shows no zone, rather than a false zero"
+        ],
+        "did_not_load_on_base": [
+          "relay/test/room-health.test.js"
+        ]
+      },
+      "author": "builder",
+      "duration_ms": 1258614
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]js$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; npm ci --ignore-scripts --no-audit --no-fund > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 node relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 455
+    }
+  ],
+  "verdict": "meets_policy",
+  "gaps": [],
+  "checks_by_author": {
+    "builder": 4,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "node": "26.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-07T16:05:00.526Z"
+}
