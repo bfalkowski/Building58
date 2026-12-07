@@ -56,10 +56,8 @@ if [ -n "$FAKE_CLAUDE_SLOW_START" ]; then
   early="$early$piece"  # a newer bash keeps what came before the time ran out, with no newline
   [ -n "$early" ] && echo "EARLY[$early]"
 fi
-# With FAKE_CLAUDE_REPROMPT set, it draws its prompt again after each line it echoes, as a real one does after
-# each turn. Without it the one prompt it drew at start scrolls out of the relay's 16 KB screen tail once a
-# few long notes were typed, and the relay then waits for a prompt that is no longer shown (no_prompt). Notes
-# quote the checkout's path, so a Dev checkout under a long path reaches that sooner than CI does.
+# It draws its prompt again after each line it echoes, as a real one does after each turn and keeps it in view. The
+# relay reads the prompt sign from the rows in view (relay/screen.js), so a prompt drawn once at start would scroll away.
 # With FAKE_CLAUDE_NO_PROMPT set, it draws no prompt at start, as a relay that took a real one back after a
 # restart can keep only its status line. Like a real one, it draws its prompt when the terminal is resized,
 # and says REDRAWN so a test can count the redraws.
@@ -109,7 +107,7 @@ while IFS= read -r line; do
     printf '\xe2\x9d\xaf %s\n' "$line"; continue
   fi
   echo "${how}GOT[$line]"; [ "$line" = "/exit" ] && exit 0
-  [ -n "$FAKE_CLAUDE_REPROMPT" ] && printf '\xe2\x9d\xaf \n'
+  printf '\xe2\x9d\xaf \n'
   if [ "$line" = "/still" ] && [ -n "$spin" ]; then kill "$spin" 2>/dev/null; spin=''; fi
   if [ "$line" = "/job" ] && [ -z "$job" ]; then
     bash -c 'source "$HOME/.claude/shell-snapshots/snapshot-bash-fake.sh" 2>/dev/null || true; sleep 60; :' &
@@ -118,6 +116,8 @@ while IFS= read -r line; do
   if [ "$line" = "/nojob" ] && [ -n "$job" ]; then pkill -P "$job" 2>/dev/null; kill "$job" 2>/dev/null; job=''; fi
   # /slept prints what a real one says when the computer slept in its turn.
   if [ "$line" = "/spew" ]; then awk 'BEGIN { for (i = 0; i < 3000; i++) printf "spew %d %0100d\r\n", i, 0; print "SPEW-END" }'; fi
+  # /cls clears the screen and draws the prompt, as a menu does when it closes.
+  if [ "$line" = "/cls" ]; then printf '\e[2J\e[H\xe2\x9d\xaf \n'; fi
   if [ "$line" = "/slept" ]; then echo "Your computer went to sleep mid-response"; printf '\xe2\x9d\xaf \n'; fi
   if [ "$line" = "/helper" ]; then sleep 60 & fi
   # /env prints its environment, so a test can see what a session was given.

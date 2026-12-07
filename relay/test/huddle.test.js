@@ -321,8 +321,9 @@ test('nothing is typed while a menu is on screen, though the hooks say idle', as
   // Picking from it by number is not text in the prompt.
   await R.call('POST', '/terminals/' + a.id + '/input', { data: '1' });
   assert.strictEqual((await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === a.id).state, 'idle');
-  // Esc closes it, and its words are still in the output.
+  // Esc closes it, and the screen is cleared, as a closed menu is: words in the output do not count.
   await R.call('POST', '/terminals/' + a.id + '/input', { data: '\x1b' });
+  await R.call('POST', '/terminals/' + a.id + '/input', { data: '\x15/cls\r' });
   await settled();
   await huddle({ ask: true });
   await until(async () => (await typed(a)).includes('HUDDLE-'), 'the question to go in once it has closed');
