@@ -15,7 +15,7 @@ const runs = require('../../autopilot-runs.js');
 const HOUR = 3600000, NOW = Date.now();
 const ago = (h) => NOW - h * HOUR;
 const iso = (at) => new Date(at).toISOString();
-const MERGED_AGO = [30, 20, 10];
+const MERGED_AGO = [20, 1];
 const MERGED_TODAY = MERGED_AGO.filter((h) => iso(ago(h)).slice(0, 10) === iso(NOW).slice(0, 10)).length;
 const PR = (n) => 'https://github.com/o/r/pull/' + n;
 const ZERO = { npmInstalls: 0, packageNotFound: 0, noActionPrompts: 0, joinedPrompts: 0, blockedSleep: 0, monitorNoSchema: 0, wrongToolName: 0, ticketNoPriority: 0, ticketLongTitle: 0 };
@@ -27,8 +27,8 @@ function seeded() {
   fs.mkdirSync(dir, { recursive: true });
   const run = (id, ticket, from, extra) => Object.assign(runs.start({ task: id, ticket, kind: 'bug', at: ago(from) }), extra);
   const made = {
-    a1b2c1: run('a1b2c1', 'T-1', 6, { prAt: iso(ago(5)), mergedAt: iso(ago(1)), mergedBy: 'Autopilot', pr: PR(1) }),
-    a1b2c2: run('a1b2c2', 'T-2', 30, { prAt: iso(ago(29)), mergedAt: iso(ago(20)), mergedBy: 'person', handed: { reason: 'protected-file', at: iso(ago(28)) }, pr: PR(2) }),
+    a1b2c1: run('a1b2c1', 'T-1', 6, { prAt: iso(ago(5)), mergedAt: iso(ago(MERGED_AGO[1])), mergedBy: 'Autopilot', pr: PR(1) }),
+    a1b2c2: run('a1b2c2', 'T-2', 30, { prAt: iso(ago(29)), mergedAt: iso(ago(MERGED_AGO[0])), mergedBy: 'person', handed: { reason: 'protected-file', at: iso(ago(28)) }, pr: PR(2) }),
     a1b2c3: run('a1b2c3', 'T-3', 3, { blocked: { reason: 'dev-gone', at: iso(ago(2)) } })
   };
   const task = (id, ticket, from, to) => ({ id, ticket, title: 'A title', brief: 'A brief', state: 'done', repo: '/r', pr: PR(Number(id.slice(-1))), createdAt: iso(ago(from)), history: [{ at: iso(ago(from)), type: 'created' }, { at: iso(ago(from - 1)), type: 'moved', to: 'in_review', by: 'relay' }, { at: iso(ago(to)), type: 'merged', pr: PR(1) }, { at: iso(ago(to)), type: 'moved', to: 'done', by: 'Autopilot' }] });
@@ -42,7 +42,7 @@ function seeded() {
   fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: desks }, room, reviews: [], traces: [{ id: 'd1', at: ago(5), ticket: 'T-1', task: 'a1b2c1', counts: { ...ZERO, blockedSleep: 2 } }, { id: 'd2', at: ago(4), ticket: 'T-2', task: 'a1b2c2', counts: ZERO }], wakes: [{ id: 'w1', at: ago(5), role: 'pm', groups: [{ group: 'pm-check', kind: null, turns: 3, steps: 9, input: 90, cacheRead: 900000, cacheWrite: 2000, output: 300, usd: 1.5 }, { group: 'stuck', kind: 'dev-idle', turns: 1, steps: 2, input: 20, cacheRead: 1000, cacheWrite: 0, output: 50, usd: 0.1 }], steps: 11, context: { median: 120000, max: 300000 }, compactions: 1 }], pm: [{ at: ago(2), checked: 4, held: 1, closed: 1, merged: 1, moved: 1, hoursSaved: 5 }], at: 0 }));
   const merge = (n, mergedAt, firstCommitAt) => ({ pr: n, sha: String(n).repeat(40).slice(0, 40), mergedAt: iso(mergedAt), firstCommitAt: iso(firstCommitAt), revert: null });
   const update = (endedAt, prs) => ({ startedAt: iso(endedAt - 60000), endedAt: iso(endedAt), from: 'a'.repeat(40), to: 'b'.repeat(40), waitedMs: 0, result: 'done', commits: prs.map((x) => x.sha), prs });
-  const prs = [merge(1, ago(MERGED_AGO[0]), ago(34)), merge(2, ago(MERGED_AGO[1]), ago(21)), merge(3, ago(MERGED_AGO[2]), ago(12))];
+  const prs = [merge(1, ago(30), ago(34)), merge(2, ago(20), ago(21)), merge(3, ago(10), ago(12))];
   fs.writeFileSync(path.join(dir, 'updates.json'), JSON.stringify({ updates: [update(ago(29), [prs[0]]), update(ago(19), [prs[1]]), update(ago(9), [prs[2]])], reds: [{ repo: '/r', branch: 'main', sha: prs[1].sha, since: iso(ago(20)), restoredAt: iso(ago(19)) }] }));
   return home;
 }
