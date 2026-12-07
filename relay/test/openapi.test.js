@@ -80,7 +80,7 @@ test('each request schema has an example, and each example fits its schema', () 
     for (const e of examples) for (const p of api.check(api.SCHEMAS[name], e)) bad.push(name + ': ' + p);
   }
   assert.deepStrictEqual(bad, [], 'request schemas whose example is missing or does not fit');
-  assert.deepStrictEqual(api.check(api.SCHEMAS.TaskMove, { to: 'shipped' }), ['"to" is one of "building", "in_review", "changes_requested", "waiting_on_you", "done".'], 'the check above can tell a bad example');
+  assert.deepStrictEqual(api.check(api.SCHEMAS.TaskMove, { to: 'shipped' }), ['"to" is one of "building", "in_review", "queued", "changes_requested", "waiting_on_you", "done".'], 'the check above can tell a bad example');
 });
 
 test('the relay serves docs/openapi.json, each route in it answers, and a made-up one does not', async (t) => {

@@ -1,0 +1,82 @@
+'use strict';
+// 1334: Autopilot's merge through a GitHub merge queue (relay/merge-queue.js), through a real room with a fake
+// gh. gh pr merge adds the PR to the queue, so its task waits in "queued" and counts as merged only once GitHub says
+// MERGED. When the queue removes the PR, the task goes back to in_review with the reason, and its Dev is told which
+// check failed in the group.
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const test = require('node:test');
+const assert = require('node:assert');
+const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
+const { prBrief } = require('../../office/reviews.js');
+
+const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
+const PR = 'https://github.com/acme/widgets/pull/7';
+const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
+const queue = (isInMergeQueue) => ({ data: { repository: { pullRequest: { isInMergeQueue } } } });
+
+async function rig(t) {
+  const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
+  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
+  const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
+  sh(R.home, 'init', '-q', '--bare', origin);
+  fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
+  sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
+  sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
+  const merged = () => { try { return fs.readFileSync(path.join(ghDir, 'merged.log'), 'utf8'); } catch (e) { return ''; } };
+  const say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  const ap = async () => (await R.call('GET', '/autopilot')).body;
+  const taskOf = async () => (await R.call('GET', '/tasks')).body.tasks[0];
+  let answers = { prs: {}, api: {} };
+  const answer = (patch) => { answers = Object.assign({}, answers, patch); writeAnswers(ghDir, JSON.stringify(answers)); };
+  await R.call('POST', '/tickets', { title: 'Change it', repo });
+  await R.call('POST', '/autopilot', { on: true });
+  const task = await until(taskOf, 'Autopilot to start the ticket');
+  const wt = task.worktree, s = { id: task.owner.terminal, sessionId: task.owner.sessionId };
+  await until(async () => (await R.screen(s.id)).includes('GOT['), 'the task brief');
+  await say(s, 'UserPromptSubmit');
+  await say(s, 'Stop');
+  fs.writeFileSync(path.join(wt, 'a.txt'), 'change\n');
+  sh(wt, 'add', '.');
+  sh(wt, 'commit', '-qm', 'change');
+  pushHead(wt, origin, 7);
+  sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
+  const head = sh(wt, 'rev-parse', 'HEAD');
+  answer({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], graphql: queue(true) } });
+  await say(s, 'PostToolUse', { pr_url: PR, cwd: wt });
+  const r = await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: prBrief(PR) });
+  assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+  const token = { 'X-Office-Token': await until(() => { try { return sessionToken(r.body.sessionId); } catch (e) { return null; } }, 'its token') };
+  assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind: 'merge' }, token)).status, 200);
+  await say(r.body, 'UserPromptSubmit');
+  await say(r.body, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-101' } });
+  await say(r.body, 'Stop');
+  await until(() => merged().includes(PR + ' --merge --match-head-commit ' + head), 'the merge call');
+  await until(async () => (await taskOf()).state === 'queued', 'the task to wait in queued');
+  return { R, ap, taskOf, answer, answers: () => answers, head, s, merged };
+}
+
+test('a PR in the merge queue is queued, and done and counted only once GitHub says MERGED', async (t) => {
+  const { ap, taskOf, answer, answers, head } = await rig(t);
+  assert.strictEqual((await ap()).mergedToday, 0, 'a PR in the queue is not a merge that landed');
+  assert.strictEqual((await taskOf()).state, 'queued');
+  assert.ok(/merge queue/.test((await ap()).prs.find((x) => x.pr === PR).why), JSON.stringify((await ap()).prs));
+  answer({ prs: { [PR]: Object.assign({}, answers().prs[PR], { state: 'MERGED', headRefOid: head }) } });
+  await until(async () => (await taskOf()).state === 'done', 'the task to be done once GitHub says MERGED');
+  assert.strictEqual((await ap()).mergedToday, 1);
+});
+
+test('a PR the merge queue removes goes back to in_review with the reason, and its Dev is told which check failed', async (t) => {
+  const { R, ap, taskOf, answer, s, merged } = await rig(t);
+  const failedJobs = JSON.stringify({ jobs: [{ name: 'pipeline', conclusion: 'failure' }, { name: 'secret-scan', conclusion: 'success' }] });
+  answer({ api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], graphql: queue(false) }, runs: [{ databaseId: 55, workflowName: 'CI', conclusion: 'failure', url: 'https://github.com/acme/widgets/actions/runs/55', headBranch: 'gh-readonly-queue/main/pr-7-abc' }], logs: { 55: failedJobs } });
+  await until(async () => (await taskOf()).state === 'in_review', 'the task to go back to in_review');
+  const why = (await ap()).prs.find((x) => x.pr === PR).why;
+  assert.ok(/removed PR #7: its group failed at CI, pipeline/.test(why), why);
+  await until(async () => /GOT\[The merge queue removed your PR .*failed at CI, pipeline/.test(await R.screen(s.id)), 'its Dev to be told the failed check');
+  assert.strictEqual((await ap()).mergedToday, 0);
+  assert.strictEqual(merged().trim().split('\n').length, 1, 'the PR is not queued again at the same commit');
+});

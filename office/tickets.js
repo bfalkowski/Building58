@@ -55,7 +55,7 @@
   const repoIn = $('ticket-repo');
   repoIn.value = readStored('office.taskRepo') || '';
 
-  const STATE_WORDS = { building: 'building', in_review: 'in review', changes_requested: 'changes requested', waiting_on_you: 'waiting on you', done: 'done' };
+  const STATE_WORDS = { building: 'building', in_review: 'in review', queued: 'queued', changes_requested: 'changes requested', waiting_on_you: 'waiting on you', done: 'done' };
   const PIPELINE_WORDS = { red: 'pipeline failed', pending: 'pipeline running', none: 'no pipeline', unknown: 'pipeline unknown' };
   function pipelineNote(t) {
     const p = t.task && t.task.pipeline;
