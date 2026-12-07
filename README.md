@@ -43,7 +43,9 @@ The room runs on a network with no route out except one: the egress proxy, a sec
 
 The proxy starts in log mode (`EGRESS_MODE=log`): it lets every host through and writes each one off the list as `would refuse` to the room's log (`docker compose logs room`, or `docker compose logs egress`). Read that log for a day. To enforce the list, add each host the log shows the room needs, set `EGRESS_MODE=enforce` in `.env`, and run `docker compose up -d --build`. A refused host then gets a 403 and shows as `refused <host>:443` in the same log.
 
-To add a host, add its name to `relay/egress-hosts.json`, the one list, and rebuild with `docker compose up -d --build`. The proxy reads the list at start. The room page is published by a third container, the front, on `127.0.0.1` only.
+To add a host, add its name to `relay/egress-hosts.json`, the one list, and rebuild with `docker compose up -d --build`. The proxy reads the list at start. If you set `RELAY_ALERT_URL` in `.env` (an ntfy topic or a Slack webhook), the room sends its one alert about a Claude sign-in failure to that host, so add the host to the same list, such as `ntfy.sh` or `hooks.slack.com`, and rebuild. In enforce mode an alert to a host not on the list is refused and logged as a failed send; the pause still happens.
+
+The room page is published by a third container, the front, on `127.0.0.1` only.
 
 ### On a server
 
