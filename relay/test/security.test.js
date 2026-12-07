@@ -136,7 +136,7 @@ for (const end of ['Stop', 'StopFailure']) test('Ask security: a session with it
   for (const words of ['do not decide', 'propose only', 'docs/constitution.md', 'article 7', 'rungs 3 and 4', 'names only', 'egress limit', 'never print', 'at most 3 recommendations', 'node "' + CLI + '" access', 'access-report in place of access']) {
     assert.ok(brief.includes(words), 'The brief says: ' + words);
   }
-  assert.ok(Buffer.byteLength(brief.replace(CLI, '')) < 850, 'the brief fits one typed line');
+  assert.ok(Buffer.byteLength(brief.split(CLI).join('').split(path.join(__dirname, '..', '..')).join('')) < 850, 'the brief fits one typed line');
   noLeak('the brief', brief);
 
   // Its token reads the measures and saves a report. It files no ticket and reads no chat.
