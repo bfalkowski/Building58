@@ -74,7 +74,7 @@
     b.addEventListener('click', function () {
       t.hidden = !t.hidden;
       b.textContent = t.hidden ? 'Table' : 'Chart';
-      c.querySelectorAll('svg, .legend, .dora, .lobby-body').forEach(function (x) { x.style.display = t.hidden ? '' : 'none'; });
+      c.querySelectorAll('svg, .legend, .dora, .lobby-body, .facts').forEach(function (x) { x.style.display = t.hidden ? '' : 'none'; });
     });
   }
   function axis(svg, W, H, L, B, T, max, steps, fmt) {
@@ -522,7 +522,7 @@
   }
   function facts(c, rows) {
     var t = document.createElement('table');
-    t.className = 'data facts';
+    t.className = 'facts';
     t.innerHTML = rows.map(function (r) { return '<tr' + (r[2] ? ' class="warn"' : '') + '><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('');
     c.appendChild(t);
   }
@@ -536,6 +536,7 @@
       rows = rows.concat([['Session host memory', h.memoryMb + ' MB' + (h.peakMb === null ? '' : ' (peak ' + h.peakMb + ' MB)')], ['Session host CPU time', h.cpuSeconds === null ? 'n/a' : Math.round(h.cpuSeconds / 6) / 10 + ' min'], ['Sessions held, against the relay', h.held + ' of ' + h.relayHolds, h.held !== h.relayHolds], ['Zombies', h.zombies], ['Open files', h.openFiles === null ? 'n/a' : h.openFiles], ['Socket answers', h.socketAnswers ? 'yes' : 'no', !h.socketAnswers], ['Restore after the last start', restore, h.restore.failed > 0]]);
     } else rows.push(['Session host', 'not running']);
     facts(c, rows);
+    table(c, ['Measure', 'Value'], rows);
     var words = [u.warning].concat(h ? h.warnings : []).filter(Boolean);
     if (words.length) { var w = document.createElement('p'); w.className = 'q warning'; w.textContent = words.join(' '); c.appendChild(w); }
   }
@@ -543,8 +544,9 @@
     var rs = d.health.restarts, names = { oom: 'Out of memory', restart: 'A restart or a new image', unknown: 'Unknown' };
     var c = card('health-restarts', 'Container restarts', 'Each time the container started again, with the cause when the relay can tell. Out of memory: the system killed programs near the last reading, or memory was at 95% of the limit. A restart or a new image: the relay was told to stop first. Unknown: neither, such as a crash or a power cut. The relay keeps the last 20.');
     if (!rs.length) return empty(c, 'No restarts seen yet');
-    table(c, ['Time', 'Cause'], rs.map(function (r) { return [whenText(r.at), names[r.cause] || r.cause]; }));
-    c.querySelector('table.data').hidden = false;
+    var rows = rs.map(function (r) { return [whenText(r.at), names[r.cause] || r.cause]; });
+    facts(c, rows);
+    table(c, ['Time', 'Cause'], rows);
   }
   function drawFindings(d) {
     var f = d.findings, c = card('findings', 'Review findings by label', f.total ? f.total + ' findings. ' + (f.fixNowShare === null ? '' : f.fixNowShare + '% are fix now.') : 'What reviewers found, by label, with the share to fix now and the false alarms.', true);
