@@ -370,6 +370,9 @@ every kind of ticket, not one:
    rights: stop a session the Floor calls safe to stop, move a task to Done once its PR has
    merged, and ask the relay to review a task's PR. You approve tickets and do the work it puts
    in Waiting on you.
+6. **Autopilot with evidence.** Autopilot also waits for Exhibit's verdict on the PR's head
+   commit before it merges. It waits for the nightly Exhibit run to store one. When the verdict is
+   not `meets_policy`, it leaves the merge to you.
 
 The main office runs at level 5. A level is a set of switches, and the person can still change
 each switch by hand. When the switches match no level, the panel shows the level as custom.
