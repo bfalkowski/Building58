@@ -9,6 +9,8 @@
 // relay. Its list reply says which version of the messages it speaks (relay/session-host.js). When that
 // is not this relay's, connect() says so in the log, versionGap() tells the Update panel, and a message
 // the host's version does not know is not sent.
+// versions() gives the relay's and the host's (null before the host answers), and held() the sessions this relay thinks
+// it has, taken back or waiting to be, for the Health floor of Metrics (relay/uptime-plan.js).
 'use strict';
 const net = require('net');
 const host = require('./session-host.js');
@@ -33,6 +35,8 @@ function send(msg) {
   conn.write(JSON.stringify(msg) + '\n');
 }
 const versionGap = () => (hostVersion !== null && hostVersion !== host.VERSION ? { host: hostVersion, relay: host.VERSION } : null);
+const versions = () => ({ relay: host.VERSION, host: hostVersion });
+const held = () => sessions.size + live.size;
 function gapWords() {
   const gap = versionGap();
   return gap && 'The session host runs version ' + gap.host + ' of its messages, and this relay speaks version ' + gap.relay + '. Stop and start the office to use the new host.';
@@ -129,4 +133,4 @@ function dropUnclaimed(log) {
 const onLost = (fn) => { lost = fn; };
 function close() { closing = true; if (conn) conn.end(); }
 
-module.exports = { connect, endJob, versionGap, gapWords, spawn, peek, adopt, dropUnclaimed, onLost, close, isReady: () => ready && !!conn && !conn.destroyed };
+module.exports = { connect, endJob, versions, held, versionGap, gapWords, spawn, peek, adopt, dropUnclaimed, onLost, close, isReady: () => ready && !!conn && !conn.destroyed };

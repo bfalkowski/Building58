@@ -461,6 +461,8 @@ function start(channel, body, ctx, onExit, own) {
     if (!resume) args.push(...skills.modelArgs(role));
     if (role) skills.notice(channel);
     const settings = { statusLine: STATUS_LINE };
+    const walls = require('./seat-folder.js').deny(role);
+    if (walls.length) settings.permissions = { deny: walls };
     if (!global) settings.hooks = hook.hookSettings({ key: HOOK_KEY, url: 'http://localhost:' + ctx.port, channel });
     args.push('--settings', JSON.stringify(settings));
     const env = sessionEnv.build(process.env, {
@@ -502,8 +504,31 @@ function noteUsageLimit(channel, t, buf) {
 }
 function checkUsageLimit(channel, t) {
   if (t.state === 'working' || !t.limitTail) return;
+  if (pausePlan.signInFailure(t.limitTail)) {
+    if (pause.fromSignIn(channel, plainName(t.who) || 'a session')) t.limitTail = '';
+    return;
+  }
   const found = pausePlan.usageLimit(t.limitTail, Date.now());
   if (found && pause.fromUsageLimit(channel, found.at, plainName(t.who) || 'a session')) t.limitTail = '';
+}
+const TRANSCRIPT_SEEN = 65536;
+function checkSignInTail(channel, t, text) {
+  if (pausePlan.signInInTail(text, Date.now())) pause.fromSignIn(channel, plainName(t.who) || 'a session');
+}
+function checkSignInTranscript(channel, t, ev) {
+  const file = ev && ev.transcript_path;
+  if (typeof file !== 'string' || !path.isAbsolute(file) || !file.endsWith('.jsonl')) return;
+  let fd = null;
+  try {
+    fd = fs.openSync(file, 'r');
+    const size = fs.fstatSync(fd).size, len = Math.min(size, TRANSCRIPT_SEEN), buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, size - len);
+    checkSignInTail(channel, t, buf.toString('utf8'));
+  } catch {
+    return;
+  } finally {
+    if (fd !== null) fs.closeSync(fd);
+  }
 }
 pause.onPause((p, fresh) => {
   if (!p.now || !fresh) return;
@@ -706,7 +731,7 @@ function noteHook(channel, ev) {
   if (['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop'].includes(name)) t.movedAt = Date.now();
   if (name === 'UserPromptSubmit' || (name === 'PreToolUse' && !ev.agent_id)) { t.state = 'working'; t.message = null; t.turnAt = Date.now(); t.stuck = null; t.onMain = null; }
   else if (name === 'PreToolUse') { if (t.state === 'waiting') { t.state = 'working'; t.message = null; } }
-  else if (name === 'Stop' || name === 'StopFailure' || name === 'SessionEnd') { t.state = 'idle'; t.message = null; if (name === 'Stop') t.onMain = heldCommit(ev); checkUsageLimit(channel, t); }
+  else if (name === 'Stop' || name === 'StopFailure' || name === 'SessionEnd') { t.state = 'idle'; t.message = null; if (name === 'Stop') t.onMain = heldCommit(ev); if (name !== 'SessionEnd') checkSignInTranscript(channel, t, ev); checkUsageLimit(channel, t); }
   else if (name === 'Notification' && asksQuestion(ev)) { if (t.state !== 'waiting') t.waitingAt = Date.now(); t.answeredAt = null; t.state = 'waiting'; t.message = ev.message || null; }
   if (name === 'PreToolUse' && !ev.agent_id) t.toolAt = Date.now();
   else if (['PostToolUse', 'PostToolUseFailure', 'UserPromptSubmit', 'Stop', 'StopFailure', 'SessionEnd'].includes(name) && !(name === 'PostToolUse' && ev.agent_id)) t.toolAt = null;
@@ -1016,4 +1041,4 @@ function agentFor(req) {
 const all = (channel) => [...termsOf(channel).values()].filter((t) => !t.exited);
 const everyone = () => [...channels.values()].flatMap((terms) => [...terms.values()].filter((t) => !t.exited));
 
-module.exports = { noteUsageLimit, checkUsageLimit, setLead, screenOf, isClosing: () => closing, isUpdating: () => updating(), DESKS: MAX_TERMINALS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
+module.exports = { noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, isClosing: () => closing, isUpdating: () => updating(), DESKS: MAX_TERMINALS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };

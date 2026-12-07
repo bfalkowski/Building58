@@ -10,7 +10,7 @@ const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const { managerBrief } = require('./manager-brief.js');
 
-const ROOT = path.join(__dirname, '..');
+const seatFolder = require('./seat-folder.js');
 const CLI = path.join(__dirname, 'ticket.js');
 const RETRY_MS = Number(process.env.RELAY_MANAGER_SEAT_RETRY_MS) >= 1 ? Number(process.env.RELAY_MANAGER_SEAT_RETRY_MS) : 5000;
 const MAX_WAIT_MS = 60 * 1000;
@@ -35,7 +35,7 @@ function ensure(channel) {
   if (sits(channel)) return;
   starting.add(channel);
   try {
-    const r = terminal.start(channel, { cwd: ROOT, title: 'Manager', role: 'manager' }, ctxOf);
+    const r = terminal.start(channel, { cwd: seatFolder.dirOf('manager'), title: 'Manager', role: 'manager' }, ctxOf);
     if (r.status < 400) {
       startedAt.set(channel, Date.now());
       ctxOf.log('Started the manager on ' + channel + '.');

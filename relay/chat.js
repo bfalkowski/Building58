@@ -412,8 +412,9 @@ function tick() {
     if (changed) save();
   }
 }
+const channels = () => [...new Set([...Object.keys(store), ...tasks.channels()])];
 function announceAll(text) {
-  for (const channel of new Set([...Object.keys(store), ...tasks.channels()])) announce(channel, text);
+  for (const channel of channels()) announce(channel, text);
 }
 const hhmm = (iso) => iso.slice(11, 16);
 function announceStart(channel) {
@@ -456,4 +457,4 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { handle, noteHook, failureRooms, openFailureRoom, sayIn, archiveFailureRoom, roomOf, reviewNews, onFindTicket, openTicketRoom, deleteTicketRoom, started, poll, announce, announceAll, prMerged, prClosed, nameOf };
+module.exports = { channels, handle, noteHook, failureRooms, openFailureRoom, sayIn, archiveFailureRoom, roomOf, reviewNews, onFindTicket, openTicketRoom, deleteTicketRoom, started, poll, announce, announceAll, prMerged, prClosed, nameOf };

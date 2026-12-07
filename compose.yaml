@@ -10,19 +10,53 @@ services:
     environment:
       PORT: ${ROOM_PORT:-8787}
       RELAY_IN_CONTAINER: "1"
+      # Every HTTPS request of the room and its sessions goes through the egress service below. localhost stays direct.
+      HTTPS_PROXY: http://egress:3128
+      https_proxy: http://egress:3128
+      NO_PROXY: localhost,127.0.0.1,::1
+      no_proxy: localhost,127.0.0.1,::1
+      # With this, Claude Code talks to Anthropic only, so the host list stays short.
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+      EGRESS_LOG: /home/node/egress/refused.log
     # Only this computer: the room page can run any command in the container.
     ports:
       - "127.0.0.1:${ROOM_PORT:-8787}:8800"
     restart: unless-stopped
     cpus: ${ROOM_CPUS:-4}
     mem_limit: ${ROOM_MEMORY:-8g}
+    depends_on:
+      egress:
+        condition: service_healthy
     volumes:
+      - egress:/home/node/egress:ro
       - building58:/home/node/building58
       - state:/home/node/.office-world
       - claude:/home/node/.claude
       - repos:/home/node/repos
 
+  # The egress proxy (relay/egress-proxy.js): the only host the room's HTTPS requests may reach, from the list in
+  # relay/egress-hosts.json. EGRESS_MODE=log (the default) lets every host through and logs each one off the list as
+  # "would refuse"; read it with docker compose logs egress, or in the room's log. EGRESS_MODE=enforce refuses them.
+  # It has no env_file, so it holds no token. The room is not yet on a network with no other route out.
+  egress:
+    image: ghcr.io/bfalkowski/building58:${BUILDING58_VERSION:-latest}
+    build: .
+    entrypoint: ["/usr/bin/tini", "--", "node", "/opt/building58/relay/egress-proxy.js"]
+    environment:
+      EGRESS_MODE: ${EGRESS_MODE:-log}
+      EGRESS_LOG: /home/node/egress/refused.log
+      RELAY_ACCESS_TEAM: ${RELAY_ACCESS_TEAM:-}
+    restart: unless-stopped
+    volumes:
+      - egress:/home/node/egress
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(3128, '127.0.0.1').on('connect', () => process.exit(0)).on('error', () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
 volumes:
+  egress:
   building58:
   state:
   claude:

@@ -38,6 +38,7 @@
     '2': ['stalls', 'waits', 'findings', 'traces', 'refused', 'leftovers'],
     '3': ['desks', 'lead', 'pm'],
     '4': ['wakes', 'tokens-day', 'tokens-roles'],
+    h: ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts'],
     b: ['cpu', 'delay', 'memory', 'dora']
   };
   const FLOORS = [
@@ -45,6 +46,7 @@
     { id: '2', name: 'Trouble' },
     { id: '3', name: 'People' },
     { id: '4', name: 'Tokens' },
+    { id: 'h', name: 'Health' },
     { id: 'b', name: 'Plant room' }
   ];
 

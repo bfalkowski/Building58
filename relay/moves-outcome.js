@@ -3,6 +3,7 @@
 // tickets are due and says it. The numbers are the Improving card's (relay/metrics.js). Each ticket is posted once:
 // the relay keeps the tickets it posted, and what each post said (the tile name, the two numbers, the outcome and the
 // time), in RELAY_MOVES_OUTCOME_FILE (moves-outcome.json in the state folder), so the list stays after a restart.
+// The result is saved before the note is posted, so a post that fails still shows its outcome and is not repeated.
 // listOf() gives the Metrics page its list. When the tickets cannot be read it throws, and relay/metrics.js answers
 // moves: null. It takes { signal }: aborting it kills the gh read that list started.
 'use strict';

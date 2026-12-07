@@ -166,6 +166,47 @@ pageTest('the failure modes card shows each count as a share of the day\'s Dev s
   assert.deepStrictEqual(p.errors, []);
 });
 
+const withMoves = async (p, moves) => {
+  await p.page.route(/\/metrics\?(?!.*format=)/, async (route) => {
+    const got = await route.fetch();
+    const body = await got.json();
+    body.moves = moves;
+    await route.fulfill({ response: got, json: body });
+  });
+};
+
+pageTest('the Improvements card says the tickets could not be read when moves is null, and that none has a Moves line when it is empty', () => full, async (p) => {
+  await withMoves(p, null);
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  assert.strictEqual(await p.page.locator('#chart-moves').getAttribute('data-empty'), '1');
+  assert.match(await p.page.locator('#chart-moves .empty').innerText(), /could not read the tickets/);
+  await p.page.unroute(/\/metrics\?(?!.*format=)/);
+  await withMoves(p, []);
+  await p.page.reload();
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  assert.strictEqual(await p.page.locator('#chart-moves').getAttribute('data-empty'), '1');
+  assert.match(await p.page.locator('#chart-moves .empty').innerText(), /No ticket has a Moves line yet/);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('the Improvements card draws a tile and a Table row for each ticket, with the numbers only for kept and no change, and a hint for not yet', () => full, async (p) => {
+  const row = (ticket, outcome, was, now) => ({ ticket, title: 'Title ' + ticket, status: 'done', measure: 'Review rounds per PR', outcome, was, now, unit: '%', at: null });
+  await withMoves(p, [row('9', 'not yet', null, null), row('7', 'kept', 3, 1), row('5', 'no change', 1, 4), row('3', 'no number', null, 2)]);
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const card = p.page.locator('#chart-moves');
+  assert.strictEqual(await card.getAttribute('data-empty'), null);
+  assert.deepStrictEqual(await card.locator('.tile .v').allTextContents(), ['not yet', 'kept', 'no change', 'no number']);
+  assert.deepStrictEqual(await card.locator('.tile .d').allTextContents(), ['Moves: Review rounds per PR. ', 'Moves: Review rounds per PR. 3% before, 1% after.', 'Moves: Review rounds per PR. 1% before, 4% after.', 'Moves: Review rounds per PR. ']);
+  assert.deepStrictEqual(await card.locator('.tile.better').count(), 1);
+  assert.match(await card.locator('.q').innerText(), /or more than 28 days ago, which the room does not post for/);
+  await card.locator('.tbl-btn').click();
+  const rows = (await card.locator('table.data tr').allInnerTexts()).map((r) => r.split('\t'));
+  assert.deepStrictEqual(rows.slice(1), [['9', 'Title 9', 'Review rounds per PR', 'not yet', '', ''], ['7', 'Title 7', 'Review rounds per PR', 'kept', '3', '1'], ['5', 'Title 5', 'Review rounds per PR', 'no change', '1', '4'], ['3', 'Title 3', 'Review rounds per PR', 'no number', '', '2']]);
+  assert.deepStrictEqual(p.errors, []);
+});
+
 pageTest('with no data, every chart says No data yet', () => bare, async (p) => {
   await metrics(bare, p);
   await p.page.waitForSelector('body[data-drawn="7d"]');
@@ -203,7 +244,7 @@ pageTest('a download the relay refuses shows its message and saves no file', () 
   assert.strictEqual(saved, false);
 });
 
-const PLAIN_CARDS = ['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'pm'];
+const PLAIN_CARDS = ['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts'];
 const lobby = (o, p) => p.page.goto(address(o));
 const ids = (p) => p.page.evaluate(() => [...document.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart));
 
@@ -270,7 +311,7 @@ pageTest('the Lobby shows the station board, eight dials each with a number, a z
   const tip = p.page.locator('#tip');
   await tip.waitFor({ state: 'visible' });
   assert.match(await tip.innerText(), /Reading\s+33\.3%[\s\S]*Good\s+under 15%[\s\S]*Act\s+over 22%/);
-  assert.deepStrictEqual(await p.page.locator('.gobar a').allTextContents(), ['Lobby', '1 Flow', '2 Trouble', '3 People', '4 Tokens', 'B Plant room']);
+  assert.deepStrictEqual(await p.page.locator('.gobar a').allTextContents(), ['Lobby', '1 Flow', '2 Trouble', '3 People', '4 Tokens', 'H Health', 'B Plant room']);
   assert.strictEqual(await p.page.locator('#chart-rounds .lamp.lit').count(), 1, 'the elevator lights one floor');
   assert.ok(await p.page.locator('#chart-outcomes .directory li').count() >= 3);
   assert.match(await p.page.locator('#notice-stall').innerText(), /top stall[\s\S]*Dev stopped with no PR[\s\S]*2 h lost, 1 time/i);
@@ -303,6 +344,7 @@ pageTest('every card of the Plain page is in the Lobby, on its floor, with its q
   assert.deepStrictEqual(floors['floor-1'], ['improving', 'moves', 'merged', 'per-ticket', 'where']);
   assert.deepStrictEqual(floors['floor-2'], ['stalls', 'waits', 'findings', 'traces', 'refused', 'leftovers']);
   assert.deepStrictEqual(floors['floor-3'], ['desks', 'lead', 'pm']);
+  assert.deepStrictEqual(floors['floor-h'], ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts']);
   assert.deepStrictEqual(floors['floor-b'], ['cpu', 'delay', 'memory', 'dora']);
   assert.deepStrictEqual(floors['floor-lobby'], ['rounds', 'outcomes']);
   for (const id of PLAIN_CARDS) {

@@ -4,7 +4,7 @@
 // The page has two looks, kept by office/metrics-look.js as data-look on <html>. Plain is every card in one
 // grid. Lobby (the start) draws the same cards, with the same ids, questions, tooltips and Table buttons, in
 // the building of office/metrics-dials.js: a board of flip letters, 8 dials, the review rounds as an
-// elevator panel and the outcomes as a directory, and the other cards on floors 1 to 4 and the Plant room.
+// elevator panel and the outcomes as a directory, and the other cards on floors 1 to 4, Health and the Plant room.
 // Lobby also has the Tokens floor's own cards, which Plain does not. No dollar amount is shown in either look.
 (function () {
   'use strict';
@@ -74,7 +74,7 @@
     b.addEventListener('click', function () {
       t.hidden = !t.hidden;
       b.textContent = t.hidden ? 'Table' : 'Chart';
-      c.querySelectorAll('svg, .legend, .dora, .lobby-body').forEach(function (x) { x.style.display = t.hidden ? '' : 'none'; });
+      c.querySelectorAll('svg, .legend, .dora, .lobby-body, .facts').forEach(function (x) { x.style.display = t.hidden ? '' : 'none'; });
     });
   }
   function axis(svg, W, H, L, B, T, max, steps, fmt) {
@@ -331,7 +331,7 @@
   function drawMoves(d) {
     var rows = d.moves || [];
     var unread = d.moves === null;
-    var c = card('moves', 'Improvements and their outcomes', 'Each ticket that said which number it should move, and what happened 14 days after it merged. Not yet means the 14-day post has not been made.', true);
+    var c = card('moves', 'Improvements and their outcomes', 'Each ticket that said which number it should move, and what happened 14 days after it merged. Not yet means the 14-day post has not been made: the ticket merged less than 14 days ago, or more than 28 days ago, which the room does not post for.', true);
     if (unread) return empty(c, 'The room could not read the tickets, so the list is not shown.');
     if (!rows.length) return empty(c, 'No ticket has a Moves line yet.');
     var box = document.createElement('div');
@@ -488,6 +488,66 @@
       table(mem, ['Time', 'Program MB', 'Cache MB', 'Total MB', 'Limit MB', 'Killed'], pts.map(function (p, i) { return [xs[i], p.programMb === null ? 'n/a' : p.programMb, p.cacheMb === null ? 'n/a' : p.cacheMb, p.memoryMb, p.limitMb, p.killed ? 'yes' : '']; }));
     }
   }
+  function drawHealthMemory(d) {
+    var h = d.health, pts = h.memory.points, xs = pts.map(function (p) { return timeText(p.at); }), hours = {};
+    h.memory.events.forEach(function (e) { hours[e.at.slice(0, 13)] = e; });
+    var gb = function (v) { return v >= 1024 ? (Math.round(v / 102.4) / 10) + ' GB' : Math.round(v) + ' MB'; };
+    var mem = card('health-memory', 'Memory used and the limit', 'Memory the programs hold, the line, with the file cache above it, against the most the container may use' + (h.memory.peakMb === null ? '.' : '. The peak since the container started is ' + gb(h.memory.peakMb) + '.') + ' A red mark is an hour with a program the system killed for lack of memory.');
+    if (!pts.length) empty(mem, 'No data yet');
+    else {
+      var view = pts.map(function (p) { var e = hours[p.at.slice(0, 13)]; return { memoryMb: p.currentMb, limitMb: p.limitMb, programMb: p.usedMb, cacheMb: Math.max(0, p.currentMb - p.usedMb), killed: !!(e && e.oomKills) }; });
+      legend(mem, ['Program memory', 'File cache', 'Limit', 'Killed'], [SERIES[2], 'color-mix(in srgb, ' + SERIES[2] + ' 25%, transparent)', 'var(--pane-strong)', '#d33']);
+      memoryChart(mem, xs, view, Math.max.apply(null, pts.map(function (p) { return Math.max(p.currentMb, p.limitMb); })), gb, function (p) { return p.programMb; });
+      table(mem, ['Time', 'Program MB', 'Total MB', 'Limit MB'], pts.map(function (p, i) { return [xs[i], p.usedMb, p.currentMb, p.limitMb]; }));
+    }
+    var ev = card('health-events', 'Limit hits and killed programs, per hour', 'How often the container hit its memory limit, and how many programs the system killed, in each hour. A hit is not a kill: the system first frees cache. Any bar here is worth a look.');
+    var rows = h.memory.events;
+    if (!rows.length) empty(ev, 'No data yet');
+    else {
+      legend(ev, ['Limit hits', 'Killed programs']);
+      stackedBars(ev, rows.map(function (e) { return timeText(e.at); }), [{ name: 'Limit hits', vals: rows.map(function (e) { return e.limitHits; }) }, { name: 'Killed programs', vals: rows.map(function (e) { return e.oomKills; }) }], String, { whole: true });
+      table(ev, ['Hour', 'Limit hits', 'Killed programs'], rows.map(function (e) { return [timeText(e.at), e.limitHits, e.oomKills]; }));
+    }
+  }
+  function drawHealthProcesses(d) {
+    var h = d.health, pts = h.processes.points, xs = pts.map(function (p) { return timeText(p.at); });
+    var c = card('health-processes', 'Processes', 'The most of each kind running in each period: Claude sessions, Chrome, and node processes in a task checkout. The table adds how many of those belong to a done task, which the relay stops.');
+    if (!pts.length) return empty(c, 'No data yet');
+    var names = ['Claude sessions', 'Chrome', 'node in a checkout'], keys = ['claude', 'chrome', 'node'];
+    legend(c, names);
+    var max = Math.max.apply(null, pts.map(function (p) { return sum(keys.map(function (k) { return p[k]; })); }));
+    stackedArea(c, xs, keys.map(function (k, i) { return { name: names[i], vals: pts.map(function (p) { return p[k]; }) }; }), Math.max(1, Math.ceil(max)), function (v) { return Math.round(v) + ' processes'; });
+    table(c, ['Time', 'Claude sessions', 'Chrome', 'node in a checkout', 'of them in a done task'], pts.map(function (p, i) { return [xs[i], p.claude, p.chrome, p.node, p.nodeDone]; }));
+    if (h.groups.length) table(c, ['Most memory now', 'Processes', 'MB'], h.groups.map(function (g) { return [g.name, g.count, g.mb]; }));
+  }
+  function facts(c, rows) {
+    var t = document.createElement('table');
+    t.className = 'facts';
+    t.innerHTML = rows.map(function (r) { return '<tr' + (r[2] ? ' class="warn"' : '') + '><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('');
+    c.appendChild(t);
+  }
+  function whenText(at) { return at ? at.slice(0, 10) + ' ' + at.slice(11, 16) + ' UTC' : 'unknown'; }
+  function drawHealthUptime(d) {
+    var u = d.health.uptime, h = d.health.host;
+    var c = card('health-uptime', 'Uptime and the session host', 'When the container, the session host and the relay last started, the reloads of the relay since the container started, and the session host as one row. Memory is what the host holds now (VmRSS) and at its peak (VmHWM). Sessions held is the live sessions under the host, against the sessions the relay thinks it has: they should be the same. Zombies are children of the host that ended and nobody collected. The socket answers when the relay has an open link to the host. Restore is what the last start brought back.');
+    var rows = [['Container started', whenText(u.containerSince)], ['Session host started', whenText(u.hostSince)], ['Relay started', whenText(u.relaySince)], ['Relay reloads since the container started', u.reloads], ['Message version, relay and host', u.versions.relay + ' and ' + (u.versions.host === null ? 'none yet' : u.versions.host), u.versions.differs]];
+    if (h) {
+      var restore = h.restore.done ? h.restore.back + ' of ' + h.restore.saved + ' brought back' + (h.restore.failed ? ', ' + h.restore.failed + ' failed' : '') : 'still running';
+      rows = rows.concat([['Session host memory', h.memoryMb + ' MB' + (h.peakMb === null ? '' : ' (peak ' + h.peakMb + ' MB)')], ['Session host CPU time', h.cpuSeconds === null ? 'n/a' : Math.round(h.cpuSeconds / 6) / 10 + ' min'], ['Sessions held, against the relay', h.held + ' of ' + h.relayHolds, h.held !== h.relayHolds], ['Zombies', h.zombies], ['Open files', h.openFiles === null ? 'n/a' : h.openFiles], ['Socket answers', h.socketAnswers ? 'yes' : 'no', !h.socketAnswers], ['Restore after the last start', restore, h.restore.failed > 0]]);
+    } else rows.push(['Session host', 'not running']);
+    facts(c, rows);
+    table(c, ['Measure', 'Value'], rows);
+    var words = [u.warning].concat(h ? h.warnings : []).filter(Boolean);
+    if (words.length) { var w = document.createElement('p'); w.className = 'q warning'; w.textContent = words.join(' '); c.appendChild(w); }
+  }
+  function drawHealthRestarts(d) {
+    var rs = d.health.restarts, names = { oom: 'Out of memory', restart: 'A restart or a new image', unknown: 'Unknown' };
+    var c = card('health-restarts', 'Container restarts', 'Each time the container started again, with the cause when the relay can tell. Out of memory: the system killed programs near the last reading, or memory was at 95% of the limit. A restart or a new image: the relay was told to stop first. Unknown: neither, such as a crash or a power cut. The relay keeps the last 20.');
+    if (!rs.length) return empty(c, 'No restarts seen yet');
+    var rows = rs.map(function (r) { return [whenText(r.at), names[r.cause] || r.cause]; });
+    facts(c, rows);
+    table(c, ['Time', 'Cause'], rows);
+  }
   function drawFindings(d) {
     var f = d.findings, c = card('findings', 'Review findings by label', f.total ? f.total + ' findings. ' + (f.fixNowShare === null ? '' : f.fixNowShare + '% are fix now.') : 'What reviewers found, by label, with the share to fix now and the false alarms.', true);
     if (!f.total) return empty(c);
@@ -639,7 +699,7 @@
     var bar = document.createElement('nav');
     bar.className = 'gobar';
     bar.setAttribute('aria-label', 'Go to');
-    bar.innerHTML = '<span class="go">Go to</span><a href="#floor-lobby">Lobby</a>' + Dials.FLOORS.map(function (f) { return '<a href="#floor-' + f.id + '">' + (f.id === 'b' ? 'B' : f.id) + ' ' + esc(f.name) + '</a>'; }).join('') +
+    bar.innerHTML = '<span class="go">Go to</span><a href="#floor-lobby">Lobby</a>' + Dials.FLOORS.map(function (f) { return '<a href="#floor-' + f.id + '">' + (f.id === 'b' ? 'B' : f.id === 'h' ? 'H' : f.id) + ' ' + esc(f.name) + '</a>'; }).join('') +
       '<span class="sp"></span><button type="button" id="bar-csv">Download CSV</button><button type="button" id="bar-json">Download JSON</button>';
     bar.querySelector('#bar-csv').addEventListener('click', function () { download('csv'); });
     bar.querySelector('#bar-json').addEventListener('click', function () { download('json'); });
@@ -679,7 +739,7 @@
   var DRAW = {
     improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, merged: drawMerged, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
     stalls: drawStalls, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
-    memory: drawLoad, lead: drawLead, pm: drawPm, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles
+    memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, lead: drawLead, pm: drawPm, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles
   };
   function drawCards(ids, target, d) {
     var done = [];
@@ -711,7 +771,7 @@
     more.innerHTML = tilesHtml(all.filter(function (t) { return BOARD.indexOf(t[0]) < 0 && SKILLS.indexOf(t[0]) < 0; }));
     top.appendChild(more);
     Dials.FLOORS.forEach(function (f) {
-      var g = floor(f.id, f.id === 'b' ? 'B' : f.id, f.name);
+      var g = floor(f.id, f.id === 'b' ? 'B' : f.id === 'h' ? 'H' : f.id, f.name);
       drawCards(Dials.LAYOUT[f.id], g, d);
       if (f.id === '2') {
         var skills = document.createElement('div');
@@ -742,7 +802,7 @@
     if (lobbyOn()) drawLobby(data);
     else {
       drawTiles(data);
-      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'pm'], grid, data);
+      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts'], grid, data);
     }
     document.body.dataset.drawn = range;
     document.body.dataset.look = lobbyOn() ? 'lobby' : 'plain';

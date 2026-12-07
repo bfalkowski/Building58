@@ -25,6 +25,7 @@
 // why }, where terminal is the running session it is for, and why says in plain words what holds it.
 // A relay is another relay on this room's state folder (relay/old-relays.js): { pid, file, port, started, paused, worker }.
 // desks is reviews that wait for a desk while the relay may stop no session: { prs, taken }, the longest wait first.
+// signIn is { at, who } while a Claude sign-in failure is kept (relay/pause.js signInOf), or null.
 // claude is the Claude Code the sessions run, from relay/claude-version.js: { version, oldest, newest, ok }.
 // skills is what relay/skills.js lacking() gives, or null: { roles: [{ role, names }], commands, differs: [{ id, want, have }] }, where
 // roles are the roles whose skills are not installed, commands install them (with docker compose exec in a container), and differs
@@ -39,11 +40,14 @@
 // One rule for each kind. A session gives at most one item, and so does a task. A task whose Dev already has an
 // item gives none, since answering the Dev is the one move. The kinds, most urgent first:
 //   relay        another relay uses this room's state folder, so it can erase what this relay saves
+//   sign-in      Claude rejected the room's sign-in (relay/pause.js signInOf): one line with what to do, until the room is resumed
 //   permission   a session waits on the person, and its message asks for permission
 //   question     a session waits on the person for anything else, or a question is on its screen
 //   desks        reviews wait for a desk, and the relay may stop none of the sessions that hold them all
 //   main         the latest push run of CI on main failed, so Autopilot starts no new ticket on that branch
 //   oom          the system killed a program for lack of memory in the last day, from the room sample: one line with the last time
+//                or, when none was killed, memory held by programs at 85% of the limit or more for 5 minutes (relay/health-plan.js).
+//                One item either way, with the top process groups by memory (input.memory, from relay/room-health.js).
 //   skills       a skill named in a role's settings is not installed, or a pinned plugin is installed at another version
 //                or commit: one line with the roles, the install commands and the versions, until it is put right
 //   ticket-write the last write to a ticket's GitHub issue failed, until a write goes through, GitHub shows what it
@@ -88,7 +92,7 @@
 const { oneLine, keepLines } = require('./clean.js');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'permission', 'question', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'permission', 'question', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
 const { BUILDING } = require('./building-states.js');
 const TRIAGE_WARN = 20;
 const BUSY = ['working', 'quiet', 'job'];
@@ -259,10 +263,12 @@ function listOf(input) {
     const one = triage.length === 1, id = String(triage[0].id);
     items.push({ kind: 'triage', who: 'the PM', terminal: null, task: null, ticket: id, pr: null, line: one ? 'Approve ' + id + ', or ask the PM to change it.' : 'Approve the ' + triage.length + ' tickets in Triage, or ask the PM to change them. The first is ' + id + '.', link: { ticket: id }, id: 'triage' });
   }
-  const kills = ((input && input.oomKills) || []).filter(Number.isFinite);
-  if (kills.length) {
-    const at = new Date(Math.max(...kills)).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-    items.push({ kind: 'oom', who: 'the room', terminal: null, task: null, ticket: null, pr: null, line: 'The system killed a program for lack of memory, last seen at ' + at + '. See Room memory on the Metrics page.', link: {}, id: 'oom|' + Math.max(...kills) });
+  const mem = memoryItem(input && input.oomKills, input && input.memory);
+  if (mem) items.push(mem);
+  const signIn = input && input.signIn;
+  if (signIn && Number.isFinite(signIn.at)) {
+    const at = new Date(signIn.at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+    items.push({ kind: 'sign-in', who: 'Claude Code', terminal: null, task: null, ticket: null, pr: null, line: 'Claude rejected the room\'s sign-in at ' + at + ', first seen on ' + (oneLine(signIn.who, 60) || 'a session') + ', so every session fails and the room is paused. Run claude setup-token, put the new token in .env, restart the room, then resume.', link: {}, id: 'sign-in|' + signIn.at });
   }
   const claude = claudeItem(input && input.claude);
   if (claude) items.push(claude);
@@ -282,6 +288,22 @@ function listOf(input) {
   const unread = input && input.unread;
   if (unread && unread.count > 0) items.push({ kind: 'ticket-key', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(unread.line, 400) || 'Fix the ticket key: ' + unread.count + ' tickets have notes signed with another key: approvals and order are not read.', link: {} });
   return items.map((it, i) => [it, i]).sort((a, b) => KINDS.indexOf(a[0].kind) - KINDS.indexOf(b[0].kind) || a[1] - b[1]).map((x) => x[0]);
+}
+
+function groupsText(groups) {
+  const top = (groups || []).filter((g) => g && Number.isFinite(g.mb) && Number.isFinite(g.count)).slice(0, 5);
+  return top.length ? ' Most memory: ' + top.map((g) => oneLine(g.name, 80) + ' ' + g.mb + ' MB in ' + g.count + (g.count === 1 ? ' process' : ' processes')).join(', ') + '.' : '';
+}
+function memoryItem(oomKills, memory) {
+  const kills = (oomKills || []).filter(Number.isFinite), groups = groupsText(memory && memory.groups);
+  if (kills.length) {
+    const last = Math.max(...kills), at = new Date(last).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+    return { kind: 'oom', who: 'the room', terminal: null, task: null, ticket: null, pr: null, line: 'The system killed a program for lack of memory, last seen at ' + at + '.' + groups + ' See Health on the Metrics page.', link: {}, id: 'oom|' + last };
+  }
+  const high = memory && memory.high;
+  if (!high || !Number.isFinite(high.since) || !Number.isFinite(high.percent)) return null;
+  const minutes = Math.max(5, Math.floor((Number.isFinite(memory.now) ? memory.now - high.since : 0) / 60000));
+  return { kind: 'oom', who: 'the room', terminal: null, task: null, ticket: null, pr: null, line: 'Memory has stayed at 85% of the limit or more for ' + minutes + ' minutes, now ' + high.percent + '%. Stop what you do not need before the system kills programs.' + groups + ' See Health on the Metrics page.', link: {}, id: 'memory|' + high.since };
 }
 
 function claudeItem(c) {

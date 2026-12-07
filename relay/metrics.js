@@ -7,6 +7,7 @@
 //   when each review's session started, for the time a PR waited for its review
 //   the processes the relay stopped in done tasks' checkouts (relay/leftovers-watch.js), each stop with its count
 //   the PM's verdicts, once something writes them (notePm)
+//   (the Health floor's 30 second samples of memory and processes are in relay/room-health.js, in health.json)
 //   each session's Skill calls and its role, counted from Claude Code's transcript of the session
 //   each Dev session's failure modes, counted from its transcript in the same read (relay/trace-modes.js), with its
 //     ticket and task, and a daily pass over the ticket history for Dev sessions finished before the room saw them
@@ -46,6 +47,7 @@ const skillSteps = require('./skill-steps.js');
 const history = require('./ticket-history.js');
 const { oneLine } = require('./clean.js');
 const updates = require('./updates.js');
+const roomHealth = require('./room-health.js');
 
 const FILE = state.file('metrics.json', 'RELAY_METRICS_FILE');
 const IMPROVING_FILE = state.file('improving.json', 'RELAY_IMPROVING_FILE');
@@ -173,6 +175,7 @@ function backfillTraces(now) {
 function start(channel) {
   if (channel) channels.add(channel);
   roomNow();
+  roomHealth.start();
   setInterval(() => tick(Date.now()), 60 * 1000).unref();
   setInterval(watchReviews, WATCH_MS).unref();
   setInterval(watchSkills, 60 * 1000).unref();
@@ -224,6 +227,7 @@ async function handle(req, res, channel, rest, ctx) {
   noteProgress(channel, now);
   const data = plan.build(inputOf(channel, range, now));
   data.improving = improvingOf(channel, now);
+  data.health = Object.assign(roomHealth.view(range, now), roomHealth.viewUptime());
   data.moves = await movesWithin(channel);
   if (format === 'csv') ctx.send(res, 200, plan.csv(data), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="building58-metrics-' + range + '.csv"' });
   else ctx.send(res, 200, data);

@@ -197,8 +197,17 @@ const SCHEMAS = {
     improving: obj({ available: B, since: orNull(S()), daysKept: N(), weeks: { type: 'object' }, measures: list(obj({ key: S(), name: S(), better: S({ enum: ['up', 'down'] }), unit: S(), first: orNull(N()), last: orNull(N()), now: orNull(N()), arrow: S(), verdict: S({ enum: ['better', 'worse', 'same', 'unknown'] }), sinceFirst: S(), line: S(), note: S(), firstDays: N(), lastDays: N(), nowDays: N() }, ['key', 'name', 'first', 'last', 'now', 'arrow', 'verdict', 'line'])), labels: list({ type: 'object' }) }, ['available', 'measures', 'labels']),
     moves: orNull(list(obj({ ticket: S(), title: S(), status: S(), measure: S(), outcome: S({ enum: ['kept', 'no change', 'no number', 'not yet'] }), was: orNull(N()), now: orNull(N()), unit: S(), at: orNull(S()) }, ['ticket', 'title', 'measure', 'outcome']))),
     pm: obj({ available: B, days: list({ type: 'object' }) }, ['available', 'days']),
+    health: obj({
+      memory: obj({ points: list(obj({ at: S(), usedMb: N(), currentMb: N(), limitMb: N() }, ['at', 'usedMb', 'currentMb', 'limitMb'])), peakMb: orNull(N()), events: list(obj({ at: S(), limitHits: N(), oomKills: N() }, ['at', 'limitHits', 'oomKills'])) }, ['points', 'peakMb', 'events']),
+      processes: obj({ points: list(obj({ at: S(), claude: N(), chrome: N(), node: N(), nodeDone: N() }, ['at', 'claude', 'chrome', 'node', 'nodeDone'])) }, ['points']),
+      groups: list(obj({ name: S(), count: N(), mb: N() }, ['name', 'count', 'mb'])),
+      high: orNull(obj({ since: S(), percent: N() }, ['since', 'percent'])),
+      uptime: obj({ containerSince: orNull(S()), hostSince: orNull(S()), relaySince: S(), reloads: N(), versions: obj({ relay: N(), host: orNull(N()), differs: B }, ['relay', 'host', 'differs']), warning: orNull(S()) }, ['containerSince', 'hostSince', 'relaySince', 'reloads', 'versions', 'warning']),
+      host: orNull(obj({ memoryMb: N(), peakMb: orNull(N()), cpuSeconds: orNull(N()), held: N(), relayHolds: N(), zombies: N(), openFiles: orNull(N()), socketAnswers: B, restore: obj({ done: B, saved: N(), back: N(), failed: N() }, ['done', 'saved', 'back', 'failed']), warnings: list(S()) }, ['memoryMb', 'peakMb', 'cpuSeconds', 'held', 'relayHolds', 'zombies', 'openFiles', 'socketAnswers', 'restore', 'warnings'])),
+      restarts: list(obj({ at: S(), cause: S({ enum: ['oom', 'restart', 'unknown'] }) }, ['at', 'cause']))
+    }, ['memory', 'processes', 'groups', 'high', 'uptime', 'host', 'restarts']),
     briefEval: obj({ available: B, on: orNull(S()), passed: orNull(N()), total: orNull(N()), score: orNull(N()) }, ['available'])
-  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'skills', 'findings', 'spend', 'wakes', 'refused', 'leftovers', 'traces', 'pm', 'briefEval', 'dora', 'improving', 'moves']),
+  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'skills', 'findings', 'spend', 'wakes', 'refused', 'leftovers', 'traces', 'pm', 'health', 'briefEval', 'dora', 'improving', 'moves']),
   Command: obj({
     action: S({ minLength: 1, description: 'A command of the world, such as say or idle. GET /channels/{channel} lists them as unknown_action does.' }),
     wait: { type: ['boolean', 'string'], description: 'false sends it and answers at once with its id.' },

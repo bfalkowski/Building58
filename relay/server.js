@@ -456,7 +456,7 @@ server.on('error', (err) => {
 });
 server.listen(PORT, HOST, async () => {
     console.log('Relay on http://' + HOST + ':' + PORT);
-    const shown = process.stdout.isTTY;
+    const shown = process.stdout.isTTY || process.env.RELAY_STDOUT_TTY === '1';
     const keyFile = path.join(stateDir(), 'relay-key');
     if (shown) console.log('Key: ' + KEY + (KEY_GIVEN ? '' : '  (random; set RELAY_KEY to choose one)'));
     else {
@@ -513,7 +513,7 @@ server.listen(PORT, HOST, async () => {
   });
 
 const stopAll = () => { if (office) { office.awake.release(); office.terminal.close(); } };
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { stopAll(); process.exit(0); });
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { require('./room-health.js').stopping(); stopAll(); process.exit(0); });
 process.on('exit', stopAll);
 const supervisor = process.ppid;
 setInterval(() => { if (process.ppid !== supervisor) { log('The supervisor is gone, so the relay stops.'); stopAll(); process.exit(0); } }, 2000).unref();

@@ -24,7 +24,7 @@ ENV CLAUDE_CONFIG_DIR=/home/node/.claude
 COPY --chown=node:node . /opt/building58
 COPY docker/start.sh /usr/local/bin/building58
 
-RUN install -d -o node -g node /home/node/building58 /home/node/.office-world /home/node/.claude /home/node/repos
+RUN install -d -o node -g node /home/node/building58 /home/node/.office-world /home/node/.claude /home/node/repos /home/node/egress
 
 USER node
 # The relay's runtime packages (docs/constitution.md article 9), from the lockfile, in the image.

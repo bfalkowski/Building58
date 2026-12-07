@@ -10,6 +10,9 @@
 // fifth of a second without it. Pass { webgl: true } for SwiftShader, Chrome's software renderer, so a
 // runner with no GPU draws the scene the same way. No test reads what the scene draws.
 //
+// In the room a file takes one of the room's 4 browser slots when this module loads and keeps it until the file
+// ends, so two runs together cannot fill the container's memory (relay/test/browser/budget.js).
+//
 // When a test fails, its screenshot and the page's console go to test-results/browser/, or to
 // BROWSER_ARTIFACTS. The pipeline keeps that folder as an artifact.
 'use strict';
@@ -18,6 +21,7 @@ const path = require('path');
 const test = require('node:test');
 const { chromium } = require('playwright-core');
 const { relay, ROOT } = require('../helpers.js');
+require('./budget.js').hold();
 
 const MODULES = path.join(ROOT, 'node_modules');
 const LOCAL = {

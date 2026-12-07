@@ -3,6 +3,9 @@
 //   untilOf(value, now)       the time a person typed, as a millisecond time after now and within MAX_DAYS, or an error
 //   usageLimit(text, now)     the reset time in Claude Code's usage-limit message found in a screen's text, or null
 //   when(ms)                  a time as the page and the notes say it: HH:MM today, or the date and HH:MM
+//   signInFailure(text)       true when a screen's text holds Claude Code's sign-in failure on a line of its own
+//   signInEntry(line)         true when one line of a session's transcript is Claude Code's authentication error
+//   signInInTail(text, now)   true when the last entry in the tail of a transcript is that error and under 10 minutes old
 //
 // The usage-limit wording is taken from what Claude Code prints and from public reports of it: "5-hour limit
 // reached ∙ resets 3pm", "Claude usage limit reached. Your limit will reset at 3pm (Europe/Berlin).",
@@ -11,6 +14,13 @@
 // your weekly limit · resets 4am (UTC)" and "Usage limit reached · set to continue automatically at 7:10pm". A zone
 // in brackets is read; with none, the relay's own zone is used. The message must start its line (a session that quotes it in a
 // sentence or a file it reads does not pause the room), so a message in another wording does not pause the room.
+//
+// The sign-in wording is taken from the transcripts of this room's sessions: a line with isApiErrorMessage true and
+// error "authentication_failed" whose text is "Please run /login · API Error: 401 Invalid bearer token", and on the
+// screen "Not logged in · Please run /login" under a session's last prompt. "Invalid API key · Please run /login" is
+// Claude Code's documented wording and was not seen here. Like the usage-limit message, the text must start its line,
+// and in a transcript only an entry Claude Code marks as an API error counts, so a file or a tool result that holds the
+// words does not pause the room.
 'use strict';
 
 const MAX_DAYS = 8;
@@ -105,9 +115,35 @@ function usageLimit(text, now) {
   return c ? { at: nextWall(c, now, zone) } : null;
 }
 
+const SIGN_IN = /(?:^|[\r\n])[^\w\r\n]{0,6}(?:not logged in\s*·\s*please run \/login|please run \/login\s*·\s*api error:\s*401|invalid api key\s*·\s*please run \/login)/i;
+const SIGN_IN_FRESH = 10 * 60 * 1000;
+const signInFailure = (text) => SIGN_IN.test(String(text || ''));
+function entryOf(line) {
+  try {
+    const o = JSON.parse(line);
+    return o && typeof o === 'object' ? o : null;
+  } catch {
+    return null;
+  }
+}
+const signInEntry = (line) => {
+  const o = entryOf(line);
+  return !!o && o.type === 'assistant' && o.isApiErrorMessage === true && o.error === 'authentication_failed';
+};
+function signInInTail(text, now) {
+  const lines = String(text || '').split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const o = entryOf(lines[i]);
+    if (!o || (o.type !== 'assistant' && o.type !== 'user')) continue;
+    const at = Date.parse(o.timestamp);
+    return signInEntry(lines[i]) && Number.isFinite(at) && now - at < SIGN_IN_FRESH;
+  }
+  return false;
+}
+
 function when(at, now) {
   const d = new Date(at), same = new Date(now || Date.now()).toDateString() === d.toDateString();
   return (same ? '' : d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ') + pad(d.getHours()) + ':' + pad(d.getMinutes());
 }
 
-module.exports = { untilOf, usageLimit, when, MAX_DAYS };
+module.exports = { untilOf, usageLimit, signInFailure, signInEntry, signInInTail, when, MAX_DAYS };
