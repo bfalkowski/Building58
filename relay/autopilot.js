@@ -870,7 +870,7 @@ function stalled(channel) {
     const devBusy = dev && ['working', 'quiet', 'waiting', 'job'].includes(livenessOf(dev, Date.now()).state);
     const reviewers = reviewersOf(channel, task), idleReviewer = idleOnly(reviewers);
     const reviewing = reviewers.length > 0 && !idleReviewer;
-    const waitsOnCi = rec && /CI|GitHub says|PRs today/.test(rec.why || '');
+    const waitsOnCi = rec && (/CI|GitHub says|PRs today/.test(rec.why || '') || plan.waitsForExhibit(rec.why));
     const waitsForDesk = !!task.pr && !idleReviewer && reviews.owes(channel, task.pr);
     const stuck = plan.stalls({ devBusy, reviewing, waitsOnCi, waitsForDesk, waitsOnPerson: workflowPush.waits(channel, task.id), bringBack: !!task.bringBack });
     const key = channel + ' ' + task.id;

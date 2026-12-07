@@ -10,7 +10,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, writeAnswers } = require('./helpers.js');
 const { prBrief } = require('../../office/reviews.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -64,7 +64,7 @@ async function rig(t) {
   const parked = () => until(async () => { const x = await taskOf(); return x.state === 'waiting_on_you' && x; }, 'the task to wait on you');
   const lastMove = (x) => x.history.filter((h) => h.type === 'moved').pop();
   const reviewSaysMerge = () => reviewSays('merge');
-  return { R, ticket, dev, gate, calls, taskOf, ap, say, merged, openPr, reviewSays, reviewSaysMerge, parked, lastMove };
+  return { R, gh, ticket, dev, gate, calls, taskOf, ap, say, merged, openPr, reviewSays, reviewSaysMerge, parked, lastMove };
 }
 
 test('a task parked with no PR comes back once its Dev opens one, and then merges', async (t) => {
@@ -107,6 +107,26 @@ test('a task parked with a PR comes back once a review is posted with a verdict,
   const back = x.history.find((h) => h.type === 'moved' && h.from === 'waiting_on_you');
   assert.deepStrictEqual([back.to, back.by], ['building', 'Autopilot']);
   assert.match(back.note, /^Autopilot: a review of PR #7 (started|was posted with the verdict merge), so the task is back\.$/);
+});
+
+// On 2026-12-02 the book found that level 6 handed every PR over: Autopilot waits for the nightly Exhibit verdict,
+// its Dev is idle and no reviewer runs, so the stall check parked it after the stall time. A PR that waits only
+// for the verdict is not stalled, and a verdict that then says meets_policy merges it.
+test('level 6: a reviewed PR waiting for its Exhibit verdict is not handed over, and merges once the verdict says meets_policy', async (t) => {
+  const { R, gh, dev, ap, say, merged, openPr, reviewSaysMerge, taskOf } = await rig(t);
+  assert.strictEqual((await R.call('POST', '/settings', { values: { autopilotExhibit: true } })).body.ok, true);
+  const head = await openPr();
+  await say(dev, 'Stop');
+  await reviewSaysMerge();
+  const prRec = async () => (await ap()).prs.find((p) => p.verdict === 'merge');
+  await until(async () => { const p = await prRec(); return p && /^Level 6 waits for the nightly Exhibit run/.test(p.why || ''); }, 'Autopilot to wait for the nightly run');
+  await sleep(STALL * 3);
+  const x = await taskOf();
+  assert.notStrictEqual(x.state, 'waiting_on_you', 'idle for three stall times and still not handed over');
+  assert.strictEqual(merged(), '');
+  const STORED = 'repos/acme/widgets/contents/prs/7/' + head + '.json';
+  writeAnswers(gh, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], [STORED]: { pr: 7, head, repo: 'acme/widgets', verdict: 'meets_policy' } } }));
+  await until(() => merged().includes(PR + ' --merge --match-head-commit ' + head), 'Autopilot to merge it once the verdict is stored');
 });
 
 // On 2026-11-23 Autopilot handed PRs #338 to #342 to the person as "Waiting for the review." while the reviews
