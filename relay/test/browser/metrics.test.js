@@ -219,6 +219,10 @@ pageTest('with no data, every chart says No data yet', () => bare, async (p) => 
     assert.strictEqual(await card.getAttribute('data-empty'), '1', id + ' is empty');
     assert.match(await card.locator('.empty').innerText(), /^No data yet/);
   }
+  for (const id of ['tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none']) {
+    assert.strictEqual(await p.page.locator('#chart-' + id).getAttribute('data-empty'), '1', id + ' is empty with no spend');
+    assert.match(await p.page.locator('#chart-' + id + ' .empty').innerText(), /^No data yet/);
+  }
   assert.strictEqual(await p.page.locator('#chart-lead').getAttribute('data-empty'), '1', 'the Lead section is empty too');
   assert.strictEqual(await p.page.locator('#chart-wakes').getAttribute('data-empty'), '1', 'so is the wakes card');
   assert.strictEqual(await p.page.locator('#chart-traces').getAttribute('data-empty'), '1', 'and the failure modes card');
@@ -399,6 +403,9 @@ pageTest('the Tokens floor draws the cache and session cards in both looks from 
     assert.ok(!/\$\d/.test(await p.page.locator('body').innerText()), 'no dollar amount in ' + look);
   }
   assert.strictEqual(await p.page.locator('.dial').count(), 0, 'Plain draws the cache hit as bars');
+  const bars = await p.page.locator('#chart-tokens-cache svg .lbl').allTextContents();
+  assert.deepStrictEqual(bars, ['Dev', 'Reviewer'], 'a role with no turns has no bar, so no false 0%');
+  assert.match(await p.page.locator('#chart-tokens-cache .tokens-note').innerText(), /^No turns, so no rate: .*PM.*Manager/);
 });
 
 pageTest('the Lobby shows no dollar amount, in a card or a Table', () => full, async (p) => {

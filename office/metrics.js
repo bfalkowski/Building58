@@ -746,7 +746,7 @@
   function drawTokensCache(d) {
     var c = card('tokens-cache', 'Cache hit rate by role', 'The share of the input each kind of session read from the cache: cache reads over input, cache writes and cache reads.', true);
     var list = Dials.cacheDials(d), roles = d.spend.roles;
-    if (!list.length) return empty(c);
+    if (!list.some(function (x) { return x.value !== null; })) return empty(c);
     goodLine(c, Dials.CACHE_GOOD);
     var rows = list.map(function (x) { return [x.title, x.text, ZONE_WORD[x.zone], roles[x.role].turns, roles[x.role].input, roles[x.role].cacheWrite, roles[x.role].cacheRead]; });
     if (lobbyOn()) {
@@ -759,7 +759,14 @@
         el2.addEventListener('pointerleave', hideTip);
       });
     } else {
-      hBars(c, list.map(function (x, k) { return { k: x.title, v: x.value || 0, c: SERIES[k % SERIES.length], tip: [{ k: 'Cache hit', v: x.text }, { k: 'Turns', v: String(roles[x.role].turns) }] }; }), function (v) { return Math.round(v * 10) / 10 + '%'; });
+      var seen = list.filter(function (x) { return x.value !== null; }), none = list.filter(function (x) { return x.value === null; });
+      hBars(c, seen.map(function (x, k) { return { k: x.title, v: x.value, c: SERIES[k % SERIES.length], tip: [{ k: 'Cache hit', v: x.text }, { k: 'Turns', v: String(roles[x.role].turns) }] }; }), function (v) { return Math.round(v * 10) / 10 + '%'; });
+      if (none.length) {
+        var note = document.createElement('p');
+        note.className = 'tokens-note';
+        note.textContent = 'No turns, so no rate: ' + none.map(function (x) { return x.title; }).join(', ') + '.';
+        c.appendChild(note);
+      }
     }
     table(c, ['Role', 'Cache hit', 'Zone', 'Turns', 'Input', 'Cache writes', 'Cache reads'], rows);
   }

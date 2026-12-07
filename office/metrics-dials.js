@@ -34,7 +34,7 @@
     restore: { title: 'Restore', reads: "The median time until main is green again after a failure (DORA).", style: 'gauge', better: 'low', green: 15, red: 30, min: 0, max: 60 },
     nohelp: { title: 'No help', reads: "The share of tickets Autopilot started that merged first try, with no review fix and no hand.", style: 'gauge', better: 'high', red: 30, green: 60, min: 0, max: 100 }
   };
-  const CACHE_GOOD = 'most of what a turn reads comes from the cache: 85% or more for the Dev, reviewer, Lead and PM sessions.';
+  const CACHE_GOOD = 'most of what a turn reads comes from the cache: 85% or more for each role.';
   ZONES.cache = { title: 'Cache hit', reads: 'The share of the input a session read from the cache, not paid again: cache reads over input, cache writes and cache reads, for each role. Low means the context is written again and again.', style: 'gauge', better: 'high', red: 60, green: 85, min: 0, max: 100 };
   const ORDER = ['merges', 'deploys', 'review', 'failure', 'desks', 'lead', 'restore', 'nohelp'];
   const UNITS = { cache: '%', merges: '', deploys: ' a day', review: '%', failure: '%', desks: '', lead: ' h', restore: ' min', nohelp: '%' };
