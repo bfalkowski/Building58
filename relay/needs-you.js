@@ -79,7 +79,7 @@ function screenOf(t, now) {
 function seatsOf(channel, now, all, taskOf) {
   return all.map((t) => {
     const task = taskOf(t), lv = livenessOf(t, now);
-    return { terminal: t.id, since: lv.since, typedAt: t.typedAt || null, pmIdle: stuck.list(channel).some((i) => i.id === 'idle-pm ' + t.id), who: chat.nameOf(t), role: roleOf(t, task), live: lv.state, cause: lv.cause, message: t.message || null, screen: lv.state === 'gone' ? null : screenOf(t, now), menu: lv.state === 'gone' ? null : menuOf(t, now), task: task ? task.id : null, stuckWhy: t.stuck ? t.stuck.why : null, stuckJobs: lv.state === 'gone' ? [] : stuckJobsOf(t).map((j) => ({ pid: j.pid, command: j.command, minutes: Math.floor((now - j.since) / 60000) })), spoke: !!t.spoke, continuing: owesContinue(channel, t), fresh: !t.spoke && now - (Date.parse(t.startedAt) || 0) < FRESH_MS };
+    return { terminal: t.id, since: lv.since, typedAt: t.typedAt || null, pmIdle: stuck.list(channel).some((i) => i.id === 'idle-pm ' + t.id), who: chat.nameOf(t), role: roleOf(t, task), live: lv.state, cause: lv.cause, message: t.message || null, screen: lv.state === 'gone' ? null : screenOf(t, now), menu: lv.state === 'gone' ? null : menuOf(t, now), task: task ? task.id : null, stuckWhy: t.stuck ? t.stuck.why : null, stuckJobs: lv.state === 'gone' ? [] : stuckJobsOf(t).map((j) => ({ pid: j.pid, command: j.command, minutes: Math.floor((now - j.since) / 60000) })), denied: t.denied || null, spoke: !!t.spoke, continuing: owesContinue(channel, t), fresh: !t.spoke && now - (Date.parse(t.startedAt) || 0) < FRESH_MS };
   });
 }
 

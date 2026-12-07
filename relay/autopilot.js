@@ -824,6 +824,11 @@ function stuckOn(channel, task, dev) {
   }
   return found.filter((x) => Date.now() - x.since >= STALL_MS()).sort((a, b) => a.since - b.since)[0] || null;
 }
+function reviewersOf(channel, task) {
+  const now = Date.now();
+  return task.pr ? terminal.all(channel).filter((t) => t.reviewOf === task.pr).map((t) => ({ posted: !!t.posted, ...livenessOf(t, now) })).filter((r) => r.state !== 'gone') : [];
+}
+const idleOnly = (reviewers) => reviewers.length > 0 && reviewers.every((r) => plan.reviewerIdle(r, Date.now(), STALL_MS()));
 function stalled(channel) {
   nudge.watch(channel, chOf(channel), save);
   for (const task of tasks.list(channel).filter((t) => open(channel, t))) {
@@ -833,9 +838,10 @@ function stalled(channel) {
     if (on) { stuckSince.delete(channel + ' ' + task.id); park(channel, task, rec, on); continue; }
     if (reviveDev(channel, task, dev)) { stuckSince.delete(channel + ' ' + task.id); continue; }
     const devBusy = dev && ['working', 'quiet', 'waiting', 'job'].includes(livenessOf(dev, Date.now()).state);
-    const reviewing = task.pr && terminal.all(channel).some((t) => t.reviewOf === task.pr && livenessOf(t, Date.now()).state !== 'gone');
+    const reviewers = reviewersOf(channel, task), idleReviewer = idleOnly(reviewers);
+    const reviewing = reviewers.length > 0 && !idleReviewer;
     const waitsOnCi = rec && /CI|GitHub says|PRs today/.test(rec.why || '');
-    const waitsForDesk = !!task.pr && reviews.owes(channel, task.pr);
+    const waitsForDesk = !!task.pr && !idleReviewer && reviews.owes(channel, task.pr);
     const stuck = plan.stalls({ devBusy, reviewing, waitsOnCi, waitsForDesk, waitsOnPerson: workflowPush.waits(channel, task.id), bringBack: !!task.bringBack });
     const key = channel + ' ' + task.id;
     if (!stuck) { stuckSince.delete(key); continue; }
@@ -844,7 +850,8 @@ function stalled(channel) {
     const onMain = nudge.claimsMain(task, dev);
     if (!onMain && nudge.first(channel, chOf(channel), task, dev, STALL_MS(), save)) { stuckSince.set(key, Date.now()); note(channel, (task.ticket || 'Task ' + task.id) + ': Autopilot nudged its Dev, which stopped without a PR.'); continue; }
     stuckSince.delete(key);
-    const why = onMain ? nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now()).replace(/^./, (x) => x.toUpperCase()) + '.' : 'Nothing moved it for ' + Math.round(STALL_MS() / 60000) + ' minutes' + (rec && rec.why ? ' (' + rec.why + ')' : task.pr ? '' : ': ' + nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now())) + '.';
+    const idleWhy = idleReviewer ? ' Its reviewer is idle and has posted no review: open its session to see why.' : '';
+    const why = onMain ? nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now()).replace(/^./, (x) => x.toUpperCase()) + '.' : 'Nothing moved it for ' + Math.round(STALL_MS() / 60000) + ' minutes' + (rec && rec.why ? ' (' + rec.why + ')' : task.pr ? '' : ': ' + nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now())) + '.' + idleWhy;
     const c = chOf(channel);
     (c.stuck || (c.stuck = {}))[task.id] = { stall: true, onMain, forReview: !!task.pr && why.includes('(' + plan.WAITS_FOR_REVIEW + ')'), sessionId: dev ? dev.sessionId : null, from: task.state, pr: task.pr || null, at: new Date().toISOString() };
     if (rec) handOver(channel, task, rec, why, 'stalled');
@@ -915,7 +922,7 @@ function stuckMoved(channel, s) {
 }
 function movedSinceStall(channel, task, s) {
   if (task.pr && !s.pr) return 'its Dev opened PR ' + number(task.pr);
-  if (s.forReview && task.pr && reviews.owes(channel, task.pr)) return 'a review of PR ' + number(task.pr) + ' started';
+  if (s.forReview && task.pr && !idleOnly(reviewersOf(channel, task)) && reviews.owes(channel, task.pr)) return 'a review of PR ' + number(task.pr) + ' started';
   if (tasks.linking(channel, task)) return null;
   const dev = terminal.find(channel, task.owner && task.owner.terminal);
   if (!s.onMain && hookedSince(dev, s.at)) return 'its Dev ' + chat.nameOf(dev) + ' moved again';

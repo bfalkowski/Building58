@@ -28,6 +28,8 @@
 //   OFFICE_DETAIL         basic (default) or full. basic sends file names and the first two
 //                         words of shell commands; full sends the first line of each command
 //                         and search queries.
+//                         A PermissionDenied event (auto mode refused a tool call) always sends the tool, the
+//                         first line of its command (120 characters) and the reason, so Needs you can name them.
 //                         Either way, a gh pr comment or gh pr review that worked also sends
 //                         which PR it posted to, its kind, and the comment's link, so the
 //                         relay can end an automatic reviewer once it has posted. A gh pr edit that
@@ -67,7 +69,7 @@ const PROMPTS = process.env.OFFICE_SHOW_PROMPTS === '1';
 const TITLES = process.env.OFFICE_SHOW_TITLES !== '0';
 const TITLE_TAIL = 1024 * 1024;
 const LOG = process.env.OFFICE_HOOK_LOG || '';
-const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'SubagentStart', 'SubagentStop', 'Notification', 'Stop', 'StopFailure', 'SessionEnd'];
+const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionDenied', 'SubagentStart', 'SubagentStop', 'Notification', 'Stop', 'StopFailure', 'SessionEnd'];
 const MARK = 'office-hook.js';
 const SETTINGS = path.join(os.homedir(), '.claude', 'settings.json');
 
@@ -164,6 +166,10 @@ function summarize(p) {
     if (answer) { out.huddle_id = answer[1]; out.huddle_answer = cut(answer[2], 300); }
     const commit = onMainCommit(p.last_assistant_message);
     if (commit) out.on_main = commit;
+  }
+  if (p.hook_event_name === 'PermissionDenied') {
+    const command = p.tool_input && typeof p.tool_input === 'object' && p.tool_input.command;
+    out.denied = { tool: cut(p.tool_name, 40), command: cut(String(command || '').split('\n')[0], 120), reason: cut(p.reason, 160) };
   }
   if (p.hook_event_name === 'PostToolUse') {
     delete out.tool_input;
@@ -343,7 +349,7 @@ function hookSettings(o) {
   for (const e of EVENTS) {
     const h = { type: 'command', command: command(o) };
     if (e === 'SessionEnd') h.timeout = 5; else h.async = true;
-    hooks[e] = [e === 'PreToolUse' || e === 'PostToolUse' || e === 'PostToolUseFailure' ? { matcher: '*', hooks: [h] } : { hooks: [h] }];
+    hooks[e] = [e === 'PreToolUse' || e === 'PostToolUse' || e === 'PostToolUseFailure' || e === 'PermissionDenied' ? { matcher: '*', hooks: [h] } : { hooks: [h] }];
   }
   return hooks;
 }
