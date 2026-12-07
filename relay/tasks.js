@@ -149,8 +149,10 @@ function briefing(task) {
   const brief = task.brief ? ' ' + task.brief : '';
   const skills = require('./skills.js');
   if (!task.skillSet) task.skillSet = skills.setName(task.worktree);
-  const first = skills.slash('dev', skills.IMPLEMENT, { repo: task.worktree, set: task.skillSet });
-  const note = (task.baseNote ? ' ' + task.baseNote : '') + skills.brief('dev', { repo: task.worktree, set: task.skillSet, started: first }) + require('./rules.js').brief();
+  const fix = skills.FIX_KINDS.includes(task.kind) ? skills.slash('dev', skills.TDD, { repo: task.worktree, set: task.skillSet, always: true, any: true }) : null;
+  const first = fix || skills.slash('dev', skills.IMPLEMENT, { repo: task.worktree, set: task.skillSet });
+  const keep = fix ? ' Keep to the ticket. Run typechecking regularly, single test files regularly, and the full test suite once at the end. Once done, call the Skill tool with code-review on your own diff: the relay holds the review of your PR until you have.' : '';
+  const note = (task.baseNote ? ' ' + task.baseNote : '') + keep + skills.brief('dev', { repo: task.worktree, set: task.skillSet, started: first, without: fix ? skills.IMPLEMENT : undefined }) + require('./rules.js').brief();
   const title = task.ticket ? ' Start the PR title with ' + task.ticket + ' and a colon, as in "' + task.ticket + ': ' + task.title + '".' : '';
   const lint = lintLine(task.worktree);
   const browserTests = ' Run only the browser test files you changed; CI runs the rest.';
@@ -231,7 +233,7 @@ async function createTask(channel, body, ctx) {
   try { env = await writeStubEnv(top, worktree); } catch (e) { envProblem = e.message; }
   const baseNote = BASE_NOTES[checked.state] ? BASE_NOTES[checked.state](base, checked.remote) : null;
   const by = String(body.by || 'you').slice(0, 40), at = now();
-  const task = { id, title, brief, baseNote, briefed: false, by, ticket: body.ticket ? String(body.ticket) : null, ticketAt: body.ticketAt || null, state: 'building', repo: top, base, branch, worktree, env, pr: null, round: 0, owner: null,
+  const task = { id, title, brief, baseNote, briefed: false, by, ticket: body.ticket ? String(body.ticket) : null, ticketAt: body.ticketAt || null, kind: typeof body.kind === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(body.kind) ? body.kind : null, state: 'building', repo: top, base, branch, worktree, env, pr: null, round: 0, owner: null,
     createdAt: at, updatedAt: at, history: [] };
   record(task, { at, type: 'created', to: 'building', by });
   if (checked.state === 'behind') record(task, { type: 'note', note: 'Local ' + base + ' was behind ' + checked.remote + ', so this started from ' + checked.remote + '/' + base + '.' });
