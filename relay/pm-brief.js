@@ -1,7 +1,5 @@
 // The PM's brief: what a PM session is told when the person gives it an idea (relay/tickets.js,
-// askPm). It is plain text with no state, so the PM-brief eval can render it without a relay.
-// relay/pm-brief-eval.json is the last report of the PM-brief eval, which the person runs by hand. It
-// does not block npm test or a merge.
+// askPm). It is plain text with no state.
 'use strict';
 const { WORDING_TICKET } = require('./autopilot-plan.js');
 
@@ -41,6 +39,4 @@ function ideaForSeat(args) {
   return ('A new idea from the person, for you at your desk. It is for the repo at ' + args.repo + ', so file its tickets for that repo. Split it into tickets in Triage, with these rules. ' + pmBrief(args)).replace(/\s+/g, ' ').trim();
 }
 
-const forEval = () => pmBrief({ idea: 'it is in the message.', mayOrder: false, notes: '', cli: 'relay/ticket.js', skills: '' });
-
-module.exports = { pmBrief, standingBrief, ideaForSeat, forEval };
+module.exports = { pmBrief, standingBrief, ideaForSeat };
