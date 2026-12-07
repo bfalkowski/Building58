@@ -513,7 +513,7 @@ server.listen(PORT, HOST, async () => {
   });
 
 const stopAll = () => { if (office) { office.awake.release(); office.terminal.close(); } };
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { stopAll(); process.exit(0); });
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { require('./room-health.js').stopping(); stopAll(); process.exit(0); });
 process.on('exit', stopAll);
 const supervisor = process.ppid;
 setInterval(() => { if (process.ppid !== supervisor) { log('The supervisor is gone, so the relay stops.'); stopAll(); process.exit(0); } }, 2000).unref();

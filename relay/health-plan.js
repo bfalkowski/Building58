@@ -10,6 +10,7 @@
 //   oomKill   memory.events oom_kill, a counter since the container started (null when the cgroup has none)
 //   max       memory.events max, the times the container hit its limit, a counter (null when none)
 //   claude, chrome, node, nodeDone  process counts (relay/room-procs.js)
+// The store also keeps run and restarts, which relay/uptime-plan.js owns.
 // A counter that goes down means the container restarted: the new value counts as new events.
 //
 // take(store, now, sample)   adds a point and drops points older than 14 days. Answers whether the store changed.
@@ -33,13 +34,16 @@ const round1 = (n) => Math.round(n * 10) / 10;
 const finite = (n) => Number.isFinite(n);
 const iso = (ms) => new Date(ms).toISOString();
 
-const blank = () => ({ points: [], groups: [], peak: null });
+const blank = () => ({ points: [], groups: [], peak: null, run: null, restarts: [] });
 function shape(raw) {
   const s = raw && typeof raw === 'object' ? raw : {};
   const out = blank();
   if (Array.isArray(s.points)) out.points = s.points.filter((p) => Array.isArray(p) && finite(p[0]));
   if (Array.isArray(s.groups)) out.groups = s.groups.filter((g) => g && typeof g.name === 'string' && finite(g.mb) && finite(g.count));
   out.peak = finite(s.peak) ? s.peak : null;
+  const r = s.run;
+  if (r && finite(r.boot) && Number.isInteger(r.starts) && r.starts > 0) out.run = { boot: r.boot, starts: r.starts, stopped: r.stopped === true };
+  if (Array.isArray(s.restarts)) out.restarts = s.restarts.filter((x) => x && finite(x.at) && ['oom', 'restart', 'unknown'].includes(x.cause)).map((x) => ({ at: x.at, cause: x.cause }));
   return out;
 }
 

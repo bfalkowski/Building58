@@ -227,7 +227,7 @@ async function handle(req, res, channel, rest, ctx) {
   noteProgress(channel, now);
   const data = plan.build(inputOf(channel, range, now));
   data.improving = improvingOf(channel, now);
-  data.health = roomHealth.view(range, now);
+  data.health = Object.assign(roomHealth.view(range, now), roomHealth.viewUptime());
   data.moves = await movesWithin(channel);
   if (format === 'csv') ctx.send(res, 200, plan.csv(data), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="building58-metrics-' + range + '.csv"' });
   else ctx.send(res, 200, data);

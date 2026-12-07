@@ -244,7 +244,7 @@ pageTest('a download the relay refuses shows its message and saves no file', () 
   assert.strictEqual(saved, false);
 });
 
-const PLAIN_CARDS = ['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes'];
+const PLAIN_CARDS = ['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts'];
 const lobby = (o, p) => p.page.goto(address(o));
 const ids = (p) => p.page.evaluate(() => [...document.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart));
 
@@ -344,7 +344,7 @@ pageTest('every card of the Plain page is in the Lobby, on its floor, with its q
   assert.deepStrictEqual(floors['floor-1'], ['improving', 'moves', 'merged', 'per-ticket', 'where']);
   assert.deepStrictEqual(floors['floor-2'], ['stalls', 'waits', 'findings', 'traces', 'refused', 'leftovers']);
   assert.deepStrictEqual(floors['floor-3'], ['desks', 'lead', 'pm']);
-  assert.deepStrictEqual(floors['floor-h'], ['health-memory', 'health-events', 'health-processes']);
+  assert.deepStrictEqual(floors['floor-h'], ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts']);
   assert.deepStrictEqual(floors['floor-b'], ['cpu', 'delay', 'memory', 'dora']);
   assert.deepStrictEqual(floors['floor-lobby'], ['rounds', 'outcomes']);
   for (const id of PLAIN_CARDS) {

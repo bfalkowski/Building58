@@ -74,7 +74,7 @@
     b.addEventListener('click', function () {
       t.hidden = !t.hidden;
       b.textContent = t.hidden ? 'Table' : 'Chart';
-      c.querySelectorAll('svg, .legend, .dora, .lobby-body').forEach(function (x) { x.style.display = t.hidden ? '' : 'none'; });
+      c.querySelectorAll('svg, .legend, .dora, .lobby-body, .facts').forEach(function (x) { x.style.display = t.hidden ? '' : 'none'; });
     });
   }
   function axis(svg, W, H, L, B, T, max, steps, fmt) {
@@ -520,6 +520,34 @@
     table(c, ['Time', 'Claude sessions', 'Chrome', 'node in a checkout', 'of them in a done task'], pts.map(function (p, i) { return [xs[i], p.claude, p.chrome, p.node, p.nodeDone]; }));
     if (h.groups.length) table(c, ['Most memory now', 'Processes', 'MB'], h.groups.map(function (g) { return [g.name, g.count, g.mb]; }));
   }
+  function facts(c, rows) {
+    var t = document.createElement('table');
+    t.className = 'facts';
+    t.innerHTML = rows.map(function (r) { return '<tr' + (r[2] ? ' class="warn"' : '') + '><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('');
+    c.appendChild(t);
+  }
+  function whenText(at) { return at ? at.slice(0, 10) + ' ' + at.slice(11, 16) + ' UTC' : 'unknown'; }
+  function drawHealthUptime(d) {
+    var u = d.health.uptime, h = d.health.host;
+    var c = card('health-uptime', 'Uptime and the session host', 'When the container, the session host and the relay last started, the reloads of the relay since the container started, and the session host as one row. Memory is what the host holds now (VmRSS) and at its peak (VmHWM). Sessions held is the live sessions under the host, against the sessions the relay thinks it has: they should be the same. Zombies are children of the host that ended and nobody collected. The socket answers when the relay has an open link to the host. Restore is what the last start brought back.');
+    var rows = [['Container started', whenText(u.containerSince)], ['Session host started', whenText(u.hostSince)], ['Relay started', whenText(u.relaySince)], ['Relay reloads since the container started', u.reloads], ['Message version, relay and host', u.versions.relay + ' and ' + (u.versions.host === null ? 'none yet' : u.versions.host), u.versions.differs]];
+    if (h) {
+      var restore = h.restore.done ? h.restore.back + ' of ' + h.restore.saved + ' brought back' + (h.restore.failed ? ', ' + h.restore.failed + ' failed' : '') : 'still running';
+      rows = rows.concat([['Session host memory', h.memoryMb + ' MB' + (h.peakMb === null ? '' : ' (peak ' + h.peakMb + ' MB)')], ['Session host CPU time', h.cpuSeconds === null ? 'n/a' : Math.round(h.cpuSeconds / 6) / 10 + ' min'], ['Sessions held, against the relay', h.held + ' of ' + h.relayHolds, h.held !== h.relayHolds], ['Zombies', h.zombies], ['Open files', h.openFiles === null ? 'n/a' : h.openFiles], ['Socket answers', h.socketAnswers ? 'yes' : 'no', !h.socketAnswers], ['Restore after the last start', restore, h.restore.failed > 0]]);
+    } else rows.push(['Session host', 'not running']);
+    facts(c, rows);
+    table(c, ['Measure', 'Value'], rows);
+    var words = [u.warning].concat(h ? h.warnings : []).filter(Boolean);
+    if (words.length) { var w = document.createElement('p'); w.className = 'q warning'; w.textContent = words.join(' '); c.appendChild(w); }
+  }
+  function drawHealthRestarts(d) {
+    var rs = d.health.restarts, names = { oom: 'Out of memory', restart: 'A restart or a new image', unknown: 'Unknown' };
+    var c = card('health-restarts', 'Container restarts', 'Each time the container started again, with the cause when the relay can tell. Out of memory: the system killed programs near the last reading, or memory was at 95% of the limit. A restart or a new image: the relay was told to stop first. Unknown: neither, such as a crash or a power cut. The relay keeps the last 20.');
+    if (!rs.length) return empty(c, 'No restarts seen yet');
+    var rows = rs.map(function (r) { return [whenText(r.at), names[r.cause] || r.cause]; });
+    facts(c, rows);
+    table(c, ['Time', 'Cause'], rows);
+  }
   function drawFindings(d) {
     var f = d.findings, c = card('findings', 'Review findings by label', f.total ? f.total + ' findings. ' + (f.fixNowShare === null ? '' : f.fixNowShare + '% are fix now.') : 'What reviewers found, by label, with the share to fix now and the false alarms.', true);
     if (!f.total) return empty(c);
@@ -711,7 +739,7 @@
   var DRAW = {
     improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, merged: drawMerged, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
     stalls: drawStalls, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
-    memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, lead: drawLead, pm: drawPm, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles
+    memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, lead: drawLead, pm: drawPm, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles
   };
   function drawCards(ids, target, d) {
     var done = [];
@@ -774,7 +802,7 @@
     if (lobbyOn()) drawLobby(data);
     else {
       drawTiles(data);
-      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes'], grid, data);
+      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts'], grid, data);
     }
     document.body.dataset.drawn = range;
     document.body.dataset.look = lobbyOn() ? 'lobby' : 'plain';
