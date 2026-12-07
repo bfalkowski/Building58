@@ -5,6 +5,7 @@
 //   { "prs": { "<branch or PR link>": {...} } }  what `gh pr view` prints. Anything else has no PR.
 //   { "api": { "repos/o/r/issues/7/comments": [...] } }  what `gh api --slurp` prints, as one page. Anything else is empty.
 //                                          Without --slurp, such as `gh api user`, it prints the value as it is.
+//                                          `gh api graphql` with no answer says the PR is not in a merge queue and the repo has no open PRs.
 //   { "gateApi": { "repos/o/r/pulls/7/reviews": "/a/file" } }  `gh api` on that path waits until the file exists,
 //                                          then answers from answers.json as it was when the call began (it gives up and answers if the file's folder is gone),
 //                                          and writes the file's name + '.done' as it answers
@@ -36,7 +37,7 @@ if (verb === 'api') {
   const gate = (answers.gateApi || {})[at];
   while (gate && !fs.existsSync(gate) && fs.existsSync(path.dirname(gate))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
   if (gate && fs.existsSync(path.dirname(gate))) fs.writeFileSync(gate + '.done', '');
-  const value = (answers.api || {})[at];
+  const value = (answers.api || {})[at] || (at === 'graphql' ? { data: { repository: { pullRequest: { isInMergeQueue: false }, pullRequests: { nodes: [] } } } } : undefined);
   console.log(JSON.stringify(process.argv.includes('--slurp') ? [value || []] : value || {}));
   process.exit(0);
 }
