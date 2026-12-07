@@ -21,7 +21,9 @@
 //   Either review waits for the pipeline. While it waits, no desk is used: the relay asks gh. A red
 //   pipeline starts no review, and the Dev is told once for each commit. A push that turns it green
 //   starts the review then.
-//   Either review that finds every desk taken waits for one, and frees one by itself (makeRoom, T-374). Each
+//   Either review that finds every desk taken waits for one, and frees one by itself (makeRoom, T-374). A first
+//   review's wait counts from the PR's hook, not from when the check of its branch ends, so the PR opened first
+//   waits longest even when that check is slower for it. Each
 //   tick it stops at most one session, for the review that has waited longest, and only once no session it
 //   stopped is still ending: the one relay/stop-verdict.js forReview picks. It says so in the news, and
 //   Autopilot puts it on the PR's line. When it may stop none, the wait is a deadlock that Needs you names.
@@ -279,14 +281,14 @@ function conflicted(channel, pr, rec, held, head) {
 }
 const watched = (channel, r) => r.first || r.pending || (r.head && !r.closed && followsPushes(channel));
 pipeline.watch(() => Object.entries(store).flatMap(([channel, c]) => Object.entries((c && c.prs) || {}).filter(([, r]) => watched(channel, r)).map(([pr, r]) => ({ pr, cwd: (r.first || r.pending || r).from || null }))));
-function holdFirst(channel, pr, from, t) {
-  chOf(channel).prs[pr] = { count: 0, head: null, pending: null, waits: false, from, first: { from, dev: t ? t.id : null, at: Date.now() } };
+function holdFirst(channel, pr, from, t, at) {
+  chOf(channel).prs[pr] = { count: 0, head: null, pending: null, waits: false, from, first: { from, dev: t ? t.id : null, at } };
   save();
   pipeline.soon(pr, from);
   say(channel, 'PR ' + number(pr) + ' is open. Its review starts once its pipeline passes.', 'wait');
 }
-function queueFirst(channel, pr, from, t) {
-  if (pipeline.on()) holdFirst(channel, pr, from, t); else firstReview(channel, pr, { from, dev: t ? t.id : null, at: Date.now() });
+function queueFirst(channel, pr, from, t, at = Date.now()) {
+  if (pipeline.on()) holdFirst(channel, pr, from, t, at); else firstReview(channel, pr, { from, dev: t ? t.id : null, at });
 }
 const startingIn = (channel) => startingOf(channel).length;
 const deskFree = (channel) => terminal.workersOf(channel) + startingIn(channel) < terminal.WORKER_DESKS;
@@ -454,19 +456,19 @@ function noteHook(channel, ev) {
   if (t && isReviewer(t)) return;
   if (ev.pr_url && PR_URL.test(ev.pr_url)) {
     if (t) opened.set(t.id, ev.pr_url);
-    const from = ev.cwd || (t && t.cwd), pr = ev.pr_url;
+    const from = ev.cwd || (t && t.cwd), pr = ev.pr_url, at = Date.now();
     const owed = () => from && switchesOf(channel).auto && !recOf(channel, pr);
     const task = tasks.ofHook(channel, ev);
     if (owed() && t && task && task.branch && task.pr !== pr) {
       tasks.headOf(task, pr).then((other) => {
         if (other) ctx.log('No review of ' + pr + ' from the hook: its branch is ' + other + ', not ' + task.branch + '.');
-        else if (owed()) queueFirst(channel, pr, from, t);
+        else if (owed()) queueFirst(channel, pr, from, t, at);
       }).catch((e) => ctx.log('No review of ' + pr + ': ' + e.message));
-    } else if (owed() && t) queueFirst(channel, pr, from, t);
+    } else if (owed() && t) queueFirst(channel, pr, from, t, at);
     else if (owed()) {
       checkouts.roomKnows(channel, pr).then((known) => {
         if (!known) ctx.log('PR ' + pr + ' is not of a repo the room works in, so it gets no automatic review.');
-        else if (owed()) queueFirst(channel, pr, from, null);
+        else if (owed()) queueFirst(channel, pr, from, null, at);
       }).catch((e) => ctx.log('No review of ' + pr + ': ' + e.message));
     }
   }

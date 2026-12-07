@@ -10,15 +10,16 @@ const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, until, sleep } = require('./helpers.js');
+const os = require('os');
+const { relay, makeRepo, removeDir, until, sleep, writeAnswers } = require('./helpers.js');
 const { forReview } = require('../stop-verdict.js');
 
 const DESKS = 6;
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = (n) => 'https://github.com/acme/widgets/pull/' + n;
 
-async function office(t) {
-  const R = await relay({ RELAY_REVIEW_GRACE_MS: '600000', RELAY_WIP_LIMIT: '8' }, null, { autoReview: true });
+async function office(t, env) {
+  const R = await relay(Object.assign({ RELAY_REVIEW_GRACE_MS: '600000', RELAY_WIP_LIMIT: '8' }, env), null, { autoReview: true });
   t.after(R.stop);
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
@@ -100,6 +101,25 @@ test('reviews wait and no session may be stopped: nobody is stopped, Needs you n
   await o.reviewerOf(PR(1));
   assert.ok(!(await o.terminals()).some((x) => x.id === typed.id), 'its prompt is empty now, so it was stopped');
   assert.ok(!(await o.needsYou()).some((x) => x.kind === 'desks'), 'the wait is over');
+});
+
+test('reviews wait in the order the PRs opened, even when the branch check of the first ends last', async (t) => {
+  const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
+  t.after(() => removeDir(ghDir));
+  const gate = path.join(ghDir, 'open');
+  writeAnswers(ghDir, JSON.stringify({ gatePrViewOf: { [PR(2)]: gate } }));
+  const o = await office(t, { GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir });
+  const typed = await o.dev(), busy = await o.dev();
+  while ((await o.terminals()).length < DESKS) await o.plain();
+  await o.R.call('POST', '/terminals/' + typed.id + '/input', { data: 'a draft' });
+  await o.opens(typed, PR(2), true);
+  await o.opens(busy, PR(1), false);
+  await until(async () => (await o.reviews()).news.some((x) => /^No desk is free for the review of PR #1\. It starts once a desk is free\.$/.test(x.text)), 'the review of PR #1 to wait for a desk');
+  fs.writeFileSync(gate, '');
+  await until(async () => (await o.needsYou()).some((x) => x.kind === 'desks' && /reviews of PR #\d and #\d wait/.test(x.line)), 'Needs you to name both waiting reviews');
+  const item = (await o.needsYou()).find((x) => x.kind === 'desks');
+  assert.match(item.line, /the reviews of PR #2 and #1 wait for one/, 'PR #2 opened first, so it waited longest');
+  assert.strictEqual(item.pr, PR(2));
 });
 
 test('a reviewer whose review is posted goes before a Dev', async (t) => {

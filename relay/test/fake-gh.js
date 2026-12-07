@@ -11,6 +11,7 @@
 //   { "runs": [...] }                     what `gh run list` prints. Without it, `gh run list` prints [].
 //   { "lists": { "<branch>": [...] } }  what `gh pr list --head <branch>` prints. Anything else is [].
 //   { "gatePrView": "/a/file" }           `gh pr view` waits until the file exists (it gives up and answers if the file's folder is gone)
+//   { "gatePrViewOf": { "<PR link>": "/a/file" } }  the same, for `gh pr view` of that PR only
 // `gh pr comment <link> --body-file -` appends its link and body to posted.log, and prints a comment link.
 //   { "logs": { "<run id>": "text" } }  what `gh run view <id> --log-failed` prints. Anything else is empty.
 // `gh run rerun <id> ...` appends its arguments to rerun.log, or fails with answers.failRerun[<id>].
@@ -41,6 +42,10 @@ if (verb === 'api') {
 }
 if (verb === 'pr' && sub === 'view' && answers.gatePrView) {
   const gate = answers.gatePrView;
+  while (!fs.existsSync(gate) && fs.existsSync(path.dirname(gate))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+}
+if (verb === 'pr' && sub === 'view' && (answers.gatePrViewOf || {})[process.argv[4]]) {
+  const gate = answers.gatePrViewOf[process.argv[4]];
   while (!fs.existsSync(gate) && fs.existsSync(path.dirname(gate))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
 }
 if (verb === 'run' && sub === 'rerun') {  // appends its arguments to rerun.log
