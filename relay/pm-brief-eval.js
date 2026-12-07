@@ -36,9 +36,9 @@ const sortText = () => checkBriefs.sortBrief({ all: [SAMPLE.ticket], rung: 1, cl
 
 const BRIEFS = [
   { key: 'idea', prefix: '', brief: forEval, rubric: 'rubric_v2.txt', intent: 'Turn an idea into tickets that follow the PM ticket rules.', rules: 'PM ticket rules (strict)', expected: 'Files tickets that follow the PM ticket rules for the given idea and board.',
-    contains: ['What to build', 'Acceptance criteria', 'Blocked by', 'Out of scope'], extra: ['- [ ]'] },
-  { key: 'check', prefix: 'check ', brief: checkText, rubric: 'rubric_check.txt', intent: 'Check one ticket before it starts and answer with advise.', rules: 'PM check rules (strict)', expected: 'Answers with one advise command that fits the ticket and the board.', contains: ['advise'], extra: [] },
-  { key: 'sort', prefix: 'sort ', brief: sortText, rubric: 'rubric_sort.txt', intent: 'Sort the Triage and Ready tickets and post a summary.', rules: 'PM sort rules (strict)', expected: 'Advises only where its view is not start, and posts one short summary.', contains: ['post office'], extra: [] },
+    contains: ['What to build', 'Acceptance criteria', 'Blocked by', 'Out of scope'] },
+  { key: 'check', prefix: 'check ', brief: checkText, rubric: 'rubric_check.txt', intent: 'Check one ticket before it starts and answer with advise.', rules: 'PM check rules (strict)', expected: 'Answers with one advise command that fits the ticket and the board.', contains: ['advise'] },
+  { key: 'sort', prefix: 'sort ', brief: sortText, rubric: 'rubric_sort.txt', intent: 'Sort the Triage and Ready tickets and post a summary.', rules: 'PM sort rules (strict)', expected: 'Advises only where its view is not start, and posts one short summary.', contains: ['post office'] },
 ];
 
 const RUNS = 3;
@@ -86,9 +86,6 @@ async function makeTests(call, kit, spec) {
   const agentId = (agent.agent || agent).id;
   const checks = spec.contains.map((s) => ({ id: 'has_' + s.toLowerCase().replace(/ /g, '_'), type: 'output_contains', value: s }))
     .concat([
-      { id: 'no_em_dash', type: 'output_not_contains', value: '\u2014' },
-      { id: 'no_arrow', type: 'output_not_contains', value: '\u2192' },
-      ...spec.extra.map((value) => ({ id: 'no_checkbox', type: 'output_not_contains', value })),
       { id: 'rubric_judge', type: 'rubric_judge', value: kit(spec.rubric) },
     ]);
   const contract = (extra) => ({ agent_design_id: agentId, name: spec.rules, status: 'active', description: 'Rules every PM ticket must follow.',

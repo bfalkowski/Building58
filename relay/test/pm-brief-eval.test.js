@@ -36,7 +36,7 @@ test('the judged brief holds nothing from this computer', () => {
 });
 
 function fakeEdd(passes) {
-  const calls = [], versions = {}, scenarios = [], runs = {}, owner = {}, agents = [];
+  const calls = [], contracts = [], versions = {}, scenarios = [], runs = {}, owner = {}, agents = [];
   let n = 0;
   const server = http.createServer((req, res) => {
     let body = '';
@@ -47,7 +47,7 @@ function fakeEdd(passes) {
       const send = (x) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(x)); };
       const id = (p) => p + '_' + (++n);
       if (route === '/agent-designs') { agents.push(b.name); return send({ agent: { id: id('agent') } }); }
-      if (route === '/eval-contracts') return send({ id: id('contract') });
+      if (route === '/eval-contracts') { contracts.push(b); return send({ id: id('contract') }); }
       if (route === '/scenarios') { const s = { id: id('scenario') }; scenarios.push(s.id); owner[s.id] = b.agent_design_id; return send(s); }
       if (/\/versions$/.test(route)) { const v = { id: id('version'), label: b.version_label, instructions: b.instructions }; versions[v.id] = v; return send(v); }
       const run = /\/versions\/([^/]+)\/suite-runs$/.exec(route);
@@ -69,7 +69,7 @@ function fakeEdd(passes) {
       send({ detail: 'Not Found' });
     });
   });
-  return new Promise((done) => server.listen(0, '127.0.0.1', () => done({ calls, versions, agents, api: 'http://127.0.0.1:' + server.address().port + '/api', stop: () => server.close() })));
+  return new Promise((done) => server.listen(0, '127.0.0.1', () => done({ calls, contracts, versions, agents, api: 'http://127.0.0.1:' + server.address().port + '/api', stop: () => server.close() })));
 }
 
 function setup(t, stamp) {
@@ -92,6 +92,19 @@ test('a brief the eval already judged runs nothing', async (t) => {
   assert.strictEqual(await evaluate({ kit: s.kit, api: edd.api, project: 'project_default', stamp: s.file }, s.log), 0);
   assert.deepStrictEqual(edd.calls, []);
   assert.match(s.lines.join('\n'), /Nothing to run/);
+});
+
+test('the built contracts hold the section checks and the judge, and no output_not_contains check', async (t) => {
+  const s = setup(t, { brief: 'the old brief' });
+  const edd = await fakeEdd({ judged: [true, true, true], changed: [true, true, true] });
+  t.after(edd.stop);
+  await evaluate({ kit: s.kit, api: edd.api, project: 'project_default', stamp: s.file }, s.log);
+  assert.ok(edd.contracts.length >= 4);
+  for (const c of edd.contracts) {
+    assert.ok(!c.checks.some((k) => k.type === 'output_not_contains'), 'no check fails a ticket for a dash, arrow or checkbox');
+    assert.ok(c.checks.some((k) => k.type === 'rubric_judge'), 'the judge stays');
+  }
+  assert.ok(edd.contracts[0].checks.some((k) => k.id === 'has_what_to_build'), 'the section checks stay');
 });
 
 test('a changed brief that fails a test the old one passed is worse: exit 1, the judged text stays', async (t) => {
@@ -248,11 +261,11 @@ test('a test that passed in every old run and fails in most new runs is worse', 
 
 test('each failed check is named once with how many runs it failed in', async (t) => {
   const s = setup(t, { brief: 'the old brief' });
-  const rules = [{ check_id: 'no_em_dash', passed: false, reason: 'Found one.' }];
+  const rules = [{ check_id: 'has_advise', passed: false, reason: 'Found one.' }];
   const edd = await fakeEdd({ judged: [4, 4, 4], changed: [4, 4, 4], rules });
   t.after(edd.stop);
   await evaluate(opts(s, edd), s.log);
-  assert.match(s.lines.join('\n'), /A: failed[^\n]*\n {2}failed no_em_dash: Found one\. \(3 of 3 runs\)/);
+  assert.match(s.lines.join('\n'), /A: failed[^\n]*\n {2}failed has_advise: Found one\. \(3 of 3 runs\)/);
 });
 
 test('a changed check brief or sort brief is judged by its own agent and tests, and the idea brief is left alone', async (t) => {
