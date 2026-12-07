@@ -19,14 +19,13 @@
 // Each action is kept by PR, head commit and cause in RELAY_PR_WATCH_FILE, so a second look, or a look after a
 // restart, does not do it again. A task that Autopilot moves is left to it. The watch merges nothing.
 'use strict';
-const { execFile } = require('child_process');
-const fs = require('fs');
 const state = require('./state.js');
 const files = require('./store.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const reviews = require('./reviews.js');
 const autopilot = require('./autopilot.js');
+const { unpushedIn } = require('./merge-hold.js');
 const { ciOf } = require('./autopilot-plan.js');
 const delivery = require('./delivery.js');
 const chat = require('./chat.js');
@@ -56,17 +55,6 @@ const chOf = (channel) => store[channel] || (store[channel] = { prs: {} });
 const number = (pr) => '#' + pr.split('/').pop();
 let ctx = null;
 const log = (text) => { if (ctx) ctx.log('PR watch: ' + text); };
-
-const git = (cwd, args) => new Promise((resolve, reject) => execFile('git', ['-C', cwd].concat(args), { timeout: 10000 }, (e, out) => (e ? reject(e) : resolve(String(out).trim()))));
-
-async function unpushedIn(dir, head) {
-  if (!dir || !fs.existsSync(dir)) return null;
-  try {
-    const known = await git(dir, ['cat-file', '-e', head + '^{commit}']).then(() => true, () => false);
-    const n = Number(await git(dir, known ? ['rev-list', '--count', 'HEAD', '^' + head] : ['rev-list', '--count', 'HEAD', '--not', '--remotes']));
-    return Number.isFinite(n) && n > 0 ? { count: n, at: await git(dir, ['rev-parse', 'HEAD']) } : null;
-  } catch (e) { return null; }
-}
 
 const conflictText = require('./conflict-text.js');
 const TEXT = {

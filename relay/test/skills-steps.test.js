@@ -133,14 +133,14 @@ test('the sampler adds a session\'s tokens to its ticket and role: a Dev by its 
   try {
     metrics.watchSkills();
     const spend = JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')).spend.filter((x) => x.tokens.input > 0);
-    assert.deepStrictEqual(spend.map((x) => [x.role, x.ticket, x.usd, x.tokens.input]), [['dev', 'T-7', 2, 1000000], ['reviewer', 'T-7', 2, 1000000], ['lead', null, 2, 1000000]]);
+    assert.deepStrictEqual(spend.map((x) => [x.role, x.ticket, x.turns, x.tokens.input]), [['dev', 'T-7', 0, 1000000], ['reviewer', 'T-7', 0, 1000000], ['lead', null, 0, 1000000]]);
     const wakes = JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')).wakes;
     assert.deepStrictEqual(wakes.map((x) => [x.role, x.steps, x.groups.map((g) => [g.group, g.steps])]), [['lead', 1, [['other', 1]]]], 'only the Lead and the PM are read for their wakes');
   } finally { terminal.everyone = was; tasks.list = wasList; delete process.env.CLAUDE_CONFIG_DIR; fs.rmSync(claude, { recursive: true, force: true }); }
 });
 
 test('slash names a person-only skill on the role\'s list, and startWith puts its command before the text', (t) => {
-  const dir = fakeClaude({ 'mattpocock-skills@claude-plugins-official': ['implement', 'tdd', 'triage'], 'other@elsewhere': ['implement'] });
+  const dir = fakeClaude({ 'mattpocock-skills@claude-plugins-official': ['implement', 'tdd', 'triage', 'code-review'], 'other@elsewhere': ['implement'] });
   const was = process.env.CLAUDE_CONFIG_DIR;
   process.env.CLAUDE_CONFIG_DIR = dir;
   t.after(() => { if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was; fs.rmSync(dir, { recursive: true, force: true }); });
@@ -158,6 +158,15 @@ test('slash names a person-only skill on the role\'s list, and startWith puts it
   assert.ok(skills.brief('dev', { started: 'mattpocock-skills:implement' }).includes(counts), 'a Dev started with a command is told the command counts in the Skills run line');
   assert.ok(!skills.brief('dev').includes(counts), 'a Dev with no typed command is not');
   assert.ok(!skills.brief('reviewer', { started: 'mattpocock-skills:code-review' }).includes(counts), 'and neither is a reviewer');
+  assert.strictEqual(skills.slash('reviewer', skills.REVIEW), null, 'a callable skill is not typed unless asked for with any');
+  const first = skills.slash('reviewer', skills.REVIEW, { any: true });
+  assert.strictEqual(first, 'mattpocock-skills:code-review', 'a review types its first step, which a session could also call');
+  assert.ok(skills.startWith(first, 'Review it.').startsWith('/mattpocock-skills:code-review Review it.'), 'the review begins with the slash command');
+  const typedBrief = skills.brief('reviewer', { started: first });
+  assert.ok(!typedBrief.includes('Start by running mattpocock-skills:code-review'), 'the paragraph does not ask for the step it typed');
+  assert.ok(typedBrief.includes('mattpocock-skills:code-review is typed for you with the ticket body as its spec'), typedBrief);
+  assert.ok(typedBrief.includes('Skills run: '), 'the Skills run line stays');
+  assert.ok(Buffer.byteLength(typedBrief) <= 850, 'and it stays under the reviewer budget');
   config.set({ values: { devExtraSkills: 'other:implement' } });
   assert.strictEqual(skills.slash('dev', 'mattpocock-skills:implement'), 'mattpocock-skills:implement', 'another plugin\'s implement on the extras is not typed in its place');
   assert.strictEqual(skills.slash('dev', 'other:implement'), 'other:implement', 'and is typed when it is asked for by its full name');

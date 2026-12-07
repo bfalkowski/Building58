@@ -129,7 +129,7 @@ const plainIds = [...metricsJs.matchAll(/\bcard\('([a-z-]+)'/g)].map((m) => m[1]
 test('every card of the Plain page is on a floor of the Lobby, once', () => {
   assert.ok(plainIds.length >= 21, 'the test found the cards: ' + plainIds.join(', '));
   const placed = Object.values(D.LAYOUT).flat();
-  for (const id of plainIds.filter((i) => !i.startsWith('tokens-'))) assert.strictEqual(placed.filter((p) => p === id).length, 1, id + ' is on exactly one floor');
+  for (const id of plainIds) assert.strictEqual(placed.filter((p) => p === id).length, 1, id + ' is on exactly one floor');
   assert.deepStrictEqual([...new Set(placed)].sort(), [...new Set(plainIds)].sort(), 'the floors hold no id the page cannot draw');
   assert.deepStrictEqual(D.FLOORS.map((f) => f.id), ['1', '2', '3', '4', 'h', 'b']);
   assert.strictEqual(D.FLOORS[4].name, 'Health');
@@ -139,6 +139,23 @@ test('every card of the Plain page is on a floor of the Lobby, once', () => {
 test('every card id on a floor has a drawing function', () => {
   const draw = metricsJs.slice(metricsJs.indexOf('var DRAW = {'), metricsJs.indexOf('function drawCards'));
   for (const id of Object.values(D.LAYOUT).flat()) assert.ok(draw.includes(id + ':') || draw.includes("'" + id + "':"), id + ' has a drawing function');
+});
+
+test('the cache hit dial reads cache reads over input, cache writes and cache reads, for each role', () => {
+  const role = (turns, input, cacheWrite, cacheRead) => ({ sessions: 1, turns, input, cacheWrite, cacheRead, output: 7, tokens: input + cacheWrite + cacheRead + 7 });
+  const spend = { roles: { dev: role(10, 1000, 4000, 95000), reviewer: role(5, 2000, 8000, 40000), lead: role(3, 3000, 0, 1000), manager: role(0, 0, 0, 0), pm: role(2, 0, 0, 0) } };
+  const by = Object.fromEntries(D.cacheDials({ spend }).map((x) => [x.role, x]));
+  assert.deepStrictEqual([by.dev.value, by.dev.text, by.dev.zone, by.dev.title], [95, '95%', 'green', 'Dev']);
+  assert.deepStrictEqual([by.reviewer.value, by.reviewer.text, by.reviewer.zone], [80, '80%', 'amber']);
+  assert.deepStrictEqual([by.lead.value, by.lead.text, by.lead.zone], [25, '25%', 'red']);
+  assert.strictEqual(D.angle('cache', 50), 0, 'half the scale points straight up');
+  assert.strictEqual(by.dev.angle, D.angle('cache', 95));
+  for (const k of ['manager', 'pm']) {
+    assert.deepStrictEqual([by[k].value, by[k].text, by[k].zone, by[k].angle], [null, 'no turns', 'none', -135], k + ' is empty, not NaN');
+  }
+  assert.deepStrictEqual(D.cacheDials({}), [], 'no spend, no dials');
+  assert.deepStrictEqual(D.ORDER.includes('cache'), false, 'the top panel keeps its 8 dials');
+  assert.ok(D.CACHE_GOOD.length && D.ZONES.cache.reads.length);
 });
 
 test('the page shows no dollar amount', () => {

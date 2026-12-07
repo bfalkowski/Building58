@@ -65,6 +65,13 @@
       bad: 'Open Outcomes to see the top reason in Flawed, Blocked and Manual, and fix that reason, in the brief a session gets or in the setting that stops Autopilot.'
     },
 
+    'dial:cache': {
+      measures: 'The share of the input a session read from the cache instead of paying for it again, for one role.',
+      counted: 'From the transcripts of the sessions of that role in the range: cache reads divided by input, cache writes and cache reads together. A role with no turns, or no input at all, says no turns.',
+      good: '85% or more is green, 60% to 85% is amber, under 60% is red. The scale runs from 0% to 100%.',
+      bad: 'Low means the context is written again and again. Look for sessions that restart often or change their start of context, and read Tokens by role for the roles that use the most.'
+    },
+
     'tile:Merged': {
       measures: 'How many tickets were merged in the range.',
       counted: 'From the tasks and Autopilot run records: a ticket counts once when its PR merged inside the range, whoever merged it.',
@@ -150,6 +157,12 @@
       bad: 'Open Tokens by role and Tokens per merged ticket, by day to see the day or role that grew, and look for sessions that reread a big context.'
     },
 
+    'card:tokens-cache': {
+      measures: 'The share of the input each kind of session read from the cache, one dial or bar for each role.',
+      counted: 'The same count as the Cache hit dial: cache reads over input, cache writes and cache reads, from the session transcripts of the range, for each role that has turns.',
+      good: '85% or more for each role.',
+      bad: 'A role under 60% pays for its context again and again. Find the sessions of that role that start often, and file a ticket for the cause.'
+    },
     'card:merged': {
       measures: 'How many tickets were merged each day, and how many of those a person had to merge.',
       counted: 'From the tasks and Autopilot run records: each ticket counts on the UTC day its PR merged, as By Autopilot when Autopilot merged it and By you otherwise.',

@@ -15,6 +15,10 @@
 //      checkout that is not pushed goes to the person. A PR handed over only because it changes a file
 //      only a person merges is still read at each look (follow): its reason follows its review, CI and
 //      GitHub, and says ready for your merge when the same merge test passes. It is never merged here.
+//      Commits not pushed wait RELAY_LEFT_OUT_MS (5 minutes) from the first look that saw them before the
+//      hand-over, unless they change a workflow file (leftOutStep in relay/autopilot-plan.js). A task handed over
+//      for them returns to in_review at the first look that finds the PR's head holding them (handBackWhenPushed),
+//      with a handed-over jam by the relay.
 //   1a. While a review that was just posted is being read (judgePost), its verdict is not yet counted, so the look before it
 //      would take the last counted verdict, of an older commit, for the latest and hand a newer commit to the person. A look
 //      in that time waits instead (mergeTest).
@@ -47,6 +51,7 @@
 // What it keeps (the switch, the verdicts, the day's merges, and one run record for each ticket it starts,
 // relay/autopilot-runs.js) is in RELAY_AUTOPILOT_FILE, so a restart keeps it.
 'use strict';
+const fs = require('fs');
 const { execFile } = require('child_process');
 const { mergedMain, holdsAll, withHead, headsSince } = require('./merged-main.js');
 const workflowPush = require('./workflow-push.js');
@@ -75,7 +80,7 @@ const chat = require('./chat.js');
 const { livenessOf, stuckJobsOf } = require('./liveness.js');
 const nudge = require('./nudge.js');
 const { BUILDING } = require('./building-states.js');
-const { holdOf } = require('./merge-hold.js');
+const { holdOf, unpushedIn, changesWorkflows, UNPUSHED } = require('./merge-hold.js');
 const runs = require('./autopilot-runs.js');
 const pushHold = require('./push-hold.js');
 const baseRefOf = require('./base-ref.js');
@@ -405,10 +410,26 @@ function held(channel, task) {
   note(channel, (task.ticket || 'Task ' + task.id) + ' is back from Waiting on you: ' + why + '.');
   return false;
 }
+async function handBackWhenPushed(channel, task, rec) {
+  let pr;
+  try { pr = await ghDoor.pr(task.pr, task.repo); } catch (e) { return; }
+  if (!rec.handedOver || task.state !== 'waiting_on_you' || pr.state !== 'OPEN') return;
+  const dir = task.worktree || (terminal.find(channel, task.owner && task.owner.terminal) || {}).cwd;
+  if (!dir || !fs.existsSync(dir) || await unpushedIn(dir, pr.headRefOid)) return;
+  const c = chOf(channel), s = c.stuck && c.stuck[task.id], since = rec.handedOverAt;
+  if (s) delete c.stuck[task.id];
+  dropHandOver(rec); rec.leftSeen = null; save(); reviews.giveReview(channel, task.pr);
+  stuckLog.clear(channel, 'pr ' + task.pr);
+  const why = 'the PR\'s head ' + String(pr.headRefOid || '').slice(0, 7) + ' now holds the commits of its Dev\'s checkout';
+  tasks.setState(channel, task, (s && s.from) || 'in_review', BY, 'Autopilot: ' + why + ', so the task is back.');
+  note(channel, (task.ticket || 'Task ' + task.id) + ' is back from Waiting on you: ' + why + '.');
+  jams.record(channel, { kind: 'handed-over', ticket: task.ticket || undefined, pr: task.pr, since, fix: 'Handed over for commits not pushed, which the Dev pushed after: Autopilot now waits ' + Math.round(LEFT_OUT_GRACE_MS() / 60000) + ' minutes first.', by: 'the relay' });
+}
 async function handBackWhenClear(channel, task) {
   const rec = task.pr && chOf(channel).prs[task.pr];
   if (!rec || !rec.handedOver || task.state !== 'waiting_on_you') return;
   const reason = handedReasonOf(rec);
+  if (reason === 'work-left-out' && UNPUSHED.test(rec.handedOver)) return handBackWhenPushed(channel, task, rec);
   if (!plan.BACK_REASONS.includes(reason)) return;
   let pr;
   try { pr = await ghDoor.pr(task.pr, task.repo); } catch (e) { return; }
@@ -468,11 +489,20 @@ async function readPr(task, rec) {
 }
 const JUDGING = 'Checking the review that was just posted.';
 const judging = (rec) => rec.verdicts.some((x) => !x.posted && checking.has(x.sessionId));
+const LEFT_OUT_GRACE_MS = () => Number(process.env.RELAY_LEFT_OUT_MS) || plan.LEFT_OUT_MS;
+function graceFor(channel, task, rec, hold, head) {
+  const workflow = workflowPush.waits(channel, task.id) || (UNPUSHED.test(hold.why) && changesWorkflows(task.worktree, head));
+  const step = plan.leftOutStep({ hold, workflow, seen: rec.leftSeen, now: Date.now(), graceMs: LEFT_OUT_GRACE_MS() });
+  if (JSON.stringify(step.seen) !== JSON.stringify(rec.leftSeen || null)) { rec.leftSeen = step.seen; save(); }
+  return step.act === 'wait' ? { act: 'wait', why: step.why } : hold;
+}
 function mergeTest(channel, task, rec, decide, head, dev = terminal.find(channel, task.owner && task.owner.terminal)) {
   if (judging(rec)) return { act: 'wait', why: JUDGING };
   const v = latest(rec), d = decide(v && task.pr ? mainMerge.coveredVerdict(v, reviews.coveredHead(channel, task.pr, v.commit)) : v, !dev || dev.exited);
   const hold = d.act === 'merge' && holdOf(task, dev, Date.now(), undefined, head);
   if (hold && hold.reason === 'news-untold') return { act: 'bring-back', for: 'news', why: 'There is review news its Dev was never told, and its session has ended, so Autopilot brings it back to tell it.' };
+  if (hold && hold.reason === 'work-left-out') return graceFor(channel, task, rec, hold, head);
+  if (rec.leftSeen && d.act === 'merge') { rec.leftSeen = null; save(); }
   return hold || d;
 }
 function forPersonMerge(channel, task, rec, pr, locked) {

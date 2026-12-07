@@ -93,6 +93,17 @@ function noCheckStep({ pr, rec, now }) {
   return { act: 'person', track, reason: 'no-ci', why: 'The head ' + at + ' still has no check ' + mins + ' min after a close and reopen, so CI did not start.' };
 }
 
+const { UNPUSHED } = require('./merge-hold.js');
+const LEFT_OUT_MS = 5 * 60 * 1000;
+function leftOutStep({ hold, workflow, seen, now, graceMs = LEFT_OUT_MS }) {
+  const unpushed = UNPUSHED.test(hold.why || '');
+  if (!unpushed || workflow) return { act: 'person', seen: null };
+  const first = seen && seen.why === hold.why ? seen : { why: hold.why, at: now };
+  if (now - first.at >= graceMs) return { act: 'person', seen: first };
+  const left = Math.max(1, Math.ceil((graceMs - (now - first.at)) / 60000));
+  return { act: 'wait', seen: first, why: 'Its Dev stopped, but ' + hold.why.replace(/^Its Dev (?:stopped|has ended), but /, '').replace(/, so the PR does not hold all its work\.$/, '') + ' yet, so Autopilot gives it ' + left + ' more minute' + (left === 1 ? '' : 's') + ' to push before it hands the task over.' };
+}
+
 const BACK_REASONS = ['stalled', 'ci-red', 'conflict-dropped', 'dev-gone'];
 function handedStillHolds({ reason, head, pr, devRunning, review }) {
   if (!BACK_REASONS.includes(reason) || !pr || pr.state !== 'OPEN') return null;
@@ -248,4 +259,4 @@ function droppedAsk(rec, dev) {
   return !!rec.conflictTurnAt && dev.state === 'idle' && (dev.turnAt || 0) >= rec.conflictTurnAt;
 }
 
-module.exports = { reviewerIdle, baseOf, noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };
+module.exports = { LEFT_OUT_MS, leftOutStep, reviewerIdle, baseOf, noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };

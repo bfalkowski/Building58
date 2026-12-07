@@ -16,6 +16,10 @@
 // LAYOUT lists the card ids each floor holds. Every card of the Plain page is in it, so the Lobby look
 // drops nothing. dials() turns a GET /metrics answer into the 8 dial readings, each with its number as
 // text, its zone as a word, and the arcs to draw.
+// The cache dial is a ninth zone, kept apart from ORDER: the Tokens floor draws one for each role, read by
+// cacheDials() from spend.roles as cacheRead / (input + cacheWrite + cacheRead). A role with no turns, or
+// no input tokens at all, reads null, says 'no turns', and its needle rests at the start: never NaN. The
+// dial guide lists it as one row, with its Good looks like line (CACHE_GOOD), which the card repeats.
 (function (root) {
   'use strict';
   const START = -135, SWEEP = 270;
@@ -30,14 +34,16 @@
     restore: { title: 'Restore', reads: "The median time until main is green again after a failure (DORA).", style: 'gauge', better: 'low', green: 15, red: 30, min: 0, max: 60 },
     nohelp: { title: 'No help', reads: "The share of tickets Autopilot started that merged first try, with no review fix and no hand.", style: 'gauge', better: 'high', red: 30, green: 60, min: 0, max: 100 }
   };
+  const CACHE_GOOD = 'most of what a turn reads comes from the cache: 85% or more for each role.';
+  ZONES.cache = { title: 'Cache hit', reads: 'The share of the input a session read from the cache, not paid again: cache reads over input, cache writes and cache reads, for each role. Low means the context is written again and again.', style: 'gauge', better: 'high', red: 60, green: 85, min: 0, max: 100 };
   const ORDER = ['merges', 'deploys', 'review', 'failure', 'desks', 'lead', 'restore', 'nohelp'];
-  const UNITS = { merges: '', deploys: ' a day', review: '%', failure: '%', desks: '', lead: ' h', restore: ' min', nohelp: '%' };
+  const UNITS = { cache: '%', merges: '', deploys: ' a day', review: '%', failure: '%', desks: '', lead: ' h', restore: ' min', nohelp: '%' };
   const LAYOUT = {
     lobby: ['rounds', 'outcomes'],
     '1': ['improving', 'moves', 'merged', 'per-ticket', 'where'],
     '2': ['stalls', 'waits', 'findings', 'traces', 'refused', 'leftovers'],
     '3': ['desks', 'lead', 'pm'],
-    '4': ['wakes', 'tokens-day', 'tokens-roles'],
+    '4': ['wakes', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'],
     h: ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts'],
     b: ['cpu', 'delay', 'memory', 'dora']
   };
@@ -135,8 +141,20 @@
       return { key, title: z.title, reads: z.reads, style: z.style, value: v, text, sub: x.sub, zone: zoneOf(key, v, scaleOpts), angle: angle(key, v, scaleOpts), arcs: zoneArcs(key, scaleOpts), limits: limitsText(key, scaleOpts), scale: scale(key, scaleOpts) };
     });
   }
+  const ROLE_NAMES = { dev: 'Dev', reviewer: 'Reviewer', lead: 'Lead', pm: 'PM', manager: 'Manager', coo: 'COO', security: 'Security' };
+  function cacheRate(r) {
+    const all = (Number(r.input) || 0) + (Number(r.cacheWrite) || 0) + (Number(r.cacheRead) || 0);
+    return (Number(r.turns) || 0) > 0 && all > 0 ? (Number(r.cacheRead) || 0) / all * 100 : null;
+  }
+  function cacheDials(d) {
+    const roles = (d.spend && d.spend.roles) || {};
+    return Object.keys(roles).map((role) => {
+      const v = cacheRate(roles[role]), z = ZONES.cache;
+      return { key: 'cache-' + role, role, title: ROLE_NAMES[role] || role, reads: z.reads, style: z.style, value: v, text: v === null ? 'no turns' : String(round1(v)) + '%', sub: (Number(roles[role].turns) || 0) + ' turns', zone: zoneOf('cache', v), angle: angle('cache', v), arcs: zoneArcs('cache'), limits: limitsText('cache'), scale: scale('cache') };
+    });
+  }
   function flipText(text) { return Array.from(String(text)); }
 
-  const api = { ZONES, ORDER, LAYOUT, FLOORS, START, SWEEP, scale, zoneOf, fraction, angle, zoneArcs, point, arcPath, limitsText, dials, flipText, hoursText, minutesText };
+  const api = { ZONES, ORDER, LAYOUT, FLOORS, START, SWEEP, scale, zoneOf, fraction, angle, zoneArcs, point, arcPath, limitsText, dials, cacheDials, cacheRate, CACHE_GOOD, ROLE_NAMES, flipText, hoursText, minutesText };
   root.MetricsDials = api;
 })(window);
