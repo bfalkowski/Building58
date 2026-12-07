@@ -1,0 +1,105 @@
+// While main is red, Autopilot merges into it only the PR whose ticket fixes the red, or a PR whose checks all started after the
+// red run started and passed (relay/main-red-plan.js mergeGate). Other PRs with a merge verdict wait with a line that says so, and
+// merge once main is green. Pure parts on made-up data, then through a real relay with a fake `claude` and a fake `gh`.
+process.env.RELAY_MAIN_CI_POLL_SECONDS = '0';
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const test = require('node:test');
+const assert = require('node:assert');
+const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
+const { prBrief } = require('../../office/reviews.js');
+const plan = require('../main-red-plan.js');
+const autopilot = require('../autopilot-plan.js');
+
+const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+const PR = 'https://github.com/acme/widgets/pull/7';
+const RUN = 'https://github.com/acme/widgets/actions/runs/42';
+const TEST = 'the Lobby is the start';
+const LOG = '✖ ' + TEST + ' (30001.2ms)\n    at relay/test/browser/lobby.test.js:40:3\n';
+const RED_AT = '2026-12-06T10:33:00Z';
+const red = { tests: { names: [TEST], files: [] }, url: RUN, workflow: 'CI', at: RED_AT, branch: 'main' };
+const check = (startedAt, conclusion) => ({ name: 'pipeline', status: 'COMPLETED', conclusion: conclusion || 'SUCCESS', startedAt, completedAt: startedAt });
+const OLD = [check('2026-12-06T09:00:00Z')], NEW = [check('2026-12-06T11:00:00Z')];
+
+test('a PR waits while main is red unless its ticket fixes it or its checks passed after the red run started', () => {
+  const line = 'Waiting: main is red (' + TEST + '), only its fix merges';
+  assert.strictEqual(plan.mergeGate(red, false, OLD), line, 'checks that passed before the red run say nothing about it');
+  assert.strictEqual(plan.mergeGate(red, true, OLD), null, 'the fix merges');
+  assert.strictEqual(plan.mergeGate(red, false, NEW), null, 'checks that started after the red run and passed');
+  assert.strictEqual(plan.mergeGate(red, false, [check('2026-12-06T11:00:00Z', 'FAILURE')]), line, 'a failed check is not a pass');
+  assert.strictEqual(plan.mergeGate(red, false, [...NEW, check('2026-12-06T09:00:00Z', 'SUCCESS')].map((c, i) => (i ? { ...c, name: 'lint' } : c))), line, 'one check older than the red run is enough to wait');
+  assert.strictEqual(plan.mergeGate(red, false, []), line);
+  assert.strictEqual(plan.mergeGate(Object.assign({}, red, { at: '' }), false, NEW), line, 'a red with no start time cannot be passed after');
+  assert.strictEqual(plan.mergeGate(null, false, OLD), null, 'a green main holds nothing');
+  assert.strictEqual(plan.mergeGate(Object.assign({}, red, { tests: { names: [], files: [] } }), false, OLD), 'Waiting: main is red (CI), only its fix merges');
+});
+
+test('Autopilot looks at PRs in the Board order of their tickets, the ones owed a Dev first', () => {
+  const t = (id, extra) => Object.assign({ id, status: 'started', priority: 'normal', rank: 0 }, extra);
+  const tickets = [t('1', { rank: 3 }), t('2', { rank: 1 }), t('3', { priority: 'high', rank: 9 })];
+  const list = [{ ticket: '1' }, { ticket: '2' }, { ticket: '3' }, { ticket: null }, { ticket: '9' }];
+  const none = () => Infinity;
+  assert.deepStrictEqual(autopilot.lookOrder(list, tickets, none).map((x) => x.ticket), ['3', '2', '1', null, '9']);
+  assert.deepStrictEqual(autopilot.lookOrder(list, tickets, (x) => (x.ticket === '1' ? 5 : Infinity)).map((x) => x.ticket), ['1', '3', '2', null, '9']);
+  assert.deepStrictEqual(autopilot.lookOrder(list, [], none).map((x) => x.ticket), ['1', '2', '3', null, '9'], 'with no tickets the order is as it was');
+});
+
+async function room(t, body) {
+  const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-main-red-merge-'));
+  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_MAIN_CI_POLL_SECONDS: '1', RELAY_GH_FRESH_MS: '0' });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
+  const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
+  sh(R.home, 'init', '-q', '--bare', origin);
+  fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
+  sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
+  sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
+  const log = (n) => { try { return fs.readFileSync(path.join(ghDir, n), 'utf8'); } catch (e) { return ''; } };
+  const say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  const ap = async () => (await R.call('GET', '/autopilot')).body;
+  const run = (conclusion, id, at) => ({ databaseId: id, workflowName: 'CI', status: 'completed', conclusion, url: 'https://github.com/acme/widgets/actions/runs/' + id, headSha: 'b'.repeat(40), event: 'push', createdAt: at });
+  const RED_RUN = run('failure', 42, RED_AT), GREEN_RUN = run('success', 43, '2026-12-06T12:00:00Z');
+  const ticket = (await R.call('POST', '/tickets', Object.assign({ title: 'Make a.txt say hello', repo }, body))).body.ticket;
+  await R.call('POST', '/autopilot', { on: true, only: ticket.id });
+  const x = await until(async () => (await R.call('GET', '/tasks')).body.tasks[0], 'the task'), wt = x.worktree;
+  const dev = (await R.call('GET', '/terminals')).body.terminals.find((y) => y.id === x.worker.terminal);
+  fs.writeFileSync(path.join(wt, 'a.txt'), 'hello\n');
+  sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
+  pushHead(wt, origin); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
+  const head = sh(wt, 'rev-parse', 'HEAD');
+  const answer = (runs, rollup) => writeAnswers(ghDir, JSON.stringify({ runs, logs: { 42: LOG }, prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: rollup } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  answer([RED_RUN], OLD);
+  await until(async () => (await R.call('GET', '/needs-you')).body.items.some((i) => /^main/.test(i.kind)), 'the relay to see main red');
+  await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
+  await say(dev, 'UserPromptSubmit');
+  const r = (await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: prBrief(PR) })).body;
+  const token = { 'X-Office-Token': await until(() => { try { return sessionToken(r.sessionId); } catch (e) { return null; } }, 'its token') };
+  assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind: 'merge' }, token)).status, 200);
+  await say(r, 'UserPromptSubmit');
+  await say(r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-101' } });
+  await say(r, 'Stop');
+  await say(dev, 'Stop');
+  return { answer, ap, log, RED_RUN, GREEN_RUN };
+}
+
+test('main red: a merge verdict on an unrelated PR waits, then merges when main is green', async (t) => {
+  const { answer, ap, log, RED_RUN, GREEN_RUN } = await room(t, {});
+  const waiting = await until(async () => (await ap()).prs.map((p) => p.why).find((w) => /^Waiting: main is red/.test(w || '')), 'the waiting line').catch(async (e) => { throw new Error(e.message + JSON.stringify(await ap())); });
+  assert.strictEqual(waiting, 'Waiting: main is red (' + TEST + '), only its fix merges');
+  assert.strictEqual(log('merged.log'), '', 'nothing merged while main is red');
+  answer([GREEN_RUN, RED_RUN], OLD);
+  await until(() => log('merged.log'), 'the merge once main is green');
+});
+
+test('main red: the PR of the ticket that fixes it merges', async (t) => {
+  const { ap, log } = await room(t, { body: 'The test "' + TEST + '" fails on main.' });
+  await until(() => log('merged.log'), 'the fix PR to merge while main is red');
+  assert.ok(!(await ap()).prs.some((p) => /^Waiting: main is red/.test(p.why || '')));
+});
+
+test('main red: a PR whose checks passed after the red run started merges', async (t) => {
+  const { answer, log, RED_RUN } = await room(t, {});
+  answer([RED_RUN], NEW);
+  await until(() => log('merged.log'), 'the merge on checks newer than the red run');
+});
