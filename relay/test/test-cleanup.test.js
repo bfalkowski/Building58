@@ -105,7 +105,7 @@ test('the fake gh guard sees each way a test can make or remove the folder', () 
 });
 
 test('every fake gh folder is removed with removeDir, which retries while a writer finishes', () => {
-  const problems = fs.readdirSync(__dirname).filter((f) => f.endsWith('.js') && f !== path.basename(__filename))
+  const problems = fs.readdirSync(__dirname).filter((f) => /\.(c|m)?[jt]s$/.test(f) && f !== path.basename(__filename))
     .flatMap((name) => fakeGhProblems(name, fs.readFileSync(path.join(__dirname, name), 'utf8')));
   assert.deepStrictEqual(problems, [], 'these fake gh folders are not removed with removeDir');
 });

@@ -2,7 +2,7 @@
 // A Dev owed fixes comes back before a review of new work takes the free desk (ticket 553).
 const test = require('node:test');
 const assert = require('node:assert');
-const owedFirst = require('../owed-first.js');
+const owedFirst = require('../owed-first.mts');
 
 test('two owed tasks: the oldest comes back first, and a done or unowed task is skipped', () => {
   const list = [

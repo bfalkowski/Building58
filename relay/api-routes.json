@@ -473,7 +473,7 @@
   "name": "startUpdate",
   "method": "POST",
   "path": "/channels/{channel}/update",
-  "about": "Fetches for the relay's folder and pulls when the plan says, as Update does. {\"cancel\": true} calls off a restart that is waiting, or stops a loop through merges between steps (One merge at a time)."
+  "about": "Fetches for the relay's folder and pulls when the plan says, as Update does. Before it pulls, it type-checks the commit (relay/typecheck.js), and refuses with 409 type_check_failed and the problems when the check fails. {\"cancel\": true} calls off a restart that is waiting, or stops a loop through merges between steps (One merge at a time)."
  },
  {
   "section": "routes",

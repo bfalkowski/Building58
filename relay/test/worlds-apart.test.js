@@ -21,7 +21,7 @@ function filesIn(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
     const p = path.join(dir, d.name);
     if (d.isDirectory()) return d.name === 'node_modules' || d.name.startsWith('.') || p === path.join(REPO, 'relay', 'test') ? [] : filesIn(p);
-    return /\.(js|sh|py|html|css|md|json)$/.test(d.name) && d.name !== 'world.json' ? [p] : [];
+    return /\.((c|m)?[jt]s|sh|py|html|css|md|json)$/.test(d.name) && d.name !== 'world.json' ? [p] : [];
   });
 }
 

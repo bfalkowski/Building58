@@ -15,7 +15,7 @@ function filesIn(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
     const p = path.join(dir, d.name);
     if (d.isDirectory()) return d.name === 'node_modules' || d.name.startsWith('.') ? [] : filesIn(p);
-    return /\.(js|html|css|md|json|sh|py)$/.test(d.name) ? [p] : [];
+    return /\.((c|m)?[jt]s|html|css|md|json|sh|py)$/.test(d.name) ? [p] : [];
   });
 }
 

@@ -90,6 +90,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      # tsc --noEmit over relay/, office/ and shared/, against the per-file counts in tsc-baseline.json
+      # (relay/typecheck.js). A new type error fails here, and so does a count that went down but was not lowered.
+      - name: type check
+        run: npm run typecheck
       - name: npm test
         env:
           TEST_SLOTS: '0'
