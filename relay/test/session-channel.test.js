@@ -48,9 +48,12 @@ test('office:hooks run inside a panel session does not pin that session channel'
   const s = await fetch('http://127.0.0.1:' + R.port + '/channels/my-project/terminals/' + a.id + '/stream', { headers: { Authorization: 'Bearer test-key' }, signal: ctl.signal });
   let text = '';
   const reader = s.body.getReader(), dec = new TextDecoder();
-  setTimeout(() => ctl.abort(), 300);
-  try { for (;;) { const { value, done } = await reader.read(); if (done) break; text += dec.decode(value); } } catch (e) { /* cut off on purpose */ }
-  const out = [...text.matchAll(/event: out\ndata: "([^"]+)"/g)].map((m) => Buffer.from(m[1], 'base64').toString()).join('');
+  const screenOf = () => [...text.matchAll(/event: out\ndata: "([^"]+)"/g)].map((m) => Buffer.from(m[1], 'base64').toString()).join('');
+  const both = () => /office channel: \S+\r?\n/.test(screenOf()) && /office panel channel: \S+\r?\n/.test(screenOf());
+  // The stream is read until the session has printed both lines, and the abort only cuts off a session that never does.
+  const cap = setTimeout(() => ctl.abort(), 30000);
+  try { while (!both()) { const { value, done } = await reader.read(); if (done) break; text += dec.decode(value, { stream: true }); } } catch (e) { /* cut off by the cap */ } finally { clearTimeout(cap); ctl.abort(); }
+  const out = screenOf();
   // What the panel gave the session, as a shell in it would pass on to npm run office:hooks.
   const given = (name) => { const m = out.match(new RegExp(name + ': (\\S+)\\r?\\n')); assert.ok(m, out); return m[1] === 'none' ? undefined : m[1]; };
   const inherited = { OFFICE_CHANNEL: given('office channel'), OFFICE_PANEL_CHANNEL: given('office panel channel') };

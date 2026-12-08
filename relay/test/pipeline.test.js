@@ -214,10 +214,10 @@ test('automatic reviews wait for a green pipeline', async (t) => {
     const d = await dev(), pr = PR(12), head = commit(pr);
     answer(pr, head, QUICK);
     await opens(d, pr);
-    await sleep(1000);
-    assert.deepStrictEqual(await reviewersOf(pr), [], 'the tests were not queued yet, so the rollup is not the pipeline');
-    const r = await rec(pr);
+    // The pipeline shows gh's answer when it comes, and the why on the relay's next look at the PR after that.
+    const r = await until(async () => { const x = await rec(pr); return x && x.pipeline && x.pipeline.state === 'green' && x.why !== 'Asking GitHub about its checks.' && x; }, 'the relay to look at the quick checks');
     assert.deepStrictEqual([r.held, r.pipeline.state, r.why], [true, 'green', 'Waiting for its pipeline check to appear.']);
+    assert.deepStrictEqual(await reviewersOf(pr), [], 'the tests were not queued yet, so the rollup is not the pipeline');
     answer(pr, head, [...QUICK, PASSED]);
     assert.strictEqual(await commitOf(await reviewer(pr)), head);
     await stop((await reviewersOf(pr))[0]);
