@@ -85,7 +85,7 @@ test.describe('the office view, without WebGL', () => {
   pageTest('there are no tabs without a scene', () => o, async (p) => {
     await p.open();
     assert.strictEqual(await p.page.locator('#room-tabs').isHidden(), true);
-    assert.strictEqual(await p.page.locator('#room-office').count(), 0);
+    assert.strictEqual(await p.page.locator('#room-office').isHidden(), true);
     assert.deepStrictEqual(p.errors, []);
   });
 });

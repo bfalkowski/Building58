@@ -188,7 +188,7 @@ test.describe('the elevator, with WebGL, in software', () => {
     assert.strictEqual(await floor(), 'main');
     await p.page.keyboard.press('End');
     assert.deepStrictEqual(await picked(), ['room-office']);
-    assert.deepStrictEqual(await p.page.evaluate(() => [...document.querySelectorAll('#room-tabs [role="tab"]')].map((t) => t.tabIndex)), [-1, -1, 0], 'only the picked tab is in the tab order');
+    assert.deepStrictEqual(await p.page.evaluate(() => [...document.querySelectorAll('#room-tabs [role="tab"]')].map((t) => t.getAttribute('tabindex'))), ['-1', '-1', '0'], 'only the picked tab is in the tab order');
     assert.deepStrictEqual(p.errors, []);
   }, SOFTWARE);
 });
