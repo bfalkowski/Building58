@@ -535,15 +535,14 @@ test('github: GitHub does not move updated_at for a blocker change, so the defau
   const lists = () => fs.readFileSync(path.join(s.dir, 'calls.log'), 'utf8').split('\n').filter((l) => /issues\?state=all/.test(l));
   await fresh.list('p');
   const first = lists().length;
+  // A read starts in the background and is shared until it ends, so each try reads the list again, as the Board does,
+  // and the read that counts is the first one after the clock moved.
+  const readAfter = async (start, what) => { const l = await until(async () => { await fresh.list('p'); return lists().length > start && lists(); }, what); return l[start]; };
   clock.now += 4 * 60 * 1000;
-  await fresh.list('p');
-  const since = await until(async () => lists().length > first && lists(), 'a read after 4 minutes');
-  assert.ok(/since=/.test(since[since.length - 1]), 'at 4 minutes the read asks only for changes');
+  assert.ok(/since=/.test(await readAfter(first, 'a read after 4 minutes')), 'at 4 minutes the read asks only for changes');
   const before = lists().length;
   clock.now += 2 * 60 * 1000;
-  await fresh.list('p');
-  const all = await until(async () => lists().length > before && lists(), 'a read after 6 minutes');
-  assert.ok(!/since=/.test(all[all.length - 1]), 'at 6 minutes the read takes every issue');
+  assert.ok(!/since=/.test(await readAfter(before, 'a read after 6 minutes')), 'at 6 minutes the read takes every issue');
 });
 
 test('github: every call of the store is counted by the one door, and a paused budget stops the refresh', async () => {
