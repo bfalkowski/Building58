@@ -149,7 +149,7 @@ test('no module but relay/store.js writes a temporary file and renames it', () =
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).forEach((d) => {
     const p = path.join(dir, d.name);
     if (d.isDirectory()) { if (d.name !== 'test' && d.name !== 'node_modules') walk(p); return; }
-    if (!d.name.endsWith('.js') || p === path.join(root, 'store.js')) return;
+    if (!/\.(c|m)?[jt]s$/.test(d.name) || p === path.join(root, 'store.js')) return;
     if (/renameSync\(\s*(tmp|[^,)]*\.tmp)\b/.test(fs.readFileSync(p, 'utf8'))) found.push(path.relative(root, p));
   });
   walk(root);
@@ -180,7 +180,7 @@ test('load sets aside a file with a null entry when asked for records of records
 test('every state file read in relay/ passes a shape check, except the files that check their own', () => {
   const own = ['metrics.js', 'pause.js', 'rollback.js', 'update-steps.js'];
   const dir = path.join(__dirname, '..');
-  const files = [dir, path.join(dir, 'ticket-stores')].flatMap((d) => fs.readdirSync(d).filter((f) => f.endsWith('.js')).map((f) => path.join(d, f)));
+  const files = [dir, path.join(dir, 'ticket-stores')].flatMap((d) => fs.readdirSync(d).filter((f) => /\.(c|m)?[jt]s$/.test(f)).map((f) => path.join(d, f)));
   const bare = new Set();
   for (const f of files) {
     for (const call of fs.readFileSync(f, 'utf8').match(/files\.load\((?:[^()]|\([^()]*\))*\)/g) || []) {

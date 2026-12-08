@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs ESLint on the JavaScript files a commit changes, so a lint error stops the commit
+// Runs ESLint on the JavaScript and TypeScript files a commit changes, so a lint error stops the commit
 // instead of failing CI later. It lints each file as it is in the working tree.
 // A Dev worktree has no node_modules of its own, so ESLint is found by Node's usual search up the
 // folders, which reaches the main checkout. With no ESLint installed, the commit goes through.
@@ -10,7 +10,7 @@ const { execFileSync, spawnSync } = require('child_process');
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 const files = execFileSync('git', ['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR'], { cwd: root, encoding: 'utf8' })
-  .split('\0').filter((f) => /\.(c|m)?js$/.test(f));
+  .split('\0').filter((f) => /\.(c|m)?[jt]s$/.test(f));
 if (!files.length) process.exit(0);
 
 let bin;

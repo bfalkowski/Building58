@@ -16,6 +16,7 @@
     "test": "node relay/test/run.js",
     "test:browser": "node relay/test/run.js relay/test/browser",
     "lint": "eslint .",
+    "typecheck": "node relay/typecheck.js",
     "hooks": "git config core.hooksPath .githooks",
     "prepare": "npm run hooks"
   },
@@ -24,12 +25,16 @@
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
+    "@types/node": "24.19.4",
+    "@types/three": "0.128.0",
+    "@typescript-eslint/parser": "8.75.0",
     "@xterm/addon-fit": "0.10.0",
     "@xterm/xterm": "5.5.0",
     "eslint": "9.39.5",
     "globals": "17.14.0",
     "playwright-core": "1.64.1",
-    "three": "0.128.0"
+    "three": "0.128.0",
+    "typescript": "6.0.3"
   },
   "dependencies": {
     "@xterm/headless": "5.5.0"

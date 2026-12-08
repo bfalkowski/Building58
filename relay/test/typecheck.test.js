@@ -1,0 +1,113 @@
+'use strict';
+// The type check (relay/typecheck.js, ticket 1385): tsc over relay/, office/ and shared/ against the
+// per-file counts in tsc-baseline.json, which may only go down. Also: a relay .mts file runs on Node with
+// no build step, syntax Node cannot strip always fails, run.js runs TypeScript test files, and Update's
+// check of a commit (checkCommit) finds a new type error without moving the folder.
+const test = require('node:test');
+const assert = require('node:assert');
+const { execFileSync, spawnSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const typecheck = require('../typecheck.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const MODULES = path.join(ROOT, 'node_modules');
+const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+const tmp = (t, name) => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-typecheck-' + name + '-')));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+};
+const write = (dir, file, text) => { fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }); fs.writeFileSync(path.join(dir, file), text); };
+const project = (t, name, files) => {
+  const dir = tmp(t, name);
+  fs.symlinkSync(MODULES, path.join(dir, 'node_modules'), 'dir');
+  write(dir, 'package.json', '{ "private": true }\n');
+  write(dir, 'tsconfig.json', JSON.stringify({ extends: path.join(ROOT, 'tsconfig.json'), compilerOptions: { types: ['node'] }, include: ['relay'] }));
+  for (const [file, text] of Object.entries(files)) write(dir, file, text);
+  return dir;
+};
+
+test('a count that went up or a new file fails, a count that went down is found, and lowering never raises', () => {
+  const base = { 'a.js': 3, 'b.js': 2 };
+  assert.deepStrictEqual(typecheck.compare(base, { 'a.js': 3, 'b.js': 2 }), { over: [], under: [] });
+  assert.deepStrictEqual(typecheck.compare(base, { 'a.js': 4, 'b.js': 2 }).over, [{ file: 'a.js', was: 3, now: 4 }]);
+  assert.deepStrictEqual(typecheck.compare(base, { 'a.js': 3, 'b.js': 2, 'c.js': 1 }).over, [{ file: 'c.js', was: 0, now: 1 }]);
+  assert.deepStrictEqual(typecheck.compare(base, { 'a.js': 1 }), { over: [], under: [{ file: 'a.js', was: 3, now: 1 }, { file: 'b.js', was: 2, now: 0 }] });
+  assert.deepStrictEqual(typecheck.lowered(base, { 'a.js': 1, 'b.js': 5, 'c.js': 2 }), { 'a.js': 1, 'b.js': 2 });
+  const found = typecheck.parse('relay/a.js(1,2): error TS2339: Property x.\n  more text\nrelay/a.js(3,4): error TS2345: Argument.\nerror TS5023: Unknown compiler option.\n');
+  assert.deepStrictEqual(found.counts, { 'relay/a.js': 2 });
+  assert.strictEqual(found.total, 2);
+  assert.deepStrictEqual(found.loose, ['TS5023 Unknown compiler option.']);
+  assert.deepStrictEqual(typecheck.problems(found, { 'relay/a.js': 2 }), ['tsc: TS5023 Unknown compiler option.']);
+});
+
+test('no count in tsc-baseline.json is higher than at the merge base with main', (t) => {
+  let base;
+  try { base = git(ROOT, 'merge-base', 'HEAD', 'origin/main'); } catch (e) {
+    if (process.env.CI) assert.fail('CI has no origin/main to compare ' + typecheck.BASELINE + ' with. Check out with fetch-depth: 0.');
+    t.skip('no origin/main here to compare with');
+    return;
+  }
+  let before;
+  try { before = JSON.parse(git(ROOT, 'show', base + ':' + typecheck.BASELINE)); } catch (e) { t.skip('the merge base has no ' + typecheck.BASELINE); return; }
+  const after = typecheck.readBaseline(ROOT);
+  assert.deepStrictEqual(typecheck.compare(before, after).over, [], 'Do not raise a count in ' + typecheck.BASELINE + '. Fix the new type error instead.');
+});
+
+test('this checkout passes the type check, with the baseline at the counts tsc finds', async () => {
+  const found = await typecheck.run(ROOT);
+  const baseline = typecheck.readBaseline(ROOT);
+  assert.deepStrictEqual(typecheck.problems(found, baseline), [], 'Fix the new type errors (npx tsc -p . --noEmit).');
+  assert.deepStrictEqual(typecheck.compare(baseline, found.counts).under, [], 'A count went down. Lower it: node relay/typecheck.js --lower');
+});
+
+test('syntax Node cannot strip, and ESM in a .ts file the package runs as CommonJS, fail whatever the baseline says', async (t) => {
+  const dir = project(t, 'syntax', {
+    'relay/colors.mts': 'enum Color { Red }\nexport const red = Color.Red;\n',
+    'relay/space.mts': 'namespace Space { export const n = 1; }\nexport const n = Space.n;\n',
+    'relay/esm.ts': 'export const one = 1;\n',
+    'relay/fine.mts': 'export const two: number = 2;\n'
+  });
+  const found = await typecheck.run(dir);
+  const generous = { 'relay/colors.mts': 9, 'relay/space.mts': 9, 'relay/esm.ts': 9 };
+  const bad = typecheck.problems(found, generous);
+  for (const file of ['relay/colors.mts', 'relay/space.mts', 'relay/esm.ts']) assert.ok(bad.some((p) => p.startsWith(file + ':')), file + ' fails: ' + bad.join('\n'));
+  assert.ok(!bad.some((p) => p.startsWith('relay/fine.mts')), 'plain types pass');
+});
+
+test('a relay .mts file runs under node with no build step, and a CommonJS file requires it', () => {
+  const run = spawnSync(process.execPath, ['-e', "const o = require('./relay/owed-first.mts'); const l = [{ id: 'b', bringBack: { at: 2 } }, { id: 'a', bringBack: { at: 1, error: 'wip_limit' } }, { id: 'c' }]; console.log(o.oldest(l).id + ' ' + o.canStart(l).id)"], { cwd: ROOT, encoding: 'utf8' });
+  assert.strictEqual(run.status, 0, run.stderr);
+  assert.strictEqual(run.stdout.trim(), 'a b');
+  assert.ok(Number(process.versions.node.split('.')[0]) >= 24, 'checked on Node ' + process.versions.node);
+});
+
+test('run.js runs .test.ts and .test.mts files', (t) => {
+  const dir = tmp(t, 'runner');
+  write(dir, 'one.test.mts', "import test from 'node:test';\nimport assert from 'node:assert';\ntest('typed', () => { const n: number = 1; assert.strictEqual(n, 1); });\n");
+  write(dir, 'two.test.ts', "const test = require('node:test');\nconst assert = require('node:assert');\ntest('typed', () => { const s: string = 'a'; assert.strictEqual(s, 'a'); });\n");
+  const run = spawnSync(process.execPath, [path.join(__dirname, 'run.js'), dir], { encoding: 'utf8', env: { ...process.env, TEST_SLOTS: '0' } });
+  assert.strictEqual(run.status, 0, run.stdout + run.stderr);
+  assert.match(run.stdout, /# 2 test files, 2 passed/);
+});
+
+test('checkCommit checks a commit in a worktree: a new type error is a problem, and the folder does not move', async (t) => {
+  const dir = tmp(t, 'commit');
+  git(dir, 'init', '-q', '-b', 'main');
+  fs.symlinkSync(MODULES, path.join(dir, 'node_modules'), 'dir');
+  write(dir, '.gitignore', 'node_modules\n');
+  const commit = (file, text) => { write(dir, file, text); git(dir, 'add', '-A'); git(dir, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', file); return git(dir, 'rev-parse', 'HEAD'); };
+  const none = commit('relay/a.js', "'use strict';\nmodule.exports = { n: 1 };\n");
+  assert.match((await typecheck.checkCommit(dir, none)).skipped, /has no tsconfig\.json/);
+  commit('tsconfig.json', JSON.stringify({ compilerOptions: { allowJs: true, checkJs: true, noEmit: true, module: 'nodenext', types: ['node'] }, include: ['relay'] }));
+  const clean = commit(typecheck.BASELINE, '{}\n');
+  assert.deepStrictEqual((await typecheck.checkCommit(dir, clean)).problems, []);
+  const broken = commit('relay/b.js', "'use strict';\nconst n = 1;\nn.foo();\n");
+  git(dir, 'checkout', '-q', clean);
+  const found = await typecheck.checkCommit(dir, broken);
+  assert.deepStrictEqual(found.problems, ['relay/b.js has 1 type errors, and ' + typecheck.BASELINE + ' allows 0']);
+  assert.strictEqual(git(dir, 'rev-parse', 'HEAD'), clean, 'the folder stays where it was');
+  assert.strictEqual(git(dir, 'worktree', 'list').split('\n').length, 1, 'the worktree is gone');
+});

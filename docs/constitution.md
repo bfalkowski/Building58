@@ -984,6 +984,8 @@ list below needs a reason that a person can defend to someone else.
 - Browser libraries come from a CDN at exact versions, each file with its sha384 hash. Each is also
   a dev dependency at the same version, so `npm audit` checks what the page runs.
 - ESLint and its friends are dev dependencies. They do not need to be on the list.
+- TypeScript and its type packages (`typescript`, `@types/node`, `@types/three`, and
+  `@typescript-eslint/parser` for lint) are dev dependencies too. They do not need to be on the list.
 
 The runtime packages today. A package joins the list in the pull request that adds
 it, as one line of the form ``- `name`: what it does, and why a package is better than our own code.``
@@ -1063,8 +1065,21 @@ history in the pull request. Text from a session, a person or GitHub goes throug
 needs, not a fixed time, because a fixed wait is too short on a slow computer and too long on a
 fast one.
 
+Types are checked too. `tsc` checks the JavaScript in `relay/`, `office/` and `shared/` as it is
+(`tsconfig.json`: `checkJs`, with strict off for now), and `tsc-baseline.json` counts each file's
+type errors today, the way `eslint-suppressions.json` counts the old comments. A count only goes
+down: a pull request that fixes type errors lowers its count (`node relay/typecheck.js --lower`).
+The move to TypeScript goes one file at a time, so it never collides with the pull requests that are
+open. A pull request that changes a relay file may rename it to `.mts` and type it, and changes each
+`require` of it to the new name. A pull request never renames a file it does not otherwise change.
+It is `.mts` and not `.ts` because the package is CommonJS, so `tsc` reads a `.ts` file as CommonJS,
+and only `.mts` may use `import` and `export`. Node runs a `.mts` file as it is, with no build step,
+so it uses no enum, namespace or other syntax Node cannot strip (`erasableSyntaxOnly`). The page in
+`office/` and `shared/` stays `.js`, typed by the `.d.ts` files in `shared/`, since a page in
+TypeScript would need a build step, and that is the person's decision.
+
 A session learns these rules here and from lint, not after its pull request fails. The pre-commit
-hook runs lint on the JavaScript files a commit changes, and stops the commit when lint fails.
+hook runs lint on the JavaScript and TypeScript files a commit changes, and stops the commit when lint fails.
 
 *Enforced by:* lint (`eslint.config.js`, `eslint-local.js`): `local/no-comments`, a rule against
 copies of the control character pattern in `relay/`, and a rule against a `setTimeout` inside a
@@ -1072,9 +1087,14 @@ copies of the control character pattern in `relay/`, and a rule against a `setTi
 `eslint-suppressions.json`, and `relay/test/lint-ratchet.test.js` fails when a count goes up.
 The pre-commit check is `.githooks/lint-staged.js`, tested in `relay/test/lint-hook.test.js`.
 `--no-verify` skips it, but CI runs lint on every pull request. A fixed wait in `relay/` is
-left to review.
+left to review. The type check is `relay/typecheck.js`: `npm run typecheck` in CI's required pipeline
+check, and `relay/test/typecheck.test.js` in `npm test`, fail when a file has more type errors than
+its count, when a count went down and was not lowered, when a count in `tsc-baseline.json` is higher
+than at the merge base with main, or when a file uses syntax Node cannot strip. Update refuses to
+pull a commit that fails it (`relay/update.js`). Renaming only files the pull request changes is review.
 
-*Check:* lint passes with no change to the lint config or the suppressions file.
+*Check:* lint and the type check pass with no change to the lint config, the suppressions file or
+`tsc-baseline.json`, other than counts that went down.
 
 ### 15. The API is described in one file
 

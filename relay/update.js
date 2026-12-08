@@ -19,6 +19,12 @@
 // relay/server.js). The loop stops at the first failed check, at its limit, or when the person stops it
 // between steps (relay/update-steps.js).
 //
+// Before it pulls, it type-checks the commit it would pull against that commit's tsc-baseline.json, in a
+// worktree, so the folder does not move (relay/typecheck.js, checkCommit). When the check fails it refuses
+// with type_check_failed and the reasons, and the folder and the relay stay as they were. A commit with no
+// tsconfig.json, or a folder with no TypeScript installed, is pulled without the check, and the log says so.
+// One merge at a time (RELAY_ROLLBACK=1) does not run it yet.
+//
 // It runs git on this computer, so like the terminal it answers only the room page on this machine,
 // and only while RELAY_TERMINAL=1.
 'use strict';
@@ -37,6 +43,7 @@ const hostLink = require('./host-link.js');
 const rollback = require('./rollback.js');
 const steps = require('./update-steps.js');
 const { installIfLockChanged } = require('./install-deps.js');
+const typecheck = require('./typecheck.js');
 const config = require('./config.js');
 const updates = require('./updates.js');
 const state = require('./state.js');
@@ -157,6 +164,17 @@ async function fastForward(to) {
   try { await installIfLockChanged(DIR, before, to); } catch (e) { e.moved = true; throw e; }
 }
 
+async function typeRefusal(to, ctx) {
+  let found;
+  try { found = await typecheck.checkCommit(DIR, to); } catch (e) {
+    return { ok: false, error: 'type_check_failed', problems: [], message: 'Update could not type-check ' + to.slice(0, 7) + ', so it will not pull it: ' + oneLine(e.message, 300) + ' The relay\'s folder is as it was.' };
+  }
+  if (found.skipped) { ctx.log('Update: no type check, since ' + found.skipped); return null; }
+  if (!found.problems.length) return null;
+  const more = found.problems.length > 3 ? '; and ' + (found.problems.length - 3) + ' more' : '';
+  return { ok: false, error: 'type_check_failed', problems: found.problems.slice(0, 20).map((p) => oneLine(p, 300)), message: 'Update will not pull ' + to.slice(0, 7) + ', since it fails the type check (relay/typecheck.js): ' + oneLine(found.problems.slice(0, 3).join('; '), 600) + more + '. Fix main first. The relay\'s folder is as it was.' };
+}
+
 function restartWhenQuiet(ctx, channel) {
   clearInterval(job.timer);
   job.waitSince = job.waitSince || Date.now(); job.stepWaitSince = job.stepWaitSince || Date.now(); job.forcing = 0; job.fetching = false;
@@ -237,6 +255,8 @@ async function pullAndPlan(ctx, channel) {
   const files = await diff(from);
   const relayFiles = (LOADED ? await diff(LOADED).catch(() => files) : files).filter(isRelayFile);
   if (from === to && !relayFiles.length) return [200, { ok: true, changed: false, message: 'Already up to date.' }];
+  const typed = await typeRefusal(to, ctx);
+  if (typed) { await refusedAt(startedAt, from, to); noteForCoo(channel, 'update_failed', typed.message); return [409, typed]; }
   const fetchedWords = from === to ? 'Nothing new to pull, but this relay runs older code than ' + to.slice(0, 7) + '.' : 'Fetched ' + from.slice(0, 7) + '..' + to.slice(0, 7) + '.';
   ctx.log('Update: ' + fetchedWords + ' ' + files.length + ' files changed, ' + relayFiles.length + ' relay files differ from the code this relay runs.');
   const pullNow = async () => {

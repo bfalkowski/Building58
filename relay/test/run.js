@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs every test file, or only the files named after it, several at once. Most tests start a relay
+// Runs every test file (.test.js, .test.ts or .test.mts; Node strips the types), or only the files named after it, several at once. Most tests start a relay
 // and wait on its timers, so they wait far more than they compute. node --test alone runs one file
 // fewer than the cores at a time, which is one at a time on CI's two cores, and the suite took 10
 // minutes there. TEST_JOBS sets how many run at once (6). Each file's output is printed whole once it ends.
@@ -47,8 +47,8 @@ const browserSlots = require('./browser/budget.js');
 const [major, minor] = process.versions.node.split('.').map(Number);
 const timeout = major > 21 || (major === 21 && minor >= 2) || (major === 20 && minor >= 11) ? ['--test-timeout=120000'] : [];
 const asked = process.argv.slice(2);
-// A folder named here stands for its .test.js files, so a script needs no shell glob (cmd on Windows has none).
-const inFolder = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.test.js')).sort().map((f) => path.join(dir, f));
+// A folder named here stands for its test files, so a script needs no shell glob (cmd on Windows has none).
+const inFolder = (dir) => fs.readdirSync(dir).filter((f) => /\.test\.(js|ts|mts)$/.test(f)).sort().map((f) => path.join(dir, f));
 const files = asked.length ? asked.map((f) => path.resolve(f)).flatMap((f) => (fs.statSync(f).isDirectory() ? inFolder(f) : [f])) : inFolder(__dirname);
 const everyBrowser = files.every((f) => path.dirname(f) === path.join(__dirname, 'browser'));
 const BROWSER_SLOTS = browserSlots.sizeOf(process.env);

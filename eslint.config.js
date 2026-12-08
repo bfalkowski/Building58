@@ -1,6 +1,7 @@
 'use strict';
 const js = require('@eslint/js');
 const globals = require('globals');
+const tsParser = require('@typescript-eslint/parser');
 
 function copiesOfTracked() {
   try { return require('./relay/icloud-copies.js').copiesIn(__dirname).map((f) => f.replace(/[\\*?[\]{}()!]/g, '\\$&')); } catch (e) { return []; }
@@ -16,6 +17,21 @@ module.exports = [
       // code is written on purpose. Neither hides a bug, and changing them would touch about 50 lines.
       'no-unused-vars': ['error', { caughtErrors: 'none', ignoreRestSiblings: true }]
     }
+  },
+  {
+    // TypeScript files: a relay .mts file Node runs as it is, and the .d.ts files that type the page (tsconfig.json).
+    files: ['**/*.ts', '**/*.mts', '**/*.cts'],
+    languageOptions: { parser: tsParser, sourceType: 'module' }
+  },
+  {
+    // A .d.ts file declares names for other files, like the page's Window, so ESLint's own no-unused-vars,
+    // which cannot see declaration merging, calls each one unused. tsc checks these files.
+    files: ['**/*.d.ts'],
+    rules: { 'no-unused-vars': 'off' }
+  },
+  {
+    files: ['relay/**/*.mts', 'relay/**/*.ts', 'relay/**/*.cts'],
+    languageOptions: { globals: globals.node }
   },
   {
     files: ['relay/**/*.js', '.githooks/**/*.js', 'office/baked/**/*.js', 'office/record-trailer.js', 'office/trailer-music.js', 'eslint.config.js'],
@@ -39,7 +55,7 @@ module.exports = [
   },
   {
     // Relay code cannot switch a rule off for one line, so a copy of clean() fails lint with no way around it.
-    files: ['relay/**/*.js'],
+    files: ['relay/**/*.js', 'relay/**/*.mts', 'relay/**/*.ts', 'relay/**/*.cts'],
     ignores: ['relay/test/**'],
     linterOptions: { noInlineConfig: true, reportUnusedInlineConfigs: 'off' },
     rules: {
@@ -60,7 +76,7 @@ module.exports = [
   },
   {
     // No new comments in product code. eslint-suppressions.json holds the ones that exist now.
-    files: ['relay/**/*.js', 'office/**/*.js', 'shared/**/*.js'],
+    files: ['relay/**/*.js', 'office/**/*.js', 'shared/**/*.js', 'relay/**/*.mts', 'relay/**/*.ts', 'relay/**/*.cts', 'office/**/*.ts', 'shared/**/*.ts'],
     ignores: ['relay/test/**'],
     plugins: { local: require('./eslint-local.js') },
     rules: { 'local/no-comments': 'error' }

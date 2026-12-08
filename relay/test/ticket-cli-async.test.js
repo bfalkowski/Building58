@@ -43,7 +43,7 @@ test('the scan finds a sync run of ticket.js and leaves other calls alone', () =
   assert.strictEqual(syncTicketCalls("execFileSync('node', [hook, '--install'])").length, 0);
 });
 
-const found = fs.readdirSync(__dirname).filter((f) => f.endsWith('.js') && f !== path.basename(__filename))
+const found = fs.readdirSync(__dirname).filter((f) => /\.(c|m)?[jt]s$/.test(f) && f !== path.basename(__filename))
   .filter((f) => syncTicketCalls(fs.readFileSync(path.join(__dirname, f), 'utf8')).length > 0).sort();
 
 test('no test file outside OFFENDERS runs ticket.js with execFileSync', () => {

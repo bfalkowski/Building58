@@ -11,7 +11,7 @@ const root = path.join(__dirname, '..');
 function files(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = path.join(dir, e.name);
-    return e.isDirectory() ? (['test', 'node_modules'].includes(e.name) ? [] : files(p)) : e.name.endsWith('.js') ? [p] : [];
+    return e.isDirectory() ? (['test', 'node_modules'].includes(e.name) ? [] : files(p)) : /\.(c|m)?[jt]s$/.test(e.name) ? [p] : [];
   });
 }
 
