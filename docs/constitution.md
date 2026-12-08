@@ -473,7 +473,7 @@ Lead runs `gh pr merge` with the person's full GitHub login, not with only the a
    follow-up review first.
 2. Every blocking and fix-now finding is fixed, and the Lead checked each fix in the code. The pull
    request holds all its Dev's work. While the Dev's session runs, the Floor
-   (`node relay/ticket.js floor`) shows no merge hold on its row. The merge hold
+   (`bun relay/ticket.js floor`) shows no merge hold on its row. The merge hold
    (`relay/merge-hold.js`) is on while the Dev may still be answering the latest review, and while
    the Dev is idle with uncommitted or unpushed work, or work git cannot check. The Floor lists only
    running sessions, so once the Dev's session has ended, the Lead checks the task's checkout itself:

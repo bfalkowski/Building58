@@ -13,7 +13,7 @@
 // relay's own page (its Origin). Other websites, tunnels and other computers get 403, even
 // with the right key.
 //
-// Each session gets an allow rule for node relay/ticket.js, by the relative path and by this relay's own path (ROOM_TOOLS in
+// Each session gets an allow rule for bun relay/ticket.js, by the relative path and by this relay's own path (ROOM_TOOLS in
 // --settings), so auto mode's classifier does not refuse the room's own tool (1261: a reviewer's ticket.js verdict was
 // denied twice and its review never posted). An allow rule runs before the classifier. A PermissionDenied hook event, which
 // Claude Code sends for each refusal, sets t.denied ({ tool, command, reason, at }) until the session's next prompt, and Needs
@@ -42,8 +42,8 @@ const { heldCommit } = require('./on-main.js');
 const leadTired = require('./lead-tired.js');
 const actTime = require('./act-time.js');
 const { replayOf } = require('./replay.js');
-const STATUS_LINE = { type: 'command', command: 'node ' + JSON.stringify(path.join(__dirname, 'status-line.js')), padding: 0 };
-const ROOM_TOOLS = ['Bash(node relay/ticket.js:*)', 'Bash(node ' + path.join(__dirname, 'ticket.js') + ':*)'];
+const STATUS_LINE = { type: 'command', command: JSON.stringify(process.execPath) + ' ' + JSON.stringify(path.join(__dirname, 'status-line.js')), padding: 0 };
+const ROOM_TOOLS = ['bun', 'node'].flatMap((run) => ['Bash(' + run + ' relay/ticket.js:*)', 'Bash(' + run + ' ' + path.join(__dirname, 'ticket.js') + ':*)']);
 const link = require('./host-link.js');
 const screens = require('./screen.js');
 const pause = require('./pause.js');

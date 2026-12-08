@@ -6,9 +6,9 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, ROOT } = require('./helpers.js');
+const { relay, ROOT, bun } = require('./helpers.js');
 
-const install = (home, script) => execFileSync('node', [script, '--install'], { env: { ...process.env, HOME: home, OFFICE_RELAY_KEY: 'secret-hook-key' }, stdio: 'ignore' });
+const install = (home, script) => execFileSync(bun(), [script, '--install'], { env: { ...process.env, HOME: home, OFFICE_RELAY_KEY: 'secret-hook-key' }, stdio: 'ignore' });
 
 test('the relay says whether the global hooks run its own office-hook.js', async (t) => {
   const R = await relay();

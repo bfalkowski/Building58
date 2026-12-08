@@ -5,7 +5,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const test = require('node:test');
 const assert = require('node:assert');
-const { ROOT } = require('./helpers.js');
+const { ROOT, bun } = require('./helpers.js');
 
 const handled = () => {
   const src = fs.readFileSync(path.join(ROOT, 'relay', 'terminal.js'), 'utf8');
@@ -18,7 +18,7 @@ const handled = () => {
 };
 
 test('the hook settings name every event noteHook handles', () => {
-  const out = execFileSync('node', [path.join(ROOT, 'relay', 'office-hook.js'), '--settings'], { env: { ...process.env, OFFICE_RELAY_KEY: 'k' }, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  const out = execFileSync(bun(), [path.join(ROOT, 'relay', 'office-hook.js'), '--settings'], { env: { ...process.env, OFFICE_RELAY_KEY: 'k' }, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
   const hooks = JSON.parse(out).hooks;
   const events = handled();
   assert.ok(events.has('Stop') && events.has('StopFailure'), 'the scan finds the events');

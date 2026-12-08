@@ -45,7 +45,7 @@ const findingsOf = (body) => parse(body).findings.filter((f) => f.weight === 'fi
   .map((f, i) => ({ id: 'f' + (i + 1), tag: f.side === 'functional' ? 'functional' : 'technical', blocking: f.blocking, text: f.text }));
 
 const askText = (cli, pr, f, round) => oneLine('Round ' + round + ' of PR ' + pr + ' asks you to decide one finding, ' + f.id + ' (' + f.tag + (f.blocking ? ', blocking' : '') + '): ' + f.text +
-  ' Decide whether it is fixed in this PR or becomes a follow-up. Run node ' + JSON.stringify(cli) + ' gate ' + pr + ' ' + f.id + ' fix, or node ' + JSON.stringify(cli) + ' gate ' + pr + ' ' + f.id + ' follow-up. ' +
+  ' Decide whether it is fixed in this PR or becomes a follow-up. Run bun ' + JSON.stringify(cli) + ' gate ' + pr + ' ' + f.id + ' fix, or bun ' + JSON.stringify(cli) + ' gate ' + pr + ' ' + f.id + ' follow-up. ' +
   (f.blocking ? 'It is blocking, so it stays open until you answer.' : 'With no answer in ' + GATE_MINUTES + ' minutes it becomes a follow-up.'), 900);
 
 const fixText = (pr, fix, findings) => oneLine('The gate on PR ' + pr + ' is decided. Fix only ' + fix.map((id) => id + ' (' + (findings.find((f) => f.id === id) || {}).text + ')').join('; ') + ' in this PR. Every other finding of that review is a follow-up: leave it. Run the tests and push.', 1200);

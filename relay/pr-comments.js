@@ -237,7 +237,7 @@ const useGates = (fn) => { gated = fn; };
 const useHolds = (fn) => { onHold = fn; };
 const useUnlisted = (fn) => { onUnlisted = fn; };
 const useHandOvers = (fn) => { handedOver = fn; };
-const FOLLOW_UP = 'File a ticket only for a finding that is a real bug or risk outside this PR, with node ' + path.join(__dirname, 'ticket.js') +
+const FOLLOW_UP = 'File a ticket only for a finding that is a real bug or risk outside this PR, with bun ' + path.join(__dirname, 'ticket.js') +
   ' create "Title" --body - and a quoted heredoc, naming the PR and the finding. Polish not worth a ticket gets only your reply.';
 const FIX = 'Read each one with gh, then fix or dispute each finding, reply on the PR, and push. Fix each blocking and fix-now finding in this PR. A finding marked follow-up needs no push. ' + FOLLOW_UP;
 const MERGE = 'The review\'s verdict says merge, so do not push for its findings. Read each one with gh and reply on the PR. ' + FOLLOW_UP +

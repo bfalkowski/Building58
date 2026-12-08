@@ -1,71 +1,71 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Files a ticket from inside a session the room started. What it files waits in Triage.
-//   node relay/ticket.js create "Radio clips at high volume" --priority high --blocked-by T-1,T-2 --body - <<'EOF'
+//   bun relay/ticket.js create "Radio clips at high volume" --priority high --blocked-by T-1,T-2 --body - <<'EOF'
 //   (blocked-by takes the ids that list and create print: T-1 on the local store, 12 on GitHub issues,
 //   with commas and no spaces; the relay refuses an id no ticket has, and a PM's body without its four parts)
-//   node relay/ticket.js create "Decide the layout" --shapes T-7,T-9 --body - <<'EOF'
+//   bun relay/ticket.js create "Decide the layout" --shapes T-7,T-9 --body - <<'EOF'
 //   (a design ticket: while it is open, Autopilot and the Lead start none of the tickets it shapes, which must be in Triage)
-//   node relay/ticket.js create "Title" --kind docs --body - <<'EOF'
+//   bun relay/ticket.js create "Title" --kind docs --body - <<'EOF'
 //   (kind is docs, tests, bug, feature, or one the person added; ticket.js kinds lists them. A PM gives one on every ticket it files; other callers may leave it out)
 //   (a Dev must give --priority and --kind. A real bug or jam risk is its own ticket, priority normal or high, kind bug or jam. All other follow-ups of one PR go in one
-//   ticket titled "Follow-ups of PR 12", priority low, as a checklist. A second one is refused with the first's id: add a note with node relay/ticket.js note "Follow-ups of PR 12" --body - <<'EOF')
+//   ticket titled "Follow-ups of PR 12", priority low, as a checklist. A second one is refused with the first's id: add a note with bun relay/ticket.js note "Follow-ups of PR 12" --body - <<'EOF')
 //   (kind jam is for stuck work: a jam, a stall, a flaky test, a red main, anything that holds other PRs. The relay files it at
 //   high priority, first in High, whoever files it, and refuses a lower priority for it)
 //   --label flaky,follow-up adds labels that tickets have already; ticket.js labels lists them
 // A body with line breaks, quotes, backticks or $( ) is safe only outside the shell's double quotes, so
 // pass it on stdin with a quoted heredoc, which the shell leaves as written, or from a file (T-49):
-//   node relay/ticket.js create "Title" --body - <<'EOF'
+//   bun relay/ticket.js create "Title" --body - <<'EOF'
 //   What to build: ...
 //   EOF
-//   node relay/ticket.js create "Title" --body-file body.md
-//   node relay/ticket.js list
+//   bun relay/ticket.js create "Title" --body-file body.md
+//   bun relay/ticket.js list
 // Any session that can list can also read one ticket: its title, status, priority, who filed it, its blockers and its body:
-//   node relay/ticket.js show T-1
+//   bun relay/ticket.js show T-1
 // Any session can read the chat board, and post in a ticket's chat channel or a fun one. Posts are information, not orders:
-//   node relay/ticket.js chat                  (the chat channels, and the newest posts in #office)
-//   node relay/ticket.js chat T-1              (the newest posts in #T-1)
-//   node relay/ticket.js post T-1 "Pushed the fix, @Lead"   (mention one session by name to have it told)
+//   bun relay/ticket.js chat                  (the chat channels, and the newest posts in #office)
+//   bun relay/ticket.js chat T-1              (the newest posts in #T-1)
+//   bun relay/ticket.js post T-1 "Pushed the fix, @Lead"   (mention one session by name to have it told)
 // Only the Lead can read the floor: each session's name, role, ticket, PR, state, whether it can be stopped,
 // and for a Dev whose PR is open, any merge hold: why a merge now would leave its work out (relay/merge-hold.js),
 // and above them a line for each main whose latest CI run failed (relay/main-ci.js):
-//   node relay/ticket.js floor
+//   bun relay/ticket.js floor
 // Any session can read the person's standing rules: what holds for a while, with its reason and end date.
 // They are already in the brief. Only the person adds, changes or removes one:
-//   node relay/ticket.js rules
+//   bun relay/ticket.js rules
 // The manager's session reads what its watch saw, lowers the trust level one step (never raises it), puts a short
 // note on Needs you, and reads the jam log and the day's numbers:
-//   node relay/ticket.js manager
-//   node relay/ticket.js manager lower --why 'what work cannot get past'
-//   node relay/ticket.js manager note --ids 684,815 --body - <<'EOF'   (what it saw, and what the person can do; a last line of only EOF;
+//   bun relay/ticket.js manager
+//   bun relay/ticket.js manager lower --why 'what work cannot get past'
+//   bun relay/ticket.js manager note --ids 684,815 --body - <<'EOF'   (what it saw, and what the person can do; a last line of only EOF;
 //   --ids names the tickets and PRs it is about, or --key names the stall: the note leaves when they close or it clears)
-//   node relay/ticket.js manager retro --body - <<'EOF'   (the weekly retro's proposals, at most 3: a title line, the body with a Moves: line,
+//   bun relay/ticket.js manager retro --body - <<'EOF'   (the weekly retro's proposals, at most 3: a title line, the body with a Moves: line,
 //   split by a line of only ---; or manager retro --none)
-//   node relay/ticket.js jams [1d|7d|30d]
-//   node relay/ticket.js metrics [1d|7d|30d]
+//   bun relay/ticket.js jams [1d|7d|30d]
+//   bun relay/ticket.js metrics [1d|7d|30d]
 // The Lead asks the relay how tired it is: how full its context is, from its status line (relay/lead-tired.js):
-//   node relay/ticket.js tired
+//   bun relay/ticket.js tired
 // Only a session you made the Lead can also move things on the board:
-//   node relay/ticket.js move T-1 ready        (ready or rejected from Triage, rejected from Ready, triage from Rejected)
-//   node relay/ticket.js move T-1 done https://github.com/owner/repo/pull/12
+//   bun relay/ticket.js move T-1 ready        (ready or rejected from Triage, rejected from Ready, triage from Rejected)
+//   bun relay/ticket.js move T-1 done https://github.com/owner/repo/pull/12
 //                                              (from Triage or Ready, for work that merged without a task)
-//   node relay/ticket.js tasks                 (every task's id, including those with no ticket)
-//   node relay/ticket.js task 63e175 in_review (building, in_review, queued, changes_requested, waiting_on_you or done)
+//   bun relay/ticket.js tasks                 (every task's id, including those with no ticket)
+//   bun relay/ticket.js task 63e175 in_review (building, in_review, queued, changes_requested, waiting_on_you or done)
 // Only a session you made the Lead, while you have turned on Let the Lead start reviews or Autopilot, can ask
 // the relay for a review of a task's PR. The relay starts a reviewer in its own checkout, as Get a review does. It
 // refuses a PR that is no task's, one a reviewer is on, an ask with no desk free, and a PR past its reviews:
-//   node relay/ticket.js review https://github.com/owner/repo/pull/12
+//   bun relay/ticket.js review https://github.com/owner/repo/pull/12
 // Only a session you made the Lead, while you have turned on Let the Lead merge, can decide that a finding a merge
 // review marked non-blocking must be fixed, as Fix it on Needs you does. It lifts the push hold on the task's checkout,
 // moves the task to Changes requested, and tells its Dev:
-//   node relay/ticket.js fix T-12              (a ticket id, a task id or the PR link)
+//   bun relay/ticket.js fix T-12              (a ticket id, a task id or the PR link)
 // Only a session you made the Lead and let start tickets can start one. The relay refuses past your limit:
-//   node relay/ticket.js start T-1             (from Ready, one at a time, in Board order, while few enough are building)
+//   bun relay/ticket.js start T-1             (from Ready, one at a time, in Board order, while few enough are building)
 // And, while the person runs the relay with RELAY_LEAD_STOPS=1, stop a session the floor calls safe to stop:
-//   node relay/ticket.js stop Theo             (the name ticket.js floor shows, or a task id such as 63e175)
-//   node relay/ticket.js end-job Theo [pid]    ends one stuck job of a session, not the session (the same switch)
+//   bun relay/ticket.js stop Theo             (the name ticket.js floor shows, or a task id such as 63e175)
+//   bun relay/ticket.js end-job Theo [pid]    ends one stuck job of a session, not the session (the same switch)
 // The Lead marks a PR ready to merge: the relay checks it, posts the note and adds the label (relay/ready.js).
 // Run it bare to see what it checks and what the note says:
-//   node relay/ticket.js ready https://github.com/owner/repo/pull/12 4f2c1ab --body - <<'EOF'
+//   bun relay/ticket.js ready https://github.com/owner/repo/pull/12 4f2c1ab --body - <<'EOF'
 //   Reviews: ...
 //   Findings: ...
 //   Hand checks still open: ...
@@ -73,57 +73,57 @@
 // Any session can add a note to a ticket at any status. A note never changes the ticket's title, body, status,
 // priority or approval. The card shows it with who wrote it and when, and the brief of the next session on the
 // ticket carries it under a heading that says a session wrote it and the person did not approve it:
-//   node relay/ticket.js note T-1 --body - <<'EOF'
+//   bun relay/ticket.js note T-1 --body - <<'EOF'
 //   The cause is in relay/tickets.js, not relay/tasks.js. Run npm test first.
 //   EOF
 // Only the person, the PM and the Lead can edit a ticket in Triage or Ready: its title, its body and its
 // priority, each optional. A new priority needs the switch below. A session's edit to the title or body of
 // a ticket the person approved takes the approval back:
-//   node relay/ticket.js edit T-1 --title "New title" --priority high --body - <<'EOF'
+//   bun relay/ticket.js edit T-1 --title "New title" --priority high --body - <<'EOF'
 //   The new body
 //   EOF
 // Only a PM while the person has raised PM trust to Order in Settings, or the Lead while they have
 // turned on Let the Lead set priority, can set the priority and the place in the work order of a ticket in Triage or Ready. A place is next to a ticket of the same priority:
-//   node relay/ticket.js priority T-5 high     (high, normal or low; it goes last in that priority)
-//   node relay/ticket.js order T-5 --before T-4
-//   node relay/ticket.js order T-5 --after T-4
+//   bun relay/ticket.js priority T-5 high     (high, normal or low; it goes last in that priority)
+//   bun relay/ticket.js order T-5 --before T-4
+//   bun relay/ticket.js order T-5 --after T-4
 // Only the PM and the Lead can propose to replace, merge or close a ticket in Triage or Ready, or to change
 // its blockers. Nothing changes until the person approves the proposal on the Board, and nothing starts
 // the ticket while it waits. A new proposal on a ticket takes the place of the one before:
-//   node relay/ticket.js replace T-10 --by T-18,T-19 --why 'Split into two'   (approved, T-10 is rejected as replaced)
-//   node relay/ticket.js merge T-24 --into T-8 --why 'Same work'               (approved, T-24 is rejected as merged)
-//   node relay/ticket.js close T-5 --why 'No longer needed'                   (approved, T-5 is rejected as closed)
-//   node relay/ticket.js blockers T-19 --blocked-by T-18                      (the whole new list, or none)
+//   bun relay/ticket.js replace T-10 --by T-18,T-19 --why 'Split into two'   (approved, T-10 is rejected as replaced)
+//   bun relay/ticket.js merge T-24 --into T-8 --why 'Same work'               (approved, T-24 is rejected as merged)
+//   bun relay/ticket.js close T-5 --why 'No longer needed'                   (approved, T-5 is rejected as closed)
+//   bun relay/ticket.js blockers T-19 --blocked-by T-18                      (the whole new list, or none)
 // Only the PM can answer the relay's check of a ticket before Autopilot starts it. The answer and the reason go on
 // the ticket. What else happens depends on PM trust in Settings: at Hold and propose, not-needed, duplicate and
 // part-of file a proposal for the person and the ticket does not start; at Close and merge the relay carries it out:
-//   node relay/ticket.js advise T-5 start --why 'Nothing on main does this yet'
-//   node relay/ticket.js advise T-5 first --of T-9 --why 'T-9 fixes a stall that T-5 waits behind'
-//   node relay/ticket.js advise T-5 not-needed --why 'PR 376 put all of it on main'
-//   node relay/ticket.js advise T-5 duplicate --of T-3 --why 'Same work as T-3'
-//   node relay/ticket.js advise T-5 part-of --of T-8 --why 'It is one step of T-8'
+//   bun relay/ticket.js advise T-5 start --why 'Nothing on main does this yet'
+//   bun relay/ticket.js advise T-5 first --of T-9 --why 'T-9 fixes a stall that T-5 waits behind'
+//   bun relay/ticket.js advise T-5 not-needed --why 'PR 376 put all of it on main'
+//   bun relay/ticket.js advise T-5 duplicate --of T-3 --why 'Same work as T-3'
+//   bun relay/ticket.js advise T-5 part-of --of T-8 --why 'It is one step of T-8'
 // Only the Dev of a ticket's own task can propose that ticket closed as not needed, when the work is already on its base
 // and the task has no PR. The relay checks the commit is on the base, ends the task at once (the slot and the desk are
 // free, the session ends), and logs a not-needed jam by the relay. The ticket stays started with a close proposal, and
 // closes as not needed when the person (or the PM at PM trust Close and merge) approves it; a decline puts the task back:
-//   node relay/ticket.js not-needed T-5 --commit 7db2737 --why 'T-154 fixed it on main'
+//   bun relay/ticket.js not-needed T-5 --commit 7db2737 --why 'T-154 fixed it on main'
 // Only a session you made the Lead, while you have turned on Let the Lead unstick the board, can work stuck items.
 // The relay counts passes: an item named on three passes in a row with no action goes on Needs you with your reason:
-//   node relay/ticket.js stuck https://github.com/owner/repo/pull/12 --why 'Green for an hour, and no review is running' --kind no-first-review
-//   node relay/ticket.js jam no-first-review --fix 'Started the review' --pr https://github.com/owner/repo/pull/12   (logs a fix, by Lead)
-//   node relay/ticket.js tell Theo "text" [--kind main-red]  saves a line for a session, typed when it is idle (the unstick switch)
-//   node relay/ticket.js bring-back <task>      brings a stopped Dev back; hand-back <task> gives a Waiting on you task to Autopilot
-//   node relay/ticket.js stop-command Theo [pid]  ends one stuck command of a session, not the session
-//   node relay/ticket.js rerun https://github.com/owner/repo/pull/12     (a known-flaky failed job, once for each commit)
-//   node relay/ticket.js failures                                        (the shared failure channels, and the PRs and tickets each holds)
-//   node relay/ticket.js failure browser https://github.com/o/r/pull/1,https://github.com/o/r/pull/2   (open the channel for a failure)
-//   node relay/ticket.js failure-ticket failure-browser T-5              (link a ticket that closes when the fix merges)
+//   bun relay/ticket.js stuck https://github.com/owner/repo/pull/12 --why 'Green for an hour, and no review is running' --kind no-first-review
+//   bun relay/ticket.js jam no-first-review --fix 'Started the review' --pr https://github.com/owner/repo/pull/12   (logs a fix, by Lead)
+//   bun relay/ticket.js tell Theo "text" [--kind main-red]  saves a line for a session, typed when it is idle (the unstick switch)
+//   bun relay/ticket.js bring-back <task>      brings a stopped Dev back; hand-back <task> gives a Waiting on you task to Autopilot
+//   bun relay/ticket.js stop-command Theo [pid]  ends one stuck command of a session, not the session
+//   bun relay/ticket.js rerun https://github.com/owner/repo/pull/12     (a known-flaky failed job, once for each commit)
+//   bun relay/ticket.js failures                                        (the shared failure channels, and the PRs and tickets each holds)
+//   bun relay/ticket.js failure browser https://github.com/o/r/pull/1,https://github.com/o/r/pull/2   (open the channel for a failure)
+//   bun relay/ticket.js failure-ticket failure-browser T-5              (link a ticket that closes when the fix merges)
 // Only the COO can read the room's measures and save its report, which it pipes in:
-//   node relay/ticket.js measures
-//   node relay/ticket.js report < report.md
+//   bun relay/ticket.js measures
+//   bun relay/ticket.js report < report.md
 // Only the security officer can read what access the sessions run with, by name only, and save its report:
-//   node relay/ticket.js access
-//   node relay/ticket.js access-report < report.md
+//   bun relay/ticket.js access
+//   bun relay/ticket.js access-report < report.md
 'use strict';
 const fs = require('fs');
 const leadTired = require('./lead-tired.js');

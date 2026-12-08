@@ -127,7 +127,7 @@ test('the Lead\'s brief', async (t) => {
     assert.strictEqual(saved().sessionId, a.sessionId);
     await told(a.id, 1);
     const screen = await R.screen(a.id);
-    assert.ok(screen.includes('node ' + JSON.stringify(path.join(ROOT, 'relay', 'ticket.js')) + ' list'), 'a path with a space still works');
+    assert.ok(screen.includes('bun ' + JSON.stringify(path.join(ROOT, 'relay', 'ticket.js')) + ' list'), 'a path with a space still works');
     for (const job of ['take no ticket work', 'open PRs', 'Pass decisions on', 'Devs get PR reviews from the relay', 'keep work moving', 'what is waiting on them', 'against the code and the pipeline', 'Never merge a pull request: merging stays with the person']) assert.ok(screen.includes(job), job);
     // It is typed in one burst, and Claude Code reads about 1024 bytes at a time (T-34), so the end has to arrive too.
     assert.ok(screen.includes('report in a few lines.]'), 'the whole brief arrived as one line');
@@ -259,7 +259,7 @@ test('the whole brief arrives from a checkout root of 250 characters', async (t)
   await until(async () => briefs(await R.screen(s.id)) === 2, 'the brief with merging on');
   const told = (await R.screen(s.id)).split(BRIEF).slice(1);
   for (const brief of told) {
-    assert.ok(brief.includes('node ' + JSON.stringify(path.join(root, 'relay', 'ticket.js')) + ' list'), 'it names ticket.js in full');
+    assert.ok(brief.includes('bun ' + JSON.stringify(path.join(root, 'relay', 'ticket.js')) + ' list'), 'it names ticket.js in full');
     assert.ok(brief.includes('report in a few lines.]'), 'the whole brief arrived as one line');
   }
   assert.ok(told[1].includes('no decision is left to the person.'), 'the second has merging on');
