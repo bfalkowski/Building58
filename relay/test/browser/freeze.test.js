@@ -1,7 +1,8 @@
 // Settings, Room, 3D view: Live or Frozen (office/view3d.js), drawn in software. Frozen, the page shows one
 // picture of the room, frees the WebGL context and the scene, draws no frame, closes the terminal screens
 // the person did not open, and keeps the Board, a session panel and typing working. Live builds the room
-// again. A page loaded frozen never builds the room. No button over the scene covers another.
+// again. A page loaded frozen never builds the room. No button over the scene covers another, and the room
+// tabs hang under the scene, outside it.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -193,8 +194,14 @@ pageTest('no button over the scene covers another', get, async (p) => {
     return { count: buttons.length, overlaps, covered };
   });
   const live = await check();
-  assert.ok(live.count > 8, 'the pad, the floors and the manager\'s office are all counted: ' + live.count);
+  assert.ok(live.count >= 8, 'the pad\'s buttons are all counted: ' + live.count);
   assert.deepStrictEqual([live.overlaps, live.covered], [[], []]);
+  const tabs = await page.evaluate(() => {
+    const stage = document.getElementById('stage').getBoundingClientRect();
+    return [...document.querySelectorAll('#room-tabs [role="tab"]')].map((t) => ({ id: t.id, top: t.getBoundingClientRect().top, under: stage.bottom }));
+  });
+  assert.deepStrictEqual(tabs.map((t) => t.id), ['room-main', 'room-exec', 'room-office'], 'the three room tabs show');
+  for (const t of tabs) assert.ok(t.top >= t.under - 1, t.id + ' is under the scene, not over it: ' + JSON.stringify(t));
   await page.evaluate(() => window.run.view('office'));
   await frames(p);
   const office = await check();
