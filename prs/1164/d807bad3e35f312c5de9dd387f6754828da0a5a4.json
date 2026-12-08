@@ -1,0 +1,383 @@
+{
+  "exhibit_version": "0.1.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "5ae60c16c876528eb52def326ceb7d7e4218e1de012822bb920f8fc26e04c420"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1164,
+  "base": "766f0622e4981171e25d2df6f7a481cec31efa43",
+  "head": "d807bad3e35f312c5de9dd387f6754828da0a5a4",
+  "classification": {
+    "kinds": [
+      "code",
+      "docs",
+      "needs-you",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": true,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 2548,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 2534,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 2
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 1935688
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "openapi",
+        "run": "npm ci --ignore-scripts --no-audit --no-fund && node relay/test/run.js relay/test/openapi.test.js"
+      },
+      "kinds": [
+        "docs"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/openapi/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 5328
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/autopilot-plan.test.js",
+          "relay/test/browser/board.test.js",
+          "relay/test/browser/look.test.js",
+          "relay/test/browser/office-bar.test.js",
+          "relay/test/browser/officers-row.test.js",
+          "relay/test/coding-standards.test.js",
+          "relay/test/comment-paths.test.js",
+          "relay/test/exhibit-shadow.test.js",
+          "relay/test/findings.test.js",
+          "relay/test/flake-rerun.test.js",
+          "relay/test/gh-door.test.js",
+          "relay/test/handover-clears-wiring.test.js",
+          "relay/test/hook-pr-link.test.js",
+          "relay/test/issue-tracker-doc.test.js",
+          "relay/test/key-cookie.test.js",
+          "relay/test/manual.test.js",
+          "relay/test/one-world-relay.test.js",
+          "relay/test/openapi.test.js",
+          "relay/test/page-no-key.test.js",
+          "relay/test/page-relay-origin.test.js",
+          "relay/test/page-theme.test.js",
+          "relay/test/plain-words.test.js",
+          "relay/test/pm-trust.test.js",
+          "relay/test/session-title.test.js",
+          "relay/test/settings-tabs.test.js",
+          "relay/test/skill-steps.test.js",
+          "relay/test/skills-steps.test.js",
+          "relay/test/store.test.js",
+          "relay/test/ticket-body-form.test.js",
+          "relay/test/ticket-ghost.test.js",
+          "relay/test/ticket-key.test.js",
+          "relay/test/words-match-code.test.js"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/comment-paths.test.js > test > each repo file a code comment names exists",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/openapi.test.js > test > each operation has its own description, and each tag a readable name and a description",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/openapi.test.js > test > the build refuses a route with a parameter it has no pattern for",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/pm-trust.test.js > test > rung 1, Advise: the PM checks the ticket, the advice is on it, and Autopilot starts it anyway",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/skills-steps.test.js > test > with the default lists each role's brief names each skill at its step, a skill taken off the list is not named, and each brief stays under its size",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/autopilot-plan.test.js > test > a Dev who merged main, and whose PR conflicts again because main moved, is asked again and not counted as failing (T-419)",
+          "relay/test/autopilot-plan.test.js > test > a PR only a person merges says where it is, and ready only when Autopilot would merge it",
+          "relay/test/autopilot-plan.test.js > test > a card moved back after main kept moving starts the count of merges of main over (T-419)",
+          "relay/test/autopilot-plan.test.js > test > a code-only PR merges while the grouped wording PR waits for the person",
+          "relay/test/autopilot-plan.test.js > test > a conflict brings the Dev back whatever review is owed (T-529)",
+          "relay/test/autopilot-plan.test.js > test > a conflict names the task's base, and main when the base is not given",
+          "relay/test/autopilot-plan.test.js > test > a conflicting PR with no review yet asks its Dev to merge main, since no review starts on a conflict (T-529)",
+          "relay/test/autopilot-plan.test.js > test > a fix verdict or a conflict whose Dev is not running brings the Dev back",
+          "relay/test/autopilot-plan.test.js > test > a merge pulls into the relay folder only when the merged PR is in the relay's own repo",
+          "relay/test/autopilot-plan.test.js > test > a merge pulls into the relay folder when the task is in another clone of the relay's GitHub repo, on the relay's branch",
+          "relay/test/autopilot-plan.test.js > test > a merge verdict covers only the commit the reviewer read",
+          "relay/test/autopilot-plan.test.js > test > a merged PR is done, and a conflict goes back to the Dev",
+          "relay/test/autopilot-plan.test.js > test > a reviewed, green, clean PR merges",
+          "relay/test/autopilot-plan.test.js > test > a stale verdict with a red head brings a gone Dev back, since the red gate holds the follow-up review",
+          "relay/test/autopilot-plan.test.js > test > a turn that ends with no new merge of main counts as a failed ask, and the second one goes to the person (T-419)",
+          "relay/test/autopilot-plan.test.js > test > after the cap of merges in a row that each conflicted again, the reason says main kept moving (T-419)",
+          "relay/test/autopilot-plan.test.js > test > commits after a merge verdict go to the person at once when no review can start",
+          "relay/test/autopilot-plan.test.js > test > fixes get one more round, then the person decides",
+          "relay/test/autopilot-plan.test.js > test > it skips a ticket on hold, replaced, or shaped by an open design ticket (T-204)",
+          "relay/test/autopilot-plan.test.js > test > it waits for a review, for the post, and for CI",
+          "relay/test/autopilot-plan.test.js > test > level 6: with Exhibit read, a merge also needs meets_policy at the head",
+          "relay/test/autopilot-plan.test.js > test > no check for 15 minutes leads to one reopen, then Needs you",
+          "relay/test/autopilot-plan.test.js > test > red CI on a PR whose Dev is not running brings the Dev back to fix it",
+          "relay/test/autopilot-plan.test.js > test > the checks",
+          "relay/test/autopilot-plan.test.js > test > the next ticket can come from a label in the allowed list",
+          "relay/test/autopilot-plan.test.js > test > the next ticket: Ready, approved, unblocked, in Board order, and only the allowed ones",
+          "relay/test/autopilot-plan.test.js > test > the no check count restarts on a new head and clears when checks, a draft or a close appear",
+          "relay/test/autopilot-plan.test.js > test > the person merges CLAUDE.md and the constitution, and a failed or closed PR",
+          "relay/test/autopilot-plan.test.js > test > two ready PRs that touch docs/openapi.json merge one at a time, each after its Dev merged main (T-419)",
+          "relay/test/autopilot-plan.test.js > test > when no review can start, a fix verdict goes to the person at once, never to a wait",
+          "relay/test/autopilot-plan.test.js > test > with an allowed list and nothing to start, the idle note names why each allowed ticket waits (T-291)",
+          "relay/test/coding-standards.test.js > test > every review brief tells the reviewer to read it and cite the rule by name",
+          "relay/test/coding-standards.test.js > test > the file exists and is under 150 lines",
+          "relay/test/exhibit-shadow.test.js > test > Exhibit is pinned by a full commit, fetched and checked in both jobs, never a tag, a branch, ./ or an Action",
+          "relay/test/exhibit-shadow.test.js > test > a PR whose head moved is skipped with a warning, never failed",
+          "relay/test/exhibit-shadow.test.js > test > evidence.yml is a version 3 policy that does not turn enforcement on",
+          "relay/test/exhibit-shadow.test.js > test > it posts nothing on a PR: no comment, no pull-requests write, no gh comment",
+          "relay/test/exhibit-shadow.test.js > test > it uses no secret, and it is in shadow mode",
+          "relay/test/exhibit-shadow.test.js > test > no job gets a permission it does not name, and only the publish job writes",
+          "relay/test/exhibit-shadow.test.js > test > the check job takes a PR number and head only from the plan, in env, never pasted into a script",
+          "relay/test/exhibit-shadow.test.js > test > the plan lists every merged PR with no stored exhibit, says its cap and what waits, and the publish job says why a PR was not stored",
+          "relay/test/exhibit-shadow.test.js > test > the publish job runs after a failed check job but never after a failed plan",
+          "relay/test/exhibit-shadow.test.js > test > the publish job runs no code from a PR, and checks each exhibit against the plan before it stores it",
+          "relay/test/exhibit-shadow.test.js > test > the workflow runs on a schedule and by hand, never on a pull request",
+          "relay/test/findings.test.js > test > Metrics counts findings by label, the fix-now share, false alarms and files",
+          "relay/test/findings.test.js > test > a finding the next review drops after a Dev answer is a false alarm; one for a changed file is fixed",
+          "relay/test/findings.test.js > test > a finding with no label or an unknown label counts as other, and a plain bullet is no finding",
+          "relay/test/findings.test.js > test > reads a labeled finding: label, weight, side, file and line",
+          "relay/test/findings.test.js > test > rounds are kept once, resolved across rounds, with a Jira-style ticket id kept as text",
+          "relay/test/findings.test.js > test > the brief lists every label",
+          "relay/test/findings.test.js > test > the store is capped",
+          "relay/test/findings.test.js > test > the top labels of the last 14 days, for the Dev list",
+          "relay/test/findings.test.js > test > when the changed files are unknown, a dropped finding that names a file is fixed, not a false alarm",
+          "relay/test/findings.test.js > test > with no Dev answer a dropped finding is fixed",
+          "relay/test/flake-rerun.test.js > a PR red only on a known flake is rerun once, noted, logged, and a second red goes to Needs you > a PR that changes the flaky test's file is not rerun: the failure is its own",
+          "relay/test/flake-rerun.test.js > a PR red only on a known flake is rerun once, noted, logged, and a second red goes to Needs you > a log with no test file name is not rerun, and a refused rerun is tried once",
+          "relay/test/flake-rerun.test.js > a PR red only on a known flake is rerun once, noted, logged, and a second red goes to Needs you > a new head gets its own single rerun",
+          "relay/test/flake-rerun.test.js > a PR red only on a known flake is rerun once, noted, logged, and a second red goes to Needs you > a second red on the same head is not rerun, and goes to Needs you",
+          "relay/test/flake-rerun.test.js > a PR red only on a known flake is rerun once, noted, logged, and a second red goes to Needs you > red on a test no flaky ticket names is not rerun",
+          "relay/test/flake-rerun.test.js > a PR red only on a known flake is rerun once, noted, logged, and a second red goes to Needs you > red only on the known flake is rerun once, noted on the flaky ticket, and logged as a jam",
+          "relay/test/flake-rerun.test.js > a PR red only on a known flake is rerun once, noted, logged, and a second red goes to Needs you > with Let the Lead unstick the board on, a second red opens the shared failure channel",
+          "relay/test/flake-rerun.test.js > test > Autopilot and the Floor say what holds the review",
+          "relay/test/flake-rerun.test.js > test > heldBy says which checks hold the review",
+          "relay/test/flake-rerun.test.js > test > knownBy needs an open ticket that names the failing test, as a flaky one or in its title",
+          "relay/test/flake-rerun.test.js > test > testsOf reads the failing tests and files of a job log, spec and TAP",
+          "relay/test/gh-door.test.js > test > a PR that waits on the person is kept for minutes",
+          "relay/test/gh-door.test.js > test > a quiet PR is due on every fourth poll, and a slower one when the count is low",
+          "relay/test/gh-door.test.js > test > a read of a PR is not a write",
+          "relay/test/gh-door.test.js > test > a read that began before a write does not store its old answer after it",
+          "relay/test/gh-door.test.js > test > a shared lookup is made once, and held while the limit is used up",
+          "relay/test/gh-door.test.js > test > a write that fails still drops the view, since a merge can land despite an error",
+          "relay/test/gh-door.test.js > test > a write to a PR drops its kept view, so the next look reads GitHub again",
+          "relay/test/gh-door.test.js > test > a write to a PR drops the kept shared answers, and no PR is kept too",
+          "relay/test/gh-door.test.js > test > calls are counted by kind and by PR",
+          "relay/test/gh-door.test.js > test > checks that ask about one PR together make one gh call",
+          "relay/test/gh-door.test.js > test > the budget is the lower share of core and GraphQL",
+          "relay/test/gh-door.test.js > test > the files of a PR are listed once for a head",
+          "relay/test/gh-door.test.js > test > the relay backs off as the count runs low, and pauses under 100",
+          "relay/test/gh-door.test.js > test > while paused, a PR already read is answered from what was kept and an unread one waits",
+          "relay/test/gh-door.test.js > test > while paused, a fresh read that asks for the reserve goes through, and a plain fresh read does not",
+          "relay/test/handover-clears-wiring.test.js > test > CI green on a newer head moves the task back, clears the hand-over, writes one Activity line and clears Needs you",
+          "relay/test/handover-clears-wiring.test.js > test > a PR handed over for red CI stays with the person while the head is the same or CI is not green",
+          "relay/test/handover-clears-wiring.test.js > test > a gh failure leaves the hand-over as it was",
+          "relay/test/hook-pr-link.test.js > test > a command that only mentions gh pr create opens no pull request",
+          "relay/test/hook-pr-link.test.js > test > a link inside a longer line is not the pull request",
+          "relay/test/hook-pr-link.test.js > test > gh pr create that runs gives its pull request",
+          "relay/test/hook-pr-link.test.js > test > the hook event carries pr_url only for a real gh pr create",
+          "relay/test/issue-tracker-doc.test.js > test > each ticket.js command the doc names is in ticket.js usage",
+          "relay/test/issue-tracker-doc.test.js > test > the doc names the ticket.js commands the skills need",
+          "relay/test/issue-tracker-doc.test.js > test > the doc sends no read or change through gh issue or gh label",
+          "relay/test/key-cookie.test.js > The relay key cookie > ?key= and the Bearer header still work",
+          "relay/test/key-cookie.test.js > The relay key cookie > POST /sign-out clears the cookie, right or wrong, and needs no key",
+          "relay/test/key-cookie.test.js > The relay key cookie > POST /sign-out refuses a request from another site or address, and a GET",
+          "relay/test/key-cookie.test.js > The relay key cookie > a page load with a wrong cookie clears it, and one with the right cookie or none does not",
+          "relay/test/key-cookie.test.js > The relay key cookie > a valid key in the address sets the cookie and redirects with no key in the address",
+          "relay/test/key-cookie.test.js > The relay key cookie > a wrong key sets no cookie and does not redirect",
+          "relay/test/key-cookie.test.js > The relay key cookie > an empty ?key= with the cookie works",
+          "relay/test/key-cookie.test.js > The relay key cookie > no cookie, a wrong cookie or a cookie from another port gets 401 or 403",
+          "relay/test/key-cookie.test.js > The relay key cookie > the cookie from a request with another origin gets 403, a key in the header or address does not",
+          "relay/test/key-cookie.test.js > The relay key cookie > the cookie opens a route and the event stream",
+          "relay/test/key-cookie.test.js > The relay key cookie > the redirect keeps the other parameters, and only a page gets one",
+          "relay/test/one-world-relay.test.js > test > a RELAY_WORLD with no world.json, or that is not one folder name, stops the relay with a reason",
+          "relay/test/one-world-relay.test.js > test > a relay for a world with sessions has the room, and still serves only its world",
+          "relay/test/one-world-relay.test.js > test > a relay for a world without sessions serves it alone, and loads none of the room",
+          "relay/test/one-world-relay.test.js > test > a trailing slash on RELAY_WORLD, as tab completion gives, is the same world",
+          "relay/test/one-world-relay.test.js > test > relay/world.js starts the world on its own port",
+          "relay/test/one-world-relay.test.js > test > with no RELAY_WORLD, one relay serves every world, as before",
+          "relay/test/openapi.test.js > test > docs/openapi.json is what npm run openapi builds from the route rows",
+          "relay/test/openapi.test.js > test > each request schema has an example, and each example fits its schema",
+          "relay/test/openapi.test.js > test > each security entry maps a scheme name to a list, and each name is a declared scheme",
+          "relay/test/openapi.test.js > test > real answers fit their schemas: tickets, tasks, sessions, the Floor, events and a command",
+          "relay/test/openapi.test.js > test > the document is well formed: a version, every path parameter declared, unique operation ids, and every $ref found",
+          "relay/test/openapi.test.js > test > the relay refuses each request that breaks its schema: a wrong type with bad_type, a wrong value with the route's own error",
+          "relay/test/openapi.test.js > test > the relay serves docs/openapi.json, each route in it answers, and a made-up one does not",
+          "relay/test/page-no-key.test.js > test > no page script reads key from the address or sends key=",
+          "relay/test/page-relay-origin.test.js > test > The page ignores ?relay= and uses its own origin",
+          "relay/test/page-theme.test.js > test > All worlds, every world page, the room, the board tab, and help.html load the theme before their styles",
+          "relay/test/page-theme.test.js > test > Auto forgets the choice, so the page follows the computer again, after a reload too",
+          "relay/test/page-theme.test.js > test > a choice is kept across a reload, before the page is drawn",
+          "relay/test/page-theme.test.js > test > a page that sets its own data-theme before the script keeps it, whatever is stored",
+          "relay/test/page-theme.test.js > test > a stored value that is not light or dark is ignored",
+          "relay/test/page-theme.test.js > test > an open tab follows Auto pressed in another tab",
+          "relay/test/page-theme.test.js > test > choose('') is Auto, and an unknown value changes nothing",
+          "relay/test/page-theme.test.js > test > every page switch has Light, Dark and Auto",
+          "relay/test/page-theme.test.js > test > the page follows the computer until someone chooses",
+          "relay/test/page-theme.test.js > test > with storage blocked the switch still works for this page",
+          "relay/test/plain-words.test.js > test > no code in relay/, office/ or shared/ has an em dash",
+          "relay/test/pm-trust.test.js > test > PM trust off: Autopilot starts at once, as before, and nobody is asked",
+          "relay/test/pm-trust.test.js > test > a check for a ticket that is no longer next is dropped, so it does not block the sort or start the ticket unchecked",
+          "relay/test/pm-trust.test.js > test > a room with Let the PM set the order on reads as rung 3, and one with it off as the default",
+          "relay/test/pm-trust.test.js > test > a session's token cannot change PM trust: 403, and the rung stays",
+          "relay/test/pm-trust.test.js > test > advice refuses what cannot work, and only the PM gives it",
+          "relay/test/pm-trust.test.js > test > no PM answer within the limit: Autopilot starts the ticket and says why. With no PM running, it says that",
+          "relay/test/pm-trust.test.js > test > raising the rung to 4 turns the sort on, and lowering it turns the sort off again",
+          "relay/test/pm-trust.test.js > test > rung 1: \"another first\" does not change the order, and the ticket starts",
+          "relay/test/pm-trust.test.js > test > rung 2, Hold and propose: a duplicate answer files a proposal, the ticket does not start, and Autopilot moves on",
+          "relay/test/pm-trust.test.js > test > rung 2: an \"another first\" answer makes Autopilot check the named ticket next",
+          "relay/test/pm-trust.test.js > test > rung 2: an answer the proposal refuses still counts as given, so Autopilot does not wait out the limit",
+          "relay/test/pm-trust.test.js > test > rung 3, Order: the PM's reorder takes effect",
+          "relay/test/pm-trust.test.js > test > rung 4, Close and merge: the PM's close and merge are carried out and recorded, and the person can reopen",
+          "relay/test/pm-trust.test.js > test > the scheduled sort runs at its interval, writes its summary brief, and never while a start is in progress",
+          "relay/test/pm-trust.test.js > test > the sort does nothing at Off, and an older PM cannot answer the check",
+          "relay/test/pm-trust.test.js > test > the sort interval defaults to 6 hours at rung 3 or 4, unless the person set one, and 0 stays off",
+          "relay/test/session-title.test.js > test > OFFICE_SHOW_TITLES=0 keeps customTitle back too",
+          "relay/test/session-title.test.js > test > a plain session keeps its title after /compact, and loses it after /clear",
+          "relay/test/session-title.test.js > test > the hook sends the /rename title as customTitle, and title as before",
+          "relay/test/session-title.test.js > the relay keeps each session's customTitle, sends it, and brings it back after a restart > an empty customTitle takes it away, and none leaves it",
+          "relay/test/session-title.test.js > the relay keeps each session's customTitle, sends it, and brings it back after a restart > it survives a restart",
+          "relay/test/settings-tabs.test.js > test > every entry in config.js has a tab that exists",
+          "relay/test/settings-tabs.test.js > test > the relay tells the page each setting's tab",
+          "relay/test/settings-tabs.test.js > test > the window has one tab button, one panel and one place for settings for each tab, in order",
+          "relay/test/skill-steps.test.js > test > Skill calls are counted by name, a name that is not a plain name is dropped, and the counts add up by role",
+          "relay/test/skill-steps.test.js > test > a Dev change owes verify when it edits office/ or relay/ at the top of its checkout, outside tests and the bake, and the call or the file read pays it",
+          "relay/test/skill-steps.test.js > test > a part of a SKILL.md, a review after the PR and a PR with no review do not count as a self-review",
+          "relay/test/skill-steps.test.js > test > a skill named like an Object.prototype key is counted by name, in the read, the record and the totals",
+          "relay/test/skill-steps.test.js > test > a typed command, a Skill call and a full SKILL.md read each count, in order, before the PR",
+          "relay/test/skill-steps.test.js > test > the share of PRs with no self-review is kept per session and ticket, and is in the answer and the CSV",
+          "relay/test/skills-steps.test.js > test > slash names a person-only skill on the role's list, and startWith puts its command before the text",
+          "relay/test/skills-steps.test.js > test > the sampler adds a session's tokens to its ticket and role: a Dev by its task, a reviewer by its PR, the Lead to its role only",
+          "relay/test/skills-steps.test.js > test > the sampler counts a running session's Skill calls by its role, and skips a log that did not grow",
+          "relay/test/store.test.js > test > a relay makes its state folder 0700 and every state file it writes 0600",
+          "relay/test/store.test.js > test > a relay with no state folder makes it 0700",
+          "relay/test/store.test.js > test > isRecord accepts only a plain object",
+          "relay/test/store.test.js > test > load gives the empty value for a missing file, and makes a loose file private",
+          "relay/test/store.test.js > test > load keeps a file that has the right shape",
+          "relay/test/store.test.js > test > load sets a wrong-shaped file aside and starts empty",
+          "relay/test/store.test.js > test > load sets an unreadable file aside and starts empty",
+          "relay/test/store.test.js > test > no module but relay/store.js writes a temporary file and renames it",
+          "relay/test/store.test.js > test > save keeps the old file when the write fails",
+          "relay/test/store.test.js > test > save makes the file durable before the rename, and the folder after it",
+          "relay/test/store.test.js > test > save writes the file private and a new folder private",
+          "relay/test/store.test.js > test > secure makes the state folder 0700 and the files in it 0600",
+          "relay/test/ticket-body-form.test.js > test > CLAUDE.md, the docs and the briefs give a ticket body only on stdin or from a file",
+          "relay/test/ticket-ghost.test.js > test > a ghost ticket goes back to Ready for the person only, on the github store",
+          "relay/test/ticket-ghost.test.js > test > a ghost ticket goes back to Ready for the person only, on the local store",
+          "relay/test/ticket-key.test.js > test > a ticket written with key A is read by a relay with key B: Needs you names it, and a person's move approves it",
+          "relay/test/words-match-code.test.js > test > a saved setting does not change the defaults the check reads"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1295710
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]js$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; npm ci --ignore-scripts --no-audit --no-fund > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 node relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 345
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "policy-change",
+      "status": "missing",
+      "how_to_fix": "This change edits evidence.yml, the policy that Exhibit checks changes against. A change to the policy always needs a person, so that a builder cannot change the rules to pass its own PR. Ask a maintainer to review the policy change."
+    }
+  ],
+  "checks_by_author": {
+    "builder": 4,
+    "hidden": 0
+  },
+  "flaky_tests": [
+    "relay/test/autopilot.test.js > test > a Dev whose turn ends without merging main is asked once more, then the person decides",
+    "relay/test/standing-rules.test.js > test > each new brief carries the rules in force, and none changes it"
+  ],
+  "environment": {
+    "node": "26.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-08T15:30:00.656Z"
+}
