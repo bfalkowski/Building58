@@ -5,10 +5,10 @@
   "description": "Rooms where Claude Code sessions work as a squad, drawn in 3D, with an HTTP relay.",
   "license": "PolyForm-Noncommercial-1.0.0",
   "scripts": {
-    "relay": "node relay/server.js",
-    "world": "node relay/world.js",
-    "office": "node relay/office.js",
-    "office:demo": "node relay/office.js --demo",
+    "relay": "bun relay/server.js",
+    "world": "bun relay/world.js",
+    "office": "bun relay/office.js",
+    "office:demo": "bun relay/office.js --demo",
     "office:hooks": "node relay/office-hook.js --install",
     "trailer": "node office/record-trailer.js",
     "openapi": "node relay/openapi.js",
@@ -21,7 +21,8 @@
     "prepare": "npm run hooks"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=24",
+    "bun": ">=1.4"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

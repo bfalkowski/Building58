@@ -1,7 +1,7 @@
 #!/bin/sh
-# Installs Bun, a choice beside Node for running the relay (relay/runtime.js, RELAY_RUNTIME=bun), at one
-# pinned version, and refuses a download whose SHA-256 is not the one written here. The Dockerfile and CI
-# use it, so both run the same Bun. Node stays: Claude Code and the session host need it.
+# Installs Bun, which runs the room (docs/constitution.md article 9), at one pinned version, and refuses a
+# download whose SHA-256 is not the one written here. The Dockerfile and CI use it, so both run the same
+# Bun. Node stays in the image for Claude Code.
 # Usage: docker/install-bun.sh [folder], default /usr/local/bin. To move to a new version, change VERSION
 # and both sums, from the release's SHASUMS256.txt.
 set -eu

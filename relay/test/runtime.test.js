@@ -1,8 +1,8 @@
 'use strict';
-// Bun as a choice beside Node (relay/runtime.js, ticket 1386): RELAY_RUNTIME names the program the supervisor
-// starts the relay with, a restart keeps it, and unset it is Node. What stays on Node gets the supervisor's Node.
-// A relay on Bun reaches other hosts through the egress proxy, because it asks them with fetch only.
-// The tests that start Bun need bun on PATH (CI installs it with docker/install-bun.sh), and are skipped without it.
+// The room runs on Bun (docs/constitution.md article 9, ticket 1386). Started on Node, the relay says so and stops. A
+// relay that an older supervisor on Node starts after Update still runs, and asks for a restart on Bun. The relay
+// and its session host run on the supervisor's Bun. A relay on Bun reaches other hosts through the egress proxy,
+// because it asks them with fetch only.
 const fs = require('fs');
 const net = require('net');
 const os = require('os');
@@ -11,87 +11,53 @@ const https = require('https');
 const { execFileSync, spawn } = require('child_process');
 const test = require('node:test');
 const assert = require('node:assert');
-const runtime = require('../runtime.js');
 const proxy = require('../egress-proxy.js');
-const { relay, withoutRoom, ROOT } = require('./helpers.js');
+const { relay, withoutRoom, bun, until, ROOT } = require('./helpers.js');
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-test-')));
-const onPath = (name) => process.env.PATH.split(path.delimiter).map((d) => path.join(d, name)).find((f) => { try { fs.accessSync(f, fs.constants.X_OK); return true; } catch (e) { return false; } });
-const BUN = onPath('bun');
-const noBun = BUN ? false : 'bun is not on PATH';
+const BUN = bun();
+const freePort = () => new Promise((resolve) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = /** @type {net.AddressInfo} */ (s.address()).port; s.close(() => resolve(p)); }); });
+const onNode = (home, port, extra) => {
+  const env = { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', ...extra };
+  const child = spawn(process.execPath, [path.join(ROOT, 'relay', 'server.js')], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const r = { child, out: '' };
+  child.stdout.on('data', (d) => { r.out += d; }); child.stderr.on('data', (d) => { r.out += d; });
+  return r;
+};
 
-test('relayCommand: Node unless RELAY_RUNTIME=bun finds Bun, and says why when it falls back', () => {
-  const dir = tmp();
-  const fake = path.join(dir, 'bun');
-  fs.writeFileSync(fake, '#!/bin/sh\n', { mode: 0o755 });
-  try {
-    for (const env of [{}, { RELAY_RUNTIME: 'node' }, { RELAY_RUNTIME: '' }]) assert.deepStrictEqual(runtime.relayCommand(Object.assign({ PATH: dir }, env)), { runtime: 'node', bin: runtime.nodeBin({}), note: null });
-    assert.deepStrictEqual(runtime.relayCommand({ PATH: dir, RELAY_RUNTIME: 'bun' }), { runtime: 'bun', bin: fake, note: null });
-    assert.deepStrictEqual(runtime.relayCommand({ PATH: '/nowhere', RELAY_RUNTIME: ' Bun ', RELAY_BUN: fake }), { runtime: 'bun', bin: fake, note: null });
-    const missing = runtime.relayCommand({ PATH: '/nowhere', RELAY_RUNTIME: 'bun' });
-    assert.strictEqual(missing.runtime, 'node'); assert.match(missing.note, /bun is not on PATH, so the relay runs on Node/);
-    assert.match(runtime.relayCommand({ PATH: dir, RELAY_RUNTIME: 'bun', RELAY_BUN: path.join(dir, 'gone') }).note, /RELAY_BUN names no program/);
-    assert.match(runtime.relayCommand({ PATH: dir, RELAY_RUNTIME: 'deno' }).note, /RELAY_RUNTIME is node or bun/);
-    assert.strictEqual(runtime.nodeBin({}), process.execPath, 'on Node, what stays on Node uses this Node');
-    assert.match(runtime.name(), /^Node \d+\./);
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+test('a relay started on Node says the room runs on Bun, and stops with code 1', async (t) => {
+  const home = tmp();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const r = onNode(home, await freePort());
+  const code = await new Promise((resolve) => r.child.on('close', resolve));
+  assert.strictEqual(code, 1, r.out);
+  assert.match(r.out, /^Building58 runs on Bun\. Install Bun 1\.4 or later \(https:\/\/bun\.sh\), then start the room with npm run office/m);
 });
 
-function supervise(env) {
-  const dir = tmp();
-  const worker = path.join(dir, 'worker.js');
-  fs.writeFileSync(worker, [
-    "const fs = require('fs'), path = require('path');",
-    "const seen = path.join(__dirname, 'seen');",
-    "const again = fs.existsSync(seen);",
-    "fs.appendFileSync(seen, (process.versions.bun ? 'bun' : 'node') + ' ' + process.env.RELAY_NODE + '\\n');",
-    'process.exit(again ? 0 : 75);',
-  ].join('\n'));
-  const code = 'require(' + JSON.stringify(path.join(ROOT, 'relay', 'supervisor.js')) + ').supervise(' + JSON.stringify(worker) + ')';
-  return new Promise((resolve) => {
-    const child = spawn(process.execPath, ['-e', code], { env: Object.assign(withoutRoom(process.env), { HOME: dir, RELAY_KEY: 'k' }, env), stdio: ['ignore', 'pipe', 'pipe'] });
-    let out = '';
-    child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
-    child.on('close', (status) => {
-      const seen = fs.existsSync(path.join(dir, 'seen')) ? fs.readFileSync(path.join(dir, 'seen'), 'utf8').trim().split('\n') : [];
-      fs.rmSync(dir, { recursive: true, force: true });
-      resolve({ status, out, seen });
-    });
-  });
-}
-
-test('the supervisor starts the relay on Node by default, and again on Node after a restart', async () => {
-  const r = await supervise({});
-  assert.strictEqual(r.status, 0, r.out);
-  assert.deepStrictEqual(r.seen, ['node ' + process.execPath, 'node ' + process.execPath]);
-  assert.match(r.out, /Starting the relay again/);
+test('a relay that an older supervisor starts on Node after Update runs, and asks for a restart on Bun', async (t) => {
+  const home = tmp(), port = await freePort();
+  const r = onNode(home, port, { RELAY_WORKER: '1' });
+  t.after(() => { r.child.kill(); fs.rmSync(home, { recursive: true, force: true }); });
+  await until(() => /Relay on http:\/\/127\.0\.0\.1:\d+, on Node \d/.test(r.out), 'the relay on Node to listen');
+  assert.match(r.out, /This relay runs on Node, since a supervisor from before Building58 moved to Bun started it\. Stop the room and start it again with npm run office/);
+  const res = await fetch('http://127.0.0.1:' + port + '/health');
+  assert.strictEqual(res.status, 200);
 });
 
-test('with RELAY_RUNTIME=bun the supervisor starts the relay on Bun, and again on Bun after a restart', { skip: noBun }, async () => {
-  const r = await supervise({ RELAY_RUNTIME: 'bun' });
-  assert.strictEqual(r.status, 0, r.out);
-  assert.deepStrictEqual(r.seen, ['bun ' + process.execPath, 'bun ' + process.execPath], 'the relay on Bun is told where the supervisor\'s Node is');
-});
-
-test('with RELAY_RUNTIME=bun and no Bun, the relay runs on Node and the supervisor says why', async () => {
-  const r = await supervise({ RELAY_RUNTIME: 'bun', RELAY_BUN: '/nowhere/bun' });
-  assert.strictEqual(r.status, 0, r.out);
-  assert.deepStrictEqual(r.seen, ['node ' + process.execPath, 'node ' + process.execPath]);
-  assert.match(r.out, /RELAY_BUN names no program, so the relay runs on Node/);
-});
-
-test('a real relay on Bun answers, says it runs on Bun, and its session host runs on Node', { skip: noBun }, async (t) => {
-  const R = await relay({ RELAY_RUNTIME: 'bun' });
+test('a real relay, its supervisor and its session host all run on Bun', async (t) => {
+  const R = await relay();
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   assert.match(R.output(), /Relay on http:\/\/127\.0\.0\.1:\d+, on Bun \d/);
   assert.strictEqual((await R.call('GET', '/terminals')).status, 200);
+  const args = (pid) => execFileSync('ps', ['-o', 'args=', '-p', String(pid)], { encoding: 'utf8' }).trim().split(/\s+/);
+  assert.strictEqual(path.basename(args(R.child.pid)[0]), 'bun', 'the supervisor runs on bun');
   const kids = execFileSync('ps', ['-o', 'args=', '--ppid', String(R.child.pid)], { encoding: 'utf8' }).trim().split('\n').map((l) => l.trim().split(/\s+/));
   const on = (script) => kids.filter((a) => a.some((x) => x.endsWith(script))).map((a) => path.basename(a[0]));
   assert.deepStrictEqual(on('relay/server.js'), ['bun'], 'the relay runs on bun: ' + JSON.stringify(kids));
-  assert.deepStrictEqual(on('relay/session-host.js'), ['node'], 'the session host runs on node: ' + JSON.stringify(kids));
+  assert.deepStrictEqual(on('relay/session-host.js'), ['bun'], 'the session host runs on bun: ' + JSON.stringify(kids));
 });
 
-test('a fetch on Bun goes through HTTPS_PROXY to the egress proxy, which refuses a host off the list', { skip: noBun }, async (t) => {
+test('a fetch on Bun goes through HTTPS_PROXY to the egress proxy, which refuses a host off the list', async (t) => {
   const dir = tmp();
   const key = path.join(dir, 'key.pem'), cert = path.join(dir, 'cert.pem');
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', cert, '-days', '1', '-subj', '/CN=api.github.com', '-addext', 'subjectAltName=DNS:api.github.com,DNS:evil.example'], { stdio: 'ignore' });

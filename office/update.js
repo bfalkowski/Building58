@@ -64,7 +64,7 @@
       if (!r) {
         wentAway = true; offBtn.hidden = true; goneSince = goneSince || Date.now();
         if (Date.now() - goneSince < BACK_WITHIN) tell('Restarting the relay. Every session comes back.');
-        else tell('The relay has not come back after a minute. Look at the terminal where it runs for what went wrong. Start it again by hand the way you started it (npm run office, or npm run relay or node relay/server.js), and every session comes back.', true);
+        else tell('The relay has not come back after a minute. Look at the terminal where it runs for what went wrong. Start it again by hand the way you started it (npm run office, or npm run relay or bun relay/server.js), and every session comes back.', true);
         return;
       }
       if (r.ok && r.update) {

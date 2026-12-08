@@ -29,6 +29,14 @@ function editFakeGitHub(dir, change) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // It waits for the event, so a longer limit costs a passing test nothing. 10 seconds was not enough on a machine
 // running several test suites at once (T-154), so the default is 30.
+// The bun on PATH, which runs every test relay, as it runs the room. With none, a test that starts a relay says so.
+const bun = () => {
+  for (const dir of String(process.env.PATH || '').split(path.delimiter)) {
+    const file = dir && path.join(dir, 'bun');
+    try { fs.accessSync(file, fs.constants.X_OK); return file; } catch (e) { /* not in this folder */ }
+  }
+  throw new Error('No bun on PATH. The relay runs on Bun: install Bun 1.4 or later (https://bun.sh).');
+};
 const until = async (fn, what, tries) => { for (let i = 0; i < (tries || 300); i++) { const v = await fn(); if (v) return v; await sleep(100); } throw new Error('Timed out waiting for ' + what); };
 // The relay closes a kept-alive connection after 5 idle seconds. A test that blocks for longer, as a few
 // execFileSync calls on a busy machine do, cannot see that close, and its next fetch goes out on the dead
@@ -108,21 +116,19 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   // wait for a turn after the first unless a test sets RELAY_TOLD_HOLD_MS (relay/test/told-stuck.test.js).
   // The supervisor runs no rollback check, and so no git of its own, unless a test sets RELAY_ROLLBACK: '1'
   // (relay/test/rollback.test.js), as an office session's shell does.
-  // TEST_RUNTIME=bun runs every test relay on Bun (relay/runtime.js), and a relay that says it runs on anything else fails
-  // the test, so a missing bun cannot pass for Bun. A test that sets RELAY_RUNTIME in extraEnv wins. A test that sets
-  // RELAY_WORKER: '1' has no supervisor to choose, so the helper starts that worker on the runtime the supervisor would.
+  // The relay runs on Bun, the bun on PATH (BUN, below), as npm run office starts it. A relay that says it runs on
+  // anything else fails the test.
   // HOST is set here, so a HOST of your own (0.0.0.0, say) cannot move it off the address the test checks.
   // Nor does the room of the shell that runs the test reach the relay: see withoutRoom.
-  const env = { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key', RELAY_TERMINAL: '1', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', RELAY_REVIEW_POLL_SECONDS: '0', RELAY_CHAT_POLL_SECONDS: '0', RELAY_MAIN_POLL_SECONDS: '0', RELAY_MAIN_CI_POLL_SECONDS: '0', RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_GH_FRESH_MS: '0', RELAY_LEAD_CHECK_MS: '0', RELAY_TOLD_CHECK_MS: '3600000', RELAY_TOLD_HOLD_MS: '1', CLAUDE_CMD: path.join(__dirname, 'fake-claude.sh'), RELAY_NEEDS_SKILLS: '0', RELAY_EXIT_WITH_STDIN: '1', ...(process.env.TEST_RUNTIME ? { RELAY_RUNTIME: process.env.TEST_RUNTIME } : {}), ...(extraEnv || {}) };
+  const env = { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key', RELAY_TERMINAL: '1', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', RELAY_REVIEW_POLL_SECONDS: '0', RELAY_CHAT_POLL_SECONDS: '0', RELAY_MAIN_POLL_SECONDS: '0', RELAY_MAIN_CI_POLL_SECONDS: '0', RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_GH_FRESH_MS: '0', RELAY_LEAD_CHECK_MS: '0', RELAY_TOLD_CHECK_MS: '3600000', RELAY_TOLD_HOLD_MS: '1', CLAUDE_CMD: path.join(__dirname, 'fake-claude.sh'), RELAY_NEEDS_SKILLS: '0', RELAY_EXIT_WITH_STDIN: '1', ...(extraEnv || {}) };
   let output = '', stopping = false;
   // options.root runs a copy of the relay from another folder (relay/test/rollback.test.js).
   if (options && options.root && !fs.existsSync(path.join(options.root, 'node_modules'))) fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(options.root, 'node_modules'), 'dir');
   // Bun does not read --require from NODE_OPTIONS, so a test that preloads a file into the relay (count-saves.js,
-  // coarse-clock.js) has it preloaded into a Bun worker with BUN_OPTIONS=--preload as well.
+  // coarse-clock.js) has it preloaded with BUN_OPTIONS=--preload.
   const preloads = [...String(env.NODE_OPTIONS || '').matchAll(/--require[= ](\S+)/g)].map((m) => '--preload ' + m[1]);
-  if (env.RELAY_RUNTIME === 'bun' && preloads.length) env.BUN_OPTIONS = [env.BUN_OPTIONS, ...preloads].filter(Boolean).join(' ');
-  const bin = env.RELAY_WORKER === '1' ? require('../runtime.js').relayCommand(env).bin : 'node';
-  const child = spawn(bin, ['relay/server.js'], { cwd: (options && options.root) || ROOT, env, stdio: ['pipe', 'pipe', 'pipe'] });
+  if (preloads.length) env.BUN_OPTIONS = [env.BUN_OPTIONS, ...preloads].filter(Boolean).join(' ');
+  const child = spawn(bun(), ['relay/server.js'], { cwd: (options && options.root) || ROOT, env, stdio: ['pipe', 'pipe', 'pipe'] });
   child.stdin.on('error', () => {});
   child.stdout.on('data', (d) => { output += d; }); child.stderr.on('data', (d) => { output += d; });
   // A relay that ends when no test stopped it is the first thing to know when a later request fails.
@@ -136,7 +142,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   const ours = async () => (child.exitCode !== null || child.signalCode ? 'gone' : output.includes('Relay on http://127.0.0.1:' + port) && await health());
   const up = await until(ours, 'the relay', 300).catch((e) => { stopping = true; child.kill(); throw e; });  // the test has no R.stop yet, and a live child keeps the file from exiting
   const on = /^Relay on http:\/\/127\.0\.0\.1:\d+, on (\w+)/m.exec(output);
-  if (up !== 'gone' && env.RELAY_RUNTIME === 'bun' && !(on && on[1] === 'Bun')) { stopping = true; child.kill(); throw new Error('RELAY_RUNTIME=bun, but the test relay runs on ' + (on ? on[1] : 'something else') + '. It said:\n' + output); }
+  if (up !== 'gone' && !(on && on[1] === 'Bun')) { stopping = true; child.kill(); throw new Error('The test relay runs on ' + (on ? on[1] : 'something else') + ', not Bun. It said:\n' + output); }
   if (up === 'gone') {
     stopping = true;
     const e = new Error('The test relay ended before it started. It said:\n' + output);
@@ -226,4 +232,4 @@ function writeAnswers(dir, json) {
   fs.writeFileSync(next, json);
   fs.renameSync(next, path.join(dir, 'answers.json'));
 }
-module.exports = { writeWhole, editFakeGitHub, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, ROOT };
+module.exports = { writeWhole, editFakeGitHub, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, bun, ROOT };

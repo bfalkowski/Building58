@@ -3,7 +3,7 @@
 //   { name, version, api, entry, players: { min, max }, needs }
 // This file never names a game. It knows the calls every game answers, and nothing else.
 //
-// A round runs the game as its own child process (node <entry>, in the game's folder, on Node even when the relay runs on Bun), and they talk
+// A round runs the game as its own child process (bun <entry>, in the game's folder), and they talk
 // in JSON lines on its standard input and output. The relay sends:
 //   hello { api }, setup { seed, settings, seats }, action { id, seat, kind, args }, finish, abort
 // The game sends:
@@ -51,7 +51,6 @@ const { spawn } = require('child_process');
 const terminal = require('./terminal.js');
 const tickets = require('./tickets.js');
 const sessionEnv = require('./session-env.js');
-const runtime = require('./runtime.js');
 
 const API = 1;
 const NEEDS = ['privateBriefs', 'ask', 'files', 'transcript', 'chat', 'phases', 'votes', 'turns', 'sandboxRepo', 'personSeat', 'gameMaster'];
@@ -143,7 +142,7 @@ function startRound(channel, body, ctx) {
   const r = { id: crypto.randomBytes(4).toString('hex'), channel, game: game.folder, name: game.name, watch, cap, isolation, spent: 0, gameSpent: 0, state: 'running',
     startedAt: new Date().toISOString(), seats: [], waiting: new Map(), ctx, ready: false, child: null };
   rounds.set(channel, r);
-  r.child = spawn(runtime.nodeBin(process.env), [path.join(dir, game.entry)], { cwd: dir, env: sessionEnv.build(process.env, {}), stdio: ['pipe', 'pipe', 'pipe'] });
+  r.child = spawn(process.execPath, [path.join(dir, game.entry)], { cwd: dir, env: sessionEnv.build(process.env, {}), stdio: ['pipe', 'pipe', 'pipe'] });
   r.child.stderr.on('data', () => {});
   r.child.on('error', (e) => endRound(r, 'failed', null, 'The game could not start: ' + e.message));
   r.child.on('close', (code) => { if (r.state === 'running') endRound(r, 'failed', null, 'The game ended by itself (code ' + code + ').'); });

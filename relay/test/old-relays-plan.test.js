@@ -98,7 +98,7 @@ test('a relay that still has a worker may be live, so it is named, not stopped',
   assert.deepStrictEqual([r.worker, r.own], [true, false]);
 });
 
-test('a worker on Bun (RELAY_RUNTIME=bun) is that relay\'s worker, so the relay is named, not stopped', () => {
+test('a worker on Bun is that relay\'s worker, so the relay is named, not stopped', () => {
   const listing = LISTING + '\n' + line(70020, 1, 'S', 'Thu Nov 19 10:00:00 2026', NODE + ' ' + MAIN + ' HOME=/u PORT=8787') +
     '\n' + line(70021, 70020, 'S', 'Thu Nov 19 10:00:01 2026', '/u/.bun/bin/bun ' + MAIN + ' HOME=/u PORT=8787 RELAY_WORKER=1');
   const r = planOf({ me: ME, procs: psOf(listing) }).find((x) => x.pid === 70020);

@@ -12,8 +12,8 @@
 // own says it is a supervisor with no worker left, for this same relay/server.js on this same HOST and port:
 // an old copy that cannot answer, and it is stopped. Two relays on one port with different HOSTs can both
 // listen, so any relay with a worker, or with another HOST, is only named for the person to stop. A relay
-// whose HOME ps does not show, or whose folder is relative with no cwd known, is left out. A worker on Bun
-// (RELAY_RUNTIME=bun, relay/runtime.js) counts as one on Node.
+// whose HOME ps does not show, or whose folder is relative with no cwd known, is left out. A relay on Bun
+// counts as one on Node, so a relay from before the move to Bun is still found.
 'use strict';
 const path = require('path');
 

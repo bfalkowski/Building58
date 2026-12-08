@@ -35,8 +35,8 @@
 // turns the limit off, and a value that is not a whole number counts as the default. Test files of
 // other repos that sessions of the room run take the same slots, through relay/test/slot-gate.js. Each file runs with
 // TEST_SLOTS=0, so a run inside a test never waits behind its own parent. TEST_SLOTS_DIR moves the slots' folder, for the runner's own tests.
-// TEST_RUNTIME=bun runs every relay a test starts through relay/test/helpers.js on Bun (relay/runtime.js). The files
-// themselves still run on Node, under node:test, which Bun runs only in its own test runner.
+// Each relay a test starts through relay/test/helpers.js runs on Bun, as the room does. The files themselves still
+// run on Node, under node:test, until they move to Bun's own test runner.
 'use strict';
 const fs = require('fs');
 const os = require('os');

@@ -1,10 +1,15 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // The relay. Passes commands from outside callers (curl, a script,
 // an agent) to a page running the world, and passes results and events back.
-// Node 24 or later, or Bun when RELAY_RUNTIME=bun (relay/runtime.js).
+// Bun 1.4 or later (docs/constitution.md article 9). Started on Node, it says so and stops. A relay that an
+// older supervisor on Node starts after Update runs on, and its log asks for a restart on Bun.
 'use strict';
 
-if (process.env.RELAY_WORKER !== '1') { require('./supervisor.js').supervise(__filename); return; }
+if (process.env.RELAY_WORKER !== '1') {
+  if (process.versions.bun) require('./supervisor.js').supervise(__filename);
+  else { console.error('Building58 runs on Bun. Install Bun 1.4 or later (https://bun.sh), then start the room with npm run office, or with bun relay/server.js.'); process.exitCode = 1; }
+  return;
+}
 
 const KEY_GIVEN = process.env.RELAY_KEY_RANDOM === '1' ? '' : process.env.RELAY_KEY || '';
 const KEY_SET = process.env.RELAY_KEY || '';
@@ -17,7 +22,6 @@ const { tokenReaches } = require('./token-routes.js');
 const path = require('path');
 const crypto = require('crypto');
 const cfAccess = require('./cf-access.js');
-const runtime = require('./runtime.js');
 
 const ROOT = path.resolve(process.env.RELAY_ROOT || path.join(__dirname, '..'));
 
@@ -456,7 +460,8 @@ server.on('error', (err) => {
   process.exit(1);
 });
 server.listen(PORT, HOST, async () => {
-    console.log('Relay on http://' + HOST + ':' + PORT + ', on ' + runtime.name());
+    console.log('Relay on http://' + HOST + ':' + PORT + ', on ' + (process.versions.bun ? 'Bun ' + process.versions.bun : 'Node ' + process.versions.node));
+    if (!process.versions.bun) console.log('This relay runs on Node, since a supervisor from before Building58 moved to Bun started it. Stop the room and start it again with npm run office to run it on Bun.');
     const shown = process.stdout.isTTY || process.env.RELAY_STDOUT_TTY === '1';
     const keyFile = path.join(stateDir(), 'relay-key');
     if (shown) console.log('Key: ' + KEY + (KEY_GIVEN ? '' : '  (random; set RELAY_KEY to choose one)'));

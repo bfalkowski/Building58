@@ -14,7 +14,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends gh \
  && rm -rf /var/lib/apt/lists/*
 
-# Bun, a choice beside Node for running the relay (RELAY_RUNTIME=bun, relay/runtime.js), at a pinned version and checksum.
+# Bun runs the room (docs/constitution.md article 9), at a pinned version and checksum. Node stays for Claude Code.
 COPY docker/install-bun.sh /tmp/install-bun.sh
 RUN sh /tmp/install-bun.sh /usr/local/bin && rm /tmp/install-bun.sh
 
@@ -38,6 +38,6 @@ ENV HOST=127.0.0.1 PORT=8787 FORWARD_PORT=8800 RELAY_TERMINAL=1
 EXPOSE 8800
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:' + process.env.FORWARD_PORT + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+  CMD bun -e "fetch('http://127.0.0.1:' + process.env.FORWARD_PORT + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/building58"]

@@ -89,6 +89,11 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
+      # The room runs on Bun, so every relay a test starts does too (relay/test/helpers.js). Bun comes from
+      # docker/install-bun.sh, at the version and checksum the container image uses. The test files still run
+      # on Node, under node:test.
+      - name: install bun
+        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
       - run: npm run lint
       # tsc --noEmit over relay/, office/ and shared/, against the per-file counts in tsc-baseline.json
       # (relay/typecheck.js). A new type error fails here, and so does a count that went down but was not lowered.
@@ -98,33 +103,6 @@ jobs:
         env:
           TEST_SLOTS: '0'
           TEST_JOBS: '8'
-        run: npm test
-
-  # npm test again with every test relay on Bun (TEST_RUNTIME=bun, relay/runtime.js), while Bun is a choice beside
-  # Node (ticket 1386). Bun comes from docker/install-bun.sh, at the version and checksum the container image uses.
-  # The test files still run on Node: node:test runs on Bun only under its own runner. Lint and the type check
-  # do not depend on what runs the relay, so they run once, in the job above.
-  bun:
-    name: npm test (relay on bun)
-    needs: changes
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-          cache: npm
-      - run: npm ci
-      - name: install bun
-        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
-      - name: npm test
-        env:
-          TEST_SLOTS: '0'
-          TEST_JOBS: '8'
-          TEST_RUNTIME: bun
         run: npm test
 
   # The office page in a real browser (relay/test/browser/), on the current LTS only. The tests serve
@@ -145,6 +123,8 @@ jobs:
           node-version: lts/*
           cache: npm
       - run: npm ci
+      - name: install bun
+        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
       - run: npx playwright-core install --with-deps --only-shell chromium
       - run: npm run test:browser
       # A failed browser test leaves its screenshot and the page's console here (relay/test/browser/page.js).
@@ -172,7 +152,7 @@ jobs:
   # because the change cannot reach it, and fails when any of them failed or was cancelled.
   pipeline:
     name: pipeline
-    needs: [changes, tests, bun, browser, container]
+    needs: [changes, tests, browser, container]
     if: always()
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5

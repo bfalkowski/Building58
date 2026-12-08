@@ -27,14 +27,12 @@
 // A commit with no tsconfig.json, and a folder with no TypeScript (the container image installs no dev
 // tools), are not checked either: checkCommit says it skipped and why. On Windows the node_modules link
 // is a junction, which needs no admin rights, and tsc's \r\n line ends are read like \n.
-// tsc runs on Node, also when the relay runs on Bun (relay/runtime.js): Bun runs TypeScript but checks no types.
 'use strict';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
 const { git } = require('./ref-mend.js');
-const runtime = require('./runtime.js');
 
 const BASELINE = 'tsc-baseline.json';
 const CONFIG = 'tsconfig.json';
@@ -67,7 +65,7 @@ function run(dir, tsc) {
   const bin = tsc || tscIn(dir);
   if (!bin) return Promise.reject(new Error('TypeScript is not installed in ' + dir + '. Run npm ci.'));
   return new Promise((resolve, reject) => {
-    execFile(runtime.nodeBin(process.env), [bin, '-p', dir, '--noEmit', '--pretty', 'false'], { cwd: dir, maxBuffer: 64 * 1024 * 1024, timeout: 600000 }, (err, stdout, stderr) => {
+    execFile(process.execPath, [bin, '-p', dir, '--noEmit', '--pretty', 'false'], { cwd: dir, maxBuffer: 64 * 1024 * 1024, timeout: 600000 }, (err, stdout, stderr) => {
       const found = parse(stdout);
       if (err && !found.total && !found.loose.length) return reject(new Error('tsc failed in ' + dir + ': ' + String(stderr || err.message).trim()));
       resolve(found);

@@ -58,7 +58,8 @@ The room can run on a server with no screen, so it keeps working while your lapt
 
 To work on Building58 itself, run the relay straight from this clone. You need:
 
-- Node 24 or later.
+- Bun 1.4 or later (https://bun.sh), which runs the room.
+- Node 24 or later, for Claude Code and the tools that still run on Node.
 - `git`.
 - `python3`. It runs each session's terminal, with Python's pty module, so the room runs on macOS or Linux.
 - [Claude Code](https://docs.claude.com/en/docs/claude-code), as `claude` on your `PATH`, and logged in.
@@ -68,7 +69,7 @@ To work on Building58 itself, run the relay straight from this clone. You need:
 - A repo for the work, with a GitHub remote you can push to.
 - Internet access: the page loads three.js and the terminal from CDNs.
 
-The demo (`npm run office:demo`) needs only Node, a browser and internet access.
+The demo (`npm run office:demo`) needs only Bun, a browser and internet access.
 
 Each world runs on a relay of its own, with its own port and key, so one world's restart or key
 does not touch another:
