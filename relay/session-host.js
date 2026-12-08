@@ -31,6 +31,7 @@ const net = require('net');
 const os = require('os');
 const path = require('path');
 const jobs = require('./jobs.js');
+const runtime = require('./runtime.js');
 
 const KEEP = 256 * 1024;
 const BRIDGE = path.join(__dirname, 'pty-bridge.py');
@@ -118,7 +119,7 @@ function serve(socket) {
 function launch() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-host-'));
   const socket = path.join(dir, 'host.sock');
-  const child = spawn(process.execPath, [__filename, socket], { stdio: ['pipe', 'pipe', 'inherit'], detached: true });
+  const child = spawn(runtime.nodeBin(process.env), [__filename, socket], { stdio: ['pipe', 'pipe', 'inherit'], detached: true });
   child.stdin.on('error', () => {});
   const ready = new Promise((resolve) => {
     child.stdout.once('data', () => resolve(true));

@@ -98,6 +98,13 @@ test('a relay that still has a worker may be live, so it is named, not stopped',
   assert.deepStrictEqual([r.worker, r.own], [true, false]);
 });
 
+test('a worker on Bun (RELAY_RUNTIME=bun) is that relay\'s worker, so the relay is named, not stopped', () => {
+  const listing = LISTING + '\n' + line(70020, 1, 'S', 'Thu Nov 19 10:00:00 2026', NODE + ' ' + MAIN + ' HOME=/u PORT=8787') +
+    '\n' + line(70021, 70020, 'S', 'Thu Nov 19 10:00:01 2026', '/u/.bun/bin/bun ' + MAIN + ' HOME=/u PORT=8787 RELAY_WORKER=1');
+  const r = planOf({ me: ME, procs: psOf(listing) }).find((x) => x.pid === 70020);
+  assert.deepStrictEqual([r.pids, r.worker, r.own], [[70020, 70021], true, false]);
+});
+
 test('a relative RELAY_STATE_DIR is read against the relay\'s cwd, and left out with no cwd', () => {
   const listing = LISTING + '\n' + line(70012, 1, 'S', 'Thu Nov 19 10:00:00 2026', NODE + ' ' + MAIN + ' HOME=/elsewhere RELAY_STATE_DIR=.office-world PORT=8788');
   assert.ok(!planOf({ me: ME, procs: psOf(listing) }).some((r) => r.pid === 70012));

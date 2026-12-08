@@ -21,6 +21,11 @@
 // Only the relay it starts gets the key. This takes the key out of its own environment, so the git it
 // runs for a rollback and the session host never see it.
 //
+// It runs the relay on the runtime that relay/runtime.js names from RELAY_RUNTIME (Node, or Bun as a choice), asked
+// once when it starts, so every relay it starts again, after Update or a rollback, runs on the same one. It passes
+// its own Node to the relay as RELAY_NODE, so a relay on Bun starts what stays on Node with it. The session host
+// it starts runs on Node either way.
+//
 // It loads once and runs until you stop the relay, so a change here needs a stop and start by hand.
 // Keep it small.
 'use strict';
@@ -30,6 +35,7 @@ const fs = require('fs');
 const path = require('path');
 const rollback = require('./rollback.js');
 const sessionHost = require('./session-host.js');
+const runtime = require('./runtime.js');
 
 const RESTART = 75;
 
@@ -37,6 +43,9 @@ const drained = (s) => new Promise((r) => (s.readableEnded || s.destroyed ? r() 
 
 function supervise(file) {
   const env = Object.assign({}, process.env, { RELAY_WORKER: '1', RELAY_SUPERVISED: '1' });
+  const relayOn = runtime.relayCommand(process.env);
+  if (relayOn.note) console.error(relayOn.note);
+  env.RELAY_NODE = runtime.nodeBin(process.env);
   if (!env.RELAY_KEY) { env.RELAY_KEY = crypto.randomBytes(12).toString('hex'); env.RELAY_KEY_RANDOM = '1'; }
   delete process.env.RELAY_KEY; delete process.env.RELAY_KEY_RANDOM;
   const guard = rollback.ON();
@@ -50,7 +59,7 @@ function supervise(file) {
     const commit = guard ? rollback.head() : null;
     if (env.RELAY_TERMINAL !== '1' || !hostOnDisk()) delete env.RELAY_HOST_SOCKET;
     else if (hostGone()) { host = sessionHost.launch(); env.RELAY_HOST_SOCKET = host.socket; }
-    const me = child = spawn(process.execPath, [file].concat(process.argv.slice(2)), { env, stdio: guard ? ['inherit', 'pipe', 'pipe'] : 'inherit', detached: true });
+    const me = child = spawn(relayOn.bin, [file].concat(process.argv.slice(2)), { env, stdio: guard ? ['inherit', 'pipe', 'pipe'] : 'inherit', detached: true });
     const log = rollback.tail();
     if (guard) for (const [from, to] of [[me.stdout, process.stdout], [me.stderr, process.stderr]]) { from.setEncoding('utf8'); from.on('data', (d) => { log.push(d); to.write(d); }); }
     let checking = guard, back = null;

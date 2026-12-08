@@ -54,6 +54,14 @@ test('the sample counts Claude sessions, Chrome, and node in task checkouts, wit
   ]);
 });
 
+test('a relay on Bun in a task checkout counts as node there, as a relay on Node does', () => {
+  const { dir, checkouts } = fakeProc();
+  proc(dir, 34, { comm: 'bun', args: ['bun', 'relay/server.js'], rssKb: 60 * 1024, cwd: checkouts[1].folder });
+  const s = sampleOf(cgroup(), dir, checkouts);
+  assert.deepStrictEqual([s.node, s.nodeDone], [4, 3]);
+  assert.deepStrictEqual(s.groups.find((g) => g.name === 'node in the checkout of T-done (done)'), { name: 'node in the checkout of T-done (done)', count: 3, mb: 210 });
+});
+
 test('the sample takes program memory (anon) as used, and the cgroup\'s own peak, limit and counters', () => {
   const { dir } = fakeProc();
   const s = sampleOf(cgroup(), dir, []);

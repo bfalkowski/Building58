@@ -14,6 +14,10 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends gh \
  && rm -rf /var/lib/apt/lists/*
 
+# Bun, a choice beside Node for running the relay (RELAY_RUNTIME=bun, relay/runtime.js), at a pinned version and checksum.
+COPY docker/install-bun.sh /tmp/install-bun.sh
+RUN sh /tmp/install-bun.sh /usr/local/bin && rm /tmp/install-bun.sh
+
 # One Claude Code version, and no self-update: a new version changes only with a new image.
 RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" && npm cache clean --force
 ENV DISABLE_AUTOUPDATER=1

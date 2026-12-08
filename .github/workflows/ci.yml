@@ -100,6 +100,31 @@ jobs:
           TEST_JOBS: '8'
         run: npm test
 
+  # npm test again with every test relay on Bun (TEST_RUNTIME=bun, relay/runtime.js), while Bun is a choice beside
+  # Node (ticket 1386). Bun comes from docker/install-bun.sh, at the version and checksum the container image uses.
+  # The test files still run on Node: node:test runs on Bun only under its own runner. Lint and the type check
+  # do not depend on what runs the relay, so they run once, in the job above.
+  bun:
+    name: npm test (relay on bun)
+    needs: changes
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - name: install bun
+        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+      - name: npm test
+        env:
+          TEST_SLOTS: '0'
+          TEST_JOBS: '8'
+          TEST_RUNTIME: bun
+        run: npm test
+
   # The office page in a real browser (relay/test/browser/), on the current LTS only. The tests serve
   # three.js and xterm from node_modules, so a slow CDN cannot fail them. A pull request runs it only
   # when it touches the page (the changes job's page output), so a relay-only change skips it. A push
@@ -145,7 +170,7 @@ jobs:
   # because the change cannot reach it, and fails when any of them failed or was cancelled.
   pipeline:
     name: pipeline
-    needs: [changes, tests, browser, container]
+    needs: [changes, tests, bun, browser, container]
     if: always()
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
