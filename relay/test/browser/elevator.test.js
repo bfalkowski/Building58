@@ -1,6 +1,6 @@
 // The elevator (office/office.js) on the room page. Doors in the back wall of the loft have two floor
 // buttons, and pressing one takes the view to that floor: the executive floor sits above the loft, and
-// the Main floor button brings back the first view. Nobody walks through the elevator's wall, and without
+// the Main floor tab under the scene brings back the first view. Nobody walks through the elevator's wall, and without
 // WebGL there are no buttons. The no-WebGL test counts each person once they have been at their spot: a stay at the
 // fridge lasts 4 seconds of room time, half a second at the speed 8 the test sets, so waiting for everyone at once to be at a spot could never come.
 'use strict';
@@ -17,7 +17,7 @@ test.describe('the elevator, with WebGL, in software', () => {
 
   const open = async (p) => {
     await p.page.goto(o.address);
-    await p.page.locator('#floor-exec').waitFor();
+    await p.page.locator('#room-exec').waitFor();
     await p.page.evaluate(() => window.run.tags(true));
     await p.page.click('.navpad button[data-dir="home"]');
   };
@@ -27,23 +27,23 @@ test.describe('the elevator, with WebGL, in software', () => {
     return { floor: b.floor, x: Math.round(b.x), y: Math.round(b.y), top: top ? top.tagName + '#' + top.id + '.' + top.className : null, canvas: !!top && top.id === 'world' };
   })); };
 
-  pageTest('the floor buttons take the view up to the executive floor and back to the first view', () => o, async (p) => {
+  pageTest('the floor tabs take the view up to the executive floor and back to the first view', () => o, async (p) => {
     await open(p);
-    const exec = p.page.locator('#floor-exec'), main = p.page.locator('#floor-main');
+    const exec = p.page.locator('#room-exec'), main = p.page.locator('#room-main');
     const angles = () => p.page.evaluate(() => window.NavPad.pads[0].angles());
     const home = await angles();
-    assert.strictEqual(await main.getAttribute('aria-pressed'), 'true');
-    assert.strictEqual(await exec.getAttribute('aria-pressed'), 'false');
+    assert.strictEqual(await main.getAttribute('aria-selected'), 'true');
+    assert.strictEqual(await exec.getAttribute('aria-selected'), 'false');
     assert.strictEqual((await level(p)).floor, 'main');
     await exec.click();
-    assert.strictEqual(await exec.getAttribute('aria-pressed'), 'true');
-    assert.strictEqual(await main.getAttribute('aria-pressed'), 'false');
+    assert.strictEqual(await exec.getAttribute('aria-selected'), 'true');
+    assert.strictEqual(await main.getAttribute('aria-selected'), 'false');
     const up = await level(p);
     assert.strictEqual(up.floor, 'exec');
     assert.ok(up.camera[1] > LOFT_HEIGHT && up.target[1] > LOFT_HEIGHT, 'the view is above the loft, never inside it: ' + JSON.stringify(up));
     assert.ok(up.camera[1] > up.target[1], 'it looks down at the floor, so it is never under it: ' + JSON.stringify(up));
     await main.click();
-    assert.strictEqual(await main.getAttribute('aria-pressed'), 'true');
+    assert.strictEqual(await main.getAttribute('aria-selected'), 'true');
     assert.strictEqual((await level(p)).floor, 'main');
     const back = await angles();
     for (const k of ['theta', 'phi', 'radius']) assert.ok(Math.abs(back[k] - home[k]) < 0.02, 'it goes back to the first view, ' + k + ': ' + JSON.stringify([home, back]));
@@ -52,7 +52,7 @@ test.describe('the elevator, with WebGL, in software', () => {
 
   pageTest('dragging on the executive floor stays on the floor and inside its walls', () => o, async (p) => {
     await open(p);
-    await p.page.locator('#floor-exec').click();
+    await p.page.locator('#room-exec').click();
     const box = await p.page.locator('#world').boundingBox();
     await p.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await p.page.mouse.down();
     await p.page.mouse.move(box.x + box.width / 2 - 300, box.y + box.height / 2 + 200, { steps: 3 }); await p.page.mouse.up();
@@ -67,7 +67,7 @@ test.describe('the elevator, with WebGL, in software', () => {
     await open(p);
     const main = await covered(p);
     assert.ok(main.some((b) => b.floor === 'exec'), 'the main floor has a wall button for the executive floor: ' + JSON.stringify(main));
-    await p.page.locator('#floor-exec').click();
+    await p.page.locator('#room-exec').click();
     await until(p, () => window.run.level().floor === 'exec');
     const exec = await covered(p);
     assert.ok(exec.some((b) => b.floor === 'main'), 'the executive floor has a wall button for the main floor: ' + JSON.stringify(exec));
@@ -150,25 +150,45 @@ test.describe('the elevator, with WebGL, in software', () => {
       return window.run.level().floor;
     }, floor);
     assert.strictEqual(await click('exec'), 'exec', 'the wall button on the main floor rides up');
-    assert.strictEqual(await p.page.locator('#floor-exec').getAttribute('aria-pressed'), 'true');
+    assert.strictEqual(await p.page.locator('#room-exec').getAttribute('aria-selected'), 'true');
     assert.strictEqual(await click('main'), 'main', 'the wall button on the executive floor rides down');
-    assert.strictEqual(await p.page.locator('#floor-main').getAttribute('aria-pressed'), 'true');
+    assert.strictEqual(await p.page.locator('#room-main').getAttribute('aria-selected'), 'true');
     assert.deepStrictEqual(p.errors, []);
   }, SOFTWARE);
 
-  pageTest('the Manager\'s office button and the floor buttons agree on one view', () => o, async (p) => {
+  pageTest('the three room tabs agree on one view, one tab is picked at a time, and the arrow keys move between them', () => o, async (p) => {
     await p.page.goto(o.address);
-    await p.page.locator('#floor-exec').waitFor();
-    await p.page.click('#floor-exec');
-    await p.page.click('#view-office');
-    assert.strictEqual((await p.page.evaluate(() => window.run.level())).floor, 'exec', 'the office is on the executive floor');
-    assert.strictEqual(await p.page.locator('#floor-exec').getAttribute('aria-pressed'), 'true');
-    await p.page.click('#view-office');
-    assert.strictEqual((await p.page.evaluate(() => window.run.level())).floor, 'main', 'Back to the room comes down');
-    await p.page.click('#view-office');
-    assert.strictEqual((await p.page.evaluate(() => window.run.level())).floor, 'exec');
-    await p.page.click('#floor-exec');
-    assert.strictEqual(await p.page.locator('#view-office').getAttribute('aria-pressed'), 'false');
+    await p.page.locator('#room-exec').waitFor();
+    const picked = () => p.page.evaluate(() => [...document.querySelectorAll('#room-tabs [role="tab"]')].filter((t) => t.getAttribute('aria-selected') === 'true').map((t) => t.id));
+    const floor = async () => (await p.page.evaluate(() => window.run.level())).floor;
+    assert.deepStrictEqual(await picked(), ['room-main']);
+    await p.page.click('#room-exec');
+    await p.page.click('#room-office');
+    assert.strictEqual(await floor(), 'exec', 'the office is on the executive floor');
+    assert.deepStrictEqual(await picked(), ['room-office'], 'only the office tab is picked in the office');
+    await p.page.click('#room-main');
+    assert.strictEqual(await floor(), 'main', 'the Main floor tab comes down from the office');
+    assert.deepStrictEqual(await picked(), ['room-main']);
+    await p.page.click('#room-office');
+    assert.strictEqual(await floor(), 'exec');
+    await p.page.click('#room-exec');
+    assert.deepStrictEqual(await picked(), ['room-exec'], 'the Executive floor tab leaves the office');
+    assert.strictEqual(await floor(), 'exec');
+
+    await p.page.click('#room-main');
+    await p.page.focus('#room-main');
+    await p.page.keyboard.press('ArrowRight');
+    assert.deepStrictEqual(await picked(), ['room-exec']);
+    assert.strictEqual(await floor(), 'exec', 'the arrow key rides up');
+    assert.strictEqual(await p.page.evaluate(() => document.activeElement.id), 'room-exec', 'focus moves with the pick');
+    await p.page.keyboard.press('ArrowRight');
+    assert.deepStrictEqual(await picked(), ['room-office']);
+    await p.page.keyboard.press('ArrowRight');
+    assert.deepStrictEqual(await picked(), ['room-main'], 'it wraps round to the first tab');
+    assert.strictEqual(await floor(), 'main');
+    await p.page.keyboard.press('End');
+    assert.deepStrictEqual(await picked(), ['room-office']);
+    assert.deepStrictEqual(await p.page.evaluate(() => [...document.querySelectorAll('#room-tabs [role="tab"]')].map((t) => t.tabIndex)), [-1, -1, 0], 'only the picked tab is in the tab order');
     assert.deepStrictEqual(p.errors, []);
   }, SOFTWARE);
 });
@@ -178,10 +198,11 @@ test.describe('the elevator, without WebGL', () => {
   test.before(async () => { o = await office(); });
   test.after(() => o && o.stop());
 
-  pageTest('there are no floor buttons without a scene, and nobody walks through the elevator wall', () => o, async (p) => {
+  pageTest('there are no room tabs without a scene, and nobody walks through the elevator wall', () => o, async (p) => {
     await p.open();
-    assert.strictEqual(await p.page.locator('#floor-exec').isHidden(), true);
-    assert.strictEqual(await p.page.locator('#floor-main').isHidden(), true);
+    assert.strictEqual(await p.page.locator('#room-exec').isHidden(), true);
+    assert.strictEqual(await p.page.locator('#room-main').isHidden(), true);
+    assert.strictEqual(await p.page.locator('#room-tabs').isHidden(), true);
     await p.page.evaluate(() => window.run.ready());
     await p.page.evaluate(() => { window.run.cast(); window.run.do({ action: 'speed', value: 8 }); });
     const doors = await p.page.evaluate(() => window.run.level().doors);

@@ -84,15 +84,22 @@ window.createOfficeRoom = function (host) {
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   }
   limits('room');
-  const officeBtn = $('view-office'), floorBox = $('floor-btns'), floorBtns = {};
-  let floorY = 0;
+  const ROOMS = { main: FLOORS.main.label, exec: FLOORS.exec.label, office: "Manager's office" };
+  const tabBox = $('room-tabs'), tabs = {};
+  let floorY = 0, shownView = 'home';
   const floorOf = (view) => floorKeys.find((k) => FLOORS[k].views.includes(view)) || 'main';
   const floorNow = () => floorKeys.find((k) => FLOORS[k].y === floorY) || 'main';
-  if (floorBox && live) for (const k of [...floorKeys].reverse()) {
-    const b = document.createElement('button');
-    b.className = 'view-btn'; b.id = 'floor-' + k; b.type = 'button'; b.textContent = FLOORS[k].label; b.hidden = true; b.setAttribute('aria-pressed', String(k === 'main'));
-    floorBox.append(b); floorBtns[k] = b;
+  const roomOf = (view) => (view === 'office' ? 'office' : floorOf(view));
+  function markTabs() {
+    for (const k in tabs) { const on = k === roomOf(shownView); tabs[k].setAttribute('aria-selected', String(on)); tabs[k].tabIndex = on ? 0 : -1; }
   }
+  if (tabBox && live) for (const k in ROOMS) {
+    const b = document.createElement('button');
+    b.id = 'room-' + k; b.type = 'button'; b.textContent = ROOMS[k]; b.dataset.room = k;
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'stage');
+    tabBox.append(b); tabs[k] = b;
+  }
+  markTabs();
   function setView(name) {
     const v = VIEWS[name] || VIEWS.home; introCam = false; follow = null;
     floorY = FLOORS[floorOf(name)].y;
@@ -101,12 +108,27 @@ window.createOfficeRoom = function (host) {
     if (controls) { controls.enableDamping = false; controls.update(); controls.enableDamping = true; }
     camera.position.copy(v[0]); if (controls) { controls.target.copy(v[1]); if (lookFrom === 'room') controls.maxPolarAngle = 1.4; controls.update(); } else camera.lookAt(v[1]);
     const shown = name in VIEWS ? name : 'home';
-    if (officeBtn) { const inOffice = shown === 'office'; officeBtn.textContent = inOffice ? 'Back to the room' : "Manager's office"; officeBtn.setAttribute('aria-pressed', String(inOffice)); }
-    for (const k in floorBtns) floorBtns[k].setAttribute('aria-pressed', String(k === floorOf(shown)));
+    shownView = shown; markTabs();
     return shown;
   }
-  if (controls && officeBtn) { officeBtn.hidden = false; listen(officeBtn, 'click', () => { const to = officeBtn.getAttribute('aria-pressed') === 'true' ? 'home' : 'office'; if (floorOf(to) !== floorNow()) elev.openUntil = performance.now() + ELEV.openMs; setView(to); }); }
-  if (controls) for (const k in floorBtns) { floorBtns[k].hidden = false; floorBtns[k].addEventListener('click', () => ride(k)); }
+  function pickRoom(room) {
+    if (room !== 'office') return ride(room);
+    if (floorOf('office') !== floorNow()) elev.openUntil = performance.now() + ELEV.openMs;
+    setView('office');
+    return room;
+  }
+  if (controls && tabBox && Object.keys(tabs).length) {
+    tabBox.hidden = false;
+    listen(tabBox, 'click', (ev) => { const t = ev.target.closest('[role="tab"]'); if (t) pickRoom(t.dataset.room); });
+    listen(tabBox, 'keydown', (ev) => {
+      const keys = Object.keys(tabs), at = keys.indexOf(roomOf(shownView));
+      const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: keys.length - 1 }[ev.key];
+      if (to === undefined) return;
+      ev.preventDefault();
+      const next = keys[(to + keys.length) % keys.length];
+      pickRoom(next); tabs[next].focus();
+    });
+  }
   if (controls) controls.addEventListener('start', () => { introCam = false; follow = null; });
   if (controls && window.NavPad) navHandle = window.NavPad.attach({ stage, canvas, controls, camera, home: () => setView(FLOORS[floorNow()].view) });
 
@@ -418,7 +440,7 @@ window.createOfficeRoom = function (host) {
     for (const k in elevLamps) elevLamps[k].forEach((m, i) => { m.emissiveIntensity = i === floorKeys.indexOf(here) ? 3 : 0.05; });
   }
   function ride(floor) {
-    const inOffice = !!officeBtn && officeBtn.getAttribute('aria-pressed') === 'true';
+    const inOffice = shownView === 'office';
     if (!FLOORS[floor] || floor === floorNow() && !inOffice) return floorNow();
     elev.openUntil = performance.now() + ELEV.openMs;
     setView(FLOORS[floor].view);
@@ -2818,8 +2840,8 @@ window.createOfficeRoom = function (host) {
     readyWaiters.splice(0).forEach((r) => r(snapshot()));
     carryOut();
     for (const T of Object.values(tagFor)) { if (T.tag) T.tag.remove(); T.bub.remove(); }
-    for (const k in floorBtns) floorBtns[k].remove();
-    if (officeBtn) { officeBtn.hidden = true; officeBtn.textContent = "Manager's office"; officeBtn.setAttribute('aria-pressed', 'false'); }
+    for (const k in tabs) tabs[k].remove();
+    if (tabBox) tabBox.hidden = true;
     if (navHandle) navHandle.dispose();
     if (controls) controls.dispose();
     if (!renderer) return { meshes: 0, contextLost: null };
