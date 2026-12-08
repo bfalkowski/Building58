@@ -21,9 +21,12 @@
 //
 // Before it pulls, it type-checks the commit it would pull against that commit's tsc-baseline.json, in a
 // worktree, so the folder does not move (relay/typecheck.js, checkCommit). When the check fails it refuses
-// with type_check_failed and the reasons, and the folder and the relay stay as they were. A commit with no
-// tsconfig.json, or a folder with no TypeScript installed, is pulled without the check, and the log says so.
-// One merge at a time (RELAY_ROLLBACK=1) does not run it yet.
+// with type_check_failed and the reasons, and the folder and the relay stay as they were. A newer commit
+// fetched while an update waits joins it only when it passes the check too; when it fails, the update that
+// waits keeps the commit it had and says why. One merge at a time checks each merge before it goes in, and
+// stops at the first that fails, so the merges before it stay in. A commit with no tsconfig.json, one that
+// changes package-lock.json, or a folder with no TypeScript installed, is pulled without the check, and the
+// log says so.
 //
 // It runs git on this computer, so like the terminal it answers only the room page on this machine,
 // and only while RELAY_TERMINAL=1.
@@ -164,6 +167,7 @@ async function fastForward(to) {
   try { await installIfLockChanged(DIR, before, to); } catch (e) { e.moved = true; throw e; }
 }
 
+const whyOnly = (message) => message.replace(/ The relay's folder is as it was\.$/, '');
 async function typeRefusal(to, ctx) {
   let found;
   try { found = await typecheck.checkCommit(DIR, to); } catch (e) {
@@ -255,8 +259,6 @@ async function pullAndPlan(ctx, channel) {
   const files = await diff(from);
   const relayFiles = (LOADED ? await diff(LOADED).catch(() => files) : files).filter(isRelayFile);
   if (from === to && !relayFiles.length) return [200, { ok: true, changed: false, message: 'Already up to date.' }];
-  const typed = await typeRefusal(to, ctx);
-  if (typed) { await refusedAt(startedAt, from, to); noteForCoo(channel, 'update_failed', typed.message); return [409, typed]; }
   const fetchedWords = from === to ? 'Nothing new to pull, but this relay runs older code than ' + to.slice(0, 7) + '.' : 'Fetched ' + from.slice(0, 7) + '..' + to.slice(0, 7) + '.';
   ctx.log('Update: ' + fetchedWords + ' ' + files.length + ' files changed, ' + relayFiles.length + ' relay files differ from the code this relay runs.');
   const pullNow = async () => {
@@ -270,6 +272,8 @@ async function pullAndPlan(ctx, channel) {
   };
   const pulled = from === to ? fetchedWords : 'Pulled ' + from.slice(0, 7) + '..' + to.slice(0, 7) + '.';
   if (STEPPING() && from !== to) return startLoop(ctx, channel, from, to, files, relayFiles);
+  const typed = await typeRefusal(to, ctx);
+  if (typed) { await refusedAt(startedAt, from, to); noteForCoo(channel, 'update_failed', typed.message); return [409, typed]; }
   if (!relayFiles.length) return (await pullNow()) || [200, { ok: true, changed: true, from, to, files, reload: true, message: pulled + ' Only page files changed, so the page reloads.' }];
   const onceNote = onceWords(onceIn(relayFiles));
   if (!SUPERVISED) {
@@ -313,6 +317,13 @@ async function pullMore(ctx) {
     const files = job.files;
     const relayFiles = LOADED ? await tasks.git(DIR, ['diff', '--name-only', LOADED, to]).then((out) => out.split('\n').filter(isRelayFile), () => files) : files;
     if (!job) return calledOffAsFetched();
+    const typed = await typeRefusal(to, ctx);
+    if (!job) return calledOffAsFetched();
+    if (typed) {
+      const kept = whyOnly(typed.message) + ' The update that waits keeps ' + from.slice(0, 7) + '.';
+      ctx.log('Update: ' + kept);
+      return [409, Object.assign({}, typed, { message: kept, update: view() })];
+    }
     job.to = to; job.files = relayFiles;
     ctx.log('Update: fetched ' + from.slice(0, 7) + '..' + to.slice(0, 7) + ' into the update that waits. The restart pulls and runs ' + to.slice(0, 7) + '.');
     return [200, { ok: true, changed: true, from, to, restart: true, message: words + ' It goes into the update that waits.', update: view() }];
@@ -370,6 +381,9 @@ async function nextStep(ctx) {
   if (job.at >= all) return endLoop(ctx, 'Update is done: ' + all + (all === 1 ? ' merge' : ' merges') + ' in, one at a time, and each passed its check.' + (job.later ? ' ' + job.later + ' more' + waits(job.later) + ' for the next Update.' : ''), null);
   const step = job.steps[job.at];
   job.next = step.sha; job.state = 'stepping'; job.stepStartedAt = Date.now(); job.stepWaitSince = null;
+  const typed = await typeRefusal(step.sha, ctx);
+  if (!job) return;
+  if (typed) { await refusedAt(job.stepStartedAt, stepFrom(), step.sha); return endLoop(ctx, stoppedBefore(whyOnly(typed.message)), 'update_failed'); }
   const relayFiles = LOADED ? (await tasks.git(DIR, ['diff', '--name-only', LOADED, step.sha])).split('\n').filter(isRelayFile) : null;
   if (!job) return;
   if (relayFiles && !relayFiles.length) return pageStep(ctx, step);
