@@ -79,7 +79,7 @@ with a floor you can see, and articles 1, 2 and 4 are its quality control.
 Both skill libraries say that a rule written as text is the weakest kind. Pocock's `/retro` turns a mechanical
 mistake into a check, and pstack's `/correct` tries architecture, types, lint and tests before
 docs. So each article says what enforces it today. Where the answer is a brief or a review, a
-session is told, and a check would be better.
+session is told, and a check would be better. Article 16 says when the room proposes one.
 
 Each article ends with a check: what a reviewer looks at to tell whether a change keeps it. In a
 review, name the article that a finding breaks.
@@ -1099,6 +1099,39 @@ refused. A new route the route rows leave out is left to review.
 
 *Check:* a pull request that touches a route also touches `relay/api-routes.json` and
 `docs/openapi.json`.
+
+### 16. A mistake seen twice becomes a check
+
+A rule written as text is the weakest kind. A line in a brief, a lesson or a row in this file is a
+reminder that a session can miss. So when the same mistake shows up a second time, the room does
+not add more words. It proposes a ticket for a check that stops the mistake: in the relay, a test
+or a lint rule.
+
+- A mistake counts wherever it shows: a correction from the person, a blocking finding in a
+  review, a jam that the Lead or the person fixes by hand on the Board, a lesson in the lessons
+  store, or a CI failure that comes back.
+- The second time, the room proposes a ticket. It says what the check refuses, flags or tests,
+  where the check lives, and the test that fails before the check and passes after it. The person
+  approves it like any other ticket (article 1).
+- Until the check merges, a text rule or a lesson covers the gap, and it says that it is a
+  stopgap. When the check merges, the stopgap goes, and the rule's row in `CLAUDE.md` names the
+  check as what enforces it.
+- When no check can catch the mistake, the person says so, and the text rule stays, marked "The
+  brief only" or "Review" as today.
+
+*Today (2026-12-08):* nothing in the room counts mistakes or proposes a check by itself. The person,
+or a session the person asks, files the ticket by hand, and Pocock's `/retro` and `/pstack:correct`
+run only when a person types them. Ticket 1351 has the relay count a repeated correction from the
+person or a repeated review finding, and put the proposed ticket on Needs you. Tickets 1349 and 1350
+add the lessons store that covers the gap until the check merges. Jams and CI failures that come back
+are not counted yet.
+
+*Enforced by:* the brief and review. Ticket 1351, not built yet, will count repeats and propose the
+ticket on Needs you.
+
+*Check:* a pull request that adds a text rule, a brief line or a lesson for a mistake seen before
+names the check ticket that it stands in for, or says why no check can catch the mistake. A finding
+raised a second time in review asks for a check ticket, not only a fix.
 
 ## Open questions
 
