@@ -1,5 +1,5 @@
 'use strict';
-// One answer to "is this session alive" (relay/liveness.js), through a real relay with a fake claude
+// One answer to "is this session alive" (relay/liveness.ts), through a real relay with a fake claude
 // (relay/test/fake-claude.sh). A session whose hooks stop while its output goes on is quiet, not stuck.
 // One with neither is stuck after the stall time. One whose process exits is gone. The Floor, the COO's
 // stall count and Autopilot's stall check all ask the same module.

@@ -4,7 +4,8 @@
 // another folder, or one made while the relay was down, still reaches the room. It tries each target once
 // every RETRY_MS. It never starts one for the commit an Update went back from (relay/rollback.js), even when a person
 // checked out main since, only for a main that moved past it, and it tries again to file that commit's ticket (relay/rollback-ticket.js).
-'use strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const tasks = require('./tasks.js');
 const update = require('./update.js');
 const rollback = require('./rollback.js');
@@ -53,4 +54,4 @@ function behindOf(now = Date.now()) {
 }
 const reset = () => { seen = null; tried = null; measured = null; };
 
-module.exports = { check, behindOf, reset, BEHIND_MS };
+export { check, behindOf, reset, BEHIND_MS };

@@ -1,11 +1,11 @@
-// relay/wake-spend.js: each model step of a Lead or PM transcript, grouped under the prompt that started its turn.
+// relay/wake-spend.ts: each model step of a Lead or PM transcript, grouped under the prompt that started its turn.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const wake = require('../wake-spend.js');
+const wake = require('../wake-spend.ts');
 const plan = require('../metrics-plan.ts');
 
 const MODEL = 'claude-opus-5-5';

@@ -15,7 +15,7 @@
 'use strict';
 const { execFile } = require('child_process');
 const state = require('./state.ts');
-const { batchSsh } = require('./ref-mend.js');
+const { batchSsh } = require('./ref-mend.ts');
 const files = require('./store.js');
 const { oneLine, keepLines } = require('./clean.ts');
 const { claim } = require('./lockfile.ts');

@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { COLUMNS, columnOf } = require('../office/board-model.js');
 import { heldBy } from './held-words.ts';
-const { livenessOf, jobWords, stuckJobsOf, stuckJobWords } = require('./liveness.js');
+const { livenessOf, jobWords, stuckJobsOf, stuckJobWords } = require('./liveness.ts');
 
 const minutes = (ms) => Math.max(0, Math.floor(ms / 60000));
 const prKeyOf = (pr) => {

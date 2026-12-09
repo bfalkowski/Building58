@@ -20,7 +20,7 @@ const delivery = require('./delivery.js');
 const tasks = require('./tasks.js');
 const checkouts = require('./checkouts.js');
 const chat = require('./chat.js');
-const history = require('./ticket-history.js');
+const history = require('./ticket-history.ts');
 const config = require('./config.js');
 const pmNotes = require('./pm-notes.ts');
 const { pmBrief, standingBrief, ideaForSeat } = require('./pm-brief.ts');
@@ -30,7 +30,7 @@ const { likelyTwins } = require('./ticket-twins.ts');
 const { writeLine } = require('./needs-you-plan.ts');
 const notes = require('./ticket-notes.ts');
 const trust = require('./pm-trust.js');
-const pmCheck = require('./pm-check.js');
+const pmCheck = require('./pm-check.ts');
 const { ANSWERS } = require('./pm-check-brief.ts');
 const parts = require('./parts.ts');
 const replacedMarks = require('./replaced-marks.ts');
@@ -275,7 +275,7 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   return [201, { ok: true, ticket: await view(channel, ticket, all.concat(ticket)), likely: likelyTwins(ticket, live) }];
 }
 function redMainTest(channel, t) {
-  const mainRed = require('./main-red.js');
+  const mainRed = require('./main-red.ts');
   for (const m of mainCi.redOf(channel)) {
     const rec = m.run && m.repo === t.repo && m.branch === t.base ? mainRed.recOf(channel, m.run.url) : null;
     const test = rec && mainRedPlan.namedBy({ title: t.title, body: t.text, kind: t.kind }, rec);

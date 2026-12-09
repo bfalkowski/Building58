@@ -121,7 +121,7 @@ test('a stuck session brought back gets the note in its new session, once', asyn
 });
 
 // T-209: a reviewer's, the PM's or the COO's first prompt is a saved delivery. A session nobody spoke to
-// comes back after a stop with a new desk and a new session id, and relay/sessions.js calls promptOnce
+// comes back after a stop with a new desk and a new session id, and relay/sessions.ts calls promptOnce
 // again with the old desk: the prompt follows it there. One that ran on through a restart keeps it as it was.
 test('a first prompt follows its session to a new desk and session id, and goes in once', async () => {
   const owed = {};

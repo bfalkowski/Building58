@@ -29,7 +29,7 @@
 // to a session it was typed into watches it again, from when it was typed. A task's brief is both.
 // The Lead's brief is first only: a Lead with no hooks reaching the relay is still briefed.
 // beforeTurn: a hook that says a turn began after it was saved, and before it was typed, drops it as
-// 'expired', since the session went on without it (the continue after a restart, relay/sessions.js).
+// 'expired', since the session went on without it (the continue after a restart, relay/sessions.ts).
 //
 // While the room is paused (relay/pause.js) nothing is typed and nothing expires: every saved message waits in
 // order, and when the room resumes each one's deadline moves later by the time it was paused.
@@ -44,7 +44,7 @@
 // the session is stuck, not twice: Claude Code can drop the Enter that follows a long paste, and a
 // reviewer stuck on that sat for 12 minutes before anyone saw (T-209). Its text is also saved with
 // the session (t.owesPrompt). A session nobody spoke to comes back after a stop with a new terminal
-// and session id, so relay/sessions.js calls promptOnce again with was, the old terminal id, and the
+// and session id, so relay/sessions.ts calls promptOnce again with was, the old terminal id, and the
 // saved prompt moves to the new session.
 //
 // After a note goes in, the relay checks that the session took it up: that a hook said a turn began

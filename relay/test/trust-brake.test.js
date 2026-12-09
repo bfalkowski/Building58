@@ -1,5 +1,5 @@
 'use strict';
-// The manager's brake through a real relay (relay/trust-brake.js): a stall that work cannot get past lowers the trust
+// The manager's brake through a real relay (relay/trust-brake.ts): a stall that work cannot get past lowers the trust
 // level by one while the switch is on, never raises it, stops after two a day, and does nothing while it is off.
 const test = require('node:test');
 const assert = require('node:assert');

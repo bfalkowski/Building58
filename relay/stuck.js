@@ -3,7 +3,7 @@
 // a kind from the jam kinds (relay/metrics-plan.ts) and an id for the thing that is stuck. The same id is
 // kept once, whoever raises it again, with the owner that the kind has: Autopilot for the mechanical kinds,
 // the Lead for those that need judgment, the person for what only the person can do. The Lead reads this
-// list (relay/lead-check.js) and is woken when a new item has the Lead as owner.
+// list (relay/lead-check.ts) and is woken when a new item has the Lead as owner.
 'use strict';
 const { EventEmitter } = require('events');
 const state = require('./state.ts');

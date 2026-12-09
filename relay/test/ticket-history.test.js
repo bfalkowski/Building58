@@ -1,4 +1,4 @@
-// A ticket's history (relay/ticket-history.js): who has it now, and who did what on it, through a real
+// A ticket's history (relay/ticket-history.ts): who has it now, and who did what on it, through a real
 // relay with a fake `claude`. It stays through a relay restart and through Clean up.
 'use strict';
 const { execFileSync } = require('child_process');

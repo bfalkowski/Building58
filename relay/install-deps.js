@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
-const { git } = require('./ref-mend.js');
+const { git } = require('./ref-mend.ts');
 
 const LOCKS = ['bun.lock', 'package-lock.json'];
 

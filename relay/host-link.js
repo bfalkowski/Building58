@@ -3,7 +3,7 @@
 // host of its own, whose sessions end with this relay.
 //
 // connect() asks the host what is running. Those sessions wait here, output and all, until
-// relay/sessions.js takes each one back with adopt(). The rest are hung up by dropUnclaimed().
+// relay/sessions.ts takes each one back with adopt(). The rest are hung up by dropUnclaimed().
 //
 // The host loads once, but this file reloads with every Update, so the host can be older than this
 // relay. Its list reply says which version of the messages it speaks (relay/session-host.js). When that
@@ -14,7 +14,7 @@
 'use strict';
 const net = require('net');
 const host = require('./session-host.js');
-const liveness = require('./liveness.js');
+const liveness = require('./liveness.ts');
 
 let conn = null, ready = false, closing = false, hostVersion = null, log = () => {};
 const heldBack = new Set();

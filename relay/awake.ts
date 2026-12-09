@@ -17,8 +17,9 @@
 // relay looks again and again for a while. Each look before a wake counts the sleep messages on each
 // session's screen, and only a message beyond that count is new, so one from an earlier sleep does not
 // count, whatever else the session prints. A session is noted once for each wake, and not while it is in a turn.
-'use strict';
-const { spawn } = require('child_process');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { spawn } from 'child_process';
 const config = require('./config.js');
 const tasks = require('./tasks.js');
 const autopilot = require('./autopilot.js');
@@ -38,8 +39,8 @@ const tool = () => process.env.RELAY_CAFFEINATE || (process.platform === 'darwin
 const running = (c, t) => { const w = terminal.find(c, t.owner && t.owner.terminal); return !!w && !w.exited && !w.stopped; };
 const hasWork = () => autopilot.anyOn() || tasks.channels().some((c) => tasks.list(c).some((t) => WORKING.includes(t.state) && running(c, t)));
 
-let log = () => {}, hold = null, broken = false, lastLook = Date.now(), watchUntil = 0;
-const noted = new Set(), before = new Map();
+let log: Function = () => {}, hold = null, broken = false, lastLook = Date.now(), watchUntil = 0;
+const noted = new Set<any>(), before = new Map<any, any>();
 
 function release() {
   if (!hold) return;
@@ -95,4 +96,4 @@ function begin(ctx) {
   settle();
 }
 
-module.exports = { begin, release, hasWork, CARRY_ON };
+export { begin, release, hasWork, CARRY_ON };

@@ -8,8 +8,9 @@
 // after a run that was not red, the flake note says so and Needs you shows "Main is red on <test> since <time>: <ticket> is the
 // fix" with the run link (needsOf). The records are kept in RELAY_MAIN_RED_FILE (main-red.json in the state folder), the newest
 // 50, so a restart does not rerun a run again. See
-'use strict';
-const state = require('./state.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import * as state from './state.ts';
 const files = require('./store.js');
 const config = require('./config.js');
 const tasks = require('./tasks.js');
@@ -17,9 +18,9 @@ const chat = require('./chat.js');
 const gh = require('./gh.js');
 const jams = require('./jams.js');
 const mainCi = require('./main-ci.js');
-const { oneLine } = require('./clean.ts');
-const flake = require('./flake-plan.ts');
-const plan = require('./main-red-plan.ts');
+import { oneLine } from './clean.ts';
+import * as flake from './flake-plan.ts';
+import * as plan from './main-red-plan.ts';
 
 const FILE = state.file('main-red.json', 'RELAY_MAIN_RED_FILE');
 const MAX_LOG = 400000;
@@ -78,8 +79,8 @@ async function judge(channel, main) {
   return rec;
 }
 
-const asking = new Map();
-const failedAt = new Map();
+const asking = new Map<any, any>();
+const failedAt = new Map<any, any>();
 const RETRY_MS = 60000;
 function look(channel, main) {
   if (!main || main.state !== 'red' || !main.run || !plan.runOf(main.run.url)) return Promise.resolve(null);
@@ -111,14 +112,14 @@ async function sweep() {
   try {
     for (const channel of tasks.channels()) {
       for (const main of mainCi.redOf(channel)) await look(channel, Object.assign({ state: 'red' }, main));
-      for (const rec of Object.values(recs)) if (rec.channel === channel && rec.reran) await after(channel, rec).catch((e) => console.error('Main red: ' + e.message));
+      for (const rec of Object.values<any>(recs)) if (rec.channel === channel && rec.reran) await after(channel, rec).catch((e) => console.error('Main red: ' + e.message));
     }
   } finally { sweeping = false; }
 }
 
 function needsOf(channel) {
   const red = mainCi.redOf(channel);
-  return Object.values(recs).filter((r) => r.channel === channel && r.second && r.fix && red.some((m) => m.run && m.run.url === r.url))
+  return Object.values<any>(recs).filter((r) => r.channel === channel && r.second && r.fix && red.some((m) => m.run && m.run.url === r.url))
     .map((r) => ({ url: r.url, line: plan.needsLine(r, r.fix) }));
 }
 
@@ -126,4 +127,4 @@ const recOf = (channel, url) => recs[keyOf(channel, url)] || null;
 
 function begin() { config.every('chatPollSeconds', sweep, 1000); }
 
-module.exports = { begin, sweep, look, needsOf, recOf };
+export { begin, sweep, look, needsOf, recOf };

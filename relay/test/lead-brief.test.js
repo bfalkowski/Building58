@@ -44,7 +44,7 @@ test('the Lead\'s brief goes in as one paste, whatever the length of the checkou
   assert.strictEqual(asTyped('a\x1bb'.repeat(400)), '\x1b[200~' + 'ab'.repeat(400) + '\x1b[201~', 'nothing inside can end the paste early');
 });
 
-// The relay gives a task's Dev the reviews on its PR (relay/pr-comments.js, T-17), so a Lead that carried
+// The relay gives a task's Dev the reviews on its PR (relay/pr-comments.ts, T-17), so a Lead that carried
 // them too would tell the Dev twice (T-76). The Lead passes decisions on, and checks that Devs act on reviews.
 // The relay watches only the PRs of tasks, so a session with no task gets no reviews from it (T-244).
 test('the Lead\'s brief leaves reviews to the relay and checks that Devs act on them', () => {
@@ -361,6 +361,6 @@ test('the unstick prompt tells the Lead to send a kind with ticket.js stuck, whi
   const config = require('../config.js'), get = config.get;
   config.get = (n) => (n === 'leadUnstick' ? true : get(n));
   try {
-    assert.match(require('../lead-check.js').prompt([], 'x', 'office'), /ticket\.js stuck and a --kind/);
+    assert.match(require('../lead-check.ts').prompt([], 'x', 'office'), /ticket\.js stuck and a --kind/);
   } finally { config.get = get; }
 });

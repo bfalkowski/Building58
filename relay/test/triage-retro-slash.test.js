@@ -14,8 +14,8 @@ process.env.RELAY_PM_CHECK_MS = '60000';
 const terminal = require('../terminal.js');
 const delivery = require('../delivery.js');
 const tickets = require('../tickets.js');
-const pmCheck = require('../pm-check.js');
-const pmSort = require('../pm-sort.js');
+const pmCheck = require('../pm-check.ts');
+const pmSort = require('../pm-sort.ts');
 const retro = require('../manager-retro.js');
 
 let runs = 0;

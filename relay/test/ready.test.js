@@ -37,7 +37,7 @@ test('who merges, the parts of the note, and what the relay refuses', () => {
   assert.ok(note.includes(HEAD) && note.includes('**Who merges:** the person.') && note.includes('Hand checks still open: none.'));
   // pr-comments.js claims state files when it loads, so it loads in a child with a state folder of its own.
   const state = fs.mkdtempSync(path.join(os.tmpdir(), 'office-ready-'));
-  const ask = (body) => spawnSync(process.execPath, ['-e', 'process.stdout.write(String(require(' + JSON.stringify(path.join(ROOT, 'relay', 'pr-comments.js')) + ').isNews({ own: [] }, { body: process.argv[1], kind: "c", url: "u" })))', body], { env: { ...process.env, HOME: state, RELAY_STATE_DIR: state, RELAY_REVIEW_POLL_SECONDS: '0' }, encoding: 'utf8' });
+  const ask = (body) => spawnSync(process.execPath, ['-e', 'process.stdout.write(String(require(' + JSON.stringify(path.join(ROOT, 'relay', 'pr-comments.ts')) + ').isNews({ own: [] }, { body: process.argv[1], kind: "c", url: "u" })))', body], { env: { ...process.env, HOME: state, RELAY_STATE_DIR: state, RELAY_REVIEW_POLL_SECONDS: '0' }, encoding: 'utf8' });
   try {
     assert.strictEqual(ask(note).stdout, 'false', 'every session posts as one login, so without the mark the Dev would get the note as a review');
     assert.strictEqual(ask('## Review of a1b2c3d').stdout, 'true', 'a review is still news');

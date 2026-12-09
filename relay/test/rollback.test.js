@@ -111,7 +111,7 @@ test('Update goes back to the last good commit when the new relay fails its chec
     await idle(R, s.sessionId);
     // Main is fixed, but the new relay never finishes bringing back its sessions.
     fs.writeFileSync(path.join(src, 'relay/floor.js'), fs.readFileSync(path.join(src, 'relay/floor.js'), 'utf8').replace('throw new Error(\'a broken relay\');\n', ''));
-    const stuck = push('relay/sessions.js', 'module.exports.restoreAll = () => {};\n', 'a relay that never brings its sessions back');
+    const stuck = push('relay/sessions.ts', 'module.exports.restoreAll = () => {};\n', 'a relay that never brings its sessions back');
     await settled();
     const r = await R.call('POST', '/update', {});
     assert.strictEqual(r.status, 202, r.body.message);

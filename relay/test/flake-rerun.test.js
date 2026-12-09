@@ -1,6 +1,6 @@
 // T-500: a PR red only on a known flaky test gets one rerun by the relay, a note on the flaky ticket and a flake-blocks
 // jam. A second red on the same head is not rerun: it goes to Needs you, or to a shared failure channel while the
-// Lead may unstick the board. Through a real relay with a fake `claude` and a fake `gh` (relay/flake.js,
+// Lead may unstick the board. Through a real relay with a fake `claude` and a fake `gh` (relay/flake.ts,
 // relay/flake-plan.ts).
 'use strict';
 const { execFileSync } = require('child_process');
@@ -140,7 +140,7 @@ test('a PR red only on a known flake is rerun once, noted, logged, and a second 
 
   await t.test('a log with no test file name is not rerun, and a refused rerun is tried once', async () => {
     await started('No file in the log', url(3));
-    files['repos/acme/widgets/pulls/3/files'] = [{ filename: 'relay/flake.js' }];
+    files['repos/acme/widgets/pulls/3/files'] = [{ filename: 'relay/flake.ts' }];
     logs['3'] = '✖ ' + TEST + ' (30001.2ms)\n';
     answers(Object.assign(pr(1, [RUNNING], 'c'.repeat(40)), pr(3, [failed('browser', 3)])));
     await sleep(3500);

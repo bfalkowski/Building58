@@ -1,5 +1,5 @@
 // Review news for the PR of a session with no task, such as one from Add worker (relay/session-prs.ts,
-// relay/pr-comments.js, T-293): a real relay, a fake claude, and a fake gh.
+// relay/pr-comments.ts, T-293): a real relay, a fake claude, and a fake gh.
 'use strict';
 const fs = require('fs');
 const os = require('os');

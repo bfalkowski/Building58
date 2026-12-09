@@ -1,6 +1,6 @@
 // The Games panel: the games in GAMES_REPO, a form to start a round, the round's seats while it runs,
 // its score and reveal when it ends, and what each seat did (Steps), from the seat's own transcript. The
-// relay runs the round (relay/games.js). This panel names no game: it shows what the relay sends, and
+// relay runs the round (relay/games.ts). This panel names no game: it shows what the relay sends, and
 // a game's own words for itself and its numbers (about, metrics). Like the Tasks panel, it asks the
 // relay every 2 seconds.
 (function () {

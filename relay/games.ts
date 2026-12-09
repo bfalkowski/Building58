@@ -12,7 +12,7 @@
 // Each seat is a fresh session at a free desk, in a new folder of its own under the state folder that
 // is not a copy of a repo, with no task. The person may answer its question about trusting that folder,
 // and type nothing else into it. A seat is saved with its round's id, so a relay that restarts brings
-// no seat back (relay/sessions.js): a round never outlives the relay that ran it. Its brief is typed as its first prompt and kept nowhere: not in a file, a log, a title
+// no seat back (relay/sessions.ts): a round never outlives the relay that ran it. Its brief is typed as its first prompt and kept nowhere: not in a file, a log, a title
 // or a route. A seat acts only as itself, with its own token, through POST /play (relay/play.js), and
 // that is all its token reaches (relay/server.js). The relay has no field for a role: the game alone
 // knows who is what, and says so in its reveal at the end.
@@ -41,13 +41,14 @@
 //                                  For the round that runs only under Watch all, and for a past round any time.
 // And with a seat's own token:
 //   POST /play                     { kind, args } one action for that seat. The answer comes back.
-'use strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const config = require('./config.js');
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
-const readline = require('readline');
-const { spawn } = require('child_process');
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
+import readline from 'readline';
+import { spawn } from 'child_process';
 const terminal = require('./terminal.js');
 const tickets = require('./tickets.js');
 const sessionEnv = require('./session-env.js');
@@ -60,15 +61,15 @@ const TIMEOUT = () => (Number(process.env.RELAY_GAME_TIMEOUT_MS) >= 1 ? Number(p
 const BRIEF_RETRY = 300, BRIEF_GIVE_UP = 10 * 60 * 1000;
 const KEEP_PAST = 50;
 
-const roundSeats = require('./round-seats.ts');
-const seatBoundary = require('./seat-boundary.ts');
+import * as roundSeats from './round-seats.ts';
+import * as seatBoundary from './seat-boundary.ts';
 const seatSteps = require('./seat-steps.js');
 const SPEND_EVERY = () => (Number(process.env.RELAY_SEAT_SPEND_MS) >= 50 ? Number(process.env.RELAY_SEAT_SPEND_MS) : 5000);
 
 const repo = () => process.env.GAMES_REPO || '';
 const seatsDir = roundSeats.dir;
-const rounds = new Map();
-const past = new Map();
+const rounds = new Map<any, any>();
+const past = new Map<any, any>();
 
 function listGames() {
   const root = repo();
@@ -89,10 +90,10 @@ function readGame(root, folder) {
   return Object.assign(out, { ok: true, entry: g.entry });
 }
 function words(g) {
-  const out = {};
+  const out: Record<string, any> = {};
   if (typeof g.about === 'string' && g.about.trim()) out.about = g.about.trim().slice(0, 4000);
   if (g.metrics && typeof g.metrics === 'object' && !Array.isArray(g.metrics)) {
-    const m = Object.entries(g.metrics).filter(([k, v]) => typeof v === 'string' && k.length <= 64).slice(0, 50).map(([k, v]) => [k, v.slice(0, 500)]);
+    const m = Object.entries<any>(g.metrics).filter(([k, v]) => typeof v === 'string' && k.length <= 64).slice(0, 50).map(([k, v]) => [k, v.slice(0, 500)]);
     if (m.length) out.metrics = Object.fromEntries(m);
   }
   return out;
@@ -139,8 +140,8 @@ function startRound(channel, body, ctx) {
   if (terminal.all(channel).length + n > terminal.DESKS) return [409, { ok: false, error: 'full', message: 'A round of ' + n + ' seats needs ' + n + ' free desks.' }];
 
   const dir = path.join(repo(), game.folder);
-  const r = { id: crypto.randomBytes(4).toString('hex'), channel, game: game.folder, name: game.name, watch, cap, isolation, spent: 0, gameSpent: 0, state: 'running',
-    startedAt: new Date().toISOString(), seats: [], waiting: new Map(), ctx, ready: false, child: null };
+  const r: Record<string, any> = { id: crypto.randomBytes(4).toString('hex'), channel, game: game.folder, name: game.name, watch, cap, isolation, spent: 0, gameSpent: 0, state: 'running',
+    startedAt: new Date().toISOString(), seats: [], waiting: new Map<any, any>(), ctx, ready: false, child: null };
   rounds.set(channel, r);
   r.child = spawn(process.execPath, [path.join(dir, game.entry)], { cwd: dir, env: sessionEnv.build(process.env, {}), stdio: ['pipe', 'pipe', 'pipe'] });
   r.child.stderr.on('data', () => {});
@@ -190,7 +191,7 @@ function fromGame(r, line) {
   if (m.type === 'done') { r.result = { score: m.score === undefined ? null : m.score, reveal: m.reveal === undefined ? null : m.reveal }; endRound(r, 'done', r.result.score); }
 }
 
-function countSpend(r, last) {
+function countSpend(r, last?) {
   if (r.state !== 'running') return;
   for (const s of r.seats) {
     const file = seatSteps.fileOf(s.dir, s.sessionId, s.configDir);
@@ -219,7 +220,7 @@ function brief(r, s, text) {
   tryNow();
 }
 
-function play(channel, agent, body) {
+function play(channel, agent, body): Promise<any[]> {
   const r = rounds.get(channel);
   const s = r && agent && r.seats.find((x) => x.terminal === agent.id);
   if (!s || r.state !== 'running') return Promise.resolve([403, { ok: false, error: 'forbidden', message: 'Only a seat in the round that runs can play.' }]);
@@ -243,7 +244,7 @@ function finishRound(r) {
   return r.finishing;
 }
 
-function endRound(r, state, score, why) {
+function endRound(r, state, score, why?) {
   if (r.state !== 'running') return;
   countSpend(r, true);
   r.state = state;
@@ -347,4 +348,4 @@ function steps(channel, id, seat) {
   return [200, { ok: true, round: id, seat, found: true, steps: got.steps, truncated: got.truncated, tokens: got.tokens, usd: got.usd, unpriced: got.unpriced, models: got.models }];
 }
 
-module.exports = { handle, isSeat, listGames };
+export { handle, isSeat, listGames };

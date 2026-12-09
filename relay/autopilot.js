@@ -31,7 +31,7 @@
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open, it starts the next Ready ticket a
 //      person approved, in Board order. With "only" set, just those tickets. While the latest CI run on the
 //      ticket's base branch failed (relay/main-ci.js), it starts none, and its idle line says main is red. The one exception is the open
-//      Ready ticket that fixes the red (relay/main-red.js: it names a failing test, its file or the run), which it starts first even when it
+//      Ready ticket that fixes the red (relay/main-red.ts: it names a failing test, its file or the run), which it starts first even when it
 //      is not first in order, with the idle line "Main is red; starting N, which fixes it", unless one of them already has a task. When every desk is taken, it
 //      frees one of its own sessions the Lead may stop (freeADesk). If none is, it waits for a desk and
 //      tries again on its next look. It turns itself off only for a start that fails for another reason.
@@ -71,12 +71,12 @@ const tasks = require('./tasks.js');
 const tickets = require('./tickets.js');
 const mainCi = require('./main-ci.js');
 const { redMain } = require('./needs-you-plan.ts');
-const mainRed = require('./main-red.js');
+const mainRed = require('./main-red.ts');
 const mainRedPlan = require('./main-red-plan.ts');
 const reviews = require('./reviews.js');
 const mainMerge = require('./main-merge.ts');
 const owedFirst = require('./owed-first.ts');
-const prComments = require('./pr-comments.js');
+const prComments = require('./pr-comments.ts');
 const update = require('./update.js');
 const pause = require('./pause.js');
 const delivery = require('./delivery.js');
@@ -85,8 +85,8 @@ const plan = require('./autopilot-plan.ts');
 const roundGate = require('./round-gate.ts');
 const floor = require('./floor.js');
 const chat = require('./chat.js');
-const { livenessOf, stuckJobsOf } = require('./liveness.js');
-const nudge = require('./nudge.js');
+const { livenessOf, stuckJobsOf } = require('./liveness.ts');
+const nudge = require('./nudge.ts');
 const { BUILDING } = require('./building-states.ts');
 const { holdOf, unpushedIn, changesWorkflows, UNPUSHED } = require('./merge-hold.js');
 const runs = require('./autopilot-runs.ts');
@@ -103,7 +103,7 @@ const mergeQueue = require('./merge-queue.ts');
 const stuckLog = require('./stuck.js');
 const config = require('./config.js');
 const exhibit = require('./exhibit.js');
-const pmCheck = require('./pm-check.js');
+const pmCheck = require('./pm-check.ts');
 const jams = require('./jams.js');
 const AT_ONCE = () => config.get('autopilotAtOnce');
 const MAX_ROUNDS = () => config.get('maxAutoReviews'), MAX_MERGES_A_DAY = () => config.get('autopilotMerges'), MAIN_MERGES = () => config.get('autopilotMainMerges');
@@ -202,7 +202,7 @@ const gateKey = (pr, id) => 'gate ' + pr + ' ' + id;
 const GATE_KEEP = 12 * 60 * 60 * 1000;
 function askGate(channel, pr, v, f) {
   const text = roundGate.askText(tickets.CLI, pr, f, v.gate.round);
-  const to = f.tag === 'functional' ? require('./pm-check.js').seat(channel) : { lead: true };
+  const to = f.tag === 'functional' ? require('./pm-check.ts').seat(channel) : { lead: true };
   if (!to) return;
   delivery.save(channel, Object.assign({ key: gateKey(pr, f.id), text, expiresAt: Date.now() + GATE_KEEP }, to.lead ? { to: 'lead' } : { terminal: to.id, sessionId: to.sessionId }));
   v.gate.asked[f.id] = true; save();

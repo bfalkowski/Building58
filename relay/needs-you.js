@@ -2,12 +2,12 @@
 // person has to do now. It reads only what the relay already keeps, so it asks gh and git nothing, and the
 // page can read it often. relay/needs-you-plan.ts holds the rules.
 //
-// What it reads: each running session (relay/terminal.js) with its state from relay/liveness.js and any
+// What it reads: each running session (relay/terminal.js) with its state from relay/liveness.ts and any
 // question on its screen; each task that is not done (relay/tasks.js); Autopilot's hand-over reason and, for a
 // stall, the last review posted after it (relay/autopilot.js); whether a Dev still owes the continue prompt a
-// restart saved for it (relay/sessions.js); whether a review of a PR runs, or could not start and the relay
+// restart saved for it (relay/sessions.ts); whether a review of a PR runs, or could not start and the relay
 // stopped trying (relay/reviews.js); the iCloud copies the merge hold last saw in a task's checkout (relay/icloud-copies.js); whether a PR merged or closed
-// (relay/tasks.js, relay/chat.js, relay/pipeline.js); and who may merge a PR, from the PR watch (relay/pr-watch.js) and the last huddle
+// (relay/tasks.js, relay/chat.js, relay/pipeline.js); and who may merge a PR, from the PR watch (relay/pr-watch.ts) and the last huddle
 // report (relay/huddles.js), when they have looked; reviews that wait for a desk the relay could not free
 // (relay/reviews.js); and each saved message (relay/delivery.js) that has waited
 // UNDELIVERED for a running session, unless that session is in a turn, waits on an answer, or has ended; and
@@ -24,14 +24,14 @@ const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const autopilot = require('./autopilot.js');
 const reviews = require('./reviews.js');
-const prWatch = require('./pr-watch.js');
+const prWatch = require('./pr-watch.ts');
 const huddles = require('./huddles.js');
 const pipeline = require('./pipeline.js');
 const chat = require('./chat.js');
-const { livenessOf, stuckJobsOf } = require('./liveness.js');
+const { livenessOf, stuckJobsOf } = require('./liveness.ts');
 const { samePr } = require('./desk.ts');
 const delivery = require('./delivery.js');
-const { owesContinue } = require('./sessions.js');
+const { owesContinue } = require('./sessions.ts');
 const { listOf } = require('./needs-you-plan.ts');
 const oldRelays = require('./old-relays.ts');
 const claudeVersion = require('./claude-version.ts');
@@ -108,7 +108,7 @@ function stateOf(channel, now, lastReport) {
     .filter((d) => d.target && !d.typed && d.blocked && !NOT_STUCK.has(d.blocked) && d.savedAt && now - d.savedAt > UNDELIVERED)
     .sort((a, b) => a.savedAt - b.savedAt)
     .map((d) => ({ terminal: d.target, who: chat.nameOf(terminal.find(channel, d.target)), minutes: Math.floor((now - d.savedAt) / 60000), why: delivery.whyWaits(d.blocked) }));
-  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), mainFixes: require('./main-red.js').needsOf(channel), behind: require('./relay-behind.js').behindOf(now), writes: require('./tickets.js').writeErrors(channel, now), unread: require('./tickets.js').unreadNotes(channel), changed: require('./tickets.js').changedOnGitHub(channel), triage: require('./tickets.js').triagedOf(channel), oomKills: require('./metrics.ts').oomKills(now), memory: require('./room-health.ts').needsOf(now), claude: claudeVersion.current(), signIn: require('./pause.js').signInOf(), skills: require('./skills.js').lacking(), leadStuck: require('./lead-stuck.ts').passedOf(channel), flakes: require('./flake.js').waitingOf(channel), managerNotes: require('./manager-watch.ts').needsItems(channel), incidents: require('./incidents.ts').needsOf(channel, now) };
+  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), mainFixes: require('./main-red.ts').needsOf(channel), behind: require('./relay-behind.ts').behindOf(now), writes: require('./tickets.js').writeErrors(channel, now), unread: require('./tickets.js').unreadNotes(channel), changed: require('./tickets.js').changedOnGitHub(channel), triage: require('./tickets.js').triagedOf(channel), oomKills: require('./metrics.ts').oomKills(now), memory: require('./room-health.ts').needsOf(now), claude: claudeVersion.current(), signIn: require('./pause.js').signInOf(), skills: require('./skills.js').lacking(), leadStuck: require('./lead-stuck.ts').passedOf(channel), flakes: require('./flake.ts').waitingOf(channel), managerNotes: require('./manager-watch.ts').needsItems(channel), incidents: require('./incidents.ts').needsOf(channel, now) };
 }
 
 function itemsOf(channel, now, lastReport) {

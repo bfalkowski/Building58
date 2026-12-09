@@ -24,11 +24,11 @@ const pipeline = require('./pipeline.js');
 const gh = require('./gh.js');
 const config = require('./config.js');
 const { WORDING_TICKET } = require('./autopilot-plan.ts');
-const history = require('./ticket-history.js');
-const stubEnv = require('./stub-env.js');
+const history = require('./ticket-history.ts');
+const stubEnv = require('./stub-env.ts');
 const worktrees = require('./worktrees.js');
 const leftovers = require('./leftovers.ts');
-const { git, mending, batchSsh } = require('./ref-mend.js');
+const { git, mending, batchSsh } = require('./ref-mend.ts');
 
 const FILE = state.file('tasks.json', 'RELAY_TASKS_FILE');
 const STATES = ['building', 'in_review', 'queued', 'changes_requested', 'waiting_on_you', 'done'];
@@ -380,7 +380,7 @@ function view(channel, task) {
   const t = terminal.find(channel, task.owner && task.owner.terminal);
   const r = task.reviews;
   const reviews = r ? { pending: r.pending ? { pr: r.pending.pr, count: r.pending.count, since: r.pending.since, ended: !!r.pending.ended } : null, problem: r.problem || null, checkedAt: r.checkedAt || null } : null;
-  return Object.assign({}, task, { worker: t ? { terminal: t.id, running: true, state: t.state } : null, sessionId: undefined, reviews, pipeline: pipelineOf(task), prMerged: !!task.pr && prMerged(channel, task), waitsOn: require('./pr-watch.js').lineOf(channel, task) });
+  return Object.assign({}, task, { worker: t ? { terminal: t.id, running: true, state: t.state } : null, sessionId: undefined, reviews, pipeline: pipelineOf(task), prMerged: !!task.pr && prMerged(channel, task), waitsOn: require('./pr-watch.ts').lineOf(channel, task) });
 }
 
 function ofHook(channel, ev) {

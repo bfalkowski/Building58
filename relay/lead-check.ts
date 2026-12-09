@@ -9,7 +9,8 @@
 // With nothing open that the Lead or the person owns (the heartbeat lists both), and no failure channel open while Let the Lead unstick the board is on, the relay sends nothing. A prompt
 // that is due while the last one still waits replaces it, so a busy Lead gets one, with every open item. When
 // no item or failure channel is open any more, a prompt still waiting is taken back at once, and at startup too.
-'use strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const config = require('./config.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
@@ -34,7 +35,7 @@ function prompt(items, why, channel) {
     (open.length ? ' Failure channels open now: ' + open.join(' ') : '');
 }
 
-function send(channel, items, why, replace) {
+function send(channel, items, why, replace?) {
   if ((!items.length && !failureOpen(channel)) || !terminal.leadOf(channel)) return false;
   if (waiting(channel)) { if (!replace) return false; delivery.drop(channel, KEY); }
   delivery.save(channel, { key: KEY, to: 'lead', text: prompt(items, why, channel) });
@@ -62,4 +63,4 @@ function begin() {
   tasks.events.on('state', () => sweep());
 }
 
-module.exports = { begin, prompt, wake, heartbeat, sweep, every, KEY };
+export { begin, prompt, wake, heartbeat, sweep, every, KEY };

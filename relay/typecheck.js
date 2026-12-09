@@ -33,7 +33,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
-const { git } = require('./ref-mend.js');
+const { git } = require('./ref-mend.ts');
 
 const BASELINE = 'tsc-baseline.json';
 const CONFIG = 'tsconfig.json';

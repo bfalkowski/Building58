@@ -1,4 +1,4 @@
-// The boundary a seat of a round runs inside (relay/games.js). A seat is a Claude Code session with a
+// The boundary a seat of a round runs inside (relay/games.ts). A seat is a Claude Code session with a
 // shell, run as the person's own user, so without a boundary it could read the games repo, the games'
 // sealed truth, the relay's state, the other seats' folders and transcripts, and the person's own work.
 //

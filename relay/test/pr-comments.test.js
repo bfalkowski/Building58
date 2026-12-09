@@ -1,4 +1,4 @@
-// Review comments reach the Dev (relay/pr-comments.js): a real relay, a fake claude, and a fake gh.
+// Review comments reach the Dev (relay/pr-comments.ts): a real relay, a fake claude, and a fake gh.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -250,7 +250,7 @@ test('a move back by the relay never makes Start or Bring back be refused', asyn
 });
 
 test('a move signed relay on the move route is a move like any other, and counts', async (t) => {
-  // Only the relay's own move back (relay/pr-comments.js) leaves a card out of the count. A local call to the
+  // Only the relay's own move back (relay/pr-comments.ts) leaves a card out of the count. A local call to the
   // move route that says by: relay used to set that mark too.
   const o = await office(t, { RELAY_WIP_LIMIT: '1', RELAY_REVIEW_POLL_SECONDS: '0' });
   const a = (await o.R.call('POST', '/tasks', { title: 'A', repo: o.repo })).body.task;
@@ -374,7 +374,7 @@ test('the Exhibit summary comment is not news, and other comments still are', ()
   const SUMMARY = '<!-- exhibit:pr-summary -->\n### Exhibit: needs a person\n\nVerdict: **needs_person** at head commit `c36bfef`.\n\nShadow mode: nothing waits on this.\n\nKinds of change: docs, tooling. Risk: medium.\n\n**Gaps (1)**\n\n1. policy-change: missing. This change edits evidence.yml, the policy that Exhibit checks changes against. A change to the policy always needs a person, so that a builder cannot change the rules to pass its own PR. Ask a maintainer to review the policy change.\n\n[The full exhibit](https://github.com/bfalkowski/exhibit/blob/880a389f9654afd9c203425ebcee98e3a7dae9fa/prs/228/c36bfef01a9f9f0f236058b0578078e770eaee07.json)\n';
   // pr-comments.js claims state files when it loads, so it loads in a child with a state folder of its own.
   const state = fs.mkdtempSync(path.join(os.tmpdir(), 'office-exhibit-summary-'));
-  const ask = (body, kind) => spawnSync(process.execPath, ['-e', 'process.stdout.write(String(require(' + JSON.stringify(path.join(ROOT, 'relay', 'pr-comments.js')) + ').isNews({ own: [] }, { body: process.argv[1], kind: process.argv[2], url: "u" })))', body, kind], { env: { ...process.env, HOME: state, RELAY_STATE_DIR: state, RELAY_REVIEW_POLL_SECONDS: '0' }, encoding: 'utf8' }).stdout;
+  const ask = (body, kind) => spawnSync(process.execPath, ['-e', 'process.stdout.write(String(require(' + JSON.stringify(path.join(ROOT, 'relay', 'pr-comments.ts')) + ').isNews({ own: [] }, { body: process.argv[1], kind: process.argv[2], url: "u" })))', body, kind], { env: { ...process.env, HOME: state, RELAY_STATE_DIR: state, RELAY_REVIEW_POLL_SECONDS: '0' }, encoding: 'utf8' }).stdout;
   try {
     assert.strictEqual(ask(SUMMARY, 'c'), 'false', 'the summary has no findings, so the Dev gets no news for it');
     assert.strictEqual(ask(SUMMARY.replace('<!-- exhibit:pr-summary -->\n', ''), 'c'), 'true', 'a github-actions[bot] comment without the mark can hold real findings');

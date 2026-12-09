@@ -11,8 +11,8 @@ process.env.RELAY_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-check-ke
 process.env.RELAY_PM_CHECK_MS = '60000';
 const terminal = require('../terminal.js');
 const delivery = require('../delivery.js');
-const history = require('../ticket-history.js');
-const pmCheck = require('../pm-check.js');
+const history = require('../ticket-history.ts');
+const pmCheck = require('../pm-check.ts');
 
 const CH = 'room';
 const PM = { id: 'pm1', role: 'pm', startedAt: '2026-11-25T10:00:00Z', sessionId: 's1' };

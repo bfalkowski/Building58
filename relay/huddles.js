@@ -14,7 +14,7 @@ const fs = require('fs');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const delivery = require('./delivery.js');
-const { livenessOf } = require('./liveness.js');
+const { livenessOf } = require('./liveness.ts');
 
 const door = require('./gh.js');
 const GH_LIMIT = 10000, GIT_LIMIT = 5000;

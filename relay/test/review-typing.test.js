@@ -1,4 +1,4 @@
-// News that arrives while the relay is typing older news to the Dev: relay/pr-comments.js and
+// News that arrives while the relay is typing older news to the Dev: relay/pr-comments.ts and
 // relay/delivery.js as they are, with a stand-in for relay/terminal.js that holds each typing until
 // the test lets it finish. A typing finishes the way terminal.typeIfSafe does: Enter only if the
 // delivery is still wanted, otherwise the text is taken back out.
@@ -33,7 +33,7 @@ const fake = {
 };
 require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
 const tasks = require('../tasks.js');
-const prComments = require('../pr-comments.js');
+const prComments = require('../pr-comments.ts');
 // A gh call still running when the tests end can write calls.log as the folder goes, so removing it tries again.
 test.after(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
 

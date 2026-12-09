@@ -9,8 +9,8 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, sleep, until } = require('./helpers.js');
-const { livenessOf } = require('../liveness.js');
-const { noPrWhy } = require('../nudge.js');
+const { livenessOf } = require('../liveness.ts');
+const { noPrWhy } = require('../nudge.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const commit = (cwd, file, text, message) => {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// Plays one action in a round of a game, from inside a seat's session (relay/games.js). The seat is
+// Plays one action in a round of a game, from inside a seat's session (relay/games.ts). The seat is
 // the session itself: its own token says who it is, so a play never names a seat. A seat's folder is
 // empty, so the room gives it this file's full path as OFFICE_PLAY (relay/terminal.js):
 //   bun "$OFFICE_PLAY" ask "Is this allowed?"

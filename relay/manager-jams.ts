@@ -4,8 +4,9 @@
 // board. The next look that sees new jams of the kind adds them to that ticket as a note, and files no second one.
 // Once a day it also types the jam summary to the manager session, so the session can judge what the relay cannot.
 // It starts, moves, merges and closes nothing. It keeps its causes in RELAY_MANAGER_JAMS_FILE. See
-'use strict';
-const state = require('./state.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import * as state from './state.ts';
 const files = require('./store.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
@@ -13,14 +14,14 @@ const tickets = require('./tickets.js');
 const chat = require('./chat.js');
 const jams = require('./jams.js');
 const delivery = require('./delivery.js');
-const { claim } = require('./lockfile.ts');
-const { oneLine } = require('./clean.ts');
-const { JAM_KINDS } = require('./metrics-plan.ts');
-const plan = require('./manager-jams-plan.ts');
+import { claim } from './lockfile.ts';
+import { oneLine } from './clean.ts';
+import { JAM_KINDS } from './metrics-plan.ts';
+import * as plan from './manager-jams-plan.ts';
 
 const FILE = state.file('manager-jams.json', 'RELAY_MANAGER_JAMS_FILE');
 const ownsFile = claim(FILE);
-let store = {};
+let store: Record<string, any> = {};
 if (ownsFile) store = files.load(FILE, {}, files.isRecord);
 function save() {
   if (!ownsFile) return;
@@ -68,7 +69,7 @@ async function review(channel, now, log) {
   }
   if (Object.keys(c.causes).length) {
     const all = await tickets.listAll(channel);
-    for (const cause of Object.values(c.causes)) {
+    for (const cause of Object.values<any>(c.causes)) {
       const t = all.find((x) => x.id === cause.ticket);
       if (t && t.status === 'done' && !cause.fixedAt) cause.fixedAt = now;
     }
@@ -77,8 +78,8 @@ async function review(channel, now, log) {
     const manager = terminal.all(channel).find((t) => t.role === 'manager');
     if (manager) {
       c.dailyAt = now;
-      const kinds = Object.entries(list.filter((j) => now - Date.parse(j.at) < 7 * plan.DAY).reduce((m, j) => Object.assign(m, { [j.kind]: (m[j.kind] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 8);
-      const text = dailyText(kinds, Object.values(c.causes));
+      const kinds = Object.entries<any>(list.filter((j) => now - Date.parse(j.at) < 7 * plan.DAY).reduce((m, j) => Object.assign(m, { [j.kind]: (m[j.kind] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      const text = dailyText(kinds, Object.values<any>(c.causes));
       delivery.promptOnce(channel, manager.id, oneLine(text, 1000), (problem) => { if (problem) log('The daily jam review was not told to the manager: ' + problem); });
     }
   }
@@ -87,10 +88,10 @@ async function review(channel, now, log) {
 
 function watching(channel, now) {
   const c = chOf(channel), list = jams.listOf(channel);
-  const causes = Object.values(c.causes).sort((a, b) => b.filedAt - a.filedAt);
+  const causes = Object.values<any>(c.causes).sort((a, b) => b.filedAt - a.filedAt);
   const cause = causes[0];
   if (!cause) return null;
   return { kind: cause.kind, label: label(cause.kind), ticket: cause.ticket, fixed: !!cause.fixedAt, outcome: plan.outcomeOf(cause, list, now) };
 }
 
-module.exports = { review, watching, dailyText };
+export { review, watching, dailyText };

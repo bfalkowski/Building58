@@ -4,7 +4,7 @@
 // Dev that says the work is on main with a commit is not counted as stalled.
 const test = require('node:test');
 const assert = require('node:assert');
-const { nudgeText, noPrWhy, claimsMain } = require('../nudge.js');
+const { nudgeText, noPrWhy, claimsMain } = require('../nudge.ts');
 const { heldCommit } = require('../on-main.ts');
 const { summarize, onMainCommit } = require('../office-hook.js');
 

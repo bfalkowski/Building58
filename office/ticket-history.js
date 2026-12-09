@@ -1,4 +1,4 @@
-// Who has a ticket now, and who did what on it, as the relay keeps it (relay/ticket-history.js). This
+// Who has a ticket now, and who did what on it, as the relay keeps it (relay/ticket-history.ts). This
 // only draws: give it a ticket from GET /tickets. The Board (office/tickets.js) uses it, and so can any
 // other view of a ticket. A session that is running opens in the panel (office/terminal.js listens for
 // office:session). There is no web page for a local session, so nothing here is a link to one.

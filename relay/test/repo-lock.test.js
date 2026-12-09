@@ -6,7 +6,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { serial, held } = require('../repo-lock.js');
-const { git } = require('../ref-mend.js');
+const { git } = require('../ref-mend.ts');
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-lock-')));
 const repoIn = async (dir) => {

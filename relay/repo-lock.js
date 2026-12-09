@@ -5,7 +5,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { git } = require('./ref-mend.js');
+const { git } = require('./ref-mend.ts');
 
 const tails = new Map();
 

@@ -19,7 +19,7 @@ fake('../config.js', { get: (n) => (n === 'leadCheckMinutes' ? 60 : n === 'pmTal
 fake('../needs-you.js', { seatsOf: () => seats });
 fake('../tickets.js', { listAll: async () => board });
 const stuck = require('../stuck.js');
-const lead = require('../lead-check.js');
+const lead = require('../lead-check.ts');
 const watch = require('../stuck-watch.ts');
 const { listOf } = require('../needs-you-plan.ts');
 

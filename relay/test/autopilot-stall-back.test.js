@@ -213,7 +213,7 @@ test('a card the person moved after the park stays with them when the task moves
 
 // The reason a task with no PR goes to Waiting on you counts the Dev's idle time from its last hook, or
 // from when its session started if it never sent one, never from now.
-const { noPrWhy } = require('../nudge.js');
+const { noPrWhy } = require('../nudge.ts');
 
 const now = Date.parse('2026-11-08T17:25:00Z');
 const task = { id: 'task-1' };

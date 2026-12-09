@@ -2,7 +2,7 @@
 // passes them to the room page. Each terminal is one session, and one worker in the room.
 // Their processes run in the session host (relay/session-host.js, through relay/host-link.js), so a
 // relay restart leaves them running, and the new relay takes each one back as it was. Stopping the
-// relay for good ends them, and they come back with claude --resume when it starts (relay/sessions.js).
+// relay for good ends them, and they come back with claude --resume when it starts (relay/sessions.ts).
 // Off unless the relay starts with RELAY_TERMINAL=1, which `bun run office` sets.
 // A start with role reviewer and a prompt (Get a review, no PR) types the reviewer's first step before the prompt,
 // when that skill is installed.
@@ -26,7 +26,7 @@
 // the room types an answer (forgetMenu) until the next output has been read, as the byte tail since the last key
 // was. The byte tail (t.tail, the last 16 KB the session wrote, ANSI codes cut) is still read where the rows
 // cannot tell: the text of an open menu (menuOf), whether the room's note is in the draft since the last key
-// (noteShown), and the sleep notice (relay/awake.js, through screenOf).
+// (noteShown), and the sleep notice (relay/awake.ts, through screenOf).
 //
 // redraw(t) makes a session draw its whole screen again, as a resize does. It widens the terminal by one
 // column, and puts the width back at the next output, or after REDRAW_BACK. t.cols and t.rows do not change.

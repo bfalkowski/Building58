@@ -60,7 +60,7 @@ function repoOf(folder) {
 }
 function leftIn(folder) {
   const out = sh(folder, ['status', '--porcelain', '-z', '--ignored']);
-  const stub = require('./stub-env.js');
+  const stub = require('./stub-env.ts');
   let link = false;
   try { link = fs.lstatSync(path.join(folder, 'node_modules')).isSymbolicLink(); } catch (e) { link = false; }
   return out.split('\0').filter((e) => e && !(link && e === '!! node_modules') && !(stub.ours(folder) && e === '!! ' + stub.NAME));

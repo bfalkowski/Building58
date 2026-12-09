@@ -22,8 +22,9 @@
 // it shows its prompt mark, and dropped if a turn begins first. One taken back still running goes on in
 // its turn and gets none. While the prompt waits, Needs you does not list the Dev as idle (owesContinue). A worker or reviewer in its own checkout keeps the checkout's
 // clean-up for when it ends (relay/checkouts.js).
-'use strict';
-const fs = require('fs');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
 const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const tasks = require('./tasks.js');
@@ -33,7 +34,7 @@ const GONE = 'its task is gone';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CUT = ['working', 'waiting'];
-const { BUILDING } = require('./building-states.ts');
+import { BUILDING } from './building-states.ts';
 const CONTINUE = 'The relay restarted while you were in a turn, so that turn was cut short. Go on with your task from where you stopped.';
 const CONTINUE_KEY = (sessionId) => 'continue after restart ' + sessionId;
 function continueCutTurn(channel, s, task, ctx) {
@@ -112,4 +113,4 @@ function startLead(channel, ctx) {
   try { terminal.startLead(channel, require('./repo-folder.js')(), ctx); } catch (e) { ctx.log('Could not start a Lead on ' + channel + ': ' + e.message); }
 }
 
-module.exports = { restoreAll, restored, startLead, owesContinue };
+export { restoreAll, restored, startLead, owesContinue };

@@ -1,6 +1,6 @@
 'use strict';
 // The main poll never starts an Update for the commit an Update went back from, even after a person checks out
-// main, and does start one for a main that moved past it (relay/relay-behind.js).
+// main, and does start one for a main that moved past it (relay/relay-behind.ts).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -11,7 +11,7 @@ test('the poll skips the commit that failed and takes a newer main', async (t) =
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-test-')));
   const was = { dir: process.env.RELAY_UPDATE_DIR, file: process.env.RELAY_GOOD_FILE, state: process.env.RELAY_STATE_DIR };
   process.env.RELAY_UPDATE_DIR = path.join(home, 'folder'); process.env.RELAY_GOOD_FILE = path.join(home, 'good-commit.json'); process.env.RELAY_STATE_DIR = home;
-  const rollback = require('../rollback.js'), update = require('../update.js'), behind = require('../relay-behind.js');
+  const rollback = require('../rollback.js'), update = require('../update.js'), behind = require('../relay-behind.ts');
   const saved = { loaded: update.loaded, updating: update.updating, ctxOf: update.ctxOf, run: update.run };
   t.after(() => {
     Object.assign(update, saved); behind.reset();
@@ -33,7 +33,7 @@ test('without a rollback the poll starts an Update for a newer main as before', 
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-test-')));
   const was = { dir: process.env.RELAY_UPDATE_DIR, file: process.env.RELAY_GOOD_FILE };
   process.env.RELAY_UPDATE_DIR = path.join(home, 'folder'); process.env.RELAY_GOOD_FILE = path.join(home, 'good-commit.json');
-  const update = require('../update.js'), behind = require('../relay-behind.js');
+  const update = require('../update.js'), behind = require('../relay-behind.ts');
   const saved = { loaded: update.loaded, updating: update.updating, ctxOf: update.ctxOf, run: update.run };
   t.after(() => {
     Object.assign(update, saved); behind.reset();

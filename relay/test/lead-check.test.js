@@ -1,5 +1,5 @@
 'use strict';
-// The Lead's heartbeat setting (relay/lead-check.js). The event prompts are in stuck.test.js.
+// The Lead's heartbeat setting (relay/lead-check.ts). The event prompts are in stuck.test.js.
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay } = require('./helpers.js');

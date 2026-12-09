@@ -63,7 +63,7 @@
 // And, while the person runs the relay with RELAY_LEAD_STOPS=1, stop a session the floor calls safe to stop:
 //   bun relay/ticket.js stop Theo             (the name ticket.js floor shows, or a task id such as 63e175)
 //   bun relay/ticket.js end-job Theo [pid]    ends one stuck job of a session, not the session (the same switch)
-// The Lead marks a PR ready to merge: the relay checks it, posts the note and adds the label (relay/ready.js).
+// The Lead marks a PR ready to merge: the relay checks it, posts the note and adds the label (relay/ready.ts).
 // Run it bare to see what it checks and what the note says:
 //   bun relay/ticket.js ready https://github.com/owner/repo/pull/12 4f2c1ab --body - <<'EOF'
 //   Reviews: ...

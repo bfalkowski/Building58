@@ -7,7 +7,7 @@
 //     Dev has no merge hold (relay/merge-hold.js). The review and the findings are the Lead's to check,
 //     and the note says how.
 //   - posts one comment headed Ready to merge, with the head, who merges it and the Lead's note. It starts
-//     with the ready mark, so relay/pr-comments.js does not pass it to the Dev as a review.
+//     with the ready mark, so relay/pr-comments.ts does not pass it to the Dev as a review.
 //   - adds the label "ready to merge", and makes the label first if the repo has none.
 //   - keeps { head } for the PR in RELAY_READY_FILE. Every pipelinePollSeconds, or RELAY_READY_POLL_SECONDS
 //     while that is 0, it asks gh for the PR's head again. When a new commit lands, it takes the label off, so the label never points at an old head,
@@ -18,33 +18,34 @@
 // A second mark at a head already marked posts no second note: it only puts the label back if it is off.
 // A mark whose label gh could not add stays watched, so the Lead's retry adds the label and posts nothing.
 // Marking and the watch take turns on one queue, so a mark made while the watch reads that PR is not undone.
-'use strict';
-const state = require('./state.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import * as state from './state.ts';
 const files = require('./store.js');
 const config = require('./config.js');
 const chat = require('./chat.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const autopilot = require('./autopilot.js');
-const plan = require('./ready-plan.ts');
-const { oneLine, keepLines } = require('./clean.ts');
-const { claim } = require('./lockfile.ts');
+import * as plan from './ready-plan.ts';
+import { oneLine, keepLines } from './clean.ts';
+import { claim } from './lockfile.ts';
 const door = require('./gh.js');
 
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;
 const SHA = /^[0-9a-f]{7,64}$/;
 const MAX_TEXT = 20000;
-const GUIDE = plan.guide(__dirname);
+const GUIDE = plan.guide(import.meta.dirname);
 const FILE = state.file('ready.json', 'RELAY_READY_FILE');
 const FALLBACK_SECONDS = Math.max(1, Number(process.env.RELAY_READY_POLL_SECONDS) || 60);
 let queue = Promise.resolve();
-const inTurn = (fn) => { const run = queue.then(fn, fn); queue = run.catch(() => {}); return run; };
+const inTurn = (fn): Promise<any> => { const run = queue.then(fn, fn); queue = run.catch(() => {}); return run; };
 
 let ctx = null;
 const log = (text) => { if (ctx) ctx.log(text); };
 
 const ownsFile = claim(FILE);
-let store = {};
+let store: Record<string, any> = {};
 if (ownsFile) store = files.load(FILE, {}, files.isRecord);
 function save() {
   if (!ownsFile) return;
@@ -53,11 +54,12 @@ function save() {
   } catch (e) { console.error('Could not save ' + FILE + ': ' + e.message); }
 }
 
-async function gh(args, input) {
+type Gh = { failed?: string; out?: any; value?: any };
+async function gh(args, input?): Promise<Gh> {
   const r = await door.exec(args, { input });
   return r.err ? { failed: r.err.code === 'ENOENT' ? 'gh is not installed' : r.err.killed ? 'gh did not answer in time' : oneLine(r.stderr, 200) || 'gh failed' } : { out: r.stdout };
 }
-async function json(args) {
+async function json(args): Promise<Gh> {
   const r = await gh(args);
   if (r.failed) return r;
   try { return { value: JSON.parse(r.out) }; } catch (e) { return { failed: 'gh sent something unreadable' }; }
@@ -185,4 +187,4 @@ function begin(relayCtx) {
   next();
 }
 
-module.exports = { handle, begin, look, mark, GUIDE };
+export { handle, begin, look, mark, GUIDE };

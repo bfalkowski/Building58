@@ -8,7 +8,7 @@
 //   the variables of a Claude Code session that started the relay. A child session saves no
 //   conversation, so it could never be brought back.
 // and the room's own variables added: its desk, channel, ticket token and where to send its hooks, and
-// for a seat in a round of a game, OFFICE_SEAT and OFFICE_PLAY (relay/games.js).
+// for a seat in a round of a game, OFFICE_SEAT and OFFICE_PLAY (relay/games.ts).
 //
 // slotGate adds the test slot gate (relay/test/slot-gate.js) to NODE_OPTIONS, after what the person
 // set there, unless TEST_SLOTS is 0. NODE_OPTIONS names a stub in the room's state folder, and the stub
