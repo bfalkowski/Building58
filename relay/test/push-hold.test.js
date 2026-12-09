@@ -250,7 +250,7 @@ test('the Dev is told CI is red, not that a finding must be fixed', () => {
 });
 
 test('a cancelled run reads as red but lifts nothing, and a failed one lifts', () => {
-  const pipeline = require('../pipeline.ts');
+  const pipeline = require('../pipeline.js');
   const cancelled = [{ conclusion: 'CANCELLED', status: 'COMPLETED' }], failed = [{ conclusion: 'FAILURE', status: 'COMPLETED' }];
   assert.strictEqual(pipeline.failingOf(cancelled), false);
   assert.strictEqual(pipeline.failingOf(failed), true);

@@ -3,7 +3,7 @@
 //
 //   The first review. A session runs gh pr create, and its hook sends the PR. While Review PRs
 //   automatically is on (it starts on), the relay starts a reviewer in its own checkout of the PR,
-//   once the PR's pipeline is green (relay/pipeline.ts). A hook from a session the room does not run counts
+//   once the PR's pipeline is green (relay/pipeline.js). A hook from a session the room does not run counts
 //   only for a PR of a repo the room has a clone of (roomKnows in relay/checkouts.js). Any other PR is
 //   ignored with a log line, since the person's global hooks report every session on this computer (T-192).
 //   A hook from a task's Dev whose PR head is not the task's branch, or is a fork, starts no first review, the
@@ -76,7 +76,7 @@ const door = require('./gh.js');
 const conflictText = require('./conflict-text.ts');
 const { PR_URL, prBrief, followBrief, followUps, followUpOwed } = require('../office/reviews.js');
 const config = require('./config.js');
-const pipeline = require('./pipeline.ts');
+const pipeline = require('./pipeline.js');
 const mainMerge = require('./main-merge.ts');
 const selfReview = require('./self-review.ts');
 const seatSteps = require('./seat-steps.js');

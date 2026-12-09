@@ -27,7 +27,7 @@ const pause = require('./pause.js');
 const tasks = require('./tasks.js');
 const autopilot = require('./autopilot.js');
 const tickets = require('./tickets.js');
-import * as pipeline from './pipeline.ts';
+const pipeline = require('./pipeline.js');
 const config = require('./config.js');
 const gh = require('./gh.js');
 const chat = require('./chat.js');

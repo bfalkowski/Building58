@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { oneLine } from './clean.ts';
 import * as flake from './flake-plan.ts';
-const pipeline = require('./pipeline.ts');
+const pipeline = require('./pipeline.js');
 
 const RUN = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/actions\/runs\/(\d+)/;
 const MAX_TESTS = 3;

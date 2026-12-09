@@ -9,7 +9,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, removeDir, until, sleep, writeAnswers } = require('./helpers.js');
-const { stateOf, gate, failedOf, failingOf, hasAggregate } = require('../pipeline.ts');
+const { stateOf, gate, failedOf, failingOf, hasAggregate } = require('../pipeline.js');
 
 const PASSED = { __typename: 'CheckRun', name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' };
 const FAILED = { __typename: 'CheckRun', name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' };

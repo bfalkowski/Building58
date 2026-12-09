@@ -20,8 +20,7 @@
 // It keeps the name and address of each failed check too (failed), for the shared failure channels (relay/failures.js).
 // It also keeps whether the PR is still open (open: false once it merged or closed), since a review
 // that waits for a PR that is gone never starts.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+'use strict';
 const config = require('./config.js');
 const gh = require('./gh.js');
 
@@ -34,7 +33,7 @@ function newestRuns(rollup) {
   const key = (c) => String(c.name || c.context || '');
   const at = (c) => [Date.parse(c.startedAt) || 0, Date.parse(c.completedAt) || 0];
   const newer = (a, b) => (a[0] - b[0]) || (a[1] - b[1]);
-  const best = new Map<any, any>();
+  const best = new Map();
   for (const c of all) {
     if (!key(c) || !c.startedAt) continue;
     const had = best.get(key(c));
@@ -83,7 +82,7 @@ function gate(p, { heldAt, lastHead, now, grace }) {
   return waited(p.since) ? { go: true, why: 'It has no checks, so the review starts with no pipeline.' } : { go: false, why: 'No checks have started yet.' };
 }
 
-const seen = new Map<any, any>();
+const seen = new Map();
 const sources = [];
 const watch = (fn) => sources.push(fn);
 const closers = [];
@@ -101,8 +100,8 @@ async function view(pr, cwd, fresh) {
     return { state: 'unknown', error: e instanceof SyntaxError ? 'gh sent something unreadable' : e.message.slice(0, 160) };
   }
 }
-const asking = new Map<any, any>();
-function ask(pr, cwd, fresh?) {
+const asking = new Map();
+function ask(pr, cwd, fresh) {
   if (asking.has(pr)) return asking.get(pr);
   const done = view(pr, cwd, fresh).then((now) => {
     const was = seen.get(pr), at = Date.now();
@@ -119,7 +118,7 @@ async function poll() {
   if (polling || gh.paused()) return;
   polling = true;
   try {
-    const wanted = new Map<any, any>();
+    const wanted = new Map();
     for (const fn of sources) { try { for (const w of fn()) if (w && w.pr && !wanted.has(w.pr)) wanted.set(w.pr, w.cwd); } catch (e) { console.error('Pipeline: ' + e.message); } }
     for (const pr of seen.keys()) if (!wanted.has(pr)) seen.delete(pr);
     for (const [pr, cwd] of wanted) await ask(pr, cwd);
@@ -135,4 +134,4 @@ function begin() {
   config.every('pipelinePollSeconds', poll, 1000);
 }
 
-export { newestRuns, onClosed, failingOf, hasAggregate, stateOf, failedOf, gate, watch, of, soon, summary, on, begin, poll };
+module.exports = { newestRuns, onClosed, failingOf, hasAggregate, stateOf, failedOf, gate, watch, of, soon, summary, on, begin, poll };

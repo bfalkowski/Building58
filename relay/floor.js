@@ -18,7 +18,7 @@ const fs = require('fs');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const chat = require('./chat.js');
-const pipeline = require('./pipeline.ts');
+const pipeline = require('./pipeline.js');
 const mainCi = require('./main-ci.js');
 const stuck = require('./stuck.js');
 const { redMain } = require('./needs-you-plan.ts');
@@ -80,7 +80,7 @@ function deskFor(channel, t, task, work, verdict, now, needs) {
     t, role, work, now, verdict,
     task: shown && Object.assign({}, shown, { pipeline: pipe }, needs ? needs.get(shown.id) || { needsYou: null, reviewRuns: false } : null),
     pipeline: pipe,
-    failed: pipe && pipe.state === 'red' ? ((require('./pipeline.ts').of(pr) || {}).failed || []).map((f) => f.name) : [],
+    failed: pipe && pipe.state === 'red' ? ((require('./pipeline.js').of(pr) || {}).failed || []).map((f) => f.name) : [],
     review: pr ? require('./reviews.js').deskOf(channel, pr) : null,
     reviewing: !!reviewer,
     autopilot: shown ? require('./autopilot.js').deskOf(channel, shown) : null,

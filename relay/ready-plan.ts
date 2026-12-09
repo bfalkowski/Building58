@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import path from 'path';
-const { stateOf } = require('./pipeline.ts');
+const { stateOf } = require('./pipeline.js');
 import { PROTECTED } from './autopilot-plan.ts';
 
 const LABEL = 'ready to merge';
