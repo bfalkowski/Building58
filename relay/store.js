@@ -1,4 +1,4 @@
-// The one place the relay reads and writes a state file (a JSON file in the state folder, see state.js).
+// The one place the relay reads and writes a state file (a JSON file in the state folder, see state.ts).
 // load: the parsed file, or the empty value when there is none. A file that cannot be read, or that
 // fails the optional isShape check, is set aside as <file>.unreadable-<time> and the caller starts
 // empty, with a line in the log that says why. isRecord, isRecordOfRecords (an object whose entries

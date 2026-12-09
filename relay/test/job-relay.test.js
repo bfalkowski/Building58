@@ -13,7 +13,7 @@ const { relay, makeRepo, removeDir, until, sleep } = require('./helpers.js');
 
 // Without relay/jobs.ts nothing here can pass, so each test fails at once and says why, rather than
 // waiting out its limits.
-const HAS_JOBS = fs.existsSync(path.join(__dirname, '..', 'jobs.js'));
+const HAS_JOBS = fs.existsSync(path.join(__dirname, '..', 'jobs.ts'));
 const need = () => assert.ok(HAS_JOBS, 'relay/jobs.ts is missing, so no session host looks for jobs');
 const SCAN = '200';  // RELAY_JOB_SCAN_MS: how often the session host looks for jobs
 // RELAY_AUTOPILOT_STALL_MS for Autopilot. On a busy machine the session host can take seconds to find a job, and
