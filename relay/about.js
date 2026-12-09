@@ -105,6 +105,8 @@ function ghLogin(io, env, home) {
   return m ? m[1] : null;
 }
 
+const signIn = (env) => (env.CLAUDE_CODE_OAUTH_TOKEN ? 'oauth' : env.ANTHROPIC_API_KEY ? 'api-key' : 'claude-login');
+
 function collect(io, live) {
   const env = io.env, home = io.home(), inContainer = env.RELAY_IN_CONTAINER === '1';
   const relayCode = codeAt(io, live.relayDir || ROOT);
@@ -134,7 +136,7 @@ function collect(io, live) {
       { repos: (live.repos || []).map((r) => ({ name: r.full, dir: path.join(home, 'repos', r.name) })) }),
     identity: {
       github: login ? { login, kind: /\[bot\]$/.test(login) ? 'app' : 'person' } : null,
-      claude: env.CLAUDE_CODE_OAUTH_TOKEN ? 'oauth' : env.ANTHROPIC_API_KEY ? 'api-key' : 'claude-login'
+      claude: signIn(env)
     },
     uptime: {
       container: inContainer ? startOf(io, 1) : null,

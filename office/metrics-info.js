@@ -157,6 +157,12 @@
       bad: 'Open Tokens by role and Tokens per merged ticket, by day to see the day or role that grew, and look for sessions that reread a big context.'
     },
 
+    'card:this-room': {
+      measures: 'What this room runs right now: its code and image, and the Bun, Node, Claude Code and plugin versions. It is not a measure over time, but the context for the charts below.',
+      counted: 'Read from the relay with GET /about each time the page opens: git in the relay folder and in the image\'s own copy of the code, the version of each program, and plugins.json. Settings, About this room, shows the rest: limits, identity, uptime and safety.',
+      good: 'No warning: the code is at a release tag, package.json agrees with it, Claude Code is in the tested range, and each plugin is at its pinned version.',
+      bad: 'A warning names what disagrees. An untested Claude Code or a plugin off its pin can change how sessions behave: run the upgrade check, or set the pin back. A package.json that disagrees with the tag is only a label to fix in the next release.'
+    },
     'card:tokens-cache': {
       measures: 'The share of the input each kind of session read from the cache, one dial or bar for each role.',
       counted: 'The same count as the Cache hit dial: cache reads over input, cache writes and cache reads, from the session transcripts of the range, for each role that has turns.',

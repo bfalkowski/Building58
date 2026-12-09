@@ -10,6 +10,8 @@ const path = require('path');
 const { collect, startOf } = require('../about.js');
 const { relay, makeRepo, sessionToken, until } = require('./helpers.js');
 
+const FAKE_ANTHROPIC = ['sk', 'ant', 'api03', 'secret'.repeat(4)].join('-');
+const FAKE_GITHUB = 'ghs' + '_' + 'abcdefghijklmnopqrstuvwxyz0123';
 const SECRET = /(gh[opsu]_[A-Za-z0-9]{20,}|sk-ant-[A-Za-z0-9_-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)/;
 
 function fakeIo(over) {
@@ -42,7 +44,7 @@ function fakeIo(over) {
     },
     read: (f) => (f in files ? files[f] : null),
     list: (d) => (d === '/proc' ? ['1', '53', '66', 'self', 'stat'] : []),
-    env: Object.assign({ RELAY_IN_CONTAINER: '1', RELAY_STARTS: '3', CLAUDE_CODE_OAUTH_TOKEN: 'sk-ant-oat01-secretsecretsecret' }, over && over.env),
+    env: Object.assign({ RELAY_IN_CONTAINER: '1', RELAY_STARTS: '3', CLAUDE_CODE_OAUTH_TOKEN: FAKE_ANTHROPIC }, over && over.env),
     versions: { bun: '1.4.4', node: '24.3.0' },
     arch: 'x64', platform: 'linux',
     cpus: () => 8, memory: () => 16 * 1024 * 1024 * 1024, home: () => '/home/node',
@@ -101,7 +103,7 @@ test('on a computer, not a container, there is no image, no limits and no /proc 
 });
 
 test('the answer holds no key, even when the environment has one', () => {
-  const a = collect(fakeIo({ env: { ANTHROPIC_API_KEY: 'sk-ant-api03-secretsecretsecret', GH_TOKEN: 'ghs_abcdefghijklmnopqrstuvwxyz0123' } }), live());
+  const a = collect(fakeIo({ env: { ANTHROPIC_API_KEY: FAKE_ANTHROPIC, GH_TOKEN: FAKE_GITHUB } }), live());
   assert.ok(!SECRET.test(JSON.stringify(a)), JSON.stringify(a));
   assert.ok(!JSON.stringify(a).includes('secret'));
 });
