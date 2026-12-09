@@ -36,12 +36,6 @@ test('a relay started on Node, as the supervisor or as the relay itself, says th
   assert.match(r.out, /^Building58 runs on Bun\. Install Bun 1\.4 or later \(https:\/\/bun\.sh\), then start the room with bun run office/m);
 });
 
-test(r.out), 'the relay on Node to listen');
-  assert.match(r.out, /This relay runs on Node, since a supervisor from before Building58 moved to Bun started it\. Stop the room and start it again with bun run office/);
-  const res = await fetch('http://127.0.0.1:' + port + '/health');
-  assert.strictEqual(res.status, 200);
-});
-
 test('a real relay, its supervisor and its session host all run on Bun', async (t) => {
   const R = await relay();
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
