@@ -59,7 +59,7 @@ test('a ticket is checked when it is filed', async (t) => {
       const r = await R.call('POST', '/tickets', { title: 'Waits on nothing', body: FOUR, blockedBy: [first, 'T-999'], priority: 'normal', kind: 'feature' }, who);
       assert.strictEqual(r.status, 400);
       assert.strictEqual(r.body.error, 'bad_blocker');
-      assert.match(r.body.message, /No such ticket: T-999\. .*ticket\.js list/);
+      assert.match(r.body.message, /No such ticket: T-999\. .*ticket\.ts list/);
     }
     assert.ok(!(await titles()).includes('Waits on nothing'));
   });

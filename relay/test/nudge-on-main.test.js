@@ -14,7 +14,7 @@ const idleDev = (commit) => ({ state: 'idle', lastActAt: now - 60 * 60000, onMai
 
 test('the nudge names ticket.ts not-needed with the ticket and the commit', () => {
   const text = nudgeText(task);
-  assert.match(text, /ticket\.js not-needed T-225 --commit <sha> --why/);
+  assert.match(text, /ticket\.ts not-needed T-225 --commit <sha> --why/);
   assert.match(text, /already on main|on main/);
   assert.match(text, /open the PR/);
 });

@@ -29,7 +29,7 @@ test('the manager\'s brief and the CLI hint tell it a note needs --ids or --key'
   const brief = require('../manager-brief.js').managerBrief({ cli: 'relay/ticket.ts', skills: '' });
   assert.match(brief, /manager note --ids \S+ --body/);
   assert.match(brief, /--key/);
-  assert.match(require('fs').readFileSync(require('path').join(__dirname, '..', 'ticket.ts'), 'utf8'), /Use: ticket\.js manager note --ids \S+ \(or --key STALL\)/);
+  assert.match(require('fs').readFileSync(require('path').join(__dirname, '..', 'ticket.ts'), 'utf8'), /Use: ticket\.ts manager note --ids \S+ \(or --key STALL\)/);
 });
 
 test('an id with no digit, or a PR url with more after it, is not recorded as something that can close', () => {

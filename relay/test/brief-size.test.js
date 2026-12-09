@@ -45,7 +45,7 @@ test('the Dev brief says at the start that a change to the baked room needs a ba
   const brief = tasks.briefing(widest);
   assert.match(brief, /adds, moves or removes a solid part of the main floor/);
   assert.match(brief, /no session can run/);
-  assert.match(brief, /ticket\.js post 999 with a text in single quotes that starts with @Lead and says the ticket needs a bake/);
+  assert.match(brief, /ticket\.ts post 999 with a text in single quotes that starts with @Lead and says the ticket needs a bake/);
   assert.match(brief, /Start the PR body with "Needs a bake"/);
   assert.ok(brief.indexOf('needs a bake') < brief.indexOf('open a pull request against'), 'it comes before the PR step');
   assert.doesNotMatch(tasks.briefing(Object.assign({}, widest, { ticket: null })), /needs a bake/, 'with no ticket there is nothing to post on');

@@ -20,12 +20,12 @@ test('a changed container start file says the container must restart', () => {
   const words = update.onceWords(update.onceIn(['relay/container-forward.js', 'relay/update.js']));
   assert.match(words, /relay\/container-forward\.js changed too\. It runs only when the container starts, so restart the container, or rebuild the image and start it, to use the new code\./);
   assert.doesNotMatch(words, /stop the relay yourself/);
-  assert.match(update.onceWords(update.onceIn(['relay/container-setup.ts', 'relay/container-forward.js'])), /container-forward\.js and relay\/container-setup\.js changed too\. They run only when the container starts/);
+  assert.match(update.onceWords(update.onceIn(['relay/container-setup.ts', 'relay/container-forward.js'])), /container-forward\.js and relay\/container-setup\.ts changed too\. They run only when the container starts/);
 });
 
 test('a relay start file keeps its own words, and both kinds together give both', () => {
   assert.match(update.onceWords(['relay/supervisor.js']), /^ relay\/supervisor\.js changed too\. It runs until you stop the relay yourself, so stop and start it once to use the new code\.$/);
   const both = update.onceWords(['relay/supervisor.js', 'relay/container-setup.ts']);
-  assert.match(both, /stop and start it once to use the new code\. relay\/container-setup\.js changed too/);
+  assert.match(both, /stop and start it once to use the new code\. relay\/container-setup\.ts changed too/);
   assert.strictEqual(update.onceWords([]), '');
 });

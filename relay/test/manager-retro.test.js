@@ -131,8 +131,8 @@ test('the manager\'s token has nothing to post before a retro started', async (t
 
 test('the retro prompt runs ticket.ts with bun, never node', () => {
   const text = require('../manager-retro.js').promptText({ numbers: [], problems: [] }, 'weekly', true);
-  assert.match(text, /bun ticket\.js manager \(stalls\), bun ticket\.js jams 7d and bun ticket\.js metrics 7d/);
-  assert.match(text, /Post them with bun ticket\.js manager retro --body -/);
-  assert.match(text, /run bun ticket\.js manager retro --none/);
-  assert.doesNotMatch(text, /\bnode ticket\.js/);
+  assert.match(text, /bun ticket\.ts manager \(stalls\), bun ticket\.ts jams 7d and bun ticket\.ts metrics 7d/);
+  assert.match(text, /Post them with bun ticket\.ts manager retro --body -/);
+  assert.match(text, /run bun ticket\.ts manager retro --none/);
+  assert.doesNotMatch(text, /\bnode ticket\.ts/);
 });

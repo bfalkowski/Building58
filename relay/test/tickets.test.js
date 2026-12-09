@@ -287,7 +287,7 @@ for (const [name, store] of [['local', ''], ['memory', path.join(__dirname, 'mem
       const pm = (await call('GET', '/terminals')).body.terminals.find((x) => x.id === r.body.terminal);
       assert.strictEqual(pm.role, 'pm');
       const screen = await until(async () => { const s = await R.screen(pm.id); return /GOT\[[^\]\r\n]*\]/.test(s) && s; }, 'the whole brief');
-      assert.match(screen, /product manager[\s\S]*ticket\.js create[\s\S]*A radio/);
+      assert.match(screen, /product manager[\s\S]*ticket\.ts create[\s\S]*A radio/);
       // Claude Code reads about 1024 bytes at a time (T-34). The brief is longer than that since it says
       // how to order the work (T-46), so the relay types it as one paste, which arrives whole.
       assert.ok(screen.includes('PASTED GOT[You are the product manager'), 'the brief went in as one paste');
@@ -812,8 +812,8 @@ for (const [name, store] of [['local', ''], ['github', path.join(__dirname, '..'
     assert.match(cli('show', quiet.id), /\n\n\(no body\)\n$/);
 
     const fails = (...args) => { try { cli(...args); } catch (e) { return e.stderr; } assert.fail('it showed: ' + args.join(' ')); };
-    assert.match(fails('show', 'T-999'), /No ticket T-999 on this board\. ticket\.js list shows the ids\./);
-    assert.match(fails('show'), /Use: ticket\.js create/);
+    assert.match(fails('show', 'T-999'), /No ticket T-999 on this board\. ticket\.ts list shows the ids\./);
+    assert.match(fails('show'), /Use: ticket\.ts create/);
   });
 }
 // A ticket's labels sort the Board. The person adds and changes them at any status; a session files

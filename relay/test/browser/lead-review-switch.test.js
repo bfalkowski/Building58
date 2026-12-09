@@ -19,7 +19,7 @@ pageTest('Let the Lead start reviews shows under The Lead, starts off, and turns
   const box = page.locator('#set-cfg-trust label', { hasText: 'Let the Lead start reviews' }).locator('input[type="checkbox"]');
   await box.waitFor();
   assert.strictEqual(await box.isChecked(), false, 'off by default');
-  assert.match(await page.locator('#set-cfg-trust .set-row', { hasText: 'Let the Lead start reviews' }).innerText(), /ticket\.js review/);
+  assert.match(await page.locator('#set-cfg-trust .set-row', { hasText: 'Let the Lead start reviews' }).innerText(), /ticket\.ts review/);
   const saved = () => page.waitForResponse((r) => r.request().method() !== 'GET' && /\/settings/.test(r.url()));
   await Promise.all([saved(), box.check()]);
   assert.strictEqual(await value(), true);

@@ -44,7 +44,7 @@ function originalOf(worktree, dir, ours) {
 }
 
 function runsHold(orig) {
-  try { return /push-hold\.js/.test(fs.readFileSync(path.join(orig, 'pre-push'), 'utf8')); } catch (e) { return false; }
+  try { return /push-hold\.[jt]s/.test(fs.readFileSync(path.join(orig, 'pre-push'), 'utf8')); } catch (e) { return false; }
 }
 
 function ensure(worktree, dir) {

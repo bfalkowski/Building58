@@ -49,11 +49,6 @@
       "count": 1
     }
   },
-  "relay/server.ts": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
   "relay/session-host.ts": {
     "local/no-comments": {
       "count": 4
@@ -82,6 +77,11 @@
   "relay/update.js": {
     "local/no-comments": {
       "count": 1
+    }
+  },
+  "relay/worker.ts": {
+    "local/no-comments": {
+      "count": 4
     }
   },
   "relay/world.ts": {

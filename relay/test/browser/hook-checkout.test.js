@@ -27,7 +27,7 @@ pageTest('the room bar warns about hooks from another checkout, with the command
   const warn = p.page.locator('#cc-hooks-warn');
   await warn.waitFor();  // the panel reads /terminals every 2 seconds
   const text = await warn.innerText();
-  assert.match(text, /\/old\/building58-worker-sessions\/relay\/office-hook\.js/);
+  assert.match(text, /\/old\/building58-worker-sessions\/relay\/office-hook\.ts/);
   assert.ok(text.includes('cd ' + fs.realpathSync(ROOT) + ' && RELAY_KEY=<your relay key> bun run office:hooks'), text);
   assert.ok(!(await p.page.content()).includes('secret-hook-key'), 'the key never reaches the page');
   assert.strictEqual(await p.page.locator('#office-notes #cc-hooks-warn').count(), 1, 'it shows once, under the room bar');

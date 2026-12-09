@@ -11,7 +11,7 @@ const DIR = path.join(REPO, 'docs', 'agents');
 const DOC = fs.readdirSync(DIR).filter((f) => f.endsWith('.md')).map((f) => fs.readFileSync(path.join(DIR, f), 'utf8')).join('\n');
 const SOURCE = fs.readFileSync(path.join(REPO, 'relay', 'ticket.ts'), 'utf8');
 const usage = SOURCE.split('\n').filter((l) => l.startsWith('//')).join('\n');
-const named = [...new Set([...DOC.matchAll(/relay\/ticket\.js ([a-z][a-z-]*)/g)].map((m) => m[1]))];
+const named = [...new Set([...DOC.matchAll(/relay\/ticket\.ts ([a-z][a-z-]*)/g)].map((m) => m[1]))];
 
 test('the doc names the ticket.ts commands the skills need', () => {
   for (const cmd of ['create', 'show', 'note', 'priority', 'order', 'blockers', 'close', 'not-needed', 'list']) {
@@ -22,7 +22,7 @@ test('the doc names the ticket.ts commands the skills need', () => {
 test('each ticket.ts command the doc names is in ticket.ts usage', () => {
   assert.ok(named.length > 0);
   for (const cmd of named) {
-    assert.ok(new RegExp('ticket\\.js ' + cmd + '\\b').test(usage), 'ticket.ts usage has no command ' + cmd);
+    assert.ok(new RegExp('ticket\\.ts ' + cmd + '\\b').test(usage), 'ticket.ts usage has no command ' + cmd);
   }
 });
 

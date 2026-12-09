@@ -23,7 +23,7 @@ test('the Lead\'s brief names priority and order only while the switch is on', (
   for (const opts of [{}, { merge: true }, { autopilot: true }]) {
     const off = leadBrief('/r/relay', opts), on = leadBrief('/r/relay', { ...opts, order: true });
     assert.ok(on.includes(LINE), JSON.stringify(opts));
-    assert.ok(!off.includes(LINE) && !/ticket\.js priority|set by the person/.test(off), 'off, it says nothing more: ' + JSON.stringify(opts));
+    assert.ok(!off.includes(LINE) && !/ticket\.ts priority|set by the person/.test(off), 'off, it says nothing more: ' + JSON.stringify(opts));
     assert.strictEqual(on.replace(ORDER, ''), off, 'the switch adds the line and changes nothing else');
   }
 });

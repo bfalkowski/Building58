@@ -259,7 +259,7 @@ test('a Dev that says its work is on main with a commit is handed over with that
   const { dev, say, parked, lastMove } = await rig(t);
   await say(dev, 'Stop', { on_main: '7db2737' });
   const p = await parked();
-  assert.match(lastMove(p).note, /^Autopilot: Its Dev says the work is already on main in commit 7db2737, so this is not a stall: it can close the ticket with ticket\.js not-needed T-\d+ --commit 7db2737 --why\.$/);
+  assert.match(lastMove(p).note, /^Autopilot: Its Dev says the work is already on main in commit 7db2737, so this is not a stall: it can close the ticket with ticket\.ts not-needed T-\d+ --commit 7db2737 --why\.$/);
 });
 
 // Ticket 641: the Dev's first step after the hand-over is ticket.ts not-needed, whose PreToolUse hook comes

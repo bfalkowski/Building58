@@ -28,7 +28,7 @@ const OFFENDERS = [
 ];
 
 const RUNS_NODE = /execFileSync\(\s*('node'|"node"|'bun'|"bun"|bun\(\)|process\.execPath|'\/bin\/sh')/;
-const NAMES_CLI = /ticket\.js|\bCLI\b/;
+const NAMES_CLI = /ticket\.ts|\bCLI\b/;
 
 function syncTicketCalls(source) {
   return source.split('\n').map((text, i) => ({ line: i + 1, text })).filter((l) => RUNS_NODE.test(l.text) && NAMES_CLI.test(l.text));

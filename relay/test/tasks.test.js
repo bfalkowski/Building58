@@ -26,13 +26,13 @@ test('tasks', async (t) => {
     assert.doesNotMatch(out, /PR title/, 'a task with no ticket has no number to put in the title');
     // Typed raw, Claude Code reads a long brief about 1024 bytes at a time and keeps only the last piece.
     assert.match(out, /PASTED GOT\[Your task is to build this now/, 'the brief goes in as one paste');
-    assert.match(out, /ticket\.js create "Title" --body - <<'EOF'/, 'it files other work with the body on stdin (T-49)');
+    assert.match(out, /ticket\.ts create "Title" --body - <<'EOF'/, 'it files other work with the body on stdin (T-49)');
     assert.doesNotMatch(out, /--body "/, 'never in double quotes');
     // T-239: a change to CLAUDE.md or the constitution makes the whole PR wait on the person, so it goes elsewhere.
     assert.match(out, /leave CLAUDE\.md and docs\/constitution\.md out of this pull request/, 'the code PR stays free of the two files');
     assert.match(out, /create "CLAUDE\.md and constitution updates"/, 'the wording goes to the grouped ticket');
-    assert.match(out, /ticket\.js list first\. If a ticket in Triage or Ready has a title that starts with "CLAUDE\.md and constitution updates", that open ticket gathers these changes and you cannot edit it, so run bun \S+ticket\.js post with its id/, 'it posts on any open grouped ticket\'s own channel, a dated one or another Dev\'s too');
-    assert.match(out, /If none is open, run bun \S+ticket\.js create "CLAUDE\.md and constitution updates"/, 'it files one only if none is open');
+    assert.match(out, /ticket\.ts list first\. If a ticket in Triage or Ready has a title that starts with "CLAUDE\.md and constitution updates", that open ticket gathers these changes and you cannot edit it, so run bun \S+ticket\.ts post with its id/, 'it posts on any open grouped ticket\'s own channel, a dated one or another Dev\'s too');
+    assert.match(out, /If none is open, run bun \S+ticket\.ts create "CLAUDE\.md and constitution updates"/, 'it files one only if none is open');
     assert.match(out, /starts with @Lead and names your branch and the PR/, 'it mentions the Lead, so a running Lead is told');
     assert.match(out, /cannot ship without the wording/, 'unless the code cannot ship without it');
     // Review of T-239: Already filed also answers for a started or rejected ticket, which nobody can edit.

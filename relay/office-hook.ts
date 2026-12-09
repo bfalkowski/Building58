@@ -380,7 +380,7 @@ function hookCheckout() {
       for (const h of (m && Array.isArray(m.hooks)) ? m.hooks : []) {
         const c = String((h && h.command) || '');
         if (!c.includes(MARK)) continue;
-        const q = c.match(/'([^']*office-hook\.js)'/) || c.match(/"([^"]*office-hook\.js)"/) || c.match(/(\S*office-hook\.js)/);
+        const q = c.match(/'([^']*office-hook\.[jt]s)'/) || c.match(/"([^"]*office-hook\.[jt]s)"/) || c.match(/(\S*office-hook\.[jt]s)/);
         if (q && path.isAbsolute(q[1])) found.add(real(q[1]));
       }
     }

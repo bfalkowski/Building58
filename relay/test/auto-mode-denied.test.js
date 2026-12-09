@@ -26,7 +26,7 @@ test('a refusal is its own Needs you kind: the session, the command and the reas
   const seat = { terminal: 'aaaaaaaaaaaa', who: 'Ada', role: 'reviewer', live: 'idle', cause: null, message: null, screen: null, task: null, stuckWhy: null, denied: { tool: 'Bash', command: 'node relay/ticket.ts verdict merge', reason: 'too risky' } };
   const [item] = listOf({ seats: [seat] });
   assert.strictEqual(item.kind, 'denied');
-  assert.match(item.line, /^Auto mode refused Ada: node relay\/ticket\.js verdict merge \(too risky\)\. /);
+  assert.match(item.line, /^Auto mode refused Ada: node relay\/ticket\.ts verdict merge \(too risky\)\. /);
   assert.deepStrictEqual(item.link, { terminal: 'aaaaaaaaaaaa' });
   assert.ok(KINDS.indexOf('denied') > KINDS.indexOf('question') && KINDS.indexOf('denied') < KINDS.indexOf('desks'));
   assert.deepStrictEqual(listOf({ seats: [{ ...seat, denied: null }] }), []);
@@ -60,7 +60,7 @@ test('through a real relay: a refusal shows on Needs you with the command, a new
   const [item] = await until(async () => { const found = await needs(); return found.length === 1 && found; }, 'the refusal on Needs you');
   assert.strictEqual(item.kind, 'denied');
   assert.strictEqual(item.terminal, s.id);
-  assert.match(item.line, /node relay\/ticket\.js verdict merge \(looked destructive\)/);
+  assert.match(item.line, /node relay\/ticket\.ts verdict merge \(looked destructive\)/);
   await hook({ hook_event_name: 'UserPromptSubmit' });
   await until(async () => (await needs()).length === 0, 'the refusal to clear once the session took a new turn');
 });

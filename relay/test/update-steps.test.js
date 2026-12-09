@@ -142,10 +142,10 @@ test('Update goes through merges one at a time, by itself', async (t) => {
     const r = await R.call('POST', '/update', {});
     assert.strictEqual(r.status, 202, r.body.message);
     assert.match(r.body.message, /PR 45, PR 46, PR 47/);
-    assert.match(r.body.message, /relay\/session-host\.js changed too/, 'the start names a file that loads once');
+    assert.match(r.body.message, /relay\/session-host\.ts changed too/, 'the start names a file that loads once');
     const g = await ended(/Update stopped at 2 of 3, PR 46/);
     assert.match(g.note, new RegExp('PR 46 \\(' + e.slice(0, 7) + '\\): the new relay failed its check, since it stopped with exit code 1\\. Update went back to ' + pr45.slice(0, 7) + ', so only that merge is out\\. PR 45 is in\\. PR 47 waits for the next Update\\.'));
-    assert.doesNotMatch(g.note, /session-host\.js/, 'PR 46 is out, so there is nothing new to stop and start for');
+    assert.doesNotMatch(g.note, /session-host\.ts/, 'PR 46 is out, so there is nothing new to stop and start for');
     assert.strictEqual(sh(dir, 'rev-parse', 'HEAD'), pr45, 'the folder is on PR 45, the merge before the broken one');
     assert.strictEqual(g.rollback.failed, e);
     assert.match(R.output(), /PR 46 breaks the relay/);

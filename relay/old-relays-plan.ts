@@ -16,7 +16,7 @@
 // counts as one on Node, so a relay from before the move to Bun is still found.
 import path from 'path';
 
-const SCRIPT = /^\S*(?:node|bun)\s+(\S*relay\/server\.js)(?=\s|$)/;
+const SCRIPT = /^\S*(?:node|bun)\s+(\S*relay\/server\.[jt]s)(?=\s|$)/;
 const ROW = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]+\s+\d{4})\s+(.*)$/;
 const DEFAULT_HOST = '127.0.0.1';
 const NAMES = ['HOME', 'RELAY_STATE_DIR', 'PORT', 'HOST', 'RELAY_WORLD', 'RELAY_WORKER'];

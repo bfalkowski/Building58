@@ -66,7 +66,7 @@ test('with no display, it prints the ssh -L command and does not say a browser w
 });
 
 test('with no display, the Bun helper gets the port and --no-open', { skip }, () => {
-  assert.match(run(true), /BUN relay\/github-app\.js create --env \.env --port 47123 --no-open/);
+  assert.match(run(true), /BUN relay\/github-app\.ts create --env \.env --port 47123 --no-open/);
 });
 
 test('with no display, it prints the room tunnel and the links, and opens nothing', { skip }, () => {

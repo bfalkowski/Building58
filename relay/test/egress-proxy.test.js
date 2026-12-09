@@ -164,7 +164,7 @@ test('compose.yaml sends the room through the egress service, which holds no tok
   assert.match(room, /CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"/);
   assert.match(room, /condition: service_healthy/);
   assert.match(egress, /EGRESS_MODE: \$\{EGRESS_MODE:-log\}/);
-  assert.match(egress, /relay\/egress-proxy\.js/);
+  assert.match(egress, /relay\/egress-proxy\.ts/);
   assert.doesNotMatch(egress, /env_file/, 'the proxy must not receive .env, where the tokens are');
   assert.match(fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8'), /install -d -o node -g node [^\n]*\/home\/node\/egress/);
 });

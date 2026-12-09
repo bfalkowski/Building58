@@ -361,6 +361,6 @@ test('the unstick prompt tells the Lead to send a kind with ticket.ts stuck, whi
   const config = require('../config.js'), get = config.get;
   config.get = (n) => (n === 'leadUnstick' ? true : get(n));
   try {
-    assert.match(require('../lead-check.ts').prompt([], 'x', 'office'), /ticket\.js stuck and a --kind/);
+    assert.match(require('../lead-check.ts').prompt([], 'x', 'office'), /ticket\.ts stuck and a --kind/);
   } finally { config.get = get; }
 });
