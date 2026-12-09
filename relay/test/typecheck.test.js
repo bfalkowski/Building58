@@ -104,7 +104,7 @@ test('syntax Node cannot strip, and ESM in a .ts file the package runs as Common
 });
 
 test('a relay .mts file runs under node with no build step, and a CommonJS file requires it', () => {
-  const run = spawnSync(process.execPath, ['-e', "const o = require('./relay/owed-first.mts'); const l = [{ id: 'b', bringBack: { at: 2 } }, { id: 'a', bringBack: { at: 1, error: 'wip_limit' } }, { id: 'c' }]; console.log(o.oldest(l).id + ' ' + o.canStart(l).id)"], { cwd: ROOT, encoding: 'utf8' });
+  const run = spawnSync(process.execPath, ['-e', "const o = require('./relay/owed-first.ts'); const l = [{ id: 'b', bringBack: { at: 2 } }, { id: 'a', bringBack: { at: 1, error: 'wip_limit' } }, { id: 'c' }]; console.log(o.oldest(l).id + ' ' + o.canStart(l).id)"], { cwd: ROOT, encoding: 'utf8' });
   assert.strictEqual(run.status, 0, run.stderr);
   assert.strictEqual(run.stdout.trim(), 'a b');
   assert.ok(Number(process.versions.node.split('.')[0]) >= 24, 'checked on Node ' + process.versions.node);
