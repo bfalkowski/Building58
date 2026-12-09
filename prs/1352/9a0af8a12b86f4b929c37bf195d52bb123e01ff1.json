@@ -1,0 +1,66 @@
+{
+  "exhibit_version": "0.1.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "89e9aa707de9dabd78901e66696d9f4402bd41ffc0745348d5b331237296b8d6"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1352,
+  "base": "044ee78bf4046cd1d8e1c8fd8d742ab64967018b",
+  "head": "9a0af8a12b86f4b929c37bf195d52bb123e01ff1",
+  "classification": {
+    "kinds": [
+      "docs"
+    ],
+    "risk": "low",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "probe",
+      "params": {
+        "name": "openapi",
+        "run": "bun install --frozen-lockfile --ignore-scripts && bun relay/test/run.js relay/test/openapi.test.js"
+      },
+      "kinds": [
+        "docs"
+      ],
+      "status": "failed",
+      "details": {
+        "exit_code": 1,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/openapi/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 493
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "probe",
+      "name": "openapi",
+      "status": "failed",
+      "how_to_fix": "The probe openapi ran \"bun install --frozen-lockfile --ignore-scripts && bun relay/test/run.js relay/test/openapi.test.js\" in the head worktree and exited with code 1. Read its output in .exhibit/probes/openapi/output.log. Fix the change, and run exhibit check again."
+    }
+  ],
+  "checks_by_author": {
+    "builder": 1,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "node": "26.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-09T17:55:33.799Z"
+}
