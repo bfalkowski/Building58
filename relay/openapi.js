@@ -51,6 +51,7 @@ const TAGS = {
   'old-relays': ['Old relays', 'Other relays that still run on this room\'s state folder, and stopping one.'],
   'pr-watch': ['PR watch', 'The PR watch, and each task with an open PR that it looks at.'],
   pause: ['Pause', 'Pausing and resuming all Claude work in the room.'],
+  about: ['About', 'What the running room is: its code, image, runtime, limits and safety switches.'],
   ready: ['Ready to merge', 'Marking a PR ready to merge.'],
   reviews: ['Reviews', 'The automatic reviews of PRs.'],
   rules: ['Standing rules', 'The rules the person sets for a while, which each new brief carries while they are in force.'],

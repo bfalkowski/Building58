@@ -13,7 +13,7 @@ const ids = (re) => [...html.matchAll(re)].map((m) => m[1]);
 test('every entry in config.js has a tab that exists', () => {
   const known = new Set(config.TABS.map((t) => t.id));
   for (const s of config.SETTINGS) assert.ok(known.has(s.tab), s.name + ' has no tab, or one that is not in TABS: ' + s.tab);
-  for (const t of config.TABS) assert.ok(config.SETTINGS.some((s) => s.tab === t.id) || t.id === 'trust', 'the tab ' + t.id + ' holds no setting');
+  for (const t of config.TABS) assert.ok(config.SETTINGS.some((s) => s.tab === t.id) || ['trust', 'about'].includes(t.id), 'the tab ' + t.id + ' holds no setting');
 });
 
 test('the window has one tab button, one panel and one place for settings for each tab, in order', () => {
