@@ -1,6 +1,6 @@
 {
   "name": "building58",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "description": "Rooms where Claude Code sessions work as a squad, drawn in 3D, with an HTTP relay.",
   "license": "PolyForm-Noncommercial-1.0.0",
