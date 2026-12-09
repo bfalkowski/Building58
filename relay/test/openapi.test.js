@@ -16,8 +16,8 @@ const routes = () => JSON.parse(fs.readFileSync(PAGE, 'utf8'));
 const spec = () => JSON.parse(fs.readFileSync(OUT, 'utf8'));
 const ops = (s) => Object.entries(s.paths).flatMap(([p, o]) => Object.entries(o).map(([m, op]) => ({ method: m.toUpperCase(), path: p, op })));
 
-test('docs/openapi.json is what npm run openapi builds from the route rows', () => {
-  assert.strictEqual(fs.readFileSync(OUT, 'utf8'), render(), 'docs/openapi.json is out of date. Run npm run openapi.');
+test('docs/openapi.json is what bun run openapi builds from the route rows', () => {
+  assert.strictEqual(fs.readFileSync(OUT, 'utf8'), render(), 'docs/openapi.json is out of date. Run bun run openapi.');
 });
 
 test('the document is well formed: a version, every path parameter declared, unique operation ids, and every $ref found', () => {

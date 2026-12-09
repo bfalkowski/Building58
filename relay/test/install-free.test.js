@@ -1,14 +1,14 @@
 // The dependency policy (CLAUDE.md, docs/constitution.md article 9). Each runtime dependency is named in
-// article 9, at an exact version that package-lock.json holds. Each library the pages load from a CDN names an exact version and carries its
+// article 9, at an exact version that bun.lock holds. Each library the pages load from a CDN names an exact version and carries its
 // hash, so the browser refuses a CDN file that changed. Each is also in devDependencies at the same
-// version, so npm audit (.github/workflows/audit.yml) checks what the page runs.
+// version, so bun audit (.github/workflows/audit.yml) checks what the page runs.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 
-const { listed, problems } = require('./dependency-policy.js');
+const { listed, problems, parseLock, lockedVersion } = require('./dependency-policy.js');
 
 const REPO = path.join(__dirname, '..', '..');
 const CDNS = ['cdn.jsdelivr.net', 'unpkg.com', 'cdnjs.cloudflare.com', 'esm.sh', 'cdn.skypack.dev', 'ga.jspm.io'];
@@ -37,8 +37,8 @@ function filesIn(dir) {
 
 test('each runtime dependency is on the list in article 9, at an exact locked version, and the lockfile is there', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
-  const lockPath = path.join(REPO, 'package-lock.json');
-  const lock = fs.existsSync(lockPath) ? JSON.parse(fs.readFileSync(lockPath, 'utf8')) : null;
+  const lockPath = path.join(REPO, 'bun.lock');
+  const lock = fs.existsSync(lockPath) ? parseLock(fs.readFileSync(lockPath, 'utf8')) : null;
   const names = listed(fs.readFileSync(path.join(REPO, 'docs', 'constitution.md'), 'utf8'));
   assert.deepStrictEqual(problems(pkg.dependencies, names, lock), []);
 });
@@ -109,11 +109,11 @@ function pkgOf(url) {
   return m ? { name: m[1], version: m[2] } : null;
 }
 
-test('each library the page loads from a CDN is in devDependencies at the same version, so npm audit checks it', () => {
+test('each library the page loads from a CDN is in devDependencies at the same version, so bun audit checks it', () => {
   assert.deepStrictEqual(pkgOf('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'), { name: 'three', version: '0.128.0' });
   assert.deepStrictEqual(pkgOf('https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.js'), { name: '@xterm/xterm', version: '5.5.0' });
   const dev = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8')).devDependencies || {};
-  const lock = JSON.parse(fs.readFileSync(path.join(REPO, 'package-lock.json'), 'utf8')).packages || {};
+  const lock = parseLock(fs.readFileSync(path.join(REPO, 'bun.lock'), 'utf8'));
   const found = [];
   let seen = 0;
   for (const top of ['office', 'shared']) {
@@ -125,11 +125,11 @@ test('each library the page loads from a CDN is in devDependencies at the same v
         const p = pkgOf(m[0]);
         if (!p) continue;
         seen++;
-        const locked = (lock['node_modules/' + p.name] || {}).version;
-        if (dev[p.name] !== p.version || locked !== p.version) found.push(path.relative(REPO, file) + ': ' + p.name + '@' + p.version + ', package.json has ' + dev[p.name] + ', package-lock.json has ' + locked);
+        const locked = lockedVersion(lock, p.name);
+        if (dev[p.name] !== p.version || locked !== p.version) found.push(path.relative(REPO, file) + ': ' + p.name + '@' + p.version + ', package.json has ' + dev[p.name] + ', bun.lock has ' + locked);
       }
     }
   }
   assert.ok(seen > 0, 'the scan finds the CDN links the room page loads');
-  assert.deepStrictEqual(found, [], 'Put the same version in devDependencies and run npm install, so npm audit (.github/workflows/audit.yml) checks what the page runs.');
+  assert.deepStrictEqual(found, [], 'Put the same version in devDependencies and run bun install, so bun audit (.github/workflows/audit.yml) checks what the page runs.');
 });

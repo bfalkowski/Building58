@@ -21,7 +21,6 @@ const STUBS = {
   docker: '#!/bin/sh\n[ "$1 $2" = "compose logs" ] && printf "Repos: none\\nSkills: none\\n"\nexit 0\n',
   curl: '#!/bin/sh\nexit 0\n',
   bun: '#!/bin/sh\n[ "$1" = "-e" ] && { echo 1; exit 0; }\necho "BUN $*"\nexit 0\n',
-  npm: '#!/bin/sh\nexit 0\n',
   open: '#!/bin/sh\necho OPENED "$@"\n',
 };
 

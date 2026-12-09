@@ -144,7 +144,7 @@ async function handle(req, res, channel, rest, ctx) {
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (req.method !== 'GET') { ctx.problem(res, 404, 'not_found', 'Needs you answers GET only.'); return true; }
   if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person reads Needs you.'); return true; }
-  if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'Needs you needs the terminal. Start the relay with npm run office, or with RELAY_TERMINAL=1.'); return true; }
+  if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'Needs you needs the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
   const items = itemsOf(channel, Date.now()).shown;
   ctx.send(res, 200, { ok: true, at: new Date().toISOString(), count: items.length, items });
   return true;

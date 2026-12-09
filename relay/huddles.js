@@ -298,7 +298,7 @@ async function handle(req, res, channel, rest, ctx) {
   if (rest !== '/huddle') { ctx.problem(res, 404, 'not_found', 'Unknown huddle route.'); return true; }
   const deny = terminal.localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
-  if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'A huddle needs the terminal. Start the relay with npm run office, or with RELAY_TERMINAL=1.'); return true; }
+  if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'A huddle needs the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
   let out;
   if (req.method === 'GET') out = [200, status(channel)];
   else if (req.method === 'POST') out = await start(channel, await ctx.readJson(req));

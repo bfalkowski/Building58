@@ -1,10 +1,10 @@
 // The dependency policy (docs/constitution.md article 9): each runtime dependency is named in the
-// constitution, at an exact version that package-lock.json holds. These tests run the check on small
+// constitution, at an exact version that bun.lock holds. These tests run the check on small
 // examples, so a package that is not on the list fails here before it fails in review.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { listed, problems } = require('./dependency-policy.js');
+const { listed, problems, parseLock, lockedVersion } = require('./dependency-policy.js');
 
 const ARTICLE = [
   '### 8. Something else', '', '- `ignored` not in article 9', '',
@@ -13,7 +13,7 @@ const ARTICLE = [
   '- `@scope/name`: a scoped one.', '',
   '### 10. Next', '', '- `also-ignored` not in article 9',
 ].join('\n');
-const lock = (deps) => ({ packages: Object.fromEntries(Object.entries(deps).map(([k, v]) => ['node_modules/' + k, { version: v }])) });
+const lock = (deps) => ({ packages: Object.fromEntries(Object.entries(deps).map(([k, v]) => [k, [k + '@' + v, '', {}, 'sha512-x']])) });
 
 test('listed reads the package names in article 9 and no other article', () => {
   assert.deepStrictEqual(listed(ARTICLE), ['left-pad', '@scope/name']);
@@ -41,9 +41,16 @@ test('a range instead of an exact version fails', () => {
 
 test('a version the lockfile does not hold fails', () => {
   const found = problems({ 'left-pad': '1.3.0' }, ['left-pad'], lock({ 'left-pad': '1.2.0' }));
-  assert.match(found.join('\n'), /package-lock\.json/);
+  assert.match(found.join('\n'), /bun\.lock/);
 });
 
 test('a missing lockfile fails', () => {
-  assert.match(problems({}, [], null).join('\n'), /package-lock\.json/);
+  assert.match(problems({}, [], null).join('\n'), /bun\.lock/);
+});
+
+test('parseLock reads bun.lock, commas after the last item and all, and lockedVersion finds a scoped name', () => {
+  const text = '{\n  "lockfileVersion": 2,\n  "packages": {\n    "@scope/name": ["@scope/name@2.0.1", "", {}, "sha512-x"],\n  },\n}\n';
+  const parsed = parseLock(text);
+  assert.strictEqual(lockedVersion(parsed, '@scope/name'), '2.0.1');
+  assert.strictEqual(lockedVersion(parsed, 'left-pad'), undefined);
 });

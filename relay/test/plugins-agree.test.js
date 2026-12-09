@@ -63,8 +63,8 @@ test('the weekly workflow runs the update check and opens or updates one pull re
   const text = read('docs/plugin-updates.yml');
   assert.match(text, /schedule:\s+- cron: '[^']+ \* \* 1'/, 'weekly');
   assert.match(text, /workflow_dispatch:/);
-  assert.match(text, /node relay\/plugin-updates\.js > updates\.json/);
-  assert.match(text, /node relay\/plugin-updates\.js --write "\$name"/);
+  assert.match(text, /bun relay\/plugin-updates\.js > updates\.json/);
+  assert.match(text, /bun relay\/plugin-updates\.js --write "\$name"/);
   assert.match(text, /plugin-updates\/\$name/, 'one branch for each plugin');
   assert.match(text, /gh pr edit "\$branch"[\s\S]*gh pr create/, 'an open pull request is updated, not opened twice');
   assert.match(text, /Move \$name to \$to \(pinned \$from\)/);

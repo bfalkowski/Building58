@@ -443,7 +443,7 @@ async function handle(req, res, channel, rest, ctx) {
   if (!route) { if (!/^\/chat(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown chat route.'); return true; }
   const deny = terminal.localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
-  if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'The chat board needs the terminal. Start the relay with npm run office, or with RELAY_TERMINAL=1.'); return true; }
+  if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'The chat board needs the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
   const [, name, verb] = route, url = new URL(req.url, 'http://relay');
   if (ctx.agent && req.method === 'POST' && (!name || verb)) { ctx.problem(res, 403, 'person_only', 'Only the person makes and deletes chat channels.'); return true; }
   let out;

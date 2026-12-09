@@ -36,7 +36,7 @@ test('a session started from a page reports to that page channel', async (t) => 
   assert.match(out, /--settings \{"statusLine":/);
 });
 
-// T-115: npm run office:hooks run inside a panel session took OFFICE_CHANNEL from the panel, and pinned
+// T-115: bun run office:hooks run inside a panel session took OFFICE_CHANNEL from the panel, and pinned
 // the global hooks to that page's channel, so every session from then on reported there. The panel
 // marks its channel with OFFICE_PANEL_CHANNEL, and --install leaves that one out. --channel picks one.
 test('office:hooks run inside a panel session does not pin that session channel', async (t) => {
@@ -54,7 +54,7 @@ test('office:hooks run inside a panel session does not pin that session channel'
   const cap = setTimeout(() => ctl.abort(), 30000);
   try { while (!both()) { const { value, done } = await reader.read(); if (done) break; text += dec.decode(value, { stream: true }); } } catch (e) { /* cut off by the cap */ } finally { clearTimeout(cap); ctl.abort(); }
   const out = screenOf();
-  // What the panel gave the session, as a shell in it would pass on to npm run office:hooks.
+  // What the panel gave the session, as a shell in it would pass on to bun run office:hooks.
   const given = (name) => { const m = out.match(new RegExp(name + ': (\\S+)\\r?\\n')); assert.ok(m, out); return m[1] === 'none' ? undefined : m[1]; };
   const inherited = { OFFICE_CHANNEL: given('office channel'), OFFICE_PANEL_CHANNEL: given('office panel channel') };
   assert.strictEqual(inherited.OFFICE_CHANNEL, 'my-project');

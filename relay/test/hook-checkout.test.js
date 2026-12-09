@@ -35,7 +35,7 @@ test('the relay says whether the global hooks run its own office-hook.js', async
   const c = r.body.hookCheckout;
   assert.deepStrictEqual([c.installed, c.match], [true, false]);
   assert.deepStrictEqual(c.from, [path.join(old, 'office-hook.js')]);
-  assert.strictEqual(c.fix, 'cd ' + path.dirname(path.dirname(own)) + ' && RELAY_KEY=<your relay key> npm run office:hooks');
+  assert.strictEqual(c.fix, 'cd ' + path.dirname(path.dirname(own)) + ' && RELAY_KEY=<your relay key> bun run office:hooks');
   assert.ok(!JSON.stringify(r.body).includes('secret-hook-key'), 'the key in the hook command never leaves the relay');
 
   // A hook written by hand with a relative path runs a file that depends on each session's folder,

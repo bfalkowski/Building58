@@ -3,7 +3,7 @@
 // exit code on, and when the limit in seconds passes it ends the command and its children and exits 124.
 // If wait.js itself gets SIGTERM, SIGINT or SIGHUP it ends the command and its children too, and exits
 // 128 plus the signal number, so a stopped wait never leaves the command running.
-//   bun relay/wait.js --limit 600 -- npm test
+//   bun relay/wait.js --limit 600 -- bun run test
 // Exit 2 means a wrong call: no limit, a limit that is not a number from 1 to 86400, or no command.
 // Exit 127 means the command could not start.
 'use strict';

@@ -1,4 +1,4 @@
-// What npm run office prints about the hooks when it leaves the room running.
+// What bun run office prints about the hooks when it leaves the room running.
 // The hooks in ~/.claude/settings.json serve one room, the default one: port 8787 and the state
 // folder ~/.office-world. A second room (another port or RELAY_STATE_DIR) gets no install line,
 // since installing would take the hooks away from the first. The key is never printed.

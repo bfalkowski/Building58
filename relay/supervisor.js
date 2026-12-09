@@ -68,7 +68,7 @@ function supervise(file) {
             console.error('Could not check out ' + good.slice(0, 7) + ', so the folder is as it was: ' + e.message + '. Starting the relay again on ' + String(commit).slice(0, 7) + '.');
             run(false, true); return;
           }
-          console.error('The folder is on ' + good.slice(0, 7) + ', but its packages do not match: ' + e.message + ' Run npm ci in the relay\'s folder.');
+          console.error('The folder is on ' + good.slice(0, 7) + ', but its packages do not match: ' + e.message + ' Run bun install in the relay\'s folder.');
         }
         if (stopping) { finish(0); return; }
         console.error('Rolled back to ' + good.slice(0, 7) + ', the last commit that passed. Starting the relay again.');
@@ -95,7 +95,7 @@ function supervise(file) {
       }
       if (!stopping) {
         console.error('\nThe relay stopped' + (code !== null ? ' with exit code ' + code : ' on ' + signal) + '. The lines above say why.');
-        console.error('Its sessions are saved. Start it again (npm run office, or bun relay/server.js) and they all come back.');
+        console.error('Its sessions are saved. Start it again (bun run office, or bun relay/server.js) and they all come back.');
       }
       finish(code === null ? (signal === 'SIGTERM' || signal === 'SIGINT' ? 0 : 1) : code);
     });

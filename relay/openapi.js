@@ -1,6 +1,6 @@
 // Builds docs/openapi.json, the relay's API as an OpenAPI 3.1 document, from the route tables in
 // relay/api-routes.json, the one place the routes are described. The document
-// carries a fixed version, since no pull request counts a version. npm run openapi writes the file, and
+// carries a fixed version, since no pull request counts a version. bun run openapi writes the file, and
 // relay/test/openapi.test.js checks that the file is what this builds, that each route in it answers,
 // and that real answers fit their schemas (docs/constitution.md, article 15).
 // Each operation's tag comes from the first part of its path, and TAGS gives each one the name and
@@ -133,7 +133,7 @@ function build(routes) {
       description: 'The relay passes commands to a world\'s page and runs the room: tickets, tasks, sessions and reviews. It answers this computer only. Each route\'s description says its fields, the tokens that reach it and its errors.',
       license: { name: 'PolyForm Noncommercial 1.0.0', identifier: 'PolyForm-Noncommercial-1.0.0' }
     },
-    servers: [{ url: 'http://localhost:8787', description: 'The relay on this computer. npm run office starts it on 8787.' }],
+    servers: [{ url: 'http://localhost:8787', description: 'The relay on this computer. bun run office starts it on 8787.' }],
     security: [{ relayKey: [] }, { relayKeyQuery: [] }, { relayKeyCookie: [] }, { sessionToken: [] }],
     tags: Object.values(TAGS).filter(([name]) => Object.values(paths).some((o) => Object.values(o).some((x) => x.tags[0] === name))).map(([name, description]) => ({ name, description })),
     paths: Object.fromEntries(Object.entries(paths).sort(([a], [b]) => a.localeCompare(b))),
@@ -158,7 +158,7 @@ if (require.main === module) {
   const want = render();
   if (process.argv.includes('--check')) {
     const have = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
-    if (have !== want) { console.error('docs/openapi.json is out of date. Run npm run openapi.'); process.exit(1); }
+    if (have !== want) { console.error('docs/openapi.json is out of date. Run bun run openapi.'); process.exit(1); }
   } else {
     fs.writeFileSync(OUT, want);
     console.log('Wrote docs/openapi.json, ' + Object.values(JSON.parse(want).paths).reduce((n, o) => n + Object.keys(o).length, 0) + ' operations.');

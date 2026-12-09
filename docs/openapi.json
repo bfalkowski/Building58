@@ -12,7 +12,7 @@
   "servers": [
     {
       "url": "http://localhost:8787",
-      "description": "The relay on this computer. npm run office starts it on 8787."
+      "description": "The relay on this computer. bun run office starts it on 8787."
     }
   ],
   "security": [
