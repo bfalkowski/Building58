@@ -2,7 +2,7 @@
 // oldest names the Dev owed longest. canStart names the one that can start once a desk is free: not one
 // the WIP limit holds, since a review of new work may be what frees that slot.
 // The owed task's own follow-up review is not new work, so it never waits here.
-// Node strips the types, so it runs with no build step, and the CommonJS files that require it get its types.
+// Bun runs it as it is, with no build step, and the CommonJS files that require it get its types.
 
 type BringBack = { at: number; error?: string; why?: string };
 type Owed = { state?: string; bringBack?: BringBack | null; [key: string]: any };

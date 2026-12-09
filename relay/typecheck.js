@@ -7,7 +7,7 @@
 // - a file has fewer errors than its count, so the count must come down in the same pull request
 //   (bun relay/typecheck.js --lower writes the lower counts, and nothing here ever raises one);
 // - any file uses syntax Node cannot strip or a module form tsconfig.json does not allow, whatever its
-//   count (ALWAYS: erasableSyntaxOnly and verbatimModuleSyntax), so a relay .mts file runs on Node with no build step;
+//   count (ALWAYS: erasableSyntaxOnly and verbatimModuleSyntax), so a relay .ts file runs with no build step;
 // - tsc reports an error with no file, such as a bad setting in tsconfig.json.
 // relay/test/typecheck.test.js fails when a count in tsc-baseline.json is higher than at the merge base with main.
 //
@@ -15,8 +15,8 @@
 //   bun relay/typecheck.js --lower   lowers each count to what tsc finds now
 //
 // A file renamed with git mv since the merge base with origin/main keeps its old file's count (renames,
-// carry), so a relay file renamed to .mts with some errors fixed passes, and --lower moves its count to
-// the new name. A .js file gone and a .mts, .ts or .cts file of the same name added counts as a rename
+// carry), so a relay file renamed to .ts with some errors fixed passes, and --lower moves its count to
+// the new name. A .js file gone and a .ts, .mts or .cts file of the same name added counts as a rename
 // even when typing it changed most lines, and so does any rename git finds. The ratchet test carries
 // renames the same way.
 //

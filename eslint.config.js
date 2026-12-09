@@ -19,7 +19,7 @@ module.exports = [
     }
   },
   {
-    // TypeScript files: a relay .mts file Node runs as it is, and the .d.ts files that type the page (tsconfig.json).
+    // TypeScript files: a relay .ts file Bun runs as it is, and the .d.ts files that type the page (tsconfig.json).
     files: ['**/*.ts', '**/*.mts', '**/*.cts'],
     languageOptions: { parser: tsParser, sourceType: 'module' }
   },
