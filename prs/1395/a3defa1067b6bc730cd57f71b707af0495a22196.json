@@ -1,0 +1,312 @@
+{
+  "exhibit_version": "0.1.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "89e9aa707de9dabd78901e66696d9f4402bd41ffc0745348d5b331237296b8d6"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1395,
+  "base": "66f641198b6eef91e0402ab3edc202169c73ba42",
+  "head": "a3defa1067b6bc730cd57f71b707af0495a22196",
+  "classification": {
+    "kinds": [
+      "code",
+      "docs",
+      "needs-you",
+      "relay-tests",
+      "test-helpers"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": true,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 1964,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 1966,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 1074701
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "openapi",
+        "run": "bun install --frozen-lockfile --ignore-scripts && bun relay/test/run.js relay/test/openapi.test.js"
+      },
+      "kinds": [
+        "docs"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/openapi/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 3698
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/browser/hook-checkout.test.js",
+          "relay/test/browser/page.js",
+          "relay/test/browser/wrong-key.test.js",
+          "relay/test/dependency-policy.js",
+          "relay/test/dependency-policy.test.js",
+          "relay/test/helpers.js",
+          "relay/test/hook-checkout.test.js",
+          "relay/test/hooks-on-bun.test.js",
+          "relay/test/install-deps.test.js",
+          "relay/test/install-free.test.js",
+          "relay/test/office-hint.test.js",
+          "relay/test/one-world-relay.test.js",
+          "relay/test/openapi.test.js",
+          "relay/test/plugins-agree.test.js",
+          "relay/test/runtime.test.js",
+          "relay/test/session-channel.test.js",
+          "relay/test/setup-headless.test.js",
+          "relay/test/typecheck.test.js"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/hook-checkout.test.js > the relay says whether the global hooks run its own office-hook.js",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/hooks-on-bun.test.js > on Node, office-hook.js --install says to use bun and leaves the settings alone",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/install-deps.test.js > a commit from before bun.lock, with only package-lock.json, installs with npm ci",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/install-deps.test.js > a failed install says what failed",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/install-deps.test.js > a rollback across a changed lockfile installs in the folder it went back to",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/install-deps.test.js > a rollback whose install fails is still on the earlier commit and still recorded",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/install-deps.test.js > keeps the dev tools when the folder has them",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/install-deps.test.js > runs bun install with no dev packages when bun.lock changed and the folder has none",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/install-free.test.js > each library the page loads from a CDN is in devDependencies at the same version, so bun audit checks it",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/install-free.test.js > each runtime dependency is on the list in article 9, at an exact locked version, and the lockfile is there",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/plugins-agree.test.js > the weekly workflow runs the update check and opens or updates one pull request for each plugin",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/runtime.test.js > a relay started on Node says the room runs on Bun, and stops with code 1",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/runtime.test.js > a relay that an older supervisor starts on Node after Update runs, and asks for a restart on Bun",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/setup-headless.test.js > with no display, the Bun helper gets the port and --no-open",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/typecheck.test.js > checkCommit checks a commit in a worktree: a new type error is a problem, and the folder does not move",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/dependency-policy.test.js > a missing lockfile fails",
+          "relay/test/dependency-policy.test.js > a range instead of an exact version fails",
+          "relay/test/dependency-policy.test.js > a runtime dependency on the list, at an exact locked version, passes",
+          "relay/test/dependency-policy.test.js > a runtime dependency that is not on the list fails",
+          "relay/test/dependency-policy.test.js > a version the lockfile does not hold fails",
+          "relay/test/dependency-policy.test.js > listed reads the package names in article 9 and no other article",
+          "relay/test/dependency-policy.test.js > no runtime dependency passes when the lockfile is there",
+          "relay/test/dependency-policy.test.js > parseLock reads bun.lock, commas after the last item and all, and lockedVersion finds a scoped name",
+          "relay/test/hooks-on-bun.test.js > a task's pre-push hook runs the push hold on the program that runs the relay, by full path",
+          "relay/test/hooks-on-bun.test.js > every hook in the settings runs office-hook.js with the full path of the bun that wrote them",
+          "relay/test/install-deps.test.js > runs nothing when the lockfile did not change",
+          "relay/test/install-free.test.js > each CDN file in office/ and shared/ carries its sha384 hash",
+          "relay/test/install-free.test.js > each CDN link in office/ and shared/ names an exact version",
+          "relay/test/install-free.test.js > package.json asks for a Node that is still supported",
+          "relay/test/office-hint.test.js > RELAY_ROOM_NAME cut in the middle of an emoji does not break the link",
+          "relay/test/office-hint.test.js > RELAY_ROOM_NAME is cut to 40 characters",
+          "relay/test/office-hint.test.js > RELAY_ROOM_NAME puts the encoded name in the opened and printed link, and nothing else",
+          "relay/test/office-hint.test.js > a second room on another port is told not to add the hooks, and its key is not printed",
+          "relay/test/office-hint.test.js > a second room with its own state folder is told not to add the hooks",
+          "relay/test/office-hint.test.js > the default room is told how to add the hooks, with a placeholder for the key",
+          "relay/test/office-hint.test.js > with no RELAY_ROOM_NAME the link has no name",
+          "relay/test/office-hint.test.js > with no room page on screen, the printed link has a placeholder, and only the browser gets the key",
+          "relay/test/one-world-relay.test.js > a RELAY_WORLD with no world.json, or that is not one folder name, stops the relay with a reason",
+          "relay/test/one-world-relay.test.js > a relay for a world with sessions has the room, and still serves only its world",
+          "relay/test/one-world-relay.test.js > a relay for a world without sessions serves it alone, and loads none of the room",
+          "relay/test/one-world-relay.test.js > a trailing slash on RELAY_WORLD, as tab completion gives, is the same world",
+          "relay/test/one-world-relay.test.js > relay/world.js starts the world on its own port",
+          "relay/test/one-world-relay.test.js > with no RELAY_WORLD, one relay serves every world, as before",
+          "relay/test/openapi.test.js > docs/openapi.json is what bun run openapi builds from the route rows",
+          "relay/test/openapi.test.js > each operation has its own description, and each tag a readable name and a description",
+          "relay/test/openapi.test.js > each request schema has an example, and each example fits its schema",
+          "relay/test/openapi.test.js > each security entry maps a scheme name to a list, and each name is a declared scheme",
+          "relay/test/openapi.test.js > real answers fit their schemas: tickets, tasks, sessions, the Floor, events and a command",
+          "relay/test/openapi.test.js > the build refuses a route with a parameter it has no pattern for",
+          "relay/test/openapi.test.js > the document is well formed: a version, every path parameter declared, unique operation ids, and every $ref found",
+          "relay/test/openapi.test.js > the relay refuses each request that breaks its schema: a wrong type with bad_type, a wrong value with the route's own error",
+          "relay/test/openapi.test.js > the relay serves docs/openapi.json, each route in it answers, and a made-up one does not",
+          "relay/test/plugins-agree.test.js > .claude/settings.json offers the listed plugins from the listed marketplaces",
+          "relay/test/plugins-agree.test.js > a plugin installed at another version or commit than the list shows both",
+          "relay/test/plugins-agree.test.js > each skill relay/config.js names for a role is in a plugin of the list, and each plugin is used",
+          "relay/test/plugins-agree.test.js > every plugin in the list is pinned to a version and a commit, in a marketplace the list names",
+          "relay/test/plugins-agree.test.js > the ROOM_PLUGINS default in .env.example is the list",
+          "relay/test/runtime.test.js > a fetch on Bun goes through HTTPS_PROXY to the egress proxy, which refuses a host off the list",
+          "relay/test/runtime.test.js > a real relay, its supervisor and its session host all run on Bun",
+          "relay/test/runtime.test.js > the relay asks other hosts with fetch only: Bun's node:https and node:tls skip HTTPS_PROXY",
+          "relay/test/session-channel.test.js > a session started from a page reports to that page channel",
+          "relay/test/session-channel.test.js > a session started with no global hooks has no relay key in its --settings",
+          "relay/test/session-channel.test.js > office:hooks run inside a panel session does not pin that session channel",
+          "relay/test/setup-headless.test.js > github-app.js create --no-open prints the link and starts no opener",
+          "relay/test/setup-headless.test.js > github-app.js create on a taken port says so plainly and exits 1",
+          "relay/test/setup-headless.test.js > with a display, it prints no ssh command and opens the link",
+          "relay/test/setup-headless.test.js > with no display, it prints the room tunnel and the links, and opens nothing",
+          "relay/test/setup-headless.test.js > with no display, it prints the ssh -L command and does not say a browser will open",
+          "relay/test/typecheck.test.js > a count that went up or a new file fails, a count that went down is found, and lowering never raises",
+          "relay/test/typecheck.test.js > a relay .mts file runs under node with no build step, and a CommonJS file requires it",
+          "relay/test/typecheck.test.js > a renamed file keeps its old count, and lowering moves the count to the new name",
+          "relay/test/typecheck.test.js > no count in tsc-baseline.json is higher than at the merge base with main",
+          "relay/test/typecheck.test.js > renames finds a file moved with git mv since a commit, with types added",
+          "relay/test/typecheck.test.js > run.js runs .test.ts and .test.mts files",
+          "relay/test/typecheck.test.js > syntax Node cannot strip, and ESM in a .ts file the package runs as CommonJS, fail whatever the baseline says",
+          "relay/test/typecheck.test.js > this checkout passes the type check, with the baseline at the counts tsc finds"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1074997
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]js$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 120
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "room-settings",
+        "run": "bun install --frozen-lockfile --ignore-scripts > /dev/null && HOME=\"$(mktemp -d)\" RELAY_ROLLBACK=1 RELAY_WORLD=office OFFICE_HOOK_URL=http://127.0.0.1:9/hook OFFICE_TICKET_TOKEN=probe OFFICE_ROOM_PROBE=1 CLAUDE_CODE_ROOM_PROBE=1 bun test --timeout=120000 relay/test/room-env.test.js relay/test/rollback.test.js relay/test/restart.test.js relay/test/review-link.test.js"
+      },
+      "kinds": [
+        "test-helpers"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/room-settings/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 150182
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "policy-change",
+      "status": "missing",
+      "how_to_fix": "This change edits evidence.yml, the policy that Exhibit checks changes against. A change to the policy always needs a person, so that a builder cannot change the rules to pass its own PR. Ask a maintainer to review the policy change."
+    }
+  ],
+  "checks_by_author": {
+    "builder": 5,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "node": "26.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-09T17:15:38.764Z"
+}
