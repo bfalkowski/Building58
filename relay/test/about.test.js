@@ -102,6 +102,12 @@ test('on a computer, not a container, there is no image, no limits and no /proc 
   assert.strictEqual(startOf(io, 1), null);
 });
 
+test('a container whose compose.yaml sets no RELAY_IN_CONTAINER is still a container, by the image\'s own code', () => {
+  const io = fakeIo({ env: { RELAY_IN_CONTAINER: '' }, files: { '/opt/building58/package.json': JSON.stringify({ version: '0.6.0' }) } });
+  const a = collect(io, live());
+  assert.deepStrictEqual([a.where.container, a.where.memoryGb, a.where.cpus, a.build.image && a.build.image.tag], [true, 12, 6, 'v0.7.1']);
+});
+
 test('the answer holds no key, even when the environment has one', () => {
   const a = collect(fakeIo({ env: { ANTHROPIC_API_KEY: FAKE_ANTHROPIC, GH_TOKEN: FAKE_GITHUB } }), live());
   assert.ok(!SECRET.test(JSON.stringify(a)), JSON.stringify(a));

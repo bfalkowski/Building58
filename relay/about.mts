@@ -19,7 +19,9 @@
 // It holds names and versions only: never a key, a token or a value from .env. collect() takes its readers
 // (io) and the relay's live views (live), so relay/test/about.test.js can give it made-up data. The relay's
 // CommonJS modules load only when the route answers, through createRequire, so loading this file starts nothing.
-// Only the person reads it: a session's token gets 401.
+// It is in a container when RELAY_IN_CONTAINER is 1 (compose.yaml) or the image's own copy of the code is in
+// /opt/building58, since a server's compose.yaml can be older than the repo's. Only the person reads it: a
+// session's token gets 401.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -126,7 +128,7 @@ function ghLogin(io: Io, home: string): string | null {
 const signIn = (env: Io['env']): string => (env.CLAUDE_CODE_OAUTH_TOKEN ? 'oauth' : env.ANTHROPIC_API_KEY ? 'api' : 'claude-login');
 
 function collect(io: Io, live: Live) {
-  const env = io.env, home = io.home(), inContainer = env.RELAY_IN_CONTAINER === '1', dir = live.relayDir || ROOT;
+  const env = io.env, home = io.home(), inContainer = env.RELAY_IN_CONTAINER === '1' || io.read(path.join(SEED, 'package.json')) !== null, dir = live.relayDir || ROOT;
   const relayCode = codeAt(io, dir);
   const image = inContainer ? codeAt(io, SEED) : null;
   const pkg = packageVersion(io, dir);
