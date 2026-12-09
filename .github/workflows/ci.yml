@@ -67,7 +67,7 @@ jobs:
   # job, not for all of them in a row. Each job is an arm64 runner, which costs less a minute than
   # x64 Linux, and GitHub rounds each job up to a minute.
   tests:
-    name: lint and npm test
+    name: lint and bun run test
     needs: changes
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 25
