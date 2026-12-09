@@ -1,7 +1,7 @@
 'use strict';
 // The type check (relay/typecheck.js, ticket 1385): tsc over relay/, office/ and shared/ against the
-// per-file counts in tsc-baseline.json, which may only go down. Also: a relay .mts file runs on Node with
-// no build step, syntax Node cannot strip always fails, run.js runs TypeScript test files, and Update's
+// per-file counts in tsc-baseline.json, which may only go down. Also: a relay .ts file with import and export runs
+// on Bun with no build step, syntax Node cannot strip always fails, run.js runs TypeScript test files, and Update's
 // check of a commit (checkCommit) finds a new type error without moving the folder. A file renamed with
 // git mv keeps its old count, Windows line ends parse, and a commit that changes bun.lock is
 // skipped, since its packages are not installed yet.
@@ -48,12 +48,12 @@ test('a count that went up or a new file fails, a count that went down is found,
 });
 
 test('a renamed file keeps its old count, and lowering moves the count to the new name', () => {
-  const carried = typecheck.carry({ 'relay/a.js': 5, 'relay/b.js': 2 }, { 'relay/a.mts': 'relay/a.js' });
-  assert.deepStrictEqual(carried, { 'relay/a.mts': 5, 'relay/b.js': 2 });
-  assert.deepStrictEqual(typecheck.compare(carried, { 'relay/a.mts': 3, 'relay/b.js': 2 }), { over: [], under: [{ file: 'relay/a.mts', was: 5, now: 3 }] });
-  assert.deepStrictEqual(typecheck.lowered(carried, { 'relay/a.mts': 3, 'relay/b.js': 2 }), { 'relay/a.mts': 3, 'relay/b.js': 2 });
-  assert.deepStrictEqual(typecheck.compare(carried, { 'relay/a.mts': 6, 'relay/b.js': 2 }).over, [{ file: 'relay/a.mts', was: 5, now: 6 }], 'a renamed file still may not gain errors');
-  assert.deepStrictEqual(typecheck.carry({ 'relay/a.js': 5, 'relay/a.mts': 1 }, { 'relay/a.mts': 'relay/a.js' }), { 'relay/a.js': 5, 'relay/a.mts': 1 }, 'a count already under the new name stays');
+  const carried = typecheck.carry({ 'relay/a.js': 5, 'relay/b.js': 2 }, { 'relay/a.ts': 'relay/a.js' });
+  assert.deepStrictEqual(carried, { 'relay/a.ts': 5, 'relay/b.js': 2 });
+  assert.deepStrictEqual(typecheck.compare(carried, { 'relay/a.ts': 3, 'relay/b.js': 2 }), { over: [], under: [{ file: 'relay/a.ts', was: 5, now: 3 }] });
+  assert.deepStrictEqual(typecheck.lowered(carried, { 'relay/a.ts': 3, 'relay/b.js': 2 }), { 'relay/a.ts': 3, 'relay/b.js': 2 });
+  assert.deepStrictEqual(typecheck.compare(carried, { 'relay/a.ts': 6, 'relay/b.js': 2 }).over, [{ file: 'relay/a.ts', was: 5, now: 6 }], 'a renamed file still may not gain errors');
+  assert.deepStrictEqual(typecheck.carry({ 'relay/a.js': 5, 'relay/a.ts': 1 }, { 'relay/a.ts': 'relay/a.js' }), { 'relay/a.js': 5, 'relay/a.ts': 1 }, 'a count already under the new name stays');
 });
 
 test('renames finds a file moved with git mv since a commit, with types added', async (t) => {
@@ -63,9 +63,9 @@ test('renames finds a file moved with git mv since a commit, with types added', 
   write(dir, 'relay/a.js', "'use strict';\n" + body + '\n');
   git(dir, 'add', '-A'); git(dir, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'a');
   const base = git(dir, 'rev-parse', 'HEAD');
-  git(dir, 'mv', 'relay/a.js', 'relay/a.mts');
-  write(dir, 'relay/a.mts', body.replace(/ = /g, ': number = ') + '\nexport { v0 };\n');
-  assert.deepStrictEqual(await typecheck.renames(dir, base), { 'relay/a.mts': 'relay/a.js' });
+  git(dir, 'mv', 'relay/a.js', 'relay/a.ts');
+  write(dir, 'relay/a.ts', body.replace(/ = /g, ': number = ') + '\nexport { v0 };\n');
+  assert.deepStrictEqual(await typecheck.renames(dir, base), { 'relay/a.ts': 'relay/a.js' });
 });
 
 test('no count in tsc-baseline.json is higher than at the merge base with main', async (t) => {
@@ -89,34 +89,35 @@ test('this checkout passes the type check, with the baseline at the counts tsc f
   assert.deepStrictEqual(typecheck.compare(baseline, found.counts).under, [], 'A count went down. Lower it: bun relay/typecheck.js --lower');
 });
 
-test('syntax Node cannot strip, and ESM in a .ts file the package runs as CommonJS, fail whatever the baseline says', async (t) => {
+test('syntax Node cannot strip fails whatever the baseline says, and import and export in a .ts file pass', async (t) => {
   const dir = project(t, 'syntax', {
-    'relay/colors.mts': 'enum Color { Red }\nexport const red = Color.Red;\n',
-    'relay/space.mts': 'namespace Space { export const n = 1; }\nexport const n = Space.n;\n',
-    'relay/esm.ts': 'export const one = 1;\n',
-    'relay/fine.mts': 'export const two: number = 2;\n'
+    'relay/colors.ts': 'enum Color { Red }\nexport const red = Color.Red;\n',
+    'relay/space.ts': 'namespace Space { export const n = 1; }\nexport const n = Space.n;\n',
+    'relay/esm.ts': "import path from 'node:path';\nexport const one: string = path.join('a', 'b');\n",
+    'relay/fine.ts': 'export const two: number = 2;\n'
   });
   const found = await typecheck.run(dir);
-  const generous = { 'relay/colors.mts': 9, 'relay/space.mts': 9, 'relay/esm.ts': 9 };
+  const generous = { 'relay/colors.ts': 9, 'relay/space.ts': 9 };
   const bad = typecheck.problems(found, generous);
-  for (const file of ['relay/colors.mts', 'relay/space.mts', 'relay/esm.ts']) assert.ok(bad.some((p) => p.startsWith(file + ':')), file + ' fails: ' + bad.join('\n'));
-  assert.ok(!bad.some((p) => p.startsWith('relay/fine.mts')), 'plain types pass');
+  for (const file of ['relay/colors.ts', 'relay/space.ts']) assert.ok(bad.some((p) => p.startsWith(file + ':')), file + ' fails: ' + bad.join('\n'));
+  for (const file of ['relay/esm.ts', 'relay/fine.ts']) assert.ok(!bad.some((p) => p.startsWith(file)), file + ' passes: ' + bad.join('\n'));
 });
 
-test('a relay .mts file runs under node with no build step, and a CommonJS file requires it', () => {
-  const run = spawnSync(process.execPath, ['-e', "const o = require('./relay/owed-first.mts'); const l = [{ id: 'b', bringBack: { at: 2 } }, { id: 'a', bringBack: { at: 1, error: 'wip_limit' } }, { id: 'c' }]; console.log(o.oldest(l).id + ' ' + o.canStart(l).id)"], { cwd: ROOT, encoding: 'utf8' });
+test('a relay .ts file with export runs on Bun with no build step, and a CommonJS file requires it', () => {
+  const run = spawnSync(process.execPath, ['-e', "const o = require('./relay/owed-first.ts'); const l = [{ id: 'b', bringBack: { at: 2 } }, { id: 'a', bringBack: { at: 1, error: 'wip_limit' } }, { id: 'c' }]; console.log(o.oldest(l).id + ' ' + o.canStart(l).id)"], { cwd: ROOT, encoding: 'utf8' });
   assert.strictEqual(run.status, 0, run.stderr);
   assert.strictEqual(run.stdout.trim(), 'a b');
   assert.ok(Number(process.versions.node.split('.')[0]) >= 24, 'checked on Node ' + process.versions.node);
 });
 
-test('run.js runs .test.ts and .test.mts files', (t) => {
+test('run.js runs .test.ts files, with import or with require, and .test.mts files', (t) => {
   const dir = tmp(t, 'runner');
   write(dir, 'one.test.mts', "import test from 'node:test';\nimport assert from 'node:assert';\ntest('typed', () => { const n: number = 1; assert.strictEqual(n, 1); });\n");
+  write(dir, 'three.test.ts', "import test from 'node:test';\nimport assert from 'node:assert';\ntest('esm', () => { const b: boolean = true; assert.ok(b); });\n");
   write(dir, 'two.test.ts', "const test = require('node:test');\nconst assert = require('node:assert');\ntest('typed', () => { const s: string = 'a'; assert.strictEqual(s, 'a'); });\n");
   const run = spawnSync(process.execPath, [path.join(__dirname, 'run.js'), dir], { encoding: 'utf8', env: { ...process.env, TEST_SLOTS: '0' } });
   assert.strictEqual(run.status, 0, run.stdout + run.stderr);
-  assert.match(run.stdout, /# 2 test files, 2 passed/);
+  assert.match(run.stdout, /# 3 test files, 3 passed/);
 });
 
 test('checkCommit checks a commit in a worktree: a new type error is a problem, and the folder does not move', async (t) => {

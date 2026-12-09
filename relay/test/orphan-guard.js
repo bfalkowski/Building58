@@ -4,9 +4,9 @@
 // is not, it kills its own group, which holds the relays, and ends. A file started by hand has no run, so it does
 // not load this.
 'use strict';
-const parent = process.ppid;
+const startedBy = process.ppid;
 const guard = setInterval(() => {
-  if (process.ppid === parent) return;
+  if (process.ppid === startedBy) return;
   if (process.platform !== 'win32') { try { process.kill(-process.pid, 'SIGKILL'); } catch (e) { /* no group of its own */ } }
   process.exit(1);
 }, 1000);

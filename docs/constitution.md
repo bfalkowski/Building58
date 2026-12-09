@@ -1079,10 +1079,13 @@ Types are checked too. `tsc` checks the JavaScript in `relay/`, `office/` and `s
 type errors today, the way `eslint-suppressions.json` counts the old comments. A count only goes
 down: a pull request that fixes type errors lowers its count (`bun relay/typecheck.js --lower`).
 The move to TypeScript goes one file at a time, so it never collides with the pull requests that are
-open. A pull request that changes a relay file may rename it to `.mts` and type it, and changes each
-`require` of it to the new name. A pull request never renames a file it does not otherwise change.
-It is `.mts` and not `.ts` because the package is CommonJS, so `tsc` reads a `.ts` file as CommonJS,
-and only `.mts` may use `import` and `export`. Bun runs a `.mts` file as it is, with no build step.
+open. A pull request that changes a relay file may rename it to `.ts`, type it, and write it with
+`import` and `export`, and changes each `require` of it to the new name. A pull request never renames a
+file it does not otherwise change. Bun runs every Building58 script, so `tsconfig.json` follows Bun's
+module rules (`"module": "preserve"`, `"moduleResolution": "bundler"`), not Node's: under Node's rules a
+`.ts` file in this CommonJS package could not use `import` and `export`, which is why the first files
+were `.mts`. Bun runs a `.ts` file as it is, with no build step, and lets a CommonJS file `require` it.
+The relay leaves CommonJS file by file this way, and sets `"type": "module"` once no CommonJS file is left.
 It still uses no enum, namespace or other syntax Node cannot strip (`erasableSyntaxOnly`): Bun would
 run it, but dropping that rule is the person's decision. The page in
 `office/` and `shared/` stays `.js`, typed by the `.d.ts` files in `shared/`, since a page in
