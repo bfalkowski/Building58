@@ -1,10 +1,14 @@
 // Follows a log file that another container appends to (the egress proxy's, relay/egress-proxy.js) and passes
 // each new line to a callback, so the room's forwarder can print it in the relay's log. It starts at the end of the file, so a
-// restart does not repeat old lines. It waits for the file system's event for the folder, not a timer. A file that
-// shrinks, as when the proxy moves it aside, is read again from its start.
+// restart does not repeat old lines. It reads on the file system's event for the folder. Bun 1.4 holds an event that
+// comes while it hands out the one before until its loop wakes for something else, so a refusal written right after
+// another could wait there for good. A check each CHECK_MS wakes the loop and reads what the event did not bring.
+// A file that shrinks, as when the proxy moves it aside, is read again from its start.
 'use strict';
 const fs = require('fs');
 const path = require('path');
+
+const CHECK_MS = 1000;
 
 function follow(file, onLine) {
   let offset = 0, partial = '', reading = false, again = false;
@@ -33,7 +37,9 @@ function follow(file, onLine) {
   const watcher = fs.watch(path.dirname(file), (event, name) => { if (!name || name === path.basename(file)) read(); });
   watcher.on('error', () => {});
   watcher.unref();
-  return { close: () => watcher.close() };
+  const check = setInterval(read, CHECK_MS);
+  check.unref();
+  return { close: () => { watcher.close(); clearInterval(check); } };
 }
 
 module.exports = { follow };
