@@ -1,9 +1,12 @@
 name: Release image
 
-# On a version tag such as v0.7.0, build the room's image (Dockerfile) for arm64 and amd64, run the
-# container smoke test (docker/smoke.sh) on it first, and only then publish it to
-# ghcr.io/bfalkowski/building58 as 0.7.0, 0.7 and latest. Run by hand (Actions, Release image, Run
-# workflow), it builds and tests, and publishes nothing.
+# On a version tag such as v0.7.0, build the room's image (Dockerfile) for amd64 and arm64, each on a
+# runner of its own architecture, run the container smoke test (docker/smoke.sh) on each, and only
+# when both pass publish them to ghcr.io/bfalkowski/building58 as one image tagged 0.7.0, 0.7 and
+# latest. Run by hand (Actions, Release image, Run workflow), it builds and tests, and publishes nothing.
+#
+# Each architecture builds natively, not under emulation: under QEMU the arm64 build of a newer Node
+# base died with an illegal instruction in npm (v0.7.0), and an emulated build was never smoke tested.
 #
 # The image copies .git, so a room can update itself from its first start. So the checkout keeps no
 # credentials, and none reach the image. docker/start.sh puts a room built from a tag on main.
@@ -22,8 +25,16 @@ concurrency:
 
 jobs:
   image:
-    name: build, test and publish the image
-    runs-on: ubuntu-24.04
+    name: build and test the image on ${{ matrix.arch }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -33,7 +44,6 @@ jobs:
       - name: No credentials in the copy the image takes
         run: |
           if git config --local --get-regexp 'http\..*extraheader|credential' ; then echo "The checkout kept credentials."; exit 1; fi
-      - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - name: Build for this runner, to test
         uses: docker/build-push-action@v7
@@ -41,10 +51,63 @@ jobs:
           context: .
           load: true
           tags: building58:local
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
       - name: Smoke test
         run: sh docker/smoke.sh building58:local
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/building58
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push this architecture, by digest only
+        id: push
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/building58,push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.arch }}
+      - name: Keep the digest
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v7
+        with:
+          name: digests-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: publish the image for arm64 and amd64
+    needs: image
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-*
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - id: meta
         uses: docker/metadata-action@v6
         with:
@@ -53,19 +116,16 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
           flavor: latest=auto
-      - if: startsWith(github.ref, 'refs/tags/v')
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publish for arm64 and amd64
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
+      - name: Tag both architectures as one image
+        working-directory: ${{ runner.temp }}/digests
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/building58
+        run: |
+          test "$(ls | wc -l)" = 2
+          docker buildx imagetools create $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") $(printf "$IMAGE@sha256:%s " *)
+      - name: Check the published image
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/building58:${{ steps.meta.outputs.version }}
+        run: |
+          docker buildx imagetools inspect "$IMAGE"
+          docker buildx imagetools inspect "$IMAGE" --format '{{json .Manifest}}' | jq -e '[.manifests[].platform.architecture] | index("amd64") and index("arm64")'
