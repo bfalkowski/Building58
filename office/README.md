@@ -10,7 +10,7 @@ block at the top of each file.
 
 ## Run it
 
-Node 24 or later, `git`, `python3`, Claude Code (`claude` on your `PATH`, logged in) and the GitHub
+Bun 1.4 or later, Node 24 or later (for Claude Code), `git`, `python3`, Claude Code (`claude` on your `PATH`, logged in) and the GitHub
 CLI (`gh`, logged in). Run `npm ci` once. The full list, and what each is for, is in
 [the main README](../README.md#without-docker).
 
@@ -39,7 +39,7 @@ From your own terminal: start the room as above and leave the page open, then ad
 RELAY_KEY=pick-a-key npm run office:hooks
 ```
 
-To take them out: `node relay/office-hook.js --uninstall`. Add them again if you change the
+To take them out: `bun relay/office-hook.js --uninstall`. Add them again if you change the
 relay's key. Add them from the relay's own folder: if they run `office-hook.js` from another
 checkout, such as an old worktree, the page warns under **Add worker** and shows the command to
 run.

@@ -1,11 +1,16 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Claude Code hook for the room. Claude Code runs it on each hook event and passes
 // the event as JSON on stdin. It sends a short summary to the room through the relay as
-// {"action": "hook"}. Node 24 or later.
+// {"action": "hook"}. Bun 1.4 or later. A hook from before the room moved to Bun runs it on Node, which
+// still works, until --install writes it again.
 //
-//   node relay/office-hook.js --settings    print the hook settings to add by hand
-//   node relay/office-hook.js --install     add them to ~/.claude/settings.json (keeps a backup)
-//   node relay/office-hook.js --uninstall   take them out again
+//   bun relay/office-hook.js --settings    print the hook settings to add by hand
+//   bun relay/office-hook.js --install     add them to ~/.claude/settings.json (keeps a backup)
+//   bun relay/office-hook.js --uninstall   take them out again
+//
+// The settings run the hook with the full path of the bun that wrote them (process.execPath), since
+// Claude Code may run hooks with a PATH that has no bun on it. Started on Node, --settings and --install
+// say to run them with bun, and stop.
 //   --settings or --install with --channel <name>: the channel sessions you start by hand report to
 //
 // It never slows Claude Code down: the settings run it in the background (async), it gives
@@ -78,6 +83,7 @@ else module.exports = { onMainCommit, hookSettings, hooksInstalled, hookCheckout
 
 function main() {
   const arg = process.argv.slice(2).find((a) => ['--settings', '--install', '--uninstall', '--help', '-h'].includes(a)) || '';
+  if ((arg === '--settings' || arg === '--install') && !process.versions.bun) { console.error('The room runs on Bun, and so do its hooks. Install Bun 1.4 or later (https://bun.sh), then run npm run office:hooks, or bun relay/office-hook.js ' + arg + '.'); process.exit(1); }
   if (arg === '--settings') { console.log(JSON.stringify({ hooks: hookSettings() }, null, 2)); explain(); process.exit(0); }
   if (arg === '--install') { install(); process.exit(0); }
   if (arg === '--uninstall') { uninstall(); process.exit(0); }
@@ -341,7 +347,7 @@ function command(o) {
   o = o || {};
   const key = o.key || KEY || 'pick-a-key', url = o.url || RELAY, channel = o.channel || INSTALL_CHANNEL;
   const env = 'OFFICE_RELAY_KEY=' + shellQuote(key) + (url !== 'http://localhost:8787' ? ' OFFICE_RELAY_URL=' + shellQuote(url) : '') + (channel !== 'office' ? ' OFFICE_CHANNEL=' + shellQuote(channel) : '');
-  return env + (TITLES ? '' : ' OFFICE_SHOW_TITLES=0') + ' node ' + shellQuote(path.resolve(__filename));
+  return env + (TITLES ? '' : ' OFFICE_SHOW_TITLES=0') + ' ' + shellQuote(process.execPath) + ' ' + shellQuote(path.resolve(__filename));
 }
 function shellQuote(s) { return /^[\w@%+=:,./-]+$/.test(s) ? s : "'" + String(s).replace(/'/g, "'\\''") + "'"; }
 function hookSettings(o) {
@@ -356,8 +362,8 @@ function hookSettings(o) {
 function explain() {
   console.error('\nAdd these "hooks" to ~/.claude/settings.json (all projects) or to .claude/settings.json');
   console.error('in one project. If the file already has hooks for an event, add these entries to its list.');
-  console.error('Or run: node relay/office-hook.js --install');
-  if (!KEY) console.error('\nThe key is a placeholder. Run it as: OFFICE_RELAY_KEY=<your relay key> node relay/office-hook.js --settings');
+  console.error('Or run: bun relay/office-hook.js --install');
+  if (!KEY) console.error('\nThe key is a placeholder. Run it as: OFFICE_RELAY_KEY=<your relay key> bun relay/office-hook.js --settings');
   console.error('Sessions you start by hand report to channel ' + INSTALL_CHANNEL + '. Add --channel <name> for another.');
 }
 function hooksInstalled() {
@@ -408,7 +414,7 @@ function strip(s) {
   return removed;
 }
 function install() {
-  if (!KEY) { console.error('Set the relay key first: OFFICE_RELAY_KEY=<your relay key> node relay/office-hook.js --install'); process.exit(1); }
+  if (!KEY) { console.error('Set the relay key first: OFFICE_RELAY_KEY=<your relay key> bun relay/office-hook.js --install'); process.exit(1); }
   const s = readSettings();
   strip(s);
   s.hooks = s.hooks || {};

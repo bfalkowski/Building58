@@ -1,11 +1,11 @@
 // The Floor as the Lead sees it: each running session, with the name the relay gave it (relay/seats.js),
 // which the page shows too, its role, ticket and PR, its state, and whether it can be stopped. The Lead reads it with
-// node relay/ticket.js floor. It reads only what the relay already knows, so it interrupts nobody.
+// bun relay/ticket.js floor. It reads only what the relay already knows, so it interrupts nobody.
 // Whether each can be stopped comes from relay/stop-verdict.js. Above the sessions it shows each base branch
 // whose latest CI run failed (relay/main-ci.js), with the run's link.
 // POST /floor/move-copies moves the iCloud copies out of a task's checkout, for the person (relay/icloud-copies.js).
 //
-// A Lead the person let move the board can also stop one session, with node relay/ticket.js stop,
+// A Lead the person let move the board can also stop one session, with bun relay/ticket.js stop,
 // while the relay runs with RELAY_LEAD_STOPS=1 (article 3, a rung in article 5). The relay asks the
 // same verdict first, so it never stops a session the Floor calls not safe. Then it stops only the two
 // kinds the Lead's brief names (leadMayStop): an automatic reviewer that has posted, and a Dev whose

@@ -28,7 +28,7 @@ function script(name, pushHold) {
   return '#!/bin/sh\ndir="$(cd "$(dirname "$0")" && pwd)"\n' + run +
     'input="$(cat)"\n' +
     'if [ -f "$dir/../office-push-hold.json" ]; then\n' +
-    '  printf \'%s\\n\' "$input" | node ' + quote(pushHold) + ' --pre-push "$1" || exit 1\n' +
+    '  printf \'%s\\n\' "$input" | ' + quote(process.execPath) + ' ' + quote(pushHold) + ' --pre-push "$1" || exit 1\n' +
     'fi\n' +
     '[ -x "$orig/pre-push" ] || exit 0\n' +
     'printf \'%s\\n\' "$input" | "$orig/pre-push" "$@"\n';

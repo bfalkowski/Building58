@@ -312,7 +312,7 @@ test('a review whose verdict says merge reaches the Dev but leaves the card, and
   const said = async (task) => { const all = await o.R.screen(task.worker.terminal); return all.slice(all.lastIndexOf('GOT[')).replace(/\s+/g, ' '); };
   const cleanSaid = await said(clean);
   assert.match(cleanSaid, /verdict says merge, so do not push for its findings/);
-  assert.match(cleanSaid, /File a ticket only for a finding that is a real bug or risk outside this PR, with node .* create "Title" --body - and a quoted heredoc/);
+  assert.match(cleanSaid, /File a ticket only for a finding that is a real bug or risk outside this PR, with bun .* create "Title" --body - and a quoted heredoc/);
   assert.match(cleanSaid, /Polish not worth a ticket gets only your reply\. Then stop\./);
   assert.doesNotMatch(cleanSaid, /one follow-up ticket|non-blocking findings worth doing/);
   assert.match(cleanSaid, /<!-- office:hold -->/);

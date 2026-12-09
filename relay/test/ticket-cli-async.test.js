@@ -27,7 +27,7 @@ const OFFENDERS = [
   'told-stuck-relay.test.js',
 ];
 
-const RUNS_NODE = /execFileSync\(\s*('node'|"node"|process\.execPath|'\/bin\/sh')/;
+const RUNS_NODE = /execFileSync\(\s*('node'|"node"|'bun'|"bun"|bun\(\)|process\.execPath|'\/bin\/sh')/;
 const NAMES_CLI = /ticket\.js|\bCLI\b/;
 
 function syncTicketCalls(source) {
@@ -36,6 +36,7 @@ function syncTicketCalls(source) {
 
 test('the scan finds a sync run of ticket.js and leaves other calls alone', () => {
   assert.strictEqual(syncTicketCalls("execFileSync('node', [CLI, 'floor'], {})").length, 1);
+  assert.strictEqual(syncTicketCalls("execFileSync(bun(), [CLI, 'floor'], {})").length, 1);
   assert.strictEqual(syncTicketCalls("execFileSync('node', [path.join(ROOT, 'relay', 'ticket.js'), 'list'])").length, 1);
   assert.strictEqual(syncTicketCalls("execFileSync('/bin/sh', ['-c', 'node \"$CLI\" create'])").length, 1);
   assert.strictEqual(syncTicketCalls("await execFileAsync('node', [CLI, 'floor'], {})").length, 0);

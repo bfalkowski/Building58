@@ -21,7 +21,7 @@ function hookHint(relayUrl, stateDir, channel) {
       'the hooks for it: that would take them away from the first room.';
   }
   const pick = channel && channel !== 'office' ? " --channel '" + String(channel).replace(/'/g, "'\\''") + "'" : '';
-  return 'To send sessions from your own terminal here too, add the hooks once:\n  OFFICE_RELAY_KEY=<your relay key> node relay/office-hook.js --install' + pick;
+  return 'To send sessions from your own terminal here too, add the hooks once:\n  OFFICE_RELAY_KEY=<your relay key> bun relay/office-hook.js --install' + pick;
 }
 
 module.exports = { hookHint, isDefaultOffice };

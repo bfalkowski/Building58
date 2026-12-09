@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Waits for a command to end, and always ends itself. It runs the command, passes its output and its
 // exit code on, and when the limit in seconds passes it ends the command and its children and exits 124.
 // If wait.js itself gets SIGTERM, SIGINT or SIGHUP it ends the command and its children too, and exits

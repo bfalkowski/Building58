@@ -52,7 +52,7 @@ test('the default room is told how to add the hooks, with a placeholder for the 
   for (const url of ['http://localhost:8787', 'http://127.0.0.1:8787']) {
     assert.ok(isDefaultOffice(url, DEFAULT_DIR), url);
     const hint = hookHint(url, DEFAULT_DIR, 'office');
-    assert.match(hint, /OFFICE_RELAY_KEY=<your relay key> node relay\/office-hook\.js --install/);
+    assert.match(hint, /OFFICE_RELAY_KEY=<your relay key> bun relay\/office-hook\.js --install/);
   }
   assert.match(hookHint('http://localhost:8787', DEFAULT_DIR, 'my project'), /office-hook\.js --install --channel 'my project'$/);
   assert.ok(!isDefaultOffice('http://localhost:8790', DEFAULT_DIR));

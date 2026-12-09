@@ -8,13 +8,13 @@ a label).
 | --- | --- |
 | `needs-triage` | The state Triage. Every ticket a session files starts there. |
 | `ready-for-agent` | The state Ready. Only the person, or a PM at its trust rung, moves a ticket there. A skill never does. |
-| `needs-info` | A note that asks the question: `node relay/ticket.js note T-1 --body - <<'EOF'`. The ticket stays in Triage. |
+| `needs-info` | A note that asks the question: `bun relay/ticket.js note T-1 --body - <<'EOF'`. The ticket stays in Triage. |
 | `ready-for-human` | A ticket for the person. File it with a title that starts `For the person:` and a first body line that says what only the person can do. It stays in Triage, since only the person approves it. |
-| `wontfix` | A close with a reason: `node relay/ticket.js close T-5 --why 'Why it will not be done'`. The person approves it. |
+| `wontfix` | A close with a reason: `bun relay/ticket.js close T-5 --why 'Why it will not be done'`. The person approves it. |
 
 | Skill category | In the room (`--kind`) |
 | --- | --- |
 | `bug` | `bug`. A stuck-work problem (a stall, a flaky test, a red main) is `jam`. |
 | `enhancement` | `feature`. Docs-only work is `docs`, and test-only work is `tests`. |
 
-`node relay/ticket.js kinds` lists the kinds.
+`bun relay/ticket.js kinds` lists the kinds.

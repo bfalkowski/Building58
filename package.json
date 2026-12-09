@@ -9,7 +9,7 @@
     "world": "bun relay/world.js",
     "office": "bun relay/office.js",
     "office:demo": "bun relay/office.js --demo",
-    "office:hooks": "node relay/office-hook.js --install",
+    "office:hooks": "bun relay/office-hook.js --install",
     "trailer": "node office/record-trailer.js",
     "openapi": "node relay/openapi.js",
     "serve": "python3 -m http.server",

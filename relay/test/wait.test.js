@@ -17,7 +17,7 @@ const run = (args) => spawnSync(process.execPath, [WAIT, ...args], { encoding: '
 
 test('the Dev brief names wait.js and the limit, and no loop on a log line', () => {
   const text = tasks.briefing({ title: 'T', worktree: home, branch: 'task/t', base: 'main', ticket: '1' });
-  assert.ok(text.includes('node ' + WAIT + ' --limit'), 'the brief names wait.js with --limit');
+  assert.ok(text.includes('bun ' + WAIT + ' --limit'), 'the brief names wait.js with --limit');
   assert.match(text, /Never loop on a log line/);
 });
 
