@@ -11,6 +11,7 @@
   const when = (iso) => (iso ? iso.replace('T', ' ').replace(/\.\d+Z$/, ' UTC').replace(/Z$/, ' UTC') : 'not known');
   const yes = (b) => (b ? 'on' : 'off');
 
+  /** @returns {Array<[string, Array<[string, string]>]>} */
   function lines(a) {
     const b = a.build || {}, r = a.runtime || {}, w = a.where || {}, id = a.identity || {}, u = a.uptime || {}, s = a.safety || {};
     const relay = b.relay || {}, cc = r.claudeCode;
@@ -84,7 +85,7 @@
     if (copy) copy.onclick = () => navigator.clipboard.writeText(text(a)).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = 'Could not copy'; });
   }
 
-  window.OfficeAbout = { lines, text };
+  /** @type {any} */ (window).OfficeAbout = { lines, text };
   if (!channel) return;
   const panel = document.getElementById('set-panel-about'), box = document.getElementById('set-about'), copy = document.getElementById('set-about-copy');
   if (panel && box) new MutationObserver(() => { if (!panel.hidden) { if (copy) copy.textContent = 'Copy for a bug report'; show(box, null, copy); } }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
