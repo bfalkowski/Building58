@@ -6,7 +6,7 @@
 // question on its screen; each task that is not done (relay/tasks.js); Autopilot's hand-over reason and, for a
 // stall, the last review posted after it (relay/autopilot.js); whether a Dev still owes the continue prompt a
 // restart saved for it (relay/sessions.js); whether a review of a PR runs, or could not start and the relay
-// stopped trying (relay/reviews.js); the iCloud copies the merge hold last saw in a task's checkout (relay/icloud-copies.ts); whether a PR merged or closed
+// stopped trying (relay/reviews.js); the iCloud copies the merge hold last saw in a task's checkout (relay/icloud-copies.js); whether a PR merged or closed
 // (relay/tasks.js, relay/chat.js, relay/pipeline.js); and who may merge a PR, from the PR watch (relay/pr-watch.js) and the last huddle
 // report (relay/huddles.js), when they have looked; reviews that wait for a desk the relay could not free
 // (relay/reviews.js); and each saved message (relay/delivery.js) that has waited
@@ -98,7 +98,7 @@ function stateOf(channel, now, lastReport) {
     note: noteOf(task), reviewRuns: !!task.pr && reviewing(task.pr), pipelineWaits: !!(tasks.pipelineOf(task) || {}).waits,
     ...handedOf(channel, task),
     workflowPush: require('./workflow-push.js').of(channel, task.id),
-    copies: require('./icloud-copies.ts').seen(task.worktree),
+    copies: require('./icloud-copies.js').seen(task.worktree),
     bringBackWhy: autopilot.bringBackLate(task),
     reviewOwed: !!task.pr && !!(reviews.deskOf(channel, task.pr) || {}).followUp,
     reviewFailed: task.pr ? reviews.failedOf(channel, task.pr) : null,

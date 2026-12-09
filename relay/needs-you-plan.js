@@ -82,7 +82,7 @@
 //                End it button, which ends that one process and not the session (relay/stuck-jobs.js)
 //   undelivered  a saved message for a running session has waited long, unless that session has another item
 //   copies       a task's checkout holds untracked iCloud copies of tracked files, named like them plus " 2"
-//                (relay/icloud-copies.ts): they hold no merge and fail no lint, and the line names them with a Move them away button
+//                (relay/icloud-copies.js): they hold no merge and fail no lint, and the line names them with a Move them away button
 //   prompt       an idle Dev on a task in Building or Changes requested with no PR, unless it has just started or
 //                the relay still has a continue prompt for it; or an idle PM that relay/stuck-watch.ts holds as left idle
 //   gone         a task in Building or Changes requested with no PR whose session has ended
