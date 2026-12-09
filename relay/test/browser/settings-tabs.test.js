@@ -92,7 +92,7 @@ pageTest('the arrow keys move between tabs, the last tab is kept, and a narrow w
   assert.strictEqual(await page.locator('#set-tab-autopilot').getAttribute('aria-selected'), 'true');
   assert.strictEqual(await page.evaluate(() => document.activeElement.id), 'set-tab-autopilot');
   await page.keyboard.press('End');
-  assert.strictEqual(await page.locator('#set-tab-advanced').getAttribute('aria-selected'), 'true');
+  assert.strictEqual(await page.locator('#set-tab-about').getAttribute('aria-selected'), 'true');
   await page.keyboard.press('ArrowDown');
   assert.strictEqual(await page.locator('#set-tab-trust').getAttribute('aria-selected'), 'true', 'it wraps');
   await page.click('#set-tab-roles');
