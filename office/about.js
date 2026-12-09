@@ -11,7 +11,7 @@
   const when = (iso) => (iso ? iso.replace('T', ' ').replace(/\.\d+Z$/, ' UTC').replace(/Z$/, ' UTC') : 'not known');
   const yes = (b) => (b ? 'on' : 'off');
 
-  /** @returns {Array<[string, Array<[string, string]>]>} */
+  /** @returns {Array<[string, string[][]]>} */
   function lines(a) {
     const b = a.build || {}, r = a.runtime || {}, w = a.where || {}, id = a.identity || {}, u = a.uptime || {}, s = a.safety || {};
     const relay = b.relay || {}, cc = r.claudeCode;
