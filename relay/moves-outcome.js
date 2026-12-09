@@ -1,10 +1,10 @@
 // Fourteen days after a ticket with a Moves line merges, the room posts on the ticket and in #office what that number
 // was the week before the merge, what it is now, and kept or no change. relay/moves-outcome-plan.js decides which
-// tickets are due and says it. The numbers are the Improving card's (relay/metrics.js). Each ticket is posted once:
+// tickets are due and says it. The numbers are the Improving card's (relay/metrics.ts). Each ticket is posted once:
 // the relay keeps the tickets it posted, and what each post said (the tile name, the two numbers, the outcome and the
 // time), in RELAY_MOVES_OUTCOME_FILE (moves-outcome.json in the state folder), so the list stays after a restart.
 // The result is saved before the note is posted, so a post that fails still shows its outcome and is not repeated.
-// listOf() gives the Metrics page its list. When the tickets cannot be read it throws, and relay/metrics.js answers
+// listOf() gives the Metrics page its list. When the tickets cannot be read it throws, and relay/metrics.ts answers
 // moves: null. It takes { signal }: aborting it kills the gh read that list started.
 'use strict';
 const state = require('./state.ts');
@@ -27,10 +27,10 @@ function save() {
 
 const live = {
   merged: (channel, now) => {
-    const metrics = require('./metrics.js');
-    return require('./metrics-plan.js').shipped(metrics.inputOf(channel, '30d', now), now - plan.GIVE_UP_DAYS * plan.DAY);
+    const metrics = require('./metrics.ts');
+    return require('./metrics-plan.ts').shipped(metrics.inputOf(channel, '30d', now), now - plan.GIVE_UP_DAYS * plan.DAY);
   },
-  measures: (channel, at) => require('./metrics.js').improvingOf(channel, at).measures,
+  measures: (channel, at) => require('./metrics.ts').improvingOf(channel, at).measures,
   listAll: (channel) => tickets.listAll(channel),
   note: (channel, id, text) => tickets.noteAsRelay(channel, id, text),
   announce: (channel, text, id) => chat.announce(channel, text, id)

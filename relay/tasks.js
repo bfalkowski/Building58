@@ -27,7 +27,7 @@ const { WORDING_TICKET } = require('./autopilot-plan.ts');
 const history = require('./ticket-history.js');
 const stubEnv = require('./stub-env.js');
 const worktrees = require('./worktrees.js');
-const leftovers = require('./leftovers.js');
+const leftovers = require('./leftovers.ts');
 const { git, mending, batchSsh } = require('./ref-mend.js');
 
 const FILE = state.file('tasks.json', 'RELAY_TASKS_FILE');

@@ -1,7 +1,7 @@
-// The Floor as the Lead sees it: each running session, with the name the relay gave it (relay/seats.js),
+// The Floor as the Lead sees it: each running session, with the name the relay gave it (relay/seats.ts),
 // which the page shows too, its role, ticket and PR, its state, and whether it can be stopped. The Lead reads it with
 // bun relay/ticket.js floor. It reads only what the relay already knows, so it interrupts nobody.
-// Whether each can be stopped comes from relay/stop-verdict.js. Above the sessions it shows each base branch
+// Whether each can be stopped comes from relay/stop-verdict.ts. Above the sessions it shows each base branch
 // whose latest CI run failed (relay/main-ci.js), with the run's link.
 // POST /floor/move-copies moves the iCloud copies out of a task's checkout, for the person (relay/icloud-copies.js).
 //
@@ -21,10 +21,10 @@ const chat = require('./chat.js');
 const pipeline = require('./pipeline.js');
 const mainCi = require('./main-ci.js');
 const stuck = require('./stuck.js');
-const { redMain } = require('./needs-you-plan.js');
+const { redMain } = require('./needs-you-plan.ts');
 const { oneLine } = require('./clean.ts');
-const { stopVerdict, leadMayStop, forReview, keptFor } = require('./stop-verdict.js');
-const { deskOf, pairReviewers, samePr } = require('./desk.js');
+const { stopVerdict, leadMayStop, forReview, keptFor } = require('./stop-verdict.ts');
+const { deskOf, pairReviewers, samePr } = require('./desk.ts');
 const { livenessOf, jobWords, stuckJobsOf, stuckJobWords } = require('./liveness.js');
 const { tiredOf } = require('./lead-tired.ts');
 const { holdOf, unsavedWork } = require('./merge-hold.js');
@@ -299,7 +299,7 @@ async function handle(req, res, channel, rest, ctx) {
   const deny = terminal.localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'The floor needs the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
-  if (isRead) { ctx.send(res, 200, { ok: true, sessions: floorOf(channel, Date.now()), ended: endedOf(channel, Date.now()), pm: pmOf(Date.now()), manager: require('./manager-watch.js').seatView(channel, Date.now()), leadEnded: terminal.leadEndedOf(channel), mainRed: mainCi.redOf(channel).map((m) => ({ branch: m.branch, repo: m.name, url: m.run.url || null, says: 'Red: ' + redMain(m) })) }); return true; }
+  if (isRead) { ctx.send(res, 200, { ok: true, sessions: floorOf(channel, Date.now()), ended: endedOf(channel, Date.now()), pm: pmOf(Date.now()), manager: require('./manager-watch.ts').seatView(channel, Date.now()), leadEnded: terminal.leadEndedOf(channel), mainRed: mainCi.redOf(channel).map((m) => ({ branch: m.branch, repo: m.name, url: m.run.url || null, says: 'Red: ' + redMain(m) })) }); return true; }
   const body = await ctx.readJson(req);
   if (isMove) {
     if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person moves iCloud copies away.'); return true; }

@@ -1,9 +1,9 @@
-// The Metrics page's Lead section (relay/metrics-plan.js): time to act, what the Lead fixed, what it passed to
+// The Metrics page's Lead section (relay/metrics-plan.ts): time to act, what the Lead fixed, what it passed to
 // the person, what it saw and never acted on, and the shared failure channels, all from the jam log.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const plan = require('../metrics-plan.js');
+const plan = require('../metrics-plan.ts');
 
 const NOW = Date.parse('2026-11-25T12:00:00.000Z');
 const MIN = 60000, HOUR = 60 * MIN;

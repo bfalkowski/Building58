@@ -8,8 +8,9 @@
 // resolve(earlier, later, o) says what became of the earlier round's findings, by the rule at DROPPED.
 //
 // A ticket id is the text the ticket store gave and is never read as digits (relay/ticket-stores).
-'use strict';
-const { oneLine } = require('./clean.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { oneLine } from './clean.ts';
 const { LABELS } = require('../office/reviews.js');
 
 const NAMES = LABELS.map((l) => l[0]);
@@ -73,19 +74,19 @@ function summary(list, from) {
     const own = mine.filter((x) => x.label === name);
     return { label: name, count: own.length, fixNow: own.filter((x) => x.weight === 'fix-now').length, falseAlarms: own.filter((x) => x.state === 'false-alarm').length, fixed: own.filter((x) => x.state === 'fixed').length };
   });
-  const files = {};
+  const files: Record<string, any> = {};
   for (const x of mine) if (x.file) files[x.file] = (files[x.file] || 0) + 1;
-  const days = {};
+  const days: Record<string, any> = {};
   for (const x of mine) { const d = new Date(x.at).toISOString().slice(0, 10); (days[d] = days[d] || {})[x.label] = (days[d][x.label] || 0) + 1; }
   const fixNow = mine.filter((x) => x.weight === 'fix-now').length;
   return {
     total: mine.length, fixNowShare: mine.length ? Math.round((fixNow / mine.length) * 1000) / 10 : null, labels,
-    days: Object.entries(days).sort().map(([day, counts]) => ({ day, counts })),
-    files: Object.entries(files).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 10).map(([file, count]) => ({ file, count }))
+    days: Object.entries<any>(days).sort().map(([day, counts]) => ({ day, counts })),
+    files: Object.entries<any>(files).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 10).map(([file, count]) => ({ file, count }))
   };
 }
 function top(list, now, days, n) {
   return summary(list, now - days * 86400000).labels.filter((l) => l.count > 0 && l.label !== 'other').sort((a, b) => b.count - a.count || (a.label < b.label ? -1 : 1)).slice(0, n || 5).map((l) => ({ label: l.label, count: l.count }));
 }
 
-module.exports = { LABELS, NAMES, DROPPED, MAX_KEPT, parse, resolve, repeats, noteAll, summary, top };
+export { LABELS, NAMES, DROPPED, MAX_KEPT, parse, resolve, repeats, noteAll, summary, top };

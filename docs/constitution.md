@@ -255,9 +255,9 @@ whose task is in Waiting on you, even with uncommitted or unpushed work, since i
 "not safe to stop", all 9 desks were held, and no review or start could begin.
 
 *Enforced by:* the relay's stop route for the Lead (`relay/floor.js`). It asks the same verdict as
-the Floor (`relay/stop-verdict.js`), and refuses a session that is working, waiting on the person at
+the Floor (`relay/stop-verdict.ts`), and refuses a session that is working, waiting on the person at
 a question or menu, the Lead, or the PM while the person talks to it. Then it refuses any session
-that is not one of the three kinds (`leadMayStop` in `relay/stop-verdict.js`), or a Dev (other than
+that is not one of the three kinds (`leadMayStop` in `relay/stop-verdict.ts`), or a Dev (other than
 one in Waiting on you) with work that is not pushed or a checkout git cannot read, and the Floor
 tells the Lead so. `relay/test/lead-stop.test.js` checks at the route: all three kinds allowed (a
 Dev in Waiting on you even with uncommitted work, which keeps its checkout), and refused a plain
@@ -604,7 +604,7 @@ head and a cause.
 task after task to the person, or a check can fail on commit after commit, and the room keeps
 running at the level that let it get there. The rung is a brake. It is off by default. The person
 turns it on with **Let the manager lower the trust level** (`managerLowersTrust`, Settings > Trust).
-While it is on and the manager's watch (`relay/manager-watch.js`) finds a new stall that work cannot
+While it is on and the manager's watch (`relay/manager-watch.ts`) finds a new stall that work cannot
 get past (the same check failing on 3 commits in a row, or Autopilot handing 3 tasks in a row to
 Waiting on you), the relay lowers the trust level by one (`relay/trust-brake.js`), for example from
 Autopilot (5) to the Lead merges (4). It only lowers, never raises. It lowers at most twice in 24

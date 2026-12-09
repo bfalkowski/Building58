@@ -1193,7 +1193,7 @@ for (const base of ['main', 'develop']) test('a Dev whose turn ends without merg
   assert.strictEqual(move.note, 'Autopilot: Its Dev was asked twice to merge ' + base + ' into PR #7 at ' + head.slice(0, 7) + ', and each turn ended without it. Merge ' + base + ' yourself, or tell the Dev to, then move the card back to Autopilot.');
   assert.strictEqual(asks(await R.screen(dev.id)), 2, 'no third ask');
   assert.strictEqual((await ap()).runs.recent.find((y) => y.ticket === ticket.id).blocked.reason, 'conflict-dropped');
-  assert.strictEqual(require('../autopilot-runs.js').REASONS['conflict-dropped'], 'its Dev did not merge main after two asks');
+  assert.strictEqual(require('../autopilot-runs.ts').REASONS['conflict-dropped'], 'its Dev did not merge main after two asks');
   const jam = (await R.call('GET', '/jams?range=1d')).body.jams.filter((j) => j.ticket === ticket.id);
   assert.deepStrictEqual(jam.map((j) => [j.kind, j.by, /Reason conflict-dropped\./.test(j.fix)]), [['handed-over', 'autopilot', true]]);
   assert.ok(jam[0].fix.startsWith('Conflict dropped: the Dev did not merge ' + base + ' after two asks.'), jam[0].fix);

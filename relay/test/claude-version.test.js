@@ -1,4 +1,4 @@
-// The Claude Code version check (relay/claude-version.ts) and its line in Needs you (relay/needs-you-plan.js).
+// The Claude Code version check (relay/claude-version.ts) and its line in Needs you (relay/needs-you-plan.ts).
 // The container image pins one Claude Code, and that pin must be the newest version the room was tested
 // with, so moving the pin also moves the tested range, in the same pull request.
 'use strict';
@@ -7,7 +7,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { compare, verdict, TESTED } = require('../claude-version.ts');
-const { listOf } = require('../needs-you-plan.js');
+const { listOf } = require('../needs-you-plan.ts');
 const ROOT = path.join(__dirname, '..', '..');
 
 test('versions compare by number, not as text', () => {

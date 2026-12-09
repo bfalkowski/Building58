@@ -1,5 +1,5 @@
 // The manager's notes on the room page: every few seconds it reads what the manager's watch found
-// (GET /manager, relay/manager-watch.js) and sends each new note to the room's managerNote action, which puts it
+// (GET /manager, relay/manager-watch.ts) and sends each new note to the room's managerNote action, which puts it
 // in Activity and walks the manager to the desk it is about. A page that opens late says only notes from the last
 // few minutes, so an old problem does not send him out again.
 (function () {

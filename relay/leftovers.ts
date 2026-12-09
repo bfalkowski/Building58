@@ -1,11 +1,10 @@
-// Finds and stops the processes whose working folder is in a checkout, for relay/leftovers-watch.js and for Clean
+// Finds and stops the processes whose working folder is in a checkout, for relay/leftovers-watch.ts and for Clean
 // up (relay/tasks.js). On Linux it reads /proc/<pid>/cwd. Elsewhere it asks lsof once for every process's folder.
 // To stop a process it sends SIGTERM, then SIGKILL to each one still running after STOP_MS, and it resolves when
 // they are all gone. A process that has ended and waits for its parent to read its exit counts as gone. It never stops the relay itself or the processes that started it (its parents).
-'use strict';
-const fs = require('fs');
-const { execFile } = require('child_process');
-const { planOf, cwdOf } = require('./leftovers-plan.ts');
+import fs from 'fs';
+import { execFile } from 'child_process';
+import { planOf, cwdOf } from './leftovers-plan.ts';
 
 const STOP_MS = 5000;
 const zombie = (pid) => { try { return /^\d+ \(.*\) Z /.test(fs.readFileSync('/proc/' + pid + '/stat', 'utf8')); } catch (e) { return false; } };
@@ -46,9 +45,9 @@ async function planFor(checkouts) {
   return planOf({ procs: await procs(), checkouts: list, keep: parents() });
 }
 
-function stop(pids, limit) {
+function stop(pids, limit?) {
   for (const pid of pids) signal(pid, 'SIGTERM');
-  return new Promise((resolve) => {
+  return new Promise<number>((resolve) => {
     const began = Date.now();
     const tick = setInterval(() => {
       const left = pids.filter(alive);
@@ -65,4 +64,4 @@ async function stopIn(folder) {
   return plan.length ? stop(plan[0].pids) : 0;
 }
 
-module.exports = { planFor, stop, stopIn, procsFromLsof, cwdOf, STOP_MS };
+export { planFor, stop, stopIn, procsFromLsof, cwdOf, STOP_MS };

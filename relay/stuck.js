@@ -1,6 +1,6 @@
 // The one place that decides something is stuck, and which kind (467). A detector (Autopilot's hand-over,
 // the PR watch's late PR, the main CI check, a session the relay could not type into) calls raise() with
-// a kind from the jam kinds (relay/metrics-plan.js) and an id for the thing that is stuck. The same id is
+// a kind from the jam kinds (relay/metrics-plan.ts) and an id for the thing that is stuck. The same id is
 // kept once, whoever raises it again, with the owner that the kind has: Autopilot for the mechanical kinds,
 // the Lead for those that need judgment, the person for what only the person can do. The Lead reads this
 // list (relay/lead-check.js) and is woken when a new item has the Lead as owner.
@@ -10,7 +10,7 @@ const state = require('./state.ts');
 const files = require('./store.js');
 const { claim } = require('./lockfile.ts');
 const { oneLine } = require('./clean.ts');
-const { JAM_KINDS } = require('./metrics-plan.js');
+const { JAM_KINDS } = require('./metrics-plan.ts');
 
 const OWNERS = {
   'no-first-review': 'autopilot', 'desks-full': 'autopilot', 'news-untold': 'autopilot', 'merged-not-done': 'autopilot', 'no-new-commit': 'autopilot', 'stale-cache': 'autopilot',

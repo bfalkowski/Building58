@@ -117,7 +117,7 @@ test('a session token sends only hooks, and only about its own session', async (
 test('RELAY_STATE_DIR moves every state file, the Lead\'s notes too, and a file\'s own variable still wins', async (t) => {
   const home = newHome(), dir = path.join(home, 'state'), tickets = path.join(home, 'elsewhere', 'tickets.json');
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  const load = (env) => JSON.parse(execFileSync(process.execPath, ['-e', 'const r = require("./relay/lead-refresh.js"); console.log(JSON.stringify({ notes: r.NOTES, prompt: r.NOTES_PROMPT + r.READ_PROMPT }))'], { cwd: ROOT, env: { PATH: process.env.PATH, HOME: home, ...env }, encoding: 'utf8' }));
+  const load = (env) => JSON.parse(execFileSync(process.execPath, ['-e', 'const r = require("./relay/lead-refresh.ts"); console.log(JSON.stringify({ notes: r.NOTES, prompt: r.NOTES_PROMPT + r.READ_PROMPT }))'], { cwd: ROOT, env: { PATH: process.env.PATH, HOME: home, ...env }, encoding: 'utf8' }));
   assert.strictEqual(load({}).notes, '~/.office-world/lead-notes/notes.md', 'the default');
   const moved = load({ RELAY_STATE_DIR: dir });
   assert.strictEqual(moved.notes, '~/state/lead-notes/notes.md', 'under the home folder, so shown from ~');

@@ -1,4 +1,4 @@
-// The manager session's token (relay/token-routes.ts, relay/manager-watch.js): it reaches the watch, the brake, the jam log,
+// The manager session's token (relay/token-routes.ts, relay/manager-watch.ts): it reaches the watch, the brake, the jam log,
 // the metrics, filing and noting tickets and the chat board, and gets 403 for anything else. It lowers the trust level one
 // step while the person allows it, and has no way to raise it.
 'use strict';

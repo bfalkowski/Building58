@@ -3,7 +3,7 @@
 // the task, so it stays through a relay restart and through Clean up, which removes the task.
 //
 //
-// Names. The relay picks the person each session is (relay/seats.js, through relay/terminal.js). This
+// Names. The relay picks the person each session is (relay/seats.ts, through relay/terminal.js). This
 // file keeps each name against its session id the moment the relay gives it, so a restart shows the
 // same name, and a session that has ended keeps its name. No page can change it.
 //

@@ -1,10 +1,10 @@
-// The manager's weekly retro (relay/manager-retro.js, relay/manager-retro-plan.js): the timer starts one retro, at most 3
+// The manager's weekly retro (relay/manager-retro.js, relay/manager-retro-plan.ts): the timer starts one retro, at most 3
 // proposals become tickets in Triage with a Moves line, a duplicate becomes a note, and the open follow-ups are sorted.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
 const H = require('./helpers.js');
-const plan = require('../manager-retro-plan.js');
+const plan = require('../manager-retro-plan.ts');
 
 const NOW = Date.parse('2026-12-04T12:00:00.000Z');
 const DAY = 24 * 3600 * 1000;

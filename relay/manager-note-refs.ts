@@ -1,4 +1,4 @@
-// What a manager note is about (relay/manager-watch.js): the tickets and PRs it names, read from its words and from
+// What a manager note is about (relay/manager-watch.ts): the tickets and PRs it names, read from its words and from
 // the ids the manager sent, and whether every one of them is closed, so the note can leave Needs you. Plain
 // functions, so the tests run them without a relay.
 //

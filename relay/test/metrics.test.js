@@ -1,5 +1,5 @@
 // GET /metrics on a real relay, seeded with made-up run records, COO data, tasks and samples
-// (relay/metrics.js, with the numbers made by relay/metrics-plan.js: see relay/test/metrics-plan.test.js).
+// (relay/metrics.ts, with the numbers made by relay/metrics-plan.ts: see relay/test/metrics-plan.test.js).
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { relay, sessionToken, until } = require('./helpers.js');
-const runs = require('../autopilot-runs.js');
+const runs = require('../autopilot-runs.ts');
 
 const HOUR = 3600000, NOW = Date.now();
 const ago = (h) => NOW - h * HOUR;

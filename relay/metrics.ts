@@ -1,18 +1,18 @@
 // Metrics: GET /channels/<channel>/metrics?range=1d|7d|30d answers the numbers behind office/metrics.html as
-// JSON, or as CSV with &format=csv. relay/metrics-plan.js makes the answer. This file keeps what nothing
+// JSON, or as CSV with &format=csv. relay/metrics-plan.ts makes the answer. This file keeps what nothing
 // else keeps, in RELAY_METRICS_FILE (metrics.json in the state folder) for 90 days:
 //   a desk sample every 5 minutes: desks working, idle, waiting on the person, stuck and free, and whether
 //     a base branch is red
 //   a room sample every 5 minutes: the container's CPU and memory, from the cgroup files or /proc
 //   when each review's session started, for the time a PR waited for its review
-//   the processes the relay stopped in done tasks' checkouts (relay/leftovers-watch.js), each stop with its count
+//   the processes the relay stopped in done tasks' checkouts (relay/leftovers-watch.ts), each stop with its count
 //   the PM's verdicts, once something writes them (notePm)
 //   (the Health floor's 30 second samples of memory and processes are in relay/room-health.ts, in health.json)
 //   each session's Skill calls and its role, counted from Claude Code's transcript of the session
 //   each Dev session's failure modes, counted from its transcript in the same read (relay/trace-modes.ts), with its
 //     ticket and task, and a daily pass over the ticket history for Dev sessions finished before the room saw them
 //   each day's numbers for the Improving card, in RELAY_IMPROVING_FILE (improving.json), never pruned
-//     (relay/improving-plan.js)
+//     (relay/improving-plan.ts)
 //   each session's tokens by kind and its turns, with its role and its ticket
 //     if it had one, so a ticket's tokens stay after its task is cleaned up
 // The list of improvement tickets and their outcomes (moves in the answer, improvement_tickets in the CSV) comes from
@@ -21,33 +21,34 @@
 // The DORA measures come from the Update record (relay/updates.js), made by relay/dora.ts.
 // It reads the rest from Autopilot's run records (relay/autopilot.js), the COO's store (relay/coo.ts) and
 // the tasks (relay/tasks.js). Like the terminal, it answers only the room page on this machine.
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const os = require('os');
-const state = require('./state.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import path from 'path';
+import os from 'os';
+import * as state from './state.ts';
 const files = require('./store.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const autopilot = require('./autopilot.js');
-const coo = require('./coo.ts');
+import * as coo from './coo.ts';
 const mainCi = require('./main-ci.js');
 const { livenessOf } = require('./liveness.js');
-const { claim } = require('./lockfile.ts');
-const plan = require('./metrics-plan.js');
-const roomMemory = require('./room-memory.ts');
-const improving = require('./improving-plan.js');
-const findingsPlan = require('./findings-plan.js');
-const { loopDelay, resetLoopDelay } = require('./loop-delay.ts');
+import { claim } from './lockfile.ts';
+import * as plan from './metrics-plan.ts';
+import * as roomMemory from './room-memory.ts';
+import * as improving from './improving-plan.ts';
+import * as findingsPlan from './findings-plan.ts';
+import { loopDelay, resetLoopDelay } from './loop-delay.ts';
 const jams = require('./jams.js');
 const seatSteps = require('./seat-steps.js');
 const wakeSpend = require('./wake-spend.js');
 const skills = require('./skills.js');
-const skillSteps = require('./skill-steps.ts');
+import * as skillSteps from './skill-steps.ts';
 const history = require('./ticket-history.js');
-const { oneLine } = require('./clean.ts');
+import { oneLine } from './clean.ts';
 const updates = require('./updates.js');
-const roomHealth = require('./room-health.ts');
+import * as roomHealth from './room-health.ts';
 
 const FILE = state.file('metrics.json', 'RELAY_METRICS_FILE');
 const IMPROVING_FILE = state.file('improving.json', 'RELAY_IMPROVING_FILE');
@@ -119,7 +120,7 @@ function desksOf(channel, now) {
   return [row.working, row.idle, row.waiting, row.stuck, Math.max(0, terminal.DESKS - taken), mainCi.redOf(channel).length];
 }
 function tick(now) {
-  const rows = {};
+  const rows: Record<string, any> = {};
   for (const t of terminal.everyone()) channels.add(t.channel);
   for (const c of channels) rows[c] = desksOf(c, now);
   const room = roomNow(), delay = loopDelay();
@@ -139,7 +140,7 @@ function ticketOf(t) {
   const own = t.task ? list.find((x) => x.id === t.task) : t.reviewOf ? list.find((x) => x.pr === t.reviewOf) : null;
   return own && own.ticket ? own.ticket : null;
 }
-const seen = new Map();
+const seen = new Map<any, any>();
 function watchSkills() {
   let changed = false;
   for (const t of terminal.everyone()) {
@@ -203,11 +204,11 @@ function notePm(channel, verdict) {
 }
 
 function briefEvalReport() {
-  try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'pm-brief-eval.json'), 'utf8')); } catch (e) { return null; }
+  try { return JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'pm-brief-eval.json'), 'utf8')); } catch (e) { return null; }
 }
 
 function inputOf(channel, range, now) {
-  const runs = Object.values(autopilot.runsKept(channel));
+  const runs = Object.values<any>(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
   return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, leftovers: store.leftovers, traces: store.traces, briefEval: briefEvalReport(), jams: jams.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
@@ -225,7 +226,7 @@ async function handle(req, res, channel, rest, ctx) {
   channels.add(channel);
   const now = Date.now();
   noteProgress(channel, now);
-  const data = plan.build(inputOf(channel, range, now));
+  const data: Record<string, any> = plan.build(inputOf(channel, range, now));
   data.improving = improvingOf(channel, now);
   data.health = Object.assign(roomHealth.view(range, now), roomHealth.viewUptime());
   data.moves = await movesWithin(channel);
@@ -247,4 +248,4 @@ async function movesWithin(channel) {
 
 const improvingOf = (channel, now) => improving.view(progress, channel, now);
 
-module.exports = { oomKills, improvingOf, handle, start, notePm, noteRefused, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };
+export { oomKills, improvingOf, handle, start, notePm, noteRefused, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };

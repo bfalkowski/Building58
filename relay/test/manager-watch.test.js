@@ -1,5 +1,5 @@
 'use strict';
-// The manager's watch through a real relay (relay/manager-watch.js): a sign of stuck work becomes one note and one
+// The manager's watch through a real relay (relay/manager-watch.ts): a sign of stuck work becomes one note and one
 // ticket in Triage labelled manager, never a second while the problem lasts, and the watch changes nothing it reads.
 const test = require('node:test');
 const assert = require('node:assert');

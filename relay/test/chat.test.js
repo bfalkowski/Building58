@@ -104,7 +104,7 @@ test('the chat board', async (t) => {
   let other, a, b;
   await t.test('a post types nothing into a session unless it mentions that one session, and then only when it is idle', async () => {
     other = (await call('POST', '/terminals', { cwd: repo })).body;
-    // The relay names each session from the roster's pool of names (relay/seats.js).
+    // The relay names each session from the roster's pool of names (relay/seats.ts).
     const who = async (id) => (await call('GET', '/terminals')).body.terminals.find((x) => x.id === id).who;
     [a, b] = [await who(worker), await who(other.id)];
     assert.ok(a && b && a !== b, 'two names: ' + a + ', ' + b);

@@ -1,13 +1,12 @@
 // The Improving card of the Metrics page (office/metrics.html), as plain functions, so the tests can run them
 // on made-up data. It keeps one small row for each UTC day of each channel: the tickets merged, their
 // minutes, the review rounds, the fix-now findings, the jams fixed by hand and the times main went red.
-// relay/metrics.js saves the rows in RELAY_IMPROVING_FILE, and they are never pruned, so the history
+// relay/metrics.ts saves the rows in RELAY_IMPROVING_FILE, and they are never pruned, so the history
 // outlives the 90 days the run records and the findings are kept, and a restart. A day older than the
 // last two is frozen: a later record does not change it. A week is 7 days of rows. view() compares this week,
 // the week before and the first week recorded, which stays the baseline. Only counts, minutes and labels go in a row.
-'use strict';
-const plan = require('./metrics-plan.js');
-const findings = require('./findings-plan.js');
+import * as plan from './metrics-plan.ts';
+import * as findings from './findings-plan.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 const WEEK = 7;
@@ -30,13 +29,13 @@ const MEASURES = [
   { key: 'mainRed', name: 'Times main went red', better: 'down', unit: '' }
 ];
 
-function blank() { return { days: {} }; }
+function blank(): Record<string, any> { return { days: {} }; }
 function shape(store) {
   const out = blank(), days = store && typeof store === 'object' && store.days && typeof store.days === 'object' ? store.days : {};
-  for (const [channel, rows] of Object.entries(days)) {
+  for (const [channel, rows] of Object.entries<any>(days)) {
     if (!rows || typeof rows !== 'object') continue;
     out.days[channel] = {};
-    for (const [day, row] of Object.entries(rows)) if (DAY_KEY.test(day) && row && typeof row === 'object') out.days[channel][day] = row;
+    for (const [day, row] of Object.entries<any>(rows)) if (DAY_KEY.test(day) && row && typeof row === 'object') out.days[channel][day] = row;
   }
   return out;
 }
@@ -45,7 +44,7 @@ const emptyRow = () => ({ merged: 0, minutes: [], prs: 0, rounds: 0, firstTry: 0
 const isEmpty = (r) => !(r.merged || r.fixNow || r.jams || r.reds);
 
 function rowsOf(input, fromDay, toDay) {
-  const from = startOf(fromDay), out = {};
+  const from = startOf(fromDay), out: Record<string, any> = {};
   for (let at = from; at <= startOf(toDay); at += DAY) out[dayOf(at)] = emptyRow();
   const row = (at) => out[dayOf(at)];
   for (const x of plan.shipped(input, from)) {
@@ -98,8 +97,8 @@ function medianOf(list) {
 function weekOf(rows) {
   if (!rows.length) return null;
   const prs = sum(rows, 'prs'), per = (n) => (prs ? round1(n / prs) : null);
-  const labels = {};
-  for (const r of rows) for (const [name, l] of Object.entries(r.labels || {})) {
+  const labels: Record<string, any> = {};
+  for (const r of rows) for (const [name, l] of Object.entries<any>(r.labels || {})) {
     const t = labels[name] || (labels[name] = { fixNow: 0, falseAlarms: 0 });
     t.fixNow += Number(l.fixNow) || 0; t.falseAlarms += Number(l.falseAlarms) || 0;
   }
@@ -160,4 +159,4 @@ function view(store, channel, now) {
   return { available: keys.length > 0, since: firstDay, daysKept: keys.length, weeks: { thisWeek: windows.thisWeek && { days: windows.thisWeek.days }, lastWeek: windows.lastWeek && { days: windows.lastWeek.days }, firstWeek: windows.firstWeek && { days: windows.firstWeek.days } }, measures, labels };
 }
 
-module.exports = { MEASURES, blank, shape, record, view, weekOf, rowsOf, LIVE_DAYS };
+export { MEASURES, blank, shape, record, view, weekOf, rowsOf, LIVE_DAYS };

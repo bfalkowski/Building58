@@ -15,7 +15,7 @@ test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 const plan = require('../pause-plan.ts');
 const pause = require('../pause.js');
 const terminal = require('../terminal.js');
-const { listOf } = require('../needs-you-plan.js');
+const { listOf } = require('../needs-you-plan.ts');
 
 const SCREEN = '\x1b[2K  ⎿  Not logged in · Please run /login\r\n\r\n❯ Once fixed, resend your message';
 const LINE = (extra) => JSON.stringify(Object.assign({ type: 'assistant', timestamp: new Date().toISOString(), message: { content: [{ type: 'text', text: 'Please run /login · API Error: 401 Invalid bearer token' }] }, error: 'authentication_failed', isApiErrorMessage: true, apiErrorStatus: 401, apiErrorType: 'authentication_error' }, extra));

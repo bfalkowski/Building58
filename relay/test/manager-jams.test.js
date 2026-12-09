@@ -1,10 +1,10 @@
-// The manager's jam review (relay/manager-jams.js, relay/manager-jams-plan.js): a kind of jam logged three times in a day
+// The manager's jam review (relay/manager-jams.js, relay/manager-jams-plan.ts): a kind of jam logged three times in a day
 // becomes one ticket labelled manager with the jams as evidence, and the next jams of that kind go on that ticket as a note.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
 const H = require('./helpers.js');
-const plan = require('../manager-jams-plan.js');
+const plan = require('../manager-jams-plan.ts');
 const jamsMod = require('../manager-jams.js');
 
 const NOW = Date.parse('2026-11-25T12:00:00.000Z');

@@ -4,7 +4,7 @@
 // the session (relay/terminal.js). The Floor shows the Lead's, and ticket.js floor and ticket.js tired
 // say it to the Lead. One set of levels for all of them, here. Plain functions, so the tests run them.
 //
-// Refresh the Lead (relay/lead-refresh.js) starts only when the person presses it, so there is no
+// Refresh the Lead (relay/lead-refresh.ts) starts only when the person presses it, so there is no
 // start point to match. Needs a refresh begins at 70%: well before Claude Code compacts the
 // conversation by itself, which is when a long-running Lead forgets decisions.
 

@@ -1,5 +1,5 @@
 // The manager's weekly retro: once a week, and when the person asks (POST /manager/retro with the relay key), the relay
-// types the retro to the manager session with the room's week in numbers (relay/manager-retro-plan.js decides when).
+// types the retro to the manager session with the room's week in numbers (relay/manager-retro-plan.ts decides when).
 // The session runs the retro skill and posts at most 3 proposals (POST /manager/retro with its token). The relay
 // files each one in Triage with a Moves line, adds a note to a ticket that already has the change (open, or done in
 // the last 30 days), and posts the retro note in #office. It also sorts the open "Follow-ups of PR N" tickets: a
@@ -17,8 +17,8 @@ const delivery = require('./delivery.js');
 const jams = require('./jams.js');
 const { claim } = require('./lockfile.ts');
 const { oneLine } = require('./clean.ts');
-const { JAM_KINDS } = require('./metrics-plan.js');
-const plan = require('./manager-retro-plan.js');
+const { JAM_KINDS } = require('./metrics-plan.ts');
+const plan = require('./manager-retro-plan.ts');
 const skills = require('./skills.js');
 
 const FILE = state.file('manager-retro.json', 'RELAY_MANAGER_RETRO_FILE');
@@ -39,7 +39,7 @@ const AGAIN_MS = 10 * 60 * 1000;
 const PAST_KEPT = 40;
 
 function facts(channel, now, stalls) {
-  const metrics = require('./metrics.js');
+  const metrics = require('./metrics.ts');
   const week = metrics.improvingOf(channel, now), input = metrics.inputOf(channel, '7d', now);
   const out = { measures: week.measures, problems: [] };
   const top = (week.labels || []).filter((l) => l.fixNowPerPr).sort((a, b) => b.fixNowPerPr - a.fixNowPerPr).slice(0, 2);
@@ -51,7 +51,7 @@ function facts(channel, now, stalls) {
   const get = (key) => (week.measures.find((m) => m.key === key) || {}).now;
   if (get('roundsPerPr') > 1.5) out.problems.push(get('roundsPerPr') + ' review rounds per PR');
   if (get('mainRed')) out.problems.push('main went red ' + get('mainRed') + ' times');
-  const slow = require('./metrics-plan.js').shipped(input, now - plan.WEEK).sort((a, b) => b.minutes - a.minutes).slice(0, 3).filter((x) => x.ticket);
+  const slow = require('./metrics-plan.ts').shipped(input, now - plan.WEEK).sort((a, b) => b.minutes - a.minutes).slice(0, 3).filter((x) => x.ticket);
   if (slow.length) out.problems.push('slowest tickets: ' + slow.map((x) => x.ticket + ' (' + Math.round(x.minutes) + ' minutes)').join(', '));
   out.numbers = week.measures.map((m) => m.line);
   return out;
@@ -62,7 +62,7 @@ function promptText(f, why, typed) {
     'The relay read these for you: ' + f.numbers.join(' ') + (f.problems.length ? ' The biggest: ' + f.problems.join('; ') + '.' : '') +
     ' Also read bun ticket.js manager (stalls), bun ticket.js jams 7d and bun ticket.js metrics 7d. ' +
     'Follow the skill\'s rule: a mechanical problem gets a deterministic check (a lint rule, a test, a CI step) before any written rule; a judgement call is a lesson in CODING_STANDARDS.md, one entry for each, with its label and areas, which the reviewer enforces; CLAUDE.md only gets navigation pointers; nothing goes into a brief. A lesson a check can enforce is a check, not an entry. Propose removing a lesson whose label was not found in the last 60 days. ' +
-    'Propose at most 3 changes, the ones with the most payoff. Each is a ticket for the person to approve; you cannot change code. Post them with bun ticket.js manager retro --body - <<\'EOF\', then each proposal as its title on one line and its body below with a line "Moves: NAME" (one of: ' + require('./improving-plan.js').MEASURES.map((m) => m.name).join(', ') + '), proposals split by a line of only ---, then EOF. If there is nothing worth a change, run bun ticket.js manager retro --none. ' +
+    'Propose at most 3 changes, the ones with the most payoff. Each is a ticket for the person to approve; you cannot change code. Post them with bun ticket.js manager retro --body - <<\'EOF\', then each proposal as its title on one line and its body below with a line "Moves: NAME" (one of: ' + require('./improving-plan.ts').MEASURES.map((m) => m.name).join(', ') + '), proposals split by a line of only ---, then EOF. If there is nothing worth a change, run bun ticket.js manager retro --none. ' +
     'The relay checks each one: a change that an open ticket, or one done in the last 30 days, already holds becomes a note on that ticket. It posts the retro note in #office, so do not post one.';
 }
 

@@ -29,12 +29,12 @@
 //   review's wait counts from the PR's hook, not from when the check of its branch ends, so the PR opened first
 //   waits longest even when that check is slower for it. Each
 //   tick it stops at most one session, for the review that has waited longest, and only once no session it
-//   stopped is still ending: the one relay/stop-verdict.js forReview picks. It says so in the news, and
+//   stopped is still ending: the one relay/stop-verdict.ts forReview picks. It says so in the news, and
 //   Autopilot puts it on the PR's line. When it may stop none, the wait is a deadlock that Needs you names.
 //
 // Every review that starts, first, follow-up or Get a review, is told to the PR's Dev as a saved message:
 // the PR, the commit the reviewer reads, and the reviewer's name. The relay names each session as it
-// starts it (relay/seats.js). With no roster there is no name, and the message says A reviewer.
+// starts it (relay/seats.ts). With no roster there is no name, and the message says A reviewer.
 //
 // A push that is only a merge of main, with the PR's own changes the same as at the last review, starts no review and
 // is no round: relay/main-merge.ts checks it, and the PR's record counts it in mainMerges.
@@ -64,7 +64,7 @@ const files = require('./store.js');
 const terminal = require('./terminal.js');
 const pause = require('./pause.js');
 const { livenessOf } = require('./liveness.js');
-const { samePr } = require('./desk.js');
+const { samePr } = require('./desk.ts');
 const tasks = require('./tasks.js');
 const checkouts = require('./checkouts.js');
 const delivery = require('./delivery.js');

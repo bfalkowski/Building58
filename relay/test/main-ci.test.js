@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, removeDir, until, writeAnswers } = require('./helpers.js');
 const { stateOf } = require('../main-ci.js');
-const { listOf } = require('../needs-you-plan.js');
+const { listOf } = require('../needs-you-plan.ts');
 
 const RUN = 'https://github.com/acme/widgets/actions/runs/42';
 const run = (o) => Object.assign({ databaseId: 1, workflowName: 'CI', status: 'completed', conclusion: 'success', url: 'https://github.com/acme/widgets/actions/runs/1', headSha: 'a'.repeat(40), event: 'push', createdAt: '2026-11-20T10:00:00Z' }, o);

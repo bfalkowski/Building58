@@ -14,7 +14,7 @@
 //   green    every workflow's newest such run passed, or was skipped or neutral
 //   none     there is no such run yet
 //   unknown  gh did not answer, or sent something unreadable
-// Only red holds anything back: Needs you shows it with the failed run's link (relay/needs-you-plan.js), the
+// Only red holds anything back: Needs you shows it with the failed run's link (relay/needs-you-plan.ts), the
 // Lead's Floor shows it (relay/floor.js), and Autopilot starts no new ticket on that base branch (relay/autopilot.js), except the one that fixes the red (relay/main-red.js).
 // Below half the hour's calls it asks spacing() times less often, and under 100 calls it does not ask, and keeps the
 // last answer (relay/gh.js). A run that is still going changes nothing, so main stays red until a run passes.
@@ -74,7 +74,7 @@ function ask(repo, branch) {
     }
     updates.noteMain(repo, branch, now);
     const long = now.state === 'red' ? updates.longRed(repo, branch, Date.now()) : null;
-    if (long) require('./incidents.js').reportAll({ kind: 'main-red-long', id: long.sha, commit: long.sha, pr: updates.prOf(long.sha), minutes: long.minutes, since: long.since });
+    if (long) require('./incidents.ts').reportAll({ kind: 'main-red-long', id: long.sha, commit: long.sha, pr: updates.prOf(long.sha), minutes: long.minutes, since: long.since });
     seen.set(key, Object.assign(now, { repo, branch, at: Date.now() }));
     return seen.get(key);
   }).finally(() => asking.delete(key));

@@ -4,9 +4,8 @@
 // of the Improving card), which are a note on a ticket that is open, or done in the last 30 days, and which are
 // refused. followUps() sorts the open "Follow-ups of PR N" tickets. outcomes() says whether the change of an
 // earlier retro moved its number. noteText() is the retro note for #office.
-'use strict';
-const { oneLine, keepLines } = require('./clean.ts');
-const { MEASURES } = require('./improving-plan.js');
+import { oneLine, keepLines } from './clean.ts';
+import { MEASURES } from './improving-plan.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 const WEEK = 7 * DAY;
@@ -85,7 +84,7 @@ function followUps({ tickets, now, handled }) {
     if (line) out.promote.push({ ticket: t.id, line: oneLine(line.replace(/^\s*(?:[-*]|\d+[.)])\s*(?:\[[ x]\]\s*)?/i, ''), 200) });
     else rest.push(t);
   }
-  const byArea = new Map();
+  const byArea = new Map<any, any>();
   for (const t of rest) {
     const area = (FILE_PATH.exec(bodyOf(t)) || [])[0];
     if (area) byArea.set(area, (byArea.get(area) || []).concat(t));
@@ -130,4 +129,4 @@ function noteText({ looked, problems, filed, notes, over, refused, sorted, resul
   return keepLines(lines.join('\n'), NOTE_MAX);
 }
 
-module.exports = { NOTE_MAX, DAY, WEEK, MAX_FILE, DUPLICATE_DAYS, STALE_DAYS, due, measureOf, movesOf, similar, plan, followUps, outcomes, noteText };
+export { NOTE_MAX, DAY, WEEK, MAX_FILE, DUPLICATE_DAYS, STALE_DAYS, due, measureOf, movesOf, similar, plan, followUps, outcomes, noteText };

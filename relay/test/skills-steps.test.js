@@ -79,7 +79,7 @@ test('with the default lists each role\'s brief names each skill at its step, a 
 test('the sampler counts a running session\'s Skill calls by its role, and skips a log that did not grow', () => {
   const claude = fs.mkdtempSync(path.join(os.tmpdir(), 'office-claude-'));
   process.env.CLAUDE_CONFIG_DIR = claude;
-  const terminal = require('../terminal.js'), metrics = require('../metrics.js'), seatBoundary = require('../seat-boundary.ts');
+  const terminal = require('../terminal.js'), metrics = require('../metrics.ts'), seatBoundary = require('../seat-boundary.ts');
   const cwd = path.join(scratch, 'checkout'), sessionId = '0123abcd-0123-4abc-8abc-0123456789ab';
   fs.mkdirSync(cwd, { recursive: true });
   const folder = path.join(claude, 'projects', seatBoundary.projectFolder(cwd));
@@ -118,7 +118,7 @@ test('the sampler counts a running session\'s Skill calls by its role, and skips
 test('the sampler adds a session\'s tokens to its ticket and role: a Dev by its task, a reviewer by its PR, the Lead to its role only', () => {
   const claude = fs.mkdtempSync(path.join(os.tmpdir(), 'office-claude-'));
   process.env.CLAUDE_CONFIG_DIR = claude;
-  const terminal = require('../terminal.js'), metrics = require('../metrics.js'), tasks = require('../tasks.js'), seatBoundary = require('../seat-boundary.ts');
+  const terminal = require('../terminal.js'), metrics = require('../metrics.ts'), tasks = require('../tasks.js'), seatBoundary = require('../seat-boundary.ts');
   const PR = 'https://github.com/o/r/pull/7';
   const seat = (n, extra) => {
     const cwd = path.join(scratch, 'spend-' + n), sessionId = '0123abcd-0123-4abc-8abc-01234567890' + n;

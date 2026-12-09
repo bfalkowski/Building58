@@ -12,7 +12,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const os = require('os');
 const { relay, makeRepo, removeDir, until, sleep, writeAnswers } = require('./helpers.js');
-const { forReview } = require('../stop-verdict.js');
+const { forReview } = require('../stop-verdict.ts');
 
 const DESKS = 6;
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();

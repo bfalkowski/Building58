@@ -55,7 +55,7 @@ test('Autopilot picks the ticket that fixes the red, not the next in order, and 
 });
 
 test('Needs you shows the fix line in place of the plain main line for the same run', () => {
-  const { listOf } = require('../needs-you-plan.js');
+  const { listOf } = require('../needs-you-plan.ts');
   const mains = [{ name: 'widgets', branch: 'main', run: { url: RUN, workflow: 'CI', sha: 'b'.repeat(40), conclusion: 'failure' } }];
   const items = listOf({ mains, mainFixes: [{ url: RUN, line: plan.needsLine(red, '1167') }] });
   assert.deepStrictEqual(items.map((i) => [i.kind, i.link]), [['main-fix', { url: RUN }]]);

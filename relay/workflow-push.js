@@ -23,7 +23,7 @@ const { claim } = require('./lockfile.ts');
 const REFUSAL = /refusing to allow a GitHub App to create or update workflow/i;
 const WAITS = 'waits on the person: push';
 const FILE = state.file('workflow-pushes.json', 'RELAY_WORKFLOW_PUSHES_FILE');
-const { DIFF_LIMIT } = require('./needs-you-plan.js');
+const { DIFF_LIMIT } = require('./needs-you-plan.ts');
 const FILES_LIMIT = 10, COMMITS_LIMIT = 20;
 const ownsFile = claim(FILE);
 

@@ -3,9 +3,10 @@
 // relay/floor.js gathers what the relay already knows (tasks, the pipeline it polls, reviews,
 // Autopilot) and hands it here, so drawing a desk asks GitHub nothing. Plain, so the tests can run
 // it on its own.
-'use strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const { COLUMNS, columnOf } = require('../office/board-model.js');
-const { heldBy } = require('./held-words.ts');
+import { heldBy } from './held-words.ts';
 const { livenessOf, jobWords, stuckJobsOf, stuckJobWords } = require('./liveness.js');
 
 const minutes = (ms) => Math.max(0, Math.floor(ms / 60000));
@@ -59,7 +60,7 @@ function reviewWords(review, autopilot, reviewing, held) {
   return 'no review yet';
 }
 
-function prStep(d, pr) {
+function prStep(d, pr): [string, string] {
   const n = numberOf(pr);
   if (d.ci === 'red') return ['The Dev fixes the failed CI on PR ' + n, 'Dev'];
   if (d.review && d.review.waits) return ['Waiting on you: review PR ' + n + ', its automatic reviews are used up', 'you'];
@@ -164,4 +165,4 @@ function pairReviewers(rows) {
   return rows;
 }
 
-module.exports = { samePr, deskOf, columnOfTask, pairReviewers };
+export { samePr, deskOf, columnOfTask, pairReviewers };

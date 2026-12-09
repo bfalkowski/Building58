@@ -1,7 +1,7 @@
 // Stops what a done task left running. A test run (npm test) starts relays with their working folder in the
 // task's checkout, and one that nothing stopped holds its memory for good: on 2026-12-06 140 of them, some
 // 39 hours old, took 6.7 of the container's 8 GiB (T-1191). The rules for which processes are in the plan are in
-// relay/leftovers-plan.ts, and the /proc or lsof reading and the stopping are in relay/leftovers.js.
+// relay/leftovers-plan.ts, and the /proc or lsof reading and the stopping are in relay/leftovers.ts.
 //
 // A process is stopped when its working folder is in the checkout of a task that is done and no session runs in,
 // and no open task's checkout is deeper than that one. It happens
@@ -9,13 +9,14 @@
 //     keeps the checkout open until it ends;
 //   every 10 minutes, for what the first two missed (sweepNow).
 // Each stop logs how many processes it stopped in which task, and adds the count to Metrics (noteLeftovers).
-// Clean up (relay/tasks.js) stops them too before it removes the checkout (relay/leftovers.js stopIn).
+// Clean up (relay/tasks.js) stops them too before it removes the checkout (relay/leftovers.ts stopIn).
 // A sweep that is already running is not started again: the next one runs when it ends.
-'use strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const tasks = require('./tasks.js');
 const terminal = require('./terminal.js');
-const metrics = require('./metrics.js');
-const leftovers = require('./leftovers.js');
+import * as metrics from './metrics.ts';
+import * as leftovers from './leftovers.ts';
 
 const EVERY_MS = 10 * 60 * 1000;
 let running = null, again = false, logging = console.log;
@@ -58,4 +59,4 @@ function begin({ log }) {
   setInterval(sweepNow, EVERY_MS).unref();
 }
 
-module.exports = { begin, sweepNow, checkouts, EVERY_MS };
+export { begin, sweepNow, checkouts, EVERY_MS };

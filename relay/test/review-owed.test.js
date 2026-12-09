@@ -10,7 +10,7 @@ const vm = require('vm');
 const sandbox = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', '..', 'office', 'front.js'), 'utf8'), sandbox);
 const front = sandbox.window.OfficeFront;
-const { listOf } = require('../needs-you-plan.js');
+const { listOf } = require('../needs-you-plan.ts');
 
 test('an owed follow-up review is owed to Autopilot, the card and Needs you say so, and nothing waits on the person', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-owed-'));

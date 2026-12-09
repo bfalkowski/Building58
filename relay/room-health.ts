@@ -2,7 +2,7 @@
 // files (relay/room-memory.ts, plus memory.peak) and /proc (relay/room-procs.ts). The points, 14 days of them, are
 // kept by relay/health-plan.ts in RELAY_HEALTH_FILE (health.json in the state folder), saved every 5 minutes, and at
 // once when a sample sees the system kill a program, so a container that dies keeps its last minutes.
-// One sampler serves the Memory and Processes cards and the Needs you item for memory (relay/needs-you-plan.js).
+// One sampler serves the Memory and Processes cards and the Needs you item for memory (relay/needs-you-plan.ts).
 // Memory used is the memory the programs hold, not the file cache (see relay/health-plan.ts). A machine without
 // the cgroup memory files, such as a Mac, makes no sample, and the cards say there is no data.
 // The same sample reads the session host and the container's start from /proc (relay/room-host.ts), and the restarts
@@ -20,7 +20,7 @@ import * as state from './state.ts';
 const files = require('./store.js');
 import { claim } from './lockfile.ts';
 import * as plan from './health-plan.ts';
-const metricsPlan = require('./metrics-plan.js');
+const metricsPlan = require('./metrics-plan.ts');
 import * as roomMemory from './room-memory.ts';
 import * as procs from './room-procs.ts';
 import * as roomHost from './room-host.ts';
@@ -57,7 +57,7 @@ function sampleOf(cgroupDir, procDir, checkouts, list) {
 
 function checkouts() {
   const realOf = (p) => { try { return fs.realpathSync(p); } catch (e) { return p; } };
-  return require('./leftovers-watch.js').checkouts().map((c) => ({ ...c, folder: realOf(c.folder) }));
+  return require('./leftovers-watch.ts').checkouts().map((c) => ({ ...c, folder: realOf(c.folder) }));
 }
 
 const hostLink = () => require('./host-link.js');

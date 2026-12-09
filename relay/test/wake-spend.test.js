@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const wake = require('../wake-spend.js');
-const plan = require('../metrics-plan.js');
+const plan = require('../metrics-plan.ts');
 
 const MODEL = 'claude-opus-5-5';
 const usage = (read, write, out) => ({ input_tokens: 10, cache_creation_input_tokens: write, cache_read_input_tokens: read, output_tokens: out, cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: write } });

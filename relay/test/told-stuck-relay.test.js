@@ -23,7 +23,7 @@ test('a session that was told something and did not start shows as stuck', async
   const ticket = (await R.call('POST', '/tickets', { title: 'Merge main', body: 'Do it.', repo })).body.ticket;
   const task = (await R.call('POST', '/tickets/' + ticket.id + '/start', {})).body.task;
   const dev = { id: task.worker.terminal, sessionId: (await R.call('GET', '/tasks/' + task.id)).body.task.owner.sessionId };
-  // The name the relay gave the Dev, from the roster's pool (relay/seats.js).
+  // The name the relay gave the Dev, from the roster's pool (relay/seats.ts).
   const name = (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === dev.id).who;
   await until(async () => (await R.screen(dev.id)).includes('GOT['), 'the brief');
   await finish(dev); await finish(lead);

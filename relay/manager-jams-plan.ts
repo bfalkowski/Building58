@@ -5,9 +5,8 @@
 // so nothing is filed again for it. Jams signed autopilot, the relay, Lead or room are records of work the room did
 // itself (a red-CI lift, a flake rerun, a refused push it told the Dev about, a shared failure channel that the Devs
 // fix in their own PRs, relay/failures.js), not stalls fixed by hand, so they are no cause. Metrics skips the same four
-// signatures (relay/metrics-plan.js). Pause notes are still counted here, on purpose.
-'use strict';
-const { oneLine, keepLines } = require('./clean.ts');
+// signatures (relay/metrics-plan.ts). Pause notes are still counted here, on purpose.
+import { oneLine, keepLines } from './clean.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 const BURST = 3;
@@ -15,7 +14,7 @@ const SHOWN = 8;
 const HANDLED = ['autopilot', 'the relay', 'Lead', 'room'];
 
 function bursts(jams, now) {
-  const by = new Map();
+  const by = new Map<any, any>();
   for (const j of jams || []) {
     const at = Date.parse(j && j.at);
     if (!j || !j.kind || HANDLED.includes(j.by) || !Number.isFinite(at) || at > now || now - at >= DAY) continue;
@@ -63,4 +62,4 @@ function outcomeOf(cause, jams, now) {
   return { before: cause.before, after: rate, down: rate < cause.before, words: 'The ticket is done. Jams of this kind: ' + cause.before + ' a day before, ' + rate + ' a day since' + (rate < cause.before ? ', so it went down.' : ', so it did not go down.') };
 }
 
-module.exports = { DAY, BURST, bursts, ticketOf, decide, noteOf, outcomeOf, evidenceOf };
+export { DAY, BURST, bursts, ticketOf, decide, noteOf, outcomeOf, evidenceOf };

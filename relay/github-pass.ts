@@ -4,7 +4,8 @@
 // own, for as long as the cache holds it. A call that asks for a fresh read, such as the one before a merge, still goes to GitHub.
 // It runs on a timer (githubPassSeconds) and at once when a task changes state. Below half the hour's calls it
 // waits spacing() times as long, and under 100 calls it makes none (relay/gh.js).
-'use strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const tasks = require('./tasks.js');
 const config = require('./config.js');
 const gh = require('./gh.js');
@@ -14,8 +15,8 @@ const PAGE = 100;
 const MAX_PAGES = 5;
 const QUERY = 'query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:' + PAGE + ',after:$after){pageInfo{hasNextPage endCursor}nodes{url state headRefOid mergeable mergeStateStatus updatedAt mergedAt commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){pageInfo{hasNextPage}nodes{__typename ... on CheckRun{name status conclusion} ... on StatusContext{context state}}}}}}}}}}}';
 
-const last = new Map();
-const seenIn = new Map();
+const last = new Map<any, any>();
+const seenIn = new Map<any, any>();
 let running = null, ranAt = 0;
 
 const truncated = (node) => {
@@ -32,7 +33,7 @@ function valueOf(node) {
 }
 
 function reposWanted() {
-  const out = new Map();
+  const out = new Map<any, any>();
   for (const channel of tasks.channels()) {
     for (const t of tasks.list(channel)) {
       const m = t.state !== 'done' && PR_URL.exec(t.pr || '');
@@ -56,7 +57,7 @@ async function readRepo(slug, cwd) {
   return nodes;
 }
 
-async function once(repos) {
+async function once(repos?) {
   if (gh.paused()) return { calls: 0, prs: 0 };
   const ttl = Math.max(3 * 60 * 1000, 3 * config.get('githubPassSeconds') * 1000);
   const before = gh.made();
@@ -80,7 +81,7 @@ async function once(repos) {
   ranAt = Date.now();
   return { calls: gh.made() - before, prs };
 }
-function pass(event) {
+function pass(event?) {
   if (!event && !gh.due(ranAt, config.get('githubPassSeconds') * 1000)) return Promise.resolve({ calls: 0, prs: 0 });
   if (!running) running = once().finally(() => { running = null; });
   return running;
@@ -91,4 +92,4 @@ function begin() {
   tasks.events.on('state', () => { if (Date.now() - ranAt > 5000 * gh.spacing()) pass(true).catch(() => {}); });
 }
 
-module.exports = { begin, pass, once, truncated, valueOf, reposWanted, QUERY };
+export { begin, pass, once, truncated, valueOf, reposWanted, QUERY };

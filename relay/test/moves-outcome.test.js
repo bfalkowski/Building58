@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const plan = require('../moves-outcome-plan.js');
-const improving = require('../improving-plan.js');
+const improving = require('../improving-plan.ts');
 
 const DAY = 86400000;
 const NOW = Date.parse('2026-12-20T12:00:00.000Z');

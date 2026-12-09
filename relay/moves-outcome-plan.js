@@ -1,7 +1,7 @@
 // The 14-day outcome post for a ticket with a Moves line (relay/moves-outcome.js), as plain functions the tests can
 // give made-up tickets. due() names the done tickets whose Moves line names a number of the Improving card and that
 // merged 14 to 28 days ago and have no post yet. The Moves line is read by movesOf, and kept or no change is decided
-// by outcomes(), both of relay/manager-retro-plan.js. postText() is the words for the ticket and for #office.
+// by outcomes(), both of relay/manager-retro-plan.ts. postText() is the words for the ticket and for #office.
 // listOf() is the list on the Metrics page, "Improvements and their outcomes": every ticket with a Moves line except a
 // rejected one, newest first, with its number, title, the tile it should move and its outcome. The outcome is kept or
 // no change (with the number for the week before the merge and the last week), no number (one of the two weeks had no
@@ -10,7 +10,7 @@
 // Moves line is removed leaves it.
 'use strict';
 const { oneLine } = require('./clean.ts');
-const retro = require('./manager-retro-plan.js');
+const retro = require('./manager-retro-plan.ts');
 
 const DAY = 24 * 60 * 60 * 1000;
 const WAIT_DAYS = 14;

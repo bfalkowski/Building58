@@ -103,7 +103,7 @@ test('each pause and resume is a jam of kind other that starts with pause:, whic
   assert.ok(mine.length >= 6, 'logged ' + mine.length);
   assert.ok(mine.every((j) => j.kind === 'other' && j.by === 'the relay'));
   assert.ok(mine.some((j) => /resumed by the person/.test(j.fix)) && mine.some((j) => /paused by the person/.test(j.fix)));
-  const plan = require('../metrics-plan.js');
+  const plan = require('../metrics-plan.ts');
   const m = plan.build({ now: Date.now(), range: '7d', jams: list, runs: [], tasks: [], hands: [], events: [], reviews: [], desks: [], room: [], pm: [] });
   assert.strictEqual(m.numbers.jamsFixedByHand, 0, 'a paused hour is not a stall');
   assert.ok(!m.stalls.kinds.some((k) => k.kind === 'other'));

@@ -13,7 +13,7 @@ process.env.GH_CMD = path.join(__dirname, 'fake-gh.js');
 process.env.RELAY_GH_BUDGET = 'off';
 process.env.RELAY_STATE_DIR = dir;
 const door = require('../gh.js');
-const pass = require('../github-pass.js');
+const pass = require('../github-pass.ts');
 const { writeAnswers } = require('./helpers.js');
 
 const link = (n) => 'https://github.com/o/r/pull/' + n;
