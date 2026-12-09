@@ -132,6 +132,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      - name: install bun
+        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
       - run: docker build -t building58:local .
       - run: sh docker/smoke.sh building58:local
 

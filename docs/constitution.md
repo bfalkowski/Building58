@@ -968,15 +968,17 @@ relay is not there, the hook keeps the event in `hook-queue.jsonl` in the room's
 The room runs on Bun 1.4 or later, at the version and checksum `docker/install-bun.sh` pins, and needs
 `python3`. There is no build step. Bun replaces Node for the room (ticket 1386), because it starts faster
 and runs all of TypeScript's syntax, and one runtime is less to keep than two: the relay started on Node
-says so and stops. Bun also installs the packages, from `bun.lock`. Node stays only for Claude Code in the
-container image and for the scripts that record the trailer and export baked scenes with Chrome, so
-`engines` still names it. A runtime npm package is
+says so and stops. Bun also installs the packages, from `bun.lock`, and runs every script in this repo,
+the trailer and the baked scene export included, so `engines` names only Bun. Claude Code in the container
+image is its own native build, not an npm package. Node stays in the image only for the repos the room's
+sessions work on, which may still use Node and npm. It can leave the image once those repos no longer
+need it. A runtime npm package is
 allowed when it is named in this article with the reason it is worth it. The reason to keep the list
 short: each package is code that runs with the room's keys and a person's repos, and its authors
 are people the room does not know. A short list of chosen packages, at exact versions in
 `bun.lock`, is a risk a person can read in one sitting. A long tree is not.
 
-Choose in this order. A built-in Node module first. Then a package, for the work that is hard to get
+Choose in this order. A built-in module first. Then a package, for the work that is hard to get
 right by hand: parsing, storage, locking and protocols. Hand-built code last. Each package on the
 list below needs a reason that a person can defend to someone else.
 
@@ -1002,7 +1004,7 @@ it, as one line of the form ``- `name`: what it does, and why a package is bette
 *Enforced by:* `relay/test/install-free.test.js`, in `bun run test`: it fails when a runtime dependency
 in `package.json` is not on the list above, is not at an exact version that `bun.lock`
 holds, when a name on the list is not in `package.json`, when `bun.lock` is missing, when
-`engines` is not `>=24`, or when a CDN link in `office/` or `shared/` does not name an exact version
+`engines` names anything but Bun `>=1.4`, or when a CDN link in `office/` or `shared/` does not name an exact version
 or carry its hash. A link to a CDN it does not know is left to review. Whether a package is worth its
 reason is review.
 

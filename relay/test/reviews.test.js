@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { manualReview, PR_URL } = require('../../office/reviews.js');
 
-const PR = 'https://github.com/bfalkowski/3d/pull/28';
+const PR = 'https://github.com/bfalkowski/building58/pull/28';
 const dev = (pr) => ({ id: 't1', cwd: '/repo/.worktrees/task-a', running: true, work: { role: 'dev', ticket: 'T-14', pr, label: 'T-14 · x' } });
 
 test('Get a review on a Dev with an open PR reviews the PR and posts, like the automatic review', () => {

@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Records the trailer (office/trailer.js) to a smooth video: bun run trailer.
 // It serves this folder on a local port, opens the room with ?trailer in Chrome with no window, and
 // takes over the page's clock. Each step moves the clock on by exactly one frame, takes a picture and
@@ -12,7 +12,7 @@
 //   bun run trailer -- --audio song.m4a --audio-start 12   your own music, from 12 s in, faded out at the end
 //   bun run trailer -- --silent              no music (by default it is office/trailer-music.js)
 //
-// Needs ffmpeg on the PATH, and Chrome or the Chromium from npx playwright-core install chromium.
+// Needs ffmpeg on the PATH, and Chrome or the Chromium from bun x playwright-core install chromium.
 // Nothing leaves this computer except the page's own CDN and font links.
 'use strict';
 const http = require('http');

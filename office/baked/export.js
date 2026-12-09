@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Step 1 of a bake (office/baked/README.md): open the room in headless Chrome, pick the parts
 // office/look.js would bake, and write them, with their textures, to a GLB for Blender, plus the list of
 // their keys and the room's lights. Nothing leaves this computer: three.js comes from node_modules.

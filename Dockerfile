@@ -2,8 +2,9 @@
 #
 # The image holds the tools. The volumes hold what must survive a rebuild: the Building58 folder
 # (the relay updates itself there), the state folder, Claude Code's folder and the repos.
-# The base is Node's image for Claude Code, which npm installs below, and for its node user, which the
-# volumes and docker/start.sh name. The room itself runs on Bun.
+# The room runs on Bun, and Claude Code is its own native build. The base is still Node's image, for two
+# things: Node and npm for the repos the sessions work on, which may use them, and its node user, which
+# the volumes, docker/start.sh and setup.sh's helper name. Node can leave once those repos do not need it.
 FROM node:26-bookworm-slim
 
 ARG CLAUDE_CODE_VERSION=2.1.330
@@ -20,9 +21,11 @@ RUN apt-get update \
 COPY docker/install-bun.sh /tmp/install-bun.sh
 RUN sh /tmp/install-bun.sh /usr/local/bin && rm /tmp/install-bun.sh
 
-# One Claude Code version, and no self-update: a new version changes only with a new image.
-RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" && npm cache clean --force
-ENV DISABLE_AUTOUPDATER=1
+# One Claude Code version, its native binary, checked against Anthropic's signed release manifest, and no
+# self-update: a new version changes only with a new image.
+COPY docker/install-claude-code.sh /tmp/install-claude-code.sh
+RUN sh /tmp/install-claude-code.sh "${CLAUDE_CODE_VERSION}" /usr/local/bin && rm /tmp/install-claude-code.sh
+ENV DISABLE_AUTOUPDATER=1 DISABLE_UPDATES=1
 # Claude Code keeps all of its files, .claude.json too, in the claude volume.
 ENV CLAUDE_CONFIG_DIR=/home/node/.claude
 

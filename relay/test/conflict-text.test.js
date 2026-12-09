@@ -23,7 +23,7 @@ test('no checkout means no files', async () => {
 test('the second ask gives the exact commands for the branch, and the files when it has them', () => {
   const m = text.retry(PR, HEAD, 'task/x', ['a.js'], []);
   assert.match(m, /Your PR .*7 still conflicts with main at aaaaaaa, and your last turn ended without a merge of main\./);
-  for (const c of ['git fetch origin', 'git merge origin/main --no-edit', 'git status', 'git add <file>', 'git commit --no-edit', 'npm test', 'git push origin task/x']) assert.ok(m.includes(c), c);
+  for (const c of ['git fetch origin', 'git merge origin/main --no-edit', 'git status', 'git add <file>', 'git commit --no-edit', 'run the test suite, in the foreground', 'git push origin task/x']) assert.ok(m.includes(c), c);
   assert.ok(m.includes('The conflicting files are: a.js.'));
   assert.ok(!m.includes('stuck'));
 });
