@@ -1,0 +1,125 @@
+{
+  "exhibit_version": "0.1.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "89e9aa707de9dabd78901e66696d9f4402bd41ffc0745348d5b331237296b8d6"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1097,
+  "base": "1a3403cbae201030a05af099082dc0cfb8dcfc73",
+  "head": "bb0eed10a93ed53be2faef70f529086a7f151dca",
+  "classification": {
+    "kinds": [
+      "code",
+      "docs"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code"
+      ],
+      "status": "failed",
+      "details": {
+        "base": {
+          "passed": 1602,
+          "failed": 8,
+          "skipped": 0,
+          "flaky": 1
+        },
+        "head": {
+          "passed": 1602,
+          "failed": 8,
+          "skipped": 0,
+          "flaky": 1
+        },
+        "failed_on_head": [
+          "relay/test/key-cookie.test.js > The relay key cookie",
+          "relay/test/room-env.test.js > the test runner gives each file none of the room variables of the shell that runs it",
+          "relay/test/setup-headless.test.js > with a display, it prints no ssh command and opens the link",
+          "relay/test/setup-headless.test.js > with no display, it prints the room tunnel and the links, and opens nothing",
+          "relay/test/static.test.js > The static server",
+          "relay/test/test-cleanup.test.js > a test file that ends while a process it started holds its output fails at once, and does not wait for it",
+          "relay/test/test-cleanup.test.js > a test file that never ends fails with a clear message, and does not hang the run",
+          "relay/test/test-slots.test.js > the slot gate makes the test files of any node --test run share the slots"
+        ]
+      },
+      "author": "builder",
+      "duration_ms": 2385415
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "openapi",
+        "run": "bun install --frozen-lockfile --ignore-scripts && bun relay/test/run.js relay/test/openapi.test.js"
+      },
+      "kinds": [
+        "docs"
+      ],
+      "status": "failed",
+      "details": {
+        "exit_code": 1,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/openapi/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 163
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "tests-before-after",
+      "status": "failed",
+      "how_to_fix": "8 tests fail on the head, also when run again: relay/test/key-cookie.test.js > The relay key cookie; relay/test/room-env.test.js > the test runner gives each file none of the room variables of the shell that runs it; relay/test/setup-headless.test.js > with a display, it prints no ssh command and opens the link; relay/test/setup-headless.test.js > with no display, it prints the room tunnel and the links, and opens nothing; relay/test/static.test.js > The static server; relay/test/test-cleanup.test.js > a test file that ends while a process it started holds its output fails at once, and does not wait for it; relay/test/test-cleanup.test.js > a test file that never ends fails with a clear message, and does not hang the run; relay/test/test-slots.test.js > the slot gate makes the test files of any node --test run share the slots. Fix the change so that they pass, and run exhibit check again."
+    },
+    {
+      "type": "probe",
+      "name": "openapi",
+      "status": "failed",
+      "how_to_fix": "The probe openapi ran \"bun install --frozen-lockfile --ignore-scripts && bun relay/test/run.js relay/test/openapi.test.js\" in the head worktree and exited with code 1. Read its output in .exhibit/probes/openapi/output.log. Fix the change, and run exhibit check again."
+    }
+  ],
+  "checks_by_author": {
+    "builder": 2,
+    "hidden": 0
+  },
+  "flaky_tests": [
+    "relay/test/autopilot.test.js > a Dev whose turn ends without merging main is asked once more, then the person decides"
+  ],
+  "environment": {
+    "node": "26.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-09T19:57:47.478Z"
+}
