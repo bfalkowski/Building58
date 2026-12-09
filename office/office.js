@@ -265,13 +265,7 @@ window.createOfficeRoom = function (host) {
   const BOARD_EDGE = -0.95 + 3.3 / 2, COUNTER_EDGE = 3.38;
   const MO = { mid: (BOARD_EDGE + COUNTER_EDGE) / 2, half: 1.09, top: 2.25, x0: -1.0, x1: 5.0, z0: -5.0, z1: -9.6 };
   MO.open0 = MO.mid - MO.half; MO.open1 = MO.mid + MO.half;
-  const OFFICERS = [
-    { key: 'manager', role: 'Manager', floor: 'exec', title: 'Manager' },
-    { key: 'coo', role: 'COO', floor: 'exec', slot: 0, title: 'COO' },
-    { key: 'security', role: 'Security', floor: 'exec', slot: 1, title: 'Security' }
-  ];
-  const SUITE = { x0: -3.4, w: 2.3, gap: 0.4, z0: 2.6, z1: 4.8, top: 2.25, doorW: 0.9 };
-  for (const o of OFFICERS) if (o.slot != null) { o.x0 = SUITE.x0 + o.slot * (SUITE.w + SUITE.gap); o.x1 = o.x0 + SUITE.w; }
+  const OFFICERS = [{ key: 'manager', role: 'Manager', floor: 'exec', title: 'Manager' }];
   const lit = shared.lit || (shared.lit = {});
   wallBox(-7.3, 7.0, 0, ROOM.h, -5.3, -5.0, 14.3, ROOM.h);
   const WIN = [[-4.1, -1.9], [-1.1, 1.1], [1.9, 4.1]], WY0 = 0.9, WY1 = 3.9;
@@ -755,7 +749,6 @@ window.createOfficeRoom = function (host) {
   const EXEC = { rects: [], circles: [] };
   const osolid = (x0, x1, z0, z1) => EXEC.rects.push([x0, x1, z0 + OZ, z1 + OZ]);
   const osolidC = (x, z, r) => EXEC.circles.push([x, z + OZ, r]);
-  for (const o of OFFICERS) if (o.slot != null) EXEC.rects.push([o.x0, o.x1, SUITE.z0, SUITE.z1]);
   const MD = { x: MO.mid, z: -8.0 };
   block(moG, darkWood, [MD.x, 0.74, MD.z], [1.6, 0.05, 0.75]);
   for (const sx of [-0.75, 0.75]) for (const sz of [-0.32, 0.32]) block(moG, blackMetal, [MD.x + sx, 0.36, MD.z + sz], [0.04, 0.72, 0.04]);
@@ -920,10 +913,6 @@ window.createOfficeRoom = function (host) {
     moLamps.floor.intensity = L.floor * on; moLamps.desk.intensity = L.desk * on; moLamps.ceiling.intensity = L.ceiling * on;
     moLamps.floor.color.set(C(L.color)); moLamps.desk.color.set(C(L.color));
     moLamps.shadeMat.emissiveIntensity = on ? L.glow : 0.15;
-    for (const k in suiteLights) {
-      const s = suiteLights[k], onK = lit[k] ? 1 : 0;
-      s.light.intensity = L.ceiling * 4 * onK; s.shade.emissiveIntensity = onK ? 2.2 : 0.05;
-    }
   }
   function syncLit(sessions) {
     const roles = new Set(sessions.map((x) => x.role));
@@ -1346,26 +1335,6 @@ window.createOfficeRoom = function (host) {
   for (const y of [0.83, 1.27]) block(door, steelBright, [DOOR.width - 0.1, y, 0], [0.018, 0.018, 0.1]);
   { const c = makeCanvas(256, 64), x = c.getContext('2d'); x.fillStyle = '#e8e2d4'; x.font = '600 34px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(M.title || 'Manager', 128, 34);
     const n = mesh(new THREE.PlaneGeometry(0.4, 0.1), new THREE.MeshBasicMaterial({ map: tex(c), transparent: true }), door, false); n.position.set(DOOR.width / 2, 1.5, 0.004); n.renderOrder = 3; }
-  const suiteLights = {};
-  for (const o of OFFICERS) {
-    if (o.slot == null) continue;
-    const mid = (o.x0 + o.x1) / 2, g = new THREE.Group(); upper.add(g);
-    glassWall(o.x0, mid - SUITE.doorW / 2, SUITE.z0, true, g, SUITE.top); glassWall(mid + SUITE.doorW / 2, o.x1, SUITE.z0, true, g, SUITE.top);
-    glassWall(SUITE.z0, SUITE.z1, o.x0, false, g, SUITE.top); glassWall(SUITE.z0, SUITE.z1, o.x1, false, g, SUITE.top); glassWall(o.x0, o.x1, SUITE.z1, true, g, SUITE.top);
-    block(g, moFrame, [mid, SUITE.top - 0.03, SUITE.z0], [SUITE.doorW, 0.06, 0.08]);
-    { const f = mesh(new THREE.PlaneGeometry(SUITE.w, SUITE.z1 - SUITE.z0), std(0x5a5148, { roughness: 0.95 }), g, false); f.rotation.x = -Math.PI / 2; f.position.set(mid, 0.004, (SUITE.z0 + SUITE.z1) / 2); }
-    { const c = makeCanvas(256, 64), x = c.getContext('2d'); x.fillStyle = '#e8e2d4'; x.font = '600 34px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.title, 128, 34);
-      const n = mesh(new THREE.PlaneGeometry(0.5, 0.125), new THREE.MeshBasicMaterial({ map: tex(c), transparent: true }), g, false); n.position.set(mid, SUITE.top - 0.3, SUITE.z0 + 0.05); n.renderOrder = 3; }
-    const dz = SUITE.z1 - 0.55;
-    block(g, darkWood, [mid, 0.74, dz], [1.4, 0.05, 0.65]);
-    for (const sx of [-0.65, 0.65]) for (const sz of [-0.27, 0.27]) block(g, blackMetal, [mid + sx, 0.36, dz + sz], [0.04, 0.72, 0.04]);
-    monitor(g, [mid - 0.3, 0.765, dz], Math.PI);
-    chair(mid, dz - 0.7, Math.PI, 0x3a2a24, g);
-    const shade = new THREE.MeshStandardMaterial({ color: C(0xf3e6cc), emissive: C(0xffc27a), emissiveIntensity: 0, roughness: 0.9 });
-    block(g, shade, [mid, SUITE.top - 0.08, (SUITE.z0 + SUITE.z1) / 2], [1.2, 0.04, 0.5]);
-    const light = new THREE.PointLight(C(0xffb36b), 0, 5, 2); light.position.set(mid, SUITE.top - 0.3, (SUITE.z0 + SUITE.z1) / 2); g.add(light);
-    suiteLights[o.key] = { shade, light };
-  }
   const bossSpots = ['boss-aisle', 'boss-lounge', 'boss-board'];
   const bossGrid = blocked.slice();
   for (const k in DESKS) for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) if (Math.hypot(cx(i) - DESKS[k].x, cz(j) - DESKS[k].z) < 0.55) bossGrid[j * GX + i] = 1;
@@ -2783,7 +2752,7 @@ window.createOfficeRoom = function (host) {
     focus: (id) => { follow = id ? byId[id] || null : null; introCam = false; return !!follow; },
     view: (name) => setView(name),
     level: () => ({ floor: floorNow(), camera: xyz(camera.position), target: controls ? xyz(controls.target) : null, doors: { x0: ELEV.x0, x1: ELEV.x1, wall: ELEV.wall }, annex: { x0: ANNEX.x0, x1: ANNEX.x1, z0: ANNEX.z0, z1: ANNEX.z1, rooms: ANNEX.rooms.map(([name, x0, x1]) => ({ name, x0, x1 })) }, buttons: (() => { const r = canvas.getBoundingClientRect(); return wallButtonSpots(r.width, r.height).map((b) => ({ floor: b.floor, x: r.left + b.x, y: r.top + b.y })); })(), open: +elev.open.toFixed(2) }),
-    offices: () => OFFICERS.map((o) => { const l = o.slot == null ? moLamps.ceiling : suiteLights[o.key].light; return { key: o.key, role: o.role, floor: o.floor, lit: !!lit[o.key], light: +l.intensity.toFixed(2), rect: o.slot == null ? { x0: MO.x0, x1: MO.x1, z0: MO.z1 + OZ, z1: MO.z0 + OZ } : { x0: o.x0, x1: o.x1, z0: SUITE.z0, z1: SUITE.z1 } }; }),
+    offices: () => OFFICERS.map((o) => ({ key: o.key, role: o.role, floor: o.floor, lit: !!lit[o.key], light: +moLamps.ceiling.intensity.toFixed(2), rect: { x0: MO.x0, x1: MO.x1, z0: MO.z1 + OZ, z1: MO.z0 + OZ } })),
     direct,
     where,
     clock: (t) => { if (filmDrawn == null) filmDrawn = t; filmAt = t; return t; },
