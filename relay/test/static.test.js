@@ -15,7 +15,8 @@ test('The static server', async (t) => {
   ['office/index.html', 'node_modules/eslint/package.json', 'office/node_modules/x/index.js', '.git/config', 'relay/server.js'].forEach(put);
   const R = await relay({ RELAY_ROOT: root });
   t.after(async () => { await R.stop(); fs.rmSync(root, { recursive: true, force: true }); });
-  const get = (p) => fetch('http://127.0.0.1:' + R.port + p).then((r) => r.status);
+  // node:http, not fetch: Bun's fetch turns a path that starts with // into one slash before it sends it.
+  const get = (p) => new Promise((resolve, reject) => require('http').get({ host: '127.0.0.1', port: R.port, path: p }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject));
 
   await t.test('serves a page', async () => {
     assert.strictEqual(await get('/office/index.html'), 200);

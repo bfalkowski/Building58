@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Stops a commit that adds a key or password. Reads only what is staged, and only added lines.
 // With --diff BASE [HEAD], it reads what HEAD adds since BASE instead. CI runs it that way on each
 // pull request, so a secret that got past the hook (not turned on, or --no-verify) still fails.

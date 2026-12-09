@@ -1,18 +1,18 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // The type check (docs/constitution.md article 9, ticket 1385). tsc --noEmit checks the JavaScript in relay/,
 // office/ and shared/ as it is, with the settings in tsconfig.json: allowJs and checkJs, strict off, and no
 // file renamed. Many files have type errors today, so tsc-baseline.json holds the count for each file,
 // the same way eslint-suppressions.json holds lint's. The check fails when:
 // - a file has more errors than its count (a file the baseline does not name has a count of 0);
 // - a file has fewer errors than its count, so the count must come down in the same pull request
-//   (node relay/typecheck.js --lower writes the lower counts, and nothing here ever raises one);
+//   (bun relay/typecheck.js --lower writes the lower counts, and nothing here ever raises one);
 // - any file uses syntax Node cannot strip or a module form tsconfig.json does not allow, whatever its
 //   count (ALWAYS: erasableSyntaxOnly and verbatimModuleSyntax), so a relay .mts file runs on Node with no build step;
 // - tsc reports an error with no file, such as a bad setting in tsconfig.json.
 // relay/test/typecheck.test.js fails when a count in tsc-baseline.json is higher than at the merge base with main.
 //
-//   node relay/typecheck.js           checks this checkout, as CI's pipeline job does (npm run typecheck)
-//   node relay/typecheck.js --lower   lowers each count to what tsc finds now
+//   bun relay/typecheck.js           checks this checkout, as CI's pipeline job does (npm run typecheck)
+//   bun relay/typecheck.js --lower   lowers each count to what tsc finds now
 //
 // A file renamed with git mv since the merge base with origin/main keeps its old file's count (renames,
 // carry), so a relay file renamed to .mts with some errors fixed passes, and --lower moves its count to
@@ -175,7 +175,7 @@ async function main(args) {
   const under = compare(baseline, found.counts).under;
   console.log('Type check: ' + found.total + ' errors in ' + Object.keys(found.counts).length + ' files, against ' + BASELINE + '.');
   for (const p of bad) console.log('  ' + p);
-  for (const u of under) console.log('  ' + u.file + ' has ' + u.now + ' type errors, fewer than the ' + u.was + ' in ' + BASELINE + '. Good. Lower the count: node relay/typecheck.js --lower');
+  for (const u of under) console.log('  ' + u.file + ' has ' + u.now + ' type errors, fewer than the ' + u.was + ' in ' + BASELINE + '. Good. Lower the count: bun relay/typecheck.js --lower');
   if (bad.length) console.log('Fix the new type errors. Do not raise a count in ' + BASELINE + '. Run npx tsc -p . --noEmit to see each one.');
   return bad.length || under.length ? 1 : 0;
 }

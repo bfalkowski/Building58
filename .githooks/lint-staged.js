@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Runs ESLint on the JavaScript and TypeScript files a commit changes, so a lint error stops the commit
 // instead of failing CI later. It lints each file as it is in the working tree.
 // A Dev worktree has no node_modules of its own, so ESLint is found by Node's usual search up the

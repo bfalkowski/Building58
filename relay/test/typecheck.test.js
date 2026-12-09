@@ -86,7 +86,7 @@ test('this checkout passes the type check, with the baseline at the counts tsc f
   const found = await typecheck.run(ROOT);
   const baseline = typecheck.readBaseline(ROOT);
   assert.deepStrictEqual(typecheck.problems(found, baseline), [], 'Fix the new type errors (npx tsc -p . --noEmit).');
-  assert.deepStrictEqual(typecheck.compare(baseline, found.counts).under, [], 'A count went down. Lower it: node relay/typecheck.js --lower');
+  assert.deepStrictEqual(typecheck.compare(baseline, found.counts).under, [], 'A count went down. Lower it: bun relay/typecheck.js --lower');
 });
 
 test('syntax Node cannot strip, and ESM in a .ts file the package runs as CommonJS, fail whatever the baseline says', async (t) => {

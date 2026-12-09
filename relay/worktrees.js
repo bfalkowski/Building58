@@ -2,8 +2,8 @@
 // do not upload it: <root>/<repo name>/<checkout>, where root is RELAY_WORKTREES, or else worktrees in the state
 // folder (~/.office-world/worktrees). A checkout made before this stays in <repo>/.worktrees until its task is
 // done and cleaned. A checkout holds work that is not pushed yet, so root is never /tmp.
-//   node relay/worktrees.js           lists the checkouts in root, and which are finished
-//   node relay/worktrees.js clean     removes the finished ones with git worktree remove
+//   bun relay/worktrees.js           lists the checkouts in root, and which are finished
+//   bun relay/worktrees.js clean     removes the finished ones with git worktree remove
 // A checkout is finished when no task that is not done and no checkout of the room has its folder. A folder git
 // does not know is named and left alone. Nothing is ever removed with rm.
 'use strict';
@@ -102,7 +102,7 @@ if (require.main === module) {
   const rows = doClean ? clean() : scan();
   console.log('Checkouts in ' + root() + ': ' + (rows.length || 'none'));
   for (const r of rows) console.log(r.state + ': ' + r.folder + (r.why ? ' (' + r.why + ')' : ''));
-  if (!doClean && rows.some((r) => r.state === 'finished')) console.log('Run: node relay/worktrees.js clean');
+  if (!doClean && rows.some((r) => r.state === 'finished')) console.log('Run: bun relay/worktrees.js clean');
 }
 
 module.exports = { root, dirFor, projectOf, isCheckout, scan, clean, LEGACY };

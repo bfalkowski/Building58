@@ -1072,7 +1072,7 @@ fast one.
 Types are checked too. `tsc` checks the JavaScript in `relay/`, `office/` and `shared/` as it is
 (`tsconfig.json`: `checkJs`, with strict off for now), and `tsc-baseline.json` counts each file's
 type errors today, the way `eslint-suppressions.json` counts the old comments. A count only goes
-down: a pull request that fixes type errors lowers its count (`node relay/typecheck.js --lower`).
+down: a pull request that fixes type errors lowers its count (`bun relay/typecheck.js --lower`).
 The move to TypeScript goes one file at a time, so it never collides with the pull requests that are
 open. A pull request that changes a relay file may rename it to `.mts` and type it, and changes each
 `require` of it to the new name. A pull request never renames a file it does not otherwise change.

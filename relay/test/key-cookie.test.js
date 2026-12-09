@@ -58,7 +58,9 @@ test('The relay key cookie', async (t) => {
     assert.strictEqual(r.headers.get('location'), '/office/index.html?a=1&b=2');
     const other = await at('/office/x.js?key=test-key');
     assert.strictEqual(other.headers.get('set-cookie'), null);
-    assert.strictEqual((await at('//office/index.html?key=test-key')).status, 404);
+    // node:http, not fetch: Bun's fetch turns a path that starts with // into one slash before it sends it.
+    const twoSlashes = await new Promise((resolve, reject) => require('http').get({ host: '127.0.0.1', port: R.port, path: '//office/index.html?key=test-key' }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject));
+    assert.strictEqual(twoSlashes, 404);
   });
   await t.test('an empty ?key= with the cookie works', async () => {
     assert.strictEqual((await at('/channels/t?key=', { Cookie: cookie })).status, 200);

@@ -1,9 +1,10 @@
-#!/usr/bin/env node
-// Runs every test file (.test.js, .test.ts or .test.mts; Node strips the types), or only the files named after it, several at once. Most tests start a relay
-// and wait on its timers, so they wait far more than they compute. node --test alone runs one file
+#!/usr/bin/env bun
+// Runs every test file (.test.js, .test.ts or .test.mts), or only the files named after it, several at once, each under
+// bun test in a process of its own (ticket 1386). Most tests start a relay
+// and wait on its timers, so they wait far more than they compute. A runner alone runs one file
 // fewer than the cores at a time, which is one at a time on CI's two cores, and the suite took 10
 // minutes there. TEST_JOBS sets how many run at once (6). Each file's output is printed whole once it ends.
-// Node's --test-timeout ends a test, not the file:
+// bun test's --timeout ends a test, not the file:
 // a relay or other child that no cleanup stopped keeps the file running after its last test. So each
 // file also has a time limit of its own, TEST_FILE_SECONDS (600). A file still running then is stopped
 // with everything it started, and fails with a message that says so, and the run goes on (T-184).
@@ -16,8 +17,8 @@
 // unless TEST_JOBS says otherwise, so two runs together fit in the 4 slots. A file that waits for a slot
 // says so in its output, and its time limit does not run while it waits, and starts over when it takes
 // the slot, so a busy room never fails a file for its wait.
-// Each file runs as node <file>, not under node --test, so the file's own process is the child here.
-// node --test waits for every process that holds its child's output, so a file that left one running
+// Each file runs as bun test <file>, one file to a process, so the file's own process is the child here.
+// A runner of many files waits for every process that holds its child's output, so a file that left one running
 // in a group of its own (as the session host is) never ended, and its time limit stopped only the
 // group. Now a file whose process has ended, but whose output something still holds after
 // HELD_SECONDS (5), fails with a message that says so, and the run goes on (T-170).
@@ -35,19 +36,18 @@
 // turns the limit off, and a value that is not a whole number counts as the default. Test files of
 // other repos that sessions of the room run take the same slots, through relay/test/slot-gate.js. Each file runs with
 // TEST_SLOTS=0, so a run inside a test never waits behind its own parent. TEST_SLOTS_DIR moves the slots' folder, for the runner's own tests.
-// Each relay a test starts through relay/test/helpers.js runs on Bun, as the room does. The files themselves still
-// run on Node, under node:test, until they move to Bun's own test runner.
+// The files keep node:test's test() and node:assert, which bun test runs. bun test ends a file when its tests end,
+// even with a child it started still running, and this run then stops what was left in the file's group.
 'use strict';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const { slots, sizeOf } = require('./slots.js');
-const { withoutRoom } = require('./helpers.js');
+const { withoutRoom, bun } = require('./helpers.js');
 const browserSlots = require('./browser/budget.js');
 
-const [major, minor] = process.versions.node.split('.').map(Number);
-const timeout = major > 21 || (major === 21 && minor >= 2) || (major === 20 && minor >= 11) ? ['--test-timeout=120000'] : [];
+const RUNNER = process.versions.bun ? process.execPath : bun();
 const asked = process.argv.slice(2);
 // A folder named here stands for its test files, so a script needs no shell glob (cmd on Windows has none).
 const inFolder = (dir) => fs.readdirSync(dir).filter((f) => /\.test\.(js|ts|mts)$/.test(f)).sort().map((f) => path.join(dir, f));
@@ -81,7 +81,7 @@ function runOne(file) {
     // Its own process group, so a file that runs out of time is stopped with every process it started.
     // Those hold its output open, and the file is not over until they let go. Windows has no groups.
     const group = process.platform !== 'win32';
-    const child = spawn(process.execPath, [...timeout, '--require', path.join(__dirname, 'orphan-guard.js'), file], { env: { ...env, HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, TEST_SLOTS: '0', BROWSER_SLOTS: String(BROWSER_SLOTS) }, stdio: ['ignore', 'pipe', 'pipe'], detached: group });
+    const child = spawn(RUNNER, ['test', '--timeout=120000', '--preload', path.join(__dirname, 'orphan-guard.js'), file], { env: { ...env, HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, TEST_SLOTS: '0', BROWSER_SLOTS: String(BROWSER_SLOTS) }, stdio: ['ignore', 'pipe', 'pipe'], detached: group });
     if (group) running.add(child.pid);
     child.stdout.on('data', (d) => { out += d; watchWait(); });
     child.stderr.on('data', (d) => { out += d; watchWait(); });

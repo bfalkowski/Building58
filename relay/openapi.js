@@ -5,8 +5,8 @@
 // and that real answers fit their schemas (docs/constitution.md, article 15).
 // Each operation's tag comes from the first part of its path, and TAGS gives each one the name and
 // line the docs show, so a new group of routes needs its own entry there.
-//   node relay/openapi.js           writes docs/openapi.json
-//   node relay/openapi.js --check   exits 1 if docs/openapi.json is out of date
+//   bun relay/openapi.js           writes docs/openapi.json
+//   bun relay/openapi.js --check   exits 1 if docs/openapi.json is out of date
 'use strict';
 const fs = require('fs');
 const path = require('path');

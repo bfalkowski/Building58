@@ -9,7 +9,7 @@ const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 const test = require('node:test');
 const assert = require('node:assert');
-const { ROOT, bun } = require('./helpers.js');
+const { ROOT, bun, node } = require('./helpers.js');
 
 const HOOK = path.join(ROOT, 'relay', 'office-hook.js');
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'hooks-on-bun-')));
@@ -25,7 +25,7 @@ test('every hook in the settings runs office-hook.js with the full path of the b
 test('on Node, office-hook.js --install says to use bun and leaves the settings alone', (t) => {
   const home = tmp();
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  const r = spawnSync(process.execPath, [HOOK, '--install'], { env: { ...process.env, HOME: home, OFFICE_RELAY_KEY: 'k' }, encoding: 'utf8' });
+  const r = spawnSync(node(), [HOOK, '--install'], { env: { ...process.env, HOME: home, OFFICE_RELAY_KEY: 'k' }, encoding: 'utf8' });
   assert.strictEqual(r.status, 1, r.stderr);
   assert.match(r.stderr, /^The room runs on Bun, and so do its hooks\. Install Bun 1\.4 or later \(https:\/\/bun\.sh\), then run npm run office:hooks/);
   assert.ok(!fs.existsSync(path.join(home, '.claude', 'settings.json')), 'no settings file is written');

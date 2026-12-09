@@ -122,15 +122,15 @@ file again, takes back a slot nobody else took, and waits for a new slot when an
 its slot. A file that has not ended after 10 minutes (`TEST_FILE_SECONDS` sets it) is stopped with
 everything it started, and fails, so one stuck file cannot hang the run. A file that has ended, but
 whose output a process it started still holds 5 seconds later, also fails at once, with a message
-that says so. A file you run with `node --test` yourself gets your own home folder.
+that says so. A file you run with `bun test` yourself gets your own home folder.
 In the room, the browser tests (`npm run test:browser`) share a budget of 4 browsers (`BROWSER_SLOTS` sets it,
 `0` turns it off): a file takes one slot before it launches Chromium and gives it back when its browser closes,
 and one that finds all 4 taken prints `Waiting for a browser slot in this room`. A run of only browser files
 starts 3 at a time there, so two runs fit together. Outside the room, and on CI, there is no budget and a run keeps 6.
 When a file ends, the run stops everything in its process group, so no Chromium outlives its file.
 
-The browser tests open the room page in a headless Chromium, against a real relay. They need
-Node 24 or later. Install that browser once, then run them:
+The browser tests open the room page in a headless Chromium, against a real relay. They run on
+Bun, as every test does. Install that browser once, then run them:
 
 ```
 npx playwright-core install chromium
@@ -139,8 +139,7 @@ npm run test:browser
 
 A failed test leaves a screenshot and the page's console in `test-results/browser/`.
 
-GitHub runs lint and `npm test` on every pull request, and the room's browser tests on a pull request that touches the page (and on every push to main), on the current LTS, as jobs that run side by side on arm64 Linux runners, the cheaper kind. A pull request waits for the slowest job, not for all of them in a row. A last job named `pipeline`, the check `main` requires, passes when every job passed or was skipped. GitHub runs lint and `npm test` on Node 24 and 26
-once a week, and when you press Run workflow on the CI workflow in Actions, and those runs include every test. Each push to `main` runs what a pull request runs, since two pull requests that each passed can break `main` when they merge close together. The room shows a red `main`. In the room, an automatic review waits until a pull request's
+GitHub runs lint and `npm test` on every pull request, and the room's browser tests on a pull request that touches the page (and on every push to main), on Bun, as jobs that run side by side on arm64 Linux runners, the cheaper kind. A pull request waits for the slowest job, not for all of them in a row. A last job named `pipeline`, the check `main` requires, passes when every job passed or was skipped. Once a week, and when you press Run workflow on the CI workflow in Actions, GitHub runs every job, the browser tests too. Each push to `main` runs what a pull request runs, since two pull requests that each passed can break `main` when they merge close together. The room shows a red `main`. In the room, an automatic review waits until a pull request's
 pipeline is green. A separate Audit workflow runs `npm audit`
 every Monday and when the libraries change.
 

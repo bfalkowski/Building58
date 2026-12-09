@@ -27,16 +27,19 @@ function editFakeGitHub(dir, change) {
   } finally { fs.rmdirSync(lock); }
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// It waits for the event, so a longer limit costs a passing test nothing. 10 seconds was not enough on a machine
-// running several test suites at once (T-154), so the default is 30.
-// The bun on PATH, which runs every test relay, as it runs the room. With none, a test that starts a relay says so.
-const bun = () => {
+const onPath = (name) => {
   for (const dir of String(process.env.PATH || '').split(path.delimiter)) {
-    const file = dir && path.join(dir, 'bun');
+    const file = dir && path.join(dir, name);
     try { fs.accessSync(file, fs.constants.X_OK); return file; } catch (e) { /* not in this folder */ }
   }
-  throw new Error('No bun on PATH. The relay runs on Bun: install Bun 1.4 or later (https://bun.sh).');
+  return '';
 };
+// The bun on PATH, which runs every test relay and test file, as it runs the room. With none, a test that starts a relay says so.
+const bun = () => onPath('bun') || (() => { throw new Error('No bun on PATH. The relay runs on Bun: install Bun 1.4 or later (https://bun.sh).'); })();
+// The node on PATH, for the few tests of what the room does for Node in other repos, such as the slot gate for node --test.
+const node = () => onPath('node') || (() => { throw new Error('No node on PATH. This test checks what the room does for a node --test run.'); })();
+// It waits for the event, so a longer limit costs a passing test nothing. 10 seconds was not enough on a machine
+// running several test suites at once (T-154), so the default is 30.
 const until = async (fn, what, tries) => { for (let i = 0; i < (tries || 300); i++) { const v = await fn(); if (v) return v; await sleep(100); } throw new Error('Timed out waiting for ' + what); };
 // The relay closes a kept-alive connection after 5 idle seconds. A test that blocks for longer, as a few
 // execFileSync calls on a busy machine do, cannot see that close, and its next fetch goes out on the dead
@@ -232,4 +235,4 @@ function writeAnswers(dir, json) {
   fs.writeFileSync(next, json);
   fs.renameSync(next, path.join(dir, 'answers.json'));
 }
-module.exports = { writeWhole, editFakeGitHub, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, bun, ROOT };
+module.exports = { writeWhole, editFakeGitHub, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, bun, node, ROOT };

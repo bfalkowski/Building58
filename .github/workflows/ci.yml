@@ -2,9 +2,10 @@ name: CI
 
 # Each pull request, and each push to main. Two pull requests that each pass can break main when they
 # merge minutes apart, since neither was tested with the other, so main is tested after each merge. The
-# room shows a red main and Autopilot starts no new ticket until it passes (relay/main-ci.js). Node 24,
-# the oldest Node we support, runs once a week and on demand (Actions, CI, Run workflow), not on every
-# push. GitHub emails the repo's owner when a scheduled run fails.
+# room shows a red main and Autopilot starts no new ticket until it passes (relay/main-ci.js). A weekly
+# run and a run on demand (Actions, CI, Run workflow) run every job, the browser tests too. GitHub emails
+# the repo's owner when a scheduled run fails. Every job that runs the room's code runs it on Bun, at the
+# version and checksum docker/install-bun.sh pins, as the container image does. Node stays only for npm ci.
 on:
   pull_request:
   push:
@@ -25,8 +26,8 @@ concurrency:
 jobs:
   # Every line of every tracked file, not just what a pull request adds, so a secret already on main is
   # found too. It is its own job so the checks list shows Secret scan apart from the tests, as in
-  # edd-platform. That costs one more rounded-up arm64 minute a run: it needs only a checkout and the
-  # runner's own Node, no npm ci. Branch protection does not require it unless you add it there; the
+  # edd-platform. That costs one more rounded-up arm64 minute a run: it needs only a checkout and Bun,
+  # no npm ci. Branch protection does not require it unless you add it there; the
   # required pipeline check still runs the scan of what the pull request adds.
   secret-scan:
     name: Secret scan
@@ -34,7 +35,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - run: node .githooks/check-secrets.js --all
+      - name: install bun
+        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+      - run: bun .githooks/check-secrets.js --all
 
   # What the change touches, so the jobs after it skip what it cannot break. A change
   # touches the page when it changes office/, shared/, index.html, relay/test/browser/,
@@ -59,41 +62,34 @@ jobs:
           echo "$files"
           if [ -z "$files" ] || [ "$files" = unknown ] || echo "$files" | grep -qE '^(office/|shared/|index\.html$|relay/test/browser/|relay/test/helpers\.js$|package\.json$|package-lock\.json$|\.github/workflows/ci\.yml$)'; then echo "Touches the page."; echo "page=true" >> "$GITHUB_OUTPUT"; fi
 
-  # Lint and npm test. The weekly and by-hand runs also use Node 24, the oldest Node we support. A push
-  # to main runs what a pull request runs.
+  # Lint, the type check and npm test, all on Bun. A push to main runs what a pull request runs.
   # The browser tests run beside this job, not after it, so a pull request waits for the slowest
   # job, not for all of them in a row. Each job is an arm64 runner, which costs less a minute than
   # x64 Linux, and GitHub rounds each job up to a minute.
   tests:
-    name: ${{ matrix.node == 'lts/*' && 'lint and npm test' || format('lint and npm test (node {0})', matrix.node) }}
+    name: lint and npm test
     needs: changes
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && fromJSON('["lts/*"]') || fromJSON('["24", "lts/*"]') }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: install bun
+        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
       # The pre-commit secret check, on what the pull request adds since its base. The hook runs only
       # where it is turned on, and --no-verify skips it, so this is the check that holds. A push to main, a scheduled run and a by-hand run have no pull request, so it is skipped.
       - name: no secrets in what the pull request adds
         if: github.event_name == 'pull_request'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-        run: node .githooks/check-secrets.js --diff "$BASE" HEAD
+        run: bun .githooks/check-secrets.js --diff "$BASE" HEAD
+      # npm ci needs Node, until the packages move to bun install.
       - uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node }}
+          node-version: lts/*
           cache: npm
       - run: npm ci
-      # The room runs on Bun, so every relay a test starts does too (relay/test/helpers.js). Bun comes from
-      # docker/install-bun.sh, at the version and checksum the container image uses. The test files still run
-      # on Node, under node:test.
-      - name: install bun
-        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
       - run: npm run lint
       # tsc --noEmit over relay/, office/ and shared/, against the per-file counts in tsc-baseline.json
       # (relay/typecheck.js). A new type error fails here, and so does a count that went down but was not lowered.
@@ -105,7 +101,7 @@ jobs:
           TEST_JOBS: '8'
         run: npm test
 
-  # The office page in a real browser (relay/test/browser/), on the current LTS only. The tests serve
+  # The office page in a real browser (relay/test/browser/), with the test files on Bun. The tests serve
   # three.js and xterm from node_modules, so a slow CDN cannot fail them. A pull request runs it only
   # when it touches the page (the changes job's page output), so a relay-only change skips it. A push
   # to main, the weekly run and a run by hand still run it, so a relay change that breaks the page is

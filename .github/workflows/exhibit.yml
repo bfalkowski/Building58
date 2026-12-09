@@ -116,10 +116,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # The Node that this repo's CI tests with. Exhibit needs Node 20 or later.
+      # Exhibit runs on Node 20 or later. The test command in evidence.yml runs this repo's tests on Bun,
+      # at the version and checksum docker/install-bun.sh pins, as CI does.
       - uses: actions/setup-node@v7
         with:
           node-version: lts/*
+      - name: install bun
+        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
 
       - name: Get Exhibit at the pinned commit
         run: |
