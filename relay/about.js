@@ -105,7 +105,7 @@ function ghLogin(io, env, home) {
   return m ? m[1] : null;
 }
 
-const signIn = (env) => (env.CLAUDE_CODE_OAUTH_TOKEN ? 'oauth' : env.ANTHROPIC_API_KEY ? 'api-key' : 'claude-login');
+const signIn = (env) => (env.CLAUDE_CODE_OAUTH_TOKEN ? 'oauth' : env.ANTHROPIC_API_KEY ? 'api' : 'claude-login');
 
 function collect(io, live) {
   const env = io.env, home = io.home(), inContainer = env.RELAY_IN_CONTAINER === '1';

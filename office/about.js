@@ -33,7 +33,7 @@
       ].concat((w.repos || []).map((x) => ['Repo ' + x.name, x.dir])) },
       { group: 'Identity', rows: [
         ['GitHub', id.github ? id.github.login + (id.github.kind === 'app' ? ', the room\'s GitHub App' : ', a person\'s login') : 'not signed in'],
-        ['Claude sign-in', id.claude === 'oauth' ? 'a sign-in token (OAuth)' : id.claude === 'api-key' ? 'an API key' : 'Claude Code\'s own login']
+        ['Claude sign-in', id.claude === 'oauth' ? 'a sign-in token (OAuth)' : id.claude === 'api' ? 'an API key' : 'Claude Code\'s own login']
       ] },
       { group: 'Uptime', rows: [
         ['Container started', when(u.container)],
