@@ -24,13 +24,13 @@ const files = require('./store.js');
 const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const tasks = require('./tasks.js');
-const { mending, batchSsh } = require('./ref-mend.js');
+const { mending, batchSsh } = require('./ref-mend.ts');
 const { serial } = require('./repo-lock.js');
 const gh = require('./gh.js');
 const { oneLine } = require('./clean.ts');
 const { git, linkModules, writeStubEnv, mainCheckout } = tasks;
 const worktrees = require('./worktrees.js');
-const history = require('./ticket-history.js');
+const history = require('./ticket-history.ts');
 const { claim } = require('./lockfile.ts');
 
 const FILE = state.file('checkouts.json', 'RELAY_CHECKOUTS_FILE');

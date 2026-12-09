@@ -6,23 +6,24 @@
 // to wait, until the PM answers with ticket.js advise (relay/tickets.js calls answered), or until
 // pmCheckMinutes pass, or the PM goes. The check never blocks the room: with no PM, no answer in time, or
 // PM trust at Off, the answer is go, and the line in `said` tells why.
-'use strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const config = require('./config.js');
 const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const trust = require('./pm-trust.js');
-const history = require('./ticket-history.js');
-const { checkBrief } = require('./pm-check-brief.ts');
+import * as history from './ticket-history.ts';
+import { checkBrief } from './pm-check-brief.ts';
 const skills = require('./skills.js');
-const CLI = require('path').join(__dirname, 'ticket.js');
+const CLI = require('path').join(import.meta.dirname, 'ticket.js');
 
 const MAX_CHAIN = 3;
 const HOLDING = ['not-needed', 'duplicate', 'part-of'];
-const asked = new Map();
-const chains = new Map();
-const preferred = new Map();
-const redirected = new Map();
-const held = new Map();
+const asked = new Map<any, any>();
+const chains = new Map<any, any>();
+const preferred = new Map<any, any>();
+const redirected = new Map<any, any>();
+const held = new Map<any, any>();
 const keyOf = (channel, id) => channel + '/' + id;
 const deliveryKey = (id) => 'pm-check ' + id;
 const limitMs = () => config.get('pmCheckMinutes') * 60 * 1000;
@@ -37,9 +38,10 @@ const give = (channel, id) => {
   delivery.drop(channel, deliveryKey(id));
   if (preferred.get(channel) === id) preferred.delete(channel);
 };
-const GO = (said) => ({ go: true, said: said || null });
+type Answer = { go?: boolean; first?: any; said?: any; wait?: string };
+const GO = (said?): Answer => ({ go: true, said: said || null });
 
-function consult(channel, ticket, all) {
+function consult(channel, ticket, all): Answer {
   const rung = trust.level();
   if (rung < trust.ADVISE) {
     for (const other of [...asked.keys()]) if (other.startsWith(channel + '/')) give(channel, other.slice(channel.length + 1));
@@ -78,7 +80,7 @@ function consult(channel, ticket, all) {
   return { wait: 'Waiting for the PM to check ' + id + ' before it starts: it gives up in ' + Math.ceil(left / 60000) + ' min.' };
 }
 
-function decide(channel, id, answer, rung, all) {
+function decide(channel, id, answer, rung, all): Answer {
   if (answer.answer === 'first') redirected.set(keyOf(channel, id), new Date().toISOString());
   const chain = chains.get(channel) || [];
   if (answer.answer === 'first' && rung >= trust.HOLD) {
@@ -116,4 +118,4 @@ const clearPrefer = (channel) => { preferred.delete(channel); };
 const waiting = (channel) => [...asked].some(([k, p]) => k.startsWith(channel + '/') && (p.answer ? require('./autopilot.js').isOn(channel) && Date.now() - Date.parse(p.answeredAt) < limitMs() : Date.now() - p.askedAt < limitMs()));
 const forget = () => { asked.clear(); chains.clear(); preferred.clear(); held.clear(); redirected.clear(); };
 
-module.exports = { consult, answered, takeHeld, prefer, clearPrefer, waiting, seat, forget };
+export { consult, answered, takeHeld, prefer, clearPrefer, waiting, seat, forget };

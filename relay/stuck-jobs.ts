@@ -10,15 +10,16 @@
 // /floor/end-job while Let the Lead stop sessions is on, Autopilot on or off. The host ends only a
 // process that is a job of that session. The relay asks only for a job it holds as stuck, and the host checks only
 // that the process is a job of that session.
-'use strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const delivery = require('./delivery.js');
 const hostLink = require('./host-link.js');
 const jams = require('./jams.js');
 const chat = require('./chat.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
-const { stuckJobsOf, stuckJobWords } = require('./liveness.js');
-const { oneLine } = require('./clean.ts');
+import { stuckJobsOf, stuckJobWords } from './liveness.ts';
+import { oneLine } from './clean.ts';
 
 const positive = (name, fallback) => (Number(process.env[name]) > 0 ? Number(process.env[name]) : fallback);
 const EVERY = () => positive('RELAY_STUCK_JOB_CHECK_MS', 10000);
@@ -26,7 +27,7 @@ const SECOND = () => positive('RELAY_STUCK_JOB_SECOND_MS', 10 * 60 * 1000);
 const KEEP = 12 * 60 * 60 * 1000;
 const minutes = (ms) => Math.max(0, Math.floor(ms / 60000));
 
-const told = new Map();
+const told = new Map<any, any>();
 const keyOf = (t, job) => t.id + ' ' + job.pid + ' ' + job.since;
 const commandOf = (job) => oneLine(job.command, 120) || 'a command';
 
@@ -50,7 +51,7 @@ function endOne(channel, t, job, by, now) {
 }
 
 function look(now) {
-  const seen = new Set();
+  const seen = new Set<any>();
   for (const t of terminal.everyone()) {
     if (!t.task || t.exited || t.stopped) continue;
     for (const job of stuckJobsOf(t)) {
@@ -79,4 +80,4 @@ function begin() {
   timer.unref();
 }
 
-module.exports = { begin, look, stuckOf, endByPerson, textOf };
+export { begin, look, stuckOf, endByPerson, textOf };

@@ -134,7 +134,7 @@ test('hand-back takes only a task Autopilot handed over for a reason the Lead ma
   stub('../floor.js', {});
   stub('../delivery.js', {});
   try {
-    const { handBack } = require('../lead-commands.js');
+    const { handBack } = require('../lead-commands.ts');
     const none = handBack('c', { task: 'abc123' });
     assert.deepStrictEqual([none[0], none[1].error], [409, 'not_handed']);
     for (const r of ['dev-says-bug', 'rounds', 'protected-file', 'ci-red', 'unknown']) {

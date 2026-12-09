@@ -4,22 +4,23 @@
 // while Autopilot is on too: leadRefusal in relay/autopilot.js lets them through only with the rung on, and
 // answers 403 with the reason when it is off. Each one that acts writes a jam by: Lead (relay/jams.js).
 // Autopilot still starts and merges.
-'use strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const jams = require('./jams.js');
 const tasks = require('./tasks.js');
 const floor = require('./floor.js');
-const crypto = require('crypto');
-const { oneLine } = require('./clean.ts');
-const { JAM_KINDS } = require('./metrics-plan.ts');
+import crypto from 'crypto';
+import { oneLine } from './clean.ts';
+import { JAM_KINDS } from './metrics-plan.ts';
 
 const MAY_HAND_BACK = ['stalled', 'dev-gone', 'conflict-dropped', 'main-kept-moving', 'merge-failed'];
 const COMMANDS = ['tell', 'bring-back', 'hand-back', 'stop-command'];
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const bad = (message) => [400, { ok: false, error: 'bad_param', message }];
 
-function log(channel, kind, fix, task) {
+function log(channel, kind, fix, task?) {
   jams.record(channel, { kind, fix: oneLine(fix, 200), by: 'Lead', ticket: task && task.ticket || undefined, pr: task && task.pr || undefined });
 }
 
@@ -83,4 +84,4 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { handle, handBack, COMMANDS };
+export { handle, handBack, COMMANDS };

@@ -1,4 +1,4 @@
-// What the Lead's Ready to merge note says, and why the relay refuses to post one (relay/ready.js, T-107).
+// What the Lead's Ready to merge note says, and why the relay refuses to post one (relay/ready.ts, T-107).
 // Plain functions with no side effects, so the tests can load them without starting a relay.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);

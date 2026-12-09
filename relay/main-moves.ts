@@ -2,7 +2,7 @@
 // origin where its HEAD points, with git ls-remote in the relay's folder, the one Update pulls into
 // (relay/update.js). That changes nothing in the folder, not even its remote branches.
 // When origin's main is not the commit the relay runs, it also starts an Update through the same
-// checks as the button (relay/relay-behind.js), and that can move the folder.
+// checks as the button (relay/relay-behind.ts), and that can move the folder.
 // The first answer is where this relay starts from, so it is not news, even if main moved while no
 // relay ran. Each later answer that differs is one post. Other branches are not watched.
 import { createRequire } from 'node:module';
@@ -11,7 +11,7 @@ const config = require('./config.js');
 const tasks = require('./tasks.js');
 const chat = require('./chat.js');
 const update = require('./update.js');
-const behind = require('./relay-behind.js');
+const behind = require('./relay-behind.ts');
 const { DIR } = update;
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);

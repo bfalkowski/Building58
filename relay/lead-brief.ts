@@ -5,7 +5,7 @@
 // relay/test/lead-brief.test.js runs a relay from a root of 250 characters and checks the end arrives.
 // Keep it short all the same: every Lead reads it again after each /clear and compact.
 //
-// Reviews are not the Lead's to carry: the relay gives a Dev the reviews on its PR (relay/pr-comments.js,
+// Reviews are not the Lead's to carry: the relay gives a Dev the reviews on its PR (relay/pr-comments.ts,
 // T-17), so the Lead only checks that the Dev acts on them, and is not a second messenger (T-76). It
 // watches the PR of a session with no task too (T-293), so the brief says all Devs.
 //
@@ -24,7 +24,7 @@
 // Lead has no route to Needs you, so the brief tells the Lead to post @Manager on that chat. The manager decides if the person
 // must know (relay/manager-brief.js). The line costs about 72 bytes of the budget above.
 //
-// The Lead marks a PR ready to merge with ticket.js ready (relay/ready.js, T-107). Run bare, it prints what
+// The Lead marks a PR ready to merge with ticket.js ready (relay/ready.ts, T-107). Run bare, it prints what
 // to check and what the note says, so the brief only names it.
 //
 // While Autopilot is on (autopilot: true, level 5), only the relay starts and merges, whatever the merge

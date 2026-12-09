@@ -1,4 +1,4 @@
-// A review the room posted that no comment check lists (relay/pr-comments.js). It goes to the person as a
+// A review the room posted that no comment check lists (relay/pr-comments.ts). It goes to the person as a
 // handed-over item on the stuck list, for the PR of a session and for a task whose Autopilot does not
 // answer, but only after 5 checks that worked and at least RELAY_UNLISTED_MIN_MS since the post, so a
 // short poll time does not hand it over in seconds. The clock is the test's and each check is run by it.
@@ -24,7 +24,7 @@ writeAnswers(ghDir, JSON.stringify({ api: { 'repos/o/r/issues/21/comments': [] }
 const fake = { all: () => [], leadOf: () => null, notSafeToType: () => 'ended', onWork: () => {}, onEnd: () => {}, find: () => null, typeIfSafe: () => {} };
 require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
 const sessionPrs = require('../session-prs.ts');
-const prComments = require('../pr-comments.js');
+const prComments = require('../pr-comments.ts');
 const stuck = require('../stuck.js');
 test.after(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
 

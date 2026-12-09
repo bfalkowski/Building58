@@ -1,6 +1,6 @@
 'use strict';
 // T-297, through a real relay with a fake claude and a fake gh. Just before it merges, Autopilot reads the
-// PR's comments once more (checkNow in relay/pr-comments.js), so a Dev's reply with the hold mark stops the
+// PR's comments once more (checkNow in relay/pr-comments.ts), so a Dev's reply with the hold mark stops the
 // merge. Under load a poll had read the issue comments, still empty, and was still reading the reviews when
 // the Dev posted its hold reply and stopped. The check before the merge joined that poll, used its old read,
 // and Autopilot merged PR 7. Here the fake gh keeps that poll on the reviews until the test lets it go, so the

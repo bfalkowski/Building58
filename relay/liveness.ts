@@ -29,19 +29,20 @@
 // last hook or output came, whichever was later, or when it was told. null for gone.
 // delivery's stuck stays decided in relay/delivery.js, which watches a note it typed and tries once more.
 // This module only reports it, so there is one place to ask.
-'use strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const config = require('./config.js');
 const STALL = () => config.get('stallMinutes') * 60 * 1000;
 
-let jobsSource = () => null;
+let jobsSource: Function = () => null;
 const useJobs = (fn) => { jobsSource = fn; };
 const jobsOf = (t) => (!t ? null : t.jobs !== undefined ? t.jobs : jobsSource(t.id));
 
 const stuckJobsOf = (t) => ((jobsOf(t) || {}).stuck || []);
 const liveJobs = (t) => Math.max(0, ((jobsOf(t) || {}).count || 0) - stuckJobsOf(t).length);
 
-function livenessOf(t, now, stallMs) {
-  const at = (state, since, cause) => ({ state, since: since == null ? null : since, cause: cause || null });
+function livenessOf(t, now, stallMs?) {
+  const at = (state, since, cause?) => ({ state, since: since == null ? null : since, cause: cause || null });
   if (!t || t.exited || t.stopped) return at('gone', null);
   const stall = stallMs === undefined ? STALL() : stallMs;
   const hookAt = t.lastActAt || 0, outAt = t.lastOutAt || 0;
@@ -63,4 +64,4 @@ function jobWords(t) {
   return n > 1 ? n + ' commands it started still run' : 'a command it started still runs';
 }
 
-module.exports = { livenessOf, jobsOf, stuckJobsOf, jobWords, stuckJobWords, useJobs, STALL };
+export { livenessOf, jobsOf, stuckJobsOf, jobWords, stuckJobWords, useJobs, STALL };

@@ -1,5 +1,5 @@
 // A red main and the ticket that fixes it, as plain functions of what the relay already keeps, so the tests run them on made-up
-// data. relay/main-red.js gathers the state and carries the actions out. See
+// data. relay/main-red.ts gathers the state and carries the actions out. See
 //
 //   runOf(url)   { id, repo } of a GitHub Actions run address, or null
 //   fixes(ticket, red)   whether the ticket names a failing test of the red run, or its file, or the run's own address

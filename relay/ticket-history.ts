@@ -9,19 +9,20 @@
 //
 // Tickets from before this was kept show what their ticket and task still say, with no names or
 // sessions guessed.
-'use strict';
-const fs = require('fs');
-const state = require('./state.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import * as state from './state.ts';
 const files = require('./store.js');
 const terminal = require('./terminal.js');
-const { claim } = require('./lockfile.ts');
+import { claim } from './lockfile.ts';
 
 const FILE = state.file('ticket-history.json', 'RELAY_TICKET_HISTORY_FILE');
 const MAX_ENTRIES = 100, MAX_NAMES = 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const ownsFile = claim(FILE);
-let store = {};
+let store: Record<string, any> = {};
 if (ownsFile) store = files.load(FILE, {}, files.isRecord);
 function save() {
   if (!ownsFile) return;
@@ -74,7 +75,7 @@ function add(channel, ticket, entry, session) {
 
 function ticketOfPr(channel, pr) {
   let found = null;
-  for (const [key, list] of Object.entries(chOf(channel).tickets)) {
+  for (const [key, list] of Object.entries<any>(chOf(channel).tickets)) {
     for (const e of list) if (e.pr === pr && (!found || e.at > found.e.at)) found = { key, e, list };
   }
   if (!found) return null;
@@ -83,7 +84,7 @@ function ticketOfPr(channel, pr) {
 }
 function followReviewer(channel, t, was) {
   if (!was || roleOf(t) !== 'reviewer') return;
-  for (const [key, list] of Object.entries(chOf(channel).tickets)) {
+  for (const [key, list] of Object.entries<any>(chOf(channel).tickets)) {
     const last = list.filter((e) => e.stage === 'reviewer' && e.sessionId === was).at(-1);
     if (!last) continue;
     const space = key.indexOf(' ');
@@ -99,7 +100,7 @@ function sessionView(channel, sessionId, cwd) {
 }
 const ROLE_BY_NAME = { PM: 'pm', Lead: 'lead', COO: 'coo' };
 function recorded(ticket, task) {
-  const out = [{ stage: 'filed', at: ticket.createdAt || null, by: ticket.createdBy || null, role: ROLE_BY_NAME[ticket.createdBy] || (/^Worker on /.test(ticket.createdBy || '') ? 'dev' : null) }];
+  const out: any[] = [{ stage: 'filed', at: ticket.createdAt || null, by: ticket.createdBy || null, role: ROLE_BY_NAME[ticket.createdBy] || (/^Worker on /.test(ticket.createdBy || '') ? 'dev' : null) }];
   if (ticket.approvedBy === 'you' || ticket.approvedBy === 'Lead') out.push({ stage: 'approved', at: null, by: ticket.approvedBy, role: ticket.approvedBy === 'Lead' ? 'lead' : null });
   if (task) {
     const by = task.by || ((task.history || []).find((h) => h.type === 'created') || {}).by || null;
@@ -126,7 +127,7 @@ function merged(saved, old) {
 function entryView(channel, e) {
   const names = chOf(channel).names, live = liveOf(channel, e.sessionId);
   const name = (e.sessionId && (names[e.sessionId] || (live && live.who))) || null;
-  const out = { at: e.at || null, stage: e.stage, by: e.by || null, role: e.role || null, name, task: e.task || null, pr: e.pr || null, from: e.from || null, to: e.to || null, what: Array.isArray(e.what) ? e.what : null, old: !!e.old };
+  const out: Record<string, any> = { at: e.at || null, stage: e.stage, by: e.by || null, role: e.role || null, name, task: e.task || null, pr: e.pr || null, from: e.from || null, to: e.to || null, what: Array.isArray(e.what) ? e.what : null, old: !!e.old };
   if (e.action) Object.assign(out, { action: e.action, ids: Array.isArray(e.ids) ? e.ids : [], why: e.why || null });
   if (e.answer) Object.assign(out, { answer: e.answer, of: e.of || null, why: e.why || null, rung: e.rung === undefined ? null : e.rung });
   out.session = e.sessionId ? sessionView(channel, e.sessionId, e.cwd) : null;
@@ -159,12 +160,12 @@ function view(channel, ticket, task) {
 }
 
 function devSessions(channel) {
-  const out = [];
-  for (const [key, list] of Object.entries(chOf(channel).tickets)) {
+  const out: any[] = [];
+  for (const [key, list] of Object.entries<any>(chOf(channel).tickets)) {
     const ticket = key.slice(0, key.indexOf(' '));
     for (const e of list) if (e.stage === 'dev' && e.sessionId && e.cwd && UUID.test(e.sessionId)) out.push({ sessionId: e.sessionId, cwd: e.cwd, task: e.task || null, ticket, at: Date.parse(e.at) });
   }
   return out;
 }
 
-module.exports = { add, devSessions, view, advice, changedSince, roleOf, ticketOfPr, FILE };
+export { add, devSessions, view, advice, changedSince, roleOf, ticketOfPr, FILE };

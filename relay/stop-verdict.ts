@@ -5,7 +5,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const config = require('./config.js');
-const { jobsOf, jobWords } = require('./liveness.js');
+const { jobsOf, jobWords } = require('./liveness.ts');
 const PM_TALK = () => config.get('pmTalkMinutes') * 60 * 1000;
 const ENTER_SETTLES = 3000;
 const TOLD_CHECK = Number(process.env.RELAY_TOLD_CHECK_MS) > 0 ? Number(process.env.RELAY_TOLD_CHECK_MS) : 60 * 1000;

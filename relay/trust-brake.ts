@@ -3,13 +3,14 @@
 // after task to the person) lowers the trust level by one. It never raises it, lowers at most twice in 24 hours, and
 // does what pressing Set level does on the page: it changes switches and nothing else. Work under way stays where it
 // is, and it reverts no PR, reopens or rejects no ticket and stops no session.
-'use strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const config = require('./config.js');
 const terminal = require('./terminal.js');
 const reviews = require('./reviews.js');
 const autopilot = require('./autopilot.js');
-const { oneLine } = require('./clean.ts');
-const plan = require('./trust-brake-plan.ts');
+import { oneLine } from './clean.ts';
+import * as plan from './trust-brake-plan.ts';
 
 const STALLS = new Set(['check', 'handoffs']);
 const DAY = 24 * 3600 * 1000;
@@ -40,7 +41,7 @@ function lower(channel, finding, list, now) {
   if (lowered(list, now).length >= PER_DAY) return { limit: true };
   const { switches, lead } = switchesOf(channel), step = plan.step(switches, !!lead);
   if (!step) return null;
-  const done = [], missed = [];
+  const done: any[] = [], missed: any[] = [];
   for (const k of step.offs) { if (turn(channel, k, false, lead) < 300) done.push('turned off ' + SAYS[k]); else missed.push(SAYS[k]); }
   for (const k of step.ons) { if (turn(channel, k, true, lead) < 300) done.push('turned on ' + SAYS[k]); else missed.push(SAYS[k]); }
   const got = levelNow(channel), at = new Date(now).toISOString();
@@ -55,4 +56,4 @@ function lower(channel, finding, list, now) {
   return { entry };
 }
 
-module.exports = { lower, lowered, levelNow, STALLS, PER_DAY };
+export { lower, lowered, levelNow, STALLS, PER_DAY };

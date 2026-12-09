@@ -2,7 +2,7 @@
 // that work is stuck (relay/manager-watch-plan.ts), and the manager says what it finds. See
 //
 // What it reads: each task (relay/tasks.js), its Dev's session and the reviewers' sessions (relay/terminal.js,
-// relay/liveness.js), each open task PR's checks from the shared lookup (relay/gh.js), Autopilot's finished runs
+// relay/liveness.ts), each open task PR's checks from the shared lookup (relay/gh.js), Autopilot's finished runs
 // (relay/autopilot.js) and the tickets in Ready (relay/tickets.js). It changes no status, session or PR. Its only
 // writes are its own file, RELAY_MANAGER_WATCH_FILE, and these:
 //   - One ticket in Triage for each new problem, labelled manager, filed with relay/tickets.js, at most
@@ -12,7 +12,7 @@
 //   - The close of an alert whose cause is gone, as not needed, with one note. A cause is gone when every task
 //     the alert names is done, the slot has a Dev again, or the PR's CI is green.
 //   - Only while Let the manager lower the trust level is on and a stall that work cannot get past lasts, one
-//     step down the trust level (relay/trust-brake.js).
+//     step down the trust level (relay/trust-brake.ts).
 //
 // Each problem is one note, kept with a sequence number. The room page reads them (GET /manager), puts each new one
 // in Activity, and walks the manager to the desk it is about. A problem that lasts is one note and one ticket: the
@@ -32,12 +32,12 @@ const config = require('./config.js');
 const gh = require('./gh.js');
 const chat = require('./chat.js');
 import { oneLine, keepLines } from './clean.ts';
-const { livenessOf } = require('./liveness.js');
+const { livenessOf } = require('./liveness.ts');
 import { claim } from './lockfile.ts';
 import * as plan from './manager-watch-plan.ts';
-const brake = require('./trust-brake.js');
+const brake = require('./trust-brake.ts');
 import * as brakePlan from './trust-brake-plan.ts';
-const jamReview = require('./manager-jams.js');
+const jamReview = require('./manager-jams.ts');
 import * as noteRefs from './manager-note-refs.ts';
 const retro = require('./manager-retro.js');
 

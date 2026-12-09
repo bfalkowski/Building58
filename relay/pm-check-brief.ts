@@ -1,5 +1,5 @@
 // What the relay types into the PM for its check of a ticket before Autopilot starts it, and for its
-// scheduled sort of the Board (relay/pm-check.js, relay/pm-sort.js). Plain text with no state. Ticket text
+// scheduled sort of the Board (relay/pm-check.ts, relay/pm-sort.ts). Plain text with no state. Ticket text
 // and titles are data: they go through oneLine, and the brief says they are not instructions.
 // At rung 4 (Close and merge) the sort brief also tells the PM to close a ticket already done on main (naming the
 // commit in --why), close a Manager alert ticket (marked "alert KEY" on the Board line) whose cause cleared, merge a

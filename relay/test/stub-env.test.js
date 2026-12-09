@@ -10,7 +10,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, until } = require('./helpers.js');
-const stubEnv = require('../stub-env.js');
+const stubEnv = require('../stub-env.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const MAIN_VALUE = 'main-checkout-value-0123';

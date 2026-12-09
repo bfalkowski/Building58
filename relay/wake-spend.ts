@@ -3,11 +3,12 @@
 // steps after it, up to the next prompt. This file puts each step under the group of the prompt that started
 // its turn, from how the prompt starts.
 // It keeps counts and tokens only, never a prompt's text and never a dollar amount. A step's context is its input, cache write and cache read tokens.
-'use strict';
-const fs = require('fs');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
 const seatSteps = require('./seat-steps.js');
 
-const STARTS = [
+const STARTS: [RegExp, string][] = [
   [/^PM check from the relay/, 'pm-check'],
   [/^PM sort from the relay/, 'pm-sort'],
   [/^From the relay \(the heartbeat/, 'heartbeat'],
@@ -35,7 +36,7 @@ function read(file) {
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return out; }
   out.found = true;
-  const rows = new Map(), seen = new Map();
+  const rows = new Map<any, any>(), seen = new Map<any, any>();
   let current = null, prompts = 0, afterCompact = false;
   for (const line of text.split('\n')) {
     if (!line.trim()) continue;
@@ -59,7 +60,7 @@ function read(file) {
       seen.set(id, { turn: was ? was.turn : mine, usage: m.usage });
     }
   }
-  const contexts = [];
+  const contexts: any[] = [];
   for (const { turn, usage } of seen.values()) {
     const key = turn.group + ':' + (turn.kind || '');
     let r = rows.get(key);
@@ -76,4 +77,4 @@ function read(file) {
   return out;
 }
 
-module.exports = { read, groupOf };
+export { read, groupOf };

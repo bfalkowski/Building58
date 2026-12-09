@@ -6,7 +6,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { keepLines, oneLine } from './clean.ts';
-const { DEV_MARK } = require('./pr-comments.js');
+const { DEV_MARK } = require('./pr-comments.ts');
 
 const HEADING = /^#{1,6}[ \t]+review of[ \t]+`?(?:[0-9a-f]{7,40}\.\.\.?)?([0-9a-f]{7,40})\b/i;
 const FINDING = /^\s*(?:[-*]|\d+[.)])\s|blocking|fix now|follow-up/i;

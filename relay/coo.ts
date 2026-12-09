@@ -28,7 +28,7 @@ import { claim } from './lockfile.ts';
 
 const FILE = state.file('coo.json', 'RELAY_COO_FILE');
 const config = require('./config.js');
-const { livenessOf } = require('./liveness.js');
+const { livenessOf } = require('./liveness.ts');
 const stuckLog = require('./stuck.js');
 const GRACE = () => config.get('cooGraceSeconds') * 1000;
 const MAX_HANDS = 500, MAX_EVENTS = 200, MAX_REPORTS = 20, MAX_REPORT = 20000, RECENT = 10;

@@ -1,5 +1,5 @@
 'use strict';
-// The room keeps the Mac awake while it has work (relay/awake.js). Here the relay runs a fake caffeinate
+// The room keeps the Mac awake while it has work (relay/awake.ts). Here the relay runs a fake caffeinate
 // (relay/test/fake-caffeinate.sh) that logs when it starts and ends. After a wake, a session whose turn the
 // sleep cut off gets one carry-on note, and one waiting on the person gets none.
 const { execFileSync } = require('child_process');

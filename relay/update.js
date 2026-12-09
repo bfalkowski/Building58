@@ -4,13 +4,13 @@
 // a restart still breaks (whoIsBusy), then fast-forwards and restarts the relay at once. Until then the
 // folder stays as it was, so the old relay never serves new pages, the global hooks never run new code
 // against the old relay, and calling the restart off leaves nothing behind. The sessions keep running
-// in the session host, and the new relay takes each one back (relay/sessions.js).
+// in the session host, and the new relay takes each one back (relay/sessions.ts).
 // While it waits, it holds saved messages only for RELAY_UPDATE_HOLD_MS. After Update waits at most, it restarts anyway.
 // and #update-hold.
 //
 // After a rollback the folder is on the last good commit, off main, and Update refuses to pull there until a person
 // checks out main. Once origin's main has moved past the commit that failed, it does not refuse: it takes the new main
-// forward and puts the folder back on main. It never goes to the commit that failed (relay/relay-behind.js, and the
+// forward and puts the folder back on main. It never goes to the commit that failed (relay/relay-behind.ts, and the
 // steps skip it). It files a ticket for each failed commit (relay/rollback-ticket.js).
 //
 // While RELAY_ROLLBACK=1, it takes main forward one merge at a time instead. A merge that changes no
@@ -35,7 +35,7 @@ const { execFileSync } = require('child_process');
 const path = require('path');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
-const { batchSsh } = require('./ref-mend.js');
+const { batchSsh } = require('./ref-mend.ts');
 const checkouts = require('./checkouts.js');
 const huddles = require('./huddles.js');
 const { RESTART } = require('./supervisor.js');
@@ -51,7 +51,7 @@ const config = require('./config.js');
 const updates = require('./updates.js');
 const state = require('./state.ts');
 const files = require('./store.js');
-const { livenessOf, jobsOf } = require('./liveness.js');
+const { livenessOf, jobsOf } = require('./liveness.ts');
 const noteForCoo = (channel, kind, detail) => { if (channel) coo.noteEvent(channel, kind, detail); };
 
 const DIR = path.resolve(process.env.RELAY_UPDATE_DIR || path.join(__dirname, '..'));

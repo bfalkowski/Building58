@@ -1,6 +1,6 @@
 // Jobs: commands a session's claude started that still run, such as `npm test` sent to the background
 // by the Bash tool. The session host (relay/session-host.js) looks at the process tree every few seconds
-// and tells the relay how many each session has, and relay/liveness.js calls a session whose turn ended
+// and tells the relay how many each session has, and relay/liveness.ts calls a session whose turn ended
 // with a job still running busy (job), not idle. It reads only process state, never hooks: a Stop hook
 // says the turn ended, and nothing says when a job sent to the background ends.
 //
@@ -19,7 +19,7 @@
 //
 // A job that does nothing is stuck. For each job the host keeps when its process tree last used CPU, or
 // when its output file last grew, whichever was later (track below). One quiet for STUCK (30 minutes) is
-// stuck: relay/liveness.js no longer counts it as busy, and relay/stuck-jobs.js tells the Dev and later
+// stuck: relay/liveness.ts no longer counts it as busy, and relay/stuck-jobs.ts tells the Dev and later
 // ends that one process. CPU counts only over a whole WINDOW, and only when it gains CPU_SHARE of that
 // time, since a wait loop such as `until grep ...; do sleep 3; done` uses a few milliseconds a turn.
 // The gain is summed per process, so a build whose short compilers come and go still counts.

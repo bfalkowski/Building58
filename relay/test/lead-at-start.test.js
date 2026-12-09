@@ -1,4 +1,4 @@
-// The relay starts with a running Lead on the room's channel (relay/sessions.js, startLead): the saved
+// The relay starts with a running Lead on the room's channel (relay/sessions.ts, startLead): the saved
 // Lead comes back if it can, and otherwise a new plain session in RELAY_REPO, or else in the relay's folder, is made the Lead.
 // Never a second one. RELAY_LEAD=0 turns it off, and RELAY_RESUME=0 starts with nobody.
 'use strict';

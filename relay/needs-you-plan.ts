@@ -5,15 +5,15 @@
 //
 //
 //   listOf({ seats, tasks, waits, relays, desks, mains, mainFixes, writes, claude, skills }) -> [{ kind, who, terminal, task, ticket, pr, line, link }]
-//   A main fix is { url, line } for a red main that is still red after the relay reran it once (relay/main-red.js). It shows as kind
+//   A main fix is { url, line } for a red main that is still red after the relay reran it once (relay/main-red.ts). It shows as kind
 //   main-fix, in place of the plain main line for the same run.
 //   writeLine(write) -> the line for one GitHub write that failed, which the ticket's card shows too
 //
 // A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing },
-// where live and cause come from relay/liveness.js, screen is 'menu' or 'trust' when a question is on its screen (a menu
+// where live and cause come from relay/liveness.ts, screen is 'menu' or 'trust' when a question is on its screen (a menu
 // only once it has been open 5 minutes, and then menu is { text, choices } as the screen shows them, relay/known-prompts.ts),
 // spoke says a turn of it has begun, fresh says it started under a minute ago with no turn yet, and continuing
-// says the relay still has a continue prompt for it after a restart cut its turn short (relay/sessions.js).
+// says the relay still has a continue prompt for it after a restart cut its turn short (relay/sessions.ts).
 // A task is one started ticket: { id, copies, ticket, title, state, pr, prOpen, prMerged, prClosed, owner, note, reviewRuns, pipelineWaits,
 // handedOver, devSaysBug, workflowPush, pushRefused, reviewedSince, onlyYouMerge, reviewFailed }, where workflowPush is { branch, commits: [{ sha, subject }], files: [{ file, diff }], command } while a refused workflow push waits on the person, and pushRefused is { why } when the push hold refused its Dev's push, and owner is the terminal of its Dev while
 // that session runs, pipelineWaits says its open PR's pipeline is running or failing, devSaysBug says Autopilot handed
@@ -35,7 +35,7 @@
 // { id, what, message, inMs }, where message is what GitHub said and inMs is the time to the next try.
 // leadStuck is the items the Lead named on three passes in a row without acting: { item, why, passes }.
 // triage is the tickets in Triage: [{ id, title }] (relay/tickets.js triagedOf).
-// flakes is the PRs that failed a known flaky test again after the relay reran it once: { pr, checks, ticket } (relay/flake.js).
+// flakes is the PRs that failed a known flaky test again after the relay reran it once: { pr, checks, ticket } (relay/flake.ts).
 //
 // One rule for each kind. A session gives at most one item, and so does a task. A task whose Dev already has an
 // item gives none, since answering the Dev is the one move. The kinds, most urgent first:
@@ -57,7 +57,7 @@
 //   merged       a task's PR merged on GitHub, whoever merged it, and its task is not Done: the line has a Done button
 //   closed       a task's PR was closed on GitHub without a merge: the line has no Done button
 //   merge        an open PR that only the person may merge
-//   relay-behind the relay runs code more than an hour behind main (relay/relay-behind.js)
+//   relay-behind the relay runs code more than an hour behind main (relay/relay-behind.ts)
 //   lead-stuck   an item the Lead named on three passes in a row and did not act on, with the Lead's reason
 //                (relay/lead-stuck.ts), while Let the Lead unstick the board is on
 //   workflow-push a task's Dev committed a workflow file that GitHub refuses the room's App to push: Push this as you, with the
@@ -65,7 +65,7 @@
 //   incident     a change failure (a rollback, a merged revert PR, or main red over an hour): what happened, and that a
 //                review is under way, for 3 days or until dismissed (relay/incidents.ts)
 //   flake        an open PR that failed a known flaky test again after the relay reran it once, with Let the Lead
-//                unstick the board off (relay/flake.js)
+//                unstick the board off (relay/flake.ts)
 //   push-refused an open PR whose Dev's push the push hold refused after a merge verdict, with the reason and
 //                a Fix it button that lifts the hold, unless the hand-over for a Dev's bug claim has that button
 //   handed-over  an open PR's task that Autopilot handed over, in any column until the person moves its
@@ -79,7 +79,7 @@
 //                when several do, with the next step: approve, or ask the PM to change them
 //   stuck        the relay told a session something, and no turn began after it
 //   stuck-job    a job of a session with no CPU and no new output for 30 minutes (relay/jobs.ts): the line has an
-//                End it button, which ends that one process and not the session (relay/stuck-jobs.js)
+//                End it button, which ends that one process and not the session (relay/stuck-jobs.ts)
 //   undelivered  a saved message for a running session has waited long, unless that session has another item
 //   copies       a task's checkout holds untracked iCloud copies of tracked files, named like them plus " 2"
 //                (relay/icloud-copies.js): they hold no merge and fail no lint, and the line names them with a Move them away button

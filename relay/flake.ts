@@ -7,8 +7,9 @@
 // board is on, and to Needs you otherwise. A new head starts over. A rerun that gh refuses is kept for that head and not
 // tried again, and a log that names no test file gets no rerun, since the PR's own changes could not be checked. The records are kept in RELAY_FLAKE_FILE
 // (flake-reruns.json in the state folder), so a restart does not rerun a head again. See
-'use strict';
-const state = require('./state.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import * as state from './state.ts';
 const files = require('./store.js');
 const config = require('./config.js');
 const tasks = require('./tasks.js');
@@ -17,18 +18,18 @@ const gh = require('./gh.js');
 const jams = require('./jams.js');
 const pipeline = require('./pipeline.js');
 const failures = require('./failures.js');
-const { oneLine } = require('./clean.ts');
-const plan = require('./flake-plan.ts');
+import { oneLine } from './clean.ts';
+import * as plan from './flake-plan.ts';
 
 const FILE = state.file('flake-reruns.json', 'RELAY_FLAKE_FILE');
 const MAX_LOG = 400000;
 const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
 const repoOf = (pr) => pr.split('/').slice(3, 5).join('/');
-let recs = {};
+let recs: Record<string, any> = {};
 recs = files.load(FILE, {}, files.isRecord);
 function save() { try { files.save(FILE, recs, { compact: true }); } catch (e) { console.error('Flake reruns: could not save: ' + e.message); } }
 
-const checked = new Map();
+const checked = new Map<any, any>();
 async function knownTicket(channel, pr, p) {
   const key = pr + '|' + p.head;
   if (checked.has(key)) return checked.get(key);
@@ -106,7 +107,7 @@ async function sweep() {
 }
 
 function waitingOf(channel) {
-  const out = [];
+  const out: any[] = [];
   for (const task of tasks.list(channel)) {
     const rec = task.pr && recs[task.pr], p = rec && pipeline.of(task.pr);
     if (!rec || !rec.second || rec.shared || task.state === 'done' || !p || p.open === false || p.head !== rec.head || p.state !== 'red') continue;
@@ -117,4 +118,4 @@ function waitingOf(channel) {
 
 function begin() { config.every('chatPollSeconds', sweep, 1000); }
 
-module.exports = { begin, sweep, look, waitingOf };
+export { begin, sweep, look, waitingOf };

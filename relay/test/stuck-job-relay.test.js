@@ -1,4 +1,4 @@
-// A job with no CPU and no new output for 30 minutes is stuck (relay/jobs.ts, relay/stuck-jobs.js). Through a real
+// A job with no CPU and no new output for 30 minutes is stuck (relay/jobs.ts, relay/stuck-jobs.ts). Through a real
 // relay with a fake claude (relay/test/fake-claude.sh: /job starts a job that sleeps) and times cut to
 // seconds: the Floor and Needs you say so, the Dev is told once, the relay ends that one job after the second
 // look and never the session, and the person and the Lead can end it sooner.

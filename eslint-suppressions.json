@@ -19,7 +19,7 @@
       "count": 1
     }
   },
-  "relay/games.js": {
+  "relay/games.ts": {
     "local/no-comments": {
       "count": 3
     }

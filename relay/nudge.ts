@@ -10,9 +10,10 @@
 // task is parked, and the reason says what became of the nudge: typed in, then a turn or none, or never
 // typed in. The delivery queue says when it was typed (typedAt). Its word is not saved, so after a relay
 // restart watch() asks for it again while the nudge still waits to go in.
-'use strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const delivery = require('./delivery.js');
-const { livenessOf } = require('./liveness.js');
+import { livenessOf } from './liveness.ts';
 
 const BASE = 'Your task has no PR yet. If a test run was lost, run it again in the foreground and open the PR. If you are blocked, say why.';
 const nudgeText = (task) => BASE + (task && task.ticket ? ' If the work is already on main, do not open a PR: run ticket.js not-needed ' + task.ticket + ' --commit <sha> --why \'one line\' with the commit that did it.' : '');
@@ -38,9 +39,9 @@ function first(channel, c, task, dev, stallMs, save) {
 }
 
 function watch(channel, c, save) {
-  if (!Object.values(c.nudged || {}).some((n) => !n.typedAt)) return;
+  if (!Object.values<any>(c.nudged || {}).some((n) => !n.typedAt)) return;
   const waiting = new Set(delivery.pending(channel).map((d) => d.key));
-  for (const [id, n] of Object.entries(c.nudged || {})) if (!n.typedAt && n.terminal && waiting.has(keyOf({ id }))) send(channel, c, id, n, save);
+  for (const [id, n] of Object.entries<any>(c.nudged || {})) if (!n.typedAt && n.terminal && waiting.has(keyOf({ id }))) send(channel, c, id, n, save);
 }
 
 function forget(channel, c, task) {
@@ -62,4 +63,4 @@ function noPrWhy(channel, c, task, dev, now) {
     : ', and did not start a turn after Autopilot nudged it ' + ago + ' minutes ago');
 }
 
-module.exports = { claimsMain, first, watch, forget, noPrWhy, nudgeText };
+export { claimsMain, first, watch, forget, noPrWhy, nudgeText };

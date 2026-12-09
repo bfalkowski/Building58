@@ -14,7 +14,7 @@ let channelOpen = false;
 fake('../failures.js', { rooms: () => (channelOpen ? [{}] : []), leadLines: () => (channelOpen ? ['#failure-browser (browser): blocks PR #1.'] : []) });
 fake('../config.js', { get: (n) => (n === 'leadCheckMinutes' ? 60 : n === 'leadUnstick' ? channelOpen : false), every() {}, onChange() {} });
 const stuck = require('../stuck.js');
-const lead = require('../lead-check.js');
+const lead = require('../lead-check.ts');
 
 test.beforeEach(() => { channelOpen = false; stuck.reset(); saved.length = 0; pending.length = 0; });
 

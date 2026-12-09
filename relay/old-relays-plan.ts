@@ -14,8 +14,7 @@
 // listen, so any relay with a worker, or with another HOST, is only named for the person to stop. A relay
 // whose HOME ps does not show, or whose folder is relative with no cwd known, is left out. A relay on Bun
 // counts as one on Node, so a relay from before the move to Bun is still found.
-'use strict';
-const path = require('path');
+import path from 'path';
 
 const SCRIPT = /^\S*(?:node|bun)\s+(\S*relay\/server\.js)(?=\s|$)/;
 const ROW = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]+\s+\d{4})\s+(.*)$/;
@@ -23,7 +22,7 @@ const DEFAULT_HOST = '127.0.0.1';
 const NAMES = ['HOME', 'RELAY_STATE_DIR', 'PORT', 'HOST', 'RELAY_WORLD', 'RELAY_WORKER'];
 
 function envOf(command) {
-  const env = {};
+  const env: Record<string, any> = {};
   for (const n of NAMES) {
     const m = command.match(new RegExp('\\s' + n + '=(\\S*)'));
     if (m) env[n] = m[1];
@@ -32,14 +31,14 @@ function envOf(command) {
 }
 
 function psOf(text) {
-  const out = [];
+  const out: any[] = [];
   for (const row of String(text || '').split('\n')) {
     const m = row.match(ROW);
     if (!m) continue;
     const s = m[5].match(SCRIPT);
     if (!s) continue;
     const at = new Date(m[4].replace(/\s+/g, ' '));
-    out.push({ pid: Number(m[1]), ppid: Number(m[2]), stat: m[3], started: isNaN(at) ? null : at.toISOString(), script: s[1], env: envOf(m[5]), cwd: null });
+    out.push({ pid: Number(m[1]), ppid: Number(m[2]), stat: m[3], started: isNaN(at.getTime()) ? null : at.toISOString(), script: s[1], env: envOf(m[5]), cwd: null });
   }
   return out;
 }
@@ -58,14 +57,14 @@ function fileOf(p) {
 
 function planOf({ me, procs }) {
   const relays = (procs || []).filter((p) => p && p.script);
-  const byPid = new Map(relays.map((p) => [p.pid, p]));
-  const groups = new Map();
+  const byPid = new Map<any, any>(relays.map((p) => [p.pid, p]));
+  const groups = new Map<any, any>();
   for (const p of relays) {
     const top = p.env.RELAY_WORKER === '1' && byPid.has(p.ppid) ? byPid.get(p.ppid) : p;
     if (!groups.has(top.pid)) groups.set(top.pid, { top, members: [] });
     if (p !== top) groups.get(top.pid).members.push(p);
   }
-  const out = [];
+  const out: any[] = [];
   for (const { top, members } of groups.values()) {
     const all = [top].concat(members);
     if (all.some((p) => p.pid === me.pid || p.pid === me.ppid)) continue;
@@ -81,4 +80,4 @@ function planOf({ me, procs }) {
   return out.sort((a, b) => a.pid - b.pid);
 }
 
-module.exports = { psOf, planOf, SCRIPT };
+export { psOf, planOf, SCRIPT };

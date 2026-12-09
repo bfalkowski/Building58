@@ -1,15 +1,14 @@
 // Mending: a copy of a ref, such as refs/stash 2, that iCloud or Finder made in a synced folder makes git fail with
 // bad object. mending runs a git command, and when it fails on such a copy, takes the file away and runs it again.
 // Review fetches (relay/checkouts.js) and the base fetch when a task starts (relay/tasks.js) both use it.
-'use strict';
-const { execFile } = require('child_process');
-const fs = require('fs');
-const path = require('path');
+import { execFile } from 'child_process';
+import fs from 'fs';
+import path from 'path';
 
-function git(cwd, args, options) {
+function git(cwd, args, options?): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile('git', args, Object.assign({ cwd, timeout: 30000 }, options), (err, stdout, stderr) => {
-      if (err) reject(Object.assign(new Error(String(stderr || err.message).trim()), { git: true, code: err.code })); else resolve(stdout.trim());
+      if (err) reject(Object.assign(new Error(String(stderr || err.message).trim()), { git: true, code: err.code })); else resolve(String(stdout).trim());
     });
   });
 }
@@ -33,7 +32,7 @@ async function mendCopy(top, message, log, rescued) {
   const ref = (String(message).match(BAD_REF) || [])[1];
   if (!ref || !COPY.test(ref)) return false;
   const file = await refFile(top, ref);
-  const held = file && (() => { try { return fs.lstatSync(file).isFile() && fs.readFileSync(file, 'utf8').trim(); } catch (e) { return null; } })();
+  const held: any = file && (() => { try { return fs.lstatSync(file).isFile() && fs.readFileSync(file, 'utf8').trim(); } catch (e) { return null; } })();
   if (held === null || held === false || !file) return false;
   const why = 'a copy of a ref that iCloud or Finder made, since git cannot read a ref with a space in its name';
   if (!HASH.test(held)) {
@@ -62,7 +61,7 @@ async function named(top, e, rescued) {
   return e;
 }
 async function mending(top, args, opts, log) {
-  const rescued = [];
+  const rescued: any[] = [];
   for (let left = MENDS; ; left--) {
     try { return await git(top, args, opts); } catch (e) {
       if (!(left > 0 && await mendCopy(top, e.message, log, rescued).catch(() => false))) throw await named(top, e, rescued);
@@ -76,4 +75,4 @@ async function batchSsh(cwd, base) {
   if (!chosen) env.GIT_SSH_COMMAND = 'ssh -o BatchMode=yes';
   return env;
 }
-module.exports = { mending, git, batchSsh };
+export { mending, git, batchSsh };

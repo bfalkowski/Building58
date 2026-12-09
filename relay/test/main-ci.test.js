@@ -1,7 +1,7 @@
 'use strict';
 // A red main (T-397). Two PRs that each pass CI can break main when they merge minutes apart, so CI runs on
 // each push to main. When main's latest run failed, Needs you shows one line that links the run, the Lead's
-// Floor shows it, and Autopilot starts no new ticket but the one that fixes it (relay/main-red.js). When a run on main passes again, the line clears and
+// Floor shows it, and Autopilot starts no new ticket but the one that fixes it (relay/main-red.ts). When a run on main passes again, the line clears and
 // Autopilot starts work again.
 process.env.RELAY_MAIN_CI_POLL_SECONDS = '0';
 const fs = require('fs');

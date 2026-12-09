@@ -157,7 +157,7 @@ While it is off, the brief says never merge. While it is on, the brief names the
 the merge rung in this file and tells the Lead to read them first (`relay/test/lead-merge.test.js`
 checks both). The full text of the conditions lives here and not in the brief, because the relay
 types a brief in one burst and Claude Code reads about 1024 bytes at a time (T-34). No code checks
-them before the Lead runs `gh pr merge`. The relay's move back to Changes requested is in `relay/pr-comments.js`, and
+them before the Lead runs `gh pr merge`. The relay's move back to Changes requested is in `relay/pr-comments.ts`, and
 `relay/test/pr-comments.test.js` checks that it skips Done, moves no card for comments from before
 the relay watched, and never makes Start or Bring back be refused.
 
@@ -576,7 +576,7 @@ one look, not a night.
 
 The rule: while the person's switch **Watch each open PR** is on, every **Watch PRs every**
 seconds (120) the relay reads each task's open PR, its reviews and verdicts, its Dev's session and
-the commits its Dev's checkout has that the PR lacks (`relay/pr-watch.js`, `relay/pr-watch-plan.ts`).
+the commits its Dev's checkout has that the PR lacks (`relay/pr-watch.ts`, `relay/pr-watch-plan.ts`).
 It asks for a review that is missing within the limit on automatic reviews, tells the Dev about
 blocking findings, a conflict, a failed check or unpushed commits, and tells the Lead about a PR
 that is reviewed, green and clean. It merges nothing. A PR that changes CLAUDE.md, the constitution
@@ -606,7 +606,7 @@ running at the level that let it get there. The rung is a brake. It is off by de
 turns it on with **Let the manager lower the trust level** (`managerLowersTrust`, Settings > Trust).
 While it is on and the manager's watch (`relay/manager-watch.ts`) finds a new stall that work cannot
 get past (the same check failing on 3 commits in a row, or Autopilot handing 3 tasks in a row to
-Waiting on you), the relay lowers the trust level by one (`relay/trust-brake.js`), for example from
+Waiting on you), the relay lowers the trust level by one (`relay/trust-brake.ts`), for example from
 Autopilot (5) to the Lead merges (4). It only lowers, never raises. It lowers at most twice in 24
 hours, and then leaves the rest to the person. It does what Set level does: work under way stays,
 and nothing new starts. It never reverts a PR, reopens or rejects a ticket, or stops a session.
@@ -924,7 +924,7 @@ loopback connection, a `localhost` Host and the relay's own Origin. A tunnel, an
 another computer gets 403, even with the key. A session's token only lists and files tickets
 and sends the hook events of its own session, unless the session is a Lead that the person allowed
 to move the board or start tickets, or a PM that the person allowed to set the order. The Lead's token may also mark a pull request ready
-to merge (`POST /ready`, `relay/ready.js`, tested in `relay/test/ready.test.js`): the relay checks the
+to merge (`POST /ready`, `relay/ready.ts`, tested in `relay/test/ready.test.js`): the relay checks the
 pull request, posts the Lead's note and adds the `ready to merge` label, and takes the label off when
 a new commit lands. This merges nothing. A PM the person allowed may set only the priority and
 place of tickets in Triage or Ready (article 5). Keys never go into

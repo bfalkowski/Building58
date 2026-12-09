@@ -1,12 +1,12 @@
-// The PR of each session with no task, such as one from Add worker, that relay/pr-comments.js watches
+// The PR of each session with no task, such as one from Add worker, that relay/pr-comments.ts watches
 // for review news (T-293). A task keeps this on itself in tasks.json; a session with no task has nowhere
 // to keep it, so it lives here, in session-prs.json, and survives a restart.
 //
-// Each watch is shaped like a task, so relay/pr-comments.js can treat both the same:
+// Each watch is shaped like a task, so relay/pr-comments.ts can treat both the same:
 //   { session: true, id, pr, owner: { terminal, sessionId }, state, reviews, history }
 // id is 'session-' and the session id the watch began with. One watch per session, found by its terminal
 // or its session id, so a session id that changed, as after /clear, still finds it: the same PR keeps the
-// watch and what it has seen, and another PR replaces it. relay/pr-comments.js ends a watch when the
+// watch and what it has seen, and another PR replaces it. relay/pr-comments.ts ends a watch when the
 // session is stopped, or when gh says the PR is merged or closed.
 //   list(channel)               the watches on a channel
 //   channels()                  the channels with a watch

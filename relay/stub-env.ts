@@ -2,11 +2,12 @@
 // keys, and ports no other checkout of the repo holds. So tests in two checkouts do not
 // collide, and a tool that looks for .env finds this one, not the main checkout's. The main
 // checkout's .env gives only its names, never a value.
-'use strict';
-const crypto = require('crypto');
-const fs = require('fs');
-const net = require('net');
-const path = require('path');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import crypto from 'crypto';
+import fs from 'fs';
+import net from 'net';
+import path from 'path';
 const { LOGIN_LIKE } = require('./session-env.js');
 
 const NAME = '.env';
@@ -21,7 +22,7 @@ const PLACEHOLDER = 'stub';
 
 function read(file) { try { return fs.readFileSync(file, 'utf8'); } catch (e) { return null; } }
 function entries(text) {
-  const found = new Map();
+  const found = new Map<any, any>();
   for (const line of String(text || '').split('\n')) {
     const m = line.match(LINE);
     if (m && !found.has(m[1])) found.set(m[1], m[2].trim());
@@ -40,10 +41,10 @@ function ours(folder) {
   return text.slice(cut) === sealOf(body) ? portsIn(body) : null;
 }
 function held(top, worktrees, folder) {
-  const out = new Set();
+  const out = new Set<any>();
   for (const w of [].concat(worktrees)) {
     const dir = path.resolve(top, w);
-    let names = [];
+    let names: any[] = [];
     try { names = fs.readdirSync(dir); } catch (e) { continue; }
     for (const name of names) {
       const other = path.join(dir, name);
@@ -53,10 +54,10 @@ function held(top, worktrees, folder) {
   }
   return out;
 }
-function bindable(port, host, missing) {
+function bindable(port, host?, missing?) {
   return new Promise((resolve) => {
     const s = net.createServer();
-    s.once('error', (e) => resolve(missing && e.code === 'EADDRNOTAVAIL'));
+    s.once('error', (e: any) => resolve(missing && e.code === 'EADDRNOTAVAIL'));
     s.listen({ port, host, exclusive: true }, () => s.close(() => resolve(true)));
   });
 }
@@ -88,7 +89,7 @@ function text(names, ports) {
 async function writeNow(top, folder, worktrees) {
   const file = path.join(folder, NAME);
   if (fs.existsSync(file)) return null;
-  const names = new Map();
+  const names = new Map<any, any>();
   for (const example of EXAMPLES) for (const [k, v] of entries(read(path.join(folder, example)))) if (!names.has(k)) names.set(k, v);
   for (const k of entries(read(path.join(top, NAME))).keys()) if (!names.has(k)) names.set(k, '');
   const own = [...names.keys()].filter(ownPort).length;
@@ -96,7 +97,7 @@ async function writeNow(top, folder, worktrees) {
   fs.writeFileSync(file, text(names, ports), { mode: 0o600 });
   return { file: NAME, ports };
 }
-let queue = Promise.resolve();
+let queue: Promise<any> = Promise.resolve();
 function write(top, folder, worktrees) {
   const run = queue.then(() => writeNow(top, folder, worktrees));
   queue = run.catch(() => {});
@@ -105,4 +106,4 @@ function write(top, folder, worktrees) {
 
 const list = (ports) => (ports.length < 2 ? ports.join('') : ports.slice(0, -1).join(', ') + ' and ' + ports[ports.length - 1]);
 
-module.exports = { write, ours, list, NAME };
+export { write, ours, list, NAME };

@@ -1,4 +1,4 @@
-// A red main (relay/main-red.js, relay/main-red-plan.ts): a known flake on main is rerun once and not twice, Autopilot starts
+// A red main (relay/main-red.ts, relay/main-red-plan.ts): a known flake on main is rerun once and not twice, Autopilot starts
 // the ticket that names the failing test and not the next ticket in order, with no such ticket one is filed high, and a second
 // red after the rerun keeps the fix first and shows the Needs you item. Pure parts on made-up data, then through a real relay
 // with a fake `claude` and a fake `gh`.

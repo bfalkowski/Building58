@@ -1,5 +1,5 @@
 // Finds the other relays on this room's state folder when the relay starts, with the rules in
-// relay/old-relays-plan.js. An old copy of this relay is stopped at once. Any other is kept in a list that
+// relay/old-relays-plan.ts. An old copy of this relay is stopped at once. Any other is kept in a list that
 // Needs you (relay/needs-you.js) names with a Stop button, and the person stops it with
 // POST /channels/<channel>/old-relays/<pid>/stop. GET /channels/<channel>/old-relays gives the list.
 // Like the terminal, both answer only the room page on this machine, with the person's key.
@@ -15,7 +15,7 @@ import path from 'path';
 import { execFile } from 'child_process';
 const terminal = require('./terminal.js');
 import * as state from './state.ts';
-const { psOf, planOf } = require('./old-relays-plan.js');
+const { psOf, planOf } = require('./old-relays-plan.ts');
 
 const STOP_MS = 10000;
 let me = null, others = [];

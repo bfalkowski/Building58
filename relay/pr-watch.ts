@@ -5,7 +5,7 @@
 // While the person's switch Watch each open PR is on (Settings, off by default), every prWatchSeconds (120):
 //   1. Each task with an open PR is read: the PR from GitHub (gh pr view: head, checks, mergeable), what the
 //      relay keeps about its reviews (relay/reviews.js) and verdicts (relay/autopilot.js), its Dev's session
-//      (relay/liveness.js), and the commits in its Dev's checkout that the PR does not have.
+//      (relay/liveness.ts), and the commits in its Dev's checkout that the PR does not have.
 //   2. relay/pr-watch-plan.ts says who owes the next move, and what to do about it:
 //      - no review read the head: ask relay/reviews.js for one, within its limit on automatic reviews;
 //      - blocking findings, a conflict with main, a failed check, or commits the idle Dev has not pushed: tell the
@@ -18,21 +18,22 @@
 //      board says so once.
 // Each action is kept by PR, head commit and cause in RELAY_PR_WATCH_FILE, so a second look, or a look after a
 // restart, does not do it again. A task that Autopilot moves is left to it. The watch merges nothing.
-'use strict';
-const state = require('./state.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import * as state from './state.ts';
 const files = require('./store.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const reviews = require('./reviews.js');
 const autopilot = require('./autopilot.js');
 const { unpushedIn } = require('./merge-hold.js');
-const { ciOf } = require('./autopilot-plan.ts');
+import { ciOf } from './autopilot-plan.ts';
 const delivery = require('./delivery.js');
 const chat = require('./chat.js');
 const config = require('./config.js');
-const plan = require('./pr-watch-plan.ts');
-const { livenessOf } = require('./liveness.js');
-const { claim } = require('./lockfile.ts');
+import * as plan from './pr-watch-plan.ts';
+import { livenessOf } from './liveness.ts';
+import { claim } from './lockfile.ts';
 const gh = require('./gh.js');
 const stuck = require('./stuck.js');
 
@@ -43,7 +44,7 @@ const LATE = () => config.get('prWatchWaitMinutes') * 60 * 1000;
 const KEEP = 12 * 60 * 60 * 1000;
 
 const ownsFile = claim(FILE);
-let store = {};
+let store: Record<string, any> = {};
 if (ownsFile) store = files.load(FILE, {}, files.isRecord);
 function save() {
   if (!ownsFile) return;
@@ -56,7 +57,7 @@ const number = (pr) => '#' + pr.split('/').pop();
 let ctx = null;
 const log = (text) => { if (ctx) ctx.log('PR watch: ' + text); };
 
-const conflictText = require('./conflict-text.ts');
+import * as conflictText from './conflict-text.ts';
 const TEXT = {
   push: (pr, n) => 'Your checkout has ' + n + ' commit' + (n === 1 ? '' : 's') + ' that your PR ' + pr + ' does not have. Push them with a plain git push, so the PR holds all your work and gets its review.',
   conflict: (pr) => conflictText.first(pr),
@@ -153,7 +154,7 @@ function lineOf(channel, task, now) {
   return plan.lineOf(r.late ? Object.assign({}, r, { owner: 'you', why: r.late, late: true }) : r, now || Date.now());
 }
 
-gh.waiting((pr) => Object.values(store).some((c) => c && c.prs && c.prs[pr] && c.prs[pr].owner === 'you'));
+gh.waiting((pr) => Object.values<any>(store).some((c) => c && c.prs && c.prs[pr] && c.prs[pr].owner === 'you'));
 function moveOf(channel, pr) {
   const r = ON() && store[channel] && store[channel].prs[pr];
   return r && r.owner ? { owner: r.owner, cause: r.cause, why: r.why } : null;
@@ -176,4 +177,4 @@ function begin(relayCtx) {
   config.every('prWatchSeconds', tick, 5000);
 }
 
-module.exports = { handle, begin, lineOf, moveOf, tick };
+export { handle, begin, lineOf, moveOf, tick };

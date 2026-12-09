@@ -5,7 +5,7 @@
 //
 // It lives as long as whoever started it: when its stdin closes, it ends every session and stops. So
 // stopping the relay for good still ends the sessions, and the next start brings them back with
-// claude --resume (relay/sessions.js).
+// claude --resume (relay/sessions.ts).
 //
 // It loads once and runs until you stop the relay, so a change here or in pty-bridge.py needs a stop
 // and start by hand. Keep it small: it knows nothing of the room, only processes and bytes.

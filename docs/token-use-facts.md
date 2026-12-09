@@ -40,8 +40,8 @@ Cache lifetime: every cache write in all three transcripts is the 1 hour kind
 
 ## What gives each role a turn
 
-- PM: 479 of its 491 prompts are `PM check from the relay` (relay/pm-check.js asks before Autopilot starts
-  a ticket, relay/pm-sort.js sorts the Board every `pmSortHours`). Each prompt is about 10 000 characters:
+- PM: 479 of its 491 prompts are `PM check from the relay` (relay/pm-check.ts asks before Autopilot starts
+  a ticket, relay/pm-sort.ts sorts the Board every `pmSortHours`). Each prompt is about 10 000 characters:
   the check text plus the ticket body (up to 2500 characters) plus the open Board, up to 60 lines
   (`relay/pm-check-brief.ts`). Ticket and Board are the last part of the text. Nothing in the room starts
   the PM again with a small context: the seat only restarts a PM that ended (`relay/pm-seat.js`). Claude
@@ -50,7 +50,7 @@ Cache lifetime: every cache write in all three transcripts is the 1 hour kind
   `leadCheckMinutes` (60). Of 403 prompts, about 260 are `From the relay` stuck or heartbeat prompts, 28 PR
   prompts and 22 chat prompts. Refresh the Lead (`relay/lead-refresh.ts`) starts only when the person
   presses it. `relay/lead-tired.ts` shows "needs a refresh" at 70% of the window and starts nothing.
-- Manager: 6 of 70 prompts are the relay's daily jam review (`relay/manager-jams.js`). The other 51 are
+- Manager: 6 of 70 prompts are the relay's daily jam review (`relay/manager-jams.ts`). The other 51 are
   `Manager check, every 2 hours.`, typed by the session's own timer, not by any code in this repo. The
   relay's six stall signs (`relay/manager-watch.ts`) read the board in the relay and give the manager
   session no turn. The 13 remaining prompts are the brief and the person.
@@ -66,7 +66,7 @@ Cache lifetime: every cache write in all three transcripts is the 1 hour kind
   it (`relay/seat-steps.js` PRICES). A check that finds the cache gone pays the full context at the write
   price, about 20 times what the same check costs inside the lifetime (2 against 0.1, in units of the input price).
 - Does the manager send itself changing text at the start? The brief the relay types is fixed text
-  (`relay/manager-brief.js`). The daily review text (`relay/manager-jams.js`, `dailyText`) puts the jam
+  (`relay/manager-brief.js`). The daily review text (`relay/manager-jams.ts`, `dailyText`) puts the jam
   counts and the ticket list at the end. The timer text is fixed. A changing start is not the cause.
   In a conversation each new message is added after the cached part, so the order inside a new message does
   not change what is cached. The expiry is the cause.
@@ -78,7 +78,7 @@ Cache lifetime: every cache write in all three transcripts is the 1 hour kind
 - PM check: the first sentence names the ticket id. The ticket, body and Board follow. The text is new for
   every check, so it is never a cache hit, but it is added after the cached conversation, so the cost is its
   own size (about 10 000 characters, 2500 tokens), not a rewrite.
-- Lead: `relay/lead-check.js` opens with why it was sent (the heartbeat, or something new is stuck), then lists the stuck items with their start times.
+- Lead: `relay/lead-check.ts` opens with why it was sent (the heartbeat, or something new is stuck), then lists the stuck items with their start times.
 - Manager: none, see above.
 
 ## What the facts support

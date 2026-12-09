@@ -180,7 +180,7 @@ function collect(io: Io, live: Live) {
 
 function liveViews(channel: string): Live {
   const config = relayRequire('./config.js');
-  const trust = relayRequire('./trust-brake.js');
+  const trust = relayRequire('./trust-brake.ts');
   const plan = relayRequire('./trust-brake-plan.ts');
   const rollback = relayRequire('./rollback.js');
   const update = relayRequire('./update.js');

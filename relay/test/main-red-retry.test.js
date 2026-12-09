@@ -1,4 +1,4 @@
-// A look at a red main whose log cannot be read is not repeated at once (relay/main-red.js): the sweep runs each second, and each
+// A look at a red main whose log cannot be read is not repeated at once (relay/main-red.ts): the sweep runs each second, and each
 // try may wait 60 seconds on gh.
 const os = require('os');
 const path = require('path');
@@ -7,7 +7,7 @@ process.env.RELAY_MAIN_RED_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir()
 const test = require('node:test');
 const assert = require('node:assert');
 const gh = require('../gh.js');
-const mainRed = require('../main-red.js');
+const mainRed = require('../main-red.ts');
 
 test('a failed read of the log is tried again after a minute, not at each look', async (t) => {
   let asked = 0;

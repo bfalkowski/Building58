@@ -2,7 +2,7 @@
 // the Dev's last fixes behind needs another ticket and PR to land them, as T-139, T-144, T-145 and T-186
 // did. So before Autopilot merges (relay/autopilot.js), and on the Floor the Lead reads before its own
 // merge (relay/floor.js), the relay asks:
-//   - Has the comment check (relay/pr-comments.js) looked at the PR since the room's latest review of it
+//   - Has the comment check (relay/pr-comments.ts) looked at the PR since the room's latest review of it
 //     was posted? Until then that review is not news yet, though its verdict may already say merge
 //     (T-229). The poll runs about once a minute and Autopilot looks every 20 s, so without this a merge
 //     verdict could merge before its Dev was told. With the check off, the Dev is never told of reviews.
@@ -32,7 +32,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFile, execFileSync } = require('child_process');
-const { livenessOf, jobWords } = require('./liveness.js');
+const { livenessOf, jobWords } = require('./liveness.ts');
 const config = require('./config.js');
 const { TOLD_HOLD } = require('./stop-verdict.ts');
 const pushHold = require('./push-hold.js');

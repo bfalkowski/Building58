@@ -28,15 +28,16 @@
 //
 // The message is typed through relay/delivery.js, so only while the Dev's session is idle. It has
 // links and a count, never a comment's words. T-4's review loop can call tell() with its own news.
-'use strict';
-const { oneLine } = require('./clean.ts');
-const path = require('path');
-const { execFile } = require('child_process');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { oneLine } from './clean.ts';
+import path from 'path';
+import { execFile } from 'child_process';
 const tasks = require('./tasks.js');
 const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const chat = require('./chat.js');
-const sessionPrs = require('./session-prs.ts');
+import * as sessionPrs from './session-prs.ts';
 const stuckLog = require('./stuck.js');
 
 const door = require('./gh.js');
@@ -45,13 +46,13 @@ const config = require('./config.js');
 const TICK = 2000;
 const CLOCK_MARGIN = 60 * 1000;
 const MAX_MISSES = 5;
-const MIN_UNLISTED_MS = process.env.RELAY_UNLISTED_MIN_MS && process.env.RELAY_UNLISTED_MIN_MS >= 0 ? Number(process.env.RELAY_UNLISTED_MIN_MS) : 5 * 60 * 1000;
+const MIN_UNLISTED_MS = process.env.RELAY_UNLISTED_MIN_MS && Number(process.env.RELAY_UNLISTED_MIN_MS) >= 0 ? Number(process.env.RELAY_UNLISTED_MIN_MS) : 5 * 60 * 1000;
 const MAX_LINKS = 5;
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;
 const ITEM_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+#(?:issuecomment-|pullrequestreview-|discussion_r)\d+$/;
 const DEV_MARK = '<!-- office:dev -->', TOLD_MARK = '<!-- office:told-dev -->';
 const HOLD_MARK = '<!-- office:hold -->';
-const READY_MARK = require('./ready-plan.ts').MARK;
+import { MARK as READY_MARK } from './ready-plan.ts';
 const EXHIBIT_MARK = require('./exhibit.js').MARK;
 const KEY = (task) => 'review-' + task.id;
 const KEY_ID = /^review-([0-9a-f]{6}|session-[\w-]+)$/;
@@ -70,14 +71,14 @@ function stateOf(task) {
   return task.reviews;
 }
 
-async function gh(args, input) {
+async function gh(args, input?) {
   const r = await door.exec(args, { timeout: GH_LIMIT, maxBuffer: 32 * 1024 * 1024, input });
   return r.err ? { failed: r.err.code === 'ENOENT' ? 'gh is not installed' : r.err.killed ? 'gh did not answer in time' : clean(r.stderr, 200) || 'gh failed' } : { out: r.stdout };
 }
 const SOURCES = [['issues/{n}/comments', 'c'], ['pulls/{n}/reviews', 'r'], ['pulls/{n}/comments', 'i']];
 async function itemsOf(pr) {
   const [, owner, repo, n] = pr.match(PR_URL);
-  const items = [];
+  const items: any[] = [];
   for (const [where, kind] of SOURCES) {
     const r = await gh(['api', '--paginate', '--slurp', 'repos/' + owner + '/' + repo + '/' + where.replace('{n}', n) + '?per_page=100']);
     if (r.failed) return { failed: r.failed };
@@ -123,7 +124,7 @@ async function noteFindings(task, items) {
   try {
     const rounds = require('./review-history.ts').roundsOf(items);
     if (!rounds.length) return;
-    const pairs = new Map();
+    const pairs = new Map<any, any>();
     for (let i = 1; i < rounds.length; i++) pairs.set(rounds[i - 1].commit + ' ' + rounds[i].commit, await touchedOf(task, rounds[i - 1].commit, rounds[i].commit));
     require('./metrics.ts').noteFindings({ pr: task.pr, ticket: task.ticket, rounds, touchedOf: (a, b) => pairs.get(a + ' ' + b) || null, reviewerOf: (round) => reviewerOf(task.pr, round.at) });
   } catch (e) { log('Could not keep the findings of ' + task.pr + ': ' + e.message); }
@@ -164,7 +165,7 @@ async function check(channel, task) {
     saveOf(task);
   }
   if (typeof r.comments !== 'number') { r.comments = 0; r.blocking = 0; r.countedSince = new Date().toISOString(); }
-  const seen = new Set(r.seen), news = [];
+  const seen = new Set(r.seen), news: any[] = [];
   for (const item of got.items) {
     if (seen.has(item.id)) continue;
     if (item.kind === 'r' && item.state === 'PENDING') continue;
@@ -181,7 +182,7 @@ async function check(channel, task) {
   else saveOf(task);
   return true;
 }
-const checking = new Map();
+const checking = new Map<any, any>();
 async function checkOnce(channel, task) {
   while (checking.has(task.id)) await checking.get(task.id).catch(() => {});
   const p = check(channel, task).finally(() => checking.delete(task.id));
@@ -230,14 +231,14 @@ function tell(channel, task, pr, links, opts) {
   if (!before && !task.session) chat.reviewNews(channel, task, added.length);
   queue(channel, task);
 }
-let verdictOf = () => null, onHold = () => {}, onUnlisted = () => {}, handedOver = () => false;
+let verdictOf: Function = () => null, onHold: Function = () => {}, onUnlisted: Function = () => {}, handedOver: Function = () => false;
 const useVerdicts = (fn) => { verdictOf = fn; };
-let gated = () => false;
+let gated: Function = () => false;
 const useGates = (fn) => { gated = fn; };
 const useHolds = (fn) => { onHold = fn; };
 const useUnlisted = (fn) => { onUnlisted = fn; };
 const useHandOvers = (fn) => { handedOver = fn; };
-const FOLLOW_UP = 'File a ticket only for a finding that is a real bug or risk outside this PR, with bun ' + path.join(__dirname, 'ticket.js') +
+const FOLLOW_UP = 'File a ticket only for a finding that is a real bug or risk outside this PR, with bun ' + path.join(import.meta.dirname, 'ticket.js') +
   ' create "Title" --body - and a quoted heredoc, naming the PR and the finding. Polish not worth a ticket gets only your reply.';
 const FIX = 'Read each one with gh, then fix or dispute each finding, reply on the PR, and push. Fix each blocking and fix-now finding in this PR. A finding marked follow-up needs no push. ' + FOLLOW_UP;
 const MERGE = 'The review\'s verdict says merge, so do not push for its findings. Read each one with gh and reply on the PR. ' + FOLLOW_UP +
@@ -251,7 +252,7 @@ function message(p, merge, session, gate) {
   return 'There is news on your pull request ' + p.pr + ': ' + what + ', at ' + shown.join(' ') + (more > 0 ? ' and ' + more + ' more on the PR' : '') +
     '. ' + (gate ? GATED : merge ? MERGE + (session ? '' : PUSH_HOLD) : FIX) + ' Start each reply you post with ' + DEV_MARK + ' so the room does not send it back to you.';
 }
-const queuedFor = new Map();
+const queuedFor = new Map<any, any>();
 const ownerOf = (task) => (task.owner ? task.owner.terminal + '/' + task.owner.sessionId : '');
 function queue(channel, task) {
   const p = task.reviews.pending;
@@ -272,8 +273,8 @@ function delivered(channel, id, p) {
   saveOf(task);
   postTold(task);
 }
-const posting = new Set();
-async function postTold(task, last) {
+const posting = new Set<any>();
+async function postTold(task, last?) {
   const r = task.reviews;
   if (!r.owesPost || posting.has(task.id)) return;
   posting.add(task.id);
@@ -348,7 +349,7 @@ function followSessions(channel) {
 function tick() {
   for (const channel of allChannels()) {
     followSessions(channel);
-    const waiting = new Set(delivery.pending(channel).map((d) => d.key));
+    const waiting = new Set<any>(delivery.pending(channel).map((d) => d.key));
     const list = tasks.list(channel).concat(sessionPrs.list(channel));
     for (const key of waiting) {
       const id = (key.match(KEY_ID) || [])[1];
@@ -402,4 +403,4 @@ config.every('reviewPollSeconds', poll, 5000);
 setInterval(tick, TICK).unref();
 
 
-module.exports = { itemsOf, noteHook, tell, poll, checkNow, reviewPosted, useVerdicts, useGates, useHolds, useUnlisted, useHandOvers, isNews, FIX, DEV_MARK, TOLD_MARK, HOLD_MARK };
+export { itemsOf, noteHook, tell, poll, checkNow, reviewPosted, useVerdicts, useGates, useHolds, useUnlisted, useHandOvers, isNews, FIX, DEV_MARK, TOLD_MARK, HOLD_MARK };

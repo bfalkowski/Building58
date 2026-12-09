@@ -3,20 +3,21 @@
 // when the PM is idle. It never runs while a start is in progress: a ticket starting, Autopilot starting one,
 // or a PM check that Autopilot waits on. A sort that is due then waits, and is tried again every
 // RETRY_MS. What the PM may do is the PM trust rung, which the brief names: at Advise it only writes advice, and at Off nothing is asked.
-'use strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const config = require('./config.js');
 const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const trust = require('./pm-trust.js');
-const pmCheck = require('./pm-check.js');
-const { sortBrief } = require('./pm-check-brief.ts');
+import * as pmCheck from './pm-check.ts';
+import { sortBrief } from './pm-check-brief.ts';
 const skills = require('./skills.js');
-const CLI = require('path').join(__dirname, 'ticket.js');
+const CLI = require('path').join(import.meta.dirname, 'ticket.js');
 
 const UNIT_MS = Number(process.env.RELAY_PM_SORT_UNIT_MS) >= 1 ? Number(process.env.RELAY_PM_SORT_UNIT_MS) : 60 * 60 * 1000;
 const RETRY_MS = Number(process.env.RELAY_PM_SORT_RETRY_MS) >= 1 ? Number(process.env.RELAY_PM_SORT_RETRY_MS) : 5000;
 const KEY = 'pm-sort';
-const due = new Set();
+const due = new Set<any>();
 let timer = null, ticked = Date.now();
 
 const startInProgress = (channel) => require('./tickets.js').startingNow(channel) || require('./autopilot.js').starting() || pmCheck.waiting(channel);
@@ -58,4 +59,4 @@ function begin() {
 }
 const nextAt = () => (config.get('pmSortHours') > 0 ? ticked + config.get('pmSortHours') * UNIT_MS : null);
 
-module.exports = { begin, ask, nextAt, KEY };
+export { begin, ask, nextAt, KEY };

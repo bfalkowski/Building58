@@ -25,7 +25,7 @@ const { redMain } = require('./needs-you-plan.ts');
 const { oneLine } = require('./clean.ts');
 const { stopVerdict, leadMayStop, forReview, keptFor } = require('./stop-verdict.ts');
 const { deskOf, pairReviewers, samePr } = require('./desk.ts');
-const { livenessOf, jobWords, stuckJobsOf, stuckJobWords } = require('./liveness.js');
+const { livenessOf, jobWords, stuckJobsOf, stuckJobWords } = require('./liveness.ts');
 const { tiredOf } = require('./lead-tired.ts');
 const { holdOf, unsavedWork } = require('./merge-hold.js');
 
@@ -116,7 +116,7 @@ function rowOf(channel, t, task, now, needs) {
     desk: deskFor(channel, t, task, work, verdict, now, needs),
     tired: t.lead ? tiredOf(t) : null,
     mergeHold: mergeHoldOf(channel, t, task, now),
-    waitsOn: roleOf(t) === 'Dev' && task ? require('./pr-watch.js').lineOf(channel, task, now) : null,
+    waitsOn: roleOf(t) === 'Dev' && task ? require('./pr-watch.ts').lineOf(channel, task, now) : null,
   };
 }
 function mergeHoldOf(channel, t, task, now) {
@@ -136,7 +136,7 @@ function taskFinder(channel) {
   return (t) => (t.task && taskList.find((x) => x.id === t.task)) || taskList.find((x) => x.owner && x.owner.terminal === t.id) || null;
 }
 function pmOf(now) {
-  const trust = require('./pm-trust.js'), at = require('./pm-sort.js').nextAt(now);
+  const trust = require('./pm-trust.js'), at = require('./pm-sort.ts').nextAt(now);
   return { trust: trust.level(), trustName: trust.nameOf(trust.level()), sortHours: config.get('pmSortHours'), nextSortAt: at ? new Date(at).toISOString() : null };
 }
 function floorOf(channel, now) {
@@ -182,7 +182,7 @@ function stopOne(channel, who, ctx, now) {
 }
 
 function endJob(channel, body, ctx, now, viaRung) {
-  const stuckJobs = require('./stuck-jobs.js');
+  const stuckJobs = require('./stuck-jobs.ts');
   const lead = !!ctx.agent;
   if (lead && !viaRung && !LEAD_STOPS()) return [403, { ok: false, error: 'lead_stops_off', message: 'The person has not let the Lead stop sessions, and ending a stuck job is part of it. They turn it on with Let the Lead stop sessions in Settings. Tell them which job is stuck instead.' }];
   if (lead && (!ctx.agent.lead || (!viaRung && !ctx.agent.board))) return [403, { ok: false, error: 'lead_only', message: 'Only a Lead the person let move the board ends a stuck job this way. The page ends one with End it.' }];

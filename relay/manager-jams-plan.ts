@@ -1,4 +1,4 @@
-// The manager's reading of the jam log (relay/manager-jams.js), as plain functions the tests can give made-up
+// The manager's reading of the jam log (relay/manager-jams.ts), as plain functions the tests can give made-up
 // jams. A cause is a kind of jam logged BURST times or more in one day. Each cause has one ticket: the first look
 // files it with the jams as evidence, and a later look that sees new jams of the kind adds them to that ticket. When
 // the ticket is done, three or more new jams of the kind make a new ticket. A rejected ticket is the person's answer,
@@ -34,7 +34,7 @@ function ticketOf(burst, label, earlier) {
     earlier ? 'Ticket ' + earlier + ' was meant to stop this kind of jam and is done, and it came back.' : '',
     '', 'Evidence from the jam log:', evidenceOf(burst.jams), '',
     'What to do: find what keeps causing this kind of jam (a missing check, a rule that makes sessions wait, a test that flakes, a step no one owns) and fix the cause, not the symptom. Do not add a retry or a sleep.',
-    'Filed by the manager (relay/manager-jams.js). It files one ticket for each cause and adds new jams of the kind to it as notes.'
+    'Filed by the manager (relay/manager-jams.ts). It files one ticket for each cause and adds new jams of the kind to it as notes.'
   ].filter((l, i, a) => l || (a[i - 1] && a[i - 1] !== '')).join('\n'));
   return { title, body };
 }

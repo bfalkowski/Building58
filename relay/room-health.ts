@@ -61,7 +61,7 @@ function checkouts() {
 }
 
 const hostLink = () => require('./host-link.js');
-const sessionsNow = () => require('./sessions.js');
+const sessionsNow = () => require('./sessions.ts');
 
 function look(list) {
   const link = hostLink();
