@@ -1,5 +1,5 @@
 // The manager's brake: while Let the manager lower the trust level is on, a stall that work cannot get past (the
-// manager's watch, relay/manager-watch.js: the same check failing on commit after commit, Autopilot handing task
+// manager's watch, relay/manager-watch.ts: the same check failing on commit after commit, Autopilot handing task
 // after task to the person) lowers the trust level by one. It never raises it, lowers at most twice in 24 hours, and
 // does what pressing Set level does on the page: it changes switches and nothing else. Work under way stays where it
 // is, and it reverts no PR, reopens or rejects no ticket and stops no session.

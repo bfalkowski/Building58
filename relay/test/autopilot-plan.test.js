@@ -212,7 +212,7 @@ test('after the cap of merges in a row that each conflicted again, the reason sa
   assert.strictEqual(planOf.conflictStep({ ...asked, mainMerges: 2 }).act, 'ask');
   const last = planOf.conflictStep({ ...asked, mainMerges: 3 });
   assert.deepStrictEqual(last, { act: 'person', reason: 'main-kept-moving', merges: 4 });
-  assert.match(require('../autopilot-runs.js').REASONS['main-kept-moving'], /main kept moving/);
+  assert.match(require('../autopilot-runs.ts').REASONS['main-kept-moving'], /main kept moving/);
 });
 test('two ready PRs that touch docs/openapi.json merge one at a time, each after its Dev merged main (T-419)', () => {
   const touches = planOf.touchesApi(['a.txt', 'docs/openapi.json']);

@@ -10,7 +10,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { office, pageTest } = require('./page.js');
-const runs = require('../../autopilot-runs.js');
+const runs = require('../../autopilot-runs.ts');
 
 const HOUR = 3600000, NOW = Date.now();
 const ago = (h) => NOW - h * HOUR;

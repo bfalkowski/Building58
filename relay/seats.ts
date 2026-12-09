@@ -36,8 +36,7 @@
 //   2. Anyone else keeps the name they had, if it fits their desk and nobody before them kept it.
 //   3. Anyone left takes the least recently used name of their desk's kind that nobody has and nobody
 //      is holding, then any that nobody has. Names never used come first, in this room's own order.
-'use strict';
-const { oneLine, noHidden } = require('./clean.ts');
+import { oneLine, noHidden } from './clean.ts';
 
 const earlier = (a, b) => (a.lead ? 0 : 1) - (b.lead ? 0 : 1) || String(a.at || '').localeCompare(String(b.at || '')) || String(a.id).localeCompare(String(b.id));
 
@@ -47,7 +46,7 @@ function seatAll(people, sessions, before) {
   const known = new Set(people.map((p) => p.id));
   const order = sessions.filter((s) => s && s.id).slice().sort(earlier);
   const live = new Set(order.map((s) => String(s.id)));
-  const out = {}, taken = new Set();
+  const out: Record<string, any> = {}, taken = new Set();
   const sit = (s, id) => { out[s.id] = id; taken.add(id); };
 
   const lead = order.find((s) => s.lead);
@@ -78,10 +77,10 @@ function rank(seed, name) {
 
 function nameAll(people, names, sessions, seats, before, used, seed) {
   before = before || {}; used = used || {}; names = names || {};
-  const byId = new Map(people.map((p) => [p.id, p]));
+  const byId = new Map<any, any>(people.map((p) => [p.id, p]));
   const order = sessions.filter((s) => s && s.id && byId.has(seats[s.id])).slice().sort(earlier);
   const live = new Set(order.map((s) => String(s.id)));
-  const out = {}, taken = new Set();
+  const out: Record<string, any> = {}, taken = new Set();
   const key = (n) => String(n).toLowerCase();
   const sit = (s, n) => { out[s.id] = n; taken.add(key(n)); };
   const rest = [];
@@ -109,4 +108,4 @@ function plainName(v) {
   return Array.from(one).slice(0, 40).join('');
 }
 
-module.exports = { seatAll, nameAll, plainName };
+export { seatAll, nameAll, plainName };

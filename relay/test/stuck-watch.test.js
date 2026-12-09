@@ -21,7 +21,7 @@ fake('../tickets.js', { listAll: async () => board });
 const stuck = require('../stuck.js');
 const lead = require('../lead-check.js');
 const watch = require('../stuck-watch.ts');
-const { listOf } = require('../needs-you-plan.js');
+const { listOf } = require('../needs-you-plan.ts');
 
 const seat = (o) => Object.assign({ terminal: 'aaaaaaaaaaaa', who: 'Ada', role: 'Dev', live: 'idle', screen: null, stuckJobs: [], since: 0, typedAt: null, task: null, pmIdle: false }, o);
 const NOW = 10 * 60 * 60 * 1000;

@@ -1,6 +1,6 @@
 // Needs you says when the skills a role's settings name are not installed, with the commands that install
 // them (docker compose exec in a container), and when a pinned plugin is installed at another version. The line
-// goes away once the skills are installed as the list pins them (relay/skills.js lacking, relay/needs-you-plan.js).
+// goes away once the skills are installed as the list pins them (relay/skills.js lacking, relay/needs-you-plan.ts).
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -8,7 +8,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, skillsHome } = require('./helpers.js');
-const { listOf } = require('../needs-you-plan.js');
+const { listOf } = require('../needs-you-plan.ts');
 
 const line = async (R) => ((await R.call('GET', '/needs-you')).body.items.find((i) => i.kind === 'skills') || {}).line;
 

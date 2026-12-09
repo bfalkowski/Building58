@@ -1,4 +1,4 @@
-// The Metrics page's token numbers (relay/metrics-plan.js noteSpend and spendOf): the kinds of token per role, per day and per
+// The Metrics page's token numbers (relay/metrics-plan.ts noteSpend and spendOf): the kinds of token per role, per day and per
 // session, turns per session, and no dollar amount in the answer or the CSV.
 'use strict';
 const test = require('node:test');
@@ -6,9 +6,9 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const plan = require('../metrics-plan.js');
+const plan = require('../metrics-plan.ts');
 const seatSteps = require('../seat-steps.js');
-const runs = require('../autopilot-runs.js');
+const runs = require('../autopilot-runs.ts');
 
 const NOW = Date.parse('2026-11-24T12:00:00.000Z');
 const HOUR = 3600000, DAY = 24 * HOUR;

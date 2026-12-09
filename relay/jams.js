@@ -1,12 +1,12 @@
 // The jam log: a jam is a stall the room did not see, which the person (or their tools) fixed by hand, such
 // as a PR with no first review or a task left in review after its PR merged. POST /jams writes one, GET /jams
 // lists them, and Stalls by kind on the Metrics page counts them next to the stalls the room detected
-// (relay/metrics-plan.js). The relay writes one itself for each push the push hold refuses (relay/autopilot.js),
+// (relay/metrics-plan.ts). The relay writes one itself for each push the push hold refuses (relay/autopilot.js),
 // and one for each conflict hand-over of Autopilot, by 'autopilot': those are listed but not counted.
 // Only the person's key writes or reads over HTTP: a session's token gets 403, except the manager's, which may read, and the Lead's, which may write
 // a jam while Let the Lead unstick the board is on, always by: Lead, and the shared failure channels write one
 // each by: room (relay/failures.js). A Lead jam says whether the Lead fixed it, passed it to the person or saw it
-// and never acted (outcome), which the Metrics page's Lead section counts (relay/metrics-plan.js). They are kept
+// and never acted (outcome), which the Metrics page's Lead section counts (relay/metrics-plan.ts). They are kept
 // 90 days in RELAY_JAMS_FILE (jams.json in the state folder). Text goes through oneLine, and a jam holds only
 // a kind from KINDS, ids, times and one line about the fix.
 'use strict';
@@ -16,7 +16,7 @@ const terminal = require('./terminal.js');
 const { oneLine } = require('./clean.ts');
 const { claim } = require('./lockfile.ts');
 const config = require('./config.js');
-const { rangeOf, RANGES, JAM_KINDS: KINDS } = require('./metrics-plan.js');
+const { rangeOf, RANGES, JAM_KINDS: KINDS } = require('./metrics-plan.ts');
 
 const KEEP_DAYS = 90;
 const DAY = 24 * 60 * 60 * 1000;

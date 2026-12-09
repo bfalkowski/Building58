@@ -1,4 +1,4 @@
-// What each desk on the Floor says, from the relay (GET /floor, relay/desk.js): its ticket's column,
+// What each desk on the Floor says, from the relay (GET /floor, relay/desk.ts): its ticket's column,
 // its PR with CI and review, the next step and who owns it, and Safe to stop. office/front-view.js draws
 // it on each seat and card, and how tired the Lead is (relay/lead-tired.ts). This file asks the relay and does the stops: a desk's Stop, and Stop all
 // safe in the header of the workers row. The relay checks each desk again before it stops it.

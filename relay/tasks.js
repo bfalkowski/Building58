@@ -20,14 +20,14 @@ const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const { claim } = require('./lockfile.ts');
 const { serial } = require('./repo-lock.js');
-const pipeline = require('./pipeline.js');
+const pipeline = require('./pipeline.ts');
 const gh = require('./gh.js');
 const config = require('./config.js');
 const { WORDING_TICKET } = require('./autopilot-plan.ts');
 const history = require('./ticket-history.js');
 const stubEnv = require('./stub-env.js');
 const worktrees = require('./worktrees.js');
-const leftovers = require('./leftovers.js');
+const leftovers = require('./leftovers.ts');
 const { git, mending, batchSsh } = require('./ref-mend.js');
 
 const FILE = state.file('tasks.json', 'RELAY_TASKS_FILE');

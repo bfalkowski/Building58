@@ -125,7 +125,7 @@ async function noteFindings(task, items) {
     if (!rounds.length) return;
     const pairs = new Map();
     for (let i = 1; i < rounds.length; i++) pairs.set(rounds[i - 1].commit + ' ' + rounds[i].commit, await touchedOf(task, rounds[i - 1].commit, rounds[i].commit));
-    require('./metrics.js').noteFindings({ pr: task.pr, ticket: task.ticket, rounds, touchedOf: (a, b) => pairs.get(a + ' ' + b) || null, reviewerOf: (round) => reviewerOf(task.pr, round.at) });
+    require('./metrics.ts').noteFindings({ pr: task.pr, ticket: task.ticket, rounds, touchedOf: (a, b) => pairs.get(a + ' ' + b) || null, reviewerOf: (round) => reviewerOf(task.pr, round.at) });
   } catch (e) { log('Could not keep the findings of ' + task.pr + ': ' + e.message); }
 }
 function reviewerOf(pr, at) {

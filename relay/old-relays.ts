@@ -8,19 +8,20 @@
 // wakes up to take it. Its supervisor then stops its session host. One still running after STOP_MS gets
 // SIGKILL, and its host ends when the supervisor's pipe closes. ps and lsof run only at start and before
 // a stop, and the list drops a relay once its process is gone.
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const { execFile } = require('child_process');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import path from 'path';
+import { execFile } from 'child_process';
 const terminal = require('./terminal.js');
-const state = require('./state.ts');
+import * as state from './state.ts';
 const { psOf, planOf } = require('./old-relays-plan.js');
 
 const STOP_MS = 10000;
 let me = null, others = [];
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
-const run = (cmd, args) => new Promise((resolve) => {
+const run = (cmd, args): Promise<string> => new Promise((resolve) => {
   execFile(cmd, args, { maxBuffer: 64 * 1024 * 1024 }, (err, out) => resolve(err ? '' : String(out)));
 });
 const realOf = (p) => { try { return fs.realpathSync(p); } catch (e) { return p; } };
@@ -43,7 +44,7 @@ function signal(pid, sig) { try { process.kill(pid, sig); return true; } catch (
 function stop(r, log) {
   for (const pid of r.pids) signal(pid, 'SIGTERM');
   for (const pid of r.pids) signal(pid, 'SIGCONT');
-  return new Promise((resolve) => {
+  return new Promise<void>((resolve) => {
     const began = Date.now();
     const tick = setInterval(() => {
       const left = r.pids.filter(alive);
@@ -58,7 +59,7 @@ function stop(r, log) {
 const named = (r) => 'pid ' + r.pid + (r.started ? ', started ' + r.started.slice(0, 16).replace('T', ' ') + ' UTC' : '') + ', ' + (r.file ? state.shown(r.file) : 'from a folder ps does not show') + ', port ' + r.port + (r.paused ? ', paused' : '');
 
 async function begin({ port, defaultPort, host, world, log }) {
-  me = { pid: process.pid, ppid: process.ppid, file: fs.realpathSync(path.join(__dirname, 'server.js')), stateDir: state.dir(), port, defaultPort, host, world: world || '' };
+  me = { pid: process.pid, ppid: process.ppid, file: fs.realpathSync(path.join(import.meta.dirname, 'server.js')), stateDir: state.dir(), port, defaultPort, host, world: world || '' };
   let found;
   try { found = await scan(); } catch (e) { log('Could not look for other relays: ' + e.message); return; }
   for (const r of found.filter((x) => x.own)) {
@@ -101,4 +102,4 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { begin, list, handle };
+export { begin, list, handle };

@@ -1,6 +1,6 @@
 'use strict';
 // A rollback, a merged revert PR and main red for over an hour each log one jam and put one line on Needs you,
-// however many times and by whatever path the room sees the same failure (relay/incidents.js).
+// however many times and by whatever path the room sees the same failure (relay/incidents.ts).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -14,10 +14,10 @@ const door = require('../gh.js');
 const tasks = require('../tasks.js');
 const mainCi = require('../main-ci.js');
 const updates = require('../updates.js');
-const incidents = require('../incidents.js');
+const incidents = require('../incidents.ts');
 const jams = require('../jams.js');
 const plan = require('../incident-plan.ts');
-const { listOf } = require('../needs-you-plan.js');
+const { listOf } = require('../needs-you-plan.ts');
 
 tasks.channels = () => ['c'];
 tasks.list = () => [{ repo: '/nowhere/r', base: 'main', state: 'building' }];

@@ -1,12 +1,12 @@
-// The Improving card's week-by-week numbers (relay/improving-plan.js), from a small set of made-up merges,
-// findings, jams and red spells, and the file that keeps them across a restart (relay/metrics.js).
+// The Improving card's week-by-week numbers (relay/improving-plan.ts), from a small set of made-up merges,
+// findings, jams and red spells, and the file that keeps them across a restart (relay/metrics.ts).
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const plan = require('../improving-plan.js');
+const plan = require('../improving-plan.ts');
 const { relay, until } = require('./helpers.js');
 
 const DAY = 86400000;

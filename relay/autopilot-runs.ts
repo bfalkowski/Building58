@@ -3,7 +3,6 @@
 // verdict, when it merged or went to the person, and its outcome. A record holds only ids, times,
 // verdicts and reason words from REASONS, never a key, a prompt or a ticket's words. Plain functions with
 // no side effects, so the tests load them without a relay.
-'use strict';
 
 const KEEP_DAYS = 90;
 const KEEP_MOVES_DAYS = 30, MAX_MOVES = 100;
@@ -34,7 +33,7 @@ const MANUAL = {
 const REASONS = Object.assign({}, BLOCKED, MANUAL);
 const FIELDS = ['task', 'ticket', 'kind', 'pr', 'startedAt', 'briefedAt', 'prAt', 'verdicts', 'mergedAt', 'mergedBy', 'handed', 'blocked', 'fixAfter', 'moves'];
 
-const { oneLine } = require('./clean.ts');
+import { oneLine } from './clean.ts';
 const iso = (at) => new Date(at).toISOString();
 const id = (x) => (typeof x === 'string' && /^[\w.:/#-]{1,200}$/.test(x) ? x : null);
 
@@ -112,7 +111,7 @@ function median(list) {
 const emptyCounts = () => ({ success: 0, flawed: 0, blocked: 0, manual: 0, open: 0 });
 function dayOf(runs, day) {
   const mine = runs.filter((r) => String(r.startedAt).slice(0, 10) === day);
-  const byOutcome = emptyCounts(), byKind = {};
+  const byOutcome = emptyCounts(), byKind: Record<string, any> = {};
   for (const r of mine) {
     const o = outcomeOf(r) || 'open', k = r.kind || 'none';
     byOutcome[o]++;
@@ -122,11 +121,11 @@ function dayOf(runs, day) {
   return { day, runs: mine.length, byOutcome, byKind, medianStartToMergeMinutes: median(merges) };
 }
 
-function prune(store, now) {
+function prune(store: Record<string, any>, now) {
   const from = now - KEEP_DAYS * 24 * 60 * 60 * 1000;
   let changed = false;
   const movesFrom = now - KEEP_MOVES_DAYS * 24 * 60 * 60 * 1000;
-  for (const [k, r] of Object.entries(store)) {
+  for (const [k, r] of Object.entries<any>(store)) {
     if (!(Date.parse(r.startedAt) >= from)) { delete store[k]; changed = true; }
     else if (r.moves && !(Date.parse(r.startedAt) >= movesFrom)) { r.moves = null; changed = true; }
   }
@@ -135,4 +134,4 @@ function prune(store, now) {
 
 const viewOf = (run) => { const { moves, ...rest } = run; return Object.assign(rest, { outcome: outcomeOf(run) }); };
 
-module.exports = { start, fromTask, keepMoves, verdict, merged: mergedBy, names, hand, block, fixAfter, outcomeOf, dayOf, prune, viewOf, minutes, KEEP_DAYS, OUTCOMES, REASONS, BLOCKED, MANUAL, FIELDS };
+export { start, fromTask, keepMoves, verdict, mergedBy as merged, names, hand, block, fixAfter, outcomeOf, dayOf, prune, viewOf, minutes, KEEP_DAYS, OUTCOMES, REASONS, BLOCKED, MANUAL, FIELDS };

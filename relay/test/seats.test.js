@@ -1,4 +1,4 @@
-// Who sits where, from relay/seats.js, and what a session's job does to its title, from office/seats.js.
+// Who sits where, from relay/seats.ts, and what a session's job does to its title, from office/seats.js.
 // The relay decides the seats, saves them with its sessions and sends them in GET /terminals.
 'use strict';
 const test = require('node:test');
@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { seatAll, nameAll, plainName } = require('../seats.js');
+const { seatAll, nameAll, plainName } = require('../seats.ts');
 const roster = require('../../office/roster.js');
 const { noteWork } = require('../../office/seats.js');
 const { relay, makeRepo, until } = require('./helpers.js');

@@ -1,7 +1,7 @@
 // The PM's notes: one file per repo, in the relay's state folder, that each PM reads at its start
 // and rewrites before it stops. A PM's checkout goes when its session ends, and /clear or a new PM
 // loses its conversation, so what the person told it would be gone without them (T-207). Like the
-// Lead's handoff notes (relay/lead-refresh.js), they are context, not permission.
+// Lead's handoff notes (relay/lead-refresh.ts), they are context, not permission.
 import crypto from 'crypto';
 import path from 'path';
 import * as state from './state.ts';

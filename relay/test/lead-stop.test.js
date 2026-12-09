@@ -34,7 +34,7 @@ async function office(env) {
   const tokenFor = (s) => until(() => { try { return { 'X-Office-Token': sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the token');
   const running = async (s) => (await R.call('GET', '/terminals')).body.terminals.some((x) => x.id === s.id);
   const rowOf = async (s) => (await R.call('GET', '/floor')).body.sessions.find((r) => r.terminal === s.id);
-  // The person the relay gave a session (relay/seats.js), as the Floor names it.
+  // The person the relay gave a session (relay/seats.ts), as the Floor names it.
   const nameOf = async (s) => (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === s.id).who;
   // An automatic reviewer of PR 7, idle after its turn. posted: its hook said the review went up.
   const reviewer = async (posted) => {

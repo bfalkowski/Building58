@@ -5,8 +5,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { readCgroup } = require('../room-memory.ts');
-const plan = require('../metrics-plan.js');
-const needs = require('../needs-you-plan.js');
+const plan = require('../metrics-plan.ts');
+const needs = require('../needs-you-plan.ts');
 
 const MB = 1048576;
 function cgroup(files) {

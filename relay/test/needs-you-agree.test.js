@@ -1,7 +1,7 @@
 'use strict';
 // One state of the room, read three ways: the Needs you list (GET /needs-you), the huddle headline
 // (POST /huddle) and the Board's Waiting on you column (GET /tickets with office/board-model.js) must count
-// the same things. relay/needs-you-plan.js is the one rule for all three.
+// the same things. relay/needs-you-plan.ts is the one rule for all three.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

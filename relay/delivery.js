@@ -70,7 +70,7 @@ const terminal = require('./terminal.js');
 const pause = require('./pause.js');
 const config = require('./config.js');
 const { claim } = require('./lockfile.ts');
-const { TOLD_CHECK, TOLD_HOLD } = require('./stop-verdict.js');
+const { TOLD_CHECK, TOLD_HOLD } = require('./stop-verdict.ts');
 
 const FILE = state.file('deliveries.json', 'RELAY_DELIVERIES_FILE');
 const EVERY = Number(process.env.RELAY_DELIVERY_EVERY_MS) >= 1 ? Number(process.env.RELAY_DELIVERY_EVERY_MS) : 500;

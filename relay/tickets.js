@@ -27,7 +27,7 @@ const { pmBrief, standingBrief, ideaForSeat } = require('./pm-brief.ts');
 const { boardOrder, firstRank, lastRank, placeNear } = require('./ticket-order.ts');
 const { heldBack, proposalWords } = require('./autopilot-plan.ts');
 const { likelyTwins } = require('./ticket-twins.ts');
-const { writeLine } = require('./needs-you-plan.js');
+const { writeLine } = require('./needs-you-plan.ts');
 const notes = require('./ticket-notes.ts');
 const trust = require('./pm-trust.js');
 const pmCheck = require('./pm-check.js');
@@ -291,7 +291,7 @@ function prOfAgent(channel, agent) {
 }
 function refused(channel, agent, title, limit, out) {
   console.log('Ticket refused by ' + limit + ' from ' + oneLine(agentName(agent), 60) + ': ' + oneLine(title, 120));
-  require('./metrics.js').noteRefused(limit);
+  require('./metrics.ts').noteRefused(limit);
   return [429, out];
 }
 const agentName = (t) => (t.role === 'manager' ? 'Manager' : t.role === 'pm' ? 'PM' : t.role === 'coo' ? 'COO' : t.role === 'relay' ? 'The relay' : t.lead ? 'Lead' : t.title ? 'Worker on ' + t.title : 'Session ' + t.sessionId.slice(0, 8)).slice(0, 60);

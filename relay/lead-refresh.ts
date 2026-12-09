@@ -1,9 +1,8 @@
 // Refresh the Lead: it writes its handoff notes, then /clear gives it a new, small conversation, the
 // relay types its brief again, and it reads the notes back. relay/terminal.js runs these steps and
 // types each one with its own safe typing. Plain functions, so the tests can run them.
-'use strict';
-const path = require('path');
-const state = require('./state.ts');
+import path from 'path';
+import * as state from './state.ts';
 const NOTES = state.shown(path.join(state.dir(), 'lead-notes', 'notes.md'));
 const NOTES_PROMPT = 'Your conversation is about to be cleared to keep it small. First rewrite your handoff notes in ' + NOTES +
   ': at most 40 lines, in plain words, each line dated. Keep only what the board, the pull requests and a huddle cannot tell a fresh Lead: ' +
@@ -23,8 +22,8 @@ function canStart(lead) {
   return null;
 }
 
-function step(r, lead, now) {
-  const wait = (next) => ({ act: 'wait', next: next || r });
+function step(r, lead, now): { act: string; next: any; reason?: string } {
+  const wait = (next?) => ({ act: 'wait', next: next || r });
   if (!lead || !lead.running || !lead.lead) return { act: 'fail', next: r, reason: 'The Lead went away before the refresh finished.' };
   if (now - r.startedAt > LIMIT_MS) return { act: 'fail', next: r, reason: 'The refresh took more than ' + LIMIT_MS / 60000 + ' minutes, so it stopped. Look at the Lead.' };
   if (r.phase !== 'notes' && r.phase !== 'clear') return { act: 'fail', next: r, reason: 'The refresh lost its place.' };
@@ -36,4 +35,4 @@ function step(r, lead, now) {
   return { act: 'read', next: r };
 }
 
-module.exports = { canStart, step, NOTES, NOTES_PROMPT, READ_PROMPT, LIMIT_MS };
+export { canStart, step, NOTES, NOTES_PROMPT, READ_PROMPT, LIMIT_MS };

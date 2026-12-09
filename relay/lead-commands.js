@@ -12,7 +12,7 @@ const tasks = require('./tasks.js');
 const floor = require('./floor.js');
 const crypto = require('crypto');
 const { oneLine } = require('./clean.ts');
-const { JAM_KINDS } = require('./metrics-plan.js');
+const { JAM_KINDS } = require('./metrics-plan.ts');
 
 const MAY_HAND_BACK = ['stalled', 'dev-gone', 'conflict-dropped', 'main-kept-moving', 'merge-failed'];
 const COMMANDS = ['tell', 'bring-back', 'hand-back', 'stop-command'];

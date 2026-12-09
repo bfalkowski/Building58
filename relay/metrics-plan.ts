@@ -1,17 +1,16 @@
 // The Metrics page's numbers (office/metrics.html), as plain functions of what the relay already keeps and
-// what relay/metrics.js samples, so the tests can run them on made-up data. build() makes the answer of
+// what relay/metrics.ts samples, so the tests can run them on made-up data. build() makes the answer of
 // GET /metrics, and csv() the same numbers as rows. Only ids, times, counts, states and reason words go in:
 // a ticket's title or body, a prompt and a key never reach this file's answer, because each field is picked
 // here by name. The Lead section's failure channels are the room's jams of the kinds relay/failures-plan.ts
 // signs for a shared failure (main-red, flake-blocks, check-blocks); other jams the room signs, such as a
 // stuck job, show only in the stall table.
-'use strict';
-const runsOf = require('./autopilot-runs.js');
-const dora = require('./dora.ts');
-const findings = require('./findings-plan.js');
-const traceModes = require('./trace-modes.ts');
-const skillSteps = require('./skill-steps.ts');
-const failuresPlan = require('./failures-plan.ts');
+import * as runsOf from './autopilot-runs.ts';
+import * as dora from './dora.ts';
+import * as findings from './findings-plan.ts';
+import * as traceModes from './trace-modes.ts';
+import * as skillSteps from './skill-steps.ts';
+import * as failuresPlan from './failures-plan.ts';
 
 const KEEP_DAYS = 90;
 const EVERY_MS = 5 * 60 * 1000;
@@ -60,7 +59,7 @@ function median(list) {
 }
 const rangeOf = (text) => (Object.hasOwn(RANGES, text) ? text : null);
 
-function blank() { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], refused: [], leftovers: [], traces: [], at: 0 }; }
+function blank(): Record<string, any> { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], refused: [], leftovers: [], traces: [], at: 0 }; }
 function shape(store) {
   const s = store && typeof store === 'object' ? store : {};
   const out = blank();
@@ -73,7 +72,7 @@ function prune(store, now) {
   const from = now - KEEP_DAYS * DAY;
   let changed = false;
   const keep = (list, at) => { const kept = list.filter((x) => at(x) >= from); if (kept.length !== list.length) changed = true; return kept; };
-  for (const [channel, list] of Object.entries(store.desks)) {
+  for (const [channel, list] of Object.entries<any>(store.desks)) {
     const kept = keep(list, (x) => x[0]);
     if (kept.length) store.desks[channel] = kept; else { delete store.desks[channel]; changed = true; }
   }
@@ -92,14 +91,14 @@ function prune(store, now) {
 function take(store, now, desks, room) {
   if (now - store.at < EVERY_MS) return false;
   store.at = now;
-  for (const [channel, row] of Object.entries(desks)) (store.desks[channel] || (store.desks[channel] = [])).push([now, ...row]);
+  for (const [channel, row] of Object.entries<any>(desks)) (store.desks[channel] || (store.desks[channel] = [])).push([now, ...row]);
   if (room) store.room.push(room.parts ? [now, room.cpu, room.memory, room.limit, room.delayMs, room.parts.anon, room.parts.file, room.parts.oomKill, room.parts.max] : [now, room.cpu, room.memory, room.limit, room.delayMs]);
   prune(store, now);
   return true;
 }
 const SKILL_ROLES = ['lead', 'dev', 'reviewer', 'pm', 'manager', 'coo', 'security'];
 const stepsOf = (x) => (x && Array.isArray(x.asked) && Array.isArray(x.ran) ? { asked: x.asked.filter((n) => typeof n === 'string').slice(0, 20), ran: x.ran.filter((n) => typeof n === 'string').slice(0, 20), pr: !!x.pr, review: !!x.review, owes: !!x.owes, verify: !!x.owes && !!x.verify } : null);
-const namesOf = (x) => { const out = {}; if (x && typeof x === 'object') for (const k of Object.keys(x).slice(0, 30)) { const v = Math.floor(Number(x[k])); if (v > 0 && /^[\w.:-]{1,100}$/.test(k)) skillSteps.put(out, k, v); } return out; };
+const namesOf = (x) => { const out: Record<string, any> = {}; if (x && typeof x === 'object') for (const k of Object.keys(x).slice(0, 30)) { const v = Math.floor(Number(x[k])); if (v > 0 && /^[\w.:-]{1,100}$/.test(k)) skillSteps.put(out, k, v); } return out; };
 function noteSkills(store, session, role, at, calls, steps, ticket, names) {
   const id = idOf(session);
   if (!id || !SKILL_ROLES.includes(role) || !Number.isFinite(at)) return false;
@@ -117,10 +116,10 @@ function noteSkills(store, session, role, at, calls, steps, ticket, names) {
   return true;
 }
 function skillsOf(list, from) {
-  const roles = {};
+  const roles: Record<string, any> = {};
   for (const r of SKILL_ROLES) roles[r] = { sessions: 0, calls: 0 };
   const selfReview = { prs: 0, without: 0, share: null };
-  const names = {};
+  const names: Record<string, any> = {};
   for (const r of SKILL_ROLES) names[r] = {};
   const owed = { sessions: 0, owed: 0, ran: 0 };
   for (const x of list || []) if (x.at >= from && Object.hasOwn(roles, x.role)) {
@@ -155,7 +154,7 @@ const tokenTotal = (t) => TOKEN_KINDS.reduce((a, k) => a + (Number(t && t[k]) ||
 function noteSpend(store, session, role, ticket, at, tokens, turns) {
   const id = idOf(session);
   if (!id || !SKILL_ROLES.includes(role) || !Number.isFinite(at)) return false;
-  const t = {};
+  const t: Record<string, any> = {};
   for (const k of TOKEN_KINDS) t[k] = Math.max(0, Math.floor(Number(tokens && tokens[k]) || 0));
   const n = Math.max(0, Math.floor(Number(turns) || 0));
   const was = store.spend.find((x) => x.id === id);
@@ -171,7 +170,7 @@ function noteSpend(store, session, role, ticket, at, tokens, turns) {
 function noteTrace(store, session, ticket, task, at, counts) {
   const id = idOf(session);
   if (!id || !Number.isFinite(at) || !counts) return false;
-  const c = {};
+  const c: Record<string, any> = {};
   for (const k of Object.keys(traceModes.KEYS)) c[k] = Math.max(0, Math.floor(Number(counts[k]) || 0));
   const was = store.traces.find((x) => x.id === id);
   const tk = idOf(ticket) || (was ? was.ticket : null), tsk = idOf(task) || (was ? was.task : null);
@@ -192,7 +191,7 @@ function tracesOf(list, from, now) {
     for (const k of keys) { row[k] = total(rows, k); row[k + 'Share'] = share(row[k], rows.length); }
     return row;
   });
-  const totals = {};
+  const totals: Record<string, any> = {};
   for (const k of keys) totals[k] = { label: traceModes.KEYS[k], sessions: total(mine, k), count: mine.reduce((a, x) => a + x.counts[k], 0), share: share(total(mine, k), mine.length) };
   return { sessions: mine.length, keys: traceModes.KEYS, totals, days };
 }
@@ -204,7 +203,7 @@ function noteRefused(store, limit, at) {
 }
 function refusedOf(list, from, now) {
   const mine = (list || []).filter((x) => x.at >= from && REFUSED_LIMITS[x.limit]);
-  const counts = {};
+  const counts: Record<string, any> = {};
   for (const k of Object.keys(REFUSED_LIMITS)) counts[k] = mine.filter((x) => x.limit === k).length;
   return { total: mine.length, limits: REFUSED_LIMITS, counts, days: perDay(from, now, (day) => { const row = { day }; for (const k of Object.keys(REFUSED_LIMITS)) row[k] = mine.filter((x) => x.limit === k && dayOf(x.at) === day).length; return row; }) };
 }
@@ -238,9 +237,9 @@ function noteWakes(store, session, role, at, got) {
   return true;
 }
 function wakesOf(list, from) {
-  const roles = {};
+  const roles: Record<string, any> = {};
   for (const r of WAKE_ROLES) roles[r] = { sessions: [], groups: [] };
-  const rows = {};
+  const rows: Record<string, any> = {};
   for (const x of (list || []).filter((w) => w.at >= from && WAKE_ROLES.includes(w.role))) {
     roles[x.role].sessions.push({ id: x.id, at: iso(x.at), steps: x.steps, medianContext: x.context.median, maxContext: x.context.max, compactions: x.compactions });
     const mine = rows[x.role] || (rows[x.role] = new Map());
@@ -261,9 +260,9 @@ const zeroKinds = () => ({ tokens: 0, input: 0, cacheWrite: 0, cacheRead: 0, out
 const addKinds = (to, t) => { for (const k of TOKEN_KINDS) { const n = Number(t && t[k]) || 0; to[k] += n; to.tokens += n; } return to; };
 function spendOf(list, from, now, mergedTickets, mergedCounts) {
   const mine = (list || []).filter((x) => x.at >= from && SKILL_ROLES.includes(x.role));
-  const roles = {};
+  const roles: Record<string, any> = {};
   for (const r of SKILL_ROLES) roles[r] = Object.assign({ sessions: 0, turns: 0 }, zeroKinds());
-  const byTicket = new Map(), byDay = new Map(), none = zeroKinds();
+  const byTicket = new Map<any, any>(), byDay = new Map<any, any>(), none = zeroKinds();
   for (const x of mine) {
     const n = tokenTotal(x.tokens);
     roles[x.role].sessions++; roles[x.role].turns += Number(x.turns) || 0; addKinds(roles[x.role], x.tokens);
@@ -299,7 +298,7 @@ function noteReview(store, pr, round, at) {
 }
 
 function bucketed(rows, from, size, fields) {
-  const groups = new Map();
+  const groups = new Map<any, any>();
   for (const row of rows) {
     if (row[0] < from) continue;
     const at = Math.floor(row[0] / size) * size, g = groups.get(at) || { n: 0, sum: fields.map(() => 0) };
@@ -317,7 +316,7 @@ function oomKillsOf(room, from) {
   return out;
 }
 function memoryPoints(room, from, bucket) {
-  const groups = new Map();
+  const groups = new Map<any, any>();
   let last = null;
   for (const r of room || []) {
     const was = last;
@@ -348,7 +347,7 @@ function startsOf(reviews, pr) {
 }
 function addTo(parts, name, millis) { parts[name] = (parts[name] || 0) + Math.max(0, millis); }
 function partsOf(task, run, reviews, start, end) {
-  const parts = {}, starts = task && task.pr ? startsOf(reviews, task.pr) : [];
+  const parts: Record<string, any> = {}, starts = task && task.pr ? startsOf(reviews, task.pr) : [];
   if (!task) {
     const pr = run && run.prAt ? ms(run.prAt) : null;
     if (pr && pr > start && pr < end) { addTo(parts, 'building', pr - start); addTo(parts, 'in_review', end - pr); } else addTo(parts, 'building', end - start);
@@ -402,7 +401,7 @@ function shipped(input, from) {
 }
 
 function waitsOf(input, from, now) {
-  const out = [], byTask = new Map((input.runs || []).filter((r) => r.task).map((r) => [r.task, r]));
+  const out = [], byTask = new Map<any, any>((input.runs || []).filter((r) => r.task).map((r) => [r.task, r]));
   for (const h of input.hands || []) {
     const at = ms(h.at);
     if (at >= from) out.push({ at, millis: (h.endedAt ? ms(h.endedAt) : now) - at, reason: 'question' });
@@ -438,7 +437,7 @@ function stallsOf(input, from, now) {
     else if (e.kind === 'not_started') add('not-started', at, end - at);
     else if (e.kind === 'crash') add('other', at, 0);
   }
-  const taskOf = new Map((input.tasks || []).map((t) => [t.id, t]));
+  const taskOf = new Map<any, any>((input.tasks || []).map((t) => [t.id, t]));
   const blockEnd = (run) => {
     const end = ms(run.mergedAt || (run.handed && run.handed.at) || iso(now)), task = taskOf.get(run.task), from = ms(run.blocked.at);
     if (!task) return end;
@@ -463,7 +462,7 @@ function stallsOf(input, from, now) {
   }
   for (const s of spells(input.desks || [], from, (r) => r[5] === 0)) add('desks-full', s.at, s.millis);
   for (const s of spells(input.desks || [], from, (r) => r[6] > 0)) add('main-red', s.at, s.millis);
-  const kinds = {};
+  const kinds: Record<string, any> = {};
   const row = (kind) => kinds[kind] || (kinds[kind] = { kind, label: STALLS[kind], detected: { count: 0, millis: 0 }, hand: { count: 0, millis: 0 } });
   for (const s of out) { const r = row(s.kind).detected; r.count++; r.millis += s.millis; }
   for (const j of input.jams || []) {
@@ -473,7 +472,7 @@ function stallsOf(input, from, now) {
     r.count++; r.millis += j.since ? Math.max(0, at - ms(j.since)) : 0;
   }
   const side = (x) => ({ count: x.count, hours: hours(x.millis) });
-  return Object.values(kinds).map((k) => ({ kind: k.kind, label: k.label, detected: side(k.detected), hand: side(k.hand), count: k.detected.count, hours: hours(k.detected.millis) }))
+  return Object.values<any>(kinds).map((k) => ({ kind: k.kind, label: k.label, detected: side(k.detected), hand: side(k.hand), count: k.detected.count, hours: hours(k.detected.millis) }))
     .sort((a, b) => (b.detected.hours + b.hand.hours) - (a.detected.hours + a.hand.hours) || (b.detected.count + b.hand.count) - (a.detected.count + a.hand.count) || (a.kind < b.kind ? -1 : 1));
 }
 
@@ -481,9 +480,9 @@ function leadOf(jams, from) {
   const mine = (jams || []).filter((j) => ms(j.at) >= from && counted(j) && j.by === LEAD);
   const part = (outcome) => mine.filter((j) => (j.outcome || 'fixed') === outcome);
   const byKind = (list) => {
-    const counts = {};
+    const counts: Record<string, any> = {};
     for (const j of list) counts[j.kind] = (counts[j.kind] || 0) + 1;
-    return Object.entries(counts).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([kind, count]) => ({ kind, label: JAM_KINDS[kind], count }));
+    return Object.entries<any>(counts).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([kind, count]) => ({ kind, label: JAM_KINDS[kind], count }));
   };
   const fixed = part('fixed'), passed = part('passed'), seen = part('seen');
   const acts = fixed.filter((j) => j.since).map((j) => ({ ticket: idOf(j.ticket), pr: idOf(j.pr), kind: j.kind, minutes: round1(Math.max(0, ms(j.at) - ms(j.since)) / 60000) }));
@@ -506,7 +505,7 @@ function outcomesOf(runs, from) {
     const why = o === 'blocked' ? run.blocked.reason : o === 'manual' ? (run.handed ? run.handed.reason : 'merged-by-person') : o === 'flawed' ? ((run.verdicts || []).some((v) => v.kind === 'fix') ? 'review-sent-back' : 'fix-after-merge') : null;
     if (why) reasons[o][why] = (reasons[o][why] || 0) + 1;
   }
-  const top = (o) => Object.entries(reasons[o]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, TOP_REASONS).map(([reason, count]) => ({ reason, label: runsOf.REASONS[reason] || (reason === 'review-sent-back' ? 'a review asked for a fix' : reason === 'fix-after-merge' ? 'a bug ticket named it after it merged' : reason), count }));
+  const top = (o) => Object.entries<any>(reasons[o]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, TOP_REASONS).map(([reason, count]) => ({ reason, label: runsOf.REASONS[reason] || (reason === 'review-sent-back' ? 'a review asked for a fix' : reason === 'fix-after-merge' ? 'a bug ticket named it after it merged' : reason), count }));
   return { counts, reasons: { flawed: top('flawed'), blocked: top('blocked'), manual: top('manual') } };
 }
 
@@ -580,12 +579,12 @@ const cell = (v) => { const s = v === null || v === undefined ? '' : String(v); 
 function csv(data) {
   const rows = [['chart', 'when', 'label', 'series', 'value']];
   const add = (chart, when, label, series, value) => rows.push([chart, when, label, series, value]);
-  for (const [k, v] of Object.entries(data.numbers)) add('numbers', '', '', k, v);
+  for (const [k, v] of Object.entries<any>(data.numbers)) add('numbers', '', '', k, v);
   for (const d of data.merged.days) { add('merged', d.day, '', 'autopilot', d.autopilot); add('merged', d.day, '', 'person', d.person); }
   for (const t of data.perTicket.tickets) for (const p of Object.keys(data.perTicket.parts)) add('time_per_ticket', t.mergedAt, t.ticket, p, t.parts[p]);
   for (const p of Object.keys(data.where.parts)) add('where_the_time_went', '', '', p, data.where.minutes[p]);
-  for (const [o, n] of Object.entries(data.outcomes.counts)) add('outcomes', '', '', o, n);
-  for (const [o, list] of Object.entries(data.outcomes.reasons)) for (const r of list) add('outcome_reasons', '', r.reason, o, r.count);
+  for (const [o, n] of Object.entries<any>(data.outcomes.counts)) add('outcomes', '', '', o, n);
+  for (const [o, list] of Object.entries<any>(data.outcomes.reasons)) for (const r of list) add('outcome_reasons', '', r.reason, o, r.count);
   for (const s of data.stalls.kinds) for (const side of ['detected', 'hand']) { add('stalls', '', s.kind, side + '_count', s[side].count); add('stalls', '', s.kind, side + '_hours', s[side].hours); }
   for (const d of data.waits.days) for (const r of Object.keys(data.waits.reasons)) add('waits_on_you', d.day, '', r, d[r]);
   for (const w of data.waits.items) add('wait_minutes', w.at, w.reason, 'minutes', w.minutes);
@@ -641,4 +640,4 @@ function csv(data) {
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
-module.exports = { oomKillsOf, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, noteWakes, noteRefused, noteLeftovers, leftoversOf, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
+export { oomKillsOf, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, noteWakes, noteRefused, noteLeftovers, leftoversOf, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };

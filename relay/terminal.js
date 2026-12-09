@@ -17,7 +17,7 @@
 // --settings), so auto mode's classifier does not refuse the room's own tool (1261: a reviewer's ticket.js verdict was
 // denied twice and its review never posted). An allow rule runs before the classifier. A PermissionDenied hook event, which
 // Claude Code sends for each refusal, sets t.denied ({ tool, command, reason, at }) until the session's next prompt, and Needs
-// you shows it (relay/needs-you-plan.js).
+// you shows it (relay/needs-you-plan.ts).
 //
 // The checks that say whether it is safe to type (an open menu, the trust question, the prompt sign) read the rows
 // in view of the session's headless screen (relay/screen.ts), as the room page's terminal shows them, so text that
@@ -98,7 +98,7 @@ function expand(dir) {
 }
 function find(channel, id) { return id ? termsOf(channel).get(id) || null : null; }
 
-const { seatAll, nameAll, plainName } = require('./seats.js');
+const { seatAll, nameAll, plainName } = require('./seats.ts');
 let roster = [], pool = {};
 const NAME = /^[A-Za-z][A-Za-z'-]{0,23}$/;
 function setRoster(r) {
@@ -503,7 +503,7 @@ function start(channel, body, ctx, onExit, own) {
   return { status: 201, body: Object.assign({ ok: true }, info(t)) };
 }
 
-const { ENTER_SETTLES } = require('./stop-verdict.js');
+const { ENTER_SETTLES } = require('./stop-verdict.ts');
 const CSI = /\x1b\[[0-?]*[ -/]*[@-~]/, OSC = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/, DCS = /\x1bP[^\x1b]*\x1b\\/;
 const CHARSET = /\x1b[()][A-Za-z0-9]/, ANY_OTHER_ESCAPE = /\x1b./;
 const ANSI = new RegExp([CSI, OSC, DCS, CHARSET, ANY_OTHER_ESCAPE].map((r) => r.source).join('|'), 'g');
@@ -771,7 +771,7 @@ function noteHook(channel, ev) {
   if (t.refresh) advanceRefresh(t);
 }
 
-const leadRefresh = require('./lead-refresh.js');
+const leadRefresh = require('./lead-refresh.ts');
 const refreshView = (t) => t && { lead: !!t.lead, running: !t.exited && !t.stopped, state: t.state, owesBrief: !!t.owesBrief, sessionId: t.sessionId };
 let refreshRuns = 0;
 const NOT_NOW = { paused: 'The room is paused. Resume it first.', typing: 'You have text typed in the Lead\'s prompt. Send it or clear it first.', menu: 'A menu is open in the Lead\'s session. Close it first.', no_hooks: 'No hooks reach this relay from the Lead, so it cannot tell when a turn ends.', settling: 'The Lead\'s screen is still changing. Try again in a few seconds.', working: 'The Lead is busy. Try again when its turn ends.' };

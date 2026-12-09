@@ -15,7 +15,7 @@ const PROTECTED = ['CLAUDE.md', 'docs/constitution.md', 'eslint.config.js', 'esl
 const WORDING_TICKET = 'CLAUDE.md and constitution updates';
 import fs from 'fs';
 import path from 'path';
-const { stateOf, failedOf } = require('./pipeline.js');
+const { stateOf, failedOf } = require('./pipeline.ts');
 import { heldBy } from './held-words.ts';
 import { boardOrder } from './ticket-order.ts';
 

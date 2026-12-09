@@ -34,7 +34,7 @@ const path = require('path');
 const { execFile, execFileSync } = require('child_process');
 const { livenessOf, jobWords } = require('./liveness.js');
 const config = require('./config.js');
-const { TOLD_HOLD } = require('./stop-verdict.js');
+const { TOLD_HOLD } = require('./stop-verdict.ts');
 const pushHold = require('./push-hold.js');
 const icloudCopies = require('./icloud-copies.js');
 

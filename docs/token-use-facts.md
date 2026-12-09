@@ -48,11 +48,11 @@ Cache lifetime: every cache write in all three transcripts is the 1 hour kind
   Code compacts it by itself, seven times so far, each time from 220k tokens or more.
 - Lead: events (`relay/stuck.js` items, huddle reports, PR watch, review limit) and a heartbeat every
   `leadCheckMinutes` (60). Of 403 prompts, about 260 are `From the relay` stuck or heartbeat prompts, 28 PR
-  prompts and 22 chat prompts. Refresh the Lead (`relay/lead-refresh.js`) starts only when the person
+  prompts and 22 chat prompts. Refresh the Lead (`relay/lead-refresh.ts`) starts only when the person
   presses it. `relay/lead-tired.ts` shows "needs a refresh" at 70% of the window and starts nothing.
 - Manager: 6 of 70 prompts are the relay's daily jam review (`relay/manager-jams.js`). The other 51 are
   `Manager check, every 2 hours.`, typed by the session's own timer, not by any code in this repo. The
-  relay's six stall signs (`relay/manager-watch.js`) read the board in the relay and give the manager
+  relay's six stall signs (`relay/manager-watch.ts`) read the board in the relay and give the manager
   session no turn. The 13 remaining prompts are the brief and the person.
 
 ## Manager: gap against cache lifetime

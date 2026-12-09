@@ -1,7 +1,7 @@
 // The Update record: one entry for each Update that ended, kept 90 days in RELAY_UPDATES_FILE (updates.json in
 // the state folder), and the times main's CI went red and green. relay/update.js writes an entry for each
 // Update, and relay/main-ci.js writes the red and green times. relay/dora.ts makes the DORA measures of the
-// Metrics page from them (relay/metrics.js). An entry holds only ids and times:
+// Metrics page from them (relay/metrics.ts). An entry holds only ids and times:
 //   startedAt, endedAt  when the Update began and when it ended
 //   from, to            the commit it came from and the commit it went to
 //   waitedMs            how long it waited for a quiet moment before it pulled
@@ -79,7 +79,7 @@ async function note(dir, info) {
   }
 }
 function failuresOf(entry) {
-  const incidents = require('./incidents.js');
+  const incidents = require('./incidents.ts');
   if (entry.result === 'rolled_back' && entry.to) incidents.reportAll({ kind: 'rollback', id: entry.to, commit: entry.to, pr: entry.prs[0] && String(entry.prs[0].pr), since: entry.startedAt });
   if (entry.result !== 'done') return;
   for (const p of entry.prs) {

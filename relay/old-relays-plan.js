@@ -1,6 +1,6 @@
 // Other relays on this room's state folder. Each relay reads its files once and writes them whole, so a
 // second relay on the same folder can erase what this one saves, and a paused one can wake up later and do
-// it. relay/old-relays.js lists the processes with ps when the relay starts and acts on this plan. A plain
+// it. relay/old-relays.ts lists the processes with ps when the relay starts and acts on this plan. A plain
 // function with no side effects, so the tests run it on a fake process list.
 //
 //   psOf(text) -> [{ pid, ppid, stat, started, script, env, cwd }]   from ps axeww -o pid=,ppid=,stat=,lstart=,command=

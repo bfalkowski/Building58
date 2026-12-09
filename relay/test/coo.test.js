@@ -225,7 +225,7 @@ for (const end of ['Stop', 'StopFailure']) test('Ask the COO: a session with its
   const shown = (await R.call('GET', '/officers/coo')).body;
   assert.match(shown.report.text, /Shipped: T-1, T-2, T-3/);
   assert.doesNotMatch(shown.report.text, /[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/);
-  // By the person the relay gave the COO's session (relay/seats.js), as the page shows it.
+  // By the person the relay gave the COO's session (relay/seats.ts), as the page shows it.
   assert.strictEqual(shown.report.by, (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === coo.id).who);
   assert.strictEqual(shown.report.measures, undefined, 'the page polls this, so the measures stay out');
 

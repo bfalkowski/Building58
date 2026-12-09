@@ -1,6 +1,6 @@
 // What counts as a change failure the room must learn from, as plain functions with no side effects, so the
-// tests run them without a relay. relay/incidents.js keeps them and raises each once. Three kinds, each also a
-// jam kind (relay/metrics-plan.js): rollback (the relay came back on the last good commit), revert (a revert PR
+// tests run them without a relay. relay/incidents.ts keeps them and raises each once. Three kinds, each also a
+// jam kind (relay/metrics-plan.ts): rollback (the relay came back on the last good commit), revert (a revert PR
 // merged) and main-red-long (main stayed red for more than RED_MINUTES).
 //
 //   keyOf(kind, id) -> the one id of an incident, so the same failure seen twice is one incident

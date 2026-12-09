@@ -9,7 +9,7 @@ const CONTROL_BUT_LINES = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
 const HIDDEN = /\u034f|[\u00ad\u180e\u200b-\u200f\u2060-\u2064\u202a-\u202e\u2066-\u2069\u061c\ufeff]/g;
 const noHidden = (v) => text(v).replace(HIDDEN, '');
 
-const oneLine = (v, n) => text(v).replace(CONTROL, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-const keepLines = (v, n) => text(v).replace(CONTROL_BUT_LINES, '').slice(0, n);
+const oneLine = (v, n?) => text(v).replace(CONTROL, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const keepLines = (v, n?) => text(v).replace(CONTROL_BUT_LINES, '').slice(0, n);
 
 export { oneLine, keepLines, noHidden, HIDDEN };

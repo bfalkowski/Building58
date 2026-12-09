@@ -1,8 +1,8 @@
-// The Refresh the Lead button's steps, from relay/lead-refresh.js. Nothing here runs a browser.
+// The Refresh the Lead button's steps, from relay/lead-refresh.ts. Nothing here runs a browser.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { canStart, step, NOTES_PROMPT, READ_PROMPT, LIMIT_MS } = require('../lead-refresh.js');
+const { canStart, step, NOTES_PROMPT, READ_PROMPT, LIMIT_MS } = require('../lead-refresh.ts');
 
 const lead = (o) => Object.assign({ id: 'L1', lead: true, running: true, state: 'idle', owesBrief: false, sessionId: 'old' }, o);
 // Runs the steps over a list of what the session list said at each sync, and returns the actions.

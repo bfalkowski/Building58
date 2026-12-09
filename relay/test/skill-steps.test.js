@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const seatSteps = require('../seat-steps.js');
 const skillSteps = require('../skill-steps.ts');
-const plan = require('../metrics-plan.js');
+const plan = require('../metrics-plan.ts');
 
 const WANT = ['mattpocock-skills:implement', 'mattpocock-skills:code-review', 'pstack:blast-radius', 'mattpocock-skills:pr'];
 const BRIEF = 'Before you open the PR, run mattpocock-skills:code-review on your diff, then pstack:blast-radius (read /x/skills/blast-radius/SKILL.md), then mattpocock-skills:pr.';
@@ -69,7 +69,7 @@ test('the share of PRs with no self-review is kept per session and ticket, and i
 });
 
 test('a Dev change owes verify when it edits office/ or relay/ at the top of its checkout, outside tests and the bake, and the call or the file read pays it', () => {
-  const owing = transcript(BRIEF, [['Edit', { file_path: '/w/relay/metrics.js' }], ['Skill', { skill: 'verify' }]]);
+  const owing = transcript(BRIEF, [['Edit', { file_path: '/w/relay/metrics.ts' }], ['Skill', { skill: 'verify' }]]);
   assert.strictEqual(owing.measure.owes, true);
   assert.strictEqual(owing.measure.verify, true);
   const read = transcript(BRIEF, [['Write', { file_path: '/w/office/metrics.js' }], ['Read', { file_path: '/w/.claude/skills/verify/SKILL.md' }]]);

@@ -1,7 +1,7 @@
 // Who works in the room. Edit this file to rename people or change looks.
 // Keep `height` between 0.8 and 1.1: outside that range a seated person's hands miss the keyboard.
 //
-// The relay picks the desk each Claude Code session sits at (relay/seats.js): the first free person,
+// The relay picks the desk each Claude Code session sits at (relay/seats.ts): the first free person,
 // leaving `lead` for the session that is the Lead, and keeps them until it ends. There are nine
 // desks, so nine sessions at a time. A desk is a look. The name a session shows comes from `names`:
 // the least recently used name of the desk's `kind`, so it fits the look. Keep every name one word,

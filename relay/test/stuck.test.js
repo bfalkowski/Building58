@@ -3,7 +3,7 @@
 // prompts it at once; the same item raised by a second detector is one item.
 const test = require('node:test');
 const assert = require('node:assert');
-const { JAM_KINDS } = require('../metrics-plan.js');
+const { JAM_KINDS } = require('../metrics-plan.ts');
 
 const saved = [], pending = [];
 const fake = (name, exports) => { require.cache[require.resolve(name)] = { id: name, filename: require.resolve(name), loaded: true, exports }; };

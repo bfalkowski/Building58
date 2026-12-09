@@ -444,7 +444,7 @@ function noteRolledBack() {
   const back = rolledBack();
   if (!back) return;
   fileRollbackTicket();
-  require('./incidents.js').reportAll({ kind: 'rollback', id: back.failed, commit: back.failed, why: back.why, since: back.at });
+  require('./incidents.ts').reportAll({ kind: 'rollback', id: back.failed, commit: back.failed, why: back.why, since: back.at });
 }
 
 function begin(ctx) {

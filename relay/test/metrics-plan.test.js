@@ -1,9 +1,9 @@
-// The Metrics page's numbers (relay/metrics-plan.js), from made-up run records, COO data, tasks and samples.
+// The Metrics page's numbers (relay/metrics-plan.ts), from made-up run records, COO data, tasks and samples.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const plan = require('../metrics-plan.js');
-const runs = require('../autopilot-runs.js');
+const plan = require('../metrics-plan.ts');
+const runs = require('../autopilot-runs.ts');
 
 const NOW = Date.parse('2026-11-24T12:00:00.000Z');
 const HOUR = 3600000, DAY = 24 * HOUR;

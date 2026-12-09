@@ -5,7 +5,7 @@
 // log gets a jam passed to the person. An item the Lead acts on (a jam written with by: Lead and the same PR or
 // ticket) is cleared: its jam carries since, the time it was first seen. An item the Lead stops naming for
 // GONE_MS leaves the list, and if it was never acted on and never passed on, the jam log gets a jam seen and never
-// acted on. The Metrics page's Lead section counts those (relay/metrics-plan.js). The list is kept in memory, so
+// acted on. The Metrics page's Lead section counts those (relay/metrics-plan.ts). The list is kept in memory, so
 // a restart empties it.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -13,7 +13,7 @@ const config = require('./config.js');
 const terminal = require('./terminal.js');
 const jams = require('./jams.js');
 import { oneLine } from './clean.ts';
-const { JAM_KINDS } = require('./metrics-plan.js');
+const { JAM_KINDS } = require('./metrics-plan.ts');
 
 const PASS_MS = Number(process.env.RELAY_STUCK_PASS_MS) >= 0 && process.env.RELAY_STUCK_PASS_MS !== undefined ? Number(process.env.RELAY_STUCK_PASS_MS) : 2 * 60 * 1000;
 const GONE_MS = 60 * 60 * 1000;

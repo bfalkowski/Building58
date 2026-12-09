@@ -13,7 +13,7 @@ const { execFileSync } = require('child_process');
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-workflow-push-')));
 process.env.RELAY_STATE_DIR = path.join(home, 'state');
 const wp = require('../workflow-push.js');
-const { listOf } = require('../needs-you-plan.js');
+const { listOf } = require('../needs-you-plan.ts');
 const { summarize } = require('../office-hook.js');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();

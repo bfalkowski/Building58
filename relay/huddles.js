@@ -2,7 +2,7 @@
 // relay, git and gh already know, so it interrupts nobody and spends no tokens. Asking is a separate
 // choice: only idle sessions get a question, through relay/delivery.js, and anyone who has not answered
 // when the time is up is reported as not answering, so a huddle always finishes. What needs the person, and
-// the count in the headline, come from the Needs you list (relay/needs-you-plan.js), so they agree with it.
+// the count in the headline, come from the Needs you list (relay/needs-you-plan.ts), so they agree with it.
 //
 //
 // Like the terminal, this answers only the room page on this machine, while RELAY_TERMINAL=1.

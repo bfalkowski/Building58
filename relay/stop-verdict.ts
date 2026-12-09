@@ -2,7 +2,8 @@
 // it to the Lead, and asks it again before the Lead stops one. Plain, so the tests can run it on its own.
 // Anything unknown counts as not safe: stopping a session that someone needs is worse than leaving
 // an idle one open. forReview picks the one session a review that waits for a desk stops (relay/reviews.js).
-'use strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const config = require('./config.js');
 const { jobsOf, jobWords } = require('./liveness.js');
 const PM_TALK = () => config.get('pmTalkMinutes') * 60 * 1000;
@@ -38,7 +39,7 @@ function stopVerdict(t, task, now, question) {
   return { safe: true, reason: idle };
 }
 
-function leadMayStop(t, task, merged) {
+function leadMayStop(t, task, merged): { may: boolean; reason?: string; why?: string; keeps?: boolean } {
   const no = (reason) => ({ may: false, reason });
   if (t.reviewOf) return t.posted ? { may: true, why: '' } : no('its review is not posted');
   if (t.role === 'reviewer') return no('the relay did not start it to review a PR');
@@ -80,4 +81,4 @@ function forReview(candidates) {
   return pick ? { t: pick.t, task: pick.task, why: pick.by.why + pick.verdict.reason } : null;
 }
 
-module.exports = { stopVerdict, leadMayStop, forReview, keptFor, PM_TALK, ENTER_SETTLES, TOLD_CHECK, TOLD_HOLD };
+export { stopVerdict, leadMayStop, forReview, keptFor, PM_TALK, ENTER_SETTLES, TOLD_CHECK, TOLD_HOLD };

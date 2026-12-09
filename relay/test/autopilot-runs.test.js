@@ -1,10 +1,10 @@
-// Autopilot's run records (relay/autopilot-runs.js): each step adds its time once, the outcome follows
+// Autopilot's run records (relay/autopilot-runs.ts): each step adds its time once, the outcome follows
 // the four rules article 5 names for rung evidence, and the day's counts. The relay's own use of them is
 // in relay/test/autopilot.test.js.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const runs = require('../autopilot-runs.js');
+const runs = require('../autopilot-runs.ts');
 
 const T0 = '2026-11-08T10:00:00.000Z';
 const at = (min) => new Date(Date.parse(T0) + min * 60000).toISOString();

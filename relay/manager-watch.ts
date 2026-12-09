@@ -18,26 +18,27 @@
 // in Activity, and walks the manager to the desk it is about. A problem that lasts is one note and one ticket: the
 // next look sees the same key and does nothing. When the sign is gone, the key is forgotten, so a problem that comes
 // back is new, and it is a note on the open alert for that problem, not a second ticket. Answers only the room page on this computer, with the person's key.
-'use strict';
-const state = require('./state.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import * as state from './state.ts';
 const files = require('./store.js');
 const terminal = require('./terminal.js');
 const pause = require('./pause.js');
 const tasks = require('./tasks.js');
 const autopilot = require('./autopilot.js');
 const tickets = require('./tickets.js');
-const pipeline = require('./pipeline.js');
+import * as pipeline from './pipeline.ts';
 const config = require('./config.js');
 const gh = require('./gh.js');
 const chat = require('./chat.js');
-const { oneLine, keepLines } = require('./clean.ts');
+import { oneLine, keepLines } from './clean.ts';
 const { livenessOf } = require('./liveness.js');
-const { claim } = require('./lockfile.ts');
-const plan = require('./manager-watch-plan.ts');
+import { claim } from './lockfile.ts';
+import * as plan from './manager-watch-plan.ts';
 const brake = require('./trust-brake.js');
-const brakePlan = require('./trust-brake-plan.ts');
+import * as brakePlan from './trust-brake-plan.ts';
 const jamReview = require('./manager-jams.js');
-const noteRefs = require('./manager-note-refs.ts');
+import * as noteRefs from './manager-note-refs.ts';
 const retro = require('./manager-retro.js');
 
 const FILE = state.file('manager-watch.json', 'RELAY_MANAGER_WATCH_FILE');
@@ -47,12 +48,12 @@ const MAX_FAILED_HEADS = 20;
 const EXPLAIN_MS = 24 * 3600 * 1000;
 const MAX_EXPLAINS = 5;
 const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
-const { BUILDING } = require('./building-states.ts');
+import { BUILDING } from './building-states.ts';
 const OPEN = ['triage', 'ready', 'started'];
 const ON = () => config.get('managerWatchSeconds') > 0;
 
 const ownsFile = claim(FILE);
-let store = {};
+let store: Record<string, any> = {};
 if (ownsFile) store = files.load(FILE, {}, files.isRecord);
 function save() {
   if (!ownsFile) return;
@@ -93,7 +94,7 @@ async function failedChecks(channel, task) {
     } else if (result === 'SUCCESS') delete mine[name];
   }
   const rollup = (view && view.statusCheckRollup) || [];
-  return { failing: Object.entries(mine).map(([name, heads]) => ({ name, heads: heads.length })), green: plan.green(rollup, Object.keys(mine).length, head) };
+  return { failing: Object.entries<any>(mine).map(([name, heads]) => ({ name, heads: heads.length })), green: plan.green(rollup, Object.keys(mine).length, head) };
 }
 
 async function boardOf(channel, now, every) {
@@ -142,7 +143,7 @@ function ticketFor(f) {
     f.reason, '',
     f.title ? 'Ticket: ' + oneLine(f.title, 120) : '',
     'What to do: look at it, and fix the cause. The manager closes this ticket by itself when the cause is gone: the task is done, the slot has a Dev again, or the PR\'s CI is green.',
-    'Filed by the manager\'s watch (relay/manager-watch.js). It files one ticket for each new problem, and none again while the problem lasts. It is for a person to read, so it stays in Triage.'
+    'Filed by the manager\'s watch (relay/manager-watch.ts). It files one ticket for each new problem, and none again while the problem lasts. It is for a person to read, so it stays in Triage.'
   ].filter((l, i, a) => l || a[i - 1] !== '').join('\n'));
   return { title, body };
 }
@@ -165,12 +166,12 @@ async function sweep(channel, now) {
   const c = chOf(channel);
   const named = c.explains.some((x) => x.tickets && x.tickets.length);
   let status = null;
-  if (named) { try { status = new Map((await tickets.listAll(channel)).map((t) => [String(t.id), t.status])); } catch (e) { status = null; } }
+  if (named) { try { status = new Map<any, any>((await tickets.listAll(channel)).map((t) => [String(t.id), t.status])); } catch (e) { status = null; } }
   const closed = { ticketClosed: (id) => !!status && CLOSED.has(status.get(String(id))), prClosed: (ref) => prClosed(channel, ref) };
   c.explains = c.explains.filter((x) => now - x.at < EXPLAIN_MS && (!x.tied || c.open[x.key]) && !noteRefs.settled({ tickets: x.tickets || [], prs: x.prs || [] }, closed));
 }
 
-const looked = new Map();
+const looked = new Map<any, any>();
 let looking = false;
 async function look(channel, now) {
   const c = chOf(channel);
@@ -247,8 +248,8 @@ function viewOf(channel) {
   const c = chOf(channel);
   const l = looked.get(channel);
   return { ok: true, on: ON(), every: config.get('managerWatchSeconds'), looks: l ? l.count : 0, lastLook: l ? new Date(l.at).toISOString() : null, limits: { buildingMinutes: config.get('managerBuildingMinutes'), checkFails: config.get('managerCheckFails'), briefMinutes: config.get('managerBriefMinutes'), slotMinutes: config.get('managerSlotMinutes'), handoffs: config.get('managerHandoffs'), skipMinutes: config.get('managerSkipMinutes') },
-    checks: Object.entries(c.checks).flatMap(([pr, mine]) => Object.entries(mine).map(([name, heads]) => ({ pr, name, commits: heads.length }))),
-    retro: retro.viewOf(channel), level: brake.levelNow(channel), levelName: levelWords(channel).name, lowersTrust: !!config.get('managerLowersTrust'), lowered: c.lowered.map((x) => Object.assign({}, x)), open: Object.entries(c.open).map(([key, r]) => ({ key, since: new Date(r.at).toISOString(), ticket: r.ticket })), notes: c.notes.map((n) => Object.assign({ filed: null }, n)) };
+    checks: Object.entries<any>(c.checks).flatMap(([pr, mine]) => Object.entries<any>(mine).map(([name, heads]) => ({ pr, name, commits: heads.length }))),
+    retro: retro.viewOf(channel), level: brake.levelNow(channel), levelName: levelWords(channel).name, lowersTrust: !!config.get('managerLowersTrust'), lowered: c.lowered.map((x) => Object.assign({}, x)), open: Object.entries<any>(c.open).map(([key, r]) => ({ key, since: new Date(r.at).toISOString(), ticket: r.ticket })), notes: c.notes.map((n) => Object.assign({ filed: null }, n)) };
 }
 
 function levelWords(channel) {
@@ -328,4 +329,4 @@ function begin(relayCtx) {
   config.every('managerWatchSeconds', tick, 5000);
 }
 
-module.exports = { handle, begin, tick, seatView, needsItems };
+export { handle, begin, tick, seatView, needsItems };

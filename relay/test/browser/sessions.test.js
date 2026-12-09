@@ -230,7 +230,7 @@ pageTest('the page draws the person the relay gives each session, whatever this 
   assert.strictEqual((await p.page.innerText('#cc-title')).replace(/^Claude Code · /, ''), t.who, 'the panel names the person the relay gave');
   // Every session the relay runs is drawn at the person the relay says, on this page.
   const byTerminal = (rows) => rows.slice().sort((a, b) => a[0].localeCompare(b[0]));
-  // A desk is a look, and the person there goes by the name the relay gave its session (relay/seats.js).
+  // A desk is a look, and the person there goes by the name the relay gave its session (relay/seats.ts).
   const relayRows = (await o.R.call('GET', '/terminals')).body.terminals.map((x) => [x.id, x.seat, x.who]);
   await p.page.waitForFunction((n) => window.run.state().workers.filter((w) => w.session && w.session.terminal).length === n, relayRows.length);
   const drawn = await p.page.evaluate(() => window.run.state().workers.filter((w) => w.session && w.session.terminal).map((w) => [w.session.terminal, w.id, w.name]));

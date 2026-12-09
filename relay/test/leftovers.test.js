@@ -1,5 +1,5 @@
 'use strict';
-// Stopping what a done task left running (relay/leftovers.js, relay/leftovers-watch.js), with real processes: a node
+// Stopping what a done task left running (relay/leftovers.ts, relay/leftovers-watch.ts), with real processes: a node
 // process that runs in a done task's checkout is stopped, and one in an open task's checkout is not.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 const { until, withoutRoom } = require('./helpers.js');
-const leftovers = require('../leftovers.js');
+const leftovers = require('../leftovers.ts');
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return false; } };
 const idle = (cwd) => spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { cwd, stdio: 'ignore' });
@@ -50,7 +50,7 @@ test('the sweep stops a done task\'s leftover relay, keeps an open task\'s, and 
   await until(() => leftovers.planFor([{ id: 'x', folder: done, done: true }]).then((p) => p.length), 'the process to show its folder');
   const script = 'const w = require(process.argv[1]); w.sweepNow().then((n) => { process.stdout.write("\\nRESULT " + n + " " + JSON.stringify(require(process.argv[2]).inputOf("t", "7d", Date.now()).leftovers), () => process.exit(0)); });';
   const env = { ...withoutRoom(process.env), HOME: home, RELAY_STATE_DIR: home, RELAY_TASKS_FILE: path.join(home, 'tasks.json'), RELAY_METRICS_FILE: path.join(home, 'metrics.json') };
-  const r = spawnSync(process.execPath, ['-e', script, path.join(__dirname, '..', 'leftovers-watch.js'), path.join(__dirname, '..', 'metrics.js')], { env, encoding: 'utf8', timeout: 20000 });
+  const r = spawnSync(process.execPath, ['-e', script, path.join(__dirname, '..', 'leftovers-watch.ts'), path.join(__dirname, '..', 'metrics.js')], { env, encoding: 'utf8', timeout: 20000 });
   assert.strictEqual(r.status, 0, r.stderr);
   const [, n, json] = r.stdout.match(/\nRESULT (\d+) (.*)$/);
   const counted = JSON.parse(json);

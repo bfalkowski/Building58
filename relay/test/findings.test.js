@@ -1,8 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const f = require('../findings-plan.js');
-const plan = require('../metrics-plan.js');
+const f = require('../findings-plan.ts');
+const plan = require('../metrics-plan.ts');
 const { LABELS, prBrief } = require('../../office/reviews.js');
 
 const REVIEW = [

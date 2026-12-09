@@ -1,5 +1,5 @@
-// The manager's jam review: each look of the manager's watch (relay/manager-watch.js) reads the jam log
-// (relay/jams.js) and asks relay/manager-jams-plan.js which kind of jam was logged three times in a day. For each
+// The manager's jam review: each look of the manager's watch (relay/manager-watch.ts) reads the jam log
+// (relay/jams.js) and asks relay/manager-jams-plan.ts which kind of jam was logged three times in a day. For each
 // such cause it files one ticket labelled manager, with the jams as evidence, and posts a short note on the chat
 // board. The next look that sees new jams of the kind adds them to that ticket as a note, and files no second one.
 // Once a day it also types the jam summary to the manager session, so the session can judge what the relay cannot.
@@ -15,8 +15,8 @@ const jams = require('./jams.js');
 const delivery = require('./delivery.js');
 const { claim } = require('./lockfile.ts');
 const { oneLine } = require('./clean.ts');
-const { JAM_KINDS } = require('./metrics-plan.js');
-const plan = require('./manager-jams-plan.js');
+const { JAM_KINDS } = require('./metrics-plan.ts');
+const plan = require('./manager-jams-plan.ts');
 
 const FILE = state.file('manager-jams.json', 'RELAY_MANAGER_JAMS_FILE');
 const ownsFile = claim(FILE);

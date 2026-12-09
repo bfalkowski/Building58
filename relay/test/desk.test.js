@@ -1,9 +1,9 @@
 // Each desk on the Floor says its ticket, the ticket's column, its PR with CI and review, what it is
-// doing, the next step and who owns it, and whether it is safe to stop (relay/desk.js).
+// doing, the next step and who owns it, and whether it is safe to stop (relay/desk.ts).
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { deskOf } = require('../desk.js');
+const { deskOf } = require('../desk.ts');
 
 const now = Date.now(), min = 60 * 1000;
 const PR = 'https://github.com/o/r/pull/31';
@@ -214,7 +214,7 @@ test('the security officer writes its report, then waits for you to read it (rev
 
 // T-126: the Floor pairs each reviewer with the Dev whose PR it reviews, so the page draws it under that Dev.
 test('a reviewer is paired with the Dev whose PR it reviews', async (t) => {
-  const { pairReviewers } = require('../desk.js');
+  const { pairReviewers } = require('../desk.ts');
   const OTHER = 'https://github.com/o/r/pull/40';
   const row = (terminal, name, role, pr) => ({ terminal, name, role, desk: { pr, prNumber: pr ? '#' + pr.split('/').pop() : null } });
   await t.test('the reviewer names the Dev, and the Dev names its reviewers', () => {
@@ -265,7 +265,7 @@ test('the Floor finds a Dev\'s live reviewer when the reviewer\'s URL has anothe
 });
 
 test('samePr matches PR URLs by owner, repo and number', () => {
-  const { samePr } = require('../desk.js');
+  const { samePr } = require('../desk.ts');
   assert.ok(samePr(PR, PR + '/'));
   assert.ok(samePr(PR, 'http://github.com/O/R/pull/31/files'));
   assert.ok(!samePr(PR, PR + '1'));

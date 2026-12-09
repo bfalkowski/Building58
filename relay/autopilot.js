@@ -57,7 +57,7 @@
 // not-needed call is a hook, and must not send it back.
 //
 // What it keeps (the switch, the verdicts, the day's merges, and one run record for each ticket it starts,
-// relay/autopilot-runs.js) is in RELAY_AUTOPILOT_FILE, so a restart keeps it.
+// relay/autopilot-runs.ts) is in RELAY_AUTOPILOT_FILE, so a restart keeps it.
 'use strict';
 const fs = require('fs');
 const { execFile } = require('child_process');
@@ -70,7 +70,7 @@ const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const tickets = require('./tickets.js');
 const mainCi = require('./main-ci.js');
-const { redMain } = require('./needs-you-plan.js');
+const { redMain } = require('./needs-you-plan.ts');
 const mainRed = require('./main-red.js');
 const mainRedPlan = require('./main-red-plan.ts');
 const reviews = require('./reviews.js');
@@ -89,10 +89,10 @@ const { livenessOf, stuckJobsOf } = require('./liveness.js');
 const nudge = require('./nudge.js');
 const { BUILDING } = require('./building-states.ts');
 const { holdOf, unpushedIn, changesWorkflows, UNPUSHED } = require('./merge-hold.js');
-const runs = require('./autopilot-runs.js');
+const runs = require('./autopilot-runs.ts');
 const pushHold = require('./push-hold.js');
 const baseRefOf = require('./base-ref.ts');
-const pipeline = require('./pipeline.js');
+const pipeline = require('./pipeline.ts');
 const noCheckRun = require('./no-check.ts');
 const { oneLine } = require('./clean.ts');
 const conflictText = require('./conflict-text.ts');

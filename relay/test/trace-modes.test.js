@@ -1,6 +1,6 @@
 // Failure modes counted from a Dev's transcript (relay/trace-modes.ts, read through relay/seat-steps.js), kept per
-// Dev session (relay/metrics-plan.js noteTrace and tracesOf), and read back from the transcripts of past sessions
-// through the ticket history (relay/metrics.js backfillTraces), on a real relay.
+// Dev session (relay/metrics-plan.ts noteTrace and tracesOf), and read back from the transcripts of past sessions
+// through the ticket history (relay/metrics.ts backfillTraces), on a real relay.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const seatSteps = require('../seat-steps.js');
-const plan = require('../metrics-plan.js');
+const plan = require('../metrics-plan.ts');
 const traceModes = require('../trace-modes.ts');
 const { relay, until } = require('./helpers.js');
 const { writeTranscript } = require('./transcript.fixture.js');

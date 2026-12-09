@@ -3,7 +3,7 @@
 //   Chrome                                the processes of Chrome, Chromium or headless_shell (browser tests start them
 //                                         headless, many at a time)
 //   node in a task checkout               a node process whose working folder is in a task's checkout, with how many of
-//                                         them belong to a done task (the ones relay/leftovers-watch.js stops). A bun
+//                                         them belong to a done task (the ones relay/leftovers-watch.ts stops). A bun
 //                                         process counts as node: test relays and tools run on Bun
 // summarize() also gives the top process groups by resident memory (VmRSS from /proc/<pid>/status), so a person who
 // sees the memory item on Needs you knows what to stop. Groups are the Claude sessions, Chrome, node in each task's

@@ -1,8 +1,8 @@
 'use strict';
-// What needs the person (relay/needs-you-plan.js), one kind of item at a time, from plain state.
+// What needs the person (relay/needs-you-plan.ts), one kind of item at a time, from plain state.
 const test = require('node:test');
 const assert = require('node:assert');
-const { listOf, KINDS, writeLine } = require('../needs-you-plan.js');
+const { listOf, KINDS, writeLine } = require('../needs-you-plan.ts');
 
 const PR = 'https://github.com/o/r/pull/12';
 const seat = (o) => Object.assign({ terminal: 'aaaaaaaaaaaa', who: 'Ada', role: 'Dev', live: 'idle', cause: null, message: null, screen: null, task: null, stuckWhy: null }, o);

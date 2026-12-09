@@ -13,7 +13,7 @@ process.env.GH_CMD = path.join(__dirname, 'fake-gh.js');
 process.env.RELAY_GH_BUDGET = 'off';
 process.env.RELAY_STATE_DIR = dir;
 const door = require('../gh.js');
-const pass = require('../github-pass.js');
+const pass = require('../github-pass.ts');
 const { writeAnswers } = require('./helpers.js');
 
 const link = (n) => 'https://github.com/o/r/pull/' + n;
@@ -83,7 +83,7 @@ test('owner and name go as strings, so a repo named 123 or true still reads', as
 });
 
 test('Autopilot, PR comments, the PR watch and chat ask the pass, not their own gh pr view', () => {
-  for (const file of ['autopilot.js', 'pr-comments.js', 'pr-watch.js', 'chat.js', 'pipeline.js']) {
+  for (const file of ['autopilot.js', 'pr-comments.js', 'pr-watch.js', 'chat.js', 'pipeline.ts']) {
     const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
     assert.ok(/\b(gh|ghDoor|door)\.pr\(/.test(text), file + ' reads PRs with gh.pr()');
     assert.ok(!/\[\s*'pr',\s*'view'/.test(text), file + ' has no gh pr view of its own');

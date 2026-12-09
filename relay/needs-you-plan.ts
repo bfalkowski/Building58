@@ -23,7 +23,7 @@
 // relay stopped trying.
 // A wait is one saved message (relay/delivery.js) that has not gone in for a long time: { terminal, who, minutes,
 // why }, where terminal is the running session it is for, and why says in plain words what holds it.
-// A relay is another relay on this room's state folder (relay/old-relays.js): { pid, file, port, started, paused, worker }.
+// A relay is another relay on this room's state folder (relay/old-relays.ts): { pid, file, port, started, paused, worker }.
 // desks is reviews that wait for a desk while the relay may stop no session: { prs, taken }, the longest wait first.
 // signIn is { at, who } while a Claude sign-in failure is kept (relay/pause.js signInOf), or null.
 // claude is the Claude Code the sessions run, from relay/claude-version.ts: { version, oldest, newest, ok }.
@@ -63,7 +63,7 @@
 //   workflow-push a task's Dev committed a workflow file that GitHub refuses the room's App to push: Push this as you, with the
 //                branch, the commits GitHub does not have, the diff of each workflow file and the command to run (relay/workflow-push.js)
 //   incident     a change failure (a rollback, a merged revert PR, or main red over an hour): what happened, and that a
-//                review is under way, for 3 days or until dismissed (relay/incidents.js)
+//                review is under way, for 3 days or until dismissed (relay/incidents.ts)
 //   flake        an open PR that failed a known flaky test again after the relay reran it once, with Let the Lead
 //                unstick the board off (relay/flake.js)
 //   push-refused an open PR whose Dev's push the push hold refused after a merge verdict, with the reason and
@@ -90,12 +90,11 @@
 // and { stop } for another relay, its pid, which the page's Stop button stops. A hand-over whose Dev says a finding
 // is a bug also has { fix }, its task's id, which the page's Fix it button sends to POST /autopilot/fix. A merged line has
 // { done }, its task's id, which the page's Done button sends to POST /tasks/<id>/move with { to: 'done' }.
-'use strict';
-const { oneLine, keepLines } = require('./clean.ts');
+import { oneLine, keepLines } from './clean.ts';
 
 const DIFF_LIMIT = 6000;
 const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
-const { BUILDING } = require('./building-states.ts');
+import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const BUSY = ['working', 'quiet', 'job'];
 const PERMISSION = /permission/i;
@@ -106,7 +105,7 @@ const nameOf = (t) => oneLine(t.ticket, 20) || 'task ' + oneLine(t.id, 20);
 
 function seatItem(s, t) {
   const who = oneLine(s.who, 40) || 'a session';
-  const item = (kind, line, more) => ({ kind, who, terminal: s.terminal, task: t ? t.id : null, ticket: t ? t.ticket || null : null, pr: t ? t.pr || null : null, line, link: Object.assign({ terminal: s.terminal }, more) });
+  const item = (kind, line, more?) => ({ kind, who, terminal: s.terminal, task: t ? t.id : null, ticket: t ? t.ticket || null : null, pr: t ? t.pr || null : null, line, link: Object.assign({ terminal: s.terminal }, more) });
   if (s.live === 'gone') return null;
   const message = oneLine(s.message, 200);
   if (s.live === 'waiting' && PERMISSION.test(message)) return item('permission', 'Approve or deny the request from ' + who + ': ' + message);
@@ -335,4 +334,4 @@ function skillsItem(s) {
   return { kind: 'skills', who: 'Skills', terminal: null, task: null, ticket: null, pr: null, line: parts.join(' '), link: {} };
 }
 
-module.exports = { TRIAGE_WARN, DIFF_LIMIT, listOf, redMain, writeLine, KINDS };
+export { TRIAGE_WARN, DIFF_LIMIT, listOf, redMain, writeLine, KINDS };

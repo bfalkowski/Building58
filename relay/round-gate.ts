@@ -6,7 +6,7 @@
 // A finding marked follow-up is already a follow-up and is not asked.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const { parse } = require('./findings-plan.js');
+const { parse } = require('./findings-plan.ts');
 import { oneLine } from './clean.ts';
 
 const GATE_FROM = 3, GATE_MINUTES = 10;
