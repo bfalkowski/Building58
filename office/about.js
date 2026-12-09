@@ -1,4 +1,4 @@
-// About this room, on the page (relay/about.js has GET /about). The Settings tab "About this room" shows every
+// About this room, on the page (relay/about.mts has GET /about). The Settings tab "About this room" shows every
 // group, read only, with the warnings on top and "Copy for a bug report", which copies the same lines as plain
 // text. It reads GET /about each time the tab opens. The Metrics page shows the Build and Runtime groups in its
 // "This room" card. OfficeAbout.lines(about) gives the groups, each { group, rows }, and OfficeAbout.text(about) the copied text, so
