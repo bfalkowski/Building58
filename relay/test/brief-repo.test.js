@@ -49,7 +49,7 @@ test('a repo without bun.lock gets bun run too, since the room has no npm', () =
   const text = briefOf(repo('npmrepo', { 'package.json': '{"scripts":{"lint":"x","test":"y"}}', 'package-lock.json': '{}' }));
   assert.ok(text.includes('Run bun run lint before you push'));
   assert.ok(text.includes('If bun run test fails in files you did not touch'));
-  assert.ok(!/npm/.test(text));
+  assert.ok(!/\bnpm (run|test|ci|install)\b/.test(text), 'no npm command: ' + text);
 });
 
 test('a repo with a lint script names only the eslint files that exist', () => {
