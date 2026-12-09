@@ -15,7 +15,7 @@ if (!files.length) process.exit(0);
 
 let bin;
 try { bin = path.join(path.dirname(require.resolve('eslint/package.json', { paths: [root] })), 'bin', 'eslint.js'); } catch (e) {
-  console.error('Lint check skipped: ESLint is not installed. Run npm ci to turn it on.');
+  console.error('Lint check skipped: ESLint is not installed. Run bun install to turn it on.');
   process.exit(0);
 }
 const run = spawnSync(process.execPath, [bin, '--no-warn-ignored', '--', ...files], { cwd: root, stdio: 'inherit' });
