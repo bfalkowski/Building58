@@ -457,8 +457,7 @@ server.on('error', (err: any) => {
   process.exit(1);
 });
 server.listen(PORT, HOST, async () => {
-    console.log('Relay on http://' + HOST + ':' + PORT + ', on ' + (process.versions.bun ? 'Bun ' + process.versions.bun : 'Node ' + process.versions.node));
-    if (!process.versions.bun) console.log('This relay runs on Node, since a supervisor from before Building58 moved to Bun started it. Stop the room and start it again with bun run office to run it on Bun.');
+    console.log('Relay on http://' + HOST + ':' + PORT + ', on Bun ' + process.versions.bun);
     const shown = process.stdout.isTTY || process.env.RELAY_STDOUT_TTY === '1';
     const keyFile = path.join(stateDir(), 'relay-key');
     if (shown) console.log('Key: ' + KEY + (KEY_GIVEN ? '' : '  (random; set RELAY_KEY to choose one)'));
