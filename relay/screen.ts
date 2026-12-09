@@ -10,7 +10,8 @@
 //   rows(screen, then) -> void, calls then(text) once what was fed has been read, with the rows in view
 //     joined by newlines, each with its trailing spaces cut
 //   close(screen) -> void
-import { Terminal } from '@xterm/headless';
+import xterm from '@xterm/headless';
+const { Terminal } = xterm;
 
 const SCROLLBACK = 0;
 
