@@ -19,7 +19,7 @@
 // A mark whose label gh could not add stays watched, so the Lead's retry adds the label and posts nothing.
 // Marking and the watch take turns on one queue, so a mark made while the watch reads that PR is not undone.
 'use strict';
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const config = require('./config.js');
 const chat = require('./chat.js');

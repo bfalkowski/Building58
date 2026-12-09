@@ -1,8 +1,8 @@
 'use strict';
-// The manager's six signs (relay/manager-watch-plan.js), each read from a fake board, and what each one does not catch.
+// The manager's six signs (relay/manager-watch-plan.ts), each read from a fake board, and what each one does not catch.
 const test = require('node:test');
 const assert = require('node:assert');
-const { findings } = require('../manager-watch-plan.js');
+const { findings } = require('../manager-watch-plan.ts');
 
 const MIN = 60000, NOW = 1e12;
 const LIMITS = { buildingMs: 60 * MIN, checkFails: 3, briefMs: 10 * MIN, slotMs: 10 * MIN, handoffs: 3, skipMs: 30 * MIN };
@@ -84,7 +84,7 @@ test('a quiet room has no findings, and a finding has the same key on the next l
   assert.deepStrictEqual(findings(b).map((f) => f.key), findings(Object.assign({}, b, { now: NOW + 5 * MIN })).map((f) => f.key));
 });
 
-const { clears } = require('../manager-watch-plan.js');
+const { clears } = require('../manager-watch-plan.ts');
 const alertOf = (f, o) => Object.assign({ id: 'T-9', status: 'triage', alert: { key: f.key, kind: f.kind, tasks: f.about.tasks, tickets: f.about.tickets, prs: f.about.prs } }, o);
 
 test('each finding records the tasks, tickets and PRs it is about', () => {
@@ -131,7 +131,7 @@ test('a skip alert clears when the ticket is not in Ready any more, and an alert
 });
 
 test('a PR is green only when it has checks, none failed, and every one passed', () => {
-  const { green } = require('../manager-watch-plan.js');
+  const { green } = require('../manager-watch-plan.ts');
   const ok = { conclusion: 'SUCCESS' };
   assert.strictEqual(green([ok, { conclusion: 'SKIPPED' }, { state: 'NEUTRAL' }], 0, 'abc'), true);
   assert.strictEqual(green([], 0, 'abc'), false, 'no checks yet');

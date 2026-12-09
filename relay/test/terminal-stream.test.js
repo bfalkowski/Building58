@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, sleep, until } = require('./helpers.js');
-const { REPLAY } = require('../replay.js');
+const { REPLAY } = require('../replay.ts');
 
 test('output that is waiting for its batch when a page opens the stream is shown once', async (t) => {
   const R = await relay({ RELAY_OUT_BATCH_MS: '600' });  // the batch is about 16 ms, too short to open a stream inside it on purpose

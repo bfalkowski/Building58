@@ -1,0 +1,36 @@
+// What the relay tells a Dev whose PR conflicts with main: the exact steps, and, after a push that did
+// not clear it, the files that still conflict. The files are read once for each task and head (filesOnce, kept only when the read worked, and two reads at once both run): a
+// pending ask is saved again on each Autopilot tick, and none of those saves runs git fetch again.
+import { execFile } from 'child_process';
+
+const git = (cwd, args) => new Promise((resolve, reject) => execFile('git', ['-C', cwd].concat(args), { timeout: 20000 }, (e, out) => (e ? reject(e) : resolve(String(out)))));
+
+const STEPS = (base = 'main') => 'Do these steps and push nothing else: 1. git fetch origin 2. git merge origin/' + base + ' 3. fix the files GitHub names as conflicting, keeping both sides of each conflict 4. run the suite in the foreground, not in the background 5. push the merge with a plain git push. Not fixes for the review\'s follow-up findings.';
+
+const first = (pr, base = 'main') => 'Your PR ' + pr + ' conflicts with ' + base + ', so it gets no review until the conflict is gone. ' + STEPS(base);
+const again = (pr, head, files, base = 'main') => 'Your PR ' + pr + ' still conflicts with ' + base + ' at ' + head.slice(0, 7) + ' after your push.' + (files.length ? ' The conflicting files are: ' + files.join(', ') + '.' : '') + ' ' + STEPS(base);
+
+const stuckWords = (jobs) => (jobs || []).length ? ' Your command ' + jobs.map((j) => j.command + ' has done nothing for ' + j.minutes + ' minutes').join(', and ') + ', so end it first: a stuck command is why a turn ends without the merge.' : '';
+const retry = (pr, head, branch, files, jobs, base = 'main') => 'Your PR ' + pr + ' still conflicts with ' + base + ' at ' + head.slice(0, 7) + ', and your last turn ended without a merge of ' + base + '.' + stuckWords(jobs) + (files && files.length ? ' The conflicting files are: ' + files.join(', ') + '.' : '')
+  + ' Run exactly these, one at a time, in your checkout: git fetch origin; git merge origin/' + base + ' --no-edit; git status; edit each conflicting file and keep both sides; git add <file>; git commit --no-edit; run the test suite, in the foreground; git push origin ' + (branch || 'HEAD') + '. Push nothing else.';
+
+async function readFiles(cwd, base = 'main') {
+  await git(cwd, ['fetch', '-q', 'origin']);
+  const out = await git(cwd, ['merge-tree', '--write-tree', '--name-only', '--no-messages', 'HEAD', 'origin/' + base]).catch((e) => (e && e.stdout ? String(e.stdout) : ''));
+  return [...new Set(out.split('\n').slice(1).map((l) => l.trim()).filter(Boolean))].slice(0, 20);
+}
+async function conflictFiles(cwd, base = 'main') {
+  if (!cwd) return [];
+  return readFiles(cwd, base).catch(() => []);
+}
+
+const kept = new Map();
+async function filesOnce(key, head, read) {
+  const have = kept.get(key);
+  if (have && have.head === head) return have.files;
+  const files = await read();
+  kept.set(key, { head, files });
+  return files;
+}
+
+export { STEPS, first, again, retry, conflictFiles, readFiles, filesOnce };

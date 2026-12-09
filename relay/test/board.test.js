@@ -75,7 +75,7 @@ test('the filter keeps a label, or tickets with no label', () => {
 });
 test('Done shows the first 8 the relay sends, and every older one when asked', () => {
   const { cardsOf, DONE_SHOWN } = model();
-  // The relay sends Done latest first (relay/ticket-order.js, T-42), so T-11 here is the latest.
+  // The relay sends Done latest first (relay/ticket-order.ts, T-42), so T-11 here is the latest.
   const done = Array.from({ length: 12 }, (_, i) => ticket({ id: 'T-' + (11 - i), status: 'done', updatedAt: '2026-01-' + String(12 - i).padStart(2, '0') + 'T00:00:00.000Z' }));
   const some = cardsOf('done', done, {});
   assert.strictEqual(some.cards.length, DONE_SHOWN);
@@ -90,7 +90,7 @@ test('Done shows the first 8 the relay sends, and every older one when asked', (
 
 test('a column keeps the order the relay sends, so the page and ticket.js list agree (T-42)', () => {
   const { cardsOf } = model();
-  // relay/ticket-order.js puts the oldest first within a priority. The page must not reorder that.
+  // relay/ticket-order.ts puts the oldest first within a priority. The page must not reorder that.
   const sent = [ticket({ id: 'T-9', priority: 'high', createdAt: '1' }), ticket({ id: 'T-2', priority: 'normal', createdAt: '2' }), ticket({ id: 'T-1', priority: 'normal', createdAt: '3' }), ticket({ id: 'T-5', priority: 'low' })];
   assert.deepStrictEqual(cardsOf('ready', sent, {}).cards.map((t) => t.id), ['T-9', 'T-2', 'T-1', 'T-5']);
   const odd = [ticket({ id: 'x', priority: 'low' }), ticket({ id: 'y', priority: 'high' })];

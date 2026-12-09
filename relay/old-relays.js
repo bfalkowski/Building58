@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 const terminal = require('./terminal.js');
-const state = require('./state.js');
+const state = require('./state.ts');
 const { psOf, planOf } = require('./old-relays-plan.js');
 
 const STOP_MS = 10000;

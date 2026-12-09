@@ -6,7 +6,7 @@
 // (incidents.json in the state folder), so a restart does not raise one again, and the line stays on Needs you
 // for 3 days or until the person dismisses it. The plain rules are in relay/incident-plan.js.
 'use strict';
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const { claim } = require('./lockfile.js');
 const { oneLine } = require('./clean.js');

@@ -1,4 +1,4 @@
-// Whether a push added a merge of origin/main (relay/merged-main.js), in a real git repo.
+// Whether a push added a merge of origin/main (relay/merged-main.ts), in a real git repo.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync, execFile } = require('child_process');
-const { mergedMain, holdsAll, withHead, headsSince } = require('../merged-main.js');
+const { mergedMain, holdsAll, withHead, headsSince } = require('../merged-main.ts');
 
 test('a merge of origin/main counts, a merge of another branch or a missing commit does not (T-419)', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'merged-main-'));

@@ -18,7 +18,7 @@ const briefs = (screen) => screen.split('GOT[You are the Lead of this room.').sl
 const merging = (brief) => (brief.includes(RUNG) ? 'on' : brief.includes(NEVER) ? 'off' : 'neither');
 
 test('the brief says never merge unless the switch is on, and names the five conditions when it is', () => {
-  const { leadBrief } = require('../lead-brief.js');
+  const { leadBrief } = require('../lead-brief.ts');
   const relayDir = path.join('/', 'r'.repeat(119), 'relay');
   const off = leadBrief(relayDir), on = leadBrief(relayDir, { merge: true });
   assert.strictEqual(merging(off), 'off');

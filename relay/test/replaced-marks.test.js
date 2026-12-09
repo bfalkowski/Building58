@@ -1,11 +1,11 @@
-// The one-off in relay/replaced-marks.js: a stored ticket with the mark "replaced" is rejected as replaced
+// The one-off in relay/replaced-marks.ts: a stored ticket with the mark "replaced" is rejected as replaced
 // (Triage or Ready) or loses only the mark (started, done, rejected), once, when the relay lists tickets.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { plan, sweep } = require('../replaced-marks.js');
+const { plan, sweep } = require('../replaced-marks.ts');
 const { relay, makeRepo } = require('./helpers.js');
 
 const t = (id, status, extra) => Object.assign({ id, status }, extra);

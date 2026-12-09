@@ -1081,7 +1081,10 @@ down: a pull request that fixes type errors lowers its count (`bun relay/typeche
 The move to TypeScript goes one file at a time, so it never collides with the pull requests that are
 open. A pull request that changes a relay file may rename it to `.ts`, type it, and write it with
 `import` and `export`, and changes each `require` of it to the new name. A pull request never renames a
-file it does not otherwise change. Bun runs every Building58 script, so `tsconfig.json` follows Bun's
+file it does not otherwise change, so the move does not collide with the pull requests that are open. The
+one exception is a ticket whose work is the move itself: it may convert files it does not otherwise change,
+best while few pull requests are open, and `relay/test/commonjs-left.test.js` counts the CommonJS files
+left, a count that only goes down. A new relay file is `.ts`. Bun runs every Building58 script, so `tsconfig.json` follows Bun's
 module rules (`"module": "preserve"`, `"moduleResolution": "bundler"`), not Node's: under Node's rules a
 `.ts` file in this CommonJS package could not use `import` and `export`, which is why the first files
 were `.mts`. Bun runs a `.ts` file as it is, with no build step, and lets a CommonJS file `require` it.

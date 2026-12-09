@@ -1,4 +1,4 @@
-// Remote mode (relay/cf-access.js): a request for the room's public address must carry a Cloudflare
+// Remote mode (relay/cf-access.ts): a request for the room's public address must carry a Cloudflare
 // Access token for the one owner, signed by the team's keys, with MFA. Anything else gets 403 and no detail.
 'use strict';
 const test = require('node:test');
@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const crypto = require('crypto');
 const http = require('http');
 const { relay } = require('./helpers.js');
-const cf = require('../cf-access.js');
+const cf = require('../cf-access.ts');
 
 const HOST = 'room.example.com', TEAM = 'myteam.cloudflareaccess.com', AUD = 'aud-123', EMAIL = 'owner@example.com';
 const pair = () => crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });

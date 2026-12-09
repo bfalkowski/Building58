@@ -15,7 +15,7 @@
 //   record(w, entry)            adds a line to the watch's short history
 //   save()
 'use strict';
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const { claim } = require('./lockfile.js');
 

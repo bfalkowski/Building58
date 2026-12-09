@@ -59,7 +59,7 @@
 // on that refresh. Only the list's own gh call is covered, not the per-issue blocker and note reads after it.
 //
 // The first time a refresh or a get reads an issue it has not seen, and not on the first read after the relay starts, the
-// store checks it against the open tickets with likelyTwins (relay/ticket-twins.js). A ticket with twins
+// store checks it against the open tickets with likelyTwins (relay/ticket-twins.ts). A ticket with twins
 // carries them as likely on every read after that, and the check is never run for it again. A ticket the relay
 // filed through this store is never checked here: the relay checks it when it files it.
 //
@@ -81,8 +81,8 @@ const door = require('../gh.js');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const state = require('../state.js');
-const { likelyTwins } = require('../ticket-twins.js');
+const state = require('../state.ts');
+const { likelyTwins } = require('../ticket-twins.ts');
 
 const STATUS_LABELS = { triage: 'office:triage', ready: 'office:ready', started: 'office:started' };
 const PRIORITIES = ['high', 'normal', 'low'];

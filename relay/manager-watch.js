@@ -1,5 +1,5 @@
 // The manager's watch: every managerWatchSeconds (60) the relay reads what it already keeps, looks for the six signs
-// that work is stuck (relay/manager-watch-plan.js), and the manager says what it finds. See
+// that work is stuck (relay/manager-watch-plan.ts), and the manager says what it finds. See
 //
 // What it reads: each task (relay/tasks.js), its Dev's session and the reviewers' sessions (relay/terminal.js,
 // relay/liveness.js), each open task PR's checks from the shared lookup (relay/gh.js), Autopilot's finished runs
@@ -19,7 +19,7 @@
 // next look sees the same key and does nothing. When the sign is gone, the key is forgotten, so a problem that comes
 // back is new, and it is a note on the open alert for that problem, not a second ticket. Answers only the room page on this computer, with the person's key.
 'use strict';
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const terminal = require('./terminal.js');
 const pause = require('./pause.js');
@@ -33,11 +33,11 @@ const chat = require('./chat.js');
 const { oneLine, keepLines } = require('./clean.js');
 const { livenessOf } = require('./liveness.js');
 const { claim } = require('./lockfile.js');
-const plan = require('./manager-watch-plan.js');
+const plan = require('./manager-watch-plan.ts');
 const brake = require('./trust-brake.js');
-const brakePlan = require('./trust-brake-plan.js');
+const brakePlan = require('./trust-brake-plan.ts');
 const jamReview = require('./manager-jams.js');
-const noteRefs = require('./manager-note-refs.js');
+const noteRefs = require('./manager-note-refs.ts');
 const retro = require('./manager-retro.js');
 
 const FILE = state.file('manager-watch.json', 'RELAY_MANAGER_WATCH_FILE');
@@ -47,7 +47,7 @@ const MAX_FAILED_HEADS = 20;
 const EXPLAIN_MS = 24 * 3600 * 1000;
 const MAX_EXPLAINS = 5;
 const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
-const { BUILDING } = require('./building-states.js');
+const { BUILDING } = require('./building-states.ts');
 const OPEN = ['triage', 'ready', 'started'];
 const ON = () => config.get('managerWatchSeconds') > 0;
 

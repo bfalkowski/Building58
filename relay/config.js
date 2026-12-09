@@ -1,5 +1,5 @@
 'use strict';
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const skills = require('./skills.js');
 

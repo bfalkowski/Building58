@@ -11,13 +11,13 @@
 // of many small processes reads as more than it holds.
 // readAll(dir) reads the process folders under dir (/proc), and skips a process that ends while it is read. It gives
 // each process's ppid, state (Z for a dead child its parent has not collected) and hwmKb (the most it held), and keeps
-// a zombie, which holds no memory, so relay/room-host.js can count them. summarize() leaves zombies out.
+// a zombie, which holds no memory, so relay/room-host.ts can count them. summarize() leaves zombies out.
 // summarize(procs, checkouts) is plain: procs is [{ pid, ppid, state, comm, args, cwd, rssKb, hwmKb }], checkouts is
 // [{ id, folder, done }] with real paths.
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { cwdOf } = require('./leftovers-plan.js');
+const { cwdOf } = require('./leftovers-plan.ts');
 const { oneLine } = require('./clean.js');
 
 const TOP = 5;

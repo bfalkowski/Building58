@@ -1,4 +1,4 @@
-// Stuck jobs. The session host (relay/jobs.js) says which of a session's jobs did nothing for 30 minutes:
+// Stuck jobs. The session host (relay/jobs.ts) says which of a session's jobs did nothing for 30 minutes:
 // no CPU in its process tree and no new output in its output file. This module acts on that, once a look:
 //   1. A Dev with a stuck job is told once, as a saved message (relay/delivery.js): the command, that it
 //      has done nothing, and that a wait for a background command ends by itself, since Claude Code

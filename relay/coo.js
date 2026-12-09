@@ -16,7 +16,7 @@
 'use strict';
 const { keepLines, noHidden } = require('./clean.js');
 const path = require('path');
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const terminal = require('./terminal.js');
 const pause = require('./pause.js');

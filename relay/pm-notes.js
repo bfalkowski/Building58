@@ -5,7 +5,7 @@
 'use strict';
 const crypto = require('crypto');
 const path = require('path');
-const state = require('./state.js');
+const state = require('./state.ts');
 
 function file(repo) {
   const name = path.basename(repo).replace(/[^\w.-]+/g, '-').replace(/^[.-]+|-+$/g, '').slice(0, 40) || 'repo';

@@ -1,4 +1,4 @@
-// The shared base ref helper (relay/base-ref.js), used by relay/push-hold.js and relay/autopilot.js.
+// The shared base ref helper (relay/base-ref.ts), used by relay/push-hold.js and relay/autopilot.js.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { refsOf, baseRef, newWorkSince } = require('../base-ref.js');
+const { refsOf, baseRef, newWorkSince } = require('../base-ref.ts');
 
 function repo() {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-base-ref-')));

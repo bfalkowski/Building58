@@ -9,7 +9,7 @@
 //   the PM's verdicts, once something writes them (notePm)
 //   (the Health floor's 30 second samples of memory and processes are in relay/room-health.js, in health.json)
 //   each session's Skill calls and its role, counted from Claude Code's transcript of the session
-//   each Dev session's failure modes, counted from its transcript in the same read (relay/trace-modes.js), with its
+//   each Dev session's failure modes, counted from its transcript in the same read (relay/trace-modes.ts), with its
 //     ticket and task, and a daily pass over the ticket history for Dev sessions finished before the room saw them
 //   each day's numbers for the Improving card, in RELAY_IMPROVING_FILE (improving.json), never pruned
 //     (relay/improving-plan.js)
@@ -18,14 +18,14 @@
 // The list of improvement tickets and their outcomes (moves in the answer, improvement_tickets in the CSV) comes from
 // relay/moves-outcome.js, and is null when the tickets cannot be read, or are not read within 5 seconds
 // (RELAY_METRICS_MOVES_LIMIT_MS), at which Metrics gives up and aborts the read it started, so the other numbers still come back and a hung ticket store never holds a load.
-// The DORA measures come from the Update record (relay/updates.js), made by relay/dora.js.
+// The DORA measures come from the Update record (relay/updates.js), made by relay/dora.ts.
 // It reads the rest from Autopilot's run records (relay/autopilot.js), the COO's store (relay/coo.js) and
 // the tasks (relay/tasks.js). Like the terminal, it answers only the room page on this machine.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
@@ -35,15 +35,15 @@ const mainCi = require('./main-ci.js');
 const { livenessOf } = require('./liveness.js');
 const { claim } = require('./lockfile.js');
 const plan = require('./metrics-plan.js');
-const roomMemory = require('./room-memory.js');
+const roomMemory = require('./room-memory.ts');
 const improving = require('./improving-plan.js');
 const findingsPlan = require('./findings-plan.js');
-const { loopDelay, resetLoopDelay } = require('./loop-delay.js');
+const { loopDelay, resetLoopDelay } = require('./loop-delay.ts');
 const jams = require('./jams.js');
 const seatSteps = require('./seat-steps.js');
 const wakeSpend = require('./wake-spend.js');
 const skills = require('./skills.js');
-const skillSteps = require('./skill-steps.js');
+const skillSteps = require('./skill-steps.ts');
 const history = require('./ticket-history.js');
 const { oneLine } = require('./clean.js');
 const updates = require('./updates.js');

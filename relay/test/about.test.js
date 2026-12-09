@@ -1,4 +1,4 @@
-// About this room (relay/about.mts): GET /about answers each group, from made-up git, image, cgroup and
+// About this room (relay/about.ts): GET /about answers each group, from made-up git, image, cgroup and
 // /proc data in collect(), and from a real relay for the person. A session's token gets 401, a page from
 // another site gets 403, and the answer holds no key.
 'use strict';
@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { collect, startOf } = require('../about.mts');
+const { collect, startOf } = require('../about.ts');
 const { relay, makeRepo, sessionToken, until } = require('./helpers.js');
 
 const FAKE_ANTHROPIC = ['sk', 'ant', 'api03', 'secret'.repeat(4)].join('-');

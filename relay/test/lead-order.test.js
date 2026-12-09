@@ -13,12 +13,12 @@ const PR = 'https://github.com/o/r/pull/7';
 const switchTo = (R, on) => R.call('POST', '/settings', { values: { leadOrder: on } });
 const switchNow = async (R) => (await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'leadOrder').value;
 // T-180: the line the Lead's brief has while the switch is on, and only then.
-const { ORDER } = require('../lead-brief.js');
+const { ORDER } = require('../lead-brief.ts');
 const LINE = 'When the person asks, order Triage or Ready tickets with ticket.js priority and order; never undo one set by the person.';
 const briefs = (screen) => screen.split('GOT[You are the Lead of this room.').slice(1).map((x) => x.split(']')[0]);
 
 test('the Lead\'s brief names priority and order only while the switch is on', () => {
-  const { leadBrief } = require('../lead-brief.js');
+  const { leadBrief } = require('../lead-brief.ts');
   assert.strictEqual(ORDER, LINE + ' ');
   for (const opts of [{}, { merge: true }, { autopilot: true }]) {
     const off = leadBrief('/r/relay', opts), on = leadBrief('/r/relay', { ...opts, order: true });

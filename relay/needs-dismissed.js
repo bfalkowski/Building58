@@ -3,7 +3,7 @@
 // state and its PR's head. A dismissed item stays hidden while its cause is the same. When the cause changes, or the
 // item leaves the list and comes back, it shows again.
 'use strict';
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const { claim } = require('./lockfile.js');
 

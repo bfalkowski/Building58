@@ -5,7 +5,7 @@
 // Once a day it also types the jam summary to the manager session, so the session can judge what the relay cannot.
 // It starts, moves, merges and closes nothing. It keeps its causes in RELAY_MANAGER_JAMS_FILE. See
 'use strict';
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');

@@ -126,7 +126,7 @@ test('the relay delay of each room sample comes back on load.delay and in the CS
 });
 
 test('the event-loop delay takes the timer\'s own 10 ms off, and a blocked loop shows', async () => {
-  const { loopDelay, resetLoopDelay, late } = require('../loop-delay.js');
+  const { loopDelay, resetLoopDelay, late } = require('../loop-delay.ts');
   assert.deepStrictEqual([late(10e6), late(110e6), late(3e6)], [0, 100, 0], 'a timer that fired on time is 0, and never below 0');
   resetLoopDelay();
   await new Promise((r) => setTimeout(r, 100));

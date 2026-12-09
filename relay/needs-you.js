@@ -14,7 +14,7 @@
 // each other relay on this room's state folder (relay/old-relays.js); and each base branch whose latest CI run
 // failed, from the last answer relay/main-ci.js kept; and the GitHub tickets whose notes are signed with another key (relay/tickets.js); and each ticket whose last write to the
 // GitHub ticket store failed (relay/tickets.js); and a Claude sign-in failure the relay kept (relay/pause.js); and the Claude Code the sessions run, when the room was not
-// tested with it (relay/claude-version.js); and the skills the briefs use that are not installed, or plugins installed at another version than plugins.json pins (relay/skills.js). The
+// tested with it (relay/claude-version.ts); and the skills the briefs use that are not installed, or plugins installed at another version than plugins.json pins (relay/skills.js). The
 // huddle counts its headline from the same list, and boardOf gives the Board each task's item, so its Waiting
 // on you column holds the tickets the list names.
 //
@@ -34,7 +34,7 @@ const delivery = require('./delivery.js');
 const { owesContinue } = require('./sessions.js');
 const { listOf } = require('./needs-you-plan.js');
 const oldRelays = require('./old-relays.js');
-const claudeVersion = require('./claude-version.js');
+const claudeVersion = require('./claude-version.ts');
 const mainCi = require('./main-ci.js');
 const stuck = require('./stuck.js');
 const dismissed = require('./needs-dismissed.js');

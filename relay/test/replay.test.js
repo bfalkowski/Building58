@@ -2,7 +2,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { replayOf, REPLAY, LINE_REACH } = require('../replay.js');
+const { replayOf, REPLAY, LINE_REACH } = require('../replay.ts');
 
 const buf = (s) => Buffer.from(s);
 

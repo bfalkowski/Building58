@@ -21,7 +21,7 @@ const api = require('./api-schemas.js');
 const { tokenReaches } = require('./token-routes.js');
 const path = require('path');
 const crypto = require('crypto');
-const cfAccess = require('./cf-access.js');
+const cfAccess = require('./cf-access.ts');
 
 const ROOT = path.resolve(process.env.RELAY_ROOT || path.join(__dirname, '..'));
 
@@ -43,13 +43,13 @@ const ONE = WORLD ? worldIn(WORLD) : null;
 if (WORLD && !ONE) { console.error('RELAY_WORLD is ' + WORLD + ', but ' + path.join(ROOT, WORLD, 'world.json') + ' is missing or has no name and channel.'); process.exit(1); }
 
 const SESSIONS = !ONE || ONE.sessions;
-if (SESSIONS) require('./store.js').secure(require('./state.js').dir());
+if (SESSIONS) require('./store.js').secure(require('./state.ts').dir());
 const office = SESSIONS ? {
   terminal: require('./terminal.js'), tasks: require('./tasks.js'), checkouts: require('./checkouts.js'), tickets: require('./tickets.js'),
   huddles: require('./huddles.js'), chat: require('./chat.js'), floor: require('./floor.js'), prComments: require('./pr-comments.js'),
   update: require('./update.js'), sessions: require('./sessions.js'), reviews: require('./reviews.js'), autopilot: require('./autopilot.js'),
   config: require('./config.js'), rules: require('./rules.js'), coo: require('./coo.js'), metrics: require('./metrics.js'), jams: require('./jams.js'), failures: require('./failures.js'), flake: require('./flake.js'), mainRed: require('./main-red.js'), leadStuck: require('./lead-stuck.js'), leadCommands: require('./lead-commands.js'), security: require('./security.js'), boardPush: require('./board-push.js'), leadCheck: require('./lead-check.js'), pmSort: require('./pm-sort.js'),
-  mainMoves: require('./main-moves.js'), prWatch: require('./pr-watch.js'), managerWatch: require('./manager-watch.js'), games: require('./games.js'), needsYou: require('./needs-you.js'), ready: require('./ready.js'), oldRelays: require('./old-relays.js'), awake: require('./awake.js'), pause: require('./pause.js'), about: require('./about.mts')
+  mainMoves: require('./main-moves.js'), prWatch: require('./pr-watch.js'), managerWatch: require('./manager-watch.js'), games: require('./games.js'), needsYou: require('./needs-you.js'), ready: require('./ready.js'), oldRelays: require('./old-relays.js'), awake: require('./awake.js'), pause: require('./pause.js'), about: require('./about.ts')
 } : null;
 if (office) {
   const w = (ONE ? [ONE] : worlds()).find((x) => x.sessions && x.roster);
@@ -403,7 +403,7 @@ async function handle(req, res) {
 }
 
 const hookQueue = require('./hook-queue.js');
-const stateDir = () => require('./state.js').dir();
+const stateDir = () => require('./state.ts').dir();
 let hooksOpen = false;
 const earlyHooks = [];
 function noteHook(name, event) {
@@ -436,7 +436,7 @@ function replayHooks(entries) {
 
 const server = http.createServer((req, res) => { handle(req, res).catch((err) => problem(res, 500, 'error', err.message)); });
 async function upgrade(req, socket, head) {
-  const { refuse, wantsSocket } = require('./websocket.js');
+  const { refuse, wantsSocket } = require('./websocket.ts');
   const url = new URL(req.url, 'http://relay');
   const m = url.pathname.match(/^\/channels\/([^/]+)\/terminals\/([0-9a-f]{12})\/keys$/);
   if (!m || !office) { refuse(socket, 404, 'Not Found', 'not_found', 'There is nothing here.'); return; }
@@ -449,7 +449,7 @@ async function upgrade(req, socket, head) {
   if (!wantsSocket(req)) { refuse(socket, 426, 'Upgrade Required', 'upgrade_required', 'This route is a WebSocket. Send an Upgrade: websocket request.'); return; }
   office.terminal.keys(req, socket, head, name, m[2], PORT);
 }
-server.on('upgrade', (req, socket, head) => { upgrade(req, socket, head).catch((err) => { try { require('./websocket.js').refuse(socket, 500, 'Internal Server Error', 'error', err.message); } catch (e) { socket.destroy(); } }); });
+server.on('upgrade', (req, socket, head) => { upgrade(req, socket, head).catch((err) => { try { require('./websocket.ts').refuse(socket, 500, 'Internal Server Error', 'error', err.message); } catch (e) { socket.destroy(); } }); });
 server.on('error', (err) => {
   if (err.code === 'EADDRINUSE') {
     console.error('Port ' + PORT + ' is already in use, probably by a relay that is still running.');

@@ -10,7 +10,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers } = require('./helpers.js');
-const { leadBrief, AUTOPILOT } = require('../lead-brief.js');
+const { leadBrief, AUTOPILOT } = require('../lead-brief.ts');
 
 const CLI = path.join(ROOT, 'relay', 'ticket.js');
 const KEEPS = 'stop a session the Floor calls safe to stop, move a task to Done once its PR has merged, and ask the relay to review a task\'s PR';

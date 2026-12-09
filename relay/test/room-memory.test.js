@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { readCgroup } = require('../room-memory.js');
+const { readCgroup } = require('../room-memory.ts');
 const plan = require('../metrics-plan.js');
 const needs = require('../needs-you-plan.js');
 

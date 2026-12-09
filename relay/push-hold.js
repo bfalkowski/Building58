@@ -32,7 +32,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const hooks = require('./push-hold-hooks.js');
-const { baseRef } = require('./base-ref.js');
+const { baseRef } = require('./base-ref.ts');
 
 const MARK = 'office-push-hold.json';
 const REFUSED = 'office-refused-pushes.jsonl';

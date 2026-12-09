@@ -1,4 +1,4 @@
-// A Claude sign-in failure (relay/pause-plan.js signInFailure and signInEntry, relay/pause.js fromSignIn,
+// A Claude sign-in failure (relay/pause-plan.ts signInFailure and signInEntry, relay/pause.js fromSignIn,
 // relay/terminal.js checkSignIn): nine sessions failing at once give one pause with no reset time and one
 // Needs you line, and a session that only prints the words in a file gives none. The wording is taken from
 // real transcripts and screens of this room.
@@ -12,7 +12,7 @@ const assert = require('node:assert');
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-sign-in-')));
 Object.assign(process.env, { RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'), RELAY_SETTINGS_FILE: path.join(home, 'settings.json'), RELAY_PAUSE_FILE: path.join(home, 'pause.json'), RELAY_JAMS_FILE: path.join(home, 'jams.json'), RELAY_STATE_DIR: home });
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
-const plan = require('../pause-plan.js');
+const plan = require('../pause-plan.ts');
 const pause = require('../pause.js');
 const terminal = require('../terminal.js');
 const { listOf } = require('../needs-you-plan.js');

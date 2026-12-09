@@ -1,9 +1,9 @@
 // When one failing check shows on two PRs, the room opens one channel; when one fix merges the others are told
-// and the channel closes once nobody waits on it, or after a day with no post (relay/failures-plan.js).
+// and the channel closes once nobody waits on it, or after a day with no post (relay/failures-plan.ts).
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { plan, failing, keyOf, roomNameOf, QUIET_MS } = require('../failures-plan.js');
+const { plan, failing, keyOf, roomNameOf, QUIET_MS } = require('../failures-plan.ts');
 
 const PR = (n) => 'https://github.com/o/r/pull/' + n;
 const pr = (n, extra) => Object.assign({ pr: PR(n), open: true, merged: false, closed: false, failed: [], green: false }, extra);

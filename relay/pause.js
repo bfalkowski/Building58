@@ -23,9 +23,9 @@
 //   signInOf()               { at, who } while a sign-in failure is kept, until the room is resumed, or null
 //   onPause(fn) / onResume(fn)  fn(state) runs after a pause starts; fn(state, heldMs) after it ends
 'use strict';
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
-const plan = require('./pause-plan.js');
+const plan = require('./pause-plan.ts');
 const { oneLine } = require('./clean.js');
 const alert = require('./alert.js');
 

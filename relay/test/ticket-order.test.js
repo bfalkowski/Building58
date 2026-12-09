@@ -9,7 +9,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const H = require('./helpers.js');
-const { boardOrder } = require('../ticket-order.js');
+const { boardOrder } = require('../ticket-order.ts');
 
 test('the ticket list comes back in Board order, and ticket.js list prints it with priorities', async (t) => {
   const R = await H.relay({});
@@ -57,7 +57,7 @@ test('Board order keeps tickets saved before it: no priority counts as normal, n
 });
 
 // T-43: the person sets a ticket's priority and its place in the work order.
-const { placeNear, groupOf } = require('../ticket-order.js');
+const { placeNear, groupOf } = require('../ticket-order.ts');
 
 test('the person changes a priority and the work order, and a session cannot', async (t) => {
   const R = await H.relay({});

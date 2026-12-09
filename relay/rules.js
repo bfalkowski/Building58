@@ -7,7 +7,7 @@
 // already running. The list is kept in rules.json in the state folder.
 'use strict';
 const crypto = require('crypto');
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const { oneLine } = require('./clean.js');
 

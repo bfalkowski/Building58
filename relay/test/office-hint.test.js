@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { execFile } = require('child_process');
 const { ROOT } = require('./helpers.js');
-const { hookHint, isDefaultOffice } = require('../office-hint.js');
+const { hookHint, isDefaultOffice } = require('../office-hint.ts');
 
 const KEY = 'hint-test-key-' + process.pid;
 const DEFAULT_DIR = path.join(os.homedir(), '.office-world');

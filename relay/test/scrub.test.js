@@ -1,8 +1,8 @@
 'use strict';
-// Keys and tokens come out of text the relay keeps or files (relay/scrub.js).
+// Keys and tokens come out of text the relay keeps or files (relay/scrub.ts).
 const test = require('node:test');
 const assert = require('node:assert');
-const { scrub, MASK } = require('../scrub.js');
+const { scrub, MASK } = require('../scrub.ts');
 
 const fake = (prefix, n) => prefix + 'a1B2'.repeat(n);
 

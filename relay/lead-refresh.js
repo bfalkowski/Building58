@@ -3,7 +3,7 @@
 // types each one with its own safe typing. Plain functions, so the tests can run them.
 'use strict';
 const path = require('path');
-const state = require('./state.js');
+const state = require('./state.ts');
 const NOTES = state.shown(path.join(state.dir(), 'lead-notes', 'notes.md'));
 const NOTES_PROMPT = 'Your conversation is about to be cleared to keep it small. First rewrite your handoff notes in ' + NOTES +
   ': at most 40 lines, in plain words, each line dated. Keep only what the board, the pull requests and a huddle cannot tell a fresh Lead: ' +

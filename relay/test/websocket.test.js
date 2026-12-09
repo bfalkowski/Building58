@@ -1,10 +1,10 @@
-// relay/websocket.js on its own: the handshake key from RFC 6455, and each way a frame from the page can be
+// relay/websocket.ts on its own: the handshake key from RFC 6455, and each way a frame from the page can be
 // right or wrong. A page's frames are masked, so the tests build them the way a browser does.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
 const { EventEmitter } = require('node:events');
-const { reader, acceptKey, frame, accept, MAX_MESSAGE } = require('../websocket.js');
+const { reader, acceptKey, frame, accept, MAX_MESSAGE } = require('../websocket.ts');
 
 const mask = Buffer.from([1, 2, 3, 4]);
 function fromPage(opcode, payload, options) {

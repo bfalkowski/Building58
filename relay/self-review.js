@@ -10,7 +10,7 @@
 // A Dev with no readable transcript, or a commit time git cannot give, holds nothing. The 30 minute hand-over to the person is
 // ticket 1329. Transcript lines are read for the time, the skill name and the role of the line only; no words are kept.
 'use strict';
-const skillSteps = require('./skill-steps.js');
+const skillSteps = require('./skill-steps.ts');
 
 const SKILL = skillSteps.SELF_REVIEW;
 const WAITING = 'Waiting for the Dev\'s code-review.';

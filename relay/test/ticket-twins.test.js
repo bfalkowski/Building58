@@ -6,7 +6,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const H = require('./helpers.js');
-const { likelyTwins } = require('../ticket-twins.js');
+const { likelyTwins } = require('../ticket-twins.ts');
 
 const t = (id, title, body, extra) => Object.assign({ id, title, body: body || '', status: 'triage', repo: '/r' }, extra);
 

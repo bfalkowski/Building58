@@ -1,10 +1,10 @@
 'use strict';
-// The screen of a session (relay/screen.js) read with real terminal output, and a known prompt found from the
+// The screen of a session (relay/screen.ts) read with real terminal output, and a known prompt found from the
 // rows in view (relay/known-prompts.js). The raw bytes of each case contain the prompt's text, and only the
 // rows in view say whether it is on the screen now.
 const test = require('node:test');
 const assert = require('node:assert');
-const screens = require('../screen.js');
+const screens = require('../screen.ts');
 const known = require('../known-prompts.js');
 
 const MENU = 'Teach auto mode about your environment?\r\n❯ 1. Yes\r\n  2. Not now\r\n  3. Don\'t show again\r\nEnter to confirm · Esc to cancel';

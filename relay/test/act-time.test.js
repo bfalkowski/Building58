@@ -2,7 +2,7 @@
 // What a session's last hook time becomes across a relay restart (T-236, T-286).
 const test = require('node:test');
 const assert = require('node:assert');
-const { savedActAt, takenBackActAt } = require('../act-time.js');
+const { savedActAt, takenBackActAt } = require('../act-time.ts');
 
 test('a session with a hook saves the time of its last hook', () => {
   assert.strictEqual(savedActAt({ hooked: true, lastActAt: 1000 }), 1000);
