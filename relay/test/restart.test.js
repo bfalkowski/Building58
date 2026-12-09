@@ -334,7 +334,7 @@ test('the demo keeps its sessions in a list of its own', async (t) => {
   await R.call('POST', '/terminals', { cwd: R.home });
   await until(() => fs.existsSync(own), 'its own list');
   assert.ok(!fs.existsSync(path.join(R.home, '.office-world', 'sessions.json')), 'the room\'s list is untouched');
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'office.js'), 'utf8'), /DEMO_ENV = \{ RELAY_RESUME: '0', RELAY_SESSIONS_FILE:/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'office.ts'), 'utf8'), /DEMO_ENV = \{ RELAY_RESUME: '0', RELAY_SESSIONS_FILE:/);
 });
 
 test('the supervisor says so when the relay cannot start', async () => {

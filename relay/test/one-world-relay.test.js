@@ -106,7 +106,7 @@ test('relay/world.ts starts the world on its own port', async (t) => {
   const freePort = () => new Promise((ok) => { const srv = net.createServer().listen(0, '127.0.0.1', () => { const p = srv.address().port; srv.close(() => ok(p)); }); });
   const start = async (port) => {
     fs.writeFileSync(path.join(r, 'garden', 'world.json'), JSON.stringify({ name: 'the garden', channel: 'yard', port }));
-    const child = spawn(bun(), [path.join(__dirname, '..', 'world.js'), 'garden'], { env: { ...env, HOME: home, HOST: '127.0.0.1', RELAY_ROOT: r, RELAY_KEY: 'test-key', RELAY_RESUME: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(bun(), [path.join(__dirname, '..', 'world.ts'), 'garden'], { env: { ...env, HOME: home, HOST: '127.0.0.1', RELAY_ROOT: r, RELAY_KEY: 'test-key', RELAY_RESUME: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
     const ended = new Promise((ok) => child.once('exit', ok));
     children.push(async () => {
       if (child.exitCode !== null || child.signalCode) return;
