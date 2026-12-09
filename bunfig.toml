@@ -1,0 +1,6 @@
+# Bun installs a missing package from the npm registry on its own when it finds no node_modules folder,
+# at the newest version, past bun.lock and article 9's list. The room never wants that: a missing package
+# is an error to fix with an install. This holds for Bun started in this folder. The git hooks also pass
+# --no-install, since git runs them from wherever the commit is made.
+[install]
+auto = "disable"
