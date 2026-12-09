@@ -350,7 +350,7 @@
           "Autopilot"
         ],
         "summary": "Answer gate",
-        "description": "The round-3 gate: {\"pr\", \"id\", \"answer\"}, the PR link, a finding's id such as f1, and \"fix\" or \"follow-up\", as ticket.js gate sends it. A technical finding takes the Lead's token, a functional one the PM's, and the person's key answers either. See The round-3 gate.\n\nTokens: the relay key, and the token of a PM, the Lead. A route a token reaches can still refuse it, as the description says.",
+        "description": "The round-3 gate: {\"pr\", \"id\", \"answer\"}, the PR link, a finding's id such as f1, and \"fix\" or \"follow-up\", as ticket.ts gate sends it. A technical finding takes the Lead's token, a functional one the PM's, and the person's key answers either. See The round-3 gate.\n\nTokens: the relay key, and the token of a PM, the Lead. A route a token reaches can still refuse it, as the description says.",
         "operationId": "answerGate",
         "x-tokens": [
           "a PM",
@@ -402,7 +402,7 @@
           "Autopilot"
         ],
         "summary": "Post verdict",
-        "description": "A reviewer's verdict on the PR it reviews: {\"kind\": \"merge\"} or \"fix\", as ticket.js verdict sends it. Only a reviewer's token.\n\nTokens: the relay key, and the token of a reviewer. A route a token reaches can still refuse it, as the description says.",
+        "description": "A reviewer's verdict on the PR it reviews: {\"kind\": \"merge\"} or \"fix\", as ticket.ts verdict sends it. Only a reviewer's token.\n\nTokens: the relay key, and the token of a reviewer. A route a token reaches can still refuse it, as the description says.",
         "operationId": "postVerdict",
         "x-tokens": [
           "a reviewer"
@@ -3285,7 +3285,7 @@
           "Standing rules"
         ],
         "summary": "Get rules",
-        "description": "The standing rules, each with id, text, reason, until (a date, or null for until the person removes it), ended and addedAt. Any session's token can read it (ticket.js rules). See Standing rules.\n\nTokens: the relay key, and the token of any session, the COO, the security officer. A route a token reaches can still refuse it, as the description says.",
+        "description": "The standing rules, each with id, text, reason, until (a date, or null for until the person removes it), ended and addedAt. Any session's token can read it (ticket.ts rules). See Standing rules.\n\nTokens: the relay key, and the token of any session, the COO, the security officer. A route a token reaches can still refuse it, as the description says.",
         "operationId": "getRules",
         "x-tokens": [
           "any session",
@@ -4521,7 +4521,7 @@
           "Tickets"
         ],
         "summary": "Create ticket",
-        "description": "File a ticket. The body needs a title, and can have body, priority, repo, kind, labels, blockedBy and shapes. The answer has the new ticket. The relay takes zero-width characters and bidi controls out of the title and body, here, in an edit and when it reads an issue from GitHub, so none reaches a brief. A ticket of kind jam is filed at high priority, first among the high ones, whatever priority says (Kind). When the same repo already has an open ticket with the same title, the answer is that ticket, with duplicate: true, and nothing new is filed. For a session's token, a rejected ticket counts too. A Dev's token must send priority and kind: without them the answer is 400 bad_priority or bad_kind, naming the allowed values. A title Follow-ups of PR 12 from a Dev must be priority low, and a second one for the same PR and repo gets 409 follow_ups_exist (for any session) with ticket, the id of the first (see Filing). A session's ticket gets 429 triage_full when Triage holds 100, and 429 pr_tickets_full, with ticket, the id of the first, when the PR of the session already has 3 tickets (see Filing). A session's ticket names the repo of the folder it works in. When that repo is not the room's own and the room has no ticket for it, the ticket is still filed, and the answer has a warning that names the repo, which ticket.js create prints.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.",
+        "description": "File a ticket. The body needs a title, and can have body, priority, repo, kind, labels, blockedBy and shapes. The answer has the new ticket. The relay takes zero-width characters and bidi controls out of the title and body, here, in an edit and when it reads an issue from GitHub, so none reaches a brief. A ticket of kind jam is filed at high priority, first among the high ones, whatever priority says (Kind). When the same repo already has an open ticket with the same title, the answer is that ticket, with duplicate: true, and nothing new is filed. For a session's token, a rejected ticket counts too. A Dev's token must send priority and kind: without them the answer is 400 bad_priority or bad_kind, naming the allowed values. A title Follow-ups of PR 12 from a Dev must be priority low, and a second one for the same PR and repo gets 409 follow_ups_exist (for any session) with ticket, the id of the first (see Filing). A session's ticket gets 429 triage_full when Triage holds 100, and 429 pr_tickets_full, with ticket, the id of the first, when the PR of the session already has 3 tickets (see Filing). A session's ticket names the repo of the folder it works in. When that repo is not the room's own and the room has no ticket for it, the ticket is still filed, and the answer has a warning that names the repo, which ticket.ts create prints.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.",
         "operationId": "createTicket",
         "x-tokens": [
           "any session"
