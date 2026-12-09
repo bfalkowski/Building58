@@ -56,7 +56,7 @@ test('moving copies away keeps their folders and content, leaves other files, an
 
 test('lint ignores an untracked copy of a tracked file, and not another new file', async (t) => {
   const root = path.join(__dirname, '..', '..');
-  const copy = path.join(root, 'relay', 'clean 2.js'), other = path.join(root, 'relay', 'zz-icloud-new.js');
+  const copy = path.join(root, 'relay', 'server 2.js'), other = path.join(root, 'relay', 'zz-icloud-new.js');
   t.after(() => { fs.rmSync(copy, { force: true }); fs.rmSync(other, { force: true }); });
   fs.writeFileSync(copy, 'let a = ;\n'); fs.writeFileSync(other, 'let a = ;\n');
   const eslint = new ESLint({ cwd: root });

@@ -1,4 +1,4 @@
-// What Exhibit says about a PR, for Autopilot's level 6 check (relay/autopilot-plan.js).
+// What Exhibit says about a PR, for Autopilot's level 6 check (relay/autopilot-plan.ts).
 // The nightly Exhibit workflow posts no comment. It stores each exhibit on the exhibit-data branch at prs/N/<head commit>.json
 // (.github/workflows/exhibit.yml). The relay reads the file for the PR's current head through the GitHub API.
 // verdictOf(stored, want) -> { verdict, commit } when the stored exhibit is for the PR, head and repo asked for, or null.

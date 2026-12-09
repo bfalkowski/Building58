@@ -1,5 +1,5 @@
 'use strict';
-// Claude Code's own prompts (relay/known-prompts.js) on a real relay with the fake claude: the room answers a
+// Claude Code's own prompts (relay/known-prompts.ts) on a real relay with the fake claude: the room answers a
 // known prompt with its safe choice, logs a news-behind-menu jam, and delivers the message held behind it. A
 // menu it does not know is never answered: it shows in Needs you, with its words, once it has been open
 // RELAY_MENU_WAIT_MS (5 minutes by default). Seen on 2026-11-25: four Devs sat for an hour behind
@@ -7,7 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, until, sleep } = require('./helpers.js');
-const known = require('../known-prompts.js');
+const known = require('../known-prompts.ts');
 
 const POINTER = /GOT\[[^\]a-z]{0,8}The room chat board has/;
 const SCREEN = 'Teachautomodeaboutyourenvironment?❯1.Yes2.Notnow3.Don\'tshowagain';

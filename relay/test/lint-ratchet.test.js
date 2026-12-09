@@ -1,4 +1,5 @@
-// The lint rules hold only while nobody loosens them: eslint-suppressions.json may only go down.
+// The lint rules hold only while nobody loosens them: eslint-suppressions.json may only go down. A relay file
+// moved from .js to .ts keeps the count it had as .js (docs/constitution.md article 14).
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -14,7 +15,8 @@ function raised(before, after) {
   const out = [];
   for (const [file, rules] of Object.entries(after)) {
     for (const [rule, { count }] of Object.entries(rules)) {
-      const was = (before[file] && before[file][rule] && before[file][rule].count) || 0;
+      const old = before[file] || (/\.ts$/.test(file) && !after[file.replace(/\.ts$/, '.js')] ? before[file.replace(/\.ts$/, '.js')] : null);
+      const was = (old && old[rule] && old[rule].count) || 0;
       if (count > was) out.push(file + ' ' + rule + ': ' + was + ' to ' + count);
     }
   }
@@ -28,6 +30,8 @@ test('a count that went up or a new file is found, and a count that went down is
   assert.deepStrictEqual(raised(before, { 'a.js': { 'local/no-comments': { count: 4 } } }), ['a.js local/no-comments: 3 to 4']);
   assert.deepStrictEqual(raised(before, { 'c.js': { 'local/no-comments': { count: 1 } } }), ['c.js local/no-comments: 0 to 1']);
   assert.deepStrictEqual(raised(before, { 'a.js': { 'no-undef': { count: 1 } } }), ['a.js no-undef: 0 to 1']);
+  assert.deepStrictEqual(raised(before, { 'a.ts': { 'local/no-comments': { count: 3 } } }), [], 'a file moved to .ts keeps its count');
+  assert.deepStrictEqual(raised(before, { 'a.ts': { 'local/no-comments': { count: 4 } } }), ['a.ts local/no-comments: 3 to 4'], 'and may not raise it');
 });
 
 test('no count in eslint-suppressions.json is higher than at the merge base with main', (t) => {

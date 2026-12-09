@@ -22,7 +22,7 @@
 //     (relay/icloud-copies.js), is no change: it holds nothing, and Needs you names it. Commits the PR's head on GitHub already has count as pushed, whatever the checkout's
 //     copies of the remote branches say: a push from outside the room leaves those stale.
 //     Autopilot (relay/autopilot.js) does not hand a task over for commits that are not pushed until they
-//     have been there GRACE_MS, 5 minutes, since it first saw them (leftOutStep in relay/autopilot-plan.js),
+//     have been there GRACE_MS, 5 minutes, since it first saw them (leftOutStep in relay/autopilot-plan.ts),
 //     unless they change a file under .github/workflows, which only a person pushes (changesWorkflows).
 //     A task handed over for them returns to in_review once unpushedIn says its PR's head has them.
 // holdOf(task, dev, now) -> null, or { act, why }, with a reason word when act is 'person'. act is 'wait'

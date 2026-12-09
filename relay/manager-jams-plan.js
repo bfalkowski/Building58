@@ -7,7 +7,7 @@
 // fix in their own PRs, relay/failures.js), not stalls fixed by hand, so they are no cause. Metrics skips the same four
 // signatures (relay/metrics-plan.js). Pause notes are still counted here, on purpose.
 'use strict';
-const { oneLine, keepLines } = require('./clean.js');
+const { oneLine, keepLines } = require('./clean.ts');
 
 const DAY = 24 * 60 * 60 * 1000;
 const BURST = 3;

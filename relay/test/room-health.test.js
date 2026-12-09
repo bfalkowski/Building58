@@ -1,5 +1,5 @@
 // The Health floor of Metrics: the sample read from made-up /sys/fs/cgroup and /proc folders
-// (relay/room-health.js, relay/room-procs.js), the numbers made from it (relay/health-plan.ts), the Needs you
+// (relay/room-health.ts, relay/room-procs.ts), the numbers made from it (relay/health-plan.ts), the Needs you
 // item for memory (relay/needs-you-plan.js), and the route on a real relay.
 'use strict';
 const test = require('node:test');
@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const plan = require('../health-plan.ts');
-const { sampleOf } = require('../room-health.js');
+const { sampleOf } = require('../room-health.ts');
 const needs = require('../needs-you-plan.js');
 const { relay } = require('./helpers.js');
 

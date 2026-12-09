@@ -13,7 +13,7 @@ const files = require('./store.js');
 const tasks = require('./tasks.js');
 const chat = require('./chat.js');
 const steps = require('./update-steps.js');
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 const { scrub } = require('./scrub.ts');
 
 const FILE = state.file('rollback-tickets.json', 'RELAY_ROLLBACK_TICKETS_FILE');

@@ -1,4 +1,4 @@
-// The push hold in a task repo that does not use .githooks (T-221): relay/push-hold-hooks.js points the
+// The push hold in a task repo that does not use .githooks (T-221): relay/push-hold-hooks.ts points the
 // task's worktree at a hooks folder that runs the hold, then the repo's own hooks.
 'use strict';
 const { test } = require('node:test');

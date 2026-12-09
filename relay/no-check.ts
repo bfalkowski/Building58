@@ -1,4 +1,4 @@
-// Acts on one step of noCheckStep (relay/autopilot-plan.js): closes and reopens a PR whose head has
+// Acts on one step of noCheckStep (relay/autopilot-plan.ts): closes and reopens a PR whose head has
 // no check, and hands the task over when that fails. The calls come in as arguments, so the tests
 // can stub them.
 

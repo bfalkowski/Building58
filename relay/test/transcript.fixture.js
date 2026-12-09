@@ -6,7 +6,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const seatBoundary = require('../seat-boundary.js');
+const seatBoundary = require('../seat-boundary.ts');
 
 // Each usage line is for one request: 1000 input, 2000 written to the 1 hour cache, 10000 read from it,
 // 500 out. At Claude Opus 5.5 prices that is (1000*4 + 2000*8 + 10000*0.2 + 500*20) / 1e6 = 0.032 dollars.

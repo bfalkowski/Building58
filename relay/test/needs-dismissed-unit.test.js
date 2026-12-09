@@ -1,5 +1,5 @@
 'use strict';
-// The dismissed list (relay/needs-dismissed.js) with no relay: ids of items with nothing else to tell them apart,
+// The dismissed list (relay/needs-dismissed.ts) with no relay: ids of items with nothing else to tell them apart,
 // and which dismissal goes first when the list is full.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -9,7 +9,7 @@ const path = require('path');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dismissed-'));
 process.env.RELAY_NEEDS_DISMISSED_FILE = path.join(dir, 'd.json');
-const d = require('../needs-dismissed.js');
+const d = require('../needs-dismissed.ts');
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 test('two items of one kind with no session, task, ticket or PR get different ids, so one dismissal hides one', () => {

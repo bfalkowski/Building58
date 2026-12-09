@@ -23,7 +23,7 @@ const pr = (n) => 'https://github.com/o/r/pull/' + n;
 writeAnswers(ghDir, JSON.stringify({ api: { 'repos/o/r/issues/21/comments': [] } }));
 const fake = { all: () => [], leadOf: () => null, notSafeToType: () => 'ended', onWork: () => {}, onEnd: () => {}, find: () => null, typeIfSafe: () => {} };
 require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
-const sessionPrs = require('../session-prs.js');
+const sessionPrs = require('../session-prs.ts');
 const prComments = require('../pr-comments.js');
 const stuck = require('../stuck.js');
 test.after(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));

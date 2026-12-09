@@ -21,7 +21,7 @@
 //   Either review waits for the pipeline. While it waits, no desk is used: the relay asks gh. A red
 //   pipeline starts no review, and the Dev is told once for each commit. A push that turns it green
 //   starts the review then.
-//   Either review also waits for the Dev's own code-review (relay/self-review.js, passes): until the Dev's transcript shows a
+//   Either review also waits for the Dev's own code-review (relay/self-review.ts, passes): until the Dev's transcript shows a
 //   call of the pre-PR review skill after the head's last commit of its own, the relay types the skill into the Dev's
 //   session once for each head and the PR's line says it waits. A merge of main alone needs none. The hand-over to the
 //   person after 30 minutes is ticket 1329.
@@ -68,17 +68,17 @@ const { samePr } = require('./desk.js');
 const tasks = require('./tasks.js');
 const checkouts = require('./checkouts.js');
 const delivery = require('./delivery.js');
-const { claim } = require('./lockfile.js');
-const reviewHistory = require('./review-history.js');
+const { claim } = require('./lockfile.ts');
+const reviewHistory = require('./review-history.ts');
 const prComments = require('./pr-comments.js');
-const { keepLines, oneLine } = require('./clean.js');
+const { keepLines, oneLine } = require('./clean.ts');
 const door = require('./gh.js');
 const conflictText = require('./conflict-text.ts');
 const { PR_URL, prBrief, followBrief, followUps, followUpOwed } = require('../office/reviews.js');
 const config = require('./config.js');
 const pipeline = require('./pipeline.js');
 const mainMerge = require('./main-merge.ts');
-const selfReview = require('./self-review.js');
+const selfReview = require('./self-review.ts');
 const seatSteps = require('./seat-steps.js');
 const fs = require('fs');
 const { execFile } = require('child_process');

@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const plugins = require('../plugins.js');
+const plugins = require('../plugins.ts');
 const config = require('../config.js');
 
 const root = path.join(__dirname, '..', '..');

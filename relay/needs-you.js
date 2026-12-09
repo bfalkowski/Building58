@@ -37,7 +37,7 @@ const oldRelays = require('./old-relays.js');
 const claudeVersion = require('./claude-version.ts');
 const mainCi = require('./main-ci.js');
 const stuck = require('./stuck.js');
-const dismissed = require('./needs-dismissed.js');
+const dismissed = require('./needs-dismissed.ts');
 
 const FRESH_MS = 60 * 1000;
 const UNDELIVERED = Number(process.env.RELAY_UNDELIVERED_MS) > 0 ? Number(process.env.RELAY_UNDELIVERED_MS) : 15 * 60 * 1000;
@@ -108,7 +108,7 @@ function stateOf(channel, now, lastReport) {
     .filter((d) => d.target && !d.typed && d.blocked && !NOT_STUCK.has(d.blocked) && d.savedAt && now - d.savedAt > UNDELIVERED)
     .sort((a, b) => a.savedAt - b.savedAt)
     .map((d) => ({ terminal: d.target, who: chat.nameOf(terminal.find(channel, d.target)), minutes: Math.floor((now - d.savedAt) / 60000), why: delivery.whyWaits(d.blocked) }));
-  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), mainFixes: require('./main-red.js').needsOf(channel), behind: require('./relay-behind.js').behindOf(now), writes: require('./tickets.js').writeErrors(channel, now), unread: require('./tickets.js').unreadNotes(channel), changed: require('./tickets.js').changedOnGitHub(channel), triage: require('./tickets.js').triagedOf(channel), oomKills: require('./metrics.js').oomKills(now), memory: require('./room-health.js').needsOf(now), claude: claudeVersion.current(), signIn: require('./pause.js').signInOf(), skills: require('./skills.js').lacking(), leadStuck: require('./lead-stuck.js').passedOf(channel), flakes: require('./flake.js').waitingOf(channel), managerNotes: require('./manager-watch.js').needsItems(channel), incidents: require('./incidents.js').needsOf(channel, now) };
+  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), mainFixes: require('./main-red.js').needsOf(channel), behind: require('./relay-behind.js').behindOf(now), writes: require('./tickets.js').writeErrors(channel, now), unread: require('./tickets.js').unreadNotes(channel), changed: require('./tickets.js').changedOnGitHub(channel), triage: require('./tickets.js').triagedOf(channel), oomKills: require('./metrics.js').oomKills(now), memory: require('./room-health.ts').needsOf(now), claude: claudeVersion.current(), signIn: require('./pause.js').signInOf(), skills: require('./skills.js').lacking(), leadStuck: require('./lead-stuck.ts').passedOf(channel), flakes: require('./flake.js').waitingOf(channel), managerNotes: require('./manager-watch.js').needsItems(channel), incidents: require('./incidents.js').needsOf(channel, now) };
 }
 
 function itemsOf(channel, now, lastReport) {

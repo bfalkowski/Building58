@@ -104,7 +104,7 @@ test('an open item is kept across a relay restart', async () => {
 });
 
 test('a task with an open item gets no stall hand-over, and Autopilot says it waits on the person', async () => {
-  const plan = require('../autopilot-plan.js');
+  const plan = require('../autopilot-plan.ts');
   const idle = { devBusy: false, reviewing: false, waitsOnCi: false, waitsForDesk: false };
   assert.strictEqual(plan.stalls(Object.assign({ waitsOnPerson: false }, idle)), true);
   assert.strictEqual(plan.stalls(Object.assign({ waitsOnPerson: true }, idle)), false);

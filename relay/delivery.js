@@ -69,7 +69,7 @@ const files = require('./store.js');
 const terminal = require('./terminal.js');
 const pause = require('./pause.js');
 const config = require('./config.js');
-const { claim } = require('./lockfile.js');
+const { claim } = require('./lockfile.ts');
 const { TOLD_CHECK, TOLD_HOLD } = require('./stop-verdict.js');
 
 const FILE = state.file('deliveries.json', 'RELAY_DELIVERIES_FILE');

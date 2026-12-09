@@ -8,8 +8,8 @@
 const { EventEmitter } = require('events');
 const state = require('./state.ts');
 const files = require('./store.js');
-const { claim } = require('./lockfile.js');
-const { oneLine } = require('./clean.js');
+const { claim } = require('./lockfile.ts');
+const { oneLine } = require('./clean.ts');
 const { JAM_KINDS } = require('./metrics-plan.js');
 
 const OWNERS = {

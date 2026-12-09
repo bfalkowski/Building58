@@ -60,8 +60,8 @@ const TIMEOUT = () => (Number(process.env.RELAY_GAME_TIMEOUT_MS) >= 1 ? Number(p
 const BRIEF_RETRY = 300, BRIEF_GIVE_UP = 10 * 60 * 1000;
 const KEEP_PAST = 50;
 
-const roundSeats = require('./round-seats.js');
-const seatBoundary = require('./seat-boundary.js');
+const roundSeats = require('./round-seats.ts');
+const seatBoundary = require('./seat-boundary.ts');
 const seatSteps = require('./seat-steps.js');
 const SPEND_EVERY = () => (Number(process.env.RELAY_SEAT_SPEND_MS) >= 50 ? Number(process.env.RELAY_SEAT_SPEND_MS) : 5000);
 

@@ -17,7 +17,7 @@ const gh = require('./gh.js');
 const jams = require('./jams.js');
 const pipeline = require('./pipeline.js');
 const failures = require('./failures.js');
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 const plan = require('./flake-plan.ts');
 
 const FILE = state.file('flake-reruns.json', 'RELAY_FLAKE_FILE');

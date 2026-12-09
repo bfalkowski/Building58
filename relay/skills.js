@@ -209,7 +209,7 @@ function missingText() {
   const { skills, plugins } = installed();
   const missing = [...new Set(ROLES.flatMap(wanted))].filter((n) => n.includes(':') && !skills.has(n)).sort();
   if (!missing.length) return '';
-  const pins = require('./plugins.js').list();
+  const pins = require('./plugins.ts').list();
   const how = [...new Set(missing.map((n) => n.includes(':') ? n.split(':')[0] : null).filter((p) => p && !plugins.has(p)))].map((p) => {
     const k = pins.plugins.find((x) => x.name === p);
     if (!k) return '/plugin install ' + p;
@@ -226,7 +226,7 @@ const inContainer = () => (process.env.RELAY_IN_CONTAINER ? process.env.RELAY_IN
 
 function lacking() {
   if (process.env.RELAY_NEEDS_SKILLS === '0') return null;
-  const pl = require('./plugins.js');
+  const pl = require('./plugins.ts');
   const { skills: have, plugins } = installed(), dir = claudeDir();
   const roles = ROLES.map((role) => ({ role, names: wanted(role).filter((n) => n.includes(':') && !have.has(n)) })).filter((r) => r.names.length);
   const pins = pl.list().plugins;

@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync, execFile } = require('child_process');
-const { gateOf, GATE_MINUTES } = require('../round-gate.js');
+const { gateOf, GATE_MINUTES } = require('../round-gate.ts');
 const { sameOwnChanges, noteMerge, roundsLine } = require('../main-merge.ts');
 
 const F = [{ id: 'a', tag: 'technical' }, { id: 'b', tag: 'functional' }];

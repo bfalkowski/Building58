@@ -75,7 +75,7 @@
 // and so does a read of the issue that shows what the write wanted, such as an issue closed by hand, or that comes
 // after the wait. The tries are kept until a write goes through, so the next failure waits longer still.
 'use strict';
-const { keepLines, oneLine, noHidden } = require('../clean.js');
+const { keepLines, oneLine, noHidden } = require('../clean.ts');
 const { execFileSync } = require('child_process');
 const door = require('../gh.js');
 const crypto = require('crypto');

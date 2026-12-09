@@ -11,7 +11,7 @@ const jams = require('./jams.js');
 const tasks = require('./tasks.js');
 const floor = require('./floor.js');
 const crypto = require('crypto');
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 const { JAM_KINDS } = require('./metrics-plan.js');
 
 const MAY_HAND_BACK = ['stalled', 'dev-gone', 'conflict-dropped', 'main-kept-moving', 'merge-failed'];

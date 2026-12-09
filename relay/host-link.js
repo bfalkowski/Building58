@@ -10,7 +10,7 @@
 // is not this relay's, connect() says so in the log, versionGap() tells the Update panel, and a message
 // the host's version does not know is not sent.
 // versions() gives the relay's and the host's (null before the host answers), and held() the sessions this relay thinks
-// it has, taken back or waiting to be, for the Health floor of Metrics (relay/uptime-plan.js).
+// it has, taken back or waiting to be, for the Health floor of Metrics (relay/uptime-plan.ts).
 'use strict';
 const net = require('net');
 const host = require('./session-host.js');

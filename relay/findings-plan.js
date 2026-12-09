@@ -9,7 +9,7 @@
 //
 // A ticket id is the text the ticket store gave and is never read as digits (relay/ticket-stores).
 'use strict';
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 const { LABELS } = require('../office/reviews.js');
 
 const NAMES = LABELS.map((l) => l[0]);

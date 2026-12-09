@@ -7,7 +7,7 @@
 //
 // Like the terminal, this answers only the room page on this machine, while RELAY_TERMINAL=1.
 'use strict';
-const { oneLine, noHidden } = require('./clean.js');
+const { oneLine, noHidden } = require('./clean.ts');
 const { execFile } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');

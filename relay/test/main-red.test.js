@@ -1,4 +1,4 @@
-// A red main (relay/main-red.js, relay/main-red-plan.js): a known flake on main is rerun once and not twice, Autopilot starts
+// A red main (relay/main-red.js, relay/main-red-plan.ts): a known flake on main is rerun once and not twice, Autopilot starts
 // the ticket that names the failing test and not the next ticket in order, with no such ticket one is filed high, and a second
 // red after the rerun keeps the fix first and shows the Needs you item. Pure parts on made-up data, then through a real relay
 // with a fake `claude` and a fake `gh`.
@@ -9,8 +9,8 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, removeDir, until, writeAnswers } = require('./helpers.js');
-const plan = require('../main-red-plan.js');
-const autopilot = require('../autopilot-plan.js');
+const plan = require('../main-red-plan.ts');
+const autopilot = require('../autopilot-plan.ts');
 
 const RUN = 'https://github.com/acme/widgets/actions/runs/42';
 const TEST = 'the first coffee after the swap compiles no shader';

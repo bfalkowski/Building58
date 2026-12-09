@@ -1,9 +1,9 @@
 // What the Health floor of Metrics reads about the container and the session host (relay/session-host.js) from
-// /proc (RELAY_PROC_DIR in the tests), for relay/uptime-plan.js:
+// /proc (RELAY_PROC_DIR in the tests), for relay/uptime-plan.ts:
 //   bootOf(dir)            when the container started, in ms: the machine's boot time (btime in /proc/stat) plus the
 //                          start of process 1, which is what a container runs first. null when /proc has neither.
 //   startOf(dir, pid)      when a process started, in ms, the same way
-//   hostOf(dir, procs, socket, parent)  the session host's row, or null when none runs. procs is relay/room-procs.js
+//   hostOf(dir, procs, socket, parent)  the session host's row, or null when none runs. procs is relay/room-procs.ts
 //                          readAll(). The host is the node process running session-host.js with the socket the supervisor
 //                          named, and with none named (a relay that started its own host), the one that is parent's child.
 //                          memoryKb and peakKb are its VmRSS and VmHWM, cpuMs its user and system time, openFiles the

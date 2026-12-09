@@ -2,7 +2,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { partOf, laterOf, owed, prText } = require('../parts.js');
+const { partOf, laterOf, owed, prText } = require('../parts.ts');
 
 const t = (id, status, blockedBy) => ({ id, status, blockedBy: blockedBy || [] });
 

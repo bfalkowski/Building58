@@ -3,7 +3,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { sortBrief } = require('../pm-check-brief.js');
+const { sortBrief } = require('../pm-check-brief.ts');
 const trust = require('../pm-trust.js');
 
 const board = [

@@ -6,7 +6,7 @@
 //
 // While it is on, every RELAY_AUTOPILOT_TICK_MS (20 seconds):
 //   0. A task the person started gets only its Dev back, for a fix or a conflict (lookAtPersons), never a merge or a move.
-//   1. Each task's PR is read with gh pr view, and relay/autopilot-plan.js says what to do with it:
+//   1. Each task's PR is read with gh pr view, and relay/autopilot-plan.ts says what to do with it:
 //      merge it, mark its task done, tell its Dev to merge main for a conflict (once more if a turn ends at
 //      the same head, then the person decides: askToMergeMain), bring back its Dev when
 //      a fix, a conflict or untold review news needs one and none runs (bringBack), hand it to the person (Waiting on you,
@@ -16,7 +16,7 @@
 //      only a person merges is still read at each look (follow): its reason follows its review, CI and
 //      GitHub, and says ready for your merge when the same merge test passes. It is never merged here.
 //      Commits not pushed wait RELAY_LEFT_OUT_MS (5 minutes) from the first look that saw them before the
-//      hand-over, unless they change a workflow file (leftOutStep in relay/autopilot-plan.js). A task handed over
+//      hand-over, unless they change a workflow file (leftOutStep in relay/autopilot-plan.ts). A task handed over
 //      for them returns to in_review at the first look that finds the PR's head holding them (handBackWhenPushed),
 //      with a handed-over jam by the relay.
 //   1a. While a review that was just posted is being read (judgePost), its verdict is not yet counted, so the look before it
@@ -24,7 +24,7 @@
 //      in that time waits instead (mergeTest).
 //   1b. A verdict saved after its review was posted is linked at once (giveVerdict). A verdict still unposted after 5 minutes
 //      (RELAY_AUTOPILOT_LATE_MS), in a room where Autopilot is on and on a PR whose task is not done, is looked for on GitHub every 3 minutes and linked when its review is there (findPost).
-//   1c. While the newest push run on a PR's base failed (relay/main-ci.js), it merges there only a PR whose ticket fixes the red (relay/main-red-plan.js
+//   1c. While the newest push run on a PR's base failed (relay/main-ci.js), it merges there only a PR whose ticket fixes the red (relay/main-red-plan.ts
 //      fixes), or a PR whose checks all started after the red run started and all passed. Any other PR with a merge verdict waits, and its line says
 //      "Waiting: main is red (<test>), only its fix merges". PRs are looked at in Board order of their tickets, so when main is green the waiting ones merge in that
 //      order, each on its own checks as always. A person's own merge is not held.
@@ -42,7 +42,7 @@
 // counts once its review is posted, and covers only the commit the reviewer read. After MAX_ROUNDS verdicts that still say fix, the person decides.
 // Fix it (POST /autopilot/fix, decideFix): the person, or the Lead under its merge rung, decides a finding a merge
 // review marked non-blocking must be fixed. That is a fix verdict on the reviewed commit, which lifts the push hold.
-// Through a merge queue (relay/merge-queue.js): when gh pr merge adds the PR to GitHub's queue and does not merge it, the task moves to
+// Through a merge queue (relay/merge-queue.ts): when gh pr merge adds the PR to GitHub's queue and does not merge it, the task moves to
 // "queued" and waits. It is done, and counts toward Merges a day, only once GitHub says MERGED. If the PR is open and no longer in the queue, the
 // queue removed it: the task goes back to in_review with the reason, its Dev is told which check failed in the group, and the PR is not queued again
 // until it has new commits. When gh cannot say whether it is in the queue, the PR waits queued and is not counted. relay/test/autopilot-queue.test.js checks it.
@@ -72,7 +72,7 @@ const tickets = require('./tickets.js');
 const mainCi = require('./main-ci.js');
 const { redMain } = require('./needs-you-plan.js');
 const mainRed = require('./main-red.js');
-const mainRedPlan = require('./main-red-plan.js');
+const mainRedPlan = require('./main-red-plan.ts');
 const reviews = require('./reviews.js');
 const mainMerge = require('./main-merge.ts');
 const owedFirst = require('./owed-first.ts');
@@ -80,9 +80,9 @@ const prComments = require('./pr-comments.js');
 const update = require('./update.js');
 const pause = require('./pause.js');
 const delivery = require('./delivery.js');
-const { claim } = require('./lockfile.js');
-const plan = require('./autopilot-plan.js');
-const roundGate = require('./round-gate.js');
+const { claim } = require('./lockfile.ts');
+const plan = require('./autopilot-plan.ts');
+const roundGate = require('./round-gate.ts');
 const floor = require('./floor.js');
 const chat = require('./chat.js');
 const { livenessOf, stuckJobsOf } = require('./liveness.js');
@@ -94,12 +94,12 @@ const pushHold = require('./push-hold.js');
 const baseRefOf = require('./base-ref.ts');
 const pipeline = require('./pipeline.js');
 const noCheckRun = require('./no-check.ts');
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 const conflictText = require('./conflict-text.ts');
 
 const FILE = state.file('autopilot.json', 'RELAY_AUTOPILOT_FILE');
 const ghDoor = require('./gh.js');
-const mergeQueue = require('./merge-queue.js');
+const mergeQueue = require('./merge-queue.ts');
 const stuckLog = require('./stuck.js');
 const config = require('./config.js');
 const exhibit = require('./exhibit.js');

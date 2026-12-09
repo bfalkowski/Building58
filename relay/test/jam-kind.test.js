@@ -43,6 +43,6 @@ test('a session files a jam ticket at high priority too, and the PM check puts i
   const r = await R.call('POST', '/tickets', { title: 'Red main', body: 'CI is red on main.', priority: 'low', kind: 'jam' }, token);
   assert.strictEqual(r.status, 201, JSON.stringify(r.body));
   assert.deepStrictEqual([r.body.ticket.kind, r.body.ticket.priority], ['jam', 'high']);
-  const brief = require('../pm-check-brief.js').checkBrief({ ticket: r.body.ticket, all: [r.body.ticket], rung: 1, cli: '/x/ticket.js', minutes: 5 });
+  const brief = require('../pm-check-brief.ts').checkBrief({ ticket: r.body.ticket, all: [r.body.ticket], rung: 1, cli: '/x/ticket.js', minutes: 5 });
   assert.match(brief, /kind jam .*ahead of other high tickets/);
 });

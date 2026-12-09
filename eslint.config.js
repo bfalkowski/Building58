@@ -61,13 +61,13 @@ module.exports = [
     rules: {
       'no-restricted-syntax': ['error', {
         selector: 'Literal[regex.pattern=/\\\\x[01][0-9a-fA-F]|\\\\x[79][fF]/]',
-        message: 'Use oneLine or keepLines from relay/clean.js. Do not copy the control character regex.'
+        message: 'Use oneLine or keepLines from relay/clean.ts. Do not copy the control character regex.'
       }]
     }
   },
   {
     // Removing control characters is what clean.js does, and terminal.js reads terminal escape codes.
-    files: ['relay/clean.js', 'relay/terminal.js'],
+    files: ['relay/clean.ts', 'relay/terminal.js'],
     rules: { 'no-control-regex': 'off', 'no-restricted-syntax': 'off' }
   },
   {

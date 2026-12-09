@@ -28,7 +28,7 @@
 //
 // Like the terminal, this answers only while RELAY_TERMINAL=1.
 'use strict';
-const { oneLine, noHidden } = require('./clean.js');
+const { oneLine, noHidden } = require('./clean.ts');
 const gh = require('./gh.js');
 const fs = require('fs');
 const os = require('os');
@@ -38,7 +38,7 @@ const files = require('./store.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const delivery = require('./delivery.js');
-const { claim } = require('./lockfile.js');
+const { claim } = require('./lockfile.ts');
 
 const FILE = state.file('chat.json', 'RELAY_CHAT_FILE');
 const config = require('./config.js');

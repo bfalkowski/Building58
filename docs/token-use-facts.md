@@ -43,13 +43,13 @@ Cache lifetime: every cache write in all three transcripts is the 1 hour kind
 - PM: 479 of its 491 prompts are `PM check from the relay` (relay/pm-check.js asks before Autopilot starts
   a ticket, relay/pm-sort.js sorts the Board every `pmSortHours`). Each prompt is about 10 000 characters:
   the check text plus the ticket body (up to 2500 characters) plus the open Board, up to 60 lines
-  (`relay/pm-check-brief.js`). Ticket and Board are the last part of the text. Nothing in the room starts
+  (`relay/pm-check-brief.ts`). Ticket and Board are the last part of the text. Nothing in the room starts
   the PM again with a small context: the seat only restarts a PM that ended (`relay/pm-seat.js`). Claude
   Code compacts it by itself, seven times so far, each time from 220k tokens or more.
 - Lead: events (`relay/stuck.js` items, huddle reports, PR watch, review limit) and a heartbeat every
   `leadCheckMinutes` (60). Of 403 prompts, about 260 are `From the relay` stuck or heartbeat prompts, 28 PR
   prompts and 22 chat prompts. Refresh the Lead (`relay/lead-refresh.js`) starts only when the person
-  presses it. `relay/lead-tired.js` shows "needs a refresh" at 70% of the window and starts nothing.
+  presses it. `relay/lead-tired.ts` shows "needs a refresh" at 70% of the window and starts nothing.
 - Manager: 6 of 70 prompts are the relay's daily jam review (`relay/manager-jams.js`). The other 51 are
   `Manager check, every 2 hours.`, typed by the session's own timer, not by any code in this repo. The
   relay's six stall signs (`relay/manager-watch.js`) read the board in the relay and give the manager

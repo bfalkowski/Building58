@@ -66,7 +66,7 @@ test('the folders the room works in are trusted, so a new checkout under one ask
 // ROOM_PLUGINS: each plugin not installed is installed once into the claude volume, and the Skills line says so.
 function fakeRun(dir, log, options) {
   const o = options || {};
-  const pins = require('../plugins.js').list().plugins;
+  const pins = require('../plugins.ts').list().plugins;
   return (cmd, args) => {
     log.push(args.join(' '));
     if (cmd !== 'claude') throw new Error('only claude');
@@ -74,7 +74,7 @@ function fakeRun(dir, log, options) {
       const known = path.join(dir, 'plugins', 'known_marketplaces.json');
       fs.mkdirSync(path.dirname(known), { recursive: true });
       const now = fs.existsSync(known) ? read(known) : {};
-      const markets = require('../plugins.js').list().marketplaces;
+      const markets = require('../plugins.ts').list().marketplaces;
       now[Object.keys(markets).find((k) => markets[k] === args[3])] = {};
       fs.writeFileSync(known, JSON.stringify(now));
       return '';

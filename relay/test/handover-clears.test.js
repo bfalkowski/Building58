@@ -3,7 +3,7 @@
 // red CI or a conflict stayed in Needs you after the cause cleared, until a person moved each card.
 const test = require('node:test');
 const assert = require('node:assert');
-const { handedStillHolds } = require('../autopilot-plan.js');
+const { handedStillHolds } = require('../autopilot-plan.ts');
 
 const OLD = 'a'.repeat(40), NEW = 'b'.repeat(40);
 const green = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];

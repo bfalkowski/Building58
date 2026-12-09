@@ -528,11 +528,11 @@ line in a brief:
 
 | Brake | What the relay does | Enforced in | Test |
 | --- | --- | --- | --- |
-| Merge only on a merge verdict and green checks | Each review gives a verdict, merge or fix, from the reviewer's own token, and a verdict counts once posted and only for the commit the reviewer read. It says fix while any finding is blocking or fix now (article 4). The relay merges only when the latest verdict says merge for the current head, every check on that head passed, GitHub can merge it, and the PR holds all its Dev's work. It names that commit to GitHub, which refuses the merge if the PR moved since. A commit after a merge verdict needs a follow-up review that says merge. A follow-up reads only the commits since the last review, and for a merge of main only how its conflicts were resolved. | `relay/autopilot-plan.js` (`forReviewed`), `relay/merge-hold.js`, `relay/autopilot.js` | `relay/test/autopilot-plan.test.js`, `relay/test/merge-hold.test.js` |
-| Never a PR that changes CLAUDE.md, the constitution or the lint rules | A PR that lists `CLAUDE.md`, `docs/constitution.md`, `eslint.config.js` or `eslint-local.js` among its files, even by a rename, goes to the person in Waiting on you. It is never merged by the relay or the Lead. | `relay/autopilot-plan.js` (`PROTECTED`), and `relay/pr-watch-plan.js` for a PR it did not start | `relay/test/autopilot-plan.test.js`, `relay/test/pr-watch-plan.test.js` |
+| Merge only on a merge verdict and green checks | Each review gives a verdict, merge or fix, from the reviewer's own token, and a verdict counts once posted and only for the commit the reviewer read. It says fix while any finding is blocking or fix now (article 4). The relay merges only when the latest verdict says merge for the current head, every check on that head passed, GitHub can merge it, and the PR holds all its Dev's work. It names that commit to GitHub, which refuses the merge if the PR moved since. A commit after a merge verdict needs a follow-up review that says merge. A follow-up reads only the commits since the last review, and for a merge of main only how its conflicts were resolved. | `relay/autopilot-plan.ts` (`forReviewed`), `relay/merge-hold.js`, `relay/autopilot.js` | `relay/test/autopilot-plan.test.js`, `relay/test/merge-hold.test.js` |
+| Never a PR that changes CLAUDE.md, the constitution or the lint rules | A PR that lists `CLAUDE.md`, `docs/constitution.md`, `eslint.config.js` or `eslint-local.js` among its files, even by a rename, goes to the person in Waiting on you. It is never merged by the relay or the Lead. | `relay/autopilot-plan.ts` (`PROTECTED`), and `relay/pr-watch-plan.ts` for a PR it did not start | `relay/test/autopilot-plan.test.js`, `relay/test/pr-watch-plan.test.js` |
 | The daily merge limit | At most 10 PRs a day (`autopilotMerges` in `relay/config.js`). The PR waits, with the reason on its card, until the next day or until the person merges it. | `relay/autopilot.js` (`MAX_MERGES_A_DAY`) | `relay/test/autopilot-limit.test.js` |
 | The WIP limit | It starts a ticket only while fewer tasks are being built than `RELAY_WIP_LIMIT` (3 by default), counting every task, Autopilot's or not, and one start at a time (`RELAY_AUTOPILOT_AT_ONCE`, 1). It starts only a Ready ticket a person approved, whose blockers are done, that is not on hold or replaced, and that no open design ticket shapes, in Board order, and one at a time. | `relay/autopilot.js`, `relay/tasks.js` (`wipLimit`) | `relay/test/autopilot-desks.test.js` |
-| The review-round limit | After the **Review rounds** the person sets (2 by default, 1 to 5) that still say fix, a failed check, a closed PR or a failed merge, the task goes to Waiting on you with the reason, and the relay leaves it alone. | `relay/autopilot.js`, `relay/autopilot-plan.js` | `relay/test/autopilot-plan.test.js`, `relay/test/autopilot-stuck.test.js` |
+| The review-round limit | After the **Review rounds** the person sets (2 by default, 1 to 5) that still say fix, a failed check, a closed PR or a failed merge, the task goes to Waiting on you with the reason, and the relay leaves it alone. | `relay/autopilot.js`, `relay/autopilot-plan.ts` | `relay/test/autopilot-plan.test.js`, `relay/test/autopilot-stuck.test.js` |
 | The stall hand-over | When nothing moves a task for the stall time (`autopilotStallMinutes` in `relay/config.js`), the relay first nudges a Dev that stopped without a PR, and then hands the task to the person in Waiting on you, leaving the session running. It brings the task back by itself once something moves it. The merge hold (`relay/merge-hold.js`) also hands over a task whose Dev is idle or gone with uncommitted or unpushed work, work git cannot check, or review news it was never told. | `relay/autopilot.js` (`stalled`), `relay/merge-hold.js` | `relay/test/autopilot-stuck.test.js`, `relay/test/autopilot-stall-back.test.js`, `relay/test/merge-hold.test.js` |
 | Rollback | After a merge it pulls main into the relay's own folder, as **Update** does, and starts nothing while that runs. When the supervisor runs with `RELAY_ROLLBACK=1` (off by default) and the relay fails to answer on the new code, it checks out the last good commit and starts again, at most once in a row, and never over changes to tracked files. | `relay/rollback.js`, `relay/supervisor.js` | `relay/test/rollback.test.js` |
 
@@ -576,7 +576,7 @@ one look, not a night.
 
 The rule: while the person's switch **Watch each open PR** is on, every **Watch PRs every**
 seconds (120) the relay reads each task's open PR, its reviews and verdicts, its Dev's session and
-the commits its Dev's checkout has that the PR lacks (`relay/pr-watch.js`, `relay/pr-watch-plan.js`).
+the commits its Dev's checkout has that the PR lacks (`relay/pr-watch.js`, `relay/pr-watch-plan.ts`).
 It asks for a review that is missing within the limit on automatic reviews, tells the Dev about
 blocking findings, a conflict, a failed check or unpushed commits, and tells the Lead about a PR
 that is reviewed, green and clean. It merges nothing. A PR that changes CLAUDE.md, the constitution
@@ -806,13 +806,13 @@ an open failure channel names, once for each commit (`rerun` in `relay/failures.
 stalls the person fixes by hand through the routes that exist. It writes each fix in the jam log, by
 Lead. Through this switch the Lead never merges, never fixes code, and never touches a ticket that
 is started, done or rejected. An item it names on three passes in a row with no action goes on
-Needs you with its reason (`PASSES` in `relay/lead-stuck.js`).
+Needs you with its reason (`PASSES` in `relay/lead-stuck.ts`).
 
 It is off by default and the person can take it back. It is apart from the Lead's other switches and
 gives none of them: starting a ticket still needs the Lead's start rung.
 
 *Today (2026-11-25):* built (ticket 465): **Let the Lead unstick the board** in Settings under The
-Lead, `relay/failures.js`, `relay/lead-stuck.js`, the Lead section of the Metrics page. The relay
+Lead, `relay/failures.js`, `relay/lead-stuck.ts`, the Lead section of the Metrics page. The relay
 opens the shared channel by itself, whatever the switch says. Enforced by
 `relay/test/failures.test.js` and `relay/test/lead-unstick.test.js`.
 
@@ -840,7 +840,7 @@ desks for itself, the Lead and the PM, so workers have 6 of 9. It starts in the 
 and "do not change code" is its brief only. The COO is a separate role that runs only when the
 person presses **Ask the COO**.
 
-*Enforced by:* its own token, which reaches only the routes in `relay/token-routes.js`
+*Enforced by:* its own token, which reaches only the routes in `relay/token-routes.ts`
 (`MANAGER_READS`, `MANAGER_WRITES`) and gets 403 for every other route (`relay/server.js`). It also
 sends the hooks of its own session. That it files tickets only for a cause of jams is the brief only.
 The tests: `relay/test/manager-token.test.js` (the 403 for the rest, no raise, the limit of 2 a day, and
@@ -957,7 +957,7 @@ than the hook trims to.
 Every hook gives up on the relay after one second and always exits 0. All of them run in the
 background except SessionEnd, which runs as the session closes, with a five-second limit. If the
 relay is not there, the hook keeps the event in `hook-queue.jsonl` in the room's state folder
-(`relay/hook-queue.js`), and the next relay applies it if it is less than an hour old.
+(`relay/hook-queue.ts`), and the next relay applies it if it is less than an hour old.
 
 *Enforced by:* `relay/office-hook.js`.
 
@@ -1070,7 +1070,7 @@ Product code in `relay/`, `office/` and `shared/` has no comments outside the he
 the top of a file. Comments go stale, they repeat the code, and a session can use one to excuse a
 workaround. A rule goes in a test or a lint rule, behavior in the tests and the header block (article 10), and
 history in the pull request. Text from a session, a person or GitHub goes through `oneLine` or
-`keepLines` in `relay/clean.js`, so there is one way to clean it. Code waits for the event it
+`keepLines` in `relay/clean.ts`, so there is one way to clean it. Code waits for the event it
 needs, not a fixed time, because a fixed wait is too short on a slow computer and too long on a
 fast one.
 

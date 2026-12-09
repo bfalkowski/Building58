@@ -5,7 +5,7 @@
 // refused. followUps() sorts the open "Follow-ups of PR N" tickets. outcomes() says whether the change of an
 // earlier retro moved its number. noteText() is the retro note for #office.
 'use strict';
-const { oneLine, keepLines } = require('./clean.js');
+const { oneLine, keepLines } = require('./clean.ts');
 const { MEASURES } = require('./improving-plan.js');
 
 const DAY = 24 * 60 * 60 * 1000;

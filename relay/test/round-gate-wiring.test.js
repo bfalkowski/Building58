@@ -9,10 +9,10 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
-const { findingsOf, askText, fixText, gatedVerdict } = require('../round-gate.js');
-const { forReviewed } = require('../autopilot-plan.js');
-const { nextMove } = require('../pr-watch-plan.js');
-const { tokenReaches } = require('../token-routes.js');
+const { findingsOf, askText, fixText, gatedVerdict } = require('../round-gate.ts');
+const { forReviewed } = require('../autopilot-plan.ts');
+const { nextMove } = require('../pr-watch-plan.ts');
+const { tokenReaches } = require('../token-routes.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';

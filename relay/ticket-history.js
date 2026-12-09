@@ -14,7 +14,7 @@ const fs = require('fs');
 const state = require('./state.ts');
 const files = require('./store.js');
 const terminal = require('./terminal.js');
-const { claim } = require('./lockfile.js');
+const { claim } = require('./lockfile.ts');
 
 const FILE = state.file('ticket-history.json', 'RELAY_TICKET_HISTORY_FILE');
 const MAX_ENTRIES = 100, MAX_NAMES = 1000;

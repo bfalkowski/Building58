@@ -1,4 +1,4 @@
-// T-207: the PM's notes, one file per repo in the relay's state folder (relay/pm-notes.js).
+// T-207: the PM's notes, one file per repo in the relay's state folder (relay/pm-notes.ts).
 'use strict';
 const { execFileSync } = require('child_process');
 const path = require('path');
@@ -6,9 +6,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const ROOT = path.join(__dirname, '..', '..');
-// Loads relay/pm-notes.js in its own process, so HOME and RELAY_STATE_DIR are read fresh.
+// Loads relay/pm-notes.ts in its own process, so HOME and RELAY_STATE_DIR are read fresh.
 const load = (env, repos) => JSON.parse(execFileSync(process.execPath, ['-e',
-  'const n = require("./relay/pm-notes.js"); console.log(JSON.stringify(JSON.parse(process.argv[1]).map((r) => ({ file: n.file(r), brief: n.brief(r) }))))', JSON.stringify(repos)],
+  'const n = require("./relay/pm-notes.ts"); console.log(JSON.stringify(JSON.parse(process.argv[1]).map((r) => ({ file: n.file(r), brief: n.brief(r) }))))', JSON.stringify(repos)],
 { cwd: ROOT, env: { PATH: process.env.PATH, HOME: '/home/p', ...env }, encoding: 'utf8' }));
 
 test('one file per repo, in the state folder, the same for the same repo', () => {

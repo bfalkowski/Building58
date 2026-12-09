@@ -22,11 +22,11 @@ const pipeline = require('./pipeline.js');
 const mainCi = require('./main-ci.js');
 const stuck = require('./stuck.js');
 const { redMain } = require('./needs-you-plan.js');
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 const { stopVerdict, leadMayStop, forReview, keptFor } = require('./stop-verdict.js');
 const { deskOf, pairReviewers, samePr } = require('./desk.js');
 const { livenessOf, jobWords, stuckJobsOf, stuckJobWords } = require('./liveness.js');
-const { tiredOf } = require('./lead-tired.js');
+const { tiredOf } = require('./lead-tired.ts');
 const { holdOf, unsavedWork } = require('./merge-hold.js');
 
 const config = require('./config.js');

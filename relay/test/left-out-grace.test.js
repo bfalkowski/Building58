@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
 const { prBrief } = require('../../office/reviews.js');
-const { leftOutStep, LEFT_OUT_MS } = require('../autopilot-plan.js');
+const { leftOutStep, LEFT_OUT_MS } = require('../autopilot-plan.ts');
 const { changesWorkflows, unpushedIn } = require('../merge-hold.js');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();

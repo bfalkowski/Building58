@@ -1,5 +1,5 @@
 // Hooks sent while the relay is down wait in a queue file in the room's state folder, and the next
-// relay applies them in order (relay/hook-queue.js). The test runs its own session host, as the
+// relay applies them in order (relay/hook-queue.ts). The test runs its own session host, as the
 // supervisor does, so a session runs on through the restart, as it does under Update.
 'use strict';
 const { spawnSync, execFileSync } = require('child_process');
@@ -8,7 +8,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { launch } = require('../session-host.js');
-const queue = require('../hook-queue.js');
+const queue = require('../hook-queue.ts');
 const { relay, makeRepo, sleep, until, sessionToken, ROOT } = require('./helpers.js');
 
 const HOOK = path.join(ROOT, 'relay', 'office-hook.js');

@@ -222,7 +222,7 @@ pageTest('a proposal shows on its card, and Approve proposal rejects the ticket 
   assert.deepStrictEqual(p.errors, []);
 });
 
-// The room page gets the Board on its relay stream (relay/board-push.js), so it does not ask for it.
+// The room page gets the Board on its relay stream (relay/board-push.ts), so it does not ask for it.
 // A change to one ticket replaces that card's element only: the other cards stay the same elements.
 pageTest('the relay pushes a change to the room page\'s Board, which replaces only that card and asks for no tickets', get, async (p) => {
   const repo = makeRepo(o.R.home, 'push-repo');

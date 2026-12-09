@@ -9,7 +9,7 @@ const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const trust = require('./pm-trust.js');
 const pmCheck = require('./pm-check.js');
-const { sortBrief } = require('./pm-check-brief.js');
+const { sortBrief } = require('./pm-check-brief.ts');
 const skills = require('./skills.js');
 const CLI = require('path').join(__dirname, 'ticket.js');
 

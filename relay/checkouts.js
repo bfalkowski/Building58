@@ -27,11 +27,11 @@ const tasks = require('./tasks.js');
 const { mending, batchSsh } = require('./ref-mend.js');
 const { serial } = require('./repo-lock.js');
 const gh = require('./gh.js');
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 const { git, linkModules, writeStubEnv, mainCheckout } = tasks;
 const worktrees = require('./worktrees.js');
 const history = require('./ticket-history.js');
-const { claim } = require('./lockfile.js');
+const { claim } = require('./lockfile.ts');
 
 const FILE = state.file('checkouts.json', 'RELAY_CHECKOUTS_FILE');
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;

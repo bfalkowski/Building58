@@ -1,8 +1,8 @@
-// The two ways the relay cleans text, from relay/clean.js. Nothing here starts a relay.
+// The two ways the relay cleans text, from relay/clean.ts. Nothing here starts a relay.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { oneLine, keepLines, noHidden } = require('../clean.js');
+const { oneLine, keepLines, noHidden } = require('../clean.ts');
 const { plainName } = require('../seats.js');
 
 const messy = 'a\tb\r\n\nc\x00d\x07e\x1bf\x7fg\x85h\x9fi   j';

@@ -12,7 +12,7 @@ const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const trust = require('./pm-trust.js');
 const history = require('./ticket-history.js');
-const { checkBrief } = require('./pm-check-brief.js');
+const { checkBrief } = require('./pm-check-brief.ts');
 const skills = require('./skills.js');
 const CLI = require('path').join(__dirname, 'ticket.js');
 

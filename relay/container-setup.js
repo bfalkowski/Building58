@@ -5,7 +5,7 @@
 // found in the environment. Nobody answers those in a room, so this marks the first run done in
 // CLAUDE_CONFIG_DIR/.claude.json and approves the ANTHROPIC_API_KEY the person put in .env. Claude Code
 // also asks whether to teach auto mode about the environment, in every session at once after 5 denials counted in
-// that shared config, so this marks that prompt dismissed (relay/known-prompts.js). It also asks whether to
+// that shared config, so this marks that prompt dismissed (relay/known-prompts.ts). It also asks whether to
 // trust each new folder, and a new task's checkout is a new folder. The person listed
 // the repos in ROOM_REPOS, and the room runs from the Building58 folder, so those folders are marked trusted:
 // Claude Code trusts a folder inside a trusted one, so each checkout under .worktrees starts with no question, and so does one in the room's checkout folder (relay/worktrees.js), which is marked trusted too. It reads the
@@ -27,7 +27,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 const files = require('./store.js');
 
 const run = (cmd, args, ms) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: ms || 20000 }).trim();
@@ -121,7 +121,7 @@ function repos(env, home) {
 }
 
 function skills(env, run) {
-  const pl = require('./plugins.js'), dir = pl.claudeDir(env), want = pl.ids(env.ROOM_PLUGINS), pins = pl.list();
+  const pl = require('./plugins.ts'), dir = pl.claudeDir(env), want = pl.ids(env.ROOM_PLUGINS), pins = pl.list();
   const lines = want.bad.map((b) => 'Skills: ' + b + ' is not plugin@marketplace or owner/repo, so it is left out.');
   if (!want.plugins.length && !want.sources.length) return lines.concat('Skills: none in ROOM_PLUGINS, so briefs name no skills. Add plugin@marketplace for each plugin to install.');
   const did = [], had = [], failed = [];

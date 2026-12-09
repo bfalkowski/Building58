@@ -13,8 +13,8 @@ const tickets = require('./tickets.js');
 const chat = require('./chat.js');
 const jams = require('./jams.js');
 const delivery = require('./delivery.js');
-const { claim } = require('./lockfile.js');
-const { oneLine } = require('./clean.js');
+const { claim } = require('./lockfile.ts');
+const { oneLine } = require('./clean.ts');
 const { JAM_KINDS } = require('./metrics-plan.js');
 const plan = require('./manager-jams-plan.js');
 

@@ -1,8 +1,8 @@
 'use strict';
-// Who owes the next move on an open task PR (relay/pr-watch-plan.js), one row at a time.
+// Who owes the next move on an open task PR (relay/pr-watch-plan.ts), one row at a time.
 const test = require('node:test');
 const assert = require('node:assert');
-const { nextMove, lateness, lineOf } = require('../pr-watch-plan.js');
+const { nextMove, lateness, lineOf } = require('../pr-watch-plan.ts');
 
 const H = 'a'.repeat(40), OLD = 'b'.repeat(40);
 const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
@@ -59,7 +59,7 @@ test('commits the PR does not have, with the Dev idle: it tells the Dev to push,
 
 test('a red PR that changes the PM brief is the Dev\'s to fix like any other', () => {
   const red = (files) => pick(nextMove(base({ pr: pr({ statusCheckRollup: RED }), files })));
-  assert.deepStrictEqual(red(['relay/pm-brief.js']), ['Dev', 'red', 'tell-dev']);
+  assert.deepStrictEqual(red(['relay/pm-brief.ts']), ['Dev', 'red', 'tell-dev']);
 });
 
 test('reviewed at the head, green and clean: it tells the Lead', () => {

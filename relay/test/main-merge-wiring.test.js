@@ -53,7 +53,7 @@ test('a fetch that fails falls back to a review, never a skip', async () => {
   assert.deepStrictEqual([rec.mainMerges, rec.head], [undefined, r.reviewed]);
   assert.strictEqual(reviews.ownChangedAt(PR), head);
 });
-const { forPr } = require('../autopilot-plan.js');
+const { forPr } = require('../autopilot-plan.ts');
 const mainMerge = require('../main-merge.ts');
 const owed = (r, rec, head, over) => reviews.owedFollowUps('c', reviews.chOf('c'), { on: true, seen: () => ({ head, at: Date.now() + 1000, open: true }), git: () => over || r.fetchOk });
 const ready = (r) => { reviews.chOf('c').again = true; const rec = fresh(r.reviewed); rec.from = home; rec.reviewedAt = 0; return rec; };

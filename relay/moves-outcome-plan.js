@@ -9,7 +9,7 @@
 // days ago, which the room does not post for). The list is made from the tickets as they are now, so a ticket whose
 // Moves line is removed leaves it.
 'use strict';
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 const retro = require('./manager-retro-plan.js');
 
 const DAY = 24 * 60 * 60 * 1000;

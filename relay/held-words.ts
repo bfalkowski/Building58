@@ -1,5 +1,5 @@
 // What holds a PR's review, in words: "held: check browser failed". Plain, so Autopilot's reason and the Floor say it
-// the same way (relay/autopilot-plan.js, relay/desk.js).
+// the same way (relay/autopilot-plan.ts, relay/desk.js).
 
 function heldBy(names) {
   const list = [...new Set((names || []).map((n) => String(n || '').trim()).filter(Boolean))];

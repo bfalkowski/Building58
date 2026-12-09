@@ -11,7 +11,7 @@ process.env.RELAY_STATE_DIR = home;
 process.env.RELAY_DELIVERIES_FILE = path.join(home, 'deliveries.json');
 process.env.CLAUDE_CONFIG_DIR = path.join(home, 'claude');
 fs.writeFileSync(path.join(home, 'reviews.json'), JSON.stringify({ c: { prs: {} } }));
-const selfReview = require('../self-review.js');
+const selfReview = require('../self-review.ts');
 const seatSteps = require('../seat-steps.js');
 const delivery = require('../delivery.js');
 const reviews = require('../reviews.js');

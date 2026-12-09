@@ -11,7 +11,7 @@
 //
 // A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing },
 // where live and cause come from relay/liveness.js, screen is 'menu' or 'trust' when a question is on its screen (a menu
-// only once it has been open 5 minutes, and then menu is { text, choices } as the screen shows them, relay/known-prompts.js),
+// only once it has been open 5 minutes, and then menu is { text, choices } as the screen shows them, relay/known-prompts.ts),
 // spoke says a turn of it has begun, fresh says it started under a minute ago with no turn yet, and continuing
 // says the relay still has a continue prompt for it after a restart cut its turn short (relay/sessions.js).
 // A task is one started ticket: { id, copies, ticket, title, state, pr, prOpen, prMerged, prClosed, owner, note, reviewRuns, pipelineWaits,
@@ -49,7 +49,7 @@
 //   main         the latest push run of CI on main failed, so Autopilot starts no new ticket on that branch
 //   oom          the system killed a program for lack of memory in the last day, from the room sample: one line with the last time
 //                or, when none was killed, memory held by programs at 85% of the limit or more for 5 minutes (relay/health-plan.ts).
-//                One item either way, with the top process groups by memory (input.memory, from relay/room-health.js).
+//                One item either way, with the top process groups by memory (input.memory, from relay/room-health.ts).
 //   skills       a skill named in a role's settings is not installed, or a pinned plugin is installed at another version
 //                or commit: one line with the roles, the install commands and the versions, until it is put right
 //   ticket-write the last write to a ticket's GitHub issue failed, until a write goes through, GitHub shows what it
@@ -59,7 +59,7 @@
 //   merge        an open PR that only the person may merge
 //   relay-behind the relay runs code more than an hour behind main (relay/relay-behind.js)
 //   lead-stuck   an item the Lead named on three passes in a row and did not act on, with the Lead's reason
-//                (relay/lead-stuck.js), while Let the Lead unstick the board is on
+//                (relay/lead-stuck.ts), while Let the Lead unstick the board is on
 //   workflow-push a task's Dev committed a workflow file that GitHub refuses the room's App to push: Push this as you, with the
 //                branch, the commits GitHub does not have, the diff of each workflow file and the command to run (relay/workflow-push.js)
 //   incident     a change failure (a rollback, a merged revert PR, or main red over an hour): what happened, and that a
@@ -84,14 +84,14 @@
 //   copies       a task's checkout holds untracked iCloud copies of tracked files, named like them plus " 2"
 //                (relay/icloud-copies.js): they hold no merge and fail no lint, and the line names them with a Move them away button
 //   prompt       an idle Dev on a task in Building or Changes requested with no PR, unless it has just started or
-//                the relay still has a continue prompt for it; or an idle PM that relay/stuck-watch.js holds as left idle
+//                the relay still has a continue prompt for it; or an idle PM that relay/stuck-watch.ts holds as left idle
 //   gone         a task in Building or Changes requested with no PR whose session has ended
 // link says what the page opens: { terminal } for a session, { url } for a PR, { ticket } for a Board card,
 // and { stop } for another relay, its pid, which the page's Stop button stops. A hand-over whose Dev says a finding
 // is a bug also has { fix }, its task's id, which the page's Fix it button sends to POST /autopilot/fix. A merged line has
 // { done }, its task's id, which the page's Done button sends to POST /tasks/<id>/move with { to: 'done' }.
 'use strict';
-const { oneLine, keepLines } = require('./clean.js');
+const { oneLine, keepLines } = require('./clean.ts');
 
 const DIFF_LIMIT = 6000;
 const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
