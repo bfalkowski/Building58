@@ -50,6 +50,10 @@ To add a host, add its name to `relay/egress-hosts.json`, the one list, and rebu
 
 The room page is published by a third container, the front, on `127.0.0.1` only.
 
+### A new version
+
+Each release is an image at `ghcr.io/bfalkowski/building58`, made from a version tag on main. To make one, or to move a room to a new one, see [RELEASING.md](RELEASING.md).
+
 ### On a server
 
 The room can run on a server with no screen, so it keeps working while your laptop sleeps. Run `./setup.sh` on the server. It prints each link in place of opening it, and the `ssh -L` command to run on your laptop, first for the GitHub App step and at the end for the room's page. The page then reaches the room through that tunnel, and counts as the room's own computer. See the [docs](https://docs.building58.ai).
