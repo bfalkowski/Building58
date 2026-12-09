@@ -106,7 +106,7 @@ function noCheckStep({ pr, rec, now }) {
   return { act: 'person', track, reason: 'no-ci', why: 'The head ' + at + ' still has no check ' + mins + ' min after a close and reopen, so CI did not start.' };
 }
 
-import { UNPUSHED } from './merge-hold.ts';
+const { UNPUSHED } = require('./merge-hold.js');
 const LEFT_OUT_MS = 5 * 60 * 1000;
 function leftOutStep({ hold, workflow, seen, now, graceMs = LEFT_OUT_MS }) {
   const unpushed = UNPUSHED.test(hold.why || '');

@@ -27,7 +27,7 @@ const { stopVerdict, leadMayStop, forReview, keptFor } = require('./stop-verdict
 const { deskOf, pairReviewers, samePr } = require('./desk.js');
 const { livenessOf, jobWords, stuckJobsOf, stuckJobWords } = require('./liveness.js');
 const { tiredOf } = require('./lead-tired.ts');
-const { holdOf, unsavedWork } = require('./merge-hold.ts');
+const { holdOf, unsavedWork } = require('./merge-hold.js');
 
 const config = require('./config.js');
 const LEAD_STOPS = () => config.get('leadStops');

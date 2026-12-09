@@ -9,7 +9,7 @@ const assert = require('node:assert');
 const { relay, makeRepo, until, sessionToken } = require('./helpers.js');
 
 const NEVER = 'Never merge a pull request: merging stays with the person.';
-// The second condition asks for no merge hold on the floor too (relay/merge-hold.ts, T-203).
+// The second condition asks for no merge hold on the floor too (relay/merge-hold.js, T-203).
 const RUNG = 'Read the merge rung in docs/constitution.md of ticket.js\'s repo; merge only if: ' +
   'the head has a posted review, blocking findings are fixed and checked in code with no floor merge hold, its pipeline is green, ' +
   'base main merges cleanly, no decision is left to the person.';

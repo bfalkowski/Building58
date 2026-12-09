@@ -10,7 +10,7 @@
 //      merge it, mark its task done, tell its Dev to merge main for a conflict (once more if a turn ends at
 //      the same head, then the person decides: askToMergeMain), bring back its Dev when
 //      a fix, a conflict or untold review news needs one and none runs (bringBack), hand it to the person (Waiting on you,
-//      with the reason), or wait. Before a merge, relay/merge-hold.ts asks whether
+//      with the reason), or wait. Before a merge, relay/merge-hold.js asks whether
 //      the PR holds all its Dev's work: a Dev still at work waits, and one idle or gone with work in its
 //      checkout that is not pushed goes to the person. A PR handed over only because it changes a file
 //      only a person merges is still read at each look (follow): its reason follows its review, CI and
@@ -88,7 +88,7 @@ const chat = require('./chat.js');
 const { livenessOf, stuckJobsOf } = require('./liveness.js');
 const nudge = require('./nudge.js');
 const { BUILDING } = require('./building-states.ts');
-const { holdOf, unpushedIn, changesWorkflows, UNPUSHED } = require('./merge-hold.ts');
+const { holdOf, unpushedIn, changesWorkflows, UNPUSHED } = require('./merge-hold.js');
 const runs = require('./autopilot-runs.js');
 const pushHold = require('./push-hold.js');
 const baseRefOf = require('./base-ref.ts');

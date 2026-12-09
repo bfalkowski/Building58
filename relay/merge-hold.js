@@ -22,22 +22,21 @@
 //     (relay/icloud-copies.js), is no change: it holds nothing, and Needs you names it. Commits the PR's head on GitHub already has count as pushed, whatever the checkout's
 //     copies of the remote branches say: a push from outside the room leaves those stale.
 //     Autopilot (relay/autopilot.js) does not hand a task over for commits that are not pushed until they
-//     have been there GRACE_MS, 5 minutes, since it first saw them (leftOutStep in relay/autopilot-plan.ts),
+//     have been there GRACE_MS, 5 minutes, since it first saw them (leftOutStep in relay/autopilot-plan.js),
 //     unless they change a file under .github/workflows, which only a person pushes (changesWorkflows).
 //     A task handed over for them returns to in_review once unpushedIn says its PR's head has them.
 // holdOf(task, dev, now) -> null, or { act, why }, with a reason word when act is 'person'. act is 'wait'
 // while the Dev may still push, and 'person' when nothing will: the Dev is idle or gone with work its PR
 // does not hold.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-import fs from 'fs';
-import path from 'path';
-import { execFile, execFileSync } from 'child_process';
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { execFile, execFileSync } = require('child_process');
 const { livenessOf, jobWords } = require('./liveness.js');
 const config = require('./config.js');
 const { TOLD_HOLD } = require('./stop-verdict.js');
 const pushHold = require('./push-hold.js');
-import * as icloudCopies from './icloud-copies.js';
+const icloudCopies = require('./icloud-copies.js');
 
 function onPrHead(git, head) {
   try {
@@ -127,4 +126,4 @@ function holdOf(task, dev, now, unsaved = unsavedWork, head = null) {
   return null;
 }
 
-export { holdOf, unsavedWork, unpushedIn, changesWorkflows, UNPUSHED };
+module.exports = { holdOf, unsavedWork, unpushedIn, changesWorkflows, UNPUSHED };

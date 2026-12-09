@@ -18,7 +18,7 @@
 //   owesPost  { links, count }: the PR has not yet been told that the Dev was told
 //   problem   why gh could not be asked, or null
 //   posted    { url, at, seen }: the room's latest automatic review of the PR, posted so its verdict
-//             counts. The post starts a check at once, and relay/merge-hold.ts holds a merge until a check
+//             counts. The post starts a check at once, and relay/merge-hold.js holds a merge until a check
 //             that worked has listed that link (seen), since GitHub may list a new comment late (T-229). A
 //             link that is not a comment's is seen by the first check that worked and lists a review sent
 //             after the post. After MAX_MISSES checks that worked, over at least RELAY_UNLISTED_MIN_MS

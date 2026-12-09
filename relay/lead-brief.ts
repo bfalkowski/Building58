@@ -16,7 +16,7 @@
 // Merging is the person's switch (merge: true, Let the Lead merge). While it is off the brief says
 // never merge. While it is on, it names the merge rung's five conditions and sends the Lead to the
 // constitution for the rest. The second condition also asks for no merge hold on ticket.js floor: the
-// Dev may still be answering the review, or have fixes its PR does not hold (relay/merge-hold.ts, T-203).
+// Dev may still be answering the review, or have fixes its PR does not hold (relay/merge-hold.js, T-203).
 // A last sentence names ticket.js fix, which lifts a Dev's push hold the Lead agrees with (T-385).
 // The path is said relative to ticket.js, whose full path is already in the brief.
 //

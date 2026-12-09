@@ -4,7 +4,7 @@
 // The Lead runs ticket.js ready <PR link> <head commit> with its note on stdin. The relay then:
 //   - checks what it can check itself (relay/ready-plan.ts refusal): the PR is open, its base is main, its
 //     head is the commit the Lead named, its pipeline is green there, GitHub says it merges cleanly, and its
-//     Dev has no merge hold (relay/merge-hold.ts). The review and the findings are the Lead's to check,
+//     Dev has no merge hold (relay/merge-hold.js). The review and the findings are the Lead's to check,
 //     and the note says how.
 //   - posts one comment headed Ready to merge, with the head, who merges it and the Lead's note. It starts
 //     with the ready mark, so relay/pr-comments.js does not pass it to the Dev as a review.
