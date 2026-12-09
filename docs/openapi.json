@@ -95,6 +95,10 @@
       "description": "Pausing and resuming all Claude work in the room."
     },
     {
+      "name": "About",
+      "description": "What the running room is: its code, image, runtime, limits and safety switches."
+    },
+    {
       "name": "Ready to merge",
       "description": "Marking a PR ready to merge."
     },
@@ -136,6 +140,44 @@
         "summary": "Get channel",
         "description": "How many pages are connected (pagesConnected) and on screen (pagesVisible), and other counts.\n\nTokens: the relay key only.",
         "operationId": "getChannel",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ]
+      }
+    },
+    "/channels/{channel}/about": {
+      "get": {
+        "tags": [
+          "About"
+        ],
+        "summary": "Get about",
+        "description": "About this room: what the running room is, read now. build (the relay's commit, tag and branch, the image's own code, package.json's version and versionMismatch, update), runtime (Bun, Node, Claude Code against its tested range, plugins against their pins), where (container, processor, memory and CPU limits, repos), identity (the GitHub login and its kind, the Claude sign-in kind; never a key or token), uptime (container, relay, session host, relayStarts, relayReloads), safety (rollback, trust level, paused, Tickets at once, WIP limit, Merges a day) and warnings. Only the person. A session's token gets 401.\n\nTokens: the relay key only.",
+        "operationId": "getAbout",
         "x-tokens": [],
         "responses": {
           "2XX": {
