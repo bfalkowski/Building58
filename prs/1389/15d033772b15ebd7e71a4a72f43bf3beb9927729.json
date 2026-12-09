@@ -1,0 +1,100 @@
+{
+  "exhibit_version": "0.1.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "89e9aa707de9dabd78901e66696d9f4402bd41ffc0745348d5b331237296b8d6"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1389,
+  "base": "0c6330a7f091489eac23bfe6a5db08ed1651b9ee",
+  "head": "15d033772b15ebd7e71a4a72f43bf3beb9927729",
+  "classification": {
+    "kinds": [
+      "code"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code"
+      ],
+      "status": "failed",
+      "details": {
+        "base": {
+          "passed": 1941,
+          "failed": 10,
+          "skipped": 0,
+          "flaky": 1
+        },
+        "head": {
+          "passed": 1941,
+          "failed": 11,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": [
+          "relay/test/browser-budget.test.js > a file that ends leaving a process in its group leaves nothing running, and passes",
+          "relay/test/browser-budget.test.js > a file that waits for a slot is not stopped by its time limit while it waits, and the limit starts when it takes the slot",
+          "relay/test/browser-budget.test.js > a run that is stopped partway leaves no process of its files running",
+          "relay/test/egress-proxy.test.js > a refusal written to the log file reaches the follower, once, and the file moves aside past its limit",
+          "relay/test/key-cookie.test.js > The relay key cookie",
+          "relay/test/room-env.test.js > the test runner gives each file none of the room variables of the shell that runs it",
+          "relay/test/static.test.js > The static server",
+          "relay/test/test-cleanup.test.js > a test file that ends while a process it started holds its output fails at once, and does not wait for it",
+          "relay/test/test-cleanup.test.js > a test file that never ends fails with a clear message, and does not hang the run",
+          "relay/test/test-slots.test.js > the slot gate makes the test files of any node --test run share the slots",
+          "relay/test/typecheck.test.js > run.js runs .test.ts and .test.mts files"
+        ]
+      },
+      "author": "builder",
+      "duration_ms": 2191593
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "tests-before-after",
+      "status": "failed",
+      "how_to_fix": "11 tests fail on the head, also when run again: relay/test/browser-budget.test.js > a file that ends leaving a process in its group leaves nothing running, and passes; relay/test/browser-budget.test.js > a file that waits for a slot is not stopped by its time limit while it waits, and the limit starts when it takes the slot; relay/test/browser-budget.test.js > a run that is stopped partway leaves no process of its files running; relay/test/egress-proxy.test.js > a refusal written to the log file reaches the follower, once, and the file moves aside past its limit; relay/test/key-cookie.test.js > The relay key cookie; relay/test/room-env.test.js > the test runner gives each file none of the room variables of the shell that runs it; relay/test/static.test.js > The static server; relay/test/test-cleanup.test.js > a test file that ends while a process it started holds its output fails at once, and does not wait for it; relay/test/test-cleanup.test.js > a test file that never ends fails with a clear message, and does not hang the run; relay/test/test-slots.test.js > the slot gate makes the test files of any node --test run share the slots; relay/test/typecheck.test.js > run.js runs .test.ts and .test.mts files. Fix the change so that they pass, and run exhibit check again."
+    }
+  ],
+  "checks_by_author": {
+    "builder": 1,
+    "hidden": 0
+  },
+  "flaky_tests": [
+    "relay/test/typecheck.test.js > this checkout passes the type check, with the baseline at the counts tsc finds"
+  ],
+  "environment": {
+    "node": "26.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-09T18:07:51.524Z"
+}
