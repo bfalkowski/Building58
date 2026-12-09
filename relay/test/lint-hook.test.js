@@ -1,6 +1,8 @@
 // The pre-commit lint check (.githooks/lint-staged.js), run by real git commits in a throwaway repo
 // with a small ESLint config of its own. ESLint is found the way Node finds it from the repo, so the test
-// also runs in a task worktree that has no node_modules of its own.
+// also runs in a task worktree that has no node_modules of its own. With no node_modules near, Bun would
+// fetch the newest ESLint from the registry by itself and lint with it, so the hooks run with --no-install,
+// and bunfig.toml turns that off for Bun started in the repo.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -57,4 +59,13 @@ test('the secret check still runs first', () => {
   const r = attempt({ 'a.js': 'module.exports = "' + 'AKIA' + 'ABCDEFGHIJKLMNOP";\n' });
   assert.strictEqual(r.ok, false);
   assert.doesNotMatch(r.out, /Commit stopped: lint failed/);
+});
+
+test('Bun never fetches a missing package by itself: bunfig.toml turns it off, and each hook passes --no-install', () => {
+  assert.match(fs.readFileSync(path.join(ROOT, 'bunfig.toml'), 'utf8'), /^\[install\]\nauto = "disable"$/m);
+  for (const hook of ['pre-commit', 'pre-push']) {
+    const lines = fs.readFileSync(path.join(HOOKS, hook), 'utf8').split('\n').filter((l) => /\bbun /.test(l));
+    assert.ok(lines.length > 0, hook + ' runs bun');
+    for (const l of lines) assert.match(l, /\bbun --no-install /, hook + ': ' + l);
+  }
 });
