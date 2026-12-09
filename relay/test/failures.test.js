@@ -140,7 +140,7 @@ test('a failure on two PRs: one channel, both Devs told, the fix tells the other
 
   await t.test('PRs that fail the aggregate pipeline check and different jobs share no channel on pipeline', async () => {
     const AGGREGATE = { __typename: 'CheckRun', name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' };
-    answers({ ...rollup(1, [AGGREGATE, { ...FAILED, name: 'lint and npm test' }]), ...rollup(2, [AGGREGATE, { ...FAILED, name: 'the room in a container' }]) });
+    answers({ ...rollup(1, [AGGREGATE, { ...FAILED, name: 'lint and bun run test' }]), ...rollup(2, [AGGREGATE, { ...FAILED, name: 'the room in a container' }]) });
     await sleep(3000);
     assert.ok(!(await chats()).some((r) => r.name === 'failure-pipeline'), 'no channel named for the aggregate');
   });

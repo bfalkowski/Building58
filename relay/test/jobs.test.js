@@ -8,7 +8,7 @@ const { isJob, parseEtime, parsePs, jobsUnder, treeOf, commandOf, track, isStuck
 const { livenessOf } = require('../liveness.js');
 
 const BASH_TOOL = '/bin/zsh -c source /Users/ada/.claude/shell-snapshots/snapshot-zsh-1794111846202-3o197b.sh 2>/dev/null || true && setopt NO_EXTENDED_GLOB NO_NOMATCH && eval \'npm test\' < /dev/null && pwd -P >| /var/folders/x/T/claude-a1b2-cwd';
-const HOOK = '/bin/sh -c OFFICE_RELAY_KEY=k OFFICE_RELAY_URL=http://localhost:8787 OFFICE_CHANNEL=office node /Users/ada/3d/relay/office-hook.js';
+const HOOK = '/bin/sh -c OFFICE_RELAY_KEY=k OFFICE_RELAY_URL=http://localhost:8787 OFFICE_CHANNEL=office node /Users/ada/building58/relay/office-hook.js';
 
 test('a shell from the Bash tool is a job, from its first second', () => {
   assert.strictEqual(isJob({ args: BASH_TOOL, ageMs: 0 }), true);
@@ -24,7 +24,7 @@ test('Claude Code\'s helpers and MCP servers are not jobs, however long they run
 });
 
 test('a shell without -c, such as a subshell of the program itself, is not a job', () => {
-  assert.strictEqual(isJob({ args: '/bin/bash /Users/ada/3d/relay/test/fake-claude.sh --session-id 1', ageMs: 10 * LONG }), false);
+  assert.strictEqual(isJob({ args: '/bin/bash /Users/ada/building58/relay/test/fake-claude.sh --session-id 1', ageMs: 10 * LONG }), false);
   assert.strictEqual(isJob({ args: '/bin/zsh', ageMs: 10 * LONG }), false);
   assert.strictEqual(isJob({ args: '/bin/bash /x/script.sh -c', ageMs: 10 * LONG }), false, '-c after the script is the script\'s');
 });

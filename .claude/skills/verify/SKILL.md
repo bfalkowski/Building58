@@ -22,7 +22,7 @@ for i in $(seq 60); do curl -sf http://127.0.0.1:$PORT/health >/dev/null && brea
 curl -sf http://127.0.0.1:$PORT/health >/dev/null || { tail -20 $SCRATCH/room.log; echo 'the room did not start'; }
 ```
 
-This starts the same relay `npm run office` does, but you hold the supervisor's pid, so you can stop it in step 4. Each shell call starts fresh, so run the first three lines again in each later call.
+This starts the same relay `bun run office` does, but you hold the supervisor's pid, so you can stop it in step 4. Each shell call starts fresh, so run the first three lines again in each later call.
 - `PORT` comes from `.env` (the first of this checkout's two ports). Never use 8787 or `~/.office-world`: those are the person's room.
 - `HOME` and `RELAY_STATE_DIR` keep the room away from the person's hooks, sessions and tickets.
 - The room starts a Lead session in this folder. With the throwaway `HOME` it has no sign-in, so it does nothing.
@@ -34,7 +34,7 @@ Open `http://127.0.0.1:$PORT/office/?channel=office&key=stub` in a browser. `pla
 dev dependency, so with `node_modules` present:
 
 ```bash
-npx playwright-core install chromium      # once per computer
+bun x playwright-core install chromium    # once per computer
 ```
 
 Then drive it from a short script in `$SCRATCH`, not in the repo. `relay/test/browser/page.js` shows

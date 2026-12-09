@@ -10,7 +10,7 @@
     "office": "bun relay/office.js",
     "office:demo": "bun relay/office.js --demo",
     "office:hooks": "bun relay/office-hook.js --install",
-    "trailer": "node office/record-trailer.js",
+    "trailer": "bun office/record-trailer.js",
     "openapi": "bun relay/openapi.js",
     "serve": "python3 -m http.server",
     "test": "bun relay/test/run.js",
@@ -21,7 +21,6 @@
     "prepare": "bun run hooks"
   },
   "engines": {
-    "node": ">=24",
     "bun": ">=1.4"
   },
   "devDependencies": {

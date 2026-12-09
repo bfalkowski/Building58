@@ -43,9 +43,9 @@ test('each runtime dependency is on the list in article 9, at an exact locked ve
   assert.deepStrictEqual(problems(pkg.dependencies, names, lock), []);
 });
 
-test('package.json asks for a Node that is still supported', () => {
+test('package.json asks only for Bun, which runs every script in the repo', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
-  assert.strictEqual(pkg.engines.node, '>=24');
+  assert.deepStrictEqual(pkg.engines, { bun: '>=1.4' });
 });
 
 test('each CDN link in office/ and shared/ names an exact version', () => {

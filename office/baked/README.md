@@ -12,14 +12,14 @@ The person bakes, because no session can run Blender. A Dev whose change needs o
 
 ## What you need
 
-- `npm ci`, and a Chrome: Playwright's (`npx playwright-core install chromium`) or your own.
+- `bun install --frozen-lockfile`, and a Chrome: Playwright's (`bun x playwright-core install chromium`) or your own.
 - Blender's Python module, with NumPy and Pillow: `pip install bpy numpy pillow`. The bpy wheel needs
   the Python version it was built for (Blender 5.3: Python 3.13).
 
 ## Bake
 
 ```
-node office/baked/export.js /tmp/bake [path to Chrome]
+bun office/baked/export.js /tmp/bake [path to Chrome]
 python3 office/baked/bake.py /tmp/bake office/baked
 ```
 

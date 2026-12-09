@@ -1,6 +1,6 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // The trailer's music: an original tune in a mid-1980s synth-pop style, written here as notes and
-// drawn sample by sample, so it has no licence but this repo's. node office/trailer-music.js out.wav
+// drawn sample by sample, so it has no licence but this repo's. bun office/trailer-music.js out.wav
 // writes it alone; office/record-trailer.js lays it under the film unless you give --audio.
 //
 // The sound of the time, not of any one song: a drum machine with a big gated snare, handclaps

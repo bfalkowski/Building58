@@ -883,7 +883,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
     <summary>Use your own terminal instead</summary>
     <p>Add the room hooks to <code>~/.claude/settings.json</code> once, then every new <code>claude</code> session on this computer gets a worker here while the relay runs. You can watch those sessions but only type into the ones added above:</p>
     <pre>RELAY_KEY=pick-a-key bun run office:hooks</pre>
-    <p>To take them out: <code>node relay/office-hook.js --uninstall</code>. Each hook event is trimmed before it leaves the hook: skill names, file names and the first two words of shell commands. Prompts are not sent unless you set <code>OFFICE_SHOW_PROMPTS=1</code>.</p>
+    <p>To take them out: <code>bun relay/office-hook.js --uninstall</code>. Each hook event is trimmed before it leaves the hook: skill names, file names and the first two words of shell commands. Prompts are not sent unless you set <code>OFFICE_SHOW_PROMPTS=1</code>.</p>
   </details>
 
   <dialog id="settings" aria-labelledby="settings-title">

@@ -85,7 +85,7 @@ test('no count in tsc-baseline.json is higher than at the merge base with main',
 test('this checkout passes the type check, with the baseline at the counts tsc finds', async () => {
   const found = await typecheck.run(ROOT);
   const baseline = typecheck.readBaseline(ROOT);
-  assert.deepStrictEqual(typecheck.problems(found, baseline), [], 'Fix the new type errors (npx tsc -p . --noEmit).');
+  assert.deepStrictEqual(typecheck.problems(found, baseline), [], 'Fix the new type errors (bun x tsc -p . --noEmit).');
   assert.deepStrictEqual(typecheck.compare(baseline, found.counts).under, [], 'A count went down. Lower it: bun relay/typecheck.js --lower');
 });
 

@@ -13,7 +13,7 @@ const again = (pr, head, files, base = 'main') => 'Your PR ' + pr + ' still conf
 
 const stuckWords = (jobs) => (jobs || []).length ? ' Your command ' + jobs.map((j) => j.command + ' has done nothing for ' + j.minutes + ' minutes').join(', and ') + ', so end it first: a stuck command is why a turn ends without the merge.' : '';
 const retry = (pr, head, branch, files, jobs, base = 'main') => 'Your PR ' + pr + ' still conflicts with ' + base + ' at ' + head.slice(0, 7) + ', and your last turn ended without a merge of ' + base + '.' + stuckWords(jobs) + (files && files.length ? ' The conflicting files are: ' + files.join(', ') + '.' : '')
-  + ' Run exactly these, one at a time, in your checkout: git fetch origin; git merge origin/' + base + ' --no-edit; git status; edit each conflicting file and keep both sides; git add <file>; git commit --no-edit; npm test, in the foreground; git push origin ' + (branch || 'HEAD') + '. Push nothing else.';
+  + ' Run exactly these, one at a time, in your checkout: git fetch origin; git merge origin/' + base + ' --no-edit; git status; edit each conflicting file and keep both sides; git add <file>; git commit --no-edit; run the test suite, in the foreground; git push origin ' + (branch || 'HEAD') + '. Push nothing else.';
 
 async function readFiles(cwd, base = 'main') {
   await git(cwd, ['fetch', '-q', 'origin']);

@@ -63,7 +63,6 @@ The room can run on a server with no screen, so it keeps working while your lapt
 To work on Building58 itself, run the relay straight from this clone. You need:
 
 - Bun 1.4 or later (https://bun.sh), which runs the room.
-- Node 24 or later, only to record the trailer (`bun run trailer`), which drives Chrome.
 - `git`.
 - `python3`. It runs each session's terminal, with Python's pty module, so the room runs on macOS or Linux.
 - [Claude Code](https://docs.claude.com/en/docs/claude-code), as `claude` on your `PATH`, and logged in.
@@ -140,7 +139,7 @@ The browser tests open the room page in a headless Chromium, against a real rela
 Bun, as every test does. Install that browser once, then run them:
 
 ```
-npx playwright-core install chromium
+bun x playwright-core install chromium
 bun run test:browser
 ```
 
@@ -161,7 +160,7 @@ installed, it lets the commit through and says so.
 ### Code standards enforced by lint
 
 - `prefer-const`, everywhere: a variable that is never reassigned is declared with `const`.
-  `npx eslint --fix` fixes most hits.
+  `bun x eslint --fix` fixes most hits.
 - `local/no-comments`: see below.
 
 To suppress a rule on one line, in `relay/test/` or `office/`, write `// eslint-disable-next-line <rule> -- <reason>`.
@@ -188,7 +187,7 @@ down:
 - A file with more comments than its count fails lint. ESLint then lists every comment in that
   file, not only the new one. Look for the one your change added.
 - A file with fewer comments than its count also fails lint, with "There are suppressions left
-  that do not occur anymore". Run `npx eslint . --prune-suppressions` and commit the smaller counts.
+  that do not occur anymore". Run `bun x eslint . --prune-suppressions` and commit the smaller counts.
 - Never run `--suppress-all` to make a new comment pass. Run it only after a change to
   `eslint.config.js` or a merge that leaves the counts wrong, and check that no count went up.
 

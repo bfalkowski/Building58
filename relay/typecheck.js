@@ -177,7 +177,7 @@ async function main(args) {
   console.log('Type check: ' + found.total + ' errors in ' + Object.keys(found.counts).length + ' files, against ' + BASELINE + '.');
   for (const p of bad) console.log('  ' + p);
   for (const u of under) console.log('  ' + u.file + ' has ' + u.now + ' type errors, fewer than the ' + u.was + ' in ' + BASELINE + '. Good. Lower the count: bun relay/typecheck.js --lower');
-  if (bad.length) console.log('Fix the new type errors. Do not raise a count in ' + BASELINE + '. Run npx tsc -p . --noEmit to see each one.');
+  if (bad.length) console.log('Fix the new type errors. Do not raise a count in ' + BASELINE + '. Run bun x tsc -p . --noEmit to see each one.');
   return bad.length || under.length ? 1 : 0;
 }
 

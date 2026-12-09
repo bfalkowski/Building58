@@ -58,6 +58,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: install bun
+        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
       # Every merged PR of this repo, and the open PRs updated in the window, minus those whose head already
       # has an exhibit on the data branch, so a night that failed or ran over the cap is made up and a PR is
       # never checked twice for one head. The choice is relay/exhibit-nightly-plan.js, and
@@ -81,11 +83,11 @@ jobs:
           fields=number,headRefOid,state,isCrossRepository,updatedAt
           gh pr list --state merged --limit 2000 --json "$fields" > "$RUNNER_TEMP/merged.json"
           gh pr list --state open --limit 200 --search "updated:>=$since" --json "$fields" > "$RUNNER_TEMP/open.json"
-          node -e 'const f = (n) => JSON.parse(require("fs").readFileSync(process.env.RUNNER_TEMP + "/" + n, "utf8")); console.log(JSON.stringify(f("merged.json").concat(f("open.json"))))' \
-            | node relay/exhibit-nightly-plan.js --hours "$HOURS" --max "$MAX" --min-pr "$EXHIBIT_FIRST_PR" --stored "$RUNNER_TEMP/stored.txt" > "$RUNNER_TEMP/plan.json"
-          prs="$(node -e 'console.log(JSON.stringify(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).prs))' "$RUNNER_TEMP/plan.json")"
-          count="$(node -e 'console.log(JSON.parse(process.argv[1]).length)' "$prs")"
-          waiting="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).waiting)' "$RUNNER_TEMP/plan.json")"
+          bun -e 'const f = (n) => JSON.parse(require("fs").readFileSync(process.env.RUNNER_TEMP + "/" + n, "utf8")); console.log(JSON.stringify(f("merged.json").concat(f("open.json"))))' \
+            | bun relay/exhibit-nightly-plan.js --hours "$HOURS" --max "$MAX" --min-pr "$EXHIBIT_FIRST_PR" --stored "$RUNNER_TEMP/stored.txt" > "$RUNNER_TEMP/plan.json"
+          prs="$(bun -e 'console.log(JSON.stringify(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).prs))' "$RUNNER_TEMP/plan.json")"
+          count="$(bun -e 'console.log(JSON.parse(process.argv[1]).length)' "$prs")"
+          waiting="$(bun -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).waiting)' "$RUNNER_TEMP/plan.json")"
           echo "prs=$prs" >> "$GITHUB_OUTPUT"
           echo "count=$count" >> "$GITHUB_OUTPUT"
           echo "Exhibit checks $count PRs tonight (at most $MAX a run). $waiting more with no stored check wait for a later night: $prs" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -116,11 +118,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Exhibit runs on Node 20 or later. The test command in evidence.yml runs this repo's tests on Bun,
-      # at the version and checksum docker/install-bun.sh pins, as CI does.
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
+      # Exhibit runs on Bun here, and the test command in evidence.yml runs this repo's tests on Bun too, at
+      # the version and checksum docker/install-bun.sh pins, as CI does. No job sets up Node.
       - name: install bun
         run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
 
@@ -132,7 +131,7 @@ jobs:
           git fetch -q --depth 1 https://github.com/bfalkowski/exhibit.git "$EXHIBIT_COMMIT"
           git checkout -q FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$EXHIBIT_COMMIT"
-          npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+          bun install --production --ignore-scripts --no-save
 
       # A merged PR's head commit is no longer on a branch, but GitHub keeps it at refs/pull/N/head. The
       # check reads that ref, so a PR that got a new commit since the plan is skipped with a warning, and
@@ -160,7 +159,7 @@ jobs:
         env:
           PR: ${{ matrix.pr }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: node "$RUNNER_TEMP/exhibit/bin/exhibit.js" check --pr "$PR" --repo "$GITHUB_REPOSITORY" --shadow
+        run: bun "$RUNNER_TEMP/exhibit/bin/exhibit.js" check --pr "$PR" --repo "$GITHUB_REPOSITORY" --shadow
 
       # The check reads the live head, so a commit pushed during the check makes an exhibit for another head.
       # Such a PR gets a marker artifact, so the publish job skips it.
@@ -232,9 +231,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
+      - name: install bun
+        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
 
       - name: Get Exhibit at the pinned commit
         run: |
@@ -244,7 +242,7 @@ jobs:
           git fetch -q --depth 1 https://github.com/bfalkowski/exhibit.git "$EXHIBIT_COMMIT"
           git checkout -q FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$EXHIBIT_COMMIT"
-          npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+          bun install --production --ignore-scripts --no-save
 
       - uses: actions/download-artifact@v7
         with:
@@ -272,7 +270,7 @@ jobs:
               echo "::warning::Exhibit skipped PR $pr: it got a new commit."
               continue
             fi
-            if verdict="$(node -e '
+            if verdict="$(bun -e '
               let e;
               try { e = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); } catch { console.error("The check wrote no exhibit."); process.exit(1); }
               const [, , pr, head, repo] = process.argv;
@@ -280,7 +278,7 @@ jobs:
               if (!ok) { console.error("The exhibit is for PR " + e.pr + " at " + String(e.head).slice(0, 12) + " in " + e.repo + ", and the plan named PR " + pr + " at " + head.slice(0, 12) + "."); process.exit(1); }
               console.log(String(e.verdict).replace(/[^a-z_]/g, ""));
             ' "$dir/evidence.json" "$pr" "$head" "$GITHUB_REPOSITORY" 2> "$why")" \
-              && node "$RUNNER_TEMP/exhibit/bin/exhibit.js" publish --evidence "$dir/evidence.json" 2>> "$why"; then
+              && bun "$RUNNER_TEMP/exhibit/bin/exhibit.js" publish --evidence "$dir/evidence.json" 2>> "$why"; then
               echo "- PR $pr at ${head:0:12}: $verdict" >> "$GITHUB_STEP_SUMMARY"
             else
               failed=1
@@ -288,6 +286,6 @@ jobs:
               echo "- PR $pr at ${head:0:12}: nothing stored. $reason" >> "$GITHUB_STEP_SUMMARY"
               echo "::warning::Exhibit stored nothing for PR $pr."
             fi
-          done < <(node -e 'for (const p of JSON.parse(process.env.PRS)) console.log(p.pr + " " + p.head)')
+          done < <(bun -e 'for (const p of JSON.parse(process.env.PRS)) console.log(p.pr + " " + p.head)')
           [ "$failed" = 0 ] || echo "A PR with nothing stored is planned again the next night, while it has no stored exhibit for its head." >> "$GITHUB_STEP_SUMMARY"
           exit "$failed"
