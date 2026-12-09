@@ -88,10 +88,10 @@ function limits(io) {
   };
 }
 
-function plugins(io, configDir) {
+function plugins(io, configDir, relayDir) {
   let installed = {}, pins = [];
   try { installed = JSON.parse(io.read(path.join(configDir, 'plugins', 'installed_plugins.json'))).plugins || {}; } catch (e) { installed = {}; }
-  try { pins = JSON.parse(io.read(path.join(ROOT, 'plugins.json'))).plugins || []; } catch (e) { pins = []; }
+  try { pins = JSON.parse(io.read(path.join(relayDir, 'plugins.json'))).plugins || []; } catch (e) { pins = []; }
   return Object.entries(installed).map(([id, list]) => {
     const name = id.split('@')[0], pin = pins.find((p) => p.name === name);
     const versions = [...new Set((Array.isArray(list) ? list : []).map((x) => x && x.version).filter(Boolean))];
@@ -127,7 +127,7 @@ function collect(io, live) {
       bun: io.versions.bun || null,
       node: io.versions.node || null,
       claudeCode: claude ? { version: claude.version, oldest: claude.oldest, newest: claude.newest, tested: claude.ok } : null,
-      plugins: plugins(io, env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'))
+      plugins: plugins(io, env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), live.relayDir || ROOT)
     },
     where: Object.assign({ container: inContainer, platform: io.platform, arch: io.arch, cpusSeen: io.cpus(), memorySeenGb: gb(io.memory()) },
       inContainer ? limits(io) : { memoryGb: null, cpus: null },

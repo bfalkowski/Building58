@@ -23,7 +23,7 @@ pageTest('the About this room tab shows each group, and the copied text has the 
   assert.match(body, /Trust level/);
   const copied = await p.page.evaluate(async () => {
     const r = await fetch(location.origin + '/channels/' + new URLSearchParams(location.search).get('channel') + '/about');
-    return window.OfficeAbout.text(await r.json());
+    return /** @type {any} */ (window).OfficeAbout.text(await r.json());
   });
   for (const g of groups) assert.ok(copied.includes('\n' + g + '\n'), 'the copied text has ' + g);
   assert.ok(!copied.includes('test-key'), 'the relay key is not in the copied text');

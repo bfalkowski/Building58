@@ -23,7 +23,8 @@ function fakeIo(over) {
     '/proc/53/cmdline': 'bun\0/home/node/building58/relay/server.js\0',
     '/home/node/.config/gh/hosts.yml': 'github.com:\n    git_protocol: https\n    user: room-app[bot]\n',
     '/home/node/.claude/plugins/installed_plugins.json': JSON.stringify({ plugins: { 'mattpocock-skills@claude-plugins-official': [{ version: '1.3.1' }, { version: '1.3.1' }], 'pstack@cursor-plugins': [{ version: '0.15.40' }] } }),
-    '/relay/package.json': JSON.stringify({ version: '0.6.0' })
+    '/relay/package.json': JSON.stringify({ version: '0.6.0' }),
+    '/relay/plugins.json': JSON.stringify({ plugins: [{ name: 'mattpocock-skills', version: '1.3.1' }, { name: 'pstack', version: '0.15.48' }] })
   }, over && over.files);
   const git = Object.assign({
     '/relay': { head: 'aaaaaaaaaaaa1111 2026-12-08T22:00:00-05:00', tag: 'v0.7.1', branch: 'main' },
