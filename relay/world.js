@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Starts a relay for one world, on that world's own port, with its own key:
 //
 //   RELAY_KEY=a-key-for-this-world npm run world -- <folder>

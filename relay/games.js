@@ -3,7 +3,7 @@
 //   { name, version, api, entry, players: { min, max }, needs }
 // This file never names a game. It knows the calls every game answers, and nothing else.
 //
-// A round runs the game as its own child process (node <entry>, in the game's folder), and they talk
+// A round runs the game as its own child process (bun <entry>, in the game's folder), and they talk
 // in JSON lines on its standard input and output. The relay sends:
 //   hello { api }, setup { seed, settings, seats }, action { id, seat, kind, args }, finish, abort
 // The game sends:

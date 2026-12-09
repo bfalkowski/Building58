@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, withoutRoom, makeRepo, removeDir, sleep, until, writeAnswers } = require('./helpers.js');
+const { relay, withoutRoom, makeRepo, removeDir, sleep, until, writeAnswers, bun } = require('./helpers.js');
 
 const RESUME = { RELAY_RESUME: '1', RELAY_WIP_LIMIT: '5' };
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -343,7 +343,7 @@ test('the supervisor says so when the relay cannot start', async () => {
   const { spawnSync } = require('child_process');
   const home = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-test-')));
   try {
-    const r = spawnSync('node', ['relay/server.js'], { cwd: path.join(__dirname, '..', '..'), encoding: 'utf8', timeout: 20000,
+    const r = spawnSync(bun(), ['relay/server.js'], { cwd: path.join(__dirname, '..', '..'), encoding: 'utf8', timeout: 20000,
       env: { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(blocker.address().port), RELAY_KEY: 'k' } });  // the address the blocker holds
     assert.strictEqual(r.status, 1);
     assert.match(r.stderr, /already in use/);

@@ -965,7 +965,11 @@ relay is not there, the hook keeps the event in `hook-queue.jsonl` in the room's
 
 ### 9. Few dependencies, each one chosen
 
-The room needs Node 24 or later and `python3`. There is no build step. A runtime npm package is
+The room runs on Bun 1.4 or later, at the version and checksum `docker/install-bun.sh` pins, and needs
+`python3`. There is no build step. Bun replaces Node for the room (ticket 1386), because it starts faster
+and runs all of TypeScript's syntax, and one runtime is less to keep than two: the relay started on Node
+says so and stops. Node stays only for what still needs it, Claude Code itself and the tools that have not
+moved yet, and goes as each one moves. A runtime npm package is
 allowed when it is named in this article with the reason it is worth it. The reason to keep the list
 short: each package is code that runs with the room's keys and a person's repos, and its authors
 are people the room does not know. A short list of chosen packages, at exact versions in

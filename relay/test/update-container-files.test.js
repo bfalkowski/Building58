@@ -8,7 +8,7 @@ const update = require('../loaded-once.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const RUNS_FRESH_EACH_TIME = ['relay/office-hook.js'];
-const startFiles = () => [...new Set([...fs.readFileSync(path.join(ROOT, 'docker', 'start.sh'), 'utf8').matchAll(/\bnode (relay\/[\w.-]+\.js)/g)].map((m) => m[1]))];
+const startFiles = () => [...new Set([...fs.readFileSync(path.join(ROOT, 'docker', 'start.sh'), 'utf8').matchAll(/\b(?:node|bun) (relay\/[\w.-]+\.js)/g)].map((m) => m[1]))];
 
 test('every file docker/start.sh runs is on the load-once list, except one that runs fresh each time', () => {
   const files = startFiles();

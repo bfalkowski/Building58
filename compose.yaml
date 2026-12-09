@@ -46,7 +46,7 @@ services:
   egress:
     image: ghcr.io/bfalkowski/building58:${BUILDING58_VERSION:-latest}
     build: .
-    entrypoint: ["/usr/bin/tini", "--", "node", "/opt/building58/relay/egress-proxy.js"]
+    entrypoint: ["/usr/bin/tini", "--", "bun", "/opt/building58/relay/egress-proxy.js"]
     environment:
       EGRESS_MODE: ${EGRESS_MODE:-log}
       EGRESS_LOG: /home/node/egress/refused.log
@@ -58,7 +58,7 @@ services:
     volumes:
       - egress:/home/node/egress
     healthcheck:
-      test: ["CMD", "node", "-e", "require('net').connect(3128, '127.0.0.1').on('connect', () => process.exit(0)).on('error', () => process.exit(1))"]
+      test: ["CMD", "bun", "-e", "require('net').connect(3128, '127.0.0.1').on('connect', () => process.exit(0)).on('error', () => process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -69,7 +69,7 @@ services:
   front:
     image: ghcr.io/bfalkowski/building58:${BUILDING58_VERSION:-latest}
     build: .
-    entrypoint: ["/usr/bin/tini", "--", "node", "/opt/building58/relay/front-forward.js"]
+    entrypoint: ["/usr/bin/tini", "--", "bun", "/opt/building58/relay/front-forward.js"]
     ports:
       - "127.0.0.1:${ROOM_PORT:-8787}:8800"
     restart: unless-stopped

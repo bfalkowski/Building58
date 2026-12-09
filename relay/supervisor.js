@@ -1,4 +1,4 @@
-// Keeps the relay running across a restart. `node relay/server.js` starts here, and runs the relay
+// Keeps the relay running across a restart. `bun relay/server.js` starts here, and runs the relay
 // itself as a child. When the relay exits with RESTART (the Update button, relay/update.js), this
 // starts it again from the files on disk, on the same port with the same key. Any other exit ends
 // this too, and Ctrl+C or a stop reaches the relay through here, so it can save its sessions first.
@@ -20,6 +20,8 @@
 //
 // Only the relay it starts gets the key. This takes the key out of its own environment, so the git it
 // runs for a rollback and the session host never see it.
+//
+// It runs on Bun (relay/server.js stops on Node), and starts the relay and the session host on the same Bun.
 //
 // It loads once and runs until you stop the relay, so a change here needs a stop and start by hand.
 // Keep it small.
@@ -93,7 +95,7 @@ function supervise(file) {
       }
       if (!stopping) {
         console.error('\nThe relay stopped' + (code !== null ? ' with exit code ' + code : ' on ' + signal) + '. The lines above say why.');
-        console.error('Its sessions are saved. Start it again (npm run office, or node relay/server.js) and they all come back.');
+        console.error('Its sessions are saved. Start it again (npm run office, or bun relay/server.js) and they all come back.');
       }
       finish(code === null ? (signal === 'SIGTERM' || signal === 'SIGINT' ? 0 : 1) : code);
     });

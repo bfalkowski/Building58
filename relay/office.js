@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Opens the room with one command.
 //
 //   RELAY_KEY=pick-a-key npm run office         relay + room page, then leave it running
