@@ -60,9 +60,9 @@ function facts(channel, now, stalls) {
 function promptText(f, why, typed) {
   return 'Weekly retro (' + why + '). ' + (typed ? 'Run the retro skill above on the room\'s last week. ' : 'Run /mattpocock-skills:retro on the room\'s last week; if the command is not there, read the skill\'s SKILL.md from the mattpocock-skills plugin and follow it. ') +
     'The relay read these for you: ' + f.numbers.join(' ') + (f.problems.length ? ' The biggest: ' + f.problems.join('; ') + '.' : '') +
-    ' Also read node ticket.js manager (stalls), node ticket.js jams 7d and node ticket.js metrics 7d. ' +
+    ' Also read bun ticket.js manager (stalls), bun ticket.js jams 7d and bun ticket.js metrics 7d. ' +
     'Follow the skill\'s rule: a mechanical problem gets a deterministic check (a lint rule, a test, a CI step) before any written rule; a judgement call is a lesson in CODING_STANDARDS.md, one entry for each, with its label and areas, which the reviewer enforces; CLAUDE.md only gets navigation pointers; nothing goes into a brief. A lesson a check can enforce is a check, not an entry. Propose removing a lesson whose label was not found in the last 60 days. ' +
-    'Propose at most 3 changes, the ones with the most payoff. Each is a ticket for the person to approve; you cannot change code. Post them with node ticket.js manager retro --body - <<\'EOF\', then each proposal as its title on one line and its body below with a line "Moves: NAME" (one of: ' + require('./improving-plan.js').MEASURES.map((m) => m.name).join(', ') + '), proposals split by a line of only ---, then EOF. If there is nothing worth a change, run node ticket.js manager retro --none. ' +
+    'Propose at most 3 changes, the ones with the most payoff. Each is a ticket for the person to approve; you cannot change code. Post them with bun ticket.js manager retro --body - <<\'EOF\', then each proposal as its title on one line and its body below with a line "Moves: NAME" (one of: ' + require('./improving-plan.js').MEASURES.map((m) => m.name).join(', ') + '), proposals split by a line of only ---, then EOF. If there is nothing worth a change, run bun ticket.js manager retro --none. ' +
     'The relay checks each one: a change that an open ticket, or one done in the last 30 days, already holds becomes a note on that ticket. It posts the retro note in #office, so do not post one.';
 }
 

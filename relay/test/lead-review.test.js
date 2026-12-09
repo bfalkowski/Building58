@@ -33,7 +33,7 @@ async function office(R) {
   const count = async (pr) => { const p = (await R.call('GET', '/reviews')).body.prs.find((x) => x.pr === pr); return p ? p.count : 0; };
   const ask = (pr, who) => R.call('POST', '/reviews/lead', { pr }, who);
   const lights = (on) => R.call('POST', '/settings', { values: { leadReviews: on } });
-  const cli = (token, ...args) => spawnSync('node', [CLI, ...args], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token }, encoding: 'utf8' });
+  const cli = (token, ...args) => spawnSync(process.execPath, [CLI, ...args], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token }, encoding: 'utf8' });
 
   // A ticket started into a task whose Dev opened PR 42.
   const ticket = (await R.call('POST', '/tickets', { title: 'Has a PR', repo })).body.ticket;

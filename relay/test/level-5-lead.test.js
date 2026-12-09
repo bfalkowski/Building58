@@ -64,7 +64,7 @@ test('at level 5 the Lead keeps stops and moving merged tasks to Done, and nothi
   await finish(lead);
   assert.strictEqual((await R.call('POST', '/terminals/lead', { terminal: lead.id, board: true })).body.board, true);
   const token = await until(() => { try { return sessionToken(lead.sessionId); } catch (e) { return null; } }, 'the token');
-  const cli = async (...args) => (await run('node', [CLI, ...args], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token }, encoding: 'utf8' })).stdout;
+  const cli = async (...args) => (await run(process.execPath, [CLI, ...args], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token }, encoding: 'utf8' })).stdout;
   const refused = (p, what) => assert.rejects(p, (e) => (/Autopilot is on, so only the relay starts and merges work\. The Lead keeps three rights: /.test(String(e.stderr) + String(e.stdout) + e.message) ? true : assert.fail(what + ': ' + e.stderr)), what);
   const headers = { 'X-Office-Token': token };
 

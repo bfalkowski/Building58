@@ -57,9 +57,9 @@ test('the relay learns how tired the Lead is from its status line', async (t) =>
   const bToken = await until(() => { try { return sessionToken(b.sessionId); } catch (e) { return null; } }, 'the other token');
   const hookUrl = R.base + '/commands';
   // The status line as Claude Code runs it in that session: with the env the relay gave it, JSON on stdin.
-  const statusLine = (token, input) => spawnSync('node', [STATUS_LINE], { input: JSON.stringify(input), encoding: 'utf8', timeout: 5000, env: { ...process.env, OFFICE_HOOK_URL: hookUrl, OFFICE_TICKET_TOKEN: token } });
+  const statusLine = (token, input) => spawnSync(process.execPath, [STATUS_LINE], { input: JSON.stringify(input), encoding: 'utf8', timeout: 5000, env: { ...process.env, OFFICE_HOOK_URL: hookUrl, OFFICE_TICKET_TOKEN: token } });
   const lead = async () => (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === a.id);
-  const cli = (...args) => execFileSync('node', [CLI].concat(args), { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: aToken }, encoding: 'utf8' });
+  const cli = (...args) => execFileSync(process.execPath, [CLI].concat(args), { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: aToken }, encoding: 'utf8' });
 
   await t.test('every session the room starts gets the room\'s status line', async () => {
     const screen = await until(async () => { const s = await R.screen(a.id); return s.includes('statusLine') && s; }, 'the settings');
@@ -112,7 +112,7 @@ test('the relay learns how tired the Lead is from its status line', async (t) =>
   });
   await t.test('with the relay away, the status line still prints and exits 0 within the second it gives the relay', () => {
     const at = Date.now();
-    const r = spawnSync('node', [STATUS_LINE], { input: JSON.stringify(usedAt('x', 10)), encoding: 'utf8', timeout: 5000, env: { ...process.env, OFFICE_HOOK_URL: 'http://127.0.0.1:9/channels/t/commands', OFFICE_TICKET_TOKEN: 'nope' } });
+    const r = spawnSync(process.execPath, [STATUS_LINE], { input: JSON.stringify(usedAt('x', 10)), encoding: 'utf8', timeout: 5000, env: { ...process.env, OFFICE_HOOK_URL: 'http://127.0.0.1:9/channels/t/commands', OFFICE_TICKET_TOKEN: 'nope' } });
     assert.strictEqual(r.status, 0);
     assert.strictEqual(r.stdout, '○ context 10% · fresh\n');
     assert.ok(Date.now() - at < 2500, 'took ' + (Date.now() - at) + ' ms');

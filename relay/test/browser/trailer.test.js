@@ -1,7 +1,7 @@
 // The trailer (office/trailer.js, WebGL off): ?trailer turns the page into a full-screen film with its
 // own overlay, starts it once the room is built, and keeps the camera off the mouse. Without
 // ?trailer the page has none of it. The pictures themselves are checked by eye, with
-// npm run trailer -- --stills.
+// bun run trailer --stills.
 'use strict';
 const assert = require('node:assert');
 const test = require('node:test');

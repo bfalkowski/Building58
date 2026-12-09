@@ -512,7 +512,7 @@ test('an automatic reviewer brought back still ends once its review is posted', 
   // The real hook, as Claude Code would run it after the review is posted.
   const payload = { hook_event_name: 'PostToolUse', session_id: reviewer.sessionId, cwd: back.cwd, tool_name: 'Bash', tool_input: { command: 'gh pr comment 7 --body "Looks right."' },
     tool_response: { stdout: PR + '#issuecomment-42\n', stderr: '', interrupted: false } };
-  const r = require('child_process').spawnSync('node', [path.join(__dirname, '..', 'office-hook.js')], { input: JSON.stringify(payload),
+  const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'office-hook.js')], { input: JSON.stringify(payload),
     env: { ...withoutRoom(process.env), HOME: home, OFFICE_RELAY_KEY: 'test-key', OFFICE_RELAY_URL: 'http://127.0.0.1:' + R.port, OFFICE_CHANNEL: 't' } });
   assert.strictEqual(r.status, 0);
   await idle(R, reviewer.sessionId);
@@ -524,7 +524,7 @@ test('an automatic reviewer brought back still ends once its review is posted', 
 function postedReview(R, home, s, cwd) {
   const payload = { hook_event_name: 'PostToolUse', session_id: s.sessionId, cwd: cwd || s.cwd, tool_name: 'Bash', tool_input: { command: 'gh pr comment 7 --body "Looks right."' },
     tool_response: { stdout: PR + '#issuecomment-42\n', stderr: '', interrupted: false } };
-  const r = require('child_process').spawnSync('node', [path.join(__dirname, '..', 'office-hook.js')], { input: JSON.stringify(payload),
+  const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'office-hook.js')], { input: JSON.stringify(payload),
     env: { ...withoutRoom(process.env), HOME: home, OFFICE_RELAY_KEY: 'test-key', OFFICE_RELAY_URL: 'http://127.0.0.1:' + R.port, OFFICE_CHANNEL: 't' } });
   assert.strictEqual(r.status, 0);
 }

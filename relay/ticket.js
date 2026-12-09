@@ -74,7 +74,7 @@
 // priority or approval. The card shows it with who wrote it and when, and the brief of the next session on the
 // ticket carries it under a heading that says a session wrote it and the person did not approve it:
 //   bun relay/ticket.js note T-1 --body - <<'EOF'
-//   The cause is in relay/tickets.js, not relay/tasks.js. Run npm test first.
+//   The cause is in relay/tickets.js, not relay/tasks.js. Run bun run test first.
 //   EOF
 // Only the person, the PM and the Lead can edit a ticket in Triage or Ready: its title, its body and its
 // priority, each optional. A new priority needs the switch below. A session's edit to the title or body of

@@ -127,7 +127,7 @@ test('the PR watch moves an open task PR to its next step, once for each head an
     const card = (await R.call('GET', '/tickets')).body.tickets.find((x) => x.id === o.ticket.id);
     assert.strictEqual(card.task.waitsOn.owner, 'Dev');
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: await until(() => { try { return sessionToken(lead.sessionId); } catch (e) { return null; } }, 'the Lead\'s token') };
-    const out = execFileSync('node', [CLI, 'floor'], { env, encoding: 'utf8' });
+    const out = execFileSync(process.execPath, [CLI, 'floor'], { env, encoding: 'utf8' });
     assert.ok(out.split('\n').some((l) => l.includes(' · PR waits on the Dev for ') && l.includes('has blocking or fix-now findings')), out);
   });
 

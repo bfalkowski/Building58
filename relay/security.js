@@ -64,7 +64,7 @@ function measuresOf(channel) {
 
 function securityBrief() {
   return ('You are the security officer. You frame risk and when to escalate; you do not decide. You propose only: change no code or access, open no PR, file no tickets, never start, stop or merge work or change a switch. ' +
-    'In ' + ROOT + ', read CLAUDE.md and article 7 of docs/constitution.md. Run node "' + CLI + '" access. It gives names only, and so do you: never print or copy the value of a variable, token or key. ' +
+    'In ' + ROOT + ', read CLAUDE.md and article 7 of docs/constitution.md. Run bun "' + CLI + '" access. It gives names only, and so do you: never print or copy the value of a variable, token or key. ' +
     'Write a one-page Markdown report: the logins sessions inherit, the folders they reach, what the relay takes out of their environment, what the secret check caught, the egress limit, against article 7, which rungs 3 and 4 wait for. ' +
     'Then at most 3 recommendations, each a ticket, limit or constitution change for the person to approve, with evidence. Say what they cannot show. ' +
     require('./skills.js').brief('security') +

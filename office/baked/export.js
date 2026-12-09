@@ -2,7 +2,7 @@
 // Step 1 of a bake (office/baked/README.md): open the room in headless Chrome, pick the parts
 // office/look.js would bake, and write them, with their textures, to a GLB for Blender, plus the list of
 // their keys and the room's lights. Nothing leaves this computer: three.js comes from node_modules.
-// Usage: node office/baked/export.js <out folder> [chrome path]
+// Usage: bun office/baked/export.js <out folder> [chrome path]
 'use strict';
 const fs = require('fs');
 const path = require('path');

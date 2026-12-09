@@ -25,7 +25,7 @@ test('a ticket is checked when it is filed', async (t) => {
   const first = (await R.call('POST', '/tickets', { title: 'First', repo, body: 'Do it.' })).body.ticket.id;
   const second = (await R.call('POST', '/tickets', { title: 'Second', repo, body: 'Do it.' })).body.ticket.id;
   const cli = (token) => ({ ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token['X-Office-Token'] });
-  const fails = (token, args, input) => { try { execFileSync('node', [CLI, 'create', ...args], { env: cli(token), input, encoding: 'utf8', stdio: 'pipe' }); } catch (e) { return e.stderr; } assert.fail('it filed: ' + args.join(' ')); };
+  const fails = (token, args, input) => { try { execFileSync(process.execPath, [CLI, 'create', ...args], { env: cli(token), input, encoding: 'utf8', stdio: 'pipe' }); } catch (e) { return e.stderr; } assert.fail('it filed: ' + args.join(' ')); };
 
   await t.test('a PM body without the four parts is refused, naming the parts it lacks', async () => {
     const r = await R.call('POST', '/tickets', { title: 'Half a body', body: 'What to build: a thing.\n\nOut of scope: the rest.' }, pmT);
@@ -82,13 +82,13 @@ test('a ticket is checked when it is filed', async (t) => {
   });
 
   await t.test('ticket.js files blockers written with commas, and a title word after them', async () => {
-    const out = execFileSync('node', [CLI, 'create', '--blocked-by', first + ',' + second, 'Waits', 'on', 'two', '--priority', 'normal', '--kind', 'feature', '--body', 'Do it.'], { env: cli(workerT), encoding: 'utf8' });
+    const out = execFileSync(process.execPath, [CLI, 'create', '--blocked-by', first + ',' + second, 'Waits', 'on', 'two', '--priority', 'normal', '--kind', 'feature', '--body', 'Do it.'], { env: cli(workerT), encoding: 'utf8' });
     const id = out.match(/Filed: (\S+) {2}Waits on two/)[1];
     assert.deepStrictEqual((await R.call('GET', '/tickets/' + id)).body.ticket.blockedBy, [first, second]);
   });
 
   await t.test('ticket.js reads a bare number after the ids as a title word', async () => {
-    const out = execFileSync('node', [CLI, 'create', '--blocked-by', first, '2', 'bugs', '--priority', 'normal', '--kind', 'feature', '--body', 'Do it.'], { env: cli(workerT), encoding: 'utf8' });
+    const out = execFileSync(process.execPath, [CLI, 'create', '--blocked-by', first, '2', 'bugs', '--priority', 'normal', '--kind', 'feature', '--body', 'Do it.'], { env: cli(workerT), encoding: 'utf8' });
     const id = out.match(/Filed: (\S+) {2}2 bugs/)[1];
     assert.deepStrictEqual((await R.call('GET', '/tickets/' + id)).body.ticket.blockedBy, [first]);
   });
@@ -123,7 +123,7 @@ test('a ticket is checked when it is filed', async (t) => {
     const again = await R.call('POST', '/tickets', { title: 'From outside again', body: 'Do it.' }, stranger);
     assert.strictEqual(again.body.warning, undefined, 'the first ticket made the repo one the room has');
     const far = await tokenOf((await R.call('POST', '/terminals', { cwd: H.makeRepo(R.home, 'faraway') })).body);
-    const out = execFileSync('node', [CLI, 'create', 'Far away', '--priority', 'normal', '--kind', 'feature', '--body', 'Do it.'], { env: cli(far), encoding: 'utf8' });
+    const out = execFileSync(process.execPath, [CLI, 'create', 'Far away', '--priority', 'normal', '--kind', 'feature', '--body', 'Do it.'], { env: cli(far), encoding: 'utf8' });
     assert.match(out, /Warning: .*faraway/);
   });
 });

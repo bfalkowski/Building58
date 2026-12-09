@@ -2,7 +2,7 @@
 // (relay/session-env.js slotGate). In the process of one test file of a node --test run, in any repo,
 // it takes one of the shared test slots (relay/test/slots.js) before the file loads, and holds it
 // until the process ends. So the test files of every repo a room works in share one pool with
-// Building58's own npm test, and the computer runs no more of them at once than it has cores. Every
+// Building58's own bun run test, and the computer runs no more of them at once than it has cores. Every
 // other process passes through at once. Once it holds a slot it sets TEST_SLOTS=0, so a test run
 // that the file starts does not wait behind the slot its own parent holds.
 'use strict';

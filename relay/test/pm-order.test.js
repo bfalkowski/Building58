@@ -116,7 +116,7 @@ test('the PM sets priority and order only with the switch on, only in Triage or 
 
   await t.test('ticket.js priority and order work for the PM', async () => {
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: pmT['X-Office-Token'] };
-    const cli = (...args) => execFileSync('node', [path.join(H.ROOT, 'relay', 'ticket.js'), ...args], { env, encoding: 'utf8' });
+    const cli = (...args) => execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.js'), ...args], { env, encoding: 'utf8' });
     assert.match(cli('priority', ids.A, 'high'), new RegExp('^Priority: ' + ids.A + ' {2}high {2}A'));
     assert.match(cli('priority', ids.A, 'high'), new RegExp('^Already high, nothing changed: ' + ids.A), 'a priority it already has');
     assert.match(cli('order', ids.C, '--before', ids.B), new RegExp('^Placed: ' + ids.C + ' {2}before ' + ids.B));
@@ -125,7 +125,7 @@ test('the PM sets priority and order only with the switch on, only in Triage or 
     const line = (id) => cli('list').split('\n').find((l) => l.startsWith(id + '  '));
     assert.match(line(ids.B), /\(set by the person\)$/, 'the person placed B');
     assert.doesNotMatch(line(ids.C), /set by the person/, 'the PM placed C');
-    assert.throws(() => execFileSync('node', [path.join(H.ROOT, 'relay', 'ticket.js'), 'priority', ids.Done, 'low'], { env, encoding: 'utf8', stdio: 'pipe' }), /Triage or Ready/);
+    assert.throws(() => execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.js'), 'priority', ids.Done, 'low'], { env, encoding: 'utf8', stdio: 'pipe' }), /Triage or Ready/);
   });
 
   await t.test('only the newest running PM may set the order', async () => {

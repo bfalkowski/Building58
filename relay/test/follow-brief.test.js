@@ -16,6 +16,6 @@ test('the follow-up brief carries the no-silent-reversal rule, and the first bri
 test('the first and the follow-up reviewer brief say to run only the browser tests of the changed files, never the whole suite (T-1226)', () => {
   for (const brief of [prBrief(PR), followBrief(PR)]) {
     assert.match(brief, /name only the files in relay\/test\/browser for the files the PR changes/);
-    assert.match(brief, /never npm run test:browser: CI runs the whole browser suite\. If no file matches, run none and say so\./);
+    assert.match(brief, /never bun run test:browser: CI runs the whole browser suite\. If no file matches, run none and say so\./);
   }
 });

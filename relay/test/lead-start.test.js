@@ -111,7 +111,7 @@ test('the Lead starts tickets', async (t) => {
     assert.match(r.body.message, new RegExp('The worker on ' + first.id + ' has not picked up its brief'));
     await pickUp(firstTask);
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: leadToken['X-Office-Token'] };
-    assert.match(execFileSync('node', [CLI, 'start', later.id], { env, encoding: 'utf8' }), new RegExp('Started: ' + later.id + ' {2}Later low {2}\\(task [0-9a-f]{6}\\)'));
+    assert.match(execFileSync(process.execPath, [CLI, 'start', later.id], { env, encoding: 'utf8' }), new RegExp('Started: ' + later.id + ' {2}Later low {2}\\(task [0-9a-f]{6}\\)'));
     await pickUp((await R.call('GET', '/tasks/' + (await ticket(later.id)).task.id)).body.task);
   });
   await t.test('a burst past the limit starts nothing, and you still can', async () => {

@@ -39,7 +39,7 @@ const stopped = {
   'a quoted password': ['a.js', 'const password = "' + WORD + '";\n'],
   'an unquoted password in config': ['a.yml', 'db_password: ' + WORD + '1!\n'],
   'a password in a URL': ['a.js', 'connect("postgres://me:' + WORD + '@db.example.com/x");\n'],
-  'RELAY_KEY with a value': ['a.sh', 'RELAY_KEY=' + ROOMKEY + ' npm run relay\n'],
+  'RELAY_KEY with a value': ['a.sh', 'RELAY_KEY=' + ROOMKEY + ' bun run relay\n'],
   'RELAY_KEY with a quoted value': ['a.md', 'export OFFICE_RELAY_KEY="' + ROOMKEY + '"\n'],
   'a room link with a key': ['a.md', 'Open http://localhost:8787/office/?channel=office&key=' + ROOMKEY + '\n'],
   'a link with ?key= first': ['a.md', 'http://localhost:8787/?key=' + ROOMKEY + '\n'],
@@ -62,11 +62,11 @@ for (const [name, [file, text]] of Object.entries(stopped)) {
 
 const allowed = {
   'ordinary code': ['a.js', 'const token = crypto.randomBytes(16).toString("hex");\nconst key = process.env.RELAY_KEY;\n'],
-  'the placeholder the docs use': ['a.md', 'RELAY_KEY=pick-a-key npm run relay\napi_key: "your-key-here"\n'],
+  'the placeholder the docs use': ['a.md', 'RELAY_KEY=pick-a-key bun run relay\napi_key: "your-key-here"\n'],
   'a variable passed along': ['a.js', 'send({ password: userPassword, secret: value });\n'],
   'a test value': ['a.js', 'const password = "test-password";\n'],
   'a line marked as a false alarm': ['a.js', 'const password = "' + WORD + '"; // secret-check: allow\n'],
-  'room key placeholders': ['a.md', 'RELAY_KEY=<your relay key> npm run relay\nRELAY_KEY=$RELAY_KEY\nRELAY_KEY=\nOFFICE_RELAY_KEY=key-one\n'],
+  'room key placeholders': ['a.md', 'RELAY_KEY=<your relay key> bun run relay\nRELAY_KEY=$RELAY_KEY\nRELAY_KEY=\nOFFICE_RELAY_KEY=key-one\n'],
   'links with placeholders or test keys': ['a.md', 'http://localhost:8787/?channel=office&key=<your RELAY_KEY>\nhttp://x/?key=$(get RELAY_KEY)\nhttp://x/?a=1&key=test-key\nhttp://x/?key=\n'],
   'key fields that are not room keys': ['a.js', "save({ key: 'review-limit', key: 'one shared secret', key: 'workflow-push ' + t, key: 'abcdefghijklmnopqrst' });\n"],
   'YAML placeholders': ['a.yml', 'RELAY_KEY: <your relay key>\nRELAY_KEY: ${RELAY_KEY}\nrelay_key: pick-a-key\nRELAY_KEY:\n'],
@@ -104,7 +104,7 @@ function branch(commits) {
   return { repo, shas, done: () => fs.rmSync(repo, { recursive: true, force: true }) };
 }
 function scan(repo, ...args) {
-  const r = spawnSync('node', [CHECK, ...args], { cwd: repo, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [CHECK, ...args], { cwd: repo, encoding: 'utf8' });
   return { ok: r.status === 0, err: r.stderr };
 }
 
@@ -171,7 +171,7 @@ test('--all passes a clean tree, skips binary and untracked files, and keeps sec
   try {
     fs.writeFileSync(path.join(b.repo, 'untracked.js'), 'const k = "' + AWS + '";\n');
     fs.mkdirSync(path.join(b.repo, 'sub'));
-    const r = spawnSync('node', [CHECK, '--all'], { cwd: path.join(b.repo, 'sub'), encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [CHECK, '--all'], { cwd: path.join(b.repo, 'sub'), encoding: 'utf8' });
     assert.strictEqual(r.status, 0, r.stderr);
     assert.match(r.stdout, /no secrets/);
   } finally { b.done(); }
@@ -180,7 +180,7 @@ test('--all passes a clean tree, skips binary and untracked files, and keeps sec
 test('--all fails outside a git checkout', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-secrets-'));
   try {
-    const r = spawnSync('node', [CHECK, '--all'], { cwd: dir, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [CHECK, '--all'], { cwd: dir, encoding: 'utf8' });
     assert.notStrictEqual(r.status, 0);
     assert.match(r.stderr, /could not read/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -202,7 +202,7 @@ test('--all skips a tracked file deleted here, even when a file now stands where
     fs.rmSync(path.join(b.repo, 'gone'), { recursive: true });
     fs.rmSync(path.join(b.repo, 'moved'), { recursive: true });
     fs.writeFileSync(path.join(b.repo, 'moved'), 'y\n');
-    const r = spawnSync('node', [CHECK, '--all'], { cwd: b.repo, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [CHECK, '--all'], { cwd: b.repo, encoding: 'utf8' });
     assert.strictEqual(r.status, 0, r.stderr);
     assert.match(r.stdout, /no secrets/);
   } finally { b.done(); }

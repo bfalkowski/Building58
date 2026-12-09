@@ -63,7 +63,7 @@ function ok(what, cond, detail) {
   }, 30);
   const before = await mine();
   ok('the session is idle before its hook', before.state === 'idle', before.state);
-  const hook = spawnSync('node', [path.join(APP, 'relay', 'office-hook.js')], {
+  const hook = spawnSync(process.execPath, [path.join(APP, 'relay', 'office-hook.js')], {
     input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: sessionId, cwd: path.join(os.homedir(), 'repos') }),
     env: Object.assign({}, process.env, { OFFICE_HOOK_URL: BASE + '/channels/office/commands', OFFICE_TICKET_TOKEN: token }),
     encoding: 'utf8'

@@ -1,4 +1,4 @@
-// Test slots: one pool that every npm test on this computer shares, so many runs at once do not
+// Test slots: one pool that every bun run test on this computer shares, so many runs at once do not
 // swamp it (T-351). Each slot is a file, slot-<n>, in one folder under the system temp folder, made
 // with an exclusive create and holding the pid of the run that has it. A run that finds every slot
 // taken writes wait-<when it started>-<pid> and waits. When a slot frees, the run that started first

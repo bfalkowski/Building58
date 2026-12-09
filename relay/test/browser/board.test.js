@@ -167,7 +167,7 @@ pageTest('a body filed with ticket.js shows in Triage exactly as written', get, 
   const token = await H.until(() => { try { return sessionToken(session.sessionId); } catch (e) { return null; } }, 'the session\'s token');
   const body = 'What to build: a "quoted" word, a `backtick` and $(echo ran) stay as written.\n\nAcceptance criteria:\n- \'single\' quotes, a \\ backslash and $HOME too\n\nOut of scope: none';
   const env = { ...process.env, OFFICE_TICKET_URL: o.R.base + '/tickets', OFFICE_TICKET_TOKEN: token, CLI: path.join(ROOT, 'relay', 'ticket.js') };
-  const out = execFileSync('/bin/sh', ['-c', 'node "$CLI" create "Body as written" --priority normal --kind feature --body - <<\'EOF\'\n' + body + '\nEOF\n'], { env, encoding: 'utf8' });
+  const out = execFileSync('/bin/sh', ['-c', 'bun "$CLI" create "Body as written" --priority normal --kind feature --body - <<\'EOF\'\n' + body + '\nEOF\n'], { env, encoding: 'utf8' });
   const id = out.match(/Filed: (\S+)/)[1];
   await p.open(); await unfold(p, 'board');
   const card = p.page.locator('#board-cols [data-col="triage"] li[data-ticket="' + id + '"]');

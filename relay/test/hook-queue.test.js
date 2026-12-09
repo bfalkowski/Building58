@@ -19,7 +19,7 @@ function runHook(R, home, token, event) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(OFFICE_|RELAY_)/.test(k)));
   Object.assign(env, { HOME: home, OFFICE_SHOW_TITLES: '0', OFFICE_TICKET_TOKEN: token, OFFICE_HOOK_URL: 'http://127.0.0.1:' + R.port + '/channels/t/commands' });
   const started = Date.now();
-  const r = spawnSync('node', [HOOK], { input: JSON.stringify(event), env, encoding: 'utf8', timeout: 10000 });
+  const r = spawnSync(process.execPath, [HOOK], { input: JSON.stringify(event), env, encoding: 'utf8', timeout: 10000 });
   return { status: r.status, ms: Date.now() - started };
 }
 const queueFile = (home) => path.join(home, '.office-world', 'hook-queue.jsonl');
@@ -114,13 +114,13 @@ test('the hook queues in the folder RELAY_STATE_DIR names, so two rooms keep apa
     fs.mkdirSync(other); fs.mkdirSync(path.join(home, '.office-world'));
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(OFFICE_|RELAY_)/.test(k)));
     Object.assign(env, { HOME: home, RELAY_STATE_DIR: other, OFFICE_SHOW_TITLES: '0', OFFICE_TICKET_TOKEN: 'abc', OFFICE_HOOK_URL: 'http://127.0.0.1:9/channels/t/commands' });
-    const r = spawnSync('node', [HOOK], { input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'x' }), env, encoding: 'utf8', timeout: 10000 });
+    const r = spawnSync(process.execPath, [HOOK], { input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'x' }), env, encoding: 'utf8', timeout: 10000 });
     assert.strictEqual(r.status, 0);
     assert.ok(fs.existsSync(path.join(other, 'hook-queue.jsonl')));
     assert.ok(!fs.existsSync(path.join(home, '.office-world', 'hook-queue.jsonl')));
     // No room has run with that folder, so nothing is kept.
     fs.rmSync(other, { recursive: true });
-    spawnSync('node', [HOOK], { input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'x' }), env, encoding: 'utf8', timeout: 10000 });
+    spawnSync(process.execPath, [HOOK], { input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'x' }), env, encoding: 'utf8', timeout: 10000 });
     assert.ok(!fs.existsSync(other), 'no folder made');
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });

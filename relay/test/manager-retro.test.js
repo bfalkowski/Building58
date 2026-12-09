@@ -128,3 +128,11 @@ test('the manager\'s token has nothing to post before a retro started', async (t
   assert.strictEqual(early.status, 409);
   assert.strictEqual(early.body.error, 'no_retro');
 });
+
+test('the retro prompt runs ticket.js with bun, never node', () => {
+  const text = require('../manager-retro.js').promptText({ numbers: [], problems: [] }, 'weekly', true);
+  assert.match(text, /bun ticket\.js manager \(stalls\), bun ticket\.js jams 7d and bun ticket\.js metrics 7d/);
+  assert.match(text, /Post them with bun ticket\.js manager retro --body -/);
+  assert.match(text, /run bun ticket\.js manager retro --none/);
+  assert.doesNotMatch(text, /\bnode ticket\.js/);
+});

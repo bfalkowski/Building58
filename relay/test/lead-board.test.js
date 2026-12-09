@@ -116,7 +116,7 @@ test('moving the board', async (t) => {
   });
   await t.test('the Lead uses it from the command line', async () => {
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: leadToken['X-Office-Token'] };
-    const cli = async (args, e) => (await run('node', [CLI, ...args], { env: e || env, encoding: 'utf8' })).stdout;
+    const cli = async (args, e) => (await run(process.execPath, [CLI, ...args], { env: e || env, encoding: 'utf8' })).stdout;
     const filed = await fileAs(otherToken, 'By the tool');
     assert.match(await cli(['move', filed.id, 'ready']), new RegExp('Moved: ' + filed.id + ' {2}ready'));
     assert.match(await cli(['tasks']), new RegExp(task.id + ' {2}\\w+ {2}A task {2}' + task.branch));

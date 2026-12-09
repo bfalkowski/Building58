@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Stands in for gh. FAKE_GH_DIR holds calls.log, which it appends each call to, and answers.json:
 //   { "fail": "message" }                  every call fails with that message
 //   { "failApi": { "repos/o/r/issues/7/comments": "message" } }  `gh api` on that path fails with that message

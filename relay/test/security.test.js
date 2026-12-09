@@ -133,7 +133,7 @@ for (const end of ['Stop', 'StopFailure']) test('Ask security: a session with it
 
   const screen = await until(async () => { const s = await R.screen(officer.id); return /GOT\[You are the security officer[^\]\r\n]*\]/.test(s) && s; }, 'the whole brief');
   const brief = screen.match(/GOT\[(You are the security officer[^\]\r\n]*)\]/)[1];
-  for (const words of ['do not decide', 'propose only', 'docs/constitution.md', 'article 7', 'rungs 3 and 4', 'names only', 'egress limit', 'never print', 'at most 3 recommendations', 'node "' + CLI + '" access', 'access-report in place of access']) {
+  for (const words of ['do not decide', 'propose only', 'docs/constitution.md', 'article 7', 'rungs 3 and 4', 'names only', 'egress limit', 'never print', 'at most 3 recommendations', 'bun "' + CLI + '" access', 'access-report in place of access']) {
     assert.ok(brief.includes(words), 'The brief says: ' + words);
   }
   assert.ok(Buffer.byteLength(brief.split(CLI).join('').split(path.join(__dirname, '..', '..')).join('')) < 850, 'the brief fits one typed line');
@@ -142,7 +142,7 @@ for (const end of ['Stop', 'StopFailure']) test('Ask security: a session with it
   // Its token reads the measures and saves a report. It files no ticket and reads no chat.
   const token = await tokenFor(officer);
   const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token['X-Office-Token'] };
-  const raw = execFileSync('node', [CLI, 'access'], { env, encoding: 'utf8' });
+  const raw = execFileSync(process.execPath, [CLI, 'access'], { env, encoding: 'utf8' });
   console.log(raw);  // what the security officer reads, for the PR
   const m = JSON.parse(raw).measures;
   // The relay took its key out of its own environment as it started (relay/server.js), so it is not even there to remove.
@@ -166,7 +166,7 @@ for (const end of ['Stop', 'StopFailure']) test('Ask security: a session with it
     assert.strictEqual(r.body.error, 'holds_a_secret');
     noLeak('the refusal', JSON.stringify(r.body));
   }
-  const saved = execFileSync('node', [CLI, 'access-report'], { env, encoding: 'utf8', input: '# Access\n\nSessions inherit the gh login (GH_TOKEN).\n' });
+  const saved = execFileSync(process.execPath, [CLI, 'access-report'], { env, encoding: 'utf8', input: '# Access\n\nSessions inherit the gh login (GH_TOKEN).\n' });
   assert.match(saved, /Saved the report/);
   const shown = (await R.call('GET', '/officers/security')).body;
   assert.match(shown.report.text, /inherit the gh login/);

@@ -88,9 +88,9 @@ for (const [name, store] of [['local', ''], ['memory', path.join(__dirname, 'mem
     });
     await t.test('the command line tool files a ticket', async () => {
       const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: agent['X-Office-Token'] };
-      const out = execFileSync('node', [path.join(ROOT, 'relay', 'ticket.js'), 'create', 'From', 'the', 'tool', '--kind', 'feature', '--body', 'Details', '--priority', 'low'], { env, encoding: 'utf8' });
+      const out = execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.js'), 'create', 'From', 'the', 'tool', '--kind', 'feature', '--body', 'Details', '--priority', 'low'], { env, encoding: 'utf8' });
       assert.match(out, /Filed: \S+ {2}From the tool {2}\(waiting in triage\)/);
-      assert.match(execFileSync('node', [path.join(ROOT, 'relay', 'ticket.js'), 'list'], { env, encoding: 'utf8' }), /From the tool/);
+      assert.match(execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.js'), 'list'], { env, encoding: 'utf8' }), /From the tool/);
     });
     // A four-part body has line breaks, and often quotes, backticks or $( ). Inside the shell's double
     // quotes those run or end the argument, so a body goes on stdin in a quoted heredoc, or in a file (T-49).
@@ -100,13 +100,13 @@ for (const [name, store] of [['local', ''], ['memory', path.join(__dirname, 'mem
       const body = 'What to build: a "quoted" word, a `backtick` and $(echo ran) stay as written.\n\nAcceptance criteria:\n- \'single\' quotes, a \\ backslash and $HOME too\n\nOut of scope: none';
       const stored = async (out) => (await call('GET', '/tickets/' + out.match(/Filed: (\S+)/)[1])).body.ticket.body;
       // The command a brief tells a session to type, run by a real shell.
-      const piped = execFileSync('/bin/sh', ['-c', 'node "$CLI" create "Body on stdin" --priority normal --kind feature --body - <<\'EOF\'\n' + body + '\nEOF\n'], { env: { ...env, CLI }, encoding: 'utf8' });
+      const piped = execFileSync('/bin/sh', ['-c', 'bun "$CLI" create "Body on stdin" --priority normal --kind feature --body - <<\'EOF\'\n' + body + '\nEOF\n'], { env: { ...env, CLI }, encoding: 'utf8' });
       assert.strictEqual(await stored(piped), body);
       const file = path.join(R.home, 'body.md');
       fs.writeFileSync(file, body + '\n');
-      assert.strictEqual(await stored(execFileSync('node', [CLI, 'create', 'Body in a file', '--priority', 'normal', '--kind', 'feature', '--body-file', file], { env, encoding: 'utf8' })), body);
-      assert.strictEqual(await stored(execFileSync('node', [CLI, 'create', 'Body file on stdin', '--priority', 'normal', '--kind', 'feature', '--body-file', '-'], { env, input: body, encoding: 'utf8' })), body);
-      const fails = (args, input) => { try { execFileSync('node', [CLI, 'create', ...args], { env, input, encoding: 'utf8', stdio: 'pipe' }); } catch (e) { return e.stderr; } assert.fail('it filed: ' + args.join(' ')); };
+      assert.strictEqual(await stored(execFileSync(process.execPath, [CLI, 'create', 'Body in a file', '--priority', 'normal', '--kind', 'feature', '--body-file', file], { env, encoding: 'utf8' })), body);
+      assert.strictEqual(await stored(execFileSync(process.execPath, [CLI, 'create', 'Body file on stdin', '--priority', 'normal', '--kind', 'feature', '--body-file', '-'], { env, input: body, encoding: 'utf8' })), body);
+      const fails = (args, input) => { try { execFileSync(process.execPath, [CLI, 'create', ...args], { env, input, encoding: 'utf8', stdio: 'pipe' }); } catch (e) { return e.stderr; } assert.fail('it filed: ' + args.join(' ')); };
       assert.match(fails(['Twice', '--body', 'a', '--body-file', file]), /Give the body once/);
       assert.match(fails(['No file', '--body-file', path.join(R.home, 'nope.md')]), /Could not read the body file .*nope\.md: ENOENT/);
       assert.match(fails(['No path', '--body-file']), /Say what follows --body-file/);
@@ -363,7 +363,7 @@ test('a ticket filed on GitHub with only a label lists, works in the relay\'s fo
   t.after(async () => { await R.kill(); await R.remove(); });
   const [ticket] = (await R.call('GET', '/tickets')).body.tickets;
   assert.deepStrictEqual([ticket.id, ticket.status, ticket.repo, ticket.base, ticket.createdBy], ['1', 'ready', repo, undefined, 'someone on GitHub']);
-  const shown = execFileSync('node', [path.join(ROOT, 'relay', 'ticket.js'), 'show', '1'], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: (await sessionIn(R, repo))['X-Office-Token'] }, encoding: 'utf8' });
+  const shown = execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.js'), 'show', '1'], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: (await sessionIn(R, repo))['X-Office-Token'] }, encoding: 'utf8' });
   assert.match(shown, /^Status: ready\. Priority: normal\. Filed by: someone on GitHub\.$/m, 'a person on GitHub is not a session (T-206)');
   assert.match(shown, /^Issue: https:\/\/github\.com\/o\/r\/issues\/1$/m, 'show prints the issue link');
   const r = await R.call('POST', '/tickets/1/start', {});
@@ -738,7 +738,7 @@ for (const [name, store] of [['local', ''], ['github', path.join(__dirname, '..'
     const R = await relay(store); t.after(R.stop);
     const agent = await sessionIn(R, R.repo);
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: agent['X-Office-Token'] };
-    const cli = (...args) => execFileSync('node', [path.join(ROOT, 'relay', 'ticket.js'), ...args], { env, encoding: 'utf8' });
+    const cli = (...args) => execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.js'), ...args], { env, encoding: 'utf8' });
 
     const docs = (await R.call('POST', '/tickets', { title: 'Explain the Board', repo: R.repo, kind: ' Docs ' })).body.ticket;
     assert.strictEqual(docs.kind, 'docs', 'cleaned and lowercased');
@@ -788,7 +788,7 @@ for (const [name, store] of [['local', ''], ['github', path.join(__dirname, '..'
     const R = await relay(store); t.after(R.stop);
     const agent = await sessionIn(R, R.repo);
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: agent['X-Office-Token'] };
-    const cli = (...args) => execFileSync('node', [path.join(ROOT, 'relay', 'ticket.js'), ...args], { env, encoding: 'utf8', stdio: 'pipe' });
+    const cli = (...args) => execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.js'), ...args], { env, encoding: 'utf8', stdio: 'pipe' });
 
     const first = (await R.call('POST', '/tickets', { title: 'Lay the floor', body: 'Tiles first.', repo: R.repo, priority: 'high' })).body.ticket;
     const body = 'What to build: a "quoted" word and a `backtick`.\n\nAcceptance criteria:\n- it shows';
@@ -823,7 +823,7 @@ for (const [name, store] of [['local', ''], ['github', path.join(__dirname, '..'
     const R = await relay(store); t.after(R.stop);
     const agent = await sessionIn(R, R.repo);
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: agent['X-Office-Token'] };
-    const cli = (...args) => execFileSync('node', [path.join(ROOT, 'relay', 'ticket.js'), ...args], { env, encoding: 'utf8' });
+    const cli = (...args) => execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.js'), ...args], { env, encoding: 'utf8' });
 
     const flaky = (await R.call('POST', '/tickets', { title: 'A test fails now and then', repo: R.repo, labels: [' Flaky ', 'tests', 'flaky'] })).body.ticket;
     assert.deepStrictEqual(flaky.labels, ['flaky', 'tests'], 'cleaned, lowercased, each once');
