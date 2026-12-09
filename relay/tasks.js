@@ -7,7 +7,7 @@
 // A task keeps its ticket's kind (task.kind, given by the ticket's Start in relay/tickets.js). The brief of a bug, flaky
 // or jam task starts with tdd typed in and carries implement's lines (keep to the ticket, the full suite at the end, then the
 // code-review the relay waits for); any other kind starts with implement (relay/skills.js, relay/test/fix-starts-with-tdd.test.js).
-// The brief's lint and test commands are the repo's own: bun run for a repo with bun.lock, npm otherwise
+// The brief's lint and test commands are bun run lint and bun run test: the room has no npm, and Bun runs any package.json script
 // (relay/test/brief-repo.test.js).
 'use strict';
 const { EventEmitter } = require('events');
@@ -133,15 +133,14 @@ const LINT_FILES = [
   '.eslintrc', '.eslintrc.js', '.eslintrc.cjs', '.eslintrc.mjs', '.eslintrc.json', '.eslintrc.yaml', '.eslintrc.yml',
   'eslint-local.js', 'eslint-suppressions.json'
 ];
-const bunRepo = (folder) => fs.existsSync(path.join(folder, 'bun.lock')) || fs.existsSync(path.join(folder, 'bun.lockb'));
-const testCommand = (folder) => (bunRepo(folder) ? 'bun run test' : 'npm test');
+const testCommand = () => 'bun run test';
 function lintLine(folder) {
   let scripts = null;
   try { scripts = JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8')).scripts; } catch (e) { scripts = null; }
   if (!scripts || typeof scripts.lint !== 'string') return '';
   const files = LINT_FILES.filter((f) => fs.existsSync(path.join(folder, f)));
   const never = files.length ? ' Never change ' + (files.length > 1 ? files.slice(0, -1).join(', ') + ' or ' + files[files.length - 1] : files[0]) + ' to pass it.' : '';
-  return ' Run ' + (bunRepo(folder) ? 'bun' : 'npm') + ' run lint before you push, and do what its messages say.' + never;
+  return ' Run bun run lint before you push, and do what its messages say.' + never;
 }
 
 const COMMON_FINDINGS = [

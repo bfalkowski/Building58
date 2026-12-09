@@ -629,7 +629,7 @@ test('github: zero-width and direction-changing characters in an issue are taken
 function slowGh() {
   const d = fs.mkdtempSync(path.join(dir, 'slow-'));
   const gh = path.join(d, 'gh.js');
-  fs.writeFileSync(gh, '#!/usr/bin/env node\nconst fs = require("fs"), path = require("path");\nconst d = ' + JSON.stringify(d) + ';\nfs.appendFileSync(path.join(d, "started"), "1");\nprocess.on("SIGTERM", () => { fs.writeFileSync(path.join(d, "killed"), "1"); process.exit(143); });\nconst t = setInterval(() => { if (fs.existsSync(path.join(d, "go"))) { clearInterval(t); console.log("[[]]"); } }, 20);\n', { mode: 0o755 });
+  fs.writeFileSync(gh, '#!/usr/bin/env bun\nconst fs = require("fs"), path = require("path");\nconst d = ' + JSON.stringify(d) + ';\nfs.appendFileSync(path.join(d, "started"), "1");\nprocess.on("SIGTERM", () => { fs.writeFileSync(path.join(d, "killed"), "1"); process.exit(143); });\nconst t = setInterval(() => { if (fs.existsSync(path.join(d, "go"))) { clearInterval(t); console.log("[[]]"); } }, 20);\n', { mode: 0o755 });
   const s = github.open({ repo: 'p=o/r', gh, cacheMs: 60000, folder: '/home/repo', keyFile: path.join(d, 'key') });
   const has = (name) => fs.existsSync(path.join(d, name));
   return { s, has, release: () => fs.writeFileSync(path.join(d, 'go'), '1'), started: () => until(() => has('started'), 'the gh stub to start') };

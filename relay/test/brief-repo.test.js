@@ -34,7 +34,7 @@ test('a repo with a package.json and no lint script gets no lint line', () => {
 
 test('a repo with a lint script and no eslint files names the command only', () => {
   const text = briefOf(repo('lintonly', { 'package.json': '{"scripts":{"lint":"x"}}' }));
-  assert.ok(text.includes('Run npm run lint before you push'));
+  assert.ok(text.includes('Run bun run lint before you push'));
   assert.ok(!/Never change/.test(text));
 });
 
@@ -45,10 +45,11 @@ test('a repo with bun.lock gets bun run lint and bun run test', () => {
   assert.ok(!/npm/.test(text));
 });
 
-test('a repo without bun.lock keeps npm run lint and npm test', () => {
+test('a repo without bun.lock gets bun run too, since the room has no npm', () => {
   const text = briefOf(repo('npmrepo', { 'package.json': '{"scripts":{"lint":"x","test":"y"}}', 'package-lock.json': '{}' }));
-  assert.ok(text.includes('Run npm run lint before you push'));
-  assert.ok(text.includes('If npm test fails in files you did not touch'));
+  assert.ok(text.includes('Run bun run lint before you push'));
+  assert.ok(text.includes('If bun run test fails in files you did not touch'));
+  assert.ok(!/npm/.test(text));
 });
 
 test('a repo with a lint script names only the eslint files that exist', () => {

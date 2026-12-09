@@ -157,7 +157,7 @@ test('the route lists every ticket with a Moves line and its outcome, kept in th
 test('when the tickets cannot be read, moves is null and the rest of the numbers still come back', async (t) => {
   const home = seeded();
   const gh = path.join(home, 'gh-fails.js');
-  fs.writeFileSync(gh, '#!/usr/bin/env node\nconsole.error("no login");process.exit(1);\n', { mode: 0o755 });
+  fs.writeFileSync(gh, '#!/usr/bin/env bun\nconsole.error("no login");process.exit(1);\n', { mode: 0o755 });
   const R = await relay({ RELAY_TICKET_STORE: path.join(__dirname, '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: gh }, home);
   t.after(async () => { await R.kill(); await R.remove(); });
   const answer = await R.call('GET', '/metrics');
@@ -169,7 +169,7 @@ test('when the tickets cannot be read, moves is null and the rest of the numbers
 test('when the tickets are not read within the limit, moves is null and the rest of the numbers still come back', async (t) => {
   const home = seeded();
   const gh = path.join(home, 'gh-hangs.js');
-  fs.writeFileSync(gh, '#!/usr/bin/env node\nsetInterval(() => {}, 1000);\n', { mode: 0o755 });
+  fs.writeFileSync(gh, '#!/usr/bin/env bun\nsetInterval(() => {}, 1000);\n', { mode: 0o755 });
   const R = await relay({ RELAY_TICKET_STORE: path.join(__dirname, '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: gh, RELAY_METRICS_MOVES_LIMIT_MS: '300' }, home);
   t.after(async () => { await R.kill(); await R.remove(); });
   const answer = await R.call('GET', '/metrics');
@@ -183,7 +183,7 @@ test('when the tickets are not read within the limit, the gh child that read the
   const gh = path.join(home, 'gh-records.js');
   const marks = path.join(home, 'marks');
   fs.mkdirSync(marks);
-  fs.writeFileSync(gh, '#!/usr/bin/env node\nconst fs = require("fs"), path = require("path");\nconst dir = ' + JSON.stringify(marks) + ';\nfs.writeFileSync(path.join(dir, "started"), "1");\nprocess.on("SIGTERM", () => { fs.writeFileSync(path.join(dir, "killed"), "1"); process.exit(143); });\nsetInterval(() => {}, 1000);\n', { mode: 0o755 });
+  fs.writeFileSync(gh, '#!/usr/bin/env bun\nconst fs = require("fs"), path = require("path");\nconst dir = ' + JSON.stringify(marks) + ';\nfs.writeFileSync(path.join(dir, "started"), "1");\nprocess.on("SIGTERM", () => { fs.writeFileSync(path.join(dir, "killed"), "1"); process.exit(143); });\nsetInterval(() => {}, 1000);\n', { mode: 0o755 });
   const R = await relay({ RELAY_TICKET_STORE: path.join(__dirname, '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: gh, RELAY_METRICS_MOVES_LIMIT_MS: '300' }, home);
   t.after(async () => { await R.kill(); await R.remove(); });
   const killed = path.join(marks, 'killed');
