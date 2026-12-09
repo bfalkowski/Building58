@@ -23,7 +23,7 @@
 //
 // It runs on Bun (relay/server.ts stops on Node), and starts the relay and the session host on the same Bun.
 // The relay and the session host moved from .js to .ts, so it starts whichever of the two names the folder has:
-// a rollback to a commit from before the move still finds relay/server.js.
+// a rollback to a commit from before the move still finds its relay.
 //
 // It loads once and runs until you stop the relay, so a change here needs a stop and start by hand.
 // Keep it small.

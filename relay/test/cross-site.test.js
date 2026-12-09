@@ -108,7 +108,7 @@ test('a route that runs commands starts nothing for another site, and the room p
 
 test('every module that answers 403 local_only has a route in ROUTES', () => {
   const dir = path.join(__dirname, '..');
-  const modules = fs.readdirSync(dir).filter((f) => f !== 'server.js' && /\.(c|m)?[jt]s$/.test(f) && fs.readFileSync(path.join(dir, f), 'utf8').includes("'local_only'")).map((f) => f.replace(/\.(c|m)?[jt]s$/, ''));
+  const modules = fs.readdirSync(dir).filter((f) => !['server.js', 'server.ts', 'worker.ts'].includes(f) && /\.(c|m)?[jt]s$/.test(f) && fs.readFileSync(path.join(dir, f), 'utf8').includes("'local_only'")).map((f) => f.replace(/\.(c|m)?[jt]s$/, ''));
   assert.deepStrictEqual(modules.filter((m) => !ROUTES[m]), [], 'add a route to ROUTES');
   assert.deepStrictEqual(Object.keys(ROUTES).filter((m) => !modules.includes(m)), [], 'remove a module that is gone');
 });

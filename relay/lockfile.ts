@@ -9,7 +9,7 @@ import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
 
-const RELAY = /relay[\\/]server\.js/;
+const RELAY = /relay[\\/]server\.[jt]s/;
 function alive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
 function isRelay(pid) {
   if (fs.existsSync('/proc/self')) {

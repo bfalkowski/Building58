@@ -82,7 +82,7 @@ test('any session adds a note, and the ticket and its approval do not change', a
     assert.match(task.brief, /The cause is in x\.js\. Run npm test first\./);
     assert.match(task.brief, /- Reviewer \(reviewer\), [\d -]+ [\d:]+ UTC: Looks fine to me\./);
     const screen = await H.until(async () => { const t = await R.screen(withNotes.body.task.owner.terminal); return /GOT\[[^\]]*\]/.test(t) && t; }, 'the brief');
-    assert.match(screen.replace(/\s+/g, ''), new RegExp('add it as a note: bun'.replace(/\s+/g, '') + '[^\\s]*ticket\\.jsnote' + a.id + '--body-'), 'the Dev is told how to leave a note');
+    assert.match(screen.replace(/\s+/g, ''), new RegExp('add it as a note: bun'.replace(/\s+/g, '') + '[^\\s]*ticket\\.tsnote' + a.id + '--body-'), 'the Dev is told how to leave a note');
     const none = await filed('Plain');
     const plain = await R.call('POST', '/tickets/' + none.id + '/start', {});
     assert.strictEqual((await R.call('GET', '/tasks/' + plain.body.task.id)).body.task.brief, 'The first words.');

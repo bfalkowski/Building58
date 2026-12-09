@@ -79,11 +79,6 @@
       "count": 1
     }
   },
-  "relay/worker.ts": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
   "relay/world.ts": {
     "local/no-comments": {
       "count": 1

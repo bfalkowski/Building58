@@ -1,6 +1,10 @@
 // The relay itself, which relay/server.ts loads in the worker process. It passes commands from outside callers
 // (curl, a script, an agent) to a page running the world, and passes results and events back. See relay/server.ts
 // for how it starts, and RELAY.md for the routes.
+// The order at start matters, as the tests show: The sweep must run after restoreAll, and works only because terminal.start is synchronous: a restored
+// session is in runningIn at once, so its checkout is kept. If start ever becomes async, await
+// the restore first, or the sweep removes a checkout a reviewer is coming back to.
+// Hooks that queued while the relay was down are replayed after reviews.begin, or reviews would ignore a queued PR or push.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 
@@ -471,9 +475,6 @@ server.listen(PORT, HOST, async () => {
     if (!office) return;
     const { terminal, chat, sessions, reviews, autopilot, checkouts, leadCheck, pmSort } = office;
     if (terminal.ENABLED) console.log('Claude Code panel: on, for the room page on this computer only.');
-    // The sweep must run after restoreAll, and works only because terminal.start is synchronous: a restored
-    // session is in runningIn at once, so its checkout is kept. If start ever becomes async, await
-    // the restore first, or the sweep removes a checkout a reviewer is coming back to.
     chat.started();
     if (terminal.ENABLED) {
       try { await terminal.connectHost(log); } catch (e) { console.error(e.message); process.exit(1); }
@@ -499,7 +500,6 @@ server.listen(PORT, HOST, async () => {
     office.mainRed.begin();
     office.leadStuck.begin();
     office.awake.begin({ log });
-    // Replayed after reviews.begin, or reviews would ignore a queued PR or push.
     hooksOpen = true;
     replayHooks(hookQueue.take(stateDir()).concat(earlyHooks.splice(0)).sort((a, b) => a.event.at - b.event.at));
     setTimeout(() => replayHooks(hookQueue.take(stateDir())), 3000).unref();
