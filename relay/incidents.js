@@ -4,13 +4,13 @@
 // jam of its kind (relay/jams.js, by room) and shows one line on Needs you (relay/needs-you-plan.js) that says
 // what happened and that a review is under way. Incidents are kept 90 days in RELAY_INCIDENTS_FILE
 // (incidents.json in the state folder), so a restart does not raise one again, and the line stays on Needs you
-// for 3 days or until the person dismisses it. The plain rules are in relay/incident-plan.js.
+// for 3 days or until the person dismisses it. The plain rules are in relay/incident-plan.ts.
 'use strict';
 const state = require('./state.ts');
 const files = require('./store.js');
-const { claim } = require('./lockfile.js');
-const { oneLine } = require('./clean.js');
-const plan = require('./incident-plan.js');
+const { claim } = require('./lockfile.ts');
+const { oneLine } = require('./clean.ts');
+const plan = require('./incident-plan.ts');
 
 const KEEP_DAYS = 90;
 const SHOWN_DAYS = 3;

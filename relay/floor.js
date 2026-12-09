@@ -3,7 +3,7 @@
 // bun relay/ticket.js floor. It reads only what the relay already knows, so it interrupts nobody.
 // Whether each can be stopped comes from relay/stop-verdict.js. Above the sessions it shows each base branch
 // whose latest CI run failed (relay/main-ci.js), with the run's link.
-// POST /floor/move-copies moves the iCloud copies out of a task's checkout, for the person (relay/icloud-copies.js).
+// POST /floor/move-copies moves the iCloud copies out of a task's checkout, for the person (relay/icloud-copies.ts).
 //
 // A Lead the person let move the board can also stop one session, with bun relay/ticket.js stop,
 // while the relay runs with RELAY_LEAD_STOPS=1 (article 3, a rung in article 5). The relay asks the
@@ -22,12 +22,12 @@ const pipeline = require('./pipeline.js');
 const mainCi = require('./main-ci.js');
 const stuck = require('./stuck.js');
 const { redMain } = require('./needs-you-plan.js');
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 const { stopVerdict, leadMayStop, forReview, keptFor } = require('./stop-verdict.js');
 const { deskOf, pairReviewers, samePr } = require('./desk.js');
 const { livenessOf, jobWords, stuckJobsOf, stuckJobWords } = require('./liveness.js');
-const { tiredOf } = require('./lead-tired.js');
-const { holdOf, unsavedWork } = require('./merge-hold.js');
+const { tiredOf } = require('./lead-tired.ts');
+const { holdOf, unsavedWork } = require('./merge-hold.ts');
 
 const config = require('./config.js');
 const LEAD_STOPS = () => config.get('leadStops');
@@ -201,7 +201,7 @@ function endJob(channel, body, ctx, now, viaRung) {
 function moveCopies(channel, body, ctx) {
   const task = tasks.list(channel).find((t) => t.id === String((body && body.task) || ''));
   if (!task || !task.worktree || !fs.existsSync(task.worktree)) return [404, { ok: false, error: 'no_task', message: 'That task has no checkout here.' }];
-  const icloudCopies = require('./icloud-copies.js');
+  const icloudCopies = require('./icloud-copies.ts');
   try {
     const out = icloudCopies.moveAway(task.worktree);
     ctx.log('The person moved ' + out.moved.length + ' iCloud copies out of the checkout of task ' + task.id + ' on ' + channel + ' to ' + out.to + '.');

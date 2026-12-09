@@ -37,7 +37,7 @@
 //   3. Anyone left takes the least recently used name of their desk's kind that nobody has and nobody
 //      is holding, then any that nobody has. Names never used come first, in this room's own order.
 'use strict';
-const { oneLine, noHidden } = require('./clean.js');
+const { oneLine, noHidden } = require('./clean.ts');
 
 const earlier = (a, b) => (a.lead ? 0 : 1) - (b.lead ? 0 : 1) || String(a.at || '').localeCompare(String(b.at || '')) || String(a.id).localeCompare(String(b.id));
 

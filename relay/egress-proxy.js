@@ -17,7 +17,7 @@ const fs = require('fs');
 const http = require('http');
 const net = require('net');
 const path = require('path');
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 
 const LIST = path.join(__dirname, 'egress-hosts.json');
 const PORT_ALLOWED = 443;

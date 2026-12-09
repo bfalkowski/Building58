@@ -9,7 +9,7 @@ const path = require('path');
 const { relay, makeRepo, until } = require('./helpers.js');
 const { summarize, hookSettings } = require('../office-hook.js');
 const { listOf, KINDS } = require('../needs-you-plan.js');
-const { reviewerIdle } = require('../autopilot-plan.js');
+const { reviewerIdle } = require('../autopilot-plan.ts');
 
 const denial = (command) => ({ hook_event_name: 'PermissionDenied', session_id: 'abcdef123456789', cwd: '/x/y', tool_name: 'Bash', tool_input: { command }, tool_use_id: 'tu1', reason: 'Auto mode denied the call: it looked destructive.' });
 

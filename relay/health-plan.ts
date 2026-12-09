@@ -1,4 +1,4 @@
-// The numbers behind the Health floor of Metrics, from a sample every 30 seconds (relay/room-health.js) kept for 14 days.
+// The numbers behind the Health floor of Metrics, from a sample every 30 seconds (relay/room-health.ts) kept for 14 days.
 // Plain functions with no side effects, so the tests run them on made-up samples.
 //
 // A point is [at, used, current, limit, oomKill, max, claude, chrome, node, nodeDone]:
@@ -9,8 +9,8 @@
 //   limit     memory.max, or the machine's memory when the cgroup has no limit
 //   oomKill   memory.events oom_kill, a counter since the container started (null when the cgroup has none)
 //   max       memory.events max, the times the container hit its limit, a counter (null when none)
-//   claude, chrome, node, nodeDone  process counts (relay/room-procs.js)
-// The store also keeps run and restarts, which relay/uptime-plan.js owns.
+//   claude, chrome, node, nodeDone  process counts (relay/room-procs.ts)
+// The store also keeps run and restarts, which relay/uptime-plan.ts owns.
 // A counter that goes down means the container restarted: the new value counts as new events.
 //
 // take(store, now, sample)   adds a point and drops points older than 14 days. Answers whether the store changed.

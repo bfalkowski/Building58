@@ -1,0 +1,63 @@
+// A red main and the ticket that fixes it, as plain functions of what the relay already keeps, so the tests run them on made-up
+// data. relay/main-red.js gathers the state and carries the actions out. See
+//
+//   runOf(url)   { id, repo } of a GitHub Actions run address, or null
+//   fixes(ticket, red)   whether the ticket names a failing test of the red run, or its file, or the run's own address
+//   fixOf(tickets, red)   the open ticket that fixes the red, or null
+//   filing(red, passed)   the title, text and kind of the ticket to file when no open ticket fixes it
+//   needsLine(red)   what Needs you says once the red outlived its rerun
+//   namedBy(ticket, red)   the failing test or test file of the red run that a new jam or flaky ticket names, or null (the red-main rule, article 5)
+//   approval(test, url)   the note a ticket gets when the red-main rule approves it
+//   mergeGate(red, fixing, rollup)   the line a PR with a merge verdict waits under while its base is red, or null when it may merge
+//
+// red is { tests: { names, files }, url, workflow, at, repo, branch }. A ticket fixes the red when its title or body names a failing
+// test or the file of one, or a note of it does, whatever its kind. A red whose log names no test is fixed by the ticket that holds the run's address,
+// which is the ticket the relay files for it.
+// While a base is red, Autopilot merges into it only a PR whose ticket fixes the red, or a PR whose checks all started after the red run
+// started and all passed (a flaky red, which that PR did not meet). Any other PR with a merge verdict waits. A person's own merge is not held.
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { oneLine } from './clean.ts';
+import * as flake from './flake-plan.ts';
+const pipeline = require('./pipeline.js');
+
+const RUN = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/actions\/runs\/(\d+)/;
+const MAX_TESTS = 3;
+
+function runOf(url) {
+  const m = String(url || '').match(RUN);
+  return m ? { id: m[2], repo: m[1] } : null;
+}
+
+const namesOf = (red) => [...((red.tests && red.tests.names) || []), ...((red.tests && red.tests.files) || []), red.url].filter(Boolean);
+const noted = (t, n) => (t.notes || []).some((x) => String((x && x.text) || '').includes(n));
+const fixes = (t, red) => flake.OPEN.includes(t.status) && namesOf(red).some((n) => flake.says(t, n) || noted(t, n));
+const fixOf = (tickets, red) => (tickets || []).find((t) => fixes(t, red)) || null;
+
+const testOf = (red) => oneLine(((red.tests && red.tests.names) || [])[0] || red.workflow || 'CI', 120);
+
+function filing(red, passed) {
+  const names = ((red.tests && red.tests.names) || []).slice(0, MAX_TESTS);
+  const lines = ['Main went red and no open ticket names why.', '', 'Run: ' + red.url, 'Workflow: ' + (oneLine(red.workflow, 80) || 'CI') + ' on ' + (oneLine(red.branch, 80) || 'main')];
+  if (names.length) lines.push('Failing tests:', ...names.map((n) => '- ' + oneLine(n, 200)));
+  lines.push('', passed ? 'The relay reran the failed jobs once and they passed, so this is a flake. Find the cause. Do not skip the test, add a sleep or retry it.' : 'Find the cause and fix it. Autopilot starts no other ticket on this branch until main is green.');
+  return { title: 'Main is red on ' + testOf(red), text: lines.join('\n'), priority: 'high', kind: passed ? 'flaky' : 'bug' };
+}
+
+function needsLine(red, ticket) {
+  const since = oneLine(red.at, 40).slice(0, 16).replace('T', ' ');
+  return 'Main is red on ' + testOf(red) + (since ? ' since ' + since + ' UTC' : '') + ': ' + ticket + ' is the fix. ' + red.url;
+}
+
+const RULE_KINDS = ['jam', 'flaky'];
+const namedBy = (t, red) => (RULE_KINDS.includes(t.kind) ? [...((red.tests && red.tests.names) || []), ...((red.tests && red.tests.files) || [])].find((n) => n && flake.says(t, n)) || null : null);
+const approval = (test, url) => 'Approved by the red-main rule: it names ' + oneLine(test, 200) + ', failing on main in ' + url + '.';
+
+function passedSince(rollup, at) {
+  const from = Date.parse(at);
+  const checks = pipeline.newestRuns(rollup);
+  return Number.isFinite(from) && checks.length > 0 && pipeline.stateOf(rollup) === 'green' && checks.every((c) => Date.parse(c.startedAt) >= from);
+}
+const mergeGate = (red, fixing, rollup) => (!red || fixing || passedSince(rollup, red.at) ? null : 'Waiting: main is red (' + testOf(red) + '), only its fix merges');
+
+export { mergeGate, runOf, fixes, fixOf, filing, needsLine, testOf, namedBy, approval };

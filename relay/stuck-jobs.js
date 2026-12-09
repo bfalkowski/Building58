@@ -18,7 +18,7 @@ const chat = require('./chat.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const { stuckJobsOf, stuckJobWords } = require('./liveness.js');
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 
 const positive = (name, fallback) => (Number(process.env[name]) > 0 ? Number(process.env[name]) : fallback);
 const EVERY = () => positive('RELAY_STUCK_JOB_CHECK_MS', 10000);

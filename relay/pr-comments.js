@@ -1,5 +1,5 @@
 // Review comments reach the Dev: for each task with a PR that is not done, and each session with no
-// task that opened a PR (relay/session-prs.js, T-293), the relay asks gh for new comments and reviews on
+// task that opened a PR (relay/session-prs.ts, T-293), the relay asks gh for new comments and reviews on
 // that PR, and tells the Dev about them.
 //
 // A session's watch is shaped like a task, so the code below calls both a task. Only a real task has a
@@ -18,7 +18,7 @@
 //   owesPost  { links, count }: the PR has not yet been told that the Dev was told
 //   problem   why gh could not be asked, or null
 //   posted    { url, at, seen }: the room's latest automatic review of the PR, posted so its verdict
-//             counts. The post starts a check at once, and relay/merge-hold.js holds a merge until a check
+//             counts. The post starts a check at once, and relay/merge-hold.ts holds a merge until a check
 //             that worked has listed that link (seen), since GitHub may list a new comment late (T-229). A
 //             link that is not a comment's is seen by the first check that worked and lists a review sent
 //             after the post. After MAX_MISSES checks that worked, over at least RELAY_UNLISTED_MIN_MS
@@ -29,14 +29,14 @@
 // The message is typed through relay/delivery.js, so only while the Dev's session is idle. It has
 // links and a count, never a comment's words. T-4's review loop can call tell() with its own news.
 'use strict';
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 const path = require('path');
 const { execFile } = require('child_process');
 const tasks = require('./tasks.js');
 const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const chat = require('./chat.js');
-const sessionPrs = require('./session-prs.js');
+const sessionPrs = require('./session-prs.ts');
 const stuckLog = require('./stuck.js');
 
 const door = require('./gh.js');
@@ -51,7 +51,7 @@ const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;
 const ITEM_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+#(?:issuecomment-|pullrequestreview-|discussion_r)\d+$/;
 const DEV_MARK = '<!-- office:dev -->', TOLD_MARK = '<!-- office:told-dev -->';
 const HOLD_MARK = '<!-- office:hold -->';
-const READY_MARK = require('./ready-plan.js').MARK;
+const READY_MARK = require('./ready-plan.ts').MARK;
 const EXHIBIT_MARK = require('./exhibit.js').MARK;
 const KEY = (task) => 'review-' + task.id;
 const KEY_ID = /^review-([0-9a-f]{6}|session-[\w-]+)$/;
@@ -121,7 +121,7 @@ async function touchedOf(task, a, b) {
 }
 async function noteFindings(task, items) {
   try {
-    const rounds = require('./review-history.js').roundsOf(items);
+    const rounds = require('./review-history.ts').roundsOf(items);
     if (!rounds.length) return;
     const pairs = new Map();
     for (let i = 1; i < rounds.length; i++) pairs.set(rounds[i - 1].commit + ' ' + rounds[i].commit, await touchedOf(task, rounds[i - 1].commit, rounds[i].commit));

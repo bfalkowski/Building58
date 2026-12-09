@@ -9,7 +9,7 @@ process.env.FAKE_GH_DIR = dir;
 process.env.RELAY_GH_FRESH_MS = '0';
 const test = require('node:test');
 const assert = require('node:assert');
-const history = require('../review-history.js');
+const history = require('../review-history.ts');
 const door = require('../gh.js');
 const { writeAnswers } = require('./helpers.js');
 

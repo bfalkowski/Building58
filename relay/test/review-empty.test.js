@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { countsAsReview, whyNotReview, emptyNote, reviewPostFor } = require('../autopilot-plan.js');
+const { countsAsReview, whyNotReview, emptyNote, reviewPostFor } = require('../autopilot-plan.ts');
 const { listOf } = require('../needs-you-plan.js');
 
 const REAL = '## Review of 04fe778\n\nI read the diff and ran the tests; the route answers.\n\nVerdict: merge\n';

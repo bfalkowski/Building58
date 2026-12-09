@@ -46,7 +46,7 @@ test('heldBy says which checks hold the review', () => {
 });
 
 test('Autopilot and the Floor say what holds the review', () => {
-  const autopilot = require('../autopilot-plan.js'), { deskOf } = require('../desk.js');
+  const autopilot = require('../autopilot-plan.ts'), { deskOf } = require('../desk.js');
   const pr = { state: 'OPEN', headRefOid: 'a'.repeat(40), mergeStateStatus: 'BLOCKED', statusCheckRollup: [failed('browser', 1)] };
   assert.strictEqual(autopilot.forReviewed(pr, null, 0, 3, false, undefined, null).why, 'held: check browser failed.');
   assert.strictEqual(autopilot.forReviewed(Object.assign({}, pr, { statusCheckRollup: [RUNNING] }), null, 0, 3, false, undefined, null).why, autopilot.WAITS_FOR_REVIEW);

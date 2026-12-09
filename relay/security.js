@@ -8,7 +8,7 @@
 //
 // Like the terminal, this answers only the room page on this machine, while RELAY_TERMINAL=1.
 'use strict';
-const { keepLines } = require('./clean.js');
+const { keepLines } = require('./clean.ts');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -19,7 +19,7 @@ const delivery = require('./delivery.js');
 const config = require('./config.js');
 const access = require('./access.js');
 const sessionEnv = require('./session-env.js');
-const { claim } = require('./lockfile.js');
+const { claim } = require('./lockfile.ts');
 const secretCheck = () => { try { return require('../.githooks/check-secrets.js'); } catch (e) { return null; } };
 
 const FILE = state.file('security.json', 'RELAY_SECURITY_FILE');
@@ -75,7 +75,7 @@ const running = (channel) => terminal.all(channel).find((t) => t.role === 'secur
 function ask(channel, body, ctx) {
   const now = running(channel);
   if (now) return [409, { ok: false, error: 'running', message: 'The security officer is already writing a report.', terminal: now.id }];
-  const r = terminal.start(channel, { cwd: require('./seat-folder.js').dirOf('security'), title: 'Security report', role: 'security', cols: body.cols, rows: body.rows }, ctx);
+  const r = terminal.start(channel, { cwd: require('./seat-folder.ts').dirOf('security'), title: 'Security report', role: 'security', cols: body.cols, rows: body.rows }, ctx);
   if (r.status >= 400) return [r.status, r.body];
   delivery.promptOnce(channel, r.body.id, securityBrief(), (problem) => { if (problem) ctx.log('The security officer was not briefed: ' + problem); });
   return [201, { ok: true, terminal: r.body.id }];

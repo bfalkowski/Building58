@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const { SCHEMAS, REQUESTS, RESPONSES, ref } = require('./api-schemas.js');
-const { tokenReaches } = require('./token-routes.js');
+const { tokenReaches } = require('./token-routes.ts');
 
 const ROOT = path.join(__dirname, '..');
 const PAGE = path.join(__dirname, 'api-routes.json');

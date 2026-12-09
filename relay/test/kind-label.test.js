@@ -41,7 +41,7 @@ function direct() {
 function runOnPr(ghDir) {
   const { spawnSync } = require('child_process');
   const script = `
-    const kind = require(${JSON.stringify(path.join(ROOT, 'relay', 'kind-label.js'))});
+    const kind = require(${JSON.stringify(path.join(ROOT, 'relay', 'kind-label.ts'))});
     const tickets = { storeName: 'github', listAll: async () => [{ id: 'T-1', kind: 'bug' }] };
     kind.onPr('t', { ticket: 'T-1', pr: ${JSON.stringify(PR)} }, tickets).then(() => process.exit(0));
   `;

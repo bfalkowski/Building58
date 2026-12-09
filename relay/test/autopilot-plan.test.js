@@ -1,9 +1,9 @@
-// What Autopilot decides for one PR, and which ticket it starts next (relay/autopilot-plan.js).
+// What Autopilot decides for one PR, and which ticket it starts next (relay/autopilot-plan.ts).
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { forPr, ciOf, nextTicket, heldBack, whyNoneAllowed } = require('../autopilot-plan.js');
-const plan = require('../autopilot-plan.js');
+const { forPr, ciOf, nextTicket, heldBack, whyNoneAllowed } = require('../autopilot-plan.ts');
+const plan = require('../autopilot-plan.ts');
 
 const HEAD = 'a'.repeat(40);
 const green = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
@@ -45,7 +45,7 @@ test('the person merges CLAUDE.md and the constitution, and a failed or closed P
 });
 // T-239: a code ticket leaves the wording to the grouped ticket, so its PR merges without the person.
 test('a code-only PR merges while the grouped wording PR waits for the person', () => {
-  const { WORDING_TICKET } = require('../autopilot-plan.js');
+  const { WORDING_TICKET } = require('../autopilot-plan.ts');
   assert.strictEqual(WORDING_TICKET, 'CLAUDE.md and constitution updates');
   assert.strictEqual(act(pr(), merge, 1, 2, ['relay/autopilot.js', 'relay/test/autopilot.test.js', 'relay/api-routes.json']), 'merge');
   const wording = forPr(pr(), ['CLAUDE.md', 'docs/constitution.md'], merge, 1, 2);
@@ -54,7 +54,7 @@ test('a code-only PR merges while the grouped wording PR waits for the person', 
 });
 // T-214: a PR handed to the person only for the merge says where it is, and says ready by Autopilot's own merge test.
 test('a PR only a person merges says where it is, and ready only when Autopilot would merge it', () => {
-  const { forReviewed, forPersonMerge, lockedOf } = require('../autopilot-plan.js');
+  const { forReviewed, forPersonMerge, lockedOf } = require('../autopilot-plan.ts');
   const why = (p, v) => forPersonMerge(p, lockedOf(['a.js', 'CLAUDE.md']), v, forReviewed(p, v, 1, 2));
   const only = 'It changes CLAUDE.md, which only a person merges. ';
   const ready = why(pr(), merge);
@@ -191,7 +191,7 @@ test('with an allowed list and nothing to start, the idle note names why each al
   assert.strictEqual(whyNoneAllowed([ready('T-5', { labels: ['flaky'], mark: 'hold' })], none, ['flaky']), 'No ticket you allowed can start. T-5: On hold.', 'a label counts too');
 });
 
-const planOf = require('../autopilot-plan.js');
+const planOf = require('../autopilot-plan.ts');
 const asked = { known: true, sameHead: false, dropped: false, mergedMain: true, mainMerges: 0, asks: 1, cap: 4 };
 test('a Dev who merged main, and whose PR conflicts again because main moved, is asked again and not counted as failing (T-419)', () => {
   const step = planOf.conflictStep(asked);
@@ -252,7 +252,7 @@ test('level 6: with Exhibit read, a merge also needs meets_policy at the head', 
 test('level 6: the waits for the nightly run are named, and a failed read or a hand-over is not one', () => {
   const at = (ex) => forPr(pr(), FILES, merge, 1, 2, false, ex);
   const short = HEAD.slice(0, 7);
-  const { waitsForExhibit } = require('../autopilot-plan.js');
+  const { waitsForExhibit } = require('../autopilot-plan.ts');
   assert.strictEqual(waitsForExhibit(at(null).why), true, 'no verdict stored yet');
   assert.strictEqual(waitsForExhibit(at({ verdict: 'meets_policy', commit: 'bbbbbbb' }).why), true, 'a verdict for an older head');
   assert.strictEqual(waitsForExhibit(at({ failed: 'gh could not read the stored exhibit' }).why), false, 'a read that failed is a stall to hand over');
@@ -294,7 +294,7 @@ test('a merge pulls into the relay folder only when the merged PR is in the rela
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pulls-relay-'));
   const relayDir = path.join(dir, 'relay'), project = path.join(dir, 'project'), link = path.join(dir, 'link');
   fs.mkdirSync(relayDir); fs.mkdirSync(project); fs.symlinkSync(relayDir, link);
-  const { pullsRelay } = require('../autopilot-plan.js');
+  const { pullsRelay } = require('../autopilot-plan.ts');
   assert.strictEqual(pullsRelay(relayDir, relayDir), true);
   assert.strictEqual(pullsRelay(link, relayDir), true, 'a link to the same folder is the same repo');
   assert.strictEqual(pullsRelay(project, relayDir), false, 'a project repo leaves the relay folder alone');
@@ -307,7 +307,7 @@ test('a merge pulls into the relay folder when the task is in another clone of t
   const clone = (name, url) => { const d = path.join(dir, name); execFileSync('git', ['init', '-q', d]); execFileSync('git', ['remote', 'add', 'origin', url], { cwd: d }); return d; };
   const relayDir = clone('relay', 'https://github.com/Owner/Room.git'), other = clone('other', 'git@github.com:owner/room.git');
   const elsewhere = clone('elsewhere', 'https://github.com/owner/project.git'), bare = path.join(dir, 'bare'); fs.mkdirSync(bare);
-  const { pullsRelay } = require('../autopilot-plan.js');
+  const { pullsRelay } = require('../autopilot-plan.ts');
   assert.strictEqual(pullsRelay(other, relayDir, 'main', 'main'), true, 'a separate clone of the same GitHub repo');
   assert.strictEqual(pullsRelay(other, relayDir, undefined, 'main'), true, 'no recorded base means main');
   assert.strictEqual(pullsRelay(other, relayDir, 'release', 'main'), false, 'a merge on another branch is not main');
@@ -343,7 +343,7 @@ test('a stale verdict with a red head brings a gone Dev back, since the red gate
 });
 
 test('no check for 15 minutes leads to one reopen, then Needs you', () => {
-  const { noCheckStep } = require('../autopilot-plan.js');
+  const { noCheckStep } = require('../autopilot-plan.ts');
   const bare = pr({ statusCheckRollup: [] }), min = 60000, t0 = 1000 * min;
   const at = (rec, m, p = bare) => noCheckStep({ pr: p, rec, now: t0 + m * min });
   let r = at({}, 0);
@@ -359,7 +359,7 @@ test('no check for 15 minutes leads to one reopen, then Needs you', () => {
   assert.strictEqual(p.reason, 'no-ci');
 });
 test('the no check count restarts on a new head and clears when checks, a draft or a close appear', () => {
-  const { noCheckStep } = require('../autopilot-plan.js');
+  const { noCheckStep } = require('../autopilot-plan.ts');
   const min = 60000, now = 1000 * min;
   const rec = { noCheckHead: HEAD, noCheckSince: now - 60 * min, reopenedHead: HEAD };
   const moved = noCheckStep({ pr: pr({ statusCheckRollup: [], headRefOid: 'b'.repeat(40) }), rec, now });

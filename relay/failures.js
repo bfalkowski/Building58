@@ -25,7 +25,7 @@ const pipeline = require('./pipeline.js');
 const gh = require('./gh.js');
 const jams = require('./jams.js');
 const mainCi = require('./main-ci.js');
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 const plan = require('./failures-plan.ts');
 
 const CLI = path.join(__dirname, 'ticket.js');

@@ -21,7 +21,7 @@ const os = require('os');
 const path = require('path');
 const state = require('./state.ts');
 const { hookHint } = require('./office-hint.ts');
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 
 const RELAY = (process.env.RELAY_URL || 'http://localhost:8787').replace(/\/+$/, '');
 const CHANNEL = process.env.CHANNEL || 'office';

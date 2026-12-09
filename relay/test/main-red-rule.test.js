@@ -9,7 +9,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, removeDir, until, writeAnswers, sessionToken } = require('./helpers.js');
-const plan = require('../main-red-plan.js');
+const plan = require('../main-red-plan.ts');
 
 const RUN = 'https://github.com/acme/widgets/actions/runs/42';
 const TEST = 'the first coffee after the swap compiles no shader';

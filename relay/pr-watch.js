@@ -6,7 +6,7 @@
 //   1. Each task with an open PR is read: the PR from GitHub (gh pr view: head, checks, mergeable), what the
 //      relay keeps about its reviews (relay/reviews.js) and verdicts (relay/autopilot.js), its Dev's session
 //      (relay/liveness.js), and the commits in its Dev's checkout that the PR does not have.
-//   2. relay/pr-watch-plan.js says who owes the next move, and what to do about it:
+//   2. relay/pr-watch-plan.ts says who owes the next move, and what to do about it:
 //      - no review read the head: ask relay/reviews.js for one, within its limit on automatic reviews;
 //      - blocking findings, a conflict with main, a failed check, or commits the idle Dev has not pushed: tell the
 //        Dev, as a saved message (relay/delivery.js), which checks that a turn began after it and else marks the
@@ -25,14 +25,14 @@ const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const reviews = require('./reviews.js');
 const autopilot = require('./autopilot.js');
-const { unpushedIn } = require('./merge-hold.js');
-const { ciOf } = require('./autopilot-plan.js');
+const { unpushedIn } = require('./merge-hold.ts');
+const { ciOf } = require('./autopilot-plan.ts');
 const delivery = require('./delivery.js');
 const chat = require('./chat.js');
 const config = require('./config.js');
-const plan = require('./pr-watch-plan.js');
+const plan = require('./pr-watch-plan.ts');
 const { livenessOf } = require('./liveness.js');
-const { claim } = require('./lockfile.js');
+const { claim } = require('./lockfile.ts');
 const gh = require('./gh.js');
 const stuck = require('./stuck.js');
 

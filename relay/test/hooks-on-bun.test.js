@@ -35,7 +35,7 @@ test('a task\'s pre-push hook runs the push hold on the program that runs the re
   const repo = tmp();
   t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
   execFileSync('git', ['init', '-q', repo]);
-  assert.strictEqual(require('../push-hold-hooks.js').ensure(repo, path.join(repo, '.git')), true);
+  assert.strictEqual(require('../push-hold-hooks.ts').ensure(repo, path.join(repo, '.git')), true);
   const pre = fs.readFileSync(path.join(repo, '.git', 'office-hooks', 'pre-push'), 'utf8');
   assert.ok(pre.includes("| '" + process.execPath + "' '" + path.join(ROOT, 'relay', 'push-hold.js') + "' --pre-push"), pre);
   assert.doesNotMatch(pre, /\| node /);

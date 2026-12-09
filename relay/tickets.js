@@ -1,6 +1,6 @@
 // Tickets: work that exists before anyone starts on it. Anyone can file one. What an agent files
 // waits in Triage for a person; what a person files is Ready. Starting a ticket makes a task
-// (relay/tasks.js), which brings the checkout and the worker. One exception to Triage, the red-main rule (relay/main-red-plan.js
+// (relay/tasks.js), which brings the checkout and the worker. One exception to Triage, the red-main rule (relay/main-red-plan.ts
 // namedBy): while main is red, a session's ticket of kind jam or flaky that names a test, or the file of a test, that the newest
 // red run on the ticket's repo and base failed is Ready and approved, with a note that says so, and Autopilot starts it first.
 // See relay/test/main-red-rule.test.js.
@@ -11,7 +11,7 @@
 //
 // Where tickets are kept is up to the store: see relay/ticket-stores/local.js.
 'use strict';
-const { keepLines, oneLine, noHidden } = require('./clean.js');
+const { keepLines, oneLine, noHidden } = require('./clean.ts');
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
@@ -22,20 +22,20 @@ const checkouts = require('./checkouts.js');
 const chat = require('./chat.js');
 const history = require('./ticket-history.js');
 const config = require('./config.js');
-const pmNotes = require('./pm-notes.js');
-const { pmBrief, standingBrief, ideaForSeat } = require('./pm-brief.js');
+const pmNotes = require('./pm-notes.ts');
+const { pmBrief, standingBrief, ideaForSeat } = require('./pm-brief.ts');
 const { boardOrder, firstRank, lastRank, placeNear } = require('./ticket-order.ts');
-const { heldBack, proposalWords } = require('./autopilot-plan.js');
+const { heldBack, proposalWords } = require('./autopilot-plan.ts');
 const { likelyTwins } = require('./ticket-twins.ts');
 const { writeLine } = require('./needs-you-plan.js');
 const notes = require('./ticket-notes.ts');
 const trust = require('./pm-trust.js');
 const pmCheck = require('./pm-check.js');
-const { ANSWERS } = require('./pm-check-brief.js');
-const parts = require('./parts.js');
+const { ANSWERS } = require('./pm-check-brief.ts');
+const parts = require('./parts.ts');
 const replacedMarks = require('./replaced-marks.ts');
 const mainCi = require('./main-ci.js');
-const mainRedPlan = require('./main-red-plan.js');
+const mainRedPlan = require('./main-red-plan.ts');
 
 const STATUSES = ['triage', 'ready', 'started', 'done', 'rejected'];
 const PRIORITIES = ['high', 'normal', 'low'];
@@ -1024,4 +1024,4 @@ async function noteAsRelay(channel, id, text) {
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
 module.exports = { storeName: store.name, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
-require('./kind-label.js').begin(module.exports);
+require('./kind-label.ts').begin(module.exports);

@@ -15,7 +15,7 @@ fake('../tasks.js', { channels: () => [], list: () => [], events: new (require('
 fake('../delivery.js', { pending: () => [], onStuck() {} });
 fake('../tickets.js', {});
 const stuck = require('../stuck.js');
-const coo = require('../coo.js');
+const coo = require('../coo.ts');
 
 const STALL = 30 * 60 * 1000;
 const session = (o) => Object.assign({ id: 'abcdef123456', channel: 't', who: 'Ada', state: 'working', lastActAt: 0, lastOutAt: 0 }, o);

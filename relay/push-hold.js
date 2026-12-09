@@ -11,7 +11,7 @@
 //   relay/autopilot.js, which keeps the verdicts, calls it when a verdict is posted or decided, when a task
 //   changes state, and on each of its looks.
 //   The git side. .githooks/pre-push runs this file with --pre-push when the mark is there. In a repo
-//   that does not use .githooks, relay/push-hold-hooks.js gives the task's worktree a hooks folder that
+//   that does not use .githooks, relay/push-hold-hooks.ts gives the task's worktree a hooks folder that
 //   runs this file and then the repo's own hooks. A push goes
 //   through only when every new commit since the reviewed one is a merge whose first parent is the
 //   reviewed commit or another such merge, and whose other parents are on the remote's base branch, or a
@@ -31,7 +31,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const hooks = require('./push-hold-hooks.js');
+const hooks = require('./push-hold-hooks.ts');
 const { baseRef } = require('./base-ref.ts');
 
 const MARK = 'office-push-hold.json';

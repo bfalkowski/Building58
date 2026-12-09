@@ -18,7 +18,7 @@ const GREEN = [{ status: 'COMPLETED', conclusion: 'SUCCESS' }];
 const NOTE = 'Reviews: https://github.com/acme/widgets/pull/12#issuecomment-1, verdict merge.\nFindings: the one blocking finding is fixed in a1b2c3d, checked in relay/x.js.\nHand checks still open: none.\n';
 
 test('who merges, the parts of the note, and what the relay refuses', () => {
-  const { whoMerges, missingParts, noteOf, refusal } = require('../ready-plan.js');
+  const { whoMerges, missingParts, noteOf, refusal } = require('../ready-plan.ts');
   assert.strictEqual(whoMerges(['relay/x.js']), 'the person.');
   assert.match(whoMerges(['relay/x.js'], { leadMerges: true }), /^the Lead, under the merge rung/);
   assert.match(whoMerges(['relay/x.js'], { leadMerges: true, autopilot: true }), /^Autopilot/);

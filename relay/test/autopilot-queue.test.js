@@ -1,5 +1,5 @@
 'use strict';
-// 1334: Autopilot's merge through a GitHub merge queue (relay/merge-queue.js), through a real room with a fake
+// 1334: Autopilot's merge through a GitHub merge queue (relay/merge-queue.ts), through a real room with a fake
 // gh. gh pr merge adds the PR to the queue, so its task waits in "queued" and counts as merged only once GitHub says
 // MERGED. When the queue removes the PR, the task goes back to in_review with the reason, and its Dev is told which
 // check failed in the group.

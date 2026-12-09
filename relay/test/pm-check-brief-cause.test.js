@@ -2,7 +2,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { checkBrief } = require('../pm-check-brief.js');
+const { checkBrief } = require('../pm-check-brief.ts');
 
 test('the check brief names the cause check and the moved ticket date', () => {
   const t = { id: '225', status: 'ready', title: 'A ticket', body: 'Do it.' };

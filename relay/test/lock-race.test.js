@@ -1,4 +1,4 @@
-// Two relays that start together can both find one stale lock. Exactly one takes it (relay/lockfile.js).
+// Two relays that start together can both find one stale lock. Exactly one takes it (relay/lockfile.ts).
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -11,7 +11,7 @@ const TAKE = "const { claim } = require(process.argv[1]); process.stdout.write(S
 
 // A winner stays alive, and its command line names relay/server.js, so a loser sees a live relay.
 const run = (file) => new Promise((resolve) => {
-  const c = spawn(process.execPath, ['-e', TAKE + 'setTimeout(() => {}, 30000);', path.join(__dirname, '..', 'lockfile.js'), file, 'relay/server.js'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const c = spawn(process.execPath, ['-e', TAKE + 'setTimeout(() => {}, 30000);', path.join(__dirname, '..', 'lockfile.ts'), file, 'relay/server.js'], { stdio: ['ignore', 'pipe', 'inherit'] });
   c.stdout.once('data', (d) => resolve({ c, said: String(d) }));
 });
 
@@ -33,7 +33,7 @@ test('a guard left by a dead relay does not stop a takeover of a stale lock', ()
   try {
     fs.writeFileSync(file + '.lock', '999999');
     fs.writeFileSync(file + '.lock.takeover', '999998');
-    const { claim } = require('../lockfile.js');
+    const { claim } = require('../lockfile.ts');
     assert.strictEqual(claim(file), true);
     assert.strictEqual(fs.readFileSync(file + '.lock', 'utf8'), String(process.pid));
     assert.strictEqual(fs.existsSync(file + '.lock.takeover'), false);
@@ -45,7 +45,7 @@ test('an empty guard is not a live one, so the takeover goes on', () => {
   try {
     fs.writeFileSync(file + '.lock', '999999');
     fs.writeFileSync(file + '.lock.takeover', '');
-    assert.strictEqual(require('../lockfile.js').claim(file), true);
+    assert.strictEqual(require('../lockfile.ts').claim(file), true);
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 
@@ -56,7 +56,7 @@ test('a guard held by a live relay makes the takeover wait: this relay does not 
     await new Promise((r) => holder.stdout.once('data', r));
     fs.writeFileSync(file + '.lock', '999999');
     fs.writeFileSync(file + '.lock.takeover', String(holder.pid));
-    assert.strictEqual(require('../lockfile.js').claim(file), false);
+    assert.strictEqual(require('../lockfile.ts').claim(file), false);
     assert.strictEqual(fs.readFileSync(file + '.lock', 'utf8'), '999999');
   } finally { holder.kill(); fs.rmSync(d, { recursive: true, force: true }); }
 });

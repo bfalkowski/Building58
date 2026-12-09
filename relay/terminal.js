@@ -39,7 +39,7 @@ const state = require('./state.ts');
 const files = require('./store.js');
 const hook = require('./office-hook.js');
 const { heldCommit } = require('./on-main.ts');
-const leadTired = require('./lead-tired.js');
+const leadTired = require('./lead-tired.ts');
 const actTime = require('./act-time.ts');
 const { replayOf } = require('./replay.ts');
 const STATUS_LINE = { type: 'command', command: JSON.stringify(process.execPath) + ' ' + JSON.stringify(path.join(__dirname, 'status-line.js')), padding: 0 };
@@ -63,9 +63,9 @@ const OUT_BATCH = Number(process.env.RELAY_OUT_BATCH_MS) >= 1 ? Number(process.e
 const config = require('./config.js');
 const wipLimit = () => config.get('wipLimit');
 const TAIL = 16 * 1024, SETTLED = 1500, AFTER_TRUST = 400;
-const { claim } = require('./lockfile.js');
+const { claim } = require('./lockfile.ts');
 const sessionEnv = require('./session-env.js');
-const seatBoundary = require('./seat-boundary.js');
+const seatBoundary = require('./seat-boundary.ts');
 const websocket = require('./websocket.ts');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const channels = new Map();
@@ -478,7 +478,7 @@ function start(channel, body, ctx, onExit, own) {
     if (!resume) args.push(...skills.modelArgs(role));
     if (role) skills.notice(channel);
     const settings = { statusLine: STATUS_LINE, permissions: { allow: ROOM_TOOLS } };
-    const walls = require('./seat-folder.js').deny(role);
+    const walls = require('./seat-folder.ts').deny(role);
     if (walls.length) settings.permissions.deny = walls;
     if (!global) settings.hooks = hook.hookSettings({ key: HOOK_KEY, url: 'http://localhost:' + ctx.port, channel });
     args.push('--settings', JSON.stringify(settings));
@@ -587,7 +587,7 @@ function questionOnScreen(t) {
   return null;
 }
 
-const knownPrompts = require('./known-prompts.js');
+const knownPrompts = require('./known-prompts.ts');
 const MENU_TEXT = 4000, KNOWN_RETRY = 2000;
 const MENU_WAIT = Number(process.env.RELAY_MENU_WAIT_MS) > 0 ? Number(process.env.RELAY_MENU_WAIT_MS) : 5 * 60 * 1000;
 const answeredFns = [];

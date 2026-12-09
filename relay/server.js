@@ -18,7 +18,7 @@ delete process.env.RELAY_KEY; delete process.env.RELAY_KEY_RANDOM;
 const http = require('http');
 const fs = require('fs');
 const api = require('./api-schemas.js');
-const { tokenReaches } = require('./token-routes.js');
+const { tokenReaches } = require('./token-routes.ts');
 const path = require('path');
 const crypto = require('crypto');
 const cfAccess = require('./cf-access.ts');
@@ -48,8 +48,8 @@ const office = SESSIONS ? {
   terminal: require('./terminal.js'), tasks: require('./tasks.js'), checkouts: require('./checkouts.js'), tickets: require('./tickets.js'),
   huddles: require('./huddles.js'), chat: require('./chat.js'), floor: require('./floor.js'), prComments: require('./pr-comments.js'),
   update: require('./update.js'), sessions: require('./sessions.js'), reviews: require('./reviews.js'), autopilot: require('./autopilot.js'),
-  config: require('./config.js'), rules: require('./rules.js'), coo: require('./coo.js'), metrics: require('./metrics.js'), jams: require('./jams.js'), failures: require('./failures.js'), flake: require('./flake.js'), mainRed: require('./main-red.js'), leadStuck: require('./lead-stuck.js'), leadCommands: require('./lead-commands.js'), security: require('./security.js'), boardPush: require('./board-push.js'), leadCheck: require('./lead-check.js'), pmSort: require('./pm-sort.js'),
-  mainMoves: require('./main-moves.js'), prWatch: require('./pr-watch.js'), managerWatch: require('./manager-watch.js'), games: require('./games.js'), needsYou: require('./needs-you.js'), ready: require('./ready.js'), oldRelays: require('./old-relays.js'), awake: require('./awake.js'), pause: require('./pause.js'), about: require('./about.ts')
+  config: require('./config.js'), rules: require('./rules.js'), coo: require('./coo.ts'), metrics: require('./metrics.js'), jams: require('./jams.js'), failures: require('./failures.js'), flake: require('./flake.js'), mainRed: require('./main-red.js'), leadStuck: require('./lead-stuck.ts'), leadCommands: require('./lead-commands.js'), security: require('./security.js'), boardPush: require('./board-push.ts'), leadCheck: require('./lead-check.js'), pmSort: require('./pm-sort.js'),
+  mainMoves: require('./main-moves.ts'), prWatch: require('./pr-watch.js'), managerWatch: require('./manager-watch.js'), games: require('./games.js'), needsYou: require('./needs-you.js'), ready: require('./ready.js'), oldRelays: require('./old-relays.js'), awake: require('./awake.js'), pause: require('./pause.js'), about: require('./about.ts')
 } : null;
 if (office) {
   const w = (ONE ? [ONE] : worlds()).find((x) => x.sessions && x.roster);
@@ -353,7 +353,7 @@ async function handle(req, res) {
         command.event = Object.assign({}, ev, { terminal: agent.id });
       }
       if (office && command.action === 'hook' && command.event && typeof command.event === 'object' && office.games.isSeat({ id: command.event.terminal }, name)) {
-        command.event = require('./round-seats.js').quiet(command.event);
+        command.event = require('./round-seats.ts').quiet(command.event);
       }
       if (command.action === 'hook') {
         if (office && !office.terminal.localOnly(req, PORT)) {
@@ -402,7 +402,7 @@ async function handle(req, res) {
   }
 }
 
-const hookQueue = require('./hook-queue.js');
+const hookQueue = require('./hook-queue.ts');
 const stateDir = () => require('./state.ts').dir();
 let hooksOpen = false;
 const earlyHooks = [];
@@ -511,7 +511,7 @@ server.listen(PORT, HOST, async () => {
     replayHooks(hookQueue.take(stateDir()).concat(earlyHooks.splice(0)).sort((a, b) => a.event.at - b.event.at));
     setTimeout(() => replayHooks(hookQueue.take(stateDir())), 3000).unref();
     require('./stuck.js').begin();
-    require('./stuck-watch.js').begin();
+    require('./stuck-watch.ts').begin();
     require('./github-pass.js').begin();
     leadCheck.begin();
     pmSort.begin();
@@ -519,7 +519,7 @@ server.listen(PORT, HOST, async () => {
   });
 
 const stopAll = () => { if (office) { office.awake.release(); office.terminal.close(); } };
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { require('./room-health.js').stopping(); stopAll(); process.exit(0); });
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { require('./room-health.ts').stopping(); stopAll(); process.exit(0); });
 process.on('exit', stopAll);
 const supervisor = process.ppid;
 setInterval(() => { if (process.ppid !== supervisor) { log('The supervisor is gone, so the relay stops.'); stopAll(); process.exit(0); } }, 2000).unref();

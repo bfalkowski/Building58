@@ -17,8 +17,8 @@ const { execFile } = require('child_process');
 const state = require('./state.ts');
 const { batchSsh } = require('./ref-mend.js');
 const files = require('./store.js');
-const { oneLine, keepLines } = require('./clean.js');
-const { claim } = require('./lockfile.js');
+const { oneLine, keepLines } = require('./clean.ts');
+const { claim } = require('./lockfile.ts');
 
 const REFUSAL = /refusing to allow a GitHub App to create or update workflow/i;
 const WAITS = 'waits on the person: push';

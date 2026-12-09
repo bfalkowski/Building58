@@ -197,7 +197,7 @@ test('the floor, while Claude Code asks whether to trust the folder', async (t) 
 });
 
 // T-186: a PR merged while its Dev's fixes were still uncommitted. The Floor tells the Lead, before its own
-// merge, why a merge now would leave a Dev's work out (relay/merge-hold.js).
+// merge, why a merge now would leave a Dev's work out (relay/merge-hold.ts).
 test('the floor names a merge hold for a Dev whose PR is open', async (t) => {
   const R = await relay({ RELAY_WIP_LIMIT: '5' });
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });

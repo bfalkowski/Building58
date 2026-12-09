@@ -1,4 +1,4 @@
-// Whether a PR holds all its Dev's work before a merge (relay/merge-hold.js, T-203), with real git checkouts.
+// Whether a PR holds all its Dev's work before a merge (relay/merge-hold.ts, T-203), with real git checkouts.
 'use strict';
 const { execFileSync } = require('child_process');
 const fs = require('fs');
@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 process.env.RELAY_SETTINGS_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'merge-hold-settings-')), 'settings.json');
 delete process.env.RELAY_REVIEW_POLL_SECONDS;
-const { holdOf, unsavedWork } = require('../merge-hold.js');
+const { holdOf, unsavedWork } = require('../merge-hold.ts');
 
 const now = 10 * 60 * 60 * 1000;
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
@@ -149,7 +149,7 @@ test('an untracked iCloud copy of a tracked file holds nothing, and any other ch
   fs.writeFileSync(path.join(dir, 'a 2.txt'), 'one\n');
   assert.strictEqual(unsavedWork(dir), null);
   assert.strictEqual(holdOf(task(dir), dev('idle'), now), null);
-  assert.deepStrictEqual(require('../icloud-copies.js').seen(dir), ['a 2.txt'], 'Needs you can name it');
+  assert.deepStrictEqual(require('../icloud-copies.ts').seen(dir), ['a 2.txt'], 'Needs you can name it');
   fs.writeFileSync(path.join(dir, 'b.txt'), 'new\n');
   assert.strictEqual(unsavedWork(dir), 'its checkout has uncommitted changes', 'a new file that is no copy');
   fs.rmSync(path.join(dir, 'b.txt'));
@@ -158,5 +158,5 @@ test('an untracked iCloud copy of a tracked file holds nothing, and any other ch
   sh(dir, 'checkout', '--', 'a.txt');
   sh(dir, 'add', '-f', 'a 2.txt');
   assert.strictEqual(unsavedWork(dir), 'its checkout has uncommitted changes', 'a copy that was added is work');
-  assert.deepStrictEqual(require('../icloud-copies.js').seen(dir), []);
+  assert.deepStrictEqual(require('../icloud-copies.ts').seen(dir), []);
 });

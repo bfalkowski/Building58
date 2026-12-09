@@ -1,4 +1,4 @@
-// A relay's claim on a state file (relay/lockfile.js) counts only while its pid is still a relay. A relay
+// A relay's claim on a state file (relay/lockfile.ts) counts only while its pid is still a relay. A relay
 // that was killed leaves its .lock, and its pid can belong to another process by the next start: after a
 // reboot, or in a new container (issue #181). Then the next relay must take the file, not refuse to save.
 'use strict';
@@ -8,7 +8,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const test = require('node:test');
 const assert = require('node:assert');
-const { claim, isRelay } = require('../lockfile.js');
+const { claim, isRelay } = require('../lockfile.ts');
 
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'lockfile-'));
 const running = (args) => new Promise((resolve) => { const c = spawn(process.execPath, args, { stdio: 'ignore' }); setTimeout(() => resolve(c), 300); });

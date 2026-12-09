@@ -15,7 +15,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const seatBoundary = require('./seat-boundary.js');
+const seatBoundary = require('./seat-boundary.ts');
 const skillSteps = require('./skill-steps.ts');
 const traceModes = require('./trace-modes.ts');
 

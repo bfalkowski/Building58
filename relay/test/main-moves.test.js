@@ -1,5 +1,5 @@
 'use strict';
-// #office says when main moves on origin (relay/main-moves.js). Through a real relay whose Update
+// #office says when main moves on origin (relay/main-moves.ts). Through a real relay whose Update
 // folder is a clone of a fake origin: a bare repo on disk that the test pushes to.
 const { execFileSync } = require('child_process');
 const fs = require('fs');

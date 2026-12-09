@@ -2,9 +2,9 @@
 // from the PR list, that it has been through every review.
 //
 // The Lead runs ticket.js ready <PR link> <head commit> with its note on stdin. The relay then:
-//   - checks what it can check itself (relay/ready-plan.js refusal): the PR is open, its base is main, its
+//   - checks what it can check itself (relay/ready-plan.ts refusal): the PR is open, its base is main, its
 //     head is the commit the Lead named, its pipeline is green there, GitHub says it merges cleanly, and its
-//     Dev has no merge hold (relay/merge-hold.js). The review and the findings are the Lead's to check,
+//     Dev has no merge hold (relay/merge-hold.ts). The review and the findings are the Lead's to check,
 //     and the note says how.
 //   - posts one comment headed Ready to merge, with the head, who merges it and the Lead's note. It starts
 //     with the ready mark, so relay/pr-comments.js does not pass it to the Dev as a review.
@@ -26,9 +26,9 @@ const chat = require('./chat.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const autopilot = require('./autopilot.js');
-const plan = require('./ready-plan.js');
-const { oneLine, keepLines } = require('./clean.js');
-const { claim } = require('./lockfile.js');
+const plan = require('./ready-plan.ts');
+const { oneLine, keepLines } = require('./clean.ts');
+const { claim } = require('./lockfile.ts');
 const door = require('./gh.js');
 
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;

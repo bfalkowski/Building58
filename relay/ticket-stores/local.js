@@ -20,7 +20,7 @@
 'use strict';
 const state = require('../state.ts');
 const files = require('../store.js');
-const { claim } = require('../lockfile.js');
+const { claim } = require('../lockfile.ts');
 
 function open(options) {
   const file = (options && options.file) || state.file('tickets.json', 'RELAY_TICKETS_FILE');

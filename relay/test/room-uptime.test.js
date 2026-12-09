@@ -1,5 +1,5 @@
 // The uptime, session host and restart numbers of the Health floor, read from made-up /proc and /sys/fs/cgroup folders
-// (relay/room-host.ts, relay/uptime-plan.js), and the route on a real relay.
+// (relay/room-host.ts, relay/uptime-plan.ts), and the route on a real relay.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -7,10 +7,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const plan = require('../health-plan.ts');
-const uptime = require('../uptime-plan.js');
+const uptime = require('../uptime-plan.ts');
 const roomHost = require('../room-host.ts');
-const procs = require('../room-procs.js');
-const { sampleOf } = require('../room-health.js');
+const procs = require('../room-procs.ts');
+const { sampleOf } = require('../room-health.ts');
 const { relay } = require('./helpers.js');
 
 const MB = 1048576, GB = 1024 * MB, SEC = 1000, MIN = 60 * SEC;

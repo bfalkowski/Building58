@@ -23,7 +23,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const config = require('./config.js');
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 
 const door = require('./gh.js');
 const tasks = require('./tasks.js');

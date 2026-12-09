@@ -14,7 +14,7 @@
       "count": 1
     }
   },
-  "relay/coo.js": {
+  "relay/coo.ts": {
     "local/no-comments": {
       "count": 1
     }
@@ -24,12 +24,12 @@
       "count": 3
     }
   },
-  "relay/hook-queue.js": {
+  "relay/hook-queue.ts": {
     "local/no-comments": {
       "count": 3
     }
   },
-  "relay/lockfile.js": {
+  "relay/lockfile.ts": {
     "local/no-comments": {
       "count": 2
     }
@@ -44,7 +44,7 @@
       "count": 1
     }
   },
-  "relay/seat-boundary.js": {
+  "relay/seat-boundary.ts": {
     "local/no-comments": {
       "count": 1
     }

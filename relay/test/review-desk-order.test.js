@@ -22,7 +22,7 @@ test('deskQueue leaves out a follow-up that has to wait for its Dev or for notBe
 });
 
 const seat = { calls: 0, answer: 'its checkout has 1 uncommitted file' };
-require('../merge-hold.js').unsavedWork = () => { seat.calls += 1; return seat.answer; };
+require('../merge-hold.ts').unsavedWork = () => { seat.calls += 1; return seat.answer; };
 function withDev(run) {
   const terminal = require('../terminal.js'), tasks = require('../tasks.js');
   const chat = require('../chat.js');

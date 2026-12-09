@@ -30,9 +30,9 @@ const pipeline = require('./pipeline.js');
 const config = require('./config.js');
 const gh = require('./gh.js');
 const chat = require('./chat.js');
-const { oneLine, keepLines } = require('./clean.js');
+const { oneLine, keepLines } = require('./clean.ts');
 const { livenessOf } = require('./liveness.js');
-const { claim } = require('./lockfile.js');
+const { claim } = require('./lockfile.ts');
 const plan = require('./manager-watch-plan.ts');
 const brake = require('./trust-brake.js');
 const brakePlan = require('./trust-brake-plan.ts');
@@ -256,7 +256,7 @@ function levelWords(channel) {
   return { level, name: level === null ? null : brakePlan.NAMES[level] };
 }
 function seatView(channel, now) {
-  const c = chOf(channel), { level, name } = levelWords(channel), last = c.lowered[c.lowered.length - 1] || null, coo = require('./coo.js');
+  const c = chOf(channel), { level, name } = levelWords(channel), last = c.lowered[c.lowered.length - 1] || null, coo = require('./coo.ts');
   return {
     level, levelName: name, lowersTrust: !!config.get('managerLowersTrust'),
     lastLowered: last ? { at: last.at, from: last.from, to: last.to } : null,

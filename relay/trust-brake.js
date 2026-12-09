@@ -8,7 +8,7 @@ const config = require('./config.js');
 const terminal = require('./terminal.js');
 const reviews = require('./reviews.js');
 const autopilot = require('./autopilot.js');
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 const plan = require('./trust-brake-plan.ts');
 
 const STALLS = new Set(['check', 'handoffs']);

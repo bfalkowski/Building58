@@ -74,7 +74,7 @@ function restoreOne(channel, s, ctx, still) {
 
 const restored = { done: false, saved: 0, back: 0, failed: [] };
 
-const SEATS = () => require('./round-seats.js').dir();
+const SEATS = () => require('./round-seats.ts').dir();
 function dropSeats(channel, list, ctx) {
   const seats = list.filter((s) => s && typeof s === 'object' && s.round);
   for (const s of seats) ctx.log('Did not bring back ' + (s.title || 'a seat') + ' on ' + channel + ': a round of a game ends with the relay that ran it.');

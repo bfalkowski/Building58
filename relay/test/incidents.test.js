@@ -16,7 +16,7 @@ const mainCi = require('../main-ci.js');
 const updates = require('../updates.js');
 const incidents = require('../incidents.js');
 const jams = require('../jams.js');
-const plan = require('../incident-plan.js');
+const plan = require('../incident-plan.ts');
 const { listOf } = require('../needs-you-plan.js');
 
 tasks.channels = () => ['c'];

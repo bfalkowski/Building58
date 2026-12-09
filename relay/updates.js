@@ -14,7 +14,7 @@ const state = require('./state.ts');
 const files = require('./store.js');
 const tasks = require('./tasks.js');
 const dora = require('./dora.ts');
-const { claim } = require('./lockfile.js');
+const { claim } = require('./lockfile.ts');
 
 const KEEP_DAYS = 90;
 const DAY = 24 * 60 * 60 * 1000;
@@ -94,7 +94,7 @@ function noteMain(repo, branch, now) {
   if (store.reds !== was) { prune(Date.now()); save(); }
 }
 function longRed(repo, branch, now) {
-  return require('./incident-plan.js').longRed(store.reds, repo, branch, now);
+  return require('./incident-plan.ts').longRed(store.reds, repo, branch, now);
 }
 function prOf(sha) {
   const found = sha && store.updates.flatMap((u) => u.prs).find((p) => p.sha === sha);

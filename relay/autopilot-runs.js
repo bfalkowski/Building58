@@ -34,7 +34,7 @@ const MANUAL = {
 const REASONS = Object.assign({}, BLOCKED, MANUAL);
 const FIELDS = ['task', 'ticket', 'kind', 'pr', 'startedAt', 'briefedAt', 'prAt', 'verdicts', 'mergedAt', 'mergedBy', 'handed', 'blocked', 'fixAfter', 'moves'];
 
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 const iso = (at) => new Date(at).toISOString();
 const id = (x) => (typeof x === 'string' && /^[\w.:/#-]{1,200}$/.test(x) ? x : null);
 

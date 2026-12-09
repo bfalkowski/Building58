@@ -1,6 +1,6 @@
 // The manager's seat: the room keeps one manager session running, as it does the PM, and starts it again when it ends.
 // It takes one of the three desks kept for the Lead, the PM and the manager (relay/terminal.js), so workers keep six.
-// Its token reaches only what the watch and the brake need (relay/token-routes.js). A start that fails is tried
+// Its token reaches only what the watch and the brake need (relay/token-routes.ts). A start that fails is tried
 // again after RETRY_MS, with a longer wait each time, up to MAX_WAIT_MS. A seat that ends within STABLE_MS of
 // starting counts as a failed try. The count clears only after one ran that long. Nothing starts while the relay
 // closes or an update is under way. RELAY_MANAGER_SEAT=0 turns it off.
@@ -10,7 +10,7 @@ const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
 const { managerBrief } = require('./manager-brief.js');
 
-const seatFolder = require('./seat-folder.js');
+const seatFolder = require('./seat-folder.ts');
 const CLI = path.join(__dirname, 'ticket.js');
 const RETRY_MS = Number(process.env.RELAY_MANAGER_SEAT_RETRY_MS) >= 1 ? Number(process.env.RELAY_MANAGER_SEAT_RETRY_MS) : 5000;
 const MAX_WAIT_MS = 60 * 1000;

@@ -55,7 +55,7 @@
 // then sits unsent in the prompt while the turn counts for it (T-353). The hold covers a newer note with the same key as the one just typed, since it replaces that note in the saved list but not in the prompt, where the two would go in as one prompt. If it still has not started, the session is stuck
 // (t.stuck: when it was told, and why where the relay can tell), the Floor says so, and the relay
 // stops trying and leaves it to the person. When a note goes in, t.toldAt says when, so the merge hold
-// (relay/merge-hold.js) can wait for a Dev told news whose turn has not begun yet (T-238). Nothing else is typed into a session while it is stuck. The note is saved again for that session id, so Bring back gets it, but a
+// (relay/merge-hold.ts) can wait for a Dev told news whose turn has not begun yet (T-238). Nothing else is typed into a session while it is stuck. The note is saved again for that session id, so Bring back gets it, but a
 // turn that begins in the stuck session itself drops it: that session has it already.
 //   onStuck(fn)  fn (channel, t) runs when a session becomes stuck
 //
@@ -69,7 +69,7 @@ const files = require('./store.js');
 const terminal = require('./terminal.js');
 const pause = require('./pause.js');
 const config = require('./config.js');
-const { claim } = require('./lockfile.js');
+const { claim } = require('./lockfile.ts');
 const { TOLD_CHECK, TOLD_HOLD } = require('./stop-verdict.js');
 
 const FILE = state.file('deliveries.json', 'RELAY_DELIVERIES_FILE');

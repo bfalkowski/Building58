@@ -8,7 +8,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, until, sessionToken, ROOT } = require('./helpers.js');
-const tired = require('../lead-tired.js');
+const tired = require('../lead-tired.ts');
 const { line } = require('../status-line.js');
 
 const CLI = path.join(ROOT, 'relay', 'ticket.js'), STATUS_LINE = path.join(ROOT, 'relay', 'status-line.js');

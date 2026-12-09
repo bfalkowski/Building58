@@ -1,4 +1,4 @@
-// The COO (relay/coo.js): the measures the relay keeps for its report, the session that writes it,
+// The COO (relay/coo.ts): the measures the relay keeps for its report, the session that writes it,
 // and the report that stays after the session has gone.
 'use strict';
 const { execFileSync } = require('child_process');

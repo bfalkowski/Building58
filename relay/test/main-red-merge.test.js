@@ -1,5 +1,5 @@
 // While main is red, Autopilot merges into it only the PR whose ticket fixes the red, or a PR whose checks all started after the
-// red run started and passed (relay/main-red-plan.js mergeGate). Other PRs with a merge verdict wait with a line that says so, and
+// red run started and passed (relay/main-red-plan.ts mergeGate). Other PRs with a merge verdict wait with a line that says so, and
 // merge once main is green. Pure parts on made-up data, then through a real relay with a fake `claude` and a fake `gh`.
 process.env.RELAY_MAIN_CI_POLL_SECONDS = '0';
 const { execFileSync } = require('child_process');
@@ -10,8 +10,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
 const { prBrief } = require('../../office/reviews.js');
-const plan = require('../main-red-plan.js');
-const autopilot = require('../autopilot-plan.js');
+const plan = require('../main-red-plan.ts');
+const autopilot = require('../autopilot-plan.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';

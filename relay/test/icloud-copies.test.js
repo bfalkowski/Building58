@@ -1,4 +1,4 @@
-// iCloud copies of tracked files, named like them plus " 2" (relay/icloud-copies.js), with real git checkouts:
+// iCloud copies of tracked files, named like them plus " 2" (relay/icloud-copies.ts), with real git checkouts:
 // which untracked files count, that lint ignores them (eslint.config.js), and that moving them away keeps them.
 'use strict';
 const { execFileSync } = require('child_process');
@@ -8,7 +8,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { ESLint } = require('eslint');
-const { copiesIn, isCopy, seen, note, moveAway } = require('../icloud-copies.js');
+const { copiesIn, isCopy, seen, note, moveAway } = require('../icloud-copies.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 const put = (dir, file, text = 'x\n') => { fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }); fs.writeFileSync(path.join(dir, file), text); };

@@ -9,7 +9,7 @@
 const crypto = require('crypto');
 const state = require('./state.ts');
 const files = require('./store.js');
-const { oneLine } = require('./clean.js');
+const { oneLine } = require('./clean.ts');
 
 const FILE = state.file('rules.json', 'RELAY_RULES_FILE');
 const MAX_RULES = 10, MAX_TEXT = 200, MAX_REASON = 200;

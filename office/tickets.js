@@ -3,7 +3,7 @@
 // The same script draws the Board on the room page and in its own tab (office/board.html, the
 // section with data-full). The rules both draw with are in office/board-model.js.
 // The room page gets the Board from the relay on the event stream it already holds (shared/relay.js,
-// relay/board-push.js), and asks with GET /tickets only while that stream does not bring it. The tab has
+// relay/board-push.ts), and asks with GET /tickets only while that stream does not bring it. The tab has
 // no room around it, so it gets names from the Floor, not from window.run, and polls: the room page
 // already holds the streams a browser allows to one server. Either way a draw replaces only the cards
 // whose content changed.

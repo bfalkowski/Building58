@@ -38,7 +38,7 @@ async function rig(t) {
   const dev = task.owner.sessionId, wt = task.worktree;
   await until(async () => (await R.screen(task.owner.terminal)).includes('GOT['), 'the brief');
   await say(dev, 'UserPromptSubmit');
-  // The Dev's commit, pushed as the PR's head, so nothing in its checkout is unpushed (relay/merge-hold.js).
+  // The Dev's commit, pushed as the PR's head, so nothing in its checkout is unpushed (relay/merge-hold.ts).
   const gate = path.join(gh, 'pr-view.gate');
   const calls = () => { try { return fs.readFileSync(path.join(gh, 'calls.log'), 'utf8'); } catch (e) { return ''; } };
   const openPr = async (held) => {

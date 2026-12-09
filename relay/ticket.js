@@ -26,7 +26,7 @@
 //   bun relay/ticket.js chat T-1              (the newest posts in #T-1)
 //   bun relay/ticket.js post T-1 "Pushed the fix, @Lead"   (mention one session by name to have it told)
 // Only the Lead can read the floor: each session's name, role, ticket, PR, state, whether it can be stopped,
-// and for a Dev whose PR is open, any merge hold: why a merge now would leave its work out (relay/merge-hold.js),
+// and for a Dev whose PR is open, any merge hold: why a merge now would leave its work out (relay/merge-hold.ts),
 // and above them a line for each main whose latest CI run failed (relay/main-ci.js):
 //   bun relay/ticket.js floor
 // Any session can read the person's standing rules: what holds for a while, with its reason and end date.
@@ -42,7 +42,7 @@
 //   split by a line of only ---; or manager retro --none)
 //   bun relay/ticket.js jams [1d|7d|30d]
 //   bun relay/ticket.js metrics [1d|7d|30d]
-// The Lead asks the relay how tired it is: how full its context is, from its status line (relay/lead-tired.js):
+// The Lead asks the relay how tired it is: how full its context is, from its status line (relay/lead-tired.ts):
 //   bun relay/ticket.js tired
 // Only a session you made the Lead can also move things on the board:
 //   bun relay/ticket.js move T-1 ready        (ready or rejected from Triage, rejected from Ready, triage from Rejected)
@@ -126,7 +126,7 @@
 //   bun relay/ticket.js access-report < report.md
 'use strict';
 const fs = require('fs');
-const leadTired = require('./lead-tired.js');
+const leadTired = require('./lead-tired.ts');
 const URL_ = process.env.OFFICE_TICKET_URL, TOKEN = process.env.OFFICE_TICKET_TOKEN;
 
 const LOOSE_ID = /^(T-)?\d+,?$/i;

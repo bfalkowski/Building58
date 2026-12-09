@@ -13,8 +13,8 @@
 const state = require('./state.ts');
 const files = require('./store.js');
 const terminal = require('./terminal.js');
-const { oneLine } = require('./clean.js');
-const { claim } = require('./lockfile.js');
+const { oneLine } = require('./clean.ts');
+const { claim } = require('./lockfile.ts');
 const config = require('./config.js');
 const { rangeOf, RANGES, JAM_KINDS: KINDS } = require('./metrics-plan.js');
 
@@ -84,7 +84,7 @@ async function handle(req, res, channel, rest, ctx) {
   if (req.method === 'POST') {
     let body = await ctx.readJson(req);
     if (leadWrites) {
-      const stuck = require('./lead-stuck.js');
+      const stuck = require('./lead-stuck.ts');
       body = Object.assign({}, body, { by: 'Lead', outcome: 'fixed' }, body && body.since === undefined && stuck.firstSeen(channel, body || {}) ? { since: new Date(stuck.firstSeen(channel, body)).toISOString() } : {}, { blocked: undefined });
       if (!body || typeof body !== 'object') body = {};
     }
@@ -92,7 +92,7 @@ async function handle(req, res, channel, rest, ctx) {
     if (made.error) { ctx.problem(res, 400, 'bad_param', made.error); return true; }
     store[channel] = prune((store[channel] || []).concat(made.jam), now);
     save();
-    if (leadWrites) require('./lead-stuck.js').acted(channel, made.jam);
+    if (leadWrites) require('./lead-stuck.ts').acted(channel, made.jam);
     ctx.send(res, 201, { ok: true, jam: made.jam });
     return true;
   }

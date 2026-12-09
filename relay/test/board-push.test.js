@@ -1,4 +1,4 @@
-// The relay pushes the Board on the room page's stream (relay/board-push.js): at once when the page
+// The relay pushes the Board on the room page's stream (relay/board-push.ts): at once when the page
 // opens it, again only when the Board changed, and only to a page that asks for it with board=1.
 'use strict';
 const test = require('node:test');

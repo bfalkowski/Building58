@@ -1,8 +1,8 @@
 'use strict';
-// 285: When the conflict ask counts as dropped (relay/autopilot-plan.js droppedAsk and ownTurn).
+// 285: When the conflict ask counts as dropped (relay/autopilot-plan.ts droppedAsk and ownTurn).
 const test = require('node:test');
 const assert = require('node:assert');
-const { droppedAsk, ownTurn } = require('../autopilot-plan.js');
+const { droppedAsk, ownTurn } = require('../autopilot-plan.ts');
 
 test('an ask that expired unsent counts as dropped, so the Dev is asked again', () => {
   assert.strictEqual(droppedAsk({ conflictTypedAt: null, conflictExpired: true }, { state: 'idle', turnAt: 5 }), true);
