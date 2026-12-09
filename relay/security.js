@@ -26,7 +26,7 @@ const FILE = state.file('security.json', 'RELAY_SECURITY_FILE');
 const GRACE = () => config.get('securityGraceSeconds') * 1000;
 const MAX_REPORTS = 20, MAX_REPORT = 20000;
 const ROOT = path.join(__dirname, '..');
-const CLI = path.join(__dirname, 'ticket.js');
+const CLI = path.join(__dirname, 'ticket.ts');
 
 let store = {};
 store = files.load(FILE, {}, files.isRecord);

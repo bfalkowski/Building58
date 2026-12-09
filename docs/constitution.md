@@ -119,7 +119,7 @@ the ticket back so nothing starts it, until the person approves or declines it. 
 decides a proposal. Enforced by: the relay answers every session's token, the PM's and the Lead's
 included, with 401 on `/tickets/{id}/proposal`, where the person decides. Only `/tickets/{id}/propose`
 is open to the PM and the Lead, and the relay answers 403 for any other session
-(`relay/server.js`, `relay/tickets.js`). `relay/test/ticket-proposals.test.js` checks that no
+(`relay/server.ts`, `relay/tickets.js`). `relay/test/ticket-proposals.test.js` checks that no
 session's token decides a proposal, by asserting the answer is not 200, and that others get 403.
 
 Any session may add a note to a ticket. A note is not an edit: it never changes the title, body,
@@ -147,7 +147,7 @@ answer when something breaks.
 *Enforced by:* the relay's routes and tokens for Start and the board
 (`relay/test/lead-board.test.js`), and the start rung's limits in the relay
 (`relay/test/lead-start.test.js`). Priority and order: the relay answers every session's token
-with 403 (`relay/server.js`), except the PM's while **PM trust** is at Order or above
+with 403 (`relay/server.ts`), except the PM's while **PM trust** is at Order or above
 and the Lead's while **Let the Lead set priority** is on, and then only for tickets in Triage
 or Ready (`relay/tickets.js`, tested in `relay/test/pm-order.test.js` and
 `relay/test/lead-order.test.js`). Nothing but the brief stops a session from merging, because a
@@ -186,7 +186,7 @@ A ticket says:
 - **Out of scope:** what it leaves alone.
 
 Describe interfaces and behavior. File paths, line numbers and code go stale while a ticket
-waits. If a worker finds other work worth doing, it files a ticket for it with `relay/ticket.js`
+waits. If a worker finds other work worth doing, it files a ticket for it with `relay/ticket.ts`
 and leaves it out of this pull request.
 
 The PM files tickets into Triage. Tickets are worked in Board order: high priority first, then
@@ -208,14 +208,14 @@ channel (`relay/failures.js`, `relay/test/failures.test.js`).
 *Today (2026-11-24):* the person sets priority and order from the Board. The PM's rung (**PM trust**
 at Order or above, T-45 and ticket 386) and the Lead's switch (T-128, off by default) are built:
 while one allows it, that PM's or Lead's token may set them for
-Triage and Ready tickets with `ticket.js priority` and `ticket.js order`. The PM's brief tells it to
+Triage and Ready tickets with `ticket.ts priority` and `ticket.ts order`. The PM's brief tells it to
 give each ticket a priority and to sort by this goal. At rung 3 or 4, it places and
 reorders Triage and Ready tickets and leaves those the person set. Below that, it only recommends
 an order (T-46). While the Lead's switch is on, the Lead's brief says it may set the order when the
 person asks, and must not undo an order the person set (T-180).
 
 *Enforced by:* the PM's brief and the review. For priority and order, the relay's 403 for every
-session token but a PM's or Lead's that the person allowed (`relay/server.js`, `relay/tickets.js`).
+session token but a PM's or Lead's that the person allowed (`relay/server.ts`, `relay/tickets.js`).
 
 *Check:* the pull request does what its ticket says and nothing else. Other work found on the way
 is filed as tickets.
@@ -400,7 +400,7 @@ A PR that reaches it gets no more automatic reviews, and the person decides what
 
 **Level 2, The Lead keeps work moving, as it is today.** The Lead keeps tickets moving (T-18), and stops finished or idle sessions (article 3). The stop is the part with its own switch, as follows. On 2026-11-03 the person could not tell which sessions could
 be stopped, idle sessions held desks, and the Mac ran hot. So a Lead the person let move the board
-can stop a session with `relay/ticket.js stop`, while the relay runs with `RELAY_LEAD_STOPS=1`. It
+can stop a session with `relay/ticket.ts stop`, while the relay runs with `RELAY_LEAD_STOPS=1`. It
 is off by default. The way back is to start the relay without it, or to take back **Let the Lead
 move the board**, and a stopped task worker returns with **Bring back**. Its loop is limited: at
 most 6 stops an hour on each channel (`RELAY_LEAD_STOP_LIMIT`), and then the rest go to the person.
@@ -450,7 +450,7 @@ Lead, with the time, and the room page announces it. It does not change who merg
 
 The five questions, for this level:
 
-1. What starts it? The Lead, with `relay/ticket.js start`, while the person's switch is on and
+1. What starts it? The Lead, with `relay/ticket.ts start`, while the person's switch is on and
    starts are left.
 2. What does it read and write? It reads the Board and the tasks. It writes a task, a checkout and
    a worker, as Start does, signed as the Lead's.
@@ -473,7 +473,7 @@ Lead runs `gh pr merge` with the person's full GitHub login, not with only the a
    follow-up review first.
 2. Every blocking and fix-now finding is fixed, and the Lead checked each fix in the code. The pull
    request holds all its Dev's work. While the Dev's session runs, the Floor
-   (`bun relay/ticket.js floor`) shows no merge hold on its row. The merge hold
+   (`bun relay/ticket.ts floor`) shows no merge hold on its row. The merge hold
    (`relay/merge-hold.js`) is on while the Dev may still be answering the latest review, and while
    the Dev is idle with uncommitted or unpushed work, or work git cannot check. The Floor lists only
    running sessions, so once the Dev's session has ended, the Lead checks the task's checkout itself:
@@ -591,7 +591,7 @@ The five questions, for this permission:
    and the Dev's session and checkout. It writes a saved message to a Dev or the Lead, a request
    for a review, the line on the Floor, and a record of each action by PR, head and cause.
 3. What does it start next? At most one reviewer, through the review limit. Nothing else starts.
-4. Where does the person come back in? The Floor, the Board and `ticket.js floor` show who each PR
+4. Where does the person come back in? The Floor, the Board and `ticket.ts floor` show who each PR
    waits on, and a PR that waits too long waits on the person, as does any PR that changes the
    protected files. The switch is the way back.
 5. What stops two sessions from doing the same work? The relay keeps each action by PR, head and
@@ -628,7 +628,7 @@ The five questions, for this rung:
 
 **PM trust, as it is today.** Two failures are behind it. On 2026-11-02 the person asked the PM
 what to work on next, and the PM could only recommend an order in chat, because it could not set
-priority (T-42 added priority to `ticket.js list`; T-45 let the PM set it). And on 2026-11-24
+priority (T-42 added priority to `ticket.ts list`; T-45 let the PM set it). And on 2026-11-24
 ticket 375 started although PR #376 had already put all of it on main, and a Dev spent hours
 before it found that out. A ticket takes about five hours of room time, and Autopilot started the
 top Ready ticket without asking whether it still mattered. Some Ready tickets are old, some repeat
@@ -760,7 +760,7 @@ in its own session. The Floor could not see that review, and a refresh had just 
 conversation.
 
 The rule: while the person's switch **Let the Lead start reviews** is on, the Lead may ask the relay
-for a review of a task's pull request with `relay/ticket.js review`. The relay starts the reviewer
+for a review of a task's pull request with `relay/ticket.ts review`. The relay starts the reviewer
 that Get a review starts, in its own checkout, and it posts and leaves. The relay refuses a pull
 request that is not a task's, one a reviewer is on, an ask with no free desk, and a pull request
 that has used up its reviews. The Lead's reviews and the automatic ones share one count for each pull
@@ -770,7 +770,7 @@ through a restart until the person turns it on, and the person can take it back.
 
 The five questions, for this permission:
 
-1. What starts it? The Lead runs `ticket.js review` with a pull request link while the switch is
+1. What starts it? The Lead runs `ticket.ts review` with a pull request link while the switch is
    on. Nothing starts on a timer.
 2. What does it read and write? It reads the tasks, the pull request's review record and the Floor.
    It writes the pull request's review count, a checkout of its head, and one reviewer session, as
@@ -841,7 +841,7 @@ and "do not change code" is its brief only. The COO is a separate role that runs
 person presses **Ask the COO**.
 
 *Enforced by:* its own token, which reaches only the routes in `relay/token-routes.ts`
-(`MANAGER_READS`, `MANAGER_WRITES`) and gets 403 for every other route (`relay/server.js`). It also
+(`MANAGER_READS`, `MANAGER_WRITES`) and gets 403 for every other route (`relay/server.ts`). It also
 sends the hooks of its own session. That it files tickets only for a cause of jams is the brief only.
 The tests: `relay/test/manager-token.test.js` (the 403 for the rest, no raise, the limit of 2 a day, and
 the switch off by default), `relay/test/manager-jams.test.js` (one ticket for each cause) and
@@ -943,7 +943,7 @@ before this was built, as that section says.
 *Enforced by:* `localOnly` in `relay/terminal.js`, which no test covers yet: no test sends a
 request from another site, a tunnel or another computer. The token checks and their tests
 (`relay/test/lead-board.test.js`). For priority and order, the relay answers every session's
-token with 403 (`relay/server.js`), except a PM's or the Lead's while its switch is on, and only for
+token with 403 (`relay/server.ts`), except a PM's or the Lead's while its switch is on, and only for
 tickets in Triage or Ready (`relay/tickets.js`, `relay/test/pm-order.test.js`,
 `relay/test/lead-order.test.js`). The pre-commit secret check (`.githooks/check-secrets.js`,
 tested in `relay/test/secrets.test.js`), which CI also runs on what each pull request adds, so
@@ -959,9 +959,9 @@ background except SessionEnd, which runs as the session closes, with a five-seco
 relay is not there, the hook keeps the event in `hook-queue.jsonl` in the room's state folder
 (`relay/hook-queue.ts`), and the next relay applies it if it is less than an hour old.
 
-*Enforced by:* `relay/office-hook.js`.
+*Enforced by:* `relay/office-hook.ts`.
 
-*Check:* changes to `relay/office-hook.js` keep the time limits and the exit code.
+*Check:* changes to `relay/office-hook.ts` keep the time limits and the exit code.
 
 ### 9. Few dependencies, each one chosen
 
@@ -1077,7 +1077,7 @@ fast one.
 Types are checked too. `tsc` checks the JavaScript in `relay/`, `office/` and `shared/` as it is
 (`tsconfig.json`: `checkJs`, with strict off for now), and `tsc-baseline.json` counts each file's
 type errors today, the way `eslint-suppressions.json` counts the old comments. A count only goes
-down: a pull request that fixes type errors lowers its count (`bun relay/typecheck.js --lower`).
+down: a pull request that fixes type errors lowers its count (`bun relay/typecheck.ts --lower`).
 The move to TypeScript goes one file at a time, so it never collides with the pull requests that are
 open. A pull request that changes a relay file may rename it to `.ts`, type it, and write it with
 `import` and `export`, and changes each `require` of it to the new name. A pull request never renames a
@@ -1103,7 +1103,7 @@ copies of the control character pattern in `relay/`, and a rule against a `setTi
 `eslint-suppressions.json`, and `relay/test/lint-ratchet.test.js` fails when a count goes up.
 The pre-commit check is `.githooks/lint-staged.js`, tested in `relay/test/lint-hook.test.js`.
 `--no-verify` skips it, but CI runs lint on every pull request. A fixed wait in `relay/` is
-left to review. The type check is `relay/typecheck.js`: `bun run typecheck` in CI's required pipeline
+left to review. The type check is `relay/typecheck.ts`: `bun run typecheck` in CI's required pipeline
 check, and `relay/test/typecheck.test.js` in `bun run test`, fail when a file has more type errors than
 its count, when a count went down and was not lowered, when a count in `tsc-baseline.json` is higher
 than at the merge base with main, or when a file uses syntax Node cannot strip. Update refuses to
@@ -1114,7 +1114,7 @@ pull a commit that fails it (`relay/update.js`). Renaming only files the pull re
 
 ### 15. The API is described in one file
 
-The relay's routes are an API: the room page, the hook, `ticket.js`, other worlds and your own
+The relay's routes are an API: the room page, the hook, `ticket.ts`, other worlds and your own
 scripts call them. So the API is described in `docs/openapi.json`, an OpenAPI document. The relay
 serves it as it serves the rest of `docs/`, so `/docs/openapi.json` is the committed file.
 `bun run openapi` builds it from the route rows in `relay/api-routes.json` and the schemas in
@@ -1199,7 +1199,7 @@ approves, and then move it into the articles.
 
   | Role | The brief starts with | The skill does | The brief adds |
   | --- | --- | --- | --- |
-  | PM | `/mattpocock-skills:to-tickets` and the idea | Splits it into tracer bullets with their blocking edges, and asks the person to approve the split | File each ticket with `relay/ticket.js`, into Triage. Left alone, `/to-tickets` would mark them ready. |
+  | PM | `/mattpocock-skills:to-tickets` and the idea | Splits it into tracer bullets with their blocking edges, and asks the person to approve the split | File each ticket with `relay/ticket.ts`, into Triage. Left alone, `/to-tickets` would mark them ready. |
   | Dev | `/mattpocock-skills:implement` and the ticket | Builds it test-first with `tdd` at the ticket's seams, runs the tests, reviews itself with `code-review`, and commits | Push, open the pull request with `pr`, and do not merge. `diagnosing-bugs` for a bug. |
   | Reviewer | `/mattpocock-skills:code-review` and the base branch | Reviews Spec and Standards in two separate subagents | Post both as one pull request comment, with what a person must check by hand, then end the session (article 3). |
   | Lead | `/mattpocock-skills:triage`, when the person asks | Sorts the tickets that the person did not file, and recommends where each goes | The person decides each move (article 1). |
@@ -1222,7 +1222,7 @@ approves, and then move it into the articles.
 
   To decide, try one skill in one brief, the way T-29 tries GitHub issues. Start with the reviewer,
   because a review changes no code, then compare a few of its reviews with the ones before.
-  Until T-29 decides the record, the PM files with `relay/ticket.js`, and the setup skill records
+  Until T-29 decides the record, the PM files with `relay/ticket.ts`, and the setup skill records
   the room's Board as the issue tracker.
 - **Which kind of ticket climbs first, and its evidence.** Rungs 1 and 2 (article 5) can start
   now. A clean pipeline before review (T-11) would help both. Docs-only and test-only tickets are

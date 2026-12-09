@@ -39,7 +39,7 @@ From your own terminal: start the room as above and leave the page open, then ad
 RELAY_KEY=pick-a-key bun run office:hooks
 ```
 
-To take them out: `bun relay/office-hook.js --uninstall`. Add them again if you change the
+To take them out: `bun relay/office-hook.ts --uninstall`. Add them again if you change the
 relay's key. Add them from the relay's own folder: if they run `office-hook.js` from another
 checkout, such as an old worktree, the page warns under **Add worker** and shows the command to
 run.

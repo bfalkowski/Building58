@@ -1,4 +1,4 @@
-// The relay's side of the session host (relay/session-host.js), which owns the sessions' processes.
+// The relay's side of the session host (relay/session-host.ts), which owns the sessions' processes.
 // The supervisor names the host's socket in RELAY_HOST_SOCKET. A relay started without one starts a
 // host of its own, whose sessions end with this relay.
 //
@@ -6,14 +6,14 @@
 // relay/sessions.ts takes each one back with adopt(). The rest are hung up by dropUnclaimed().
 //
 // The host loads once, but this file reloads with every Update, so the host can be older than this
-// relay. Its list reply says which version of the messages it speaks (relay/session-host.js). When that
+// relay. Its list reply says which version of the messages it speaks (relay/session-host.ts). When that
 // is not this relay's, connect() says so in the log, versionGap() tells the Update panel, and a message
 // the host's version does not know is not sent.
 // versions() gives the relay's and the host's (null before the host answers), and held() the sessions this relay thinks
 // it has, taken back or waiting to be, for the Health floor of Metrics (relay/uptime-plan.ts).
 'use strict';
 const net = require('net');
-const host = require('./session-host.js');
+const host = require('./session-host.ts');
 const liveness = require('./liveness.ts');
 
 let conn = null, ready = false, closing = false, hostVersion = null, log = () => {};

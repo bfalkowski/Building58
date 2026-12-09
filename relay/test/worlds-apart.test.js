@@ -1,5 +1,5 @@
 // The relay and the room stand apart from the worlds (CLAUDE.md, docs/constitution.md article 13).
-// A world is a folder with a world.json (relay/server.js, worlds()). No code in relay/, office/ or
+// A world is a folder with a world.json (relay/server.ts, worlds()). No code in relay/, office/ or
 // shared/ names another world, and the relay's startup lines come from the world.json files alone.
 'use strict';
 const test = require('node:test');

@@ -12,7 +12,7 @@ const trust = require('./pm-trust.js');
 import * as pmCheck from './pm-check.ts';
 import { sortBrief } from './pm-check-brief.ts';
 const skills = require('./skills.js');
-const CLI = require('path').join(import.meta.dirname, 'ticket.js');
+const CLI = require('path').join(import.meta.dirname, 'ticket.ts');
 
 const UNIT_MS = Number(process.env.RELAY_PM_SORT_UNIT_MS) >= 1 ? Number(process.env.RELAY_PM_SORT_UNIT_MS) : 60 * 60 * 1000;
 const RETRY_MS = Number(process.env.RELAY_PM_SORT_RETRY_MS) >= 1 ? Number(process.env.RELAY_PM_SORT_RETRY_MS) : 5000;

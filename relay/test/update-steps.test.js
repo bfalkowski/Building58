@@ -136,7 +136,7 @@ test('Update goes through merges one at a time, by itself', async (t) => {
   });
 
   await t.test('the first failed check stops the loop, and only that merge goes out', async () => {
-    const e = merge(src, 46, 'relay/floor.js', 'throw new Error(\'PR 46 breaks the relay\');\n', [['relay/session-host.js', '// PR 46\n']]);
+    const e = merge(src, 46, 'relay/floor.js', 'throw new Error(\'PR 46 breaks the relay\');\n', [['relay/session-host.ts', '// PR 46\n']]);
     merge(src, 47, 'relay/floor.js', '// PR 47\n');
     push();
     const r = await R.call('POST', '/update', {});

@@ -16,7 +16,7 @@ const delivery = require('./delivery.js');
 import { livenessOf } from './liveness.ts';
 
 const BASE = 'Your task has no PR yet. If a test run was lost, run it again in the foreground and open the PR. If you are blocked, say why.';
-const nudgeText = (task) => BASE + (task && task.ticket ? ' If the work is already on main, do not open a PR: run ticket.js not-needed ' + task.ticket + ' --commit <sha> --why \'one line\' with the commit that did it.' : '');
+const nudgeText = (task) => BASE + (task && task.ticket ? ' If the work is already on main, do not open a PR: run ticket.ts not-needed ' + task.ticket + ' --commit <sha> --why \'one line\' with the commit that did it.' : '');
 const keyOf = (task) => 'autopilot-nudge ' + task.id;
 const minutes = (ms) => Math.max(0, Math.round(ms / 60000));
 
@@ -53,7 +53,7 @@ function noPrWhy(channel, c, task, dev, now) {
   const n = c.nudged && c.nudged[task.id];
   const lv = livenessOf(dev, now);
   if (lv.state === 'gone') return 'its Dev\'s session ended, and there is no PR';
-  if (dev.onMain) return 'its Dev says the work is already on main in commit ' + dev.onMain + ', so this is not a stall' + (task.ticket ? ': it can close the ticket with ticket.js not-needed ' + task.ticket + ' --commit ' + dev.onMain + ' --why' : '');
+  if (dev.onMain) return 'its Dev says the work is already on main in commit ' + dev.onMain + ', so this is not a stall' + (task.ticket ? ': it can close the ticket with ticket.ts not-needed ' + task.ticket + ' --commit ' + dev.onMain + ' --why' : '');
   const idle = 'its Dev has been idle for ' + minutes(now - (lv.since || Date.parse(dev.startedAt) || now)) + ' minutes with no PR';
   if (!n) return idle;
   const typedAt = n.typedAt === undefined ? n.at : n.typedAt;

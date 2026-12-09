@@ -30,11 +30,11 @@ test('the Lead\'s brief goes in as one paste, whatever the length of the checkou
       // Keys go in whole only within one read. A short root gives a brief that short, and that is fine.
       assert.ok(pasted(brief) || Buffer.byteLength(brief) < 1024, 'root of ' + length + ', ' + JSON.stringify(opts));
       if (length >= 250) assert.ok(pasted(brief), 'a long root gives a paste');
-      assert.ok(brief.includes(JSON.stringify(path.join(root, 'relay', 'ticket.js'))), 'it names ticket.js in full');
+      assert.ok(brief.includes(JSON.stringify(path.join(root, 'relay', 'ticket.ts'))), 'it names ticket.ts in full');
     }
   }
-  // With merging on, it points to the constitution beside ticket.js rather than naming another full path.
-  assert.ok(leadBrief('/r/relay', { merge: true }).includes('the merge rung in docs/constitution.md of ticket.js\'s repo'), 'it points to the constitution');
+  // With merging on, it points to the constitution beside ticket.ts rather than naming another full path.
+  assert.ok(leadBrief('/r/relay', { merge: true }).includes('the merge rung in docs/constitution.md of ticket.ts\'s repo'), 'it points to the constitution');
   // Short text is typed as keys, and bytes count, not characters: 700 letters of two bytes are 1400.
   assert.strictEqual(asTyped('/clear'), '/clear');
   assert.ok(pasted('/home/node/repo ' + 'a'.repeat(900)) && pasted('/clear ' + 'a'.repeat(900)), 'a path or a built-in command is not split: only a plugin skill command is');
@@ -83,7 +83,7 @@ test('the Lead\'s brief starts reviews through the relay, never in its own sessi
   const { leadBrief } = require('../lead-brief.ts');
   for (const opts of ALL) {
     const brief = leadBrief(path.join(ROOT, 'relay'), opts);
-    assert.ok(brief.includes('ticket.js has move, tasks, task, start, stop, review <PR>'), JSON.stringify(opts));
+    assert.ok(brief.includes('ticket.ts has move, tasks, task, start, stop, review <PR>'), JSON.stringify(opts));
     assert.ok(brief.includes('Never review yourself or by subagent.'), JSON.stringify(opts));
   }
 });
@@ -98,7 +98,7 @@ test('the Lead\'s brief passes a post that a ticket needs a bake to the manager,
     const brief = leadBrief(path.join(ROOT, 'relay'), opts);
     assert.ok(brief.includes('When a Dev posts that a ticket needs a bake, post @Manager on its chat.'), JSON.stringify(opts));
   }
-  const manager = managerBrief({ cli: '"/r/relay/ticket.js"', skills: '' });
+  const manager = managerBrief({ cli: '"/r/relay/ticket.ts"', skills: '' });
   assert.ok(manager.includes('When the Lead posts that a ticket needs a bake, no session can run it: decide if the person must know, and if so put a note on Needs you with --ids naming the ticket.'), 'the manager acts on it');
 });
 
@@ -127,7 +127,7 @@ test('the Lead\'s brief', async (t) => {
     assert.strictEqual(saved().sessionId, a.sessionId);
     await told(a.id, 1);
     const screen = await R.screen(a.id);
-    assert.ok(screen.includes('bun ' + JSON.stringify(path.join(ROOT, 'relay', 'ticket.js')) + ' list'), 'a path with a space still works');
+    assert.ok(screen.includes('bun ' + JSON.stringify(path.join(ROOT, 'relay', 'ticket.ts')) + ' list'), 'a path with a space still works');
     for (const job of ['take no ticket work', 'open PRs', 'Pass decisions on', 'Devs get PR reviews from the relay', 'keep work moving', 'what is waiting on them', 'against the code and the pipeline', 'Never merge a pull request: merging stays with the person']) assert.ok(screen.includes(job), job);
     // It is typed in one burst, and Claude Code reads about 1024 bytes at a time (T-34), so the end has to arrive too.
     assert.ok(screen.includes('report in a few lines.]'), 'the whole brief arrived as one line');
@@ -229,7 +229,7 @@ test('the Lead\'s brief', async (t) => {
   });
 });
 
-// The brief names ticket.js by its full path, so it grows with the checkout root. A review measured
+// The brief names ticket.ts by its full path, so it grows with the checkout root. A review measured
 // 1106 bytes from a root of 183 characters, past the about 1024 bytes Claude Code reads at a time (T-34).
 // So a copy of the relay runs from a root of 250 characters, and the whole brief has to arrive.
 test('the whole brief arrives from a checkout root of 250 characters', async (t) => {
@@ -259,7 +259,7 @@ test('the whole brief arrives from a checkout root of 250 characters', async (t)
   await until(async () => briefs(await R.screen(s.id)) === 2, 'the brief with merging on');
   const told = (await R.screen(s.id)).split(BRIEF).slice(1);
   for (const brief of told) {
-    assert.ok(brief.includes('bun ' + JSON.stringify(path.join(root, 'relay', 'ticket.js')) + ' list'), 'it names ticket.js in full');
+    assert.ok(brief.includes('bun ' + JSON.stringify(path.join(root, 'relay', 'ticket.ts')) + ' list'), 'it names ticket.ts in full');
     assert.ok(brief.includes('report in a few lines.]'), 'the whole brief arrived as one line');
   }
   assert.ok(told[1].includes('no decision is left to the person.'), 'the second has merging on');
@@ -357,7 +357,7 @@ test('the brief is never typed on a guess', async (t) => {
   });
 });
 
-test('the unstick prompt tells the Lead to send a kind with ticket.js stuck, which the relay now requires', () => {
+test('the unstick prompt tells the Lead to send a kind with ticket.ts stuck, which the relay now requires', () => {
   const config = require('../config.js'), get = config.get;
   config.get = (n) => (n === 'leadUnstick' ? true : get(n));
   try {

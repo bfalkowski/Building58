@@ -1,4 +1,4 @@
-// A Dev waits for a command with relay/wait.js, which always ends, and the Dev's brief names it.
+// A Dev waits for a command with relay/wait.ts, which always ends, and the Dev's brief names it.
 'use strict';
 const fs = require('fs');
 const os = require('os');

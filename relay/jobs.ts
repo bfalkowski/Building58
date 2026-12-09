@@ -1,5 +1,5 @@
 // Jobs: commands a session's claude started that still run, such as `npm test` sent to the background
-// by the Bash tool. The session host (relay/session-host.js) looks at the process tree every few seconds
+// by the Bash tool. The session host (relay/session-host.ts) looks at the process tree every few seconds
 // and tells the relay how many each session has, and relay/liveness.ts calls a session whose turn ended
 // with a job still running busy (job), not idle. It reads only process state, never hooks: a Stop hook
 // says the turn ended, and nothing says when a job sent to the background ends.

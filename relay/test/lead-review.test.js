@@ -1,4 +1,4 @@
-// T-98: the Lead asks the relay for a review of a task's PR, with ticket.js review, while the person's
+// T-98: the Lead asks the relay for a review of a task's PR, with ticket.ts review, while the person's
 // switch Let the Lead start reviews is on. The relay starts the reviewer Get a review starts, in its own
 // checkout. It refuses a PR that is no task's, a PR a reviewer is on, an ask with no desk free, and a PR
 // past the per-PR limit the automatic reviews have. While Autopilot is on, the switch is not needed (T-333).
@@ -14,7 +14,7 @@ const H = require('./helpers.js');
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/42';
 const OTHER = 'https://github.com/acme/widgets/pull/43';
-const CLI = path.join(H.ROOT, 'relay', 'ticket.js');
+const CLI = path.join(H.ROOT, 'relay', 'ticket.ts');
 
 async function office(R) {
   const repo = H.makeRepo(R.home);
@@ -92,7 +92,7 @@ test('the Lead starts a review through the relay, within its switch and the limi
   });
 
   let first;
-  await t.test('ticket.js review starts the Get a review reviewer, in its own checkout of the PR head, which posts', async () => {
+  await t.test('ticket.ts review starts the Get a review reviewer, in its own checkout of the PR head, which posts', async () => {
     const out = cli(leadT['X-Office-Token'], 'review', PR);
     assert.strictEqual(out.status, 0, out.stderr);
     assert.match(out.stdout, /^Review started: https:\/\/github\.com\/acme\/widgets\/pull\/42 .*\(1 of 3 for this PR\)/);

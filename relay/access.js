@@ -53,7 +53,7 @@ function logins(home, env) {
 }
 
 function whereOf(cwd, root) {
-  if (/[\\/]\.worktrees[\\/]/.test(cwd) || require('./worktrees.js').isCheckout(cwd)) return 'its own checkout';
+  if (/[\\/]\.worktrees[\\/]/.test(cwd) || require('./worktrees.ts').isCheckout(cwd)) return 'its own checkout';
   if (cwd === root || cwd.startsWith(root + path.sep)) return 'the relay\'s own folder';
   return 'another folder';
 }
@@ -109,7 +109,7 @@ function measure(input) {
 
   return {
     at: input.now || new Date().toISOString(),
-    env: Object.assign(env, { note: 'Names only. A session gets the relay\'s environment, which is the person\'s, without what is removed, and with what is added (relay/session-env.js). The relay takes its own key out of its environment as it starts (relay/server.js), so it is not in this list to remove.' }),
+    env: Object.assign(env, { note: 'Names only. A session gets the relay\'s environment, which is the person\'s, without what is removed, and with what is added (relay/session-env.js). The relay takes its own key out of its environment as it starts (relay/server.ts), so it is not in this list to remove.' }),
     logins: all,
     folders: {
       sessions, claude,

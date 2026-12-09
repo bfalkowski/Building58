@@ -45,7 +45,7 @@ test('the 4th ticket from one PR is refused with the first one\'s id, and other 
   assert.strictEqual(fourth.status, 429, JSON.stringify(fourth.body));
   assert.strictEqual(fourth.body.error, 'pr_tickets_full');
   assert.strictEqual(fourth.body.ticket, ids[0]);
-  assert.match(fourth.body.message, new RegExp('ticket.js note ' + ids[0]));
+  assert.match(fourth.body.message, new RegExp('ticket.ts note ' + ids[0]));
   assert.strictEqual((await file(5, other)).status, 201, 'another PR has its own three');
   const pmBody = 'What to build: a.\n\nAcceptance criteria:\n- b\n\nBlocked by: none\n\nOut of scope: c.';
   for (let n = 6; n <= 10; n++) assert.strictEqual((await R.call('POST', '/tickets', { repo, title: 'Idea ' + n, body: pmBody }, noPr)).status, 201);

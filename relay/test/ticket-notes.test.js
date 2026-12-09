@@ -1,4 +1,4 @@
-// T-293: Any session adds a note to a ticket with ticket.js note. A note never changes the title, body,
+// T-293: Any session adds a note to a ticket with ticket.ts note. A note never changes the title, body,
 // status, priority or approval. The brief of a ticket that starts carries its notes under a heading, and a
 // ticket with none has the brief it always had. With the GitHub store a note is an issue comment.
 'use strict';
@@ -10,7 +10,7 @@ const H = require('./helpers.js');
 const notes = require('../ticket-notes.ts');
 
 const PR = 'https://github.com/o/r/pull/7';
-const CLI = path.join(__dirname, '..', 'ticket.js');
+const CLI = path.join(__dirname, '..', 'ticket.ts');
 
 test('the brief text: none for no notes, newest kept when they do not fit', () => {
   assert.strictEqual(notes.briefOf([]), '');
@@ -87,7 +87,7 @@ test('any session adds a note, and the ticket and its approval do not change', a
     const plain = await R.call('POST', '/tickets/' + none.id + '/start', {});
     assert.strictEqual((await R.call('GET', '/tasks/' + plain.body.task.id)).body.task.brief, 'The first words.');
   });
-  await t.test('a started ticket still takes a note, and ticket.js note and show use it', async () => {
+  await t.test('a started ticket still takes a note, and ticket.ts note and show use it', async () => {
     assert.strictEqual((await note(a.id, 'After the start.', workerT)).status, 409, 'full already');
     const c = await filed('Via the CLI');
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: workerT['X-Office-Token'] };

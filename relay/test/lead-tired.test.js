@@ -1,6 +1,6 @@
 // How tired the Lead is: how full its context is. Claude Code hands the number to a session's status
-// line, relay/status-line.js sends it to the relay with the session's token, and the relay keeps it
-// with the session for the Floor, ticket.js floor and ticket.js tired. The levels on their own, then
+// line, relay/status-line.ts sends it to the relay with the session's token, and the relay keeps it
+// with the session for the Floor, ticket.ts floor and ticket.ts tired. The levels on their own, then
 // through a real relay with a fake `claude`.
 'use strict';
 const { execFileSync, spawnSync } = require('child_process');
@@ -9,9 +9,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, until, sessionToken, ROOT } = require('./helpers.js');
 const tired = require('../lead-tired.ts');
-const { line } = require('../status-line.js');
+const { line } = require('../status-line.ts');
 
-const CLI = path.join(ROOT, 'relay', 'ticket.js'), STATUS_LINE = path.join(ROOT, 'relay', 'status-line.js');
+const CLI = path.join(ROOT, 'relay', 'ticket.ts'), STATUS_LINE = path.join(ROOT, 'relay', 'status-line.ts');
 // What Claude Code 2.1.319 handed a status line, cut to the parts used here: before the first reply,
 // and after it.
 const BEFORE = { session_id: 'bcb99e8e-543c-43d4-a389-b1f31dc30af0', context_window: { total_input_tokens: 0, total_output_tokens: 0, context_window_size: 1000000, current_usage: null, used_percentage: null, remaining_percentage: null } };
@@ -63,7 +63,7 @@ test('the relay learns how tired the Lead is from its status line', async (t) =>
 
   await t.test('every session the room starts gets the room\'s status line', async () => {
     const screen = await until(async () => { const s = await R.screen(a.id); return s.includes('statusLine') && s; }, 'the settings');
-    assert.ok(screen.includes(STATUS_LINE), 'it runs relay/status-line.js');
+    assert.ok(screen.includes(STATUS_LINE), 'it runs relay/status-line.ts');
   });
   await t.test('before the status line says anything, nobody guesses', async () => {
     assert.strictEqual((await lead()).tired, null);

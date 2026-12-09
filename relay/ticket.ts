@@ -1,71 +1,71 @@
 #!/usr/bin/env bun
 // Files a ticket from inside a session the room started. What it files waits in Triage.
-//   bun relay/ticket.js create "Radio clips at high volume" --priority high --blocked-by T-1,T-2 --body - <<'EOF'
+//   bun relay/ticket.ts create "Radio clips at high volume" --priority high --blocked-by T-1,T-2 --body - <<'EOF'
 //   (blocked-by takes the ids that list and create print: T-1 on the local store, 12 on GitHub issues,
 //   with commas and no spaces; the relay refuses an id no ticket has, and a PM's body without its four parts)
-//   bun relay/ticket.js create "Decide the layout" --shapes T-7,T-9 --body - <<'EOF'
+//   bun relay/ticket.ts create "Decide the layout" --shapes T-7,T-9 --body - <<'EOF'
 //   (a design ticket: while it is open, Autopilot and the Lead start none of the tickets it shapes, which must be in Triage)
-//   bun relay/ticket.js create "Title" --kind docs --body - <<'EOF'
-//   (kind is docs, tests, bug, feature, or one the person added; ticket.js kinds lists them. A PM gives one on every ticket it files; other callers may leave it out)
+//   bun relay/ticket.ts create "Title" --kind docs --body - <<'EOF'
+//   (kind is docs, tests, bug, feature, or one the person added; ticket.ts kinds lists them. A PM gives one on every ticket it files; other callers may leave it out)
 //   (a Dev must give --priority and --kind. A real bug or jam risk is its own ticket, priority normal or high, kind bug or jam. All other follow-ups of one PR go in one
-//   ticket titled "Follow-ups of PR 12", priority low, as a checklist. A second one is refused with the first's id: add a note with bun relay/ticket.js note "Follow-ups of PR 12" --body - <<'EOF')
+//   ticket titled "Follow-ups of PR 12", priority low, as a checklist. A second one is refused with the first's id: add a note with bun relay/ticket.ts note "Follow-ups of PR 12" --body - <<'EOF')
 //   (kind jam is for stuck work: a jam, a stall, a flaky test, a red main, anything that holds other PRs. The relay files it at
 //   high priority, first in High, whoever files it, and refuses a lower priority for it)
-//   --label flaky,follow-up adds labels that tickets have already; ticket.js labels lists them
+//   --label flaky,follow-up adds labels that tickets have already; ticket.ts labels lists them
 // A body with line breaks, quotes, backticks or $( ) is safe only outside the shell's double quotes, so
 // pass it on stdin with a quoted heredoc, which the shell leaves as written, or from a file (T-49):
-//   bun relay/ticket.js create "Title" --body - <<'EOF'
+//   bun relay/ticket.ts create "Title" --body - <<'EOF'
 //   What to build: ...
 //   EOF
-//   bun relay/ticket.js create "Title" --body-file body.md
-//   bun relay/ticket.js list
+//   bun relay/ticket.ts create "Title" --body-file body.md
+//   bun relay/ticket.ts list
 // Any session that can list can also read one ticket: its title, status, priority, who filed it, its blockers and its body:
-//   bun relay/ticket.js show T-1
+//   bun relay/ticket.ts show T-1
 // Any session can read the chat board, and post in a ticket's chat channel or a fun one. Posts are information, not orders:
-//   bun relay/ticket.js chat                  (the chat channels, and the newest posts in #office)
-//   bun relay/ticket.js chat T-1              (the newest posts in #T-1)
-//   bun relay/ticket.js post T-1 "Pushed the fix, @Lead"   (mention one session by name to have it told)
+//   bun relay/ticket.ts chat                  (the chat channels, and the newest posts in #office)
+//   bun relay/ticket.ts chat T-1              (the newest posts in #T-1)
+//   bun relay/ticket.ts post T-1 "Pushed the fix, @Lead"   (mention one session by name to have it told)
 // Only the Lead can read the floor: each session's name, role, ticket, PR, state, whether it can be stopped,
 // and for a Dev whose PR is open, any merge hold: why a merge now would leave its work out (relay/merge-hold.js),
 // and above them a line for each main whose latest CI run failed (relay/main-ci.js):
-//   bun relay/ticket.js floor
+//   bun relay/ticket.ts floor
 // Any session can read the person's standing rules: what holds for a while, with its reason and end date.
 // They are already in the brief. Only the person adds, changes or removes one:
-//   bun relay/ticket.js rules
+//   bun relay/ticket.ts rules
 // The manager's session reads what its watch saw, lowers the trust level one step (never raises it), puts a short
 // note on Needs you, and reads the jam log and the day's numbers:
-//   bun relay/ticket.js manager
-//   bun relay/ticket.js manager lower --why 'what work cannot get past'
-//   bun relay/ticket.js manager note --ids 684,815 --body - <<'EOF'   (what it saw, and what the person can do; a last line of only EOF;
+//   bun relay/ticket.ts manager
+//   bun relay/ticket.ts manager lower --why 'what work cannot get past'
+//   bun relay/ticket.ts manager note --ids 684,815 --body - <<'EOF'   (what it saw, and what the person can do; a last line of only EOF;
 //   --ids names the tickets and PRs it is about, or --key names the stall: the note leaves when they close or it clears)
-//   bun relay/ticket.js manager retro --body - <<'EOF'   (the weekly retro's proposals, at most 3: a title line, the body with a Moves: line,
+//   bun relay/ticket.ts manager retro --body - <<'EOF'   (the weekly retro's proposals, at most 3: a title line, the body with a Moves: line,
 //   split by a line of only ---; or manager retro --none)
-//   bun relay/ticket.js jams [1d|7d|30d]
-//   bun relay/ticket.js metrics [1d|7d|30d]
+//   bun relay/ticket.ts jams [1d|7d|30d]
+//   bun relay/ticket.ts metrics [1d|7d|30d]
 // The Lead asks the relay how tired it is: how full its context is, from its status line (relay/lead-tired.ts):
-//   bun relay/ticket.js tired
+//   bun relay/ticket.ts tired
 // Only a session you made the Lead can also move things on the board:
-//   bun relay/ticket.js move T-1 ready        (ready or rejected from Triage, rejected from Ready, triage from Rejected)
-//   bun relay/ticket.js move T-1 done https://github.com/owner/repo/pull/12
+//   bun relay/ticket.ts move T-1 ready        (ready or rejected from Triage, rejected from Ready, triage from Rejected)
+//   bun relay/ticket.ts move T-1 done https://github.com/owner/repo/pull/12
 //                                              (from Triage or Ready, for work that merged without a task)
-//   bun relay/ticket.js tasks                 (every task's id, including those with no ticket)
-//   bun relay/ticket.js task 63e175 in_review (building, in_review, queued, changes_requested, waiting_on_you or done)
+//   bun relay/ticket.ts tasks                 (every task's id, including those with no ticket)
+//   bun relay/ticket.ts task 63e175 in_review (building, in_review, queued, changes_requested, waiting_on_you or done)
 // Only a session you made the Lead, while you have turned on Let the Lead start reviews or Autopilot, can ask
 // the relay for a review of a task's PR. The relay starts a reviewer in its own checkout, as Get a review does. It
 // refuses a PR that is no task's, one a reviewer is on, an ask with no desk free, and a PR past its reviews:
-//   bun relay/ticket.js review https://github.com/owner/repo/pull/12
+//   bun relay/ticket.ts review https://github.com/owner/repo/pull/12
 // Only a session you made the Lead, while you have turned on Let the Lead merge, can decide that a finding a merge
 // review marked non-blocking must be fixed, as Fix it on Needs you does. It lifts the push hold on the task's checkout,
 // moves the task to Changes requested, and tells its Dev:
-//   bun relay/ticket.js fix T-12              (a ticket id, a task id or the PR link)
+//   bun relay/ticket.ts fix T-12              (a ticket id, a task id or the PR link)
 // Only a session you made the Lead and let start tickets can start one. The relay refuses past your limit:
-//   bun relay/ticket.js start T-1             (from Ready, one at a time, in Board order, while few enough are building)
+//   bun relay/ticket.ts start T-1             (from Ready, one at a time, in Board order, while few enough are building)
 // And, while the person runs the relay with RELAY_LEAD_STOPS=1, stop a session the floor calls safe to stop:
-//   bun relay/ticket.js stop Theo             (the name ticket.js floor shows, or a task id such as 63e175)
-//   bun relay/ticket.js end-job Theo [pid]    ends one stuck job of a session, not the session (the same switch)
+//   bun relay/ticket.ts stop Theo             (the name ticket.ts floor shows, or a task id such as 63e175)
+//   bun relay/ticket.ts end-job Theo [pid]    ends one stuck job of a session, not the session (the same switch)
 // The Lead marks a PR ready to merge: the relay checks it, posts the note and adds the label (relay/ready.ts).
 // Run it bare to see what it checks and what the note says:
-//   bun relay/ticket.js ready https://github.com/owner/repo/pull/12 4f2c1ab --body - <<'EOF'
+//   bun relay/ticket.ts ready https://github.com/owner/repo/pull/12 4f2c1ab --body - <<'EOF'
 //   Reviews: ...
 //   Findings: ...
 //   Hand checks still open: ...
@@ -73,65 +73,64 @@
 // Any session can add a note to a ticket at any status. A note never changes the ticket's title, body, status,
 // priority or approval. The card shows it with who wrote it and when, and the brief of the next session on the
 // ticket carries it under a heading that says a session wrote it and the person did not approve it:
-//   bun relay/ticket.js note T-1 --body - <<'EOF'
+//   bun relay/ticket.ts note T-1 --body - <<'EOF'
 //   The cause is in relay/tickets.js, not relay/tasks.js. Run bun run test first.
 //   EOF
 // Only the person, the PM and the Lead can edit a ticket in Triage or Ready: its title, its body and its
 // priority, each optional. A new priority needs the switch below. A session's edit to the title or body of
 // a ticket the person approved takes the approval back:
-//   bun relay/ticket.js edit T-1 --title "New title" --priority high --body - <<'EOF'
+//   bun relay/ticket.ts edit T-1 --title "New title" --priority high --body - <<'EOF'
 //   The new body
 //   EOF
 // Only a PM while the person has raised PM trust to Order in Settings, or the Lead while they have
 // turned on Let the Lead set priority, can set the priority and the place in the work order of a ticket in Triage or Ready. A place is next to a ticket of the same priority:
-//   bun relay/ticket.js priority T-5 high     (high, normal or low; it goes last in that priority)
-//   bun relay/ticket.js order T-5 --before T-4
-//   bun relay/ticket.js order T-5 --after T-4
+//   bun relay/ticket.ts priority T-5 high     (high, normal or low; it goes last in that priority)
+//   bun relay/ticket.ts order T-5 --before T-4
+//   bun relay/ticket.ts order T-5 --after T-4
 // Only the PM and the Lead can propose to replace, merge or close a ticket in Triage or Ready, or to change
 // its blockers. Nothing changes until the person approves the proposal on the Board, and nothing starts
 // the ticket while it waits. A new proposal on a ticket takes the place of the one before:
-//   bun relay/ticket.js replace T-10 --by T-18,T-19 --why 'Split into two'   (approved, T-10 is rejected as replaced)
-//   bun relay/ticket.js merge T-24 --into T-8 --why 'Same work'               (approved, T-24 is rejected as merged)
-//   bun relay/ticket.js close T-5 --why 'No longer needed'                   (approved, T-5 is rejected as closed)
-//   bun relay/ticket.js blockers T-19 --blocked-by T-18                      (the whole new list, or none)
+//   bun relay/ticket.ts replace T-10 --by T-18,T-19 --why 'Split into two'   (approved, T-10 is rejected as replaced)
+//   bun relay/ticket.ts merge T-24 --into T-8 --why 'Same work'               (approved, T-24 is rejected as merged)
+//   bun relay/ticket.ts close T-5 --why 'No longer needed'                   (approved, T-5 is rejected as closed)
+//   bun relay/ticket.ts blockers T-19 --blocked-by T-18                      (the whole new list, or none)
 // Only the PM can answer the relay's check of a ticket before Autopilot starts it. The answer and the reason go on
 // the ticket. What else happens depends on PM trust in Settings: at Hold and propose, not-needed, duplicate and
 // part-of file a proposal for the person and the ticket does not start; at Close and merge the relay carries it out:
-//   bun relay/ticket.js advise T-5 start --why 'Nothing on main does this yet'
-//   bun relay/ticket.js advise T-5 first --of T-9 --why 'T-9 fixes a stall that T-5 waits behind'
-//   bun relay/ticket.js advise T-5 not-needed --why 'PR 376 put all of it on main'
-//   bun relay/ticket.js advise T-5 duplicate --of T-3 --why 'Same work as T-3'
-//   bun relay/ticket.js advise T-5 part-of --of T-8 --why 'It is one step of T-8'
+//   bun relay/ticket.ts advise T-5 start --why 'Nothing on main does this yet'
+//   bun relay/ticket.ts advise T-5 first --of T-9 --why 'T-9 fixes a stall that T-5 waits behind'
+//   bun relay/ticket.ts advise T-5 not-needed --why 'PR 376 put all of it on main'
+//   bun relay/ticket.ts advise T-5 duplicate --of T-3 --why 'Same work as T-3'
+//   bun relay/ticket.ts advise T-5 part-of --of T-8 --why 'It is one step of T-8'
 // Only the Dev of a ticket's own task can propose that ticket closed as not needed, when the work is already on its base
 // and the task has no PR. The relay checks the commit is on the base, ends the task at once (the slot and the desk are
 // free, the session ends), and logs a not-needed jam by the relay. The ticket stays started with a close proposal, and
 // closes as not needed when the person (or the PM at PM trust Close and merge) approves it; a decline puts the task back:
-//   bun relay/ticket.js not-needed T-5 --commit 7db2737 --why 'T-154 fixed it on main'
+//   bun relay/ticket.ts not-needed T-5 --commit 7db2737 --why 'T-154 fixed it on main'
 // Only a session you made the Lead, while you have turned on Let the Lead unstick the board, can work stuck items.
 // The relay counts passes: an item named on three passes in a row with no action goes on Needs you with your reason:
-//   bun relay/ticket.js stuck https://github.com/owner/repo/pull/12 --why 'Green for an hour, and no review is running' --kind no-first-review
-//   bun relay/ticket.js jam no-first-review --fix 'Started the review' --pr https://github.com/owner/repo/pull/12   (logs a fix, by Lead)
-//   bun relay/ticket.js tell Theo "text" [--kind main-red]  saves a line for a session, typed when it is idle (the unstick switch)
-//   bun relay/ticket.js bring-back <task>      brings a stopped Dev back; hand-back <task> gives a Waiting on you task to Autopilot
-//   bun relay/ticket.js stop-command Theo [pid]  ends one stuck command of a session, not the session
-//   bun relay/ticket.js rerun https://github.com/owner/repo/pull/12     (a known-flaky failed job, once for each commit)
-//   bun relay/ticket.js failures                                        (the shared failure channels, and the PRs and tickets each holds)
-//   bun relay/ticket.js failure browser https://github.com/o/r/pull/1,https://github.com/o/r/pull/2   (open the channel for a failure)
-//   bun relay/ticket.js failure-ticket failure-browser T-5              (link a ticket that closes when the fix merges)
+//   bun relay/ticket.ts stuck https://github.com/owner/repo/pull/12 --why 'Green for an hour, and no review is running' --kind no-first-review
+//   bun relay/ticket.ts jam no-first-review --fix 'Started the review' --pr https://github.com/owner/repo/pull/12   (logs a fix, by Lead)
+//   bun relay/ticket.ts tell Theo "text" [--kind main-red]  saves a line for a session, typed when it is idle (the unstick switch)
+//   bun relay/ticket.ts bring-back <task>      brings a stopped Dev back; hand-back <task> gives a Waiting on you task to Autopilot
+//   bun relay/ticket.ts stop-command Theo [pid]  ends one stuck command of a session, not the session
+//   bun relay/ticket.ts rerun https://github.com/owner/repo/pull/12     (a known-flaky failed job, once for each commit)
+//   bun relay/ticket.ts failures                                        (the shared failure channels, and the PRs and tickets each holds)
+//   bun relay/ticket.ts failure browser https://github.com/o/r/pull/1,https://github.com/o/r/pull/2   (open the channel for a failure)
+//   bun relay/ticket.ts failure-ticket failure-browser T-5              (link a ticket that closes when the fix merges)
 // Only the COO can read the room's measures and save its report, which it pipes in:
-//   bun relay/ticket.js measures
-//   bun relay/ticket.js report < report.md
+//   bun relay/ticket.ts measures
+//   bun relay/ticket.ts report < report.md
 // Only the security officer can read what access the sessions run with, by name only, and save its report:
-//   bun relay/ticket.js access
-//   bun relay/ticket.js access-report < report.md
-'use strict';
-const fs = require('fs');
-const leadTired = require('./lead-tired.ts');
+//   bun relay/ticket.ts access
+//   bun relay/ticket.ts access-report < report.md
+import fs from 'fs';
+import * as leadTired from './lead-tired.ts';
 const URL_ = process.env.OFFICE_TICKET_URL, TOKEN = process.env.OFFICE_TICKET_TOKEN;
 
 const LOOSE_ID = /^(T-)?\d+,?$/i;
 function flags(args) {
-  const out = { rest: [] };
+  const out: Record<string, any> = { rest: [] };
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--body' || args[i] === '--body-file') {
       if (out.bodyFrom) out.twice = true;
@@ -211,7 +210,7 @@ async function main() {
     if (!r.ok) { console.error(r.message); return 1; }
     const key = (id) => String(id).replace(/^#/, '').toUpperCase();
     const t = r.tickets.find((x) => key(x.id) === key(args[0]));
-    if (!t) { console.error('No ticket ' + args[0] + ' on this board. ticket.js list shows the ids.'); return 1; }
+    if (!t) { console.error('No ticket ' + args[0] + ' on this board. ticket.ts list shows the ids.'); return 1; }
     const blocker = (id) => { const b = r.tickets.find((x) => key(x.id) === key(id)); return b ? id + ' (' + b.status + ', «' + b.title + '»)' : id; };
     const by = t.createdBy === 'you' ? 'the person' : !t.createdBy ? 'not recorded' : t.createdBy === 'GitHub' || / on GitHub$/.test(t.createdBy) ? t.createdBy : t.createdBy + ' (a session)';
     console.log(t.id + '  ' + t.title);
@@ -263,7 +262,7 @@ async function main() {
     const likely = r.likely || [];
     if (likely.length) {
       console.log('Likely duplicate' + (likely.length > 1 ? 's' : '') + ' of open tickets:\n' + likely.map((x) => '  ' + x.id + '  ' + x.title + '  (' + x.status + ')').join('\n'));
-      console.log('If ' + r.ticket.id + ' is the same work as one of them, one should be rejected: the Lead runs ticket.js move ' + r.ticket.id + ' rejected, and any other session on a started ticket tells @Lead on its own ticket channel with ticket.js post <its ticket id> and a text that starts with @Lead, naming both. A session with no ticket channel tells the person, or says so in its PR.');
+      console.log('If ' + r.ticket.id + ' is the same work as one of them, one should be rejected: the Lead runs ticket.ts move ' + r.ticket.id + ' rejected, and any other session on a started ticket tells @Lead on its own ticket channel with ticket.ts post <its ticket id> and a text that starts with @Lead, naming both. A session with no ticket channel tells the person, or says so in its PR.');
     }
     return 0;
   }
@@ -279,13 +278,13 @@ async function main() {
   if (cmd === 'note' && args[0]) {
     const f = flags(args.slice(1));
     if (f.rest.length) { console.error('Unknown words: ' + f.rest.join(' ') + '. Put the note in --body - with a heredoc, or --body-file path.'); return 1; }
-    if (!f.bodyFrom) { console.error('Use: ticket.js note T-1 --body - <<\'EOF\' then the note and a last line of only EOF.'); return 1; }
+    if (!f.bodyFrom) { console.error('Use: ticket.ts note T-1 --body - <<\'EOF\' then the note and a last line of only EOF.'); return 1; }
     if (!(await readBody(f))) return 1;
     let id = args[0];
     const asked = /^follow-ups of PR #?(\d+)$/i.exec(id);
     if (asked) {
       const same = ((await (await fetch(URL_, { headers })).json()).tickets || []).filter((t) => t.status !== 'rejected' && (/^follow-ups of PR #?(\d+)$/i.exec(t.title) || [])[1] === asked[1]);
-      if (!same.length) { console.error('No ticket is titled "Follow-ups of PR ' + asked[1] + '". File it with ticket.js create "Follow-ups of PR ' + asked[1] + '" --priority low --kind tests --body -.'); return 1; }
+      if (!same.length) { console.error('No ticket is titled "Follow-ups of PR ' + asked[1] + '". File it with ticket.ts create "Follow-ups of PR ' + asked[1] + '" --priority low --kind tests --body -.'); return 1; }
       if (same.length > 1) { console.error('More than one repo has "Follow-ups of PR ' + asked[1] + '": ' + same.map((t) => t.id + ' (' + t.repo + ')').join(', ') + '. Use the id of the right one.'); return 1; }
       id = same[0].id;
     }
@@ -304,7 +303,7 @@ async function main() {
   }
   if (cmd === 'not-needed' && args[0]) {
     const f = flags(args.slice(1));
-    if (f.rest.length || !f.commit || !f.why) { console.error('Use: ticket.js not-needed T-5 --commit <sha> --why \'One line\''); return 1; }
+    if (f.rest.length || !f.commit || !f.why) { console.error('Use: ticket.ts not-needed T-5 --commit <sha> --why \'One line\''); return 1; }
     const r = await (await fetch(URL_ + '/' + encodeURIComponent(args[0]) + '/propose', { method: 'POST', headers, body: JSON.stringify({ action: 'close', commit: f.commit, why: f.why }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     console.log(r.message);
@@ -314,7 +313,7 @@ async function main() {
     const f = flags(args.slice(1));
     if (f.rest.length) { console.error('Unknown words: ' + f.rest.join(' ') + '. Put a reason in --why \'The reason\'.'); return 1; }
     const ids = cmd === 'replace' ? f.by : cmd === 'merge' ? (f.into ? [f.into] : undefined) : cmd === 'blockers' ? f.blockedBy && f.blockedBy.filter((x) => x.toLowerCase() !== 'none') : [];
-    if (!ids) { console.error('Use: ticket.js ' + PROPOSE[cmd]); return 1; }
+    if (!ids) { console.error('Use: ticket.ts ' + PROPOSE[cmd]); return 1; }
     const r = await (await fetch(URL_ + '/' + encodeURIComponent(args[0]) + '/propose', { method: 'POST', headers, body: JSON.stringify({ action: cmd, ids, why: f.why }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     console.log('Proposed: ' + cmd + ' ' + r.ticket.id + '. ' + r.message);
@@ -340,11 +339,11 @@ async function main() {
     const at = URL_.replace(/\/tickets$/, '/manager');
     if (args[0] === 'retro') {
       const f = flags(args.slice(1));
-      let proposals = [];
+      let proposals: any[] = [];
       if (!args.includes('--none')) {
         if (!(await readBody(f))) return 1;
         proposals = String(f.body || '').split(/^---[ \t]*$/m).map((b) => b.trim()).filter(Boolean).map((b) => ({ title: b.split('\n')[0], body: b.split('\n').slice(1).join('\n').trim() }));
-        if (!proposals.length) { console.error('Use: ticket.js manager retro --body - (a title line, then the body with a Moves: line; proposals split by a line of only ---; then EOF), or --none'); return 1; }
+        if (!proposals.length) { console.error('Use: ticket.ts manager retro --body - (a title line, then the body with a Moves: line; proposals split by a line of only ---; then EOF), or --none'); return 1; }
       }
       const r = await (await fetch(at + '/retro', { method: 'POST', headers, body: JSON.stringify({ proposals }) })).json();
       if (!r.ok) { console.error(r.message); return 1; }
@@ -356,7 +355,7 @@ async function main() {
       const f = flags(args.slice(1));
       if (args[0] === 'note' && !(await readBody(f))) return 1;
       const text = args[0] === 'note' ? f.body : f.why;
-      if (!text) { console.error(args[0] === 'note' ? 'Use: ticket.js manager note --ids 684,815 (or --key STALL) --body - (the words on the lines below, then EOF)' : 'Use: ticket.js manager lower --why \'what work cannot get past\''); return 1; }
+      if (!text) { console.error(args[0] === 'note' ? 'Use: ticket.ts manager note --ids 684,815 (or --key STALL) --body - (the words on the lines below, then EOF)' : 'Use: ticket.ts manager lower --why \'what work cannot get past\''); return 1; }
       const r = await (await fetch(at + '/' + args[0], { method: 'POST', headers, body: JSON.stringify(args[0] === 'note' ? { text, key: f.key, ids: f.ids } : { why: text }) })).json();
       if (!r.ok) { console.error(r.message); return 1; }
       console.log(r.message);
@@ -432,7 +431,7 @@ async function main() {
   }
   if (cmd === 'stuck' && args[0]) {
     const f = flags(args.slice(1));
-    if (f.rest.length || !f.why || !f.kind) { console.error('Use: ticket.js stuck <PR link or ticket id> --why \'what you saw, and what you will do or why you cannot\' --kind no-first-review'); return 1; }
+    if (f.rest.length || !f.why || !f.kind) { console.error('Use: ticket.ts stuck <PR link or ticket id> --why \'what you saw, and what you will do or why you cannot\' --kind no-first-review'); return 1; }
     const r = await (await fetch(URL_.replace(/\/tickets$/, '/stuck'), { method: 'POST', headers, body: JSON.stringify({ item: args[0], why: f.why, kind: f.kind }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     console.log(r.message);
@@ -440,7 +439,7 @@ async function main() {
   }
   if (cmd === 'jam' && args[0]) {
     const f = flags(args.slice(1));
-    if (f.rest.length || !f.fix) { console.error('Use: ticket.js jam <kind> --fix \'what you did\' [--ticket T-1] [--pr <PR link>]'); return 1; }
+    if (f.rest.length || !f.fix) { console.error('Use: ticket.ts jam <kind> --fix \'what you did\' [--ticket T-1] [--pr <PR link>]'); return 1; }
     const r = await (await fetch(URL_.replace(/\/tickets$/, '/jams'), { method: 'POST', headers, body: JSON.stringify({ kind: args[0], fix: f.fix, ticket: f.ticket, pr: f.pr }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     console.log('Logged: ' + r.jam.kind + ' by ' + r.jam.by + (r.jam.since ? ', stuck since ' + r.jam.since : '') + ': ' + r.jam.fix);
@@ -535,7 +534,7 @@ async function main() {
     if (!r.ok) { console.error(r.message); return 1; }
     console.log(CHAT_RULE);
     const archived = list.rooms.filter((x) => x.archived).length;
-    if (!args[0]) console.log('Chat channels: ' + list.rooms.filter((x) => !x.archived).map((x) => '#' + x.name + ' (' + roomWords(x) + ', ' + x.posts + ' posts)').join(', ') + (archived ? '. And ' + archived + ' archived, which ticket.js chat T-1 still reads.' : ''));
+    if (!args[0]) console.log('Chat channels: ' + list.rooms.filter((x) => !x.archived).map((x) => '#' + x.name + ' (' + roomWords(x) + ', ' + x.posts + ' posts)').join(', ') + (archived ? '. And ' + archived + ' archived, which ticket.ts chat T-1 still reads.' : ''));
     console.log('#' + r.room.name + ', ' + roomWords(r.room) + (r.posts.length ? ', newest ' + r.posts.length + ':' : ', no posts yet.'));
     for (const p of r.posts) console.log(chatLine(p));
     return 0;
@@ -567,7 +566,7 @@ async function main() {
     console.log('Moved: ' + moved.id + '  ' + (r.ticket ? moved.status : moved.state) + (r.ticket && r.ticket.pr ? '  ' + r.ticket.pr : ''));
     return 0;
   }
-  console.error('Use: ticket.js create "Title" [--body text | --body - | --body-file path] [--priority high|normal|low] [--blocked-by ID,ID] [--shapes ID,ID], or: ticket.js gate <PR> <finding> fix|follow-up, ticket.js list, ticket.js show T-1, ticket.js note T-1 --body -, ticket.js not-needed T-1 --commit <sha> --why text, ticket.js chat [T-1], ticket.js post T-1 "text", or for a reviewer: ticket.js verdict merge|fix, or for the Lead: ticket.js floor, ticket.js tired, ticket.js move T-1 ready, ticket.js tasks, ticket.js task 63e175 in_review, ticket.js start T-1, ticket.js stop Theo, ticket.js end-job Theo [pid], ticket.js ready (run it bare to see how), ticket.js review <PR link>, ticket.js fix T-1 (with Let the Lead merge on), or for the PM or Lead: ticket.js edit T-1 [--title text] [--body text | --body - | --body-file path] [--priority high|normal|low], ticket.js replace T-10 --by T-18,T-19, ticket.js merge T-24 --into T-8, ticket.js close T-5, ticket.js blockers T-19 --blocked-by T-18, each with --why text, or for a PM or Lead the person let set the order: ticket.js priority T-5 high, ticket.js order T-5 --before T-4 (or --after T-4), or for the Lead while the person lets it unstick the board: ticket.js stuck <PR> --why text --kind <jam kind>, ticket.js jam <kind> --fix text, ticket.js rerun <PR>, ticket.js tell <name> "text" [--kind <jam kind>], ticket.js bring-back <task>, ticket.js hand-back <task>, ticket.js stop-command <name> [pid], ticket.js failures, ticket.js failure <check> <PR>,<PR>, ticket.js failure-ticket <channel> <ticket>, or for the COO: ticket.js measures, ticket.js report < report.md, or for the security officer: ticket.js access, ticket.js access-report < report.md');
+  console.error('Use: ticket.ts create "Title" [--body text | --body - | --body-file path] [--priority high|normal|low] [--blocked-by ID,ID] [--shapes ID,ID], or: ticket.ts gate <PR> <finding> fix|follow-up, ticket.ts list, ticket.ts show T-1, ticket.ts note T-1 --body -, ticket.ts not-needed T-1 --commit <sha> --why text, ticket.ts chat [T-1], ticket.ts post T-1 "text", or for a reviewer: ticket.ts verdict merge|fix, or for the Lead: ticket.ts floor, ticket.ts tired, ticket.ts move T-1 ready, ticket.ts tasks, ticket.ts task 63e175 in_review, ticket.ts start T-1, ticket.ts stop Theo, ticket.ts end-job Theo [pid], ticket.ts ready (run it bare to see how), ticket.ts review <PR link>, ticket.ts fix T-1 (with Let the Lead merge on), or for the PM or Lead: ticket.ts edit T-1 [--title text] [--body text | --body - | --body-file path] [--priority high|normal|low], ticket.ts replace T-10 --by T-18,T-19, ticket.ts merge T-24 --into T-8, ticket.ts close T-5, ticket.ts blockers T-19 --blocked-by T-18, each with --why text, or for a PM or Lead the person let set the order: ticket.ts priority T-5 high, ticket.ts order T-5 --before T-4 (or --after T-4), or for the Lead while the person lets it unstick the board: ticket.ts stuck <PR> --why text --kind <jam kind>, ticket.ts jam <kind> --fix text, ticket.ts rerun <PR>, ticket.ts tell <name> "text" [--kind <jam kind>], ticket.ts bring-back <task>, ticket.ts hand-back <task>, ticket.ts stop-command <name> [pid], ticket.ts failures, ticket.ts failure <check> <PR>,<PR>, ticket.ts failure-ticket <channel> <ticket>, or for the COO: ticket.ts measures, ticket.ts report < report.md, or for the security officer: ticket.ts access, ticket.ts access-report < report.md');
   return 1;
 }
 main().then((code) => { process.exitCode = code; }, (e) => { console.error('The relay did not answer: ' + e.message); process.exitCode = 1; });

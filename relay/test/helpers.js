@@ -131,7 +131,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   // coarse-clock.js) has it preloaded with BUN_OPTIONS=--preload.
   const preloads = [...String(env.NODE_OPTIONS || '').matchAll(/--require[= ](\S+)/g)].map((m) => '--preload ' + m[1]);
   if (preloads.length) env.BUN_OPTIONS = [env.BUN_OPTIONS, ...preloads].filter(Boolean).join(' ');
-  const child = spawn(bun(), ['relay/server.js'], { cwd: (options && options.root) || ROOT, env, stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(bun(), ['relay/server.ts'], { cwd: (options && options.root) || ROOT, env, stdio: ['pipe', 'pipe', 'pipe'] });
   child.stdin.on('error', () => {});
   child.stdout.on('data', (d) => { output += d; }); child.stderr.on('data', (d) => { output += d; });
   // A relay that ends when no test stopped it is the first thing to know when a later request fails.
@@ -221,7 +221,7 @@ function sessionToken(sessionId) {
   if (!token) throw new Error('No token found for session ' + sessionId);
   return token;
 }
-// The push of a Dev's new commit as the PR's head, from a task's own checkout. The push hold (relay/push-hold.js) refuses a push
+// The push of a Dev's new commit as the PR's head, from a task's own checkout. The push hold (relay/push-hold.ts) refuses a push
 // there once a merge verdict is marked, and a test cannot know whether the relay wrote the mark yet, so the push skips the
 // hook. A test of the hold itself pushes with plain git.
 const pushHead = (wt, origin, n) => {

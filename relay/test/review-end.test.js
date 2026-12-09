@@ -1,6 +1,6 @@
 'use strict';
 // An automatic reviewer gives its desk back once its review is posted and its turn has ended. The
-// events go through the real hook (relay/office-hook.js), as Claude Code would send them.
+// events go through the real hook (relay/office-hook.ts), as Claude Code would send them.
 const { execFileSync, spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -27,7 +27,7 @@ test('a reviewer that has posted ends by itself', async (t) => {
   // The real hook, fed what Claude Code would give it.
   const hook = (s, event, extra) => {
     const payload = Object.assign({ hook_event_name: event, session_id: s.sessionId, cwd: s.cwd }, extra);
-    const r = spawnSync(process.execPath, [path.join(ROOT, 'relay', 'office-hook.js')], { input: JSON.stringify(payload), env: { ...withoutRoom(process.env), HOME: R.home, OFFICE_RELAY_KEY: 'test-key', OFFICE_RELAY_URL: 'http://127.0.0.1:' + R.port, OFFICE_CHANNEL: 't' } });
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'relay', 'office-hook.ts')], { input: JSON.stringify(payload), env: { ...withoutRoom(process.env), HOME: R.home, OFFICE_RELAY_KEY: 'test-key', OFFICE_RELAY_URL: 'http://127.0.0.1:' + R.port, OFFICE_CHANNEL: 't' } });
     assert.strictEqual(r.status, 0);
   };
   // Events with nothing to trim go straight in: starting a hook process is slow on a busy machine.
@@ -161,7 +161,7 @@ test('a reviewer that has posted ends by itself', async (t) => {
 });
 
 test('the hook reports a post only for a gh command that ran and worked', () => {
-  const { summarize } = require('../office-hook.js');
+  const { summarize } = require('../office-hook.ts');
   const ok = { stdout: 'https://github.com/acme/widgets/pull/7#issuecomment-99\n' };
   const posted = (command, response) => summarize({ hook_event_name: 'PostToolUse', session_id: 's', tool_name: 'Bash', tool_input: { command }, tool_response: response || { stdout: '' } }).posted;
   assert.deepStrictEqual(posted('gh pr comment 7 --body "a; b"', ok), { pr: 7, repo: 'acme/widgets', kind: 'comment', url: ok.stdout.trim(), marked: false });

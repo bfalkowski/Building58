@@ -9,7 +9,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
-const pushHold = require('../push-hold.js');
+const pushHold = require('../push-hold.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';

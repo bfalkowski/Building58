@@ -1,5 +1,5 @@
 'use strict';
-// Auto mode refused a room session's tool call (1261). On 2026-12-06 a reviewer's node relay/ticket.js verdict merge
+// Auto mode refused a room session's tool call (1261). On 2026-12-06 a reviewer's node relay/ticket.ts verdict merge
 // was denied twice, it stopped as told, and the review never posted. Sessions now carry an allow rule for the room's
 // own tool, the PermissionDenied hook event puts a refusal on Needs you with the session and the command, and
 // Autopilot stops waiting on a reviewer that is idle with no review.
@@ -7,15 +7,15 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
 const { relay, makeRepo, until } = require('./helpers.js');
-const { summarize, hookSettings } = require('../office-hook.js');
+const { summarize, hookSettings } = require('../office-hook.ts');
 const { listOf, KINDS } = require('../needs-you-plan.ts');
 const { reviewerIdle } = require('../autopilot-plan.ts');
 
 const denial = (command) => ({ hook_event_name: 'PermissionDenied', session_id: 'abcdef123456789', cwd: '/x/y', tool_name: 'Bash', tool_input: { command }, tool_use_id: 'tu1', reason: 'Auto mode denied the call: it looked destructive.' });
 
 test('the hook sends the tool, the first line of the command and the reason of a refusal', () => {
-  const out = summarize(denial('node relay/ticket.js verdict merge\nsecond line'));
-  assert.deepStrictEqual(out.denied, { tool: 'Bash', command: 'node relay/ticket.js verdict merge', reason: 'Auto mode denied the call: it looked destructive.' });
+  const out = summarize(denial('node relay/ticket.ts verdict merge\nsecond line'));
+  assert.deepStrictEqual(out.denied, { tool: 'Bash', command: 'node relay/ticket.ts verdict merge', reason: 'Auto mode denied the call: it looked destructive.' });
   assert.strictEqual(summarize({ hook_event_name: 'PostToolUse', session_id: 's', tool_name: 'Bash', tool_input: { command: 'ls' }, tool_response: {} }).denied, undefined);
   assert.strictEqual(summarize({ hook_event_name: 'PermissionDenied', session_id: 's', tool_name: 'Read', tool_input: { file_path: '/a' }, reason: 'no' }).denied.command, '');
   assert.ok(hookSettings().PermissionDenied, 'the settings install the hook for it');
@@ -23,7 +23,7 @@ test('the hook sends the tool, the first line of the command and the reason of a
 });
 
 test('a refusal is its own Needs you kind: the session, the command and the reason', () => {
-  const seat = { terminal: 'aaaaaaaaaaaa', who: 'Ada', role: 'reviewer', live: 'idle', cause: null, message: null, screen: null, task: null, stuckWhy: null, denied: { tool: 'Bash', command: 'node relay/ticket.js verdict merge', reason: 'too risky' } };
+  const seat = { terminal: 'aaaaaaaaaaaa', who: 'Ada', role: 'reviewer', live: 'idle', cause: null, message: null, screen: null, task: null, stuckWhy: null, denied: { tool: 'Bash', command: 'node relay/ticket.ts verdict merge', reason: 'too risky' } };
   const [item] = listOf({ seats: [seat] });
   assert.strictEqual(item.kind, 'denied');
   assert.match(item.line, /^Auto mode refused Ada: node relay\/ticket\.js verdict merge \(too risky\)\. /);
@@ -51,12 +51,12 @@ test('through a real relay: a refusal shows on Needs you with the command, a new
   const needs = async () => (await R.call('GET', '/needs-you')).body.items;
   const screen = await until(async () => { const o = await R.screen(s.id); return o.includes('--settings') && o; }, 'the session command line');
   const relayDir = path.resolve(__dirname, '..');
-  assert.ok(screen.includes('Bash(node relay/ticket.js:*)'), 'the relative rule');
-  assert.ok(screen.replace(/\s+/g, '').includes(('Bash(node ' + path.join(relayDir, 'ticket.js') + ':*)').replace(/\s+/g, '')), 'the rule with this relay\'s own path');
+  assert.ok(screen.includes('Bash(node relay/ticket.ts:*)'), 'the relative rule');
+  assert.ok(screen.replace(/\s+/g, '').includes(('Bash(node ' + path.join(relayDir, 'ticket.ts') + ':*)').replace(/\s+/g, '')), 'the rule with this relay\'s own path');
 
   await hook({ hook_event_name: 'UserPromptSubmit', title: '' });
   await hook({ hook_event_name: 'Stop' });
-  await hook({ hook_event_name: 'PermissionDenied', denied: { tool: 'Bash', command: 'node relay/ticket.js verdict merge', reason: 'looked destructive' } });
+  await hook({ hook_event_name: 'PermissionDenied', denied: { tool: 'Bash', command: 'node relay/ticket.ts verdict merge', reason: 'looked destructive' } });
   const [item] = await until(async () => { const found = await needs(); return found.length === 1 && found; }, 'the refusal on Needs you');
   assert.strictEqual(item.kind, 'denied');
   assert.strictEqual(item.terminal, s.id);

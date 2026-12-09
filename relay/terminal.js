@@ -1,6 +1,6 @@
 // The Claude Code panel's back end: runs `claude` in pseudo-terminals on this machine and
 // passes them to the room page. Each terminal is one session, and one worker in the room.
-// Their processes run in the session host (relay/session-host.js, through relay/host-link.js), so a
+// Their processes run in the session host (relay/session-host.ts, through relay/host-link.js), so a
 // relay restart leaves them running, and the new relay takes each one back as it was. Stopping the
 // relay for good ends them, and they come back with claude --resume when it starts (relay/sessions.ts).
 // Off unless the relay starts with RELAY_TERMINAL=1, which `bun run office` sets.
@@ -13,8 +13,8 @@
 // relay's own page (its Origin). Other websites, tunnels and other computers get 403, even
 // with the right key.
 //
-// Each session gets an allow rule for bun relay/ticket.js, by the relative path and by this relay's own path (ROOM_TOOLS in
-// --settings), so auto mode's classifier does not refuse the room's own tool (1261: a reviewer's ticket.js verdict was
+// Each session gets an allow rule for bun relay/ticket.ts, by the relative path and by this relay's own path (ROOM_TOOLS in
+// --settings), so auto mode's classifier does not refuse the room's own tool (1261: a reviewer's ticket.ts verdict was
 // denied twice and its review never posted). An allow rule runs before the classifier. A PermissionDenied hook event, which
 // Claude Code sends for each refusal, sets t.denied ({ tool, command, reason, at }) until the session's next prompt, and Needs
 // you shows it (relay/needs-you-plan.ts).
@@ -37,13 +37,13 @@ const os = require('os');
 const path = require('path');
 const state = require('./state.ts');
 const files = require('./store.js');
-const hook = require('./office-hook.js');
+const hook = require('./office-hook.ts');
 const { heldCommit } = require('./on-main.ts');
 const leadTired = require('./lead-tired.ts');
 const actTime = require('./act-time.ts');
 const { replayOf } = require('./replay.ts');
-const STATUS_LINE = { type: 'command', command: JSON.stringify(process.execPath) + ' ' + JSON.stringify(path.join(__dirname, 'status-line.js')), padding: 0 };
-const ROOM_TOOLS = ['bun', 'node'].flatMap((run) => ['Bash(' + run + ' relay/ticket.js:*)', 'Bash(' + run + ' ' + path.join(__dirname, 'ticket.js') + ':*)']);
+const STATUS_LINE = { type: 'command', command: JSON.stringify(process.execPath) + ' ' + JSON.stringify(path.join(__dirname, 'status-line.ts')), padding: 0 };
+const ROOM_TOOLS = ['bun', 'node'].flatMap((run) => ['Bash(' + run + ' relay/ticket.ts:*)', 'Bash(' + run + ' ' + path.join(__dirname, 'ticket.ts') + ':*)']);
 const link = require('./host-link.js');
 const screens = require('./screen.ts');
 const pause = require('./pause.js');
@@ -491,7 +491,7 @@ function start(channel, body, ctx, onExit, own) {
       OFFICE_TICKET_URL: 'http://localhost:' + ctx.port + '/channels/' + encodeURIComponent(channel) + '/tickets',
       // 127.0.0.1, not localhost: fetch can try only ::1 for localhost.
       OFFICE_HOOK_URL: 'http://127.0.0.1:' + ctx.port + '/channels/' + encodeURIComponent(channel) + '/commands',
-      ...(own && own.round ? { OFFICE_SEAT: '1', OFFICE_PLAY: path.join(__dirname, 'play.js') } : {})
+      ...(own && own.round ? { OFFICE_SEAT: '1', OFFICE_PLAY: path.join(__dirname, 'play.ts') } : {})
     });
     if (own && own.round) { delete env.GAMES_REPO; delete env.GAMES_HOME; }
     const cmd = priority.lowered(role, own && own.round ? seatBoundary.wrap([CLAUDE].concat(args), { seatDir: cwd, sessionId, stateDir: require('./state.ts').dir() }) : [CLAUDE].concat(args));

@@ -2578,7 +2578,7 @@
           "Games"
         ],
         "summary": "Play",
-        "description": "Only with a seat's own token, as relay/play.js sends it (a seat runs it as node \"$OFFICE_PLAY\"): {\"kind\", \"args\"}, one action for that seat. The answer has the game's answer. A body that names a seat gets 400, and any other caller 403.\n\nTokens: the relay key, and the token of any session, the COO, the security officer, a seat in a game round. A route a token reaches can still refuse it, as the description says.",
+        "description": "Only with a seat's own token, as relay/play.ts sends it (a seat runs it as node \"$OFFICE_PLAY\"): {\"kind\", \"args\"}, one action for that seat. The answer has the game's answer. A body that names a seat gets 400, and any other caller 403.\n\nTokens: the relay key, and the token of any session, the COO, the security officer, a seat in a game round. A route a token reaches can still refuse it, as the description says.",
         "operationId": "play",
         "x-tokens": [
           "any session",
@@ -4329,7 +4329,7 @@
           "Sessions"
         ],
         "summary": "Report context",
-        "description": "Only with a session's own token, as its status line (relay/status-line.js) sends it: {\"session_id\", \"percent\", \"size\"}, how much of its context window that conversation has used. A session_id that is not the session's conversation now is refused with 409, and the relay key with 403. See How tired the Lead is.\n\nTokens: the relay key, and the token of any session, the COO, the security officer, a seat in a game round. A route a token reaches can still refuse it, as the description says.",
+        "description": "Only with a session's own token, as its status line (relay/status-line.ts) sends it: {\"session_id\", \"percent\", \"size\"}, how much of its context window that conversation has used. A session_id that is not the session's conversation now is refused with 409, and the relay key with 403. See How tired the Lead is.\n\nTokens: the relay key, and the token of any session, the COO, the security officer, a seat in a game round. A route a token reaches can still refuse it, as the description says.",
         "operationId": "reportContext",
         "x-tokens": [
           "any session",
@@ -5298,7 +5298,7 @@
           "Update"
         ],
         "summary": "Start update",
-        "description": "Fetches for the relay's folder and pulls when the plan says, as Update does. Before it pulls, it type-checks the commit (relay/typecheck.js), and refuses with 409 type_check_failed and the problems when the check fails. {\"cancel\": true} calls off a restart that is waiting, or stops a loop through merges between steps (One merge at a time).\n\nTokens: the relay key only.",
+        "description": "Fetches for the relay's folder and pulls when the plan says, as Update does. Before it pulls, it type-checks the commit (relay/typecheck.ts), and refuses with 409 type_check_failed and the problems when the check fails. {\"cancel\": true} calls off a restart that is waiting, or stops a loop through merges between steps (One merge at a time).\n\nTokens: the relay key only.",
         "operationId": "startUpdate",
         "x-tokens": [],
         "responses": {

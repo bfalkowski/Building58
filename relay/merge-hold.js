@@ -10,7 +10,7 @@
 //   - Is the Dev at work, running a job (such as npm test in the background), at a question, or told
 //     something it has not started on? It may still be answering the latest review, and its fixes would
 //     land after the merge.
-//     A running job alone holds nothing while the push hold covers the PR's head (relay/push-hold.js): the
+//     A running job alone holds nothing while the push hold covers the PR's head (relay/push-hold.ts): the
 //     latest verdict says merge for that head, so the Dev cannot push, and a job cannot change what merges.
 //   - Was the Dev told something (t.toldAt, set by relay/delivery.js when it types a note) after its
 //     last turn began (t.turnAt)? Then the review news is delivered, so task.reviews.pending is empty,
@@ -35,7 +35,7 @@ const { execFile, execFileSync } = require('child_process');
 const { livenessOf, jobWords } = require('./liveness.ts');
 const config = require('./config.js');
 const { TOLD_HOLD } = require('./stop-verdict.ts');
-const pushHold = require('./push-hold.js');
+const pushHold = require('./push-hold.ts');
 const icloudCopies = require('./icloud-copies.js');
 
 function onPrHead(git, head) {

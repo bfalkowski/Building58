@@ -29,7 +29,7 @@ const { serial } = require('./repo-lock.js');
 const gh = require('./gh.js');
 const { oneLine } = require('./clean.ts');
 const { git, linkModules, writeStubEnv, mainCheckout } = tasks;
-const worktrees = require('./worktrees.js');
+const worktrees = require('./worktrees.ts');
 const history = require('./ticket-history.ts');
 const { claim } = require('./lockfile.ts');
 

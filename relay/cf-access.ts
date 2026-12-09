@@ -33,7 +33,7 @@ function fromEnv(env) {
 const b64 = (s) => Buffer.from(s, 'base64url');
 const json = (s) => { const v = JSON.parse(b64(s).toString('utf8')); if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('not an object'); return v; };
 
-function gate(cfg, opts) {
+function gate(cfg, opts?) {
   const now = (opts && opts.now) || Date.now;
   const get = (opts && opts.fetch) || ((u) => fetch(u, { signal: AbortSignal.timeout(5000) }));
   let keys = new Map(), loaded = 0, tried = -KEYS_RETRY_MS;

@@ -10,7 +10,7 @@ const assert = require('node:assert');
 const H = require('./helpers.js');
 
 const PR = 'https://github.com/o/r/pull/7';
-const CLI = path.join(__dirname, '..', 'ticket.js');
+const CLI = path.join(__dirname, '..', 'ticket.ts');
 
 test('who can edit a ticket, and in which state', async (t) => {
   const R = await H.relay({});
@@ -160,7 +160,7 @@ test('who can edit a ticket, and in which state', async (t) => {
     // Approve all Ready offers it again, for you to read first.
     assert.strictEqual((await R.call('POST', '/tickets/approve-ready', { ids: [ids.B] })).body.approved[0], ids.B);
   });
-  await t.test('ticket.js edit: a title, a body from stdin, and a worker is refused', async () => {
+  await t.test('ticket.ts edit: a title, a body from stdin, and a worker is refused', async () => {
     const env = (tok) => ({ ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: tok['X-Office-Token'] });
     const body = 'Line one with `backticks` and $(not run)\nLine two';
     const out = execFileSync(process.execPath, [CLI, 'edit', ids.T, '--title', 'In triage, from the CLI', '--body', '-'], { env: env(pmT), input: body, encoding: 'utf8' });

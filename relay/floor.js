@@ -1,11 +1,11 @@
 // The Floor as the Lead sees it: each running session, with the name the relay gave it (relay/seats.ts),
 // which the page shows too, its role, ticket and PR, its state, and whether it can be stopped. The Lead reads it with
-// bun relay/ticket.js floor. It reads only what the relay already knows, so it interrupts nobody.
+// bun relay/ticket.ts floor. It reads only what the relay already knows, so it interrupts nobody.
 // Whether each can be stopped comes from relay/stop-verdict.ts. Above the sessions it shows each base branch
 // whose latest CI run failed (relay/main-ci.js), with the run's link.
 // POST /floor/move-copies moves the iCloud copies out of a task's checkout, for the person (relay/icloud-copies.js).
 //
-// A Lead the person let move the board can also stop one session, with bun relay/ticket.js stop,
+// A Lead the person let move the board can also stop one session, with bun relay/ticket.ts stop,
 // while the relay runs with RELAY_LEAD_STOPS=1 (article 3, a rung in article 5). The relay asks the
 // same verdict first, so it never stops a session the Floor calls not safe. Then it stops only the two
 // kinds the Lead's brief names (leadMayStop): an automatic reviewer that has posted, and a Dev whose
@@ -146,13 +146,13 @@ function floorOf(channel, now) {
 
 function pick(channel, who) {
   const want = String(who || '').trim().toLowerCase();
-  if (!want) return [null, 400, 'bad_param', 'Say who to stop: the name ticket.js floor shows, or a task id.'];
+  if (!want) return [null, 400, 'bad_param', 'Say who to stop: the name ticket.ts floor shows, or a task id.'];
   const taskOf = taskFinder(channel);
   const matches = terminal.all(channel).filter((t) => {
     const task = taskOf(t);
     return nameOf(t).toLowerCase() === want || t.id === want || (task && task.id === want);
   });
-  if (!matches.length) return [null, 404, 'no_session', 'No running session is called ' + JSON.stringify(String(who).trim()) + '. Run ticket.js floor for the names.'];
+  if (!matches.length) return [null, 404, 'no_session', 'No running session is called ' + JSON.stringify(String(who).trim()) + '. Run ticket.ts floor for the names.'];
   if (matches.length > 1) return [null, 409, 'ambiguous', matches.length + ' sessions are called ' + JSON.stringify(String(who).trim()) + '. Use a task id, or ask the person which one.'];
   return [matches[0]];
 }

@@ -136,7 +136,7 @@ test('a ticket\'s label still holds the title', () => {
 const named = [{ id: 'lead', name: 'Lead', kind: 'man', lead: true }, ...roster.workers.map((w) => ({ id: w.id, name: w.name, kind: w.kind }))];
 const kindOf = (name) => Object.keys(roster.names).find((k) => roster.names[k].includes(name));
 
-// A name prints in the Lead's terminal (the Floor, ticket.js stop), so it keeps no character that
+// A name prints in the Lead's terminal (the Floor, ticket.ts stop), so it keeps no character that
 // moves or hides text there: control characters, zero-width ones and bidi controls (PR 39 review, N6).
 test('a name loses the characters that hide or reorder text in a terminal', () => {
   const hidden = ['\u200b', '\u200c', '\u200d', '\u200e', '\u200f', '\u202a', '\u202b', '\u202c', '\u202d', '\u202e', '\u2066', '\u2067', '\u2068', '\u2069', '\u061c', '\ufeff', '\u00ad', '\u034f', '\u180e', '\u2060', '\u2061', '\u2062', '\u2063', '\u2064'];

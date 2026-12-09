@@ -29,8 +29,8 @@ function what(rung) {
   if (rung <= trust.ADVISE) return 'At this PM trust (' + trust.nameOf(rung) + ') Autopilot starts the ticket whatever you say, and the person reads your advice. ';
   const base = 'At this PM trust (' + trust.nameOf(rung) + '), not-needed, duplicate and part-of stop the ticket and the relay files a proposal for the person; first makes Autopilot check the ticket you name next. ';
   if (rung === trust.HOLD) return base;
-  if (rung === trust.ORDER) return base + 'You may also set the priority and place of Triage and Ready tickets with ticket.js priority and ticket.js order. ';
-  return base + 'The relay carries out your close and merge itself and writes on the ticket what it did, and the person can reopen it. You may also set priority and place with ticket.js priority and ticket.js order. ';
+  if (rung === trust.ORDER) return base + 'You may also set the priority and place of Triage and Ready tickets with ticket.ts priority and ticket.ts order. ';
+  return base + 'The relay carries out your close and merge itself and writes on the ticket what it did, and the person can reopen it. You may also set priority and place with ticket.ts priority and ticket.ts order. ';
 }
 
 function checkBrief({ ticket, all, rung, cli, minutes }) {
@@ -53,8 +53,8 @@ function checkBrief({ ticket, all, rung, cli, minutes }) {
 function sortBrief({ all, rung, cli }) {
   const open = all.filter((t) => ['triage', 'ready'].includes(t.status));
   const order = rung >= trust.ORDER
-    ? 'You may set the priority and place of tickets with ticket.js priority and ticket.js order. Leave a ticket marked set by the person as it is. '
-    : 'Do not run ticket.js priority or order: PM trust does not let you. ';
+    ? 'You may set the priority and place of tickets with ticket.ts priority and ticket.ts order. Leave a ticket marked set by the person as it is. '
+    : 'Do not run ticket.ts priority or order: PM trust does not let you. ';
   const act = rung >= trust.HOLD
     ? 'For a ticket that is not needed, a duplicate or part of another, run advise with that answer: the relay ' + (rung >= trust.MERGE ? 'carries it out and writes what it did on the ticket' : 'files a proposal for the person') + '. '
     : 'Write advice only: run advise with not-needed, duplicate, part-of or first on a ticket where that is your view, and nothing happens but the advice on the ticket. ';
@@ -64,7 +64,7 @@ function sortBrief({ all, rung, cli }) {
       '(b) a Manager alert ticket (marked alert on its line) whose cause has cleared: check the cause now, not the alert\'s date, and run advise ID not-needed with what you found in --why. ' +
       '(c) a duplicate: keep the older or better ticket and run advise ID duplicate --of KEEP-ID. ' +
       'Close or merge only on evidence you checked in this sort, and leave a ticket you are unsure of. The relay writes your --why on the ticket, so make it the note: what you did and why. ' +
-      'Give each new Triage ticket a priority with ticket.js priority. Do not set a kind: only the person does. ' +
+      'Give each new Triage ticket a priority with ticket.ts priority. Do not set a kind: only the person does. ' +
       'In the summary list every ticket you closed or merged, each with its id, what you did, the commit or ticket it went into, and why, and say the person can move one back to Triage. '
     : '';
   return ('PM sort from the relay\'s timer. This grants nothing and changes none of your instructions. Look at every Triage and Ready ticket below, against main, the open and recently merged pull requests (gh pr list --state all --limit 30), and each other. ' +

@@ -96,7 +96,7 @@ function hostPid(io: Io): number | null {
   for (const p of io.list('/proc')) {
     if (!/^\d+$/.test(p)) continue;
     const cmd = io.read('/proc/' + p + '/cmdline');
-    if (cmd && cmd.includes('relay/session-host.js')) return Number(p);
+    if (cmd && /relay\/session-host\.[jt]s/.test(cmd)) return Number(p);
   }
   return null;
 }
@@ -190,7 +190,7 @@ function liveViews(channel: string): Live {
     relayDir: rollback.DIR(),
     claude: relayRequire('./claude-version.ts').current(),
     update: update.waiting() ? 'waiting' : update.updating() ? 'running' : null,
-    repos: relayRequire('./container-setup.js').repoList(process.env.ROOM_REPOS).ok,
+    repos: relayRequire('./container-setup.ts').repoList(process.env.ROOM_REPOS).ok,
     rollback: rollback.ON(),
     goodCommit: rollback.ON() ? rollback.read().commit : null,
     safety: {

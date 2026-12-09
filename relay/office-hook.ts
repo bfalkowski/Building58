@@ -4,9 +4,9 @@
 // {"action": "hook"}. Bun 1.4 or later. A hook from before the room moved to Bun runs it on Node, which
 // still works, until --install writes it again.
 //
-//   bun relay/office-hook.js --settings    print the hook settings to add by hand
-//   bun relay/office-hook.js --install     add them to ~/.claude/settings.json (keeps a backup)
-//   bun relay/office-hook.js --uninstall   take them out again
+//   bun relay/office-hook.ts --settings    print the hook settings to add by hand
+//   bun relay/office-hook.ts --install     add them to ~/.claude/settings.json (keeps a backup)
+//   bun relay/office-hook.ts --uninstall   take them out again
 //
 // The settings run the hook with the full path of the bun that wrote them (process.execPath), since
 // Claude Code may run hooks with a PATH that has no bun on it. Started on Node, --settings and --install
@@ -46,11 +46,12 @@
 //                         nor the title you gave it with /rename, which is sent on its own too.
 //   OFFICE_HOOK_LOG       a file path: also append each raw event there, to see what Claude
 //                         Code sends. Raw events can hold whole prompts and file contents.
-'use strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const STARTED = Date.now();
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 
 const RELAY = (process.env.OFFICE_RELAY_URL || 'http://localhost:8787').replace(/\/+$/, '');
 const KEY = process.env.OFFICE_RELAY_KEY || process.env.RELAY_KEY || '';
@@ -75,19 +76,19 @@ const TITLES = process.env.OFFICE_SHOW_TITLES !== '0';
 const TITLE_TAIL = 1024 * 1024;
 const LOG = process.env.OFFICE_HOOK_LOG || '';
 const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionDenied', 'SubagentStart', 'SubagentStop', 'Notification', 'Stop', 'StopFailure', 'SessionEnd'];
-const MARK = 'office-hook.js';
+const MARK = 'office-hook.ts';
 const SETTINGS = path.join(os.homedir(), '.claude', 'settings.json');
 
-if (require.main === module) main();
-else module.exports = { onMainCommit, hookSettings, hooksInstalled, hookCheckout, projectOf, summarize, pushedIn, prMade, editedTo };
+if (import.meta.main) main();
+export { onMainCommit, hookSettings, hooksInstalled, hookCheckout, projectOf, summarize, pushedIn, prMade, editedTo };
 
 function main() {
   const arg = process.argv.slice(2).find((a) => ['--settings', '--install', '--uninstall', '--help', '-h'].includes(a)) || '';
-  if ((arg === '--settings' || arg === '--install') && !process.versions.bun) { console.error('The room runs on Bun, and so do its hooks. Install Bun 1.4 or later (https://bun.sh), then run bun run office:hooks, or bun relay/office-hook.js ' + arg + '.'); process.exit(1); }
+  if ((arg === '--settings' || arg === '--install') && !process.versions.bun) { console.error('The room runs on Bun, and so do its hooks. Install Bun 1.4 or later (https://bun.sh), then run bun run office:hooks, or bun relay/office-hook.ts ' + arg + '.'); process.exit(1); }
   if (arg === '--settings') { console.log(JSON.stringify({ hooks: hookSettings() }, null, 2)); explain(); process.exit(0); }
   if (arg === '--install') { install(); process.exit(0); }
   if (arg === '--uninstall') { uninstall(); process.exit(0); }
-  if (arg === '--help' || arg === '-h') { const lines = fs.readFileSync(__filename, 'utf8').split('\n'); console.log(lines.slice(1, lines.indexOf("'use strict';")).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); process.exit(0); }
+  if (arg === '--help' || arg === '-h') { const lines = fs.readFileSync(import.meta.filename, 'utf8').split('\n'); console.log(lines.slice(1, lines.indexOf("'use strict';")).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); process.exit(0); }
 
   const hardStop = setTimeout(() => process.exit(0), 2500);
   let raw = '';
@@ -148,10 +149,10 @@ function prMade(command, response) {
   return lines ? lines[lines.length - 1] : null;
 }
 function projectOf(cwd) {
-  return require('./worktrees.js').projectOf(cwd) || path.basename(String(cwd));
+  return require('./worktrees.ts').projectOf(cwd) || path.basename(String(cwd));
 }
 function summarize(p) {
-  const out = { hook_event_name: p.hook_event_name, session_id: cut(p.session_id, 12) };
+  const out: Record<string, any> = { hook_event_name: p.hook_event_name, session_id: cut(p.session_id, 12) };
   if (p.cwd) out.project = cut(projectOf(p.cwd), 40);
   for (const k of ['agent_id', 'agent_type', 'tool_name', 'notification_type', 'source', 'reason']) if (p[k]) out[k] = cut(p[k], 80);
   if (p.message) out.message = cut(p.message, 120);
@@ -284,7 +285,7 @@ function pushedIn(cmd, response) {
 }
 const PUSH_VALUE_FLAGS = new Set(['--repo', '--receive-pack', '--exec', '-o', '--push-option']);
 function movesBranch(args) {
-  const words = args.trim().split(/[ \t]+/).filter(Boolean), plain = [];
+  const words = args.trim().split(/[ \t]+/).filter(Boolean), plain: any[] = [];
   let tags = false;
   for (let i = 0; i < words.length; i++) {
     const w = words[i];
@@ -319,7 +320,7 @@ function sessionTitle(file) {
   } catch (e) { return { title: '', custom: null }; } finally { if (fd !== undefined) fs.closeSync(fd); }
 }
 function toolInput(tool, ti, cwd) {
-  const o = {};
+  const o: Record<string, any> = {};
   if (tool === 'Skill') { o.skill = cut(ti.skill || ti.command || ti.name, 80); if (FULL && ti.args) o.args = cut(ti.args, 60); }
   if (ti.subagent_type) o.subagent_type = cut(ti.subagent_type, 60);
   if (ti.description) o.description = cut(ti.description, 60);
@@ -347,13 +348,13 @@ function command(o) {
   o = o || {};
   const key = o.key || KEY || 'pick-a-key', url = o.url || RELAY, channel = o.channel || INSTALL_CHANNEL;
   const env = 'OFFICE_RELAY_KEY=' + shellQuote(key) + (url !== 'http://localhost:8787' ? ' OFFICE_RELAY_URL=' + shellQuote(url) : '') + (channel !== 'office' ? ' OFFICE_CHANNEL=' + shellQuote(channel) : '');
-  return env + (TITLES ? '' : ' OFFICE_SHOW_TITLES=0') + ' ' + shellQuote(process.execPath) + ' ' + shellQuote(path.resolve(__filename));
+  return env + (TITLES ? '' : ' OFFICE_SHOW_TITLES=0') + ' ' + shellQuote(process.execPath) + ' ' + shellQuote(path.resolve(import.meta.filename));
 }
 function shellQuote(s) { return /^[\w@%+=:,./-]+$/.test(s) ? s : "'" + String(s).replace(/'/g, "'\\''") + "'"; }
-function hookSettings(o) {
-  const hooks = {};
+function hookSettings(o?) {
+  const hooks: Record<string, any> = {};
   for (const e of EVENTS) {
-    const h = { type: 'command', command: command(o) };
+    const h: Record<string, any> = { type: 'command', command: command(o) };
     if (e === 'SessionEnd') h.timeout = 5; else h.async = true;
     hooks[e] = [e === 'PreToolUse' || e === 'PostToolUse' || e === 'PostToolUseFailure' || e === 'PermissionDenied' ? { matcher: '*', hooks: [h] } : { hooks: [h] }];
   }
@@ -362,19 +363,19 @@ function hookSettings(o) {
 function explain() {
   console.error('\nAdd these "hooks" to ~/.claude/settings.json (all projects) or to .claude/settings.json');
   console.error('in one project. If the file already has hooks for an event, add these entries to its list.');
-  console.error('Or run: bun relay/office-hook.js --install');
-  if (!KEY) console.error('\nThe key is a placeholder. Run it as: OFFICE_RELAY_KEY=<your relay key> bun relay/office-hook.js --settings');
+  console.error('Or run: bun relay/office-hook.ts --install');
+  if (!KEY) console.error('\nThe key is a placeholder. Run it as: OFFICE_RELAY_KEY=<your relay key> bun relay/office-hook.ts --settings');
   console.error('Sessions you start by hand report to channel ' + INSTALL_CHANNEL + '. Add --channel <name> for another.');
 }
 function hooksInstalled() {
   try { return fs.readFileSync(SETTINGS, 'utf8').includes(MARK); } catch (e) { return false; }
 }
 function hookCheckout() {
-  const own = real(__filename), out = { installed: false, match: true, own, from: [] };
+  const own = real(import.meta.filename), out = { installed: false, match: true, own, from: [] };
   let s;
   try { s = JSON.parse(fs.readFileSync(SETTINGS, 'utf8')); } catch (e) { return out; }
-  const found = new Set();
-  for (const list of Object.values((s && s.hooks) || {})) {
+  const found = new Set<any>();
+  for (const list of Object.values<any>((s && s.hooks) || {})) {
     for (const m of Array.isArray(list) ? list : []) {
       for (const h of (m && Array.isArray(m.hooks)) ? m.hooks : []) {
         const c = String((h && h.command) || '');
@@ -414,7 +415,7 @@ function strip(s) {
   return removed;
 }
 function install() {
-  if (!KEY) { console.error('Set the relay key first: OFFICE_RELAY_KEY=<your relay key> bun relay/office-hook.js --install'); process.exit(1); }
+  if (!KEY) { console.error('Set the relay key first: OFFICE_RELAY_KEY=<your relay key> bun relay/office-hook.ts --install'); process.exit(1); }
   const s = readSettings();
   strip(s);
   s.hooks = s.hooks || {};

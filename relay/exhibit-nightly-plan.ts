@@ -11,8 +11,7 @@
 // the last hours, because its head still moves. At most max PRs go in one night, the newest first, so the cost
 // has a ceiling, and waiting counts the ones that did not fit. As a command it reads the PR list on stdin, takes
 // --hours, --max, --min-pr and --stored FILE, and prints { prs, waiting } as JSON on one line.
-'use strict';
-const fs = require('fs');
+import fs from 'fs';
 
 const SHA = /^[0-9a-f]{40}$/;
 
@@ -47,5 +46,5 @@ function main(argv) {
   console.log(JSON.stringify({ prs: picked, waiting }));
 }
 
-if (require.main === module) main(process.argv.slice(2));
-module.exports = { plan };
+if (import.meta.main) main(process.argv.slice(2));
+export { plan };

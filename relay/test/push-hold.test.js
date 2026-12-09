@@ -1,4 +1,4 @@
-// The push hold (relay/push-hold.js and .githooks/pre-push), run with real git pushes from a task
+// The push hold (relay/push-hold.ts and .githooks/pre-push), run with real git pushes from a task
 // worktree to a bare remote. On 2026-11-09 three Devs pushed after a merge verdict, and one push broke
 // what was reviewed (T-253).
 'use strict';
@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync, execFileSync } = require('child_process');
-const hold = require('../push-hold.js');
+const hold = require('../push-hold.ts');
 
 const HOOKS = path.resolve(__dirname, '..', '..', '.githooks');
 const PR = 'https://github.com/acme/widgets/pull/7';

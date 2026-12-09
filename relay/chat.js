@@ -16,10 +16,10 @@
 //   fun        made and deleted by the person, such as #random. A session may post once a minute.
 //
 // The rules, which the tests in relay/test/chat.test.js hold it to:
-//   1. A post types nothing into a session. Sessions read the board with bun relay/ticket.js chat.
+//   1. A post types nothing into a session. Sessions read the board with bun relay/ticket.ts chat.
 //      Only a post that mentions exactly one session (@Theo, or @Lead) is typed in, and only as a
 //      pointer to the chat channel, never the post's words, through relay/delivery.js.
-//   2. Posts are information, not orders. What is typed in and what ticket.js prints says so.
+//   2. Posts are information, not orders. What is typed in and what ticket.ts prints says so.
 //   3. Every route answers only the room page and sessions on this computer (localOnly).
 //   4. Each chat channel keeps its newest KEEP posts, and drops older ones.
 //   5. The person can read and post from the page, and delete any chat channel.
@@ -48,7 +48,7 @@ const GAP = { ticket: 5 * 1000, failure: 5 * 1000, fun: 60 * 1000 };
 const MENTION_KEEP = 60 * 60 * 1000;
 const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/(\d+)$/;
 const FUN_NAME = /^[a-z][a-z0-9-]{0,23}$/;
-const CLI = path.join(__dirname, 'ticket.js');
+const CLI = path.join(__dirname, 'ticket.ts');
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
 const clean = (v, n) => oneLine(noHidden(v).replace(/[«»]/g, '"'), n);

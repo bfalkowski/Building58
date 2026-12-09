@@ -1,29 +1,22 @@
-#!/usr/bin/env bun
-// The relay. Passes commands from outside callers (curl, a script,
-// an agent) to a page running the world, and passes results and events back.
-// Bun 1.4 or later (docs/constitution.md article 9). Started on Node, it says so and stops. A relay that an
-// older supervisor on Node starts after Update runs on, and its log asks for a restart on Bun.
-'use strict';
-
-if (process.env.RELAY_WORKER !== '1') {
-  if (process.versions.bun) require('./supervisor.js').supervise(__filename);
-  else { console.error('Building58 runs on Bun. Install Bun 1.4 or later (https://bun.sh), then start the room with bun run office, or with bun relay/server.js.'); process.exitCode = 1; }
-  return;
-}
+// The relay itself, which relay/server.ts loads in the worker process. It passes commands from outside callers
+// (curl, a script, an agent) to a page running the world, and passes results and events back. See relay/server.ts
+// for how it starts, and RELAY.md for the routes.
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 
 const KEY_GIVEN = process.env.RELAY_KEY_RANDOM === '1' ? '' : process.env.RELAY_KEY || '';
 const KEY_SET = process.env.RELAY_KEY || '';
 delete process.env.RELAY_KEY; delete process.env.RELAY_KEY_RANDOM;
 
-const http = require('http');
-const fs = require('fs');
+import http from 'http';
+import fs from 'fs';
 const api = require('./api-schemas.js');
-const { tokenReaches } = require('./token-routes.ts');
-const path = require('path');
-const crypto = require('crypto');
-const cfAccess = require('./cf-access.ts');
+import { tokenReaches } from './token-routes.ts';
+import path from 'path';
+import crypto from 'crypto';
+import * as cfAccess from './cf-access.ts';
 
-const ROOT = path.resolve(process.env.RELAY_ROOT || path.join(__dirname, '..'));
+const ROOT = path.resolve(process.env.RELAY_ROOT || path.join(import.meta.dirname, '..'));
 
 function worldIn(dir) {
   let w;
@@ -71,16 +64,16 @@ const WEBHOOK_TYPES = (process.env.RELAY_WEBHOOK_TYPES || 'result,run.started,ru
   .split(',').map((s) => s.trim()).filter(Boolean);
 const MAX_EVENTS = 2000, MAX_RESULTS = 500, MAX_BODY = 256 * 1024, DRAIN_MS = 5000;
 
-const channels = new Map();
+const channels = new Map<any, any>();
 function channel(name) {
   if (!channels.has(name)) {
-    channels.set(name, { name, pages: [], pending: new Map(), results: new Map(), events: [], rseq: 0, lastSeen: null });
+    channels.set(name, { name, pages: [], pending: new Map<any, any>(), results: new Map<any, any>(), events: [], rseq: 0, lastSeen: null });
   }
   return channels.get(name);
 }
 const CHANNEL_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
-function send(res, status, body, headers) {
+function send(res, status, body, headers?) {
   const data = typeof body === 'string' ? body : JSON.stringify(body, null, 2);
   res.writeHead(status, Object.assign({
     'Content-Type': typeof body === 'string' ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8',
@@ -96,7 +89,7 @@ function cors() {
     'Access-Control-Allow-Private-Network': 'true'
   };
 }
-function problem(res, status, error, message, extra) { send(res, status, Object.assign({ ok: false, error, message }, extra || {})); }
+function problem(res, status, error, message, extra?) { send(res, status, Object.assign({ ok: false, error, message }, extra || {})); }
 const COOKIE = 'relay_key_' + PORT;
 function cookieKey(req) {
   for (const part of String(req.headers.cookie || '').split(';')) {
@@ -137,9 +130,9 @@ function signOut(req, res) {
   const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
   send(res, 200, { ok: true }, { 'Set-Cookie': COOKIE + '=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' + secure });
 }
-function readJson(req) {
+function readJson(req): Promise<any> {
   return new Promise((resolve, reject) => {
-    let size = 0; const chunks = [];
+    let size = 0; const chunks: any[] = [];
     req.on('data', (c) => {
       size += c.length;
       if (size > MAX_BODY) { req.removeAllListeners('data'); req.resume(); const cut = setTimeout(() => req.destroy(), DRAIN_MS); cut.unref(); req.once('close', () => clearTimeout(cut)); reject(Object.assign(new Error('The body is too large.'), { status: 413 })); return; }
@@ -213,7 +206,7 @@ function finish(ch, id, result) {
   if (waiter) { ch.pending.delete(id); waiter(entry); }
 }
 function addEvents(ch, list) {
-  const added = [];
+  const added: any[] = [];
   for (const e of list) {
     if (!e || typeof e !== 'object') continue;
     const ev = Object.assign({ rseq: ++ch.rseq, receivedAt: new Date().toISOString() }, e);
@@ -224,7 +217,7 @@ function addEvents(ch, list) {
   if (WEBHOOK_URL) {
     const out = added.filter((e) => WEBHOOK_TYPES.includes(e.type));
     if (out.length) {
-      const headers = { 'Content-Type': 'application/json' };
+      const headers: Record<string, any> = { 'Content-Type': 'application/json' };
       if (WEBHOOK_AUTH) headers.Authorization = WEBHOOK_AUTH;
       fetch(WEBHOOK_URL, { method: 'POST', headers, body: JSON.stringify({ channel: ch.name, events: out }) })
         .catch((err) => log('webhook failed:', err.message));
@@ -365,7 +358,7 @@ async function handle(req, res) {
       if (!id) { problem(res, 503, 'no_page', 'No page is connected to channel "' + name + '". Open the world with ?channel=' + name + '&key=<key>.'); return; }
       log(name, '<-', JSON.stringify(command));
       if (!wait) { send(res, 202, { ok: true, id, channel: name, status: 'pending' }); return; }
-      const entry = await new Promise((resolve) => {
+      const entry: any = await new Promise((resolve) => {
         const timer = setTimeout(() => { ch.pending.delete(id); resolve(null); }, timeout * 1000);
         ch.pending.set(id, (e) => { clearTimeout(timer); resolve(e); });
       });
@@ -402,10 +395,10 @@ async function handle(req, res) {
   }
 }
 
-const hookQueue = require('./hook-queue.ts');
+import * as hookQueue from './hook-queue.ts';
 const stateDir = () => require('./state.ts').dir();
 let hooksOpen = false;
-const earlyHooks = [];
+const earlyHooks: any[] = [];
 function noteHook(name, event) {
   for (const k of ['terminal', 'tasks', 'prComments', 'huddles', 'reviews', 'coo', 'security', 'chat']) office[k].noteHook(name, event);
   if (office) require('./workflow-push.js').noteHook(name, event);
@@ -450,7 +443,7 @@ async function upgrade(req, socket, head) {
   office.terminal.keys(req, socket, head, name, m[2], PORT);
 }
 server.on('upgrade', (req, socket, head) => { upgrade(req, socket, head).catch((err) => { try { require('./websocket.ts').refuse(socket, 500, 'Internal Server Error', 'error', err.message); } catch (e) { socket.destroy(); } }); });
-server.on('error', (err) => {
+server.on('error', (err: any) => {
   if (err.code === 'EADDRINUSE') {
     console.error('Port ' + PORT + ' is already in use, probably by a relay that is still running.');
     console.error('Stop it (find it with: lsof -i :' + PORT + '), or start this one on another port, for example: PORT=' + (PORT + 1) + ' bun run relay');

@@ -72,7 +72,7 @@ const PR_LINK = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d{0,9}$/;
 const MAX_TITLE = 80, MAX_BODY = 8000, MAX_TRIAGE = 100, MAX_PER_PR = 3;
 const PM_PARTS = ['What to build', 'Acceptance criteria', 'Blocked by', 'Out of scope'];
 const partsMissing = (text) => PM_PARTS.filter((part) => !new RegExp('^[\\s#*_>|\\d.)-]*' + part + '\\b', 'im').test(text));
-const CLI = path.join(__dirname, 'ticket.js');
+const CLI = path.join(__dirname, 'ticket.ts');
 
 function openStore() {
   const spec = process.env.RELAY_TICKET_STORE || 'local';
@@ -203,7 +203,7 @@ async function create(channel, body, agent) {
 async function ownRepo() { try { return await tasks.mainCheckout(path.join(__dirname, '..')); } catch (e) { return null; } }
 async function outsideWarning(channel, repo) {
   if (repo === await ownRepo() || (await listAll(channel)).some((t) => t.repo === repo)) return null;
-  return 'This ticket names ' + repo + ', the folder you work in. The room has no other ticket for that repo, and it is not the room\'s own repo. If the work is for another repo, the ticket will start in the wrong one: run ticket.js from a session in the right repo, or tell the person.';
+  return 'This ticket names ' + repo + ', the folder you work in. The room has no other ticket for that repo, and it is not the room\'s own repo. If the work is for another repo, the ticket will start in the wrong one: run ticket.ts from a session in the right repo, or tell the person.';
 }
 const idsOf = (list) => (Array.isArray(list) ? list : []).map((x) => clean(x).slice(0, 200)).filter(Boolean).slice(0, 20);
 const alertOf = (a) => (a && a.key ? { key: clean(a.key).slice(0, 200), kind: clean(a.kind).slice(0, 24), tasks: idsOf(a.tasks), tickets: idsOf(a.tickets), prs: idsOf(a.prs) } : null);
@@ -241,13 +241,13 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   const spaced = blockedBy.filter((id) => /\s/.test(id));
   if (spaced.length) return [400, { ok: false, error: 'bad_blocker', message: 'Separate blocker ids with commas, not spaces: --blocked-by ' + blockedBy.flatMap((id) => id.split(/[\s,]+/)).filter(Boolean).join(',') + '.' }];
   const unknown = blockedBy.filter((id) => !all.some((t) => t.id === id));
-  if (unknown.length) return [400, { ok: false, error: 'bad_blocker', message: 'No such ticket: ' + unknown.join(', ') + '. Run ticket.js list to see the ids, and give each one that exists, separated by commas.' }];
+  if (unknown.length) return [400, { ok: false, error: 'bad_blocker', message: 'No such ticket: ' + unknown.join(', ') + '. Run ticket.ts list to see the ids, and give each one that exists, separated by commas.' }];
   const { shapes, error: badShapes } = shapesFrom(askedShapes, all, null);
   if (badShapes) return badShapes;
   const live = all.filter((t) => t.status !== 'done' && t.status !== 'rejected');
   const followUps = FOLLOW_UPS.exec(title);
   const first = agent && followUps && all.find((t) => t.repo === repo && t.status !== 'rejected' && (FOLLOW_UPS.exec(t.title) || [])[1] === followUps[1]);
-  if (first) return [409, { ok: false, error: 'follow_ups_exist', ticket: first.id, message: 'Ticket ' + first.id + ' already holds the follow-ups of PR ' + followUps[1] + '. Add yours as a note there: ticket.js note ' + first.id + ' --body - <<\'EOF\'.' }];
+  if (first) return [409, { ok: false, error: 'follow_ups_exist', ticket: first.id, message: 'Ticket ' + first.id + ' already holds the follow-ups of PR ' + followUps[1] + '. Add yours as a note there: ticket.ts note ' + first.id + ' --body - <<\'EOF\'.' }];
   const same = (agent ? all.filter((t) => t.status !== 'done') : live).find((t) => t.repo === repo && t.title.toLowerCase() === title.toLowerCase() && (!t.base || t.base === base));
   if (same) return [200, { ok: true, duplicate: true, ticket: await view(channel, same, all) }];
   const approvedOnes = agent ? shapes.filter((id) => all.find((t) => t.id === id).status !== 'triage') : [];
@@ -256,10 +256,10 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   const redTest = agent ? redMainTest(channel, { title, text, kind, repo, base }) : null;
   const sameSource = fromPr ? all.filter((t) => t.fromPr === fromPr && t.status !== 'rejected') : [];
   if (sameSource.length >= MAX_PER_PR) {
-    return refused(channel, agent, title, 'pr_tickets_full', { ok: false, error: 'pr_tickets_full', ticket: sameSource[0].id, message: 'PR ' + fromPr + ' already has ' + MAX_PER_PR + ' tickets from its sessions. Add this as a note on the first of them: ticket.js note ' + sameSource[0].id + ' --body - <<\'EOF\'.' });
+    return refused(channel, agent, title, 'pr_tickets_full', { ok: false, error: 'pr_tickets_full', ticket: sameSource[0].id, message: 'PR ' + fromPr + ' already has ' + MAX_PER_PR + ' tickets from its sessions. Add this as a note on the first of them: ticket.ts note ' + sameSource[0].id + ' --body - <<\'EOF\'.' });
   }
   if (agent && !redTest && all.filter((t) => t.status === 'triage').length >= MAX_TRIAGE) {
-    return refused(channel, agent, title, 'triage_full', { ok: false, error: 'triage_full', message: 'Triage already has ' + MAX_TRIAGE + ' tickets waiting for a person. Add this finding as a note on the closest open ticket instead: ticket.js note <id> --body - <<\'EOF\'.' });
+    return refused(channel, agent, title, 'triage_full', { ok: false, error: 'triage_full', message: 'Triage already has ' + MAX_TRIAGE + ' tickets waiting for a person. Add this finding as a note on the closest open ticket instead: ticket.ts note <id> --body - <<\'EOF\'.' });
   }
   if (kind === JAM) priority = 'high';
   const rank = kind === JAM ? firstRank(all, priority, Date.now()) : lastRank(all, priority, Date.now());

@@ -88,7 +88,7 @@ test('Done shows the first 8 the relay sends, and every older one when asked', (
   assert.strictEqual(all.hidden, 0);
 });
 
-test('a column keeps the order the relay sends, so the page and ticket.js list agree (T-42)', () => {
+test('a column keeps the order the relay sends, so the page and ticket.ts list agree (T-42)', () => {
   const { cardsOf } = model();
   // relay/ticket-order.ts puts the oldest first within a priority. The page must not reorder that.
   const sent = [ticket({ id: 'T-9', priority: 'high', createdAt: '1' }), ticket({ id: 'T-2', priority: 'normal', createdAt: '2' }), ticket({ id: 'T-1', priority: 'normal', createdAt: '3' }), ticket({ id: 'T-5', priority: 'low' })];

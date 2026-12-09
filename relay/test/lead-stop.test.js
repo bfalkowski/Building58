@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers } = require('./helpers.js');
 
-const CLI = path.join(ROOT, 'relay', 'ticket.js');
+const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 const PR = 'https://github.com/acme/widgets/pull/7';
 const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 
@@ -197,7 +197,7 @@ test('the Lead stops only a posted automatic reviewer, or a Dev whose PR merged 
     await refuses('a Dev with a commit that is not pushed', unsaved, 'its checkout has 1 commit that is not pushed');
   });
 
-  await t.test('it stops a posted automatic reviewer by name, and ticket.js, the log and the page say who', async () => {
+  await t.test('it stops a posted automatic reviewer by name, and ticket.ts, the log and the page say who', async () => {
     const out = o.cli('stop', name.posted.toLowerCase());
     assert.match(out, new RegExp('^Stopped: ' + name.posted + ' \\(reviewer, session ' + posted.sessionId + '\\): its review is posted, idle \\d+ min$', 'm'));
     assert.match(out, new RegExp('^To bring it back: Resume with session id ' + posted.sessionId + '\\.$', 'm'), 'one with no task comes back with Resume');

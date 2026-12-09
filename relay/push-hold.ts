@@ -27,12 +27,11 @@
 //   It also goes through when the remote branch has commits the verdict did not read (a push after
 //   the review began), since then a follow-up review is owed anyway. That holds only for commits this
 //   checkout has: a remote commit it has not fetched is refused, with a message to fetch first.
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const { execFileSync } = require('child_process');
-const hooks = require('./push-hold-hooks.ts');
-const { baseRef } = require('./base-ref.ts');
+import fs from 'fs';
+import path from 'path';
+import { execFileSync } from 'child_process';
+import * as hooks from './push-hold-hooks.ts';
+import { baseRef } from './base-ref.ts';
 
 const MARK = 'office-push-hold.json';
 const REFUSED = 'office-refused-pushes.jsonl';
@@ -117,9 +116,9 @@ function judge(git, tip, reviewed, base) {
   try { out = git(['rev-list', '--parents', tip, '--not', reviewed].concat(base ? [base] : [])); } catch (e) { return 'git could not list the new commits.'; }
   const rows = out.split('\n').filter(Boolean).map((l) => l.split(' '));
   if (!rows.length) return isAncestor(git, tip, reviewed) ? null : 'the push does not build on the reviewed commit.';
-  const fresh = new Map(rows.map((r) => [r[0], r]));
+  const fresh = new Map<any, any>(rows.map((r) => [r[0], r]));
   const merges = rows.filter((r) => r.length > 2);
-  const allowed = new Set();
+  const allowed = new Set<any>();
   const bad = (sha, text) => 'commit ' + sha.slice(0, 7) + ' ' + text;
   for (const [sha, first] of merges) {
     if (first !== reviewed && !fresh.has(first)) return bad(sha, 'is a merge that does not continue from the reviewed commit.');
@@ -161,7 +160,7 @@ function check(git, mark, remote, lines) {
   return { ok: true };
 }
 
-function note(dir, line, onlyIfThere) {
+function note(dir, line, onlyIfThere?) {
   const file = path.join(dir, REFUSED);
   try {
     if (onlyIfThere && !fs.existsSync(file)) return;
@@ -172,7 +171,7 @@ function note(dir, line, onlyIfThere) {
 function refusalsOf(task) {
   const dir = task && task.worktree ? gitDirOf(task.worktree) : null;
   if (!dir) return { list: [], seen: 0 };
-  let list = [];
+  let list: any[] = [];
   try { list = fs.readFileSync(path.join(dir, REFUSED), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (e) { list = []; }
   let seen = 0;
   try { seen = Number(fs.readFileSync(path.join(dir, SEEN), 'utf8')) || 0; } catch (e) { seen = 0; }
@@ -196,7 +195,7 @@ function prePush(remote, input, cwd) {
   return r;
 }
 
-if (require.main === module && process.argv[2] === '--pre-push') {
+if (import.meta.main && process.argv[2] === '--pre-push') {
   let input = '';
   process.stdin.setEncoding('utf8');
   process.stdin.on('data', (d) => { input += d; });
@@ -206,4 +205,4 @@ if (require.main === module && process.argv[2] === '--pre-push') {
   });
 }
 
-module.exports = { untoldLift, markLiftTold, RED_CI_TEXT, LIFTED, markOf, sync, gitDirOf, check, prePush, refusal, refusalsOf, markSeen, MARK, REFUSED, SEEN };
+export { untoldLift, markLiftTold, RED_CI_TEXT, LIFTED, markOf, sync, gitDirOf, check, prePush, refusal, refusalsOf, markSeen, MARK, REFUSED, SEEN };

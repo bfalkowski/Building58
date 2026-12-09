@@ -9,9 +9,9 @@ const assert = require('node:assert');
 
 const TAKE = "const { claim } = require(process.argv[1]); process.stdout.write(String(claim(process.argv[2])));";
 
-// A winner stays alive, and its command line names relay/server.js, so a loser sees a live relay.
+// A winner stays alive, and its command line names relay/server.ts, so a loser sees a live relay.
 const run = (file) => new Promise((resolve) => {
-  const c = spawn(process.execPath, ['-e', TAKE + 'setTimeout(() => {}, 30000);', path.join(__dirname, '..', 'lockfile.ts'), file, 'relay/server.js'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const c = spawn(process.execPath, ['-e', TAKE + 'setTimeout(() => {}, 30000);', path.join(__dirname, '..', 'lockfile.ts'), file, 'relay/server.ts'], { stdio: ['ignore', 'pipe', 'inherit'] });
   c.stdout.once('data', (d) => resolve({ c, said: String(d) }));
 });
 
@@ -51,7 +51,7 @@ test('an empty guard is not a live one, so the takeover goes on', () => {
 
 test('a guard held by a live relay makes the takeover wait: this relay does not save, and the lock is left alone', async () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'lockguard-')), file = path.join(d, 'tasks.json');
-  const holder = spawn(process.execPath, ['-e', 'process.stdout.write("up"); setTimeout(() => {}, 30000)', 'relay/server.js'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const holder = spawn(process.execPath, ['-e', 'process.stdout.write("up"); setTimeout(() => {}, 30000)', 'relay/server.ts'], { stdio: ['ignore', 'pipe', 'inherit'] });
   try {
     await new Promise((r) => holder.stdout.once('data', r));
     fs.writeFileSync(file + '.lock', '999999');

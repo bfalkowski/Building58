@@ -1,22 +1,21 @@
 // The weekly update check for the plugins pinned in plugins.json (the workflow in docs/plugin-updates.yml runs it).
 // It looks in each pinned plugin's marketplace for a newer version and, with --write, moves that one pin.
 //
-//   bun relay/plugin-updates.js                      prints the updates, a JSON list, and changes nothing
-//   bun relay/plugin-updates.js --write <name>       moves the pin of plugin <name> to the newest version
+//   bun relay/plugin-updates.ts                      prints the updates, a JSON list, and changes nothing
+//   bun relay/plugin-updates.ts --write <name>       moves the pin of plugin <name> to the newest version
 //   --market <name>=<folder>                          reads that marketplace from a folder instead of cloning its repo
 //   --file <path>                                     reads and writes another plugins.json
 //
 // An update is { name, marketplace, from: { version, commit }, to: { version, commit } }, where to is newer than from. A marketplace
 // entry's source is a folder of the marketplace (its commit is the marketplace's) or a git repo with a sha (its commit is that
 // sha), as Claude Code reads them. Nothing here installs anything. The pull request that moves a pin is reviewed like code.
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { execFileSync } = require('child_process');
-const { compare } = require('./claude-version.ts');
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { execFileSync } from 'child_process';
+import { compare } from './claude-version.ts';
 
-const git = (args, cwd) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 }).trim();
+const git = (args, cwd?) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 }).trim();
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
 const MANIFESTS = ['.claude-plugin/marketplace.json', '.cursor-plugin/marketplace.json'];
 const PLUGIN_FILES = ['.claude-plugin/plugin.json', 'plugin.json'];
@@ -71,7 +70,7 @@ function latest(dir, name) {
 }
 
 function check(list, folders) {
-  const out = [], cloned = [];
+  const out: any[] = [], cloned: any[] = [];
   try {
     for (const p of list.plugins) {
       let dir = folders[p.marketplace];
@@ -99,8 +98,8 @@ function write(file, update) {
 }
 
 function main(argv) {
-  const folders = {};
-  let file = path.join(__dirname, '..', 'plugins.json'), only = null;
+  const folders: Record<string, any> = {};
+  let file = path.join(import.meta.dirname, '..', 'plugins.json'), only = null;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--market') { const [k, v] = String(argv[++i]).split('='); folders[k] = v; } else if (argv[i] === '--file') file = argv[++i];
     else if (argv[i] === '--write') only = argv[++i];
@@ -110,5 +109,5 @@ function main(argv) {
   console.log(JSON.stringify(found, null, 2));
 }
 
-if (require.main === module) main(process.argv.slice(2));
-module.exports = { check, write, latest };
+if (import.meta.main) main(process.argv.slice(2));
+export { check, write, latest };

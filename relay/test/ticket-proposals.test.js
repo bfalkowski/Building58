@@ -11,7 +11,7 @@ const assert = require('node:assert');
 const H = require('./helpers.js');
 
 const PR = 'https://github.com/o/r/pull/7';
-const CLI = path.join(__dirname, '..', 'ticket.js');
+const CLI = path.join(__dirname, '..', 'ticket.ts');
 
 test('proposals to replace, merge, close or re-block a ticket wait for the person', async (t) => {
   const R = await H.relay({});
@@ -183,7 +183,7 @@ test('proposals to replace, merge, close or re-block a ticket wait for the perso
     assert.deepStrictEqual([h.at(-1).stage, h.at(-1).by, h.at(-1).action], ['proposal-dropped', 'you', 'close'], 'the history says where it went');
   });
 
-  await t.test('ticket.js replace, merge, close and blockers', async () => {
+  await t.test('ticket.ts replace, merge, close and blockers', async () => {
     const env = (tok) => ({ ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: tok['X-Office-Token'] });
     const run = (args, tok) => spawnSync(process.execPath, [CLI, ...args], { env: env(tok || pmT), encoding: 'utf8' });
     let out = execFileSync(process.execPath, [CLI, 'replace', ids.Keeper, '--by', ids.New1 + ',' + ids.Late, '--why', 'Split up.'], { env: env(pmT), encoding: 'utf8' });

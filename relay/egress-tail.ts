@@ -1,4 +1,4 @@
-// Follows a log file that another container appends to (the egress proxy's, relay/egress-proxy.js) and passes
+// Follows a log file that another container appends to (the egress proxy's, relay/egress-proxy.ts) and passes
 // each new line to a callback, so the room's forwarder can print it in the relay's log. It starts at the end of the file, so a
 // restart does not repeat old lines. It reads on the file system's event for the folder. Bun 1.4 holds an event that
 // comes while it hands out the one before until its loop wakes for something else, so a refusal written right after

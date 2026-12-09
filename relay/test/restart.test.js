@@ -343,7 +343,7 @@ test('the supervisor says so when the relay cannot start', async () => {
   const { spawnSync } = require('child_process');
   const home = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-test-')));
   try {
-    const r = spawnSync(bun(), ['relay/server.js'], { cwd: path.join(__dirname, '..', '..'), encoding: 'utf8', timeout: 20000,
+    const r = spawnSync(bun(), ['relay/server.ts'], { cwd: path.join(__dirname, '..', '..'), encoding: 'utf8', timeout: 20000,
       env: { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(blocker.address().port), RELAY_KEY: 'k' } });  // the address the blocker holds
     assert.strictEqual(r.status, 1);
     assert.match(r.stderr, /already in use/);
@@ -512,7 +512,7 @@ test('an automatic reviewer brought back still ends once its review is posted', 
   // The real hook, as Claude Code would run it after the review is posted.
   const payload = { hook_event_name: 'PostToolUse', session_id: reviewer.sessionId, cwd: back.cwd, tool_name: 'Bash', tool_input: { command: 'gh pr comment 7 --body "Looks right."' },
     tool_response: { stdout: PR + '#issuecomment-42\n', stderr: '', interrupted: false } };
-  const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'office-hook.js')], { input: JSON.stringify(payload),
+  const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'office-hook.ts')], { input: JSON.stringify(payload),
     env: { ...withoutRoom(process.env), HOME: home, OFFICE_RELAY_KEY: 'test-key', OFFICE_RELAY_URL: 'http://127.0.0.1:' + R.port, OFFICE_CHANNEL: 't' } });
   assert.strictEqual(r.status, 0);
   await idle(R, reviewer.sessionId);
@@ -524,7 +524,7 @@ test('an automatic reviewer brought back still ends once its review is posted', 
 function postedReview(R, home, s, cwd) {
   const payload = { hook_event_name: 'PostToolUse', session_id: s.sessionId, cwd: cwd || s.cwd, tool_name: 'Bash', tool_input: { command: 'gh pr comment 7 --body "Looks right."' },
     tool_response: { stdout: PR + '#issuecomment-42\n', stderr: '', interrupted: false } };
-  const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'office-hook.js')], { input: JSON.stringify(payload),
+  const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'office-hook.ts')], { input: JSON.stringify(payload),
     env: { ...withoutRoom(process.env), HOME: home, OFFICE_RELAY_KEY: 'test-key', OFFICE_RELAY_URL: 'http://127.0.0.1:' + R.port, OFFICE_CHANNEL: 't' } });
   assert.strictEqual(r.status, 0);
 }

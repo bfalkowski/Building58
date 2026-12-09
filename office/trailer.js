@@ -120,7 +120,7 @@
   const workers = ['lead', 'priya', 'marcus', 'theo', 'ines'];
   const lines = {
     lead: [['Reading the board', 'read'], ['Three PRs ready to merge', 'tool']],
-    priya: [['Read relay/server.js', 'read'], ['Edit relay/server.js', 'edit'], ['npm test: 84 passed', 'bash']],
+    priya: [['Read relay/server.ts', 'read'], ['Edit relay/server.ts', 'edit'], ['npm test: 84 passed', 'bash']],
     marcus: [['Write relay/test/party.test.js', 'edit'], ['npm test', 'bash']],
     theo: [['gh pr create', 'bash'], ['PR #16 opened', 'tool']],
     ines: [['Read docs/constitution.md', 'read']]

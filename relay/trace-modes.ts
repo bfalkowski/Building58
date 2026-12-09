@@ -13,8 +13,8 @@ const KEYS = {
   blockedSleep: 'Blocked sleep',
   monitorNoSchema: 'Monitor called without its schema',
   wrongToolName: 'Wrong tool name',
-  ticketNoPriority: 'ticket.js refused: no --priority',
-  ticketLongTitle: 'ticket.js refused: title over the limit'
+  ticketNoPriority: 'ticket.ts refused: no --priority',
+  ticketLongTitle: 'ticket.ts refused: title over the limit'
 };
 
 const NPM = /(^|[;&|(\n]\s*)npm\s+(ci|install|i)\b/;
@@ -69,7 +69,7 @@ function collector(clean) {
         if (!p || p.type !== 'tool_use') continue;
         if (turn) turn.tools++;
         const command = p.input && typeof p.input.command === 'string' ? p.input.command : '';
-        pending.set(p.id, { name: p.name, ticket: p.name === 'Bash' && command.includes('ticket.js') });
+        pending.set(p.id, { name: p.name, ticket: p.name === 'Bash' && /ticket\.[jt]s/.test(command) });
         if (p.name === 'Bash' && NPM.test(command)) counts.npmInstalls++;
       }
       return;

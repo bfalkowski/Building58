@@ -10,18 +10,19 @@
 // 2. If no room page on channel CHANNEL is connected and on screen, it opens one in your
 //    browser and waits for it to connect. The link it prints has a placeholder for the key.
 // 3. With --demo, it sends the sessions in office/demo-session.js through the relay, as the
-//    real hook (relay/office-hook.js) would, one event at a time.
+//    real hook (relay/office-hook.ts) would, one event at a time.
 //
 // Optional: RELAY_URL (default http://localhost:8787), CHANNEL (default room),
 // RELAY_ROOM_NAME (the room's name on the page, up to 40 characters; default none),
 // DEMO_SPEED (default 1; 2 plays it twice as fast), OPEN_CMD (the command that opens a link).
-'use strict';
-const { spawn, execFile } = require('child_process');
-const os = require('os');
-const path = require('path');
-const state = require('./state.ts');
-const { hookHint } = require('./office-hint.ts');
-const { oneLine } = require('./clean.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { spawn, execFile } from 'child_process';
+import os from 'os';
+import path from 'path';
+import * as state from './state.ts';
+import { hookHint } from './office-hint.ts';
+import { oneLine } from './clean.ts';
 
 const RELAY = (process.env.RELAY_URL || 'http://localhost:8787').replace(/\/+$/, '');
 const CHANNEL = process.env.CHANNEL || 'office';
@@ -60,7 +61,7 @@ process.on('SIGTERM', () => { stopRelay(); process.exit(143); });
   } else {
     const u = new URL(RELAY);
     if (!['localhost', '127.0.0.1'].includes(u.hostname)) { console.log('No relay answers at ' + RELAY + '.'); process.exit(1); }
-    child = spawn(process.execPath, [path.join(__dirname, 'server.js')], { env: Object.assign({}, process.env, Object.assign({ PORT: u.port || '8787', RELAY_KEY: KEY, RELAY_TERMINAL: '1', RELAY_WORLD: 'office' }, DEMO ? DEMO_ENV : {})), stdio: DEMO ? 'ignore' : ['ignore', 'inherit', 'inherit'] });
+    child = spawn(process.execPath, [path.join(import.meta.dirname, 'server.ts')], { env: Object.assign({}, process.env, Object.assign({ PORT: u.port || '8787', RELAY_KEY: KEY, RELAY_TERMINAL: '1', RELAY_WORLD: 'office' }, DEMO ? DEMO_ENV : {})), stdio: DEMO ? 'ignore' : ['ignore', 'inherit', 'inherit'] });
     for (let i = 0; i < 20 && (await get('/health')).status !== 200; i++) await sleep(250);
     if ((await get('/health')).status !== 200) { console.log('Could not start a relay on port ' + (u.port || 8787) + '.'); stopRelay(); process.exit(1); }
     console.log('Started a relay on port ' + (u.port || 8787) + '. ' + (DEMO ? 'It stops when the demo ends.' : 'Press Ctrl+C to stop it.'));
@@ -84,7 +85,7 @@ process.on('SIGTERM', () => { stopRelay(); process.exit(143); });
     return;
   }
 
-  const steps = require(path.join(__dirname, '..', 'office', 'demo-session.js'))();
+  const steps = require(path.join(import.meta.dirname, '..', 'office', 'demo-session.js'))();
   console.log('\nPlaying a pretend session of ' + steps.length + ' hook events' + (SPEED !== 1 ? ' at ' + SPEED + 'x' : '') + '.');
   const t0 = Date.now();
   for (const [at, event] of steps) {

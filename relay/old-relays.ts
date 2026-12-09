@@ -59,7 +59,7 @@ function stop(r, log) {
 const named = (r) => 'pid ' + r.pid + (r.started ? ', started ' + r.started.slice(0, 16).replace('T', ' ') + ' UTC' : '') + ', ' + (r.file ? state.shown(r.file) : 'from a folder ps does not show') + ', port ' + r.port + (r.paused ? ', paused' : '');
 
 async function begin({ port, defaultPort, host, world, log }) {
-  me = { pid: process.pid, ppid: process.ppid, file: fs.realpathSync(path.join(import.meta.dirname, 'server.js')), stateDir: state.dir(), port, defaultPort, host, world: world || '' };
+  me = { pid: process.pid, ppid: process.ppid, file: fs.realpathSync(path.join(import.meta.dirname, 'server.ts')), stateDir: state.dir(), port, defaultPort, host, world: world || '' };
   let found;
   try { found = await scan(); } catch (e) { log('Could not look for other relays: ' + e.message); return; }
   for (const r of found.filter((x) => x.own)) {

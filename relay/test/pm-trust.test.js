@@ -1,4 +1,4 @@
-// T-386: PM trust. Before Autopilot starts a ticket, the PM checks it and answers with ticket.js advise. What the
+// T-386: PM trust. Before Autopilot starts a ticket, the PM checks it and answers with ticket.ts advise. What the
 // answer does depends on the rung: 1 Advise writes it on the ticket, 2 Hold and propose files a proposal and the
 // ticket does not start, 3 Order lets the PM set the order, 4 Close and merge carries the close or merge out. The
 // check never blocks the room: no PM, or no answer in time, and Autopilot starts the ticket and says why.

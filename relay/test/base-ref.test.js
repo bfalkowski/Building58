@@ -1,4 +1,4 @@
-// The shared base ref helper (relay/base-ref.ts), used by relay/push-hold.js and relay/autopilot.js.
+// The shared base ref helper (relay/base-ref.ts), used by relay/push-hold.ts and relay/autopilot.js.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert');

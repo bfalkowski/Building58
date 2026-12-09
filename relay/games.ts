@@ -13,8 +13,8 @@
 // is not a copy of a repo, with no task. The person may answer its question about trusting that folder,
 // and type nothing else into it. A seat is saved with its round's id, so a relay that restarts brings
 // no seat back (relay/sessions.ts): a round never outlives the relay that ran it. Its brief is typed as its first prompt and kept nowhere: not in a file, a log, a title
-// or a route. A seat acts only as itself, with its own token, through POST /play (relay/play.js), and
-// that is all its token reaches (relay/server.js). The relay has no field for a role: the game alone
+// or a route. A seat acts only as itself, with its own token, through POST /play (relay/play.ts), and
+// that is all its token reaches (relay/server.ts). The relay has no field for a role: the game alone
 // knows who is what, and says so in its reveal at the end.
 //
 // A round ends with finish (the game's score and reveal), with stop (no score), or when the game fails:

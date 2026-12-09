@@ -5,10 +5,10 @@
 //.
 //
 // It starts the relay as its child and ends with it, so the container stops when either one stops.
-// With GITHUB_APP_ID, it makes a new GitHub App token every 10 minutes (relay/github-app.js). Each lasts one
+// With GITHUB_APP_ID, it makes a new GitHub App token every 10 minutes (relay/github-app.ts). Each lasts one
 // hour, so a renewal that fails, or a timer held up, still leaves a token that works. A failed renewal is
 // tried again a minute later. Each renewal says in the log when its token runs out. GITHUB_APP_RENEW_MS
-// sets the time between renewals, for tests. With EGRESS_LOG, the egress proxy's log file (relay/egress-proxy.js),
+// sets the time between renewals, for tests. With EGRESS_LOG, the egress proxy's log file (relay/egress-proxy.ts),
 // it prints each line the proxy adds, so each host it refuses, or would refuse in log mode, shows in the relay's log.
 'use strict';
 const net = require('net');
@@ -18,7 +18,7 @@ const { spawn } = require('child_process');
 const RELAY_PORT = Number(process.env.PORT || 8787);
 const FORWARD_PORT = Number(process.env.FORWARD_PORT || 8800);
 
-const relay = spawn(process.execPath, [path.join(__dirname, 'server.js')], { stdio: 'inherit' });
+const relay = spawn(process.execPath, [path.join(__dirname, 'server.ts')], { stdio: 'inherit' });
 let failed = false;
 relay.on('exit', (code, signal) => process.exit(failed ? 1 : code === null ? (signal === 'SIGTERM' ? 0 : 1) : code));
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => relay.kill(sig));
@@ -28,7 +28,7 @@ if (process.env.GITHUB_APP_ID) {
   let next = null;
   const renew = () => {
     clearTimeout(next);
-    require('./github-app.js').signIn(process.env).then(
+    require('./github-app.ts').signIn(process.env).then(
       (r) => { console.log('GitHub: a new App token for ' + r.login + ', good until ' + r.expiresAt + '.'); next = setTimeout(renew, EVERY); next.unref(); },
       (e) => { console.error('GitHub: the App could not make a new token, so it tries again in a minute: ' + e.message); next = setTimeout(renew, AGAIN); next.unref(); });
   };

@@ -1,4 +1,4 @@
-// One relay per world (RELAY_WORLD, relay/server.js): a relay started for one world serves that
+// One relay per world (RELAY_WORLD, relay/server.ts): a relay started for one world serves that
 // world alone, and a world without sessions never loads the room's parts, so it keeps no room
 // files and answers none of the room's routes. Made-up worlds in a scratch RELAY_ROOT, so the test
 // does not depend on the real ones.
@@ -93,9 +93,9 @@ test('a trailing slash on RELAY_WORLD, as tab completion gives, is the same worl
   assert.strictEqual((await get(R, '/')).headers.get('location'), '/garden/');
 });
 
-// bun run world -- <folder> (relay/world.js) with no PORT listens on the port in the world's world.json.
+// bun run world -- <folder> (relay/world.ts) with no PORT listens on the port in the world's world.json.
 // A port can be taken between freePort and the listen, so a lost port is tried again with a new one.
-test('relay/world.js starts the world on its own port', async (t) => {
+test('relay/world.ts starts the world on its own port', async (t) => {
   const { spawn } = require('child_process');
   const net = require('net');
   const r = root(t);

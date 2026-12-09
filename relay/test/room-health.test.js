@@ -35,9 +35,9 @@ function fakeProc() {
   proc(dir, 10, { comm: 'claude', rssKb: 300 * 1024, cwd: open });
   proc(dir, 11, { comm: 'node', args: ['node', '/usr/lib/node_modules/@anthropic-ai/claude-code/cli.js'], rssKb: 200 * 1024, cwd: open });
   for (let i = 0; i < 3; i++) proc(dir, 20 + i, { comm: 'chrome-headless-s', args: ['/x/chrome-headless-shell', '--headless'], rssKb: 100 * 1024, cwd: '/' });
-  proc(dir, 30, { comm: 'node', args: ['node', 'relay/server.js'], rssKb: 90 * 1024, cwd: path.join(open, 'relay') });
-  proc(dir, 31, { comm: 'node', args: ['node', 'relay/server.js'], rssKb: 80 * 1024, cwd: done });
-  proc(dir, 32, { comm: 'node', args: ['node', 'relay/server.js'], rssKb: 70 * 1024, cwd: done + ' (deleted)' });
+  proc(dir, 30, { comm: 'node', args: ['node', 'relay/server.ts'], rssKb: 90 * 1024, cwd: path.join(open, 'relay') });
+  proc(dir, 31, { comm: 'node', args: ['node', 'relay/server.ts'], rssKb: 80 * 1024, cwd: done });
+  proc(dir, 32, { comm: 'node', args: ['node', 'relay/server.ts'], rssKb: 70 * 1024, cwd: done + ' (deleted)' });
   proc(dir, 33, { comm: 'node', args: ['node', 'x.js'], rssKb: 10 * 1024, cwd: '/srv' });
   proc(dir, 40, { comm: 'bash', rssKb: 5 * 1024, cwd: '/' });
   fs.mkdirSync(path.join(dir, 'self'));
@@ -56,7 +56,7 @@ test('the sample counts Claude sessions, Chrome, and node in task checkouts, wit
 
 test('a relay on Bun in a task checkout counts as node there, as a relay on Node does', () => {
   const { dir, checkouts } = fakeProc();
-  proc(dir, 34, { comm: 'bun', args: ['bun', 'relay/server.js'], rssKb: 60 * 1024, cwd: checkouts[1].folder });
+  proc(dir, 34, { comm: 'bun', args: ['bun', 'relay/server.ts'], rssKb: 60 * 1024, cwd: checkouts[1].folder });
   const s = sampleOf(cgroup(), dir, checkouts);
   assert.deepStrictEqual([s.node, s.nodeDone], [4, 3]);
   assert.deepStrictEqual(s.groups.find((g) => g.name === 'node in the checkout of T-done (done)'), { name: 'node in the checkout of T-done (done)', count: 3, mb: 210 });

@@ -1,4 +1,4 @@
-// The Board, pushed. The room page already holds an event stream to the relay (relay/server.js,
+// The Board, pushed. The room page already holds an event stream to the relay (relay/server.ts,
 // GET /stream). While it is open, the relay looks at the Board once a second, here in the relay, and
 // sends it on that stream as a tickets event only when something the Board draws has changed. A write
 // through the tickets routes looks at once. So the page does not ask for GET /tickets while its stream

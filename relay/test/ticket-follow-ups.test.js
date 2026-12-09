@@ -48,8 +48,8 @@ test('a Dev files with a priority and a kind, and one follow-ups ticket for each
     assert.strictEqual(r.status, 400);
     assert.match(r.body.message, /priority low/);
   });
-  await t.test('ticket.js note finds the follow-ups ticket by its title, with or without a #', async () => {
-    const CLI = path.join(H.ROOT, 'relay', 'ticket.js');
+  await t.test('ticket.ts note finds the follow-ups ticket by its title, with or without a #', async () => {
+    const CLI = path.join(H.ROOT, 'relay', 'ticket.ts');
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: dev['X-Office-Token'] };
     const note = (title, text) => spawnSync(process.execPath, [CLI, 'note', title, '--body', '-'], { env, input: text + '\n', encoding: 'utf8' });
     const filed = (await file({ title: 'Follow-ups of PR #20', priority: 'low', kind: 'tests' }, dev)).body.ticket;

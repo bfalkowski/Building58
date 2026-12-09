@@ -2,7 +2,7 @@
 // The PR watch through a real relay, with a fake claude and a fake gh (T-106): on a timer it reads an open
 // task PR and moves it to its next step, with no hook to start it. Each row of the ticket: a review for a
 // head none read, the Dev told once about findings, a conflict, a failed check and commits it did not push,
-// the Lead told when it is ready, one line on the Floor, the Board and ticket.js floor, a wait that goes to
+// the Lead told when it is ready, one line on the Floor, the Board and ticket.ts floor, a wait that goes to
 // the person, and each action done once, through a restart.
 const { execFileSync } = require('child_process');
 const fs = require('fs');
@@ -12,7 +12,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, ROOT, writeAnswers } = require('./helpers.js');
 
-const CLI = path.join(ROOT, 'relay', 'ticket.js');
+const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';
 const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
@@ -118,7 +118,7 @@ test('the PR watch moves an open task PR to its next step, once for each head an
     assert.strictEqual(await told(o, 'has blocking or fix-now findings'), 1, 'told once for this head and cause');
   });
 
-  await t.test('row 5: one line on the Floor, the Board and ticket.js floor', async () => {
+  await t.test('row 5: one line on the Floor, the Board and ticket.ts floor', async () => {
     const lead = (await R.call('POST', '/terminals', { cwd: o.repo })).body;
     await o.finish(lead);
     assert.strictEqual((await R.call('POST', '/terminals/lead', { terminal: lead.id })).status, 200);

@@ -12,20 +12,19 @@
 // (relay/egress-tail.ts). Past EGRESS_LOG_MAX bytes (1 MiB) the file is moved to <file>.1 and a new one starts.
 // EGRESS_PORT sets the port (3128). The list is read once at start, so a change to it needs a new image.
 // The one list is relay/egress-hosts.json: to allow a host, add its name there and rebuild (docker compose up -d --build).
-'use strict';
-const fs = require('fs');
-const http = require('http');
-const net = require('net');
-const path = require('path');
-const { oneLine } = require('./clean.ts');
+import fs from 'fs';
+import http from 'http';
+import net from 'net';
+import path from 'path';
+import { oneLine } from './clean.ts';
 
-const LIST = path.join(__dirname, 'egress-hosts.json');
+const LIST = path.join(import.meta.dirname, 'egress-hosts.json');
 const PORT_ALLOWED = 443;
 const LOG_MAX = Number(process.env.EGRESS_LOG_MAX) > 0 ? Number(process.env.EGRESS_LOG_MAX) : 1024 * 1024;
 
 const hostOf = (v) => String(v || '').trim().toLowerCase().replace(/^https:\/\//, '').replace(/\/+$/, '');
 
-function loadHosts(env, file) {
+function loadHosts(env, file?) {
   const list = JSON.parse(fs.readFileSync(file || LIST, 'utf8'));
   if (!Array.isArray(list) || !list.every((h) => typeof h === 'string' && /^[a-z0-9.-]+$/.test(h))) throw new Error('The list of hosts must be a JSON array of host names.');
   const team = hostOf(env && env.RELAY_ACCESS_TEAM);
@@ -48,7 +47,7 @@ function fileLog(file, max) {
 
 function createProxy(options) {
   const hosts = options.hosts, enforce = !!options.enforce, connect = options.connect || ((port, host) => net.connect(port, host));
-  const seen = new Set();
+  const seen = new Set<any>();
   const say = (text) => {
     const line = new Date().toISOString().slice(11, 19) + ' Egress: ' + text;
     console.log(line);
@@ -83,7 +82,7 @@ function createProxy(options) {
   return server;
 }
 
-if (require.main === module) {
+if (import.meta.main) {
   const mode = process.env.EGRESS_MODE || 'log';
   if (!['log', 'enforce'].includes(mode)) { console.error('EGRESS_MODE is log or enforce, not ' + oneLine(mode, 40) + '.'); process.exit(1); }
   const hosts = loadHosts(process.env);
@@ -93,4 +92,4 @@ if (require.main === module) {
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => process.exit(0));
 }
 
-module.exports = { createProxy, loadHosts, target, fileLog };
+export { createProxy, loadHosts, target, fileLog };

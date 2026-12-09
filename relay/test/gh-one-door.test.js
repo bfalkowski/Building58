@@ -6,7 +6,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 
-const EXCEPTIONS = ['container-setup.js'];
+const EXCEPTIONS = ['container-setup.ts'];
 const root = path.join(__dirname, '..');
 function files(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

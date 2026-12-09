@@ -1,5 +1,5 @@
 // docs/openapi.json is the relay's API as an OpenAPI 3.1 document, built from the route rows in
-// relay/api-routes.json by relay/openapi.js. These tests keep it true: the file is what the build
+// relay/api-routes.json by relay/openapi.ts. These tests keep it true: the file is what the build
 // makes, it is well formed, each route in it answers on a real relay, and real answers fit their
 // schemas (docs/constitution.md, article 15).
 'use strict';
@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { build, render, VERSION, OUT, PAGE } = require('../openapi.js');
+const { build, render, VERSION, OUT, PAGE } = require('../openapi.ts');
 const { relay, makeRepo, until, sessionToken } = require('./helpers.js');
 const agentHeaders = (token) => ({ 'X-Office-Token': token });
 const api = require('../api-schemas.js');

@@ -38,7 +38,7 @@
 // Reviews: relay/reviews.js starts the first review and, while Autopilot is on, a follow-up after each
 // push. A review that waits for a desk goes before a start, and is not a stall: it frees a desk by itself,
 // and the PR's line says whom it stopped, or that it may stop none (deskLine). Each review asks the
-// reviewer for a verdict, merge or fix, which it gives with ticket.js verdict before it posts. A verdict
+// reviewer for a verdict, merge or fix, which it gives with ticket.ts verdict before it posts. A verdict
 // counts once its review is posted, and covers only the commit the reviewer read. After MAX_ROUNDS verdicts that still say fix, the person decides.
 // Fix it (POST /autopilot/fix, decideFix): the person, or the Lead under its merge rung, decides a finding a merge
 // review marked non-blocking must be fixed. That is a fix verdict on the reviewed commit, which lifts the push hold.
@@ -53,7 +53,7 @@
 // A task whose Dev or reviewer is stuck (stalled below) goes to Waiting on you, its session left running
 // at its desk, and comes back to Autopilot by itself once that session moves again. One that nothing
 // moved comes back once something does: a PR, a hook from its Dev, or a posted verdict (movedAgain).
-// A task handed over because its Dev says the work is on main waits for a PR instead: the Dev's own ticket.js
+// A task handed over because its Dev says the work is on main waits for a PR instead: the Dev's own ticket.ts
 // not-needed call is a hook, and must not send it back.
 //
 // What it keeps (the switch, the verdicts, the day's merges, and one run record for each ticket it starts,
@@ -90,7 +90,7 @@ const nudge = require('./nudge.ts');
 const { BUILDING } = require('./building-states.ts');
 const { holdOf, unpushedIn, changesWorkflows, UNPUSHED } = require('./merge-hold.js');
 const runs = require('./autopilot-runs.ts');
-const pushHold = require('./push-hold.js');
+const pushHold = require('./push-hold.ts');
 const baseRefOf = require('./base-ref.ts');
 const pipeline = require('./pipeline.js');
 const noCheckRun = require('./no-check.ts');
@@ -944,7 +944,7 @@ const stuckSince = new Map();
 const MAX_REVIVES = 2;
 const REVIVE_EXPIRES_MS = 12 * 60 * 60 * 1000;
 const REVIVE_KEY = (task) => 'autopilot-revive ' + task.id;
-const REVIVE_TEXT = 'Your session ended before you opened a PR, and Autopilot brought you back. Go on with your task from where you stopped. If the work is already on main, do not open a PR: run ticket.js not-needed with the commit that did it.';
+const REVIVE_TEXT = 'Your session ended before you opened a PR, and Autopilot brought you back. Go on with your task from where you stopped. If the work is already on main, do not open a PR: run ticket.ts not-needed with the commit that did it.';
 function reviveDev(channel, task, dev) {
   const c = chOf(channel), revived = c.revived || (c.revived = {});
   if (task.pr) { if (revived[task.id]) { delete revived[task.id]; save(); } return false; }

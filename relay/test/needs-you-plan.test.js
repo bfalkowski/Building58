@@ -259,11 +259,11 @@ test('reviews wait for a desk and the relay may stop no session: one line names 
 
 test('another relay on the room\'s state folder: stop it, with its Stop button, before anything else', () => {
   const asker = seat({ live: 'waiting', message: 'Claude needs your permission to use Bash' });
-  const relays = [{ pid: 48435, file: '~/repo/Building58/relay/server.js', port: 8787, started: '2026-11-12T14:16:24.000Z', paused: true, worker: false }];
+  const relays = [{ pid: 48435, file: '~/repo/Building58/relay/server.ts', port: 8787, started: '2026-11-12T14:16:24.000Z', paused: true, worker: false }];
   const items = listOf({ seats: [asker], relays });
   assert.deepStrictEqual(kinds(items), ['relay', 'permission']);
   assert.deepStrictEqual(items[0], { kind: 'relay', who: 'relay 48435', terminal: null, task: null, ticket: null, pr: null,
-    line: 'Stop the other relay, pid 48435: it runs ~/repo/Building58/relay/server.js on port 8787 since 2026-11-12 14:16 UTC. It uses this room\'s state folder, so it can erase what this relay saves. It is paused, and can wake up later.',
+    line: 'Stop the other relay, pid 48435: it runs ~/repo/Building58/relay/server.ts on port 8787 since 2026-11-12 14:16 UTC. It uses this room\'s state folder, so it can erase what this relay saves. It is paused, and can wake up later.',
     link: { stop: 48435 } });
   const bare = listOf({ relays: [{ pid: 7, file: null, port: 8790, started: null, paused: false, worker: false }] })[0];
   assert.strictEqual(bare.line, 'Stop the other relay, pid 7: on port 8790. It uses this room\'s state folder, so it can erase what this relay saves. It has no relay process left to answer, only its supervisor.');

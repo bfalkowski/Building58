@@ -31,7 +31,7 @@ test('each repo file a code comment names exists', () => {
   // The missing file is split in two, so that this line does not name it in a comment of its own.
   assert.deepStrictEqual(paths('  // and relay/' + 'office-demo.js sends the events, see relay/' + 'ref-mend.js.'), ['relay/' + 'office-demo.js', 'relay/' + 'ref-mend.js']);
   assert.deepStrictEqual(paths(' * Read office/look.js first'), ['office/look.js']);
-  assert.deepStrictEqual(paths("const f = 'relay/server.js'; // the relay"), [], 'a path in code, not in the comment, is not checked');
+  assert.deepStrictEqual(paths("const f = 'relay/server.ts'; // the relay"), [], 'a path in code, not in the comment, is not checked');
   assert.deepStrictEqual(paths("fetch('http://x/relay/a.js') // ok"), [], 'nor is a URL');
   assert.deepStrictEqual(paths('// the my-relay/a.js file'), [], 'nor a path that does not start at the repo root');
   const found = [];

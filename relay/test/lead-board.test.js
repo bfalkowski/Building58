@@ -11,7 +11,7 @@ const assert = require('node:assert');
 const { relay, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, ROOT, writeAnswers } = require('./helpers.js');
 
 const tokenFor = (s) => until(() => { try { return { 'X-Office-Token': sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the session');
-const CLI = path.join(ROOT, 'relay', 'ticket.js');
+const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 const run = promisify(execFile);
 
 test('moving the board', async (t) => {

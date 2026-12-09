@@ -2,11 +2,10 @@
 // Code runs it after each change in the session and hands it JSON on stdin. It prints how tired the
 // session is, how much of its context window it has used, by the levels in relay/lead-tired.ts:
 //   ◑ context 62% · getting tired
-// Then it sends the number to the relay with the session's own token, so the Floor and ticket.js
+// Then it sends the number to the relay with the session's own token, so the Floor and ticket.ts
 // show the same level. Like the hook, it gives up on the relay after one second, prints even when the
 // relay is away, and always exits 0.
-'use strict';
-const tired = require('./lead-tired.ts');
+import * as tired from './lead-tired.ts';
 
 function line(input) {
   const level = tired.levelOf(tired.percentOf(input));
@@ -40,5 +39,5 @@ function main() {
   });
 }
 
-if (require.main === module) main();
-else module.exports = { line };
+if (import.meta.main) main();
+export { line };

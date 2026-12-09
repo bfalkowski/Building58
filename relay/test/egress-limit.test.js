@@ -1,6 +1,6 @@
 'use strict';
 // The limit as the room's tools meet it: a client that reads HTTPS_PROXY, as Node does in the room with NODE_USE_ENV_PROXY,
-// reaches a host on the list through the enforcing proxy (relay/egress-proxy.js) and cannot reach one off it, and the
+// reaches a host on the list through the enforcing proxy (relay/egress-proxy.ts) and cannot reach one off it, and the
 // refusal is logged by host. And compose.yaml puts the room on a network with no other route out, keeps its page
 // reachable through the front on 127.0.0.1 only, and leaves the host list in the one file.
 const fs = require('fs');
@@ -11,8 +11,8 @@ const path = require('path');
 const { execFileSync, spawn } = require('child_process');
 const test = require('node:test');
 const assert = require('node:assert');
-const proxy = require('../egress-proxy.js');
-const front = require('../front-forward.js');
+const proxy = require('../egress-proxy.ts');
+const front = require('../front-forward.ts');
 
 const ROOT = path.join(__dirname, '..', '..');
 const compose = fs.readFileSync(path.join(ROOT, 'compose.yaml'), 'utf8');

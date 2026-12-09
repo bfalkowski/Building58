@@ -1,5 +1,5 @@
 // A body over the limit gets the 413 answer, not a reset connection, and the connection closes after it
-// so a client that keeps sending is not read forever (readJson in relay/server.js).
+// so a client that keeps sending is not read forever (readJson in relay/server.ts).
 'use strict';
 const net = require('net');
 const test = require('node:test');

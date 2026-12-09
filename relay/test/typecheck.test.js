@@ -1,5 +1,5 @@
 'use strict';
-// The type check (relay/typecheck.js, ticket 1385): tsc over relay/, office/ and shared/ against the
+// The type check (relay/typecheck.ts, ticket 1385): tsc over relay/, office/ and shared/ against the
 // per-file counts in tsc-baseline.json, which may only go down. Also: a relay .ts file with import and export runs
 // on Bun with no build step, syntax Node cannot strip always fails, run.js runs TypeScript test files, and Update's
 // check of a commit (checkCommit) finds a new type error without moving the folder. A file renamed with
@@ -11,7 +11,7 @@ const { execFileSync, spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const typecheck = require('../typecheck.js');
+const typecheck = require('../typecheck.ts');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MODULES = path.join(ROOT, 'node_modules');
@@ -86,7 +86,7 @@ test('this checkout passes the type check, with the baseline at the counts tsc f
   const found = await typecheck.run(ROOT);
   const baseline = typecheck.readBaseline(ROOT);
   assert.deepStrictEqual(typecheck.problems(found, baseline), [], 'Fix the new type errors (bun x tsc -p . --noEmit).');
-  assert.deepStrictEqual(typecheck.compare(baseline, found.counts).under, [], 'A count went down. Lower it: bun relay/typecheck.js --lower');
+  assert.deepStrictEqual(typecheck.compare(baseline, found.counts).under, [], 'A count went down. Lower it: bun relay/typecheck.ts --lower');
 });
 
 test('syntax Node cannot strip fails whatever the baseline says, and import and export in a .ts file pass', async (t) => {

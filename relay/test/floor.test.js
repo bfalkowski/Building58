@@ -11,7 +11,7 @@ process.env.RELAY_SETTINGS_FILE = path.join(require('os').tmpdir(), 'office-floo
 const { stopVerdict, leadMayStop, PM_TALK, ENTER_SETTLES, TOLD_CHECK } = require('../stop-verdict.ts');
 const LEAD_DESK = require('../../office/roster.js').lead.name;  // the name of the Lead's desk, Paul
 
-const CLI = path.join(ROOT, 'relay', 'ticket.js');
+const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 const PR = 'https://github.com/o/r/pull/31';
 
 test('the stop verdict', async (t) => {
@@ -155,7 +155,7 @@ test('the floor', async (t) => {
     assert.deepStrictEqual(await safe(dev), [true, true, 'its task waits on the person, idle 0 min, and Bring back returns it to the same checkout']);
   });
 
-  await t.test('only the Lead\'s token reads it, and ticket.js floor prints a line each', async () => {
+  await t.test('only the Lead\'s token reads it, and ticket.ts floor prints a line each', async () => {
     const leadToken = await tokenFor(lead), otherToken = await tokenFor(working);
     assert.strictEqual((await floor(leadToken)).status, 200);
     assert.strictEqual((await floor(otherToken)).status, 401);
@@ -221,7 +221,7 @@ test('the floor names a merge hold for a Dev whose PR is open', async (t) => {
     await hook(dev, { hook_event_name: 'PostToolUse', pr_url: PR, cwd: wt });
     await until(async () => (await rowOf(dev)).mergeHold === 'Its Dev is working, maybe still answering the latest review, so the PR may not hold every fix yet.', 'the hold for a Dev at work');
   });
-  await t.test('an idle Dev with uncommitted changes holds the merge, and ticket.js floor says so', async () => {
+  await t.test('an idle Dev with uncommitted changes holds the merge, and ticket.ts floor says so', async () => {
     require('fs').writeFileSync(path.join(wt, 'fix.txt'), 'not committed\n');
     await hook(dev, { hook_event_name: 'Stop' });
     const why = 'Its Dev stopped, but its checkout has uncommitted changes, so the PR does not hold all its work.';

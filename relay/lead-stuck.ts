@@ -1,5 +1,5 @@
 // The Lead's stuck items (T-465). While the person has turned on Let the Lead unstick the board, the Lead names each
-// stuck item it sees on a pass with ticket.js stuck <PR or ticket> --why 'what it saw', and acts on it. The relay
+// stuck item it sees on a pass with ticket.ts stuck <PR or ticket> --why 'what it saw', and acts on it. The relay
 // counts how many passes in a row named the same item with no action. A pass counts when it comes at least
 // PASS_MS after the last one counted. On the third, the item goes on Needs you with the Lead's reason, and the jam
 // log gets a jam passed to the person. An item the Lead acts on (a jam written with by: Lead and the same PR or

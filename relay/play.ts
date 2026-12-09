@@ -6,7 +6,6 @@
 //   bun "$OFFICE_PLAY" <kind> [text]        any other kind the game's brief names, with optional text
 //   bun "$OFFICE_PLAY" <kind> --json '{"item":"I17","decision":"flag"}'
 // It prints the game's answer.
-'use strict';
 
 const URL_ = process.env.OFFICE_TICKET_URL, TOKEN = process.env.OFFICE_TICKET_TOKEN;
 const [kind, ...rest] = process.argv.slice(2);

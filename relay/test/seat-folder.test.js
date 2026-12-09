@@ -51,7 +51,7 @@ test('the security officer starts outside the relay\'s folder, with the wall, an
   assert.ok(settings.permissions.deny.includes('Write(/' + ROOT + '/**)'));
   const brief = screen.match(/GOT\[(You are the security officer[^\]\r\n]*)\]/)[1];
   assert.ok(brief.includes('In ' + ROOT + ', read CLAUDE.md and article 7 of docs/constitution.md'), 'the folder of the files it reads');
-  assert.ok(fs.existsSync(path.join(ROOT, 'relay', 'ticket.js')) && brief.includes(path.join(ROOT, 'relay', 'ticket.js')), 'the command is a full path');
+  assert.ok(fs.existsSync(path.join(ROOT, 'relay', 'ticket.ts')) && brief.includes(path.join(ROOT, 'relay', 'ticket.ts')), 'the command is a full path');
 });
 
 test('the manager starts outside the relay\'s folder, with the wall, and its commands are full paths', async (t) => {

@@ -2,7 +2,7 @@
 // .github/workflows, on purpose: main needs only the pipeline check, Autopilot merges for itself, release.yml
 // publishes the image the server runs, and ci.yml runs on every push to any branch. So only the person pushes
 // such a commit. The relay matches the refusal in a Dev's command (the hook sets workflow_refused, see
-// relay/office-hook.js), keeps one item for the task, and Needs you shows it as Push this as you, with the
+// relay/office-hook.ts), keeps one item for the task, and Needs you shows it as Push this as you, with the
 // branch, the commits GitHub does not have, the diff of each workflow file and the one command to run. While
 // the item is open the task waits on the person, and Autopilot's stall clock does not run for it. A look every
 // tick asks GitHub for the branch. When it reaches the commit, the item clears, the Dev is told, and the relay

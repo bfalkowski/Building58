@@ -1,10 +1,10 @@
-// The push hold in a repo that does not run .githooks/pre-push (T-221). push-hold.js sync() calls
+// The push hold in a repo that does not run .githooks/pre-push (T-221). push-hold.ts sync() calls
 // ensure() when it writes a mark. ensure() gives the task's own worktree a hooks folder, office-hooks in
 // its git folder, and points that worktree's core.hooksPath at it (git config --worktree, which turns on
 // extensions.worktreeConfig for the repo; no other worktree, and not the main checkout, changes its
 // hooksPath). Each hook there runs the repo's own hook of the same name with the same arguments and
 // input, from the folder core.hooksPath named before, else the repo's hooks folder. pre-push first runs
-// push-hold.js --pre-push, when the mark is there. A repo whose pre-push already runs push-hold.js, as
+// push-hold.ts --pre-push, when the mark is there. A repo whose pre-push already runs push-hold.ts, as
 // Building58's does, is left alone.
 import fs from 'fs';
 import path from 'path';
@@ -50,7 +50,7 @@ function runsHold(orig) {
 function ensure(worktree, dir) {
   try {
     const ours = path.join(dir, FOLDER);
-    const pushHold = path.join(import.meta.dirname, 'push-hold.js');
+    const pushHold = path.join(import.meta.dirname, 'push-hold.ts');
     const wanted = script('pre-push', pushHold);
     const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (e) { return ''; } };
     if (read(path.join(dir, 'config.worktree')).includes(ours) && read(path.join(ours, 'pre-push')) === wanted && read(path.join(ours, ORIG))) return false;

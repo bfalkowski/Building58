@@ -42,7 +42,7 @@ test('only a real PR link counts, and a reviewer is not reviewed', () => {
 
 // ---------- a push to a Dev's PR brings a follow-up review (T-54, step 1) ----------
 const { followUps, followBrief, MAX_AUTO_REVIEWS } = require('../../office/reviews.js');
-const { pushedIn } = require('../office-hook.js');
+const { pushedIn } = require('../office-hook.ts');
 
 test('the hook tells a git push that may have sent commits from one that did not', () => {
   const sent = { stdout: 'To github.com:o/r.git\n   1234567..89abcde  HEAD -> task/a', stderr: '' };

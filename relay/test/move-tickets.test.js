@@ -1,4 +1,4 @@
-// Moving a room's open tickets from the local store to GitHub issues (relay/move-tickets.js), against the
+// Moving a room's open tickets from the local store to GitHub issues (relay/move-tickets.ts), against the
 // fake GitHub the store tests use, so no test talks to GitHub.
 'use strict';
 const fs = require('fs');
@@ -7,7 +7,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const github = require('../ticket-stores/github.js');
-const { move, refolder, fieldsOf } = require('../move-tickets.js');
+const { move, refolder, fieldsOf } = require('../move-tickets.ts');
 
 const fakeGh = path.join(__dirname, 'fake-github.js');
 function setup() {

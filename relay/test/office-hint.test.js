@@ -1,5 +1,5 @@
 'use strict';
-// What bun run office prints about the hooks (T-191). It runs the real relay/office.js against a
+// What bun run office prints about the hooks (T-191). It runs the real relay/office.ts against a
 // stand-in relay that says a room page is on screen, so the script prints its hint and exits.
 // The default room is told how to add the hooks, without the key. A second room is told not to.
 // When no page is on screen, the link it prints has a placeholder, and only the browser gets the key.
@@ -27,7 +27,7 @@ function standIn() {
 function runOffice(env) {
   return new Promise((resolve) => {
     const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(RELAY_|OFFICE_|CHANNEL$)/.test(k)));
-    execFile(process.execPath, [path.join(ROOT, 'relay', 'office.js')], { env: Object.assign(clean, { RELAY_KEY: KEY, OPEN_CMD: 'true' }, env), timeout: 20000 }, (err, stdout, stderr) => resolve({ code: err ? err.code : 0, out: stdout + stderr }));
+    execFile(process.execPath, [path.join(ROOT, 'relay', 'office.ts')], { env: Object.assign(clean, { RELAY_KEY: KEY, OPEN_CMD: 'true' }, env), timeout: 20000 }, (err, stdout, stderr) => resolve({ code: err ? err.code : 0, out: stdout + stderr }));
   });
 }
 

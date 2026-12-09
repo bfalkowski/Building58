@@ -1,4 +1,4 @@
-// The Claude Code settings the container writes before the relay starts (relay/container-setup.js):
+// The Claude Code settings the container writes before the relay starts (relay/container-setup.ts):
 // the first run is marked done, so no text style question blocks a session, and the API key from .env
 // is approved, so no question about it blocks one either. What the person set is kept.
 'use strict';
@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { claudeConfig, repoList, skills, trustedFolders } = require('../container-setup.js');
+const { claudeConfig, repoList, skills, trustedFolders } = require('../container-setup.ts');
 
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'container-setup-'));
 const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
