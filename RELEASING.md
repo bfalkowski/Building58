@@ -7,7 +7,8 @@ publishes an image.
 ## Steps
 
 1. **Merge to main with CI green.** The release builds the commit the tag names, so everything in it
-   must already be on main.
+   must already be on main. That includes `"version"` in `package.json`, set to the version you will tag
+   (`0.7.2` for `v0.7.2`). Settings, About this room, warns when the two disagree.
 2. **Tag main from your own clone.** Use the next version, such as `v0.7.2`:
 
    ```

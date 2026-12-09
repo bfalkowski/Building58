@@ -8,7 +8,8 @@
 //             the container) with its commit and tag; package.json's version, and whether it disagrees with
 //             the tag; update: waiting or running while an Update is under way, else null
 //   runtime   Bun and Node, Claude Code against its tested range, each plugin installed against its pin
-//   where     container or computer, the processor, the container's memory and CPU limits, the repos
+//   where     container or computer, the host (ROOM_HOST in .env names it, since a container cannot see
+//             its host; on a computer, its own name), the processor, the container's memory and CPU limits, the repos
 //   identity  who the room is on GitHub (gh's login, no token) and the kind of Claude sign-in, by name only
 //   uptime    when the container, the relay and the session host started, and how often the relay started
 //   safety    rollback, the trust level, the pause, Tickets at once, the WIP limit and Merges a day
@@ -19,7 +20,9 @@
 // It holds names and versions only: never a key, a token or a value from .env. collect() takes its readers
 // (io) and the relay's live views (live), so relay/test/about.test.js can give it made-up data. The relay's
 // CommonJS modules load only when the route answers, through createRequire, so loading this file starts nothing.
-// Only the person reads it: a session's token gets 401.
+// It is in a container when RELAY_IN_CONTAINER is 1 (compose.yaml) or the image's own copy of the code is in
+// /opt/building58, since a server's compose.yaml can be older than the repo's. Only the person reads it: a
+// session's token gets 401.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -59,6 +62,7 @@ const real = {
   cpus: () => os.cpus().length,
   memory: () => os.totalmem(),
   home: () => os.homedir(),
+  hostname: () => os.hostname(),
   now: () => Date.now(),
   uptime: () => process.uptime()
 };
@@ -126,7 +130,7 @@ function ghLogin(io: Io, home: string): string | null {
 const signIn = (env: Io['env']): string => (env.CLAUDE_CODE_OAUTH_TOKEN ? 'oauth' : env.ANTHROPIC_API_KEY ? 'api' : 'claude-login');
 
 function collect(io: Io, live: Live) {
-  const env = io.env, home = io.home(), inContainer = env.RELAY_IN_CONTAINER === '1', dir = live.relayDir || ROOT;
+  const env = io.env, home = io.home(), inContainer = env.RELAY_IN_CONTAINER === '1' || io.read(path.join(SEED, 'package.json')) !== null, dir = live.relayDir || ROOT;
   const relayCode = codeAt(io, dir);
   const image = inContainer ? codeAt(io, SEED) : null;
   const pkg = packageVersion(io, dir);
@@ -155,7 +159,7 @@ function collect(io: Io, live: Live) {
       claudeCode: claude ? { version: claude.version, oldest: claude.oldest, newest: claude.newest, tested: claude.ok } : null,
       plugins: installed
     },
-    where: Object.assign({ container: inContainer, platform: io.platform, arch: io.arch, cpusSeen: io.cpus(), memorySeenGb: gb(io.memory()) },
+    where: Object.assign({ container: inContainer, host: env.ROOM_HOST || (inContainer ? null : io.hostname()), platform: io.platform, arch: io.arch, cpusSeen: io.cpus(), memorySeenGb: gb(io.memory()) },
       inContainer ? limits(io) : { memoryGb: null, cpus: null },
       { repos: (live.repos || []).map((r) => ({ name: r.full, dir: path.join(home, 'repos', r.name) })) }),
     identity: {

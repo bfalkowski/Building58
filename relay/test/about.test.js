@@ -47,7 +47,7 @@ function fakeIo(over) {
     env: Object.assign({ RELAY_IN_CONTAINER: '1', RELAY_STARTS: '3', CLAUDE_CODE_OAUTH_TOKEN: FAKE_ANTHROPIC }, over && over.env),
     versions: { bun: '1.4.4', node: '24.3.0' },
     arch: 'x64', platform: 'linux',
-    cpus: () => 8, memory: () => 16 * 1024 * 1024 * 1024, home: () => '/home/node',
+    cpus: () => 8, memory: () => 16 * 1024 * 1024 * 1024, home: () => '/home/node', hostname: () => 'a118ba90bded',
     now: () => Date.parse('2026-12-09T04:00:00Z'), uptime: () => 3600
   };
 }
@@ -69,6 +69,8 @@ test('each group is filled from the container\'s git, image, cgroup and /proc', 
     ['pstack@cursor-plugins', ['0.15.40'], '0.15.48', false]
   ]);
   assert.strictEqual(a.where.container, true);
+  assert.strictEqual(a.where.host, null, 'a container does not give its own random name as the host');
+  assert.strictEqual(collect(fakeIo({ env: { ROOM_HOST: 'b58-room-1 (Hetzner)' } }), live()).where.host, 'b58-room-1 (Hetzner)');
   assert.strictEqual(a.where.memoryGb, 12);
   assert.strictEqual(a.where.cpus, 6);
   assert.deepStrictEqual(a.where.repos, [{ name: 'bfalkowski/Building58', dir: '/home/node/repos/Building58' }]);
@@ -100,6 +102,13 @@ test('on a computer, not a container, there is no image, no limits and no /proc 
   const a = collect(io, live());
   assert.deepStrictEqual([a.build.image, a.where.memoryGb, a.where.cpus, a.uptime.container, a.uptime.sessionHost, a.identity.claude], [null, null, null, null, null, 'claude-login']);
   assert.strictEqual(startOf(io, 1), null);
+  assert.strictEqual(a.where.host, 'a118ba90bded', 'on a computer, the host is its own name');
+});
+
+test('a container whose compose.yaml sets no RELAY_IN_CONTAINER is still a container, by the image\'s own code', () => {
+  const io = fakeIo({ env: { RELAY_IN_CONTAINER: '' }, files: { '/opt/building58/package.json': JSON.stringify({ version: '0.6.0' }) } });
+  const a = collect(io, live());
+  assert.deepStrictEqual([a.where.container, a.where.memoryGb, a.where.cpus, a.build.image && a.build.image.tag], [true, 12, 6, 'v0.7.1']);
 });
 
 test('the answer holds no key, even when the environment has one', () => {
