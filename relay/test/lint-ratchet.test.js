@@ -43,6 +43,6 @@ test('no count in eslint-suppressions.json is higher than at the merge base with
   assert.deepStrictEqual(raised(before, after), [], 'Do not raise a count in ' + FILE + ' or run --suppress-all to pass lint. Delete the new comment, or fix the problem lint names.');
 });
 
-test('the lint script is plain eslint ., so no flag skips the suppressions check', () => {
-  assert.strictEqual(require('../../package.json').scripts.lint, 'eslint .');
+test('the lint script is plain eslint . on Bun, so no flag skips the suppressions check', () => {
+  assert.strictEqual(require('../../package.json').scripts.lint, 'bun --bun eslint .');
 });

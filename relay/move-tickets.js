@@ -3,7 +3,7 @@
 // room files itself. It runs gh, and no model. The closed tickets stay behind, saved to a file for history.
 //
 //
-//   node relay/move-tickets.js --to owner/repo [--state <folder>] [--channel office] [--folder <repo folder>] [--dry-run]
+//   bun relay/move-tickets.js --to owner/repo [--state <folder>] [--channel office] [--folder <repo folder>] [--dry-run]
 //
 // --state is the room's state folder (default ~/.office-world). The issues are signed with the key in that
 // folder (github-store.key), so the room that reads them must use the same folder or a copy of that key. RELAY_TICKET_KEY in the environment wins over the key file, and is the same on
@@ -21,7 +21,7 @@
 //   4. Blockers are set by their new issue numbers. A blocker that is closed is left out, since it no
 //      longer blocks, and so is one that did not move.
 //
-//   node relay/move-tickets.js --to owner/repo --refolder <old folder> --folder <new folder> [--state <folder>] [--dry-run]
+//   bun relay/move-tickets.js --to owner/repo --refolder <old folder> --folder <new folder> [--state <folder>] [--dry-run]
 //
 // Changes the repo folder of each open ticket in those issues from the old folder to the new one, as when
 // a room moves into a container and the repo moves from /Users/me/code/repo/app to /home/node/repos/app.
@@ -96,7 +96,7 @@ function cli(argv) {
   const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
   const to = opt('--to'), stateDir = path.resolve(opt('--state', path.join(os.homedir(), '.office-world'))), channel = opt('--channel', 'office');
   const folder = opt('--folder') ? path.resolve(opt('--folder')) : null;
-  if (!to || !/^[\w.-]+\/[\w.-]+$/.test(to)) { console.error('Usage: node relay/move-tickets.js --to owner/repo [--state <folder>] [--channel office] [--folder <repo folder>] [--dry-run]'); process.exit(2); }
+  if (!to || !/^[\w.-]+\/[\w.-]+$/.test(to)) { console.error('Usage: bun relay/move-tickets.js --to owner/repo [--state <folder>] [--channel office] [--folder <repo folder>] [--dry-run]'); process.exit(2); }
   const store = require('./ticket-stores/github.js').open({ repo: channel + '=' + to, keyFile: path.join(stateDir, 'github-store.key'), folder: folder || undefined, cacheMs: 0 });
   if (opt('--refolder')) {
     if (!folder) { console.error('Say the new folder with --folder.'); process.exit(2); }

@@ -20,7 +20,7 @@ const root = path.join(__dirname, '..', '..');
 const STUBS = {
   docker: '#!/bin/sh\n[ "$1 $2" = "compose logs" ] && printf "Repos: none\\nSkills: none\\n"\nexit 0\n',
   curl: '#!/bin/sh\nexit 0\n',
-  node: '#!/bin/sh\n[ "$1" = "-p" ] && { echo 24; exit 0; }\necho "NODE $*"\nexit 0\n',
+  bun: '#!/bin/sh\n[ "$1" = "-e" ] && { echo 1; exit 0; }\necho "BUN $*"\nexit 0\n',
   npm: '#!/bin/sh\nexit 0\n',
   open: '#!/bin/sh\necho OPENED "$@"\n',
 };
@@ -66,8 +66,8 @@ test('with no display, it prints the ssh -L command and does not say a browser w
   assert.doesNotMatch(out, /Your browser will open/);
 });
 
-test('with no display, the Node helper gets the port and --no-open', { skip }, () => {
-  assert.match(run(true), /NODE relay\/github-app\.js create --env \.env --port 47123 --no-open/);
+test('with no display, the Bun helper gets the port and --no-open', { skip }, () => {
+  assert.match(run(true), /BUN relay\/github-app\.js create --env \.env --port 47123 --no-open/);
 });
 
 test('with no display, it prints the room tunnel and the links, and opens nothing', { skip }, () => {

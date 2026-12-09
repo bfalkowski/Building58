@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { spawn, spawnSync } = require('child_process');
 const { slots, STALE_MS } = require('./slots.js');
-const { until, relay, makeRepo } = require('./helpers.js');
+const { until, relay, makeRepo, node: NODE } = require('./helpers.js');
 
 const tempDir = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'office-slots-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 const runEnv = (extra) => { const env = { ...process.env, ...extra }; delete env.NODE_TEST_CONTEXT; return env; };
@@ -214,7 +214,7 @@ test('the pool is as big as the computer has cores, unless TEST_SLOTS says other
 test('on a Node with no os.availableParallelism, any node a session runs still starts, and a test file counts the cores another way', (t) => {
   const dir = tempDir(t), old = path.join(dir, 'old-node.js'), gate = path.join(__dirname, 'slot-gate.js');
   fs.writeFileSync(old, 'delete require("os").availableParallelism;\n');
-  const node = (extra) => spawnSync(process.execPath, ['--require', old, '--require', gate, '-e', 'console.log(require("./relay/test/slots.js").sizeOf(undefined))'],
+  const node = (extra) => spawnSync(NODE(), ['--require', old, '--require', gate, '-e', 'console.log(require("./relay/test/slots.js").sizeOf(undefined))'],
     { cwd: path.join(__dirname, '..', '..'), env: runEnv({ TEST_SLOTS: '', TEST_SLOTS_DIR: path.join(dir, 'slots'), ...extra }), encoding: 'utf8' });
   const plain = node({});
   assert.strictEqual(plain.status, 0, plain.stderr);
@@ -231,7 +231,7 @@ test('the slot gate makes the test files of any node --test run share the slots'
   for (const n of ['a', 'b', 'c']) fs.writeFileSync(path.join(project, n + '.test.js'), body);
   const run = (slotsSetting) => {
     fs.writeFileSync(log, '');
-    const r = spawnSync(process.execPath, ['--test'], { cwd: project, encoding: 'utf8', env: runEnv({ NODE_OPTIONS: '--require=' + JSON.stringify(path.join(__dirname, 'slot-gate.js')), TEST_SLOTS: slotsSetting, TEST_SLOTS_DIR: slotDir, TIMES: log }) });
+    const r = spawnSync(NODE(), ['--test'], { cwd: project, encoding: 'utf8', env: runEnv({ NODE_OPTIONS: '--require=' + JSON.stringify(path.join(__dirname, 'slot-gate.js')), TEST_SLOTS: slotsSetting, TEST_SLOTS_DIR: slotDir, TIMES: log }) });
     assert.strictEqual(r.status, 0, r.stdout + r.stderr);
     const spans = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => l.split(' ').map(Number)).sort((x, y) => x[0] - y[0]);
     assert.strictEqual(spans.length, 3);
@@ -248,7 +248,7 @@ test('a node --test run inside a test file that holds the last slot does not wai
   fs.writeFileSync(path.join(inner, 'inner.test.js'), 'require("node:test")("inner", () => {});\n');
   fs.writeFileSync(path.join(outer, 'outer.test.js'), 'const { spawnSync } = require("child_process"); const assert = require("node:assert");\n'
     + 'require("node:test")("runs the inner tests", () => { const env = { ...process.env }; delete env.NODE_TEST_CONTEXT; const r = spawnSync(process.execPath, ["--test"], { cwd: ' + JSON.stringify(inner) + ', env, encoding: "utf8", timeout: 20000 }); assert.strictEqual(r.status, 0, r.stdout + r.stderr); });\n');
-  const r = spawnSync(process.execPath, ['--test'], { cwd: outer, encoding: 'utf8', timeout: 30000, env: runEnv({ NODE_OPTIONS: '--require=' + JSON.stringify(path.join(__dirname, 'slot-gate.js')), TEST_SLOTS: '1', TEST_SLOTS_DIR: path.join(dir, 'slots') }) });
+  const r = spawnSync(NODE(), ['--test'], { cwd: outer, encoding: 'utf8', timeout: 30000, env: runEnv({ NODE_OPTIONS: '--require=' + JSON.stringify(path.join(__dirname, 'slot-gate.js')), TEST_SLOTS: '1', TEST_SLOTS_DIR: path.join(dir, 'slots') }) });
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
 });
 
@@ -261,10 +261,10 @@ test('a session the room starts gets the slot gate through NODE_OPTIONS, unless 
   assert.ok(fs.existsSync(stub), 'the stub is written to the room\'s state folder');
   assert.deepStrictEqual(slotGate({}, state), { NODE_OPTIONS: '--require=' + JSON.stringify(stub) });
   assert.deepStrictEqual(slotGate({ TEST_SLOTS: '0' }, state), {}, 'TEST_SLOTS=0 leaves sessions as they were');
-  const ok = spawnSync(process.execPath, ['-e', 'process.stdout.write("started")'], { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '--require=' + JSON.stringify(stub) } });
+  const ok = spawnSync(NODE(), ['-e', 'process.stdout.write("started")'], { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '--require=' + JSON.stringify(stub) } });
   assert.strictEqual(ok.stdout, 'started', 'node starts with the stub');
   fs.writeFileSync(stub, fs.readFileSync(stub, 'utf8').replace(path.join(__dirname, 'slot-gate.js'), path.join(state, 'gone', 'slot-gate.js')));
-  const gone = spawnSync(process.execPath, ['-e', 'process.stdout.write("started")'], { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '--require=' + JSON.stringify(stub) } });
+  const gone = spawnSync(NODE(), ['-e', 'process.stdout.write("started")'], { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '--require=' + JSON.stringify(stub) } });
   assert.strictEqual(gone.stdout, 'started', 'node still starts when the gate is gone, as after a rollback to code without it');
 });
 

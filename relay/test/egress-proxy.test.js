@@ -140,6 +140,20 @@ test('a refusal written to the log file reaches the follower, once, and the file
   f.close();
 });
 
+test('a line that no file system event announces still reaches the follower', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'egress-'));
+  const real = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'egress-')), 'refused.log');
+  fs.writeFileSync(real, '');
+  fs.symlinkSync(real, path.join(dir, 'refused.log'));
+  let heard;
+  const line = new Promise((resolve) => { heard = resolve; });
+  const f = tail.follow(path.join(dir, 'refused.log'), (l) => heard(l));
+  fs.appendFileSync(real, 'a refusal the folder never hears of\n');
+  await line;
+  f.close();
+  assert.strictEqual(await line, 'a refusal the folder never hears of');
+});
+
 test('compose.yaml sends the room through the egress service, which holds no token and starts in log mode', () => {
   const text = fs.readFileSync(path.join(ROOT, 'compose.yaml'), 'utf8');
   const block = (name) => new RegExp('^  ' + name + ':\\n((?:    .*\\n|\\n)+)', 'm').exec(text)[1];

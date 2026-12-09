@@ -7,8 +7,9 @@
 #   1. .env from .env.example, readable only by you, with a random RELAY_KEY.
 #   2. Claude Code: a token from `claude setup-token`, or a Claude Console API key, pasted once.
 #   3. GitHub: the room's own GitHub App (relay/github-app.js create), then a link to install it. With no
-#      Node 24 or later on this computer, the helper runs in a container from the room's image, with this
-#      clone's relay/github-app.js copied in, so any image version works. It listens on 127.0.0.1 at
+#      Bun 1.4 or later and npm on this computer, the helper runs in a container from the room's image, with
+#      this clone's relay/github-app.js copied in. It runs there on node, which every image version has, so
+#      any image version works. It listens on 127.0.0.1 at
 #      SETUP_APP_PORT, 47123 unless you set it.
 #   4. ROOM_REPOS: the repos the room works on, as owner/name.
 #   5. ROOM_PLUGINS: whether to install the plugins the briefs use (plugins.json), only on a yes.
@@ -87,14 +88,14 @@ if [ -z "$(get GITHUB_APP_ID)$(get GH_TOKEN)" ]; then
   else
     ask GITHUB_APP_ID "Press Enter to start." >/dev/null
   fi
-  node_major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
-  if [ "$node_major" -ge 24 ] 2>/dev/null && command -v npm >/dev/null 2>&1 && npm ci --no-audit --no-fund --silent; then
-    node relay/github-app.js create --env "$ENV" --port "$APP_PORT" $(headless && echo --no-open)
+  bun_ok=$(bun -e 'const [a, b] = Bun.version.split(".").map(Number); console.log(a > 1 || (a === 1 && b >= 4) ? 1 : 0)' 2>/dev/null || echo 0)
+  if [ "$bun_ok" = 1 ] && command -v npm >/dev/null 2>&1 && npm ci --no-audit --no-fund --silent; then
+    bun relay/github-app.js create --env "$ENV" --port "$APP_PORT" $(headless && echo --no-open)
     install=""
   else
     image="ghcr.io/bfalkowski/building58:$(get BUILDING58_VERSION)"; [ "$image" = "ghcr.io/bfalkowski/building58:" ] && image="ghcr.io/bfalkowski/building58:latest"
     if curl -s -o /dev/null "http://127.0.0.1:$APP_PORT/" 2>/dev/null; then stop "Port $APP_PORT is in use. Free it, or run SETUP_APP_PORT=<another port> ./setup.sh"; fi
-    say "No Node 24 or later with npm here, or npm ci failed, so the GitHub step runs in a container. Getting $image..."
+    say "No Bun 1.4 or later with npm here, or npm ci failed, so the GitHub step runs in a container. Getting $image..."
     docker pull -q "$image" >/dev/null || stop "Could not download $image."
     docker rm -f "$HELPER" >/dev/null 2>&1 || true
     docker create --name "$HELPER" -p "127.0.0.1:$APP_PORT:$APP_PORT" --entrypoint node "$image" /tmp/github-app.js create --print --host 0.0.0.0 --port "$APP_PORT" $(headless && echo --no-open) >/dev/null || stop "Could not make the helper container."

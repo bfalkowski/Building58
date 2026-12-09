@@ -3,7 +3,7 @@
 // a classic token reaches every repo of the account. An App reaches only the repos it is installed on, reads
 // checks, and acts as its own bot, with tokens that last one hour.
 //
-//   node relay/github-app.js create --env <file> [--org <org>] [--name <name>] [--workflows]
+//   bun relay/github-app.js create --env <file> [--org <org>] [--name <name>] [--workflows]
 //     Runs GitHub's App manifest flow from this computer: a page on 127.0.0.1 sends the App's settings to
 //     GitHub, you press Create there, and GitHub sends back the App's id and private key, which go into the
 //     .env file as GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY (the key as base64, on one line). Then it says
@@ -110,7 +110,7 @@ function create(args) {
   const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
   const envFile = opt('--env');
   const print = args.includes('--print');
-  if (!envFile && !print) { console.error('Say which .env gets the App: node relay/github-app.js create --env <file>, or --print'); process.exit(2); }
+  if (!envFile && !print) { console.error('Say which .env gets the App: bun relay/github-app.js create --env <file>, or --print'); process.exit(2); }
   const port = Number(opt('--port')) || 0, host = opt('--host') || '127.0.0.1';
   const org = opt('--org'), name = opt('--name') || 'building58-room-' + crypto.randomBytes(3).toString('hex');
   const state = crypto.randomBytes(16).toString('hex');
@@ -157,6 +157,6 @@ function create(args) {
 if (require.main === module) {
   if (process.argv[2] === 'create') create(process.argv.slice(3));
   else if (process.argv[2] === 'sign-in') signIn(process.env).then((r) => console.log(JSON.stringify(r)), (e) => { console.error(e.message); process.exit(1); });
-  else { console.error('Usage: node relay/github-app.js create --env <file> [--org <org>] [--name <name>] [--workflows] [--no-open]'); process.exit(2); }
+  else { console.error('Usage: bun relay/github-app.js create --env <file> [--org <org>] [--name <name>] [--workflows] [--no-open]'); process.exit(2); }
 }
 module.exports = { jwt, keyOf, hostsYml, manifest, setEnv, signIn, ownerOf };

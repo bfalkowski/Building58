@@ -1,8 +1,8 @@
 // The weekly update check for the plugins pinned in plugins.json (the workflow in docs/plugin-updates.yml runs it).
 // It looks in each pinned plugin's marketplace for a newer version and, with --write, moves that one pin.
 //
-//   node relay/plugin-updates.js                      prints the updates, a JSON list, and changes nothing
-//   node relay/plugin-updates.js --write <name>       moves the pin of plugin <name> to the newest version
+//   bun relay/plugin-updates.js                      prints the updates, a JSON list, and changes nothing
+//   bun relay/plugin-updates.js --write <name>       moves the pin of plugin <name> to the newest version
 //   --market <name>=<folder>                          reads that marketplace from a folder instead of cloning its repo
 //   --file <path>                                     reads and writes another plugins.json
 //
