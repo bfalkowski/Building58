@@ -64,7 +64,7 @@ const OLD_LIMIT = /(?:^|[\r\n])[^\w\r\n]{0,6}(?:claude(?: ai)? )?usage limit rea
 const zoneFormats = new Map();
 function parts(ms, zone) {
   if (!zoneFormats.has(zone)) zoneFormats.set(zone, new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }));
-  const o = {};
+  const o: Record<string, number> = {};
   for (const p of zoneFormats.get(zone).formatToParts(ms)) o[p.type] = Number(p.value);
   return o;
 }

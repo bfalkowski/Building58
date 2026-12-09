@@ -67,7 +67,7 @@ function accept(req, socket, head, on) {
   socket.setTimeout(0);
   let over = false, heard = true;
   const write = (buf) => { if (!socket.destroyed && socket.writable) socket.write(buf); };
-  const end = (keep) => { if (over) return; over = true; clearInterval(beat); if (!keep) socket.destroy(); else setTimeout(() => socket.destroy(), 1000).unref(); on.closed(); };
+  const end = (keep?: boolean) => { if (over) return; over = true; clearInterval(beat); if (!keep) socket.destroy(); else setTimeout(() => socket.destroy(), 1000).unref(); on.closed(); };
   const conn = {
     send: (text) => write(frame(TEXT, Buffer.from(text))),
     close(code, why) {

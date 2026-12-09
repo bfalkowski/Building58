@@ -3,7 +3,7 @@
 // pending ask is saved again on each Autopilot tick, and none of those saves runs git fetch again.
 import { execFile } from 'child_process';
 
-const git = (cwd, args) => new Promise((resolve, reject) => execFile('git', ['-C', cwd].concat(args), { timeout: 20000 }, (e, out) => (e ? reject(e) : resolve(String(out)))));
+const git = (cwd: string, args: string[]): Promise<string> => new Promise((resolve, reject) => execFile('git', ['-C', cwd].concat(args), { timeout: 20000 }, (e, out) => (e ? reject(e) : resolve(String(out)))));
 
 const STEPS = (base = 'main') => 'Do these steps and push nothing else: 1. git fetch origin 2. git merge origin/' + base + ' 3. fix the files GitHub names as conflicting, keeping both sides of each conflict 4. run the suite in the foreground, not in the background 5. push the merge with a plain git push. Not fixes for the review\'s follow-up findings.';
 

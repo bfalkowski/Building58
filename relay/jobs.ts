@@ -86,7 +86,7 @@ function commandOf(args) {
 }
 
 function track(prev, sample, now) {
-  const cpus = sample.cpus || {};
+  const cpus: Record<string, number> = sample.cpus || {};
   if (!prev) return { activeAt: now, windowAt: now, gained: 0, cpus, size: sample.size };
   const next = Object.assign({}, prev, { cpus, size: sample.size });
   for (const [pid, ms] of Object.entries(cpus)) next.gained += Math.max(0, ms - (prev.cpus[pid] || 0));
@@ -111,7 +111,7 @@ function outputSize(pid, done) {
   });
 }
 
-function end(table, bridgePid, pid, kill) {
+function end(table, bridgePid, pid, kill?) {
   if (!jobsUnder(table, bridgePid).some((j) => j.pid === pid)) return false;
   for (const p of treeOf(table, pid).reverse()) { try { (kill || process.kill)(p.pid, 'SIGTERM'); } catch (e) { continue; } }
   return true;

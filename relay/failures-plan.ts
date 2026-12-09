@@ -36,8 +36,8 @@ function cleared(p, key) {
 }
 
 function plan({ rooms, prs, now }) {
-  const out = [], by = new Map(prs.map((p) => [p.pr, p]));
-  const open = new Map(rooms.map((r) => [r.key, r]));
+  const out = [], by = new Map<string, any>(prs.map((p) => [p.pr, p]));
+  const open = new Map<string, any>(rooms.map((r) => [r.key, r]));
   for (const [key, links] of failing(prs)) {
     const room = open.get(key);
     if (!room && links.length >= MIN_PRS) out.push({ do: 'open', key, prs: links });

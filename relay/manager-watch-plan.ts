@@ -20,7 +20,7 @@
 
 const minutes = (ms) => Math.max(1, Math.round(ms / 60000));
 const who = (t) => t.ticket || 'Task ' + t.id;
-const finding = (key, kind, t, reason, say, about) => ({
+const finding = (key, kind, t, reason, say, about?) => ({
   key, kind, ticket: t.ticket || null, task: t.id || t.task || null, terminal: t.terminal || null, repo: t.repo || null, title: t.title || null, reason, say,
   about: about || { tasks: t.id || t.task ? [t.id || t.task] : [], tickets: t.ticket ? [t.ticket] : [], prs: t.pr ? [t.pr] : [] }
 });
