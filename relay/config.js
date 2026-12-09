@@ -12,7 +12,8 @@ const TABS = [
   { id: 'roles', label: 'Roles', about: 'Models, skills, the PM and the officers.' },
   { id: 'room', label: 'Room', about: 'Sessions and updates.' },
   { id: 'chat', label: 'Chat', about: 'Channels and huddles.' },
-  { id: 'advanced', label: 'Advanced', about: 'How often the relay checks GitHub and the Lead.' }
+  { id: 'advanced', label: 'Advanced', about: 'How often the relay checks GitHub and the Lead.' },
+  { id: 'about', label: 'About this room', about: 'What the room runs: code, image, runtime, limits. Read only.' }
 ];
 
 const SETTINGS = [

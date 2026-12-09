@@ -12,6 +12,7 @@ const { relay, makeRepo } = require('./helpers.js');
 const openapi = require('../../docs/openapi.json');
 
 const ROUTES = {
+  about: ['GET', '/about'],
   autopilot: ['POST', '/autopilot', { on: false }],
   chat: ['POST', '/chat', { text: 'hi' }],
   checkouts: ['POST', '/checkouts/abcdef/clean', {}],

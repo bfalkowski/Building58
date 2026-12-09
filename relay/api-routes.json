@@ -274,6 +274,13 @@
  },
  {
   "section": "routes",
+  "name": "getAbout",
+  "method": "GET",
+  "path": "/channels/{channel}/about",
+  "about": "About this room: what the running room is, read now. build (the relay's commit, tag and branch, the image's own code, package.json's version and versionMismatch, update), runtime (Bun, Node, Claude Code against its tested range, plugins against their pins), where (container, processor, memory and CPU limits, repos), identity (the GitHub login and its kind, the Claude sign-in kind; never a key or token), uptime (container, relay, session host, relayStarts, relayReloads), safety (rollback, trust level, paused, Tickets at once, WIP limit, Merges a day) and warnings. Only the person. A session's token gets 401."
+ },
+ {
+  "section": "routes",
   "name": "getAutopilot",
   "method": "GET",
   "path": "/channels/{channel}/autopilot",

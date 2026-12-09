@@ -52,6 +52,7 @@ function supervise(file) {
     const commit = guard ? rollback.head() : null;
     if (env.RELAY_TERMINAL !== '1' || !hostOnDisk()) delete env.RELAY_HOST_SOCKET;
     else if (hostGone()) { host = sessionHost.launch(); env.RELAY_HOST_SOCKET = host.socket; }
+    env.RELAY_STARTS = String((Number(env.RELAY_STARTS) || 0) + 1);
     const me = child = spawn(process.execPath, [file].concat(process.argv.slice(2)), { env, stdio: guard ? ['inherit', 'pipe', 'pipe'] : 'inherit', detached: true });
     const log = rollback.tail();
     if (guard) for (const [from, to] of [[me.stdout, process.stdout], [me.stderr, process.stderr]]) { from.setEncoding('utf8'); from.on('data', (d) => { log.push(d); to.write(d); }); }
