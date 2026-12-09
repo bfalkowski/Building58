@@ -20,7 +20,7 @@
 // you shows it (relay/needs-you-plan.js).
 //
 // The checks that say whether it is safe to type (an open menu, the trust question, the prompt sign) read the rows
-// in view of the session's headless screen (relay/screen.js), as the room page's terminal shows them, so text that
+// in view of the session's headless screen (relay/screen.ts), as the room page's terminal shows them, so text that
 // was cleared or drawn over does not count and text drawn with cursor moves does. The rows are read after each
 // output (t.shown, t.shownAt is how much output they include). A menu is hidden from the check from the moment
 // the room types an answer (forgetMenu) until the next output has been read, as the byte tail since the last key
@@ -35,23 +35,23 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const hook = require('./office-hook.js');
-const { heldCommit } = require('./on-main.js');
+const { heldCommit } = require('./on-main.ts');
 const leadTired = require('./lead-tired.js');
-const actTime = require('./act-time.js');
-const { replayOf } = require('./replay.js');
+const actTime = require('./act-time.ts');
+const { replayOf } = require('./replay.ts');
 const STATUS_LINE = { type: 'command', command: JSON.stringify(process.execPath) + ' ' + JSON.stringify(path.join(__dirname, 'status-line.js')), padding: 0 };
 const ROOM_TOOLS = ['bun', 'node'].flatMap((run) => ['Bash(' + run + ' relay/ticket.js:*)', 'Bash(' + run + ' ' + path.join(__dirname, 'ticket.js') + ':*)']);
 const link = require('./host-link.js');
-const screens = require('./screen.js');
+const screens = require('./screen.ts');
 const pause = require('./pause.js');
-const pausePlan = require('./pause-plan.js');
+const pausePlan = require('./pause-plan.ts');
 
 const ENABLED = process.env.RELAY_TERMINAL === '1';
 const CLAUDE = process.env.CLAUDE_CMD || 'claude';
-const priority = require('./priority.js');
+const priority = require('./priority.ts');
 const HOOK_KEY = 'sessions-use-their-token';
 const KEEP = 256 * 1024;
 const MAX_TERMINALS = 9;
@@ -66,7 +66,7 @@ const TAIL = 16 * 1024, SETTLED = 1500, AFTER_TRUST = 400;
 const { claim } = require('./lockfile.js');
 const sessionEnv = require('./session-env.js');
 const seatBoundary = require('./seat-boundary.js');
-const websocket = require('./websocket.js');
+const websocket = require('./websocket.ts');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const channels = new Map();
 function termsOf(channel) {
@@ -77,7 +77,7 @@ function termsOf(channel) {
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 const LOCAL_ADDRS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 function localOnly(req, port) {
-  const cf = require('./cf-access.js');
+  const cf = require('./cf-access.ts');
   const site = req.headers['sec-fetch-site'];
   if (!LOCAL_ADDRS.has(req.socket.remoteAddress)) return 'The terminal only answers this computer.';
   if (cf.ownerHere(req)) return site && site !== 'same-origin' && site !== 'none' ? 'The terminal only answers the room page served by this relay.' : null;
@@ -222,7 +222,7 @@ function useStart(channel, t, ticket) {
   if (t.lead && t.talked && UUID.test(t.sessionId)) { try { saveLead(channel, t); } catch (e) { console.error('Could not save the Lead: ' + e.message); } }
   saveSessions();
 }
-const { leadBrief } = require('./lead-brief.js');
+const { leadBrief } = require('./lead-brief.ts');
 const skills = require('./skills.js');
 const delivery = () => require('./delivery.js');
 const BRIEF_KEY = 'lead-brief', NOT_LEAD_KEY = (t) => 'no-longer-lead ' + t.id;
@@ -494,7 +494,7 @@ function start(channel, body, ctx, onExit, own) {
       ...(own && own.round ? { OFFICE_SEAT: '1', OFFICE_PLAY: path.join(__dirname, 'play.js') } : {})
     });
     if (own && own.round) { delete env.GAMES_REPO; delete env.GAMES_HOME; }
-    const cmd = priority.lowered(role, own && own.round ? seatBoundary.wrap([CLAUDE].concat(args), { seatDir: cwd, sessionId, stateDir: require('./state.js').dir() }) : [CLAUDE].concat(args));
+    const cmd = priority.lowered(role, own && own.round ? seatBoundary.wrap([CLAUDE].concat(args), { seatDir: cwd, sessionId, stateDir: require('./state.ts').dir() }) : [CLAUDE].concat(args));
     t.io = link.spawn({ id, cwd, env, cmd, cols, rows, meta: { channel, sessionId, token, cwd } }, { out: emitOut, exit: ended });
   }
   if (lead && (!kept || kept.owesBrief || (!resume && !adopted))) briefLead(channel, t);
@@ -650,7 +650,7 @@ function notSafeToType(t, brief) {
   if (question) return question;
   return t.shown.includes(SIGN) ? null : 'no_prompt';
 }
-const { asTyped } = require('./typed.js');
+const { asTyped } = require('./typed.ts');
 const CLEAR_PROMPT = '\x15';
 // Enter after a pause, since a TUI takes text and Enter that arrive together as a paste.
 const TYPE_SETTLE_DEFAULT = 300, TYPE_SETTLE_MAX = 60000;

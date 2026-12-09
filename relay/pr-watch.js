@@ -19,7 +19,7 @@
 // Each action is kept by PR, head commit and cause in RELAY_PR_WATCH_FILE, so a second look, or a look after a
 // restart, does not do it again. A task that Autopilot moves is left to it. The watch merges nothing.
 'use strict';
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
@@ -56,7 +56,7 @@ const number = (pr) => '#' + pr.split('/').pop();
 let ctx = null;
 const log = (text) => { if (ctx) ctx.log('PR watch: ' + text); };
 
-const conflictText = require('./conflict-text.js');
+const conflictText = require('./conflict-text.ts');
 const TEXT = {
   push: (pr, n) => 'Your checkout has ' + n + ' commit' + (n === 1 ? '' : 's') + ' that your PR ' + pr + ' does not have. Push them with a plain git push, so the PR holds all your work and gets its review.',
   conflict: (pr) => conflictText.first(pr),

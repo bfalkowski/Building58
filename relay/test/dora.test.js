@@ -1,8 +1,8 @@
-// The four DORA measures (relay/dora.js), from made-up Update records and main's red and green times.
+// The four DORA measures (relay/dora.ts), from made-up Update records and main's red and green times.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const dora = require('../dora.js');
+const dora = require('../dora.ts');
 
 const NOW = Date.parse('2026-12-02T12:00:00.000Z');
 const DAY = 24 * 3600000;

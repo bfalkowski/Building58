@@ -7,7 +7,7 @@
 // asked for gets a note that it is ready to close. It never closes a ticket, which is the person's, and it starts,
 // moves and merges nothing. It keeps its state in RELAY_MANAGER_RETRO_FILE.
 'use strict';
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');

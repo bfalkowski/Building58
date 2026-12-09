@@ -15,8 +15,8 @@ const WORDING_TICKET = 'CLAUDE.md and constitution updates';
 const fs = require('fs');
 const path = require('path');
 const { stateOf, failedOf } = require('./pipeline.js');
-const { heldBy } = require('./held-words.js');
-const { boardOrder } = require('./ticket-order.js');
+const { heldBy } = require('./held-words.ts');
+const { boardOrder } = require('./ticket-order.ts');
 
 function ciOf(rollup) {
   const state = stateOf(rollup);
@@ -255,7 +255,7 @@ const realOf = (f) => { try { return fs.realpathSync(f); } catch (e) { return pa
 const pullsRelay = (taskRepo, relayDir, taskBase, relayBranch) => {
   if (!taskRepo) return false;
   if (realOf(taskRepo) === realOf(relayDir)) return true;
-  const { githubOf } = require('./github-repo.js'), mine = githubOf(relayDir);
+  const { githubOf } = require('./github-repo.ts'), mine = githubOf(relayDir);
   return !!mine && githubOf(taskRepo) === mine && (taskBase || 'main') === (relayBranch || 'main');
 };
 

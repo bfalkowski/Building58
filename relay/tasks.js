@@ -14,7 +14,7 @@ const { EventEmitter } = require('events');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const terminal = require('./terminal.js');
 const delivery = require('./delivery.js');
@@ -195,7 +195,7 @@ function baseProblem(base) {
 }
 
 const creating = new Map();
-const { BUILDING } = require('./building-states.js');
+const { BUILDING } = require('./building-states.ts');
 const counts = (t) => BUILDING.includes(t.state) && !t.movedBackByRelay;
 const building = (channel, except) => tasksOf(channel).filter((t) => t !== except && counts(t) && (t.bringBack || terminal.find(channel, t.owner && t.owner.terminal))).length + (creating.get(channel) || 0);
 const atLimit = () => [409, { ok: false, error: 'wip_limit', message: wipLimit() + ' tasks are already being built. Finish one first, or raise the WIP limit in Settings.' }];

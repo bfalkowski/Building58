@@ -17,7 +17,7 @@
 // started and all passed (a flaky red, which that PR did not meet). Any other PR with a merge verdict waits. A person's own merge is not held.
 'use strict';
 const { oneLine } = require('./clean.js');
-const flake = require('./flake-plan.js');
+const flake = require('./flake-plan.ts');
 const pipeline = require('./pipeline.js');
 
 const RUN = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/actions\/runs\/(\d+)/;

@@ -1,10 +1,10 @@
 // A job is a command a session's claude started that still runs, such as npm test in the background
-// (relay/jobs.js). These check how a job is told from a helper, with command lines read from a real
+// (relay/jobs.ts). These check how a job is told from a helper, with command lines read from a real
 // room on 2026-11-08, and that relay/liveness.js calls a session out of its turn with one busy.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { isJob, parseEtime, parsePs, jobsUnder, treeOf, commandOf, track, isStuck, end, LONG } = require('../jobs.js');
+const { isJob, parseEtime, parsePs, jobsUnder, treeOf, commandOf, track, isStuck, end, LONG } = require('../jobs.ts');
 const { livenessOf } = require('../liveness.js');
 
 const BASH_TOOL = '/bin/zsh -c source /Users/ada/.claude/shell-snapshots/snapshot-zsh-1794111846202-3o197b.sh 2>/dev/null || true && setopt NO_EXTENDED_GLOB NO_NOMATCH && eval \'npm test\' < /dev/null && pwd -P >| /var/folders/x/T/claude-a1b2-cwd';

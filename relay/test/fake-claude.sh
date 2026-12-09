@@ -57,7 +57,7 @@ if [ -n "$FAKE_CLAUDE_SLOW_START" ]; then
   [ -n "$early" ] && echo "EARLY[$early]"
 fi
 # It draws its prompt again after each line it echoes, as a real one does after each turn and keeps it in view. The
-# relay reads the prompt sign from the rows in view (relay/screen.js), so a prompt drawn once at start would scroll away.
+# relay reads the prompt sign from the rows in view (relay/screen.ts), so a prompt drawn once at start would scroll away.
 # With FAKE_CLAUDE_NO_PROMPT set, it draws no prompt at start, as a relay that took a real one back after a
 # restart can keep only its status line. Like a real one, it draws its prompt when the terminal is resized,
 # and says REDRAWN so a test can count the redraws.
@@ -76,7 +76,7 @@ if [ -n "$FAKE_CLAUDE_SLOW_EXIT" ]; then
   trap 'trap "" HUP TERM; sleep "$slow_exit"; exit 0' HUP
 fi
 # /job starts a background job as the Bash tool does: a shell run with -c that sources Claude Code's shell
-# snapshot, here around a sleep of 60 seconds (relay/jobs.js). /nojob ends it. /helper starts a child that
+# snapshot, here around a sleep of 60 seconds (relay/jobs.ts). /nojob ends it. /helper starts a child that
 # is not a job, as Claude Code's caffeinate is.
 job=''
 # It reads keys raw, so the terminal's own 1024-byte line limit cuts nothing: only the rule below does.

@@ -1,8 +1,8 @@
 'use strict';
-// What a Dev is told about a PR that conflicts with main (relay/conflict-text.js).
+// What a Dev is told about a PR that conflicts with main (relay/conflict-text.ts).
 const test = require('node:test');
 const assert = require('node:assert');
-const text = require('../conflict-text.js');
+const text = require('../conflict-text.ts');
 
 const PR = 'https://github.com/acme/widgets/pull/7', HEAD = 'a'.repeat(40);
 

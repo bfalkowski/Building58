@@ -2,16 +2,16 @@
 // what relay/metrics.js samples, so the tests can run them on made-up data. build() makes the answer of
 // GET /metrics, and csv() the same numbers as rows. Only ids, times, counts, states and reason words go in:
 // a ticket's title or body, a prompt and a key never reach this file's answer, because each field is picked
-// here by name. The Lead section's failure channels are the room's jams of the kinds relay/failures-plan.js
+// here by name. The Lead section's failure channels are the room's jams of the kinds relay/failures-plan.ts
 // signs for a shared failure (main-red, flake-blocks, check-blocks); other jams the room signs, such as a
 // stuck job, show only in the stall table.
 'use strict';
 const runsOf = require('./autopilot-runs.js');
-const dora = require('./dora.js');
+const dora = require('./dora.ts');
 const findings = require('./findings-plan.js');
-const traceModes = require('./trace-modes.js');
-const skillSteps = require('./skill-steps.js');
-const failuresPlan = require('./failures-plan.js');
+const traceModes = require('./trace-modes.ts');
+const skillSteps = require('./skill-steps.ts');
+const failuresPlan = require('./failures-plan.ts');
 
 const KEEP_DAYS = 90;
 const EVERY_MS = 5 * 60 * 1000;

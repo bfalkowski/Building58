@@ -11,7 +11,7 @@
 // sessions guessed.
 'use strict';
 const fs = require('fs');
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const terminal = require('./terminal.js');
 const { claim } = require('./lockfile.js');

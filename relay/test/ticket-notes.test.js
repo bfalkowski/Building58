@@ -7,7 +7,7 @@ const { spawnSync } = require('child_process');
 const test = require('node:test');
 const assert = require('node:assert');
 const H = require('./helpers.js');
-const notes = require('../ticket-notes.js');
+const notes = require('../ticket-notes.ts');
 
 const PR = 'https://github.com/o/r/pull/7';
 const CLI = path.join(__dirname, '..', 'ticket.js');

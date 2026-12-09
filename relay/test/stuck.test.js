@@ -92,7 +92,7 @@ test('an open failure channel with no stuck item prompts on the heartbeat and is
 });
 
 test('open items are kept in the state folder, and a restart brings them back with their told mark', () => {
-  const file = require('../state.js').file('stuck.json', 'RELAY_STUCK_FILE');
+  const file = require('../state.ts').file('stuck.json', 'RELAY_STUCK_FILE');
   stuck.raise('t', { kind: 'main-red', id: 'main 1', text: 'Main is red' });
   const [item] = stuck.list('t');
   stuck.told('t', [item]);
@@ -106,7 +106,7 @@ test('open items are kept in the state folder, and a restart brings them back wi
 });
 
 test('a session item is not saved, since the session may end while the relay is down', () => {
-  const file = require('../state.js').file('stuck.json', 'RELAY_STUCK_FILE');
+  const file = require('../state.ts').file('stuck.json', 'RELAY_STUCK_FILE');
   stuck.raise('t', { kind: 'dev-idle', id: 'session abc', text: 'stuck' });
   stuck.raise('t', { kind: 'handed-over', id: 'pr x', text: 'waits' });
   assert.deepStrictEqual(JSON.parse(require('fs').readFileSync(file, 'utf8')).t.map((i) => i.id), ['pr x']);
@@ -114,7 +114,7 @@ test('a session item is not saved, since the session may end while the relay is 
 
 test('a file with junk loads what is good and drops the rest', () => {
   const fs = require('fs');
-  const file = require('../state.js').file('stuck.json', 'RELAY_STUCK_FILE');
+  const file = require('../state.ts').file('stuck.json', 'RELAY_STUCK_FILE');
   const good = { id: 'pr ok', kind: 'handed-over', text: 'ok', since: '2026-11-27T00:00:00.000Z', told: false };
   const load = (text) => { fs.writeFileSync(file, text); delete require.cache[require.resolve('../stuck.js')]; return require('../stuck.js'); };
   const mixed = load(JSON.stringify({ t: [good, { id: 5, kind: 'handed-over', since: good.since }, { id: 'pr a', kind: 'nope', since: good.since }, { id: 'pr b', kind: 'handed-over', since: 'not a date' }, null, 'x'], u: 'no' }));

@@ -19,18 +19,18 @@
 //   to the host:   { op: 'list' }, { op: 'spawn', id, cwd, env, cmd, cols, rows, meta },
 //                  { op: 'write', id, data (base64) }, { op: 'resize', id, cols, rows },
 //                  { op: 'hangup', id }, { op: 'kill', id, signal },
-//                  { op: 'end', id, pid }  ends one job of that session (relay/jobs.js), and only a job, never the session
+//                  { op: 'end', id, pid }  ends one job of that session (relay/jobs.ts), and only a job, never the session
 //   from the host: { op: 'list', version, sessions: [{ id, meta, cols, rows, exited, code, out (base64), jobs }] },
 //                  { op: 'out', id, data (base64) }, { op: 'exit', id, code },
 //                  { op: 'jobs', id, count, since, stuck: [{ pid, command, since }] }  when the commands its
-//                  claude started and that still run change, or one becomes stuck (relay/jobs.js). jobs in the list is the last of these, or null.
+//                  claude started and that still run change, or one becomes stuck (relay/jobs.ts). jobs in the list is the last of these, or null.
 'use strict';
 const { spawn } = require('child_process');
 const fs = require('fs');
 const net = require('net');
 const os = require('os');
 const path = require('path');
-const jobs = require('./jobs.js');
+const jobs = require('./jobs.ts');
 
 const KEEP = 256 * 1024;
 const BRIDGE = path.join(__dirname, 'pty-bridge.py');

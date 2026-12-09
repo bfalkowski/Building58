@@ -64,7 +64,7 @@
 // So when a saved message has waited REDRAW_AFTER on a screen with no prompt, the relay asks the session to
 // draw its screen again (terminal.redraw), at most once each REDRAW_EVERY for one session.
 'use strict';
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const terminal = require('./terminal.js');
 const pause = require('./pause.js');

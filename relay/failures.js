@@ -3,7 +3,7 @@
 // #failure-browser, and tells each blocked Dev and the Lead its name. When the first fix merges, the room tells
 // the others to take main, closes the tickets linked to the failure, and counts the channel as one jam in the
 // jam log. When the fix has merged and every blocked PR is done with the failure, or after 24 hours with no
-// post, the channel is archived. relay/failures-plan.js holds the rules as plain functions.
+// post, the channel is archived. relay/failures-plan.ts holds the rules as plain functions.
 //
 // The channel's state lives on its chat room (room.failure), so a restart keeps it:
 //   { key, prs, tickets, fixedBy, fixedAt, openedAt, jammed }
@@ -26,7 +26,7 @@ const gh = require('./gh.js');
 const jams = require('./jams.js');
 const mainCi = require('./main-ci.js');
 const { oneLine } = require('./clean.js');
-const plan = require('./failures-plan.js');
+const plan = require('./failures-plan.ts');
 
 const CLI = path.join(__dirname, 'ticket.js');
 const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/(\d+)$/;

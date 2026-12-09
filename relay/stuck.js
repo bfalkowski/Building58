@@ -6,7 +6,7 @@
 // list (relay/lead-check.js) and is woken when a new item has the Lead as owner.
 'use strict';
 const { EventEmitter } = require('events');
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const { claim } = require('./lockfile.js');
 const { oneLine } = require('./clean.js');

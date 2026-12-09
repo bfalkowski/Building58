@@ -2,7 +2,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { run } = require('../no-check.js');
+const { run } = require('../no-check.ts');
 
 const reopen = { act: 'reopen', track: { noCheckHead: 'h', noCheckSince: 99, reopenedHead: 'h' }, why: 'Closing and reopening.' };
 const deps = (over) => {

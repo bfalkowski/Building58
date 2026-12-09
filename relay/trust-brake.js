@@ -9,7 +9,7 @@ const terminal = require('./terminal.js');
 const reviews = require('./reviews.js');
 const autopilot = require('./autopilot.js');
 const { oneLine } = require('./clean.js');
-const plan = require('./trust-brake-plan.js');
+const plan = require('./trust-brake-plan.ts');
 
 const STALLS = new Set(['check', 'handoffs']);
 const DAY = 24 * 3600 * 1000;

@@ -3,7 +3,7 @@
 // in every session once 5 auto mode denials are counted in the shared config. The room holds every message
 // behind a menu, so it must tell Claude Code's own prompts from a question a Dev asks.
 //
-// A known prompt has a text to match on the rows in view (relay/screen.js) with their spaces taken out,
+// A known prompt has a text to match on the rows in view (relay/screen.ts) with their spaces taken out,
 // and a list of keys to try, safest first. Each key chooses what dismisses the prompt for good, or for now,
 // and none of them chooses Yes. A prompt not in the list is never answered: menuText gives its text and its
 // choices for Needs you and the Lead's look. Plain functions, so the tests run them without a relay.

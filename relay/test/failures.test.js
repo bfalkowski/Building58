@@ -1,6 +1,6 @@
 // T-465: one failing check on two PRs gets one shared chat channel, each blocked Dev is told its name, the first fix
 // to merge tells the others and closes the failure's ticket, and the channel is archived once nobody waits on
-// it. Through a real relay with a fake `claude` and a fake `gh` (relay/failures.js, relay/failures-plan.js).
+// it. Through a real relay with a fake `claude` and a fake `gh` (relay/failures.js, relay/failures-plan.ts).
 'use strict';
 const { execFileSync } = require('child_process');
 const fs = require('fs');

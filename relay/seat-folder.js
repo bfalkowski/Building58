@@ -6,7 +6,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const state = require('./state.js');
+const state = require('./state.ts');
 
 const ROOT = path.join(__dirname, '..');
 const ROLES = ['manager', 'security'];

@@ -1,7 +1,7 @@
-// The uptime, session host and restart numbers behind the Health floor of Metrics, made from what relay/room-host.js
+// The uptime, session host and restart numbers behind the Health floor of Metrics, made from what relay/room-host.ts
 // read. Plain functions with no side effects, so the tests run them on made-up data.
 //
-// The store (relay/health-plan.js) keeps two more things, saved with the 30 second points:
+// The store (relay/health-plan.ts) keeps two more things, saved with the 30 second points:
 //   run       { boot, starts, stopped }  when the container this relay lives in started, how many times a relay started
 //             in it, and whether the relay was told to stop (SIGTERM, which is what Docker sends) and has not started since
 //   restarts  [{ at, cause }]  each restart of the container, oldest first, the last 20
@@ -16,10 +16,10 @@
 //                      The last reading is the last point in the store, so it is at most 5 minutes old, and at once
 //                      for a kill (relay/room-health.js). The first run on a computer is no restart.
 // stopping(store)      marks the run as told to stop
-// view(store, o)       { uptime, host, restarts } for the answer: o is { boot, relayStart, host (relay/room-host.js hostOf),
+// view(store, o)       { uptime, host, restarts } for the answer: o is { boot, relayStart, host (relay/room-host.ts hostOf),
 //                      versions: { relay, host }, relaySessions, socketAnswers, restore }. The warnings are in words.
 'use strict';
-const plan = require('./health-plan.js');
+const plan = require('./health-plan.ts');
 
 const MINUTE = 60 * 1000;
 const SAME_BOOT_MS = 2 * MINUTE;

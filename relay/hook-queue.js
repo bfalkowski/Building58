@@ -1,5 +1,5 @@
 // Hooks that could not reach the relay wait here, in hook-queue.jsonl in the room's state folder
-// (relay/state.js), one line each. relay/office-hook.js adds a line when its post fails, and the
+// (relay/state.ts), one line each. relay/office-hook.js adds a line when its post fails, and the
 // relay takes the whole file when it starts, and again once a hook reaches it while the file is
 // there (relay/server.js). Each line says which relay it was for (to), and holds a hash of the
 // token or key it would have sent (auth), never the secret itself, so the relay applies only what it

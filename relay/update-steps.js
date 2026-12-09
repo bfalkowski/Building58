@@ -5,7 +5,7 @@
 // tested on their own.
 'use strict';
 const fs = require('fs');
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const tasks = require('./tasks.js');
 

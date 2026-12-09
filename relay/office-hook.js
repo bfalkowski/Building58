@@ -113,7 +113,7 @@ async function send(text) {
     r = await fetch(to, { method: 'POST', body, signal: AbortSignal.timeout(1000), headers: Object.assign({ 'Content-Type': 'application/json' }, auth) });
   } catch (e) { /* the relay is not running, or did not answer in time */ }
   if (!r) {
-    const queue = require('./hook-queue.js'), state = require('./state.js');
+    const queue = require('./hook-queue.js'), state = require('./state.ts');
     queue.append(state.dir(), { to, auth: queue.hash(OWN_URL ? process.env.OFFICE_TICKET_TOKEN : KEY), event });
   }
 }

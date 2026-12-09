@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const update = require('../loaded-once.js');
+const update = require('../loaded-once.ts');
 
 const ROOT = path.join(__dirname, '..', '..');
 const RUNS_FRESH_EACH_TIME = ['relay/office-hook.js'];

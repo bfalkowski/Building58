@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { nudgeText, noPrWhy, claimsMain } = require('../nudge.js');
-const { heldCommit } = require('../on-main.js');
+const { heldCommit } = require('../on-main.ts');
 const { summarize, onMainCommit } = require('../office-hook.js');
 
 const now = Date.parse('2026-11-25T12:00:00Z');

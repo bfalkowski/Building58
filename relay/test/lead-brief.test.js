@@ -17,11 +17,11 @@ const KINDS = [{}, { merge: true }, { autopilot: true }, { autopilot: true, merg
 const ALL = KINDS.concat(KINDS.map((k) => ({ ...k, order: true })));
 
 // Claude Code reads keys about 1024 bytes at a time and keeps only the last piece (T-34), so text that
-// could be that long goes in as one paste (relay/typed.js). The brief names full paths, so it grows with
+// could be that long goes in as one paste (relay/typed.ts). The brief names full paths, so it grows with
 // the checkout root, and it goes in as a paste from any root. Until T-85 it had to fit in one read.
 test('the Lead\'s brief goes in as one paste, whatever the length of the checkout root', () => {
-  const { leadBrief } = require('../lead-brief.js');
-  const { asTyped } = require('../typed.js');
+  const { leadBrief } = require('../lead-brief.ts');
+  const { asTyped } = require('../typed.ts');
   const pasted = (text) => asTyped(text) === '\x1b[200~' + text + '\x1b[201~';
   for (const length of [1, 120, 250, 1000]) {
     const root = path.join('/', 'r'.repeat(length - 1));
@@ -48,7 +48,7 @@ test('the Lead\'s brief goes in as one paste, whatever the length of the checkou
 // them too would tell the Dev twice (T-76). The Lead passes decisions on, and checks that Devs act on reviews.
 // The relay watches only the PRs of tasks, so a session with no task gets no reviews from it (T-244).
 test('the Lead\'s brief leaves reviews to the relay and checks that Devs act on them', () => {
-  const { leadBrief } = require('../lead-brief.js');
+  const { leadBrief } = require('../lead-brief.ts');
   for (const opts of ALL) {
     const brief = leadBrief(path.join(ROOT, 'relay'), opts);
     assert.doesNotMatch(brief, /Pass reviews/, 'it does not carry reviews: ' + JSON.stringify(opts));
@@ -62,7 +62,7 @@ test('the Lead\'s brief leaves reviews to the relay and checks that Devs act on 
 // (T-85), but it is kept under one read from a checkout root of 120 characters, so it stays short to
 // read after each /clear and compact. Merging on is the longest, and Autopilot replaces that part.
 test('every brief the Lead can get with Let the Lead set priority off is under 1344 bytes from a checkout root of 120 characters', () => {
-  const { leadBrief } = require('../lead-brief.js');
+  const { leadBrief } = require('../lead-brief.ts');
   const relayDir = path.join('/', 'r'.repeat(119), 'relay');
   for (const opts of KINDS) {
     const bytes = Buffer.byteLength(leadBrief(relayDir, opts));
@@ -73,14 +73,14 @@ test('every brief the Lead can get with Let the Lead set priority off is under 1
 // Let the Lead set priority adds one line and nothing else (relay/test/lead-order.test.js). With merging on
 // that passes 1024 bytes from a root of 120, and the paste test above covers it, so the line is kept short.
 test('the line for Let the Lead set priority stays under 128 bytes', () => {
-  const { ORDER } = require('../lead-brief.js');
+  const { ORDER } = require('../lead-brief.ts');
   assert.ok(Buffer.byteLength(ORDER) < 128, Buffer.byteLength(ORDER) + ' bytes');
 });
 
 // T-98: the Lead reviewed PR 42 with a subagent in its own session, which the Floor could not see. Every
 // brief sends it to the relay for a reviewer of its own, and the test above keeps each under 1024 bytes.
 test('the Lead\'s brief starts reviews through the relay, never in its own session', () => {
-  const { leadBrief } = require('../lead-brief.js');
+  const { leadBrief } = require('../lead-brief.ts');
   for (const opts of ALL) {
     const brief = leadBrief(path.join(ROOT, 'relay'), opts);
     assert.ok(brief.includes('ticket.js has move, tasks, task, start, stop, review <PR>'), JSON.stringify(opts));
@@ -92,7 +92,7 @@ test('the Lead\'s brief starts reviews through the relay, never in its own sessi
 // Lead has no route of its own to Needs you, so the Lead passes the post to the manager, who decides if the person
 // needs to know and writes the Needs you note (relay/manager-brief.js).
 test('the Lead\'s brief passes a post that a ticket needs a bake to the manager, and the manager\'s brief puts it on Needs you', () => {
-  const { leadBrief } = require('../lead-brief.js');
+  const { leadBrief } = require('../lead-brief.ts');
   const { managerBrief } = require('../manager-brief.js');
   for (const opts of ALL) {
     const brief = leadBrief(path.join(ROOT, 'relay'), opts);
@@ -244,7 +244,7 @@ test('the whole brief arrives from a checkout root of 250 characters', async (t)
     fs.copyFileSync(path.join(ROOT, f), path.join(root, f));
   }
   // With merging on it is the longest: past 1024 bytes from here.
-  const { leadBrief } = require('../lead-brief.js');
+  const { leadBrief } = require('../lead-brief.ts');
   assert.ok(Buffer.byteLength(leadBrief(path.join(root, 'relay'), { merge: true })) > 1024, 'the brief is long enough to be cut');
   const R = await relay({}, home, { root });
   t.after(R.stop);

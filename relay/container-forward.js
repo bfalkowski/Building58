@@ -36,7 +36,7 @@ if (process.env.GITHUB_APP_ID) {
   next.unref();
 }
 
-if (process.env.EGRESS_LOG) require('./egress-tail.js').follow(process.env.EGRESS_LOG, (line) => console.log(line));
+if (process.env.EGRESS_LOG) require('./egress-tail.ts').follow(process.env.EGRESS_LOG, (line) => console.log(line));
 
 const server = net.createServer((client) => {
   const to = net.connect(RELAY_PORT, '127.0.0.1');

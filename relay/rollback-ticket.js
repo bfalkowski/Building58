@@ -1,6 +1,6 @@
 // What the relay does when an Update went back to the last good commit (relay/rollback.js): it files one ticket in
 // Triage for the failed commit, kind bug, priority high. The ticket names the failed commit, the PRs it brought in, why
-// the check failed and the last lines the failed relay printed, with keys and tokens taken out (relay/scrub.js).
+// the check failed and the last lines the failed relay printed, with keys and tokens taken out (relay/scrub.ts).
 // A second rollback on the same commit, or on a later commit while the ticket of an earlier failure is still open (main is
 // still broken), adds a note to that ticket and files nothing. look is called by whatever sees
 // a rollback (relay/update.js, relay/relay-behind.js), may be called again and again, and does each thing once: the
@@ -8,13 +8,13 @@
 // room and failed commit, with the time of each rollback it has seen. A ticket the store refuses is tried again after
 // RETRY_MS. The alert to RELAY_ALERT_URL is its own ticket (1284). Tests: relay/test/rollback-ticket.test.js.
 'use strict';
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const tasks = require('./tasks.js');
 const chat = require('./chat.js');
 const steps = require('./update-steps.js');
 const { oneLine } = require('./clean.js');
-const { scrub } = require('./scrub.js');
+const { scrub } = require('./scrub.ts');
 
 const FILE = state.file('rollback-tickets.json', 'RELAY_ROLLBACK_TICKETS_FILE');
 const KEEP = 50;

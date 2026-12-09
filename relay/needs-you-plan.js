@@ -26,7 +26,7 @@
 // A relay is another relay on this room's state folder (relay/old-relays.js): { pid, file, port, started, paused, worker }.
 // desks is reviews that wait for a desk while the relay may stop no session: { prs, taken }, the longest wait first.
 // signIn is { at, who } while a Claude sign-in failure is kept (relay/pause.js signInOf), or null.
-// claude is the Claude Code the sessions run, from relay/claude-version.js: { version, oldest, newest, ok }.
+// claude is the Claude Code the sessions run, from relay/claude-version.ts: { version, oldest, newest, ok }.
 // skills is what relay/skills.js lacking() gives, or null: { roles: [{ role, names }], commands, differs: [{ id, want, have }] }, where
 // roles are the roles whose skills are not installed, commands install them (with docker compose exec in a container), and differs
 // are plugins installed at another version or commit than plugins.json pins, each side as { version, commit }.
@@ -48,7 +48,7 @@
 //   desks        reviews wait for a desk, and the relay may stop none of the sessions that hold them all
 //   main         the latest push run of CI on main failed, so Autopilot starts no new ticket on that branch
 //   oom          the system killed a program for lack of memory in the last day, from the room sample: one line with the last time
-//                or, when none was killed, memory held by programs at 85% of the limit or more for 5 minutes (relay/health-plan.js).
+//                or, when none was killed, memory held by programs at 85% of the limit or more for 5 minutes (relay/health-plan.ts).
 //                One item either way, with the top process groups by memory (input.memory, from relay/room-health.js).
 //   skills       a skill named in a role's settings is not installed, or a pinned plugin is installed at another version
 //                or commit: one line with the roles, the install commands and the versions, until it is put right
@@ -78,7 +78,7 @@
 //   triage       tickets wait in Triage for the person: one line, naming the ticket when one waits and giving the count
 //                when several do, with the next step: approve, or ask the PM to change them
 //   stuck        the relay told a session something, and no turn began after it
-//   stuck-job    a job of a session with no CPU and no new output for 30 minutes (relay/jobs.js): the line has an
+//   stuck-job    a job of a session with no CPU and no new output for 30 minutes (relay/jobs.ts): the line has an
 //                End it button, which ends that one process and not the session (relay/stuck-jobs.js)
 //   undelivered  a saved message for a running session has waited long, unless that session has another item
 //   copies       a task's checkout holds untracked iCloud copies of tracked files, named like them plus " 2"
@@ -95,7 +95,7 @@ const { oneLine, keepLines } = require('./clean.js');
 
 const DIFF_LIMIT = 6000;
 const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
-const { BUILDING } = require('./building-states.js');
+const { BUILDING } = require('./building-states.ts');
 const TRIAGE_WARN = 20;
 const BUSY = ['working', 'quiet', 'job'];
 const PERMISSION = /permission/i;

@@ -1,10 +1,10 @@
 // The checks that decide whether it is safe to type (an open menu, the trust question, the prompt sign) read the
-// rows in view of the session's screen (relay/screen.js), not the bytes it wrote. Stand-in sessions, fed real
+// rows in view of the session's screen (relay/screen.ts), not the bytes it wrote. Stand-in sessions, fed real
 // terminal output: no relay, no fake claude.
 const test = require('node:test');
 const assert = require('node:assert');
 const terminal = require('../terminal.js');
-const screens = require('../screen.js');
+const screens = require('../screen.ts');
 
 const MENU = 'Do you want to proceed?\r\n❯ 1. Yes\r\n  2. No\r\nEnter to confirm · Esc to cancel';
 const TRUST = 'Do you trust the files in this folder?\r\n❯ 1. Yes, I trust this folder\r\n  2. No, exit\r\n';

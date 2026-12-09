@@ -1,11 +1,11 @@
 // Samples the container for the Health floor of Metrics, every 30 seconds, with plain file reads: the cgroup
-// files (relay/room-memory.js, plus memory.peak) and /proc (relay/room-procs.js). The points, 14 days of them, are
-// kept by relay/health-plan.js in RELAY_HEALTH_FILE (health.json in the state folder), saved every 5 minutes, and at
+// files (relay/room-memory.ts, plus memory.peak) and /proc (relay/room-procs.js). The points, 14 days of them, are
+// kept by relay/health-plan.ts in RELAY_HEALTH_FILE (health.json in the state folder), saved every 5 minutes, and at
 // once when a sample sees the system kill a program, so a container that dies keeps its last minutes.
 // One sampler serves the Memory and Processes cards and the Needs you item for memory (relay/needs-you-plan.js).
-// Memory used is the memory the programs hold, not the file cache (see relay/health-plan.js). A machine without
+// Memory used is the memory the programs hold, not the file cache (see relay/health-plan.ts). A machine without
 // the cgroup memory files, such as a Mac, makes no sample, and the cards say there is no data.
-// The same sample reads the session host and the container's start from /proc (relay/room-host.js), and the restarts
+// The same sample reads the session host and the container's start from /proc (relay/room-host.ts), and the restarts
 // of the container are noted when the relay starts (relay/uptime-plan.js): a restart is a new container start time.
 // A relay told to stop (SIGTERM) saves that, so the next start reads the restart as a person's. The uptime and the
 // session host row are read every 30 seconds too, and kept until the next sample; they show without a cgroup.
@@ -15,14 +15,14 @@
 'use strict';
 const fs = require('fs');
 const os = require('os');
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const { claim } = require('./lockfile.js');
-const plan = require('./health-plan.js');
+const plan = require('./health-plan.ts');
 const metricsPlan = require('./metrics-plan.js');
-const roomMemory = require('./room-memory.js');
+const roomMemory = require('./room-memory.ts');
 const procs = require('./room-procs.js');
-const roomHost = require('./room-host.js');
+const roomHost = require('./room-host.ts');
 const uptime = require('./uptime-plan.js');
 
 const FILE = state.file('health.json', 'RELAY_HEALTH_FILE');

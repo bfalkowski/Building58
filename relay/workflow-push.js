@@ -14,7 +14,7 @@
 //   of(channel, id), waits(channel, id), reasonFor(channel, id, fallback), list(channel)
 'use strict';
 const { execFile } = require('child_process');
-const state = require('./state.js');
+const state = require('./state.ts');
 const { batchSsh } = require('./ref-mend.js');
 const files = require('./store.js');
 const { oneLine, keepLines } = require('./clean.js');

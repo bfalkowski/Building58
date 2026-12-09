@@ -5,7 +5,7 @@
 // it on its own.
 'use strict';
 const { COLUMNS, columnOf } = require('../office/board-model.js');
-const { heldBy } = require('./held-words.js');
+const { heldBy } = require('./held-words.ts');
 const { livenessOf, jobWords, stuckJobsOf, stuckJobWords } = require('./liveness.js');
 
 const minutes = (ms) => Math.max(0, Math.floor(ms / 60000));

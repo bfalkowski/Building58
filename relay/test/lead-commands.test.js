@@ -106,7 +106,7 @@ test('with Autopilot on and the rung on, tell, stop-command, bring-back and reru
 });
 
 test('the Lead\'s brief opens with keeping work moving, files stuck work as a jam ticket, and keeps its rules', () => {
-  const { leadBrief } = require('../lead-brief.js');
+  const { leadBrief } = require('../lead-brief.ts');
   const kinds = [{}, { merge: true }, { autopilot: true }, { unstick: true }, { autopilot: true, unstick: true }, { order: true, merge: true, unstick: true }];
   for (const opts of kinds) {
     const brief = leadBrief('/r/relay', opts);

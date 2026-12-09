@@ -7,7 +7,7 @@
 // runs (a tool it called) and result (what came back). Claude Code adds its own notes to a session's
 // prompts and tool results in <system-reminder> blocks, with the person's own rules and account. Those are
 // dropped, so a step holds only what the seat was told by the round and what it did. With { trace: true } the
-// same pass also counts a Dev's failure modes (relay/trace-modes.js), so a transcript is read once.
+// same pass also counts a Dev's failure modes (relay/trace-modes.ts), so a transcript is read once.
 // The names and skills it returns count a skill once per session (by its name after the last colon) when the seat
 // called it with the Skill tool, read its SKILL.md, or named it on a 'Skills run:' line of its own words or a command.
 // turns counts the seat's prompts, the brief included, and not a tool result.
@@ -16,8 +16,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const seatBoundary = require('./seat-boundary.js');
-const skillSteps = require('./skill-steps.js');
-const traceModes = require('./trace-modes.js');
+const skillSteps = require('./skill-steps.ts');
+const traceModes = require('./trace-modes.ts');
 
 const PRICES = [
   { model: 'claude-fable-5-1', input: 10, output: 50, cacheRead: 0.25 },

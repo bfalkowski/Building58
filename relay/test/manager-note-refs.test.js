@@ -1,8 +1,8 @@
 'use strict';
-// What a manager note names (relay/manager-note-refs.js), and when every ticket and PR it names is closed.
+// What a manager note names (relay/manager-note-refs.ts), and when every ticket and PR it names is closed.
 const test = require('node:test');
 const assert = require('node:assert');
-const { refsOf, settled } = require('../manager-note-refs.js');
+const { refsOf, settled } = require('../manager-note-refs.ts');
 
 const TEXT = 'Ticket 684\'s Dev has been idle 2 days. Ticket 816 and ticket 795 are closed. PR 815 needs npm run pm-brief-eval.';
 

@@ -37,7 +37,7 @@
 // starts it (relay/seats.js). With no roster there is no name, and the message says A reviewer.
 //
 // A push that is only a merge of main, with the PR's own changes the same as at the last review, starts no review and
-// is no round: relay/main-merge.js checks it, and the PR's record counts it in mainMerges.
+// is no round: relay/main-merge.ts checks it, and the PR's record counts it in mainMerges.
 //
 // Each PR gets at most MAX_AUTO_REVIEWS automatic reviews, the first one included. A push after that
 // waits on the person: the Floor says so, and the Lead gets a saved message. Get a review is the
@@ -59,7 +59,7 @@
 //
 // Like the terminal, the routes answer only the room page and its sessions on this machine, while RELAY_TERMINAL=1.
 'use strict';
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const terminal = require('./terminal.js');
 const pause = require('./pause.js');
@@ -73,11 +73,11 @@ const reviewHistory = require('./review-history.js');
 const prComments = require('./pr-comments.js');
 const { keepLines, oneLine } = require('./clean.js');
 const door = require('./gh.js');
-const conflictText = require('./conflict-text.js');
+const conflictText = require('./conflict-text.ts');
 const { PR_URL, prBrief, followBrief, followUps, followUpOwed } = require('../office/reviews.js');
 const config = require('./config.js');
 const pipeline = require('./pipeline.js');
-const mainMerge = require('./main-merge.js');
+const mainMerge = require('./main-merge.ts');
 const selfReview = require('./self-review.js');
 const seatSteps = require('./seat-steps.js');
 const fs = require('fs');

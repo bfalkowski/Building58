@@ -1,6 +1,6 @@
 // The Update record: one entry for each Update that ended, kept 90 days in RELAY_UPDATES_FILE (updates.json in
 // the state folder), and the times main's CI went red and green. relay/update.js writes an entry for each
-// Update, and relay/main-ci.js writes the red and green times. relay/dora.js makes the DORA measures of the
+// Update, and relay/main-ci.js writes the red and green times. relay/dora.ts makes the DORA measures of the
 // Metrics page from them (relay/metrics.js). An entry holds only ids and times:
 //   startedAt, endedAt  when the Update began and when it ended
 //   from, to            the commit it came from and the commit it went to
@@ -10,10 +10,10 @@
 //                       commit, merge time, its first commit's time, and the PR it reverts, if it is a revert
 // A step of the one-merge-at-a-time Update (RELAY_ROLLBACK=1) is an entry of its own.
 'use strict';
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const tasks = require('./tasks.js');
-const dora = require('./dora.js');
+const dora = require('./dora.ts');
 const { claim } = require('./lockfile.js');
 
 const KEEP_DAYS = 90;

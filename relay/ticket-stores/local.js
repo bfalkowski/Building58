@@ -18,7 +18,7 @@
 // A store only keeps tickets. The rules about them are in relay/tickets.js, and the checkout and
 // worker doing one are in relay/tasks.js, so none of that has to move when the store does.
 'use strict';
-const state = require('../state.js');
+const state = require('../state.ts');
 const files = require('../store.js');
 const { claim } = require('../lockfile.js');
 

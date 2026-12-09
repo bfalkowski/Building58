@@ -1,9 +1,9 @@
-// A Dev's commands run at a lower CPU priority (relay/priority.js); other roles run as they were.
+// A Dev's commands run at a lower CPU priority (relay/priority.ts); other roles run as they were.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
 const { spawnSync } = require('child_process');
-const priority = require('../priority.js');
+const priority = require('../priority.ts');
 
 const nice = ['/usr/bin/nice', '/bin/nice'].find((p) => require('fs').existsSync(p));
 

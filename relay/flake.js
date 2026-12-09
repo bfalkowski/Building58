@@ -8,7 +8,7 @@
 // tried again, and a log that names no test file gets no rerun, since the PR's own changes could not be checked. The records are kept in RELAY_FLAKE_FILE
 // (flake-reruns.json in the state folder), so a restart does not rerun a head again. See
 'use strict';
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const config = require('./config.js');
 const tasks = require('./tasks.js');
@@ -18,7 +18,7 @@ const jams = require('./jams.js');
 const pipeline = require('./pipeline.js');
 const failures = require('./failures.js');
 const { oneLine } = require('./clean.js');
-const plan = require('./flake-plan.js');
+const plan = require('./flake-plan.ts');
 
 const FILE = state.file('flake-reruns.json', 'RELAY_FLAKE_FILE');
 const MAX_LOG = 400000;

@@ -1,7 +1,7 @@
 // Stops what a done task left running. A test run (npm test) starts relays with their working folder in the
 // task's checkout, and one that nothing stopped holds its memory for good: on 2026-12-06 140 of them, some
 // 39 hours old, took 6.7 of the container's 8 GiB (T-1191). The rules for which processes are in the plan are in
-// relay/leftovers-plan.js, and the /proc or lsof reading and the stopping are in relay/leftovers.js.
+// relay/leftovers-plan.ts, and the /proc or lsof reading and the stopping are in relay/leftovers.js.
 //
 // A process is stopped when its working folder is in the checkout of a task that is done and no session runs in,
 // and no open task's checkout is deeper than that one. It happens

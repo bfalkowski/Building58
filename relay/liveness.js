@@ -11,7 +11,7 @@
 //   waiting  hooks say it waits on the person. Not stuck however long: the question is theirs.
 //   idle     hooks say its turn ended
 //   job      hooks say its turn ended, but a command it started still runs, such as npm test in the
-//            background (relay/jobs.js, which the session host runs). Busy, not idle: Autopilot does not
+//            background (relay/jobs.ts, which the session host runs). Busy, not idle: Autopilot does not
 //            count it as stalled, Update waits for it, and it is not safe to stop. A job with no CPU and
 //            no new output for 30 minutes is stuck, and does not count: the session is idle (stuckJobsOf).
 //   working  in a turn, and a hook came within the stall time

@@ -10,7 +10,7 @@ const PR = (n) => 'https://github.com/acme/widgets/pull/' + n;
 const tokenOf = (s) => until(() => { try { return { 'X-Office-Token': sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the token');
 
 test('the rung is in Settings, off by default, and in the Lead\'s brief only while it is on', async (t) => {
-  const { leadBrief, UNSTICK } = require('../lead-brief.js');
+  const { leadBrief, UNSTICK } = require('../lead-brief.ts');
   const off = leadBrief('/r/relay', {}), on = leadBrief('/r/relay', { unstick: true });
   assert.strictEqual(on.replace(UNSTICK, ''), off, 'the rung adds its line and changes nothing else');
   assert.ok(!/ticket\.js stuck/.test(off));

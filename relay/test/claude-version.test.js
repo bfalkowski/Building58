@@ -1,4 +1,4 @@
-// The Claude Code version check (relay/claude-version.js) and its line in Needs you (relay/needs-you-plan.js).
+// The Claude Code version check (relay/claude-version.ts) and its line in Needs you (relay/needs-you-plan.js).
 // The container image pins one Claude Code, and that pin must be the newest version the room was tested
 // with, so moving the pin also moves the tested range, in the same pull request.
 'use strict';
@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { compare, verdict, TESTED } = require('../claude-version.js');
+const { compare, verdict, TESTED } = require('../claude-version.ts');
 const { listOf } = require('../needs-you-plan.js');
 const ROOT = path.join(__dirname, '..', '..');
 
@@ -28,7 +28,7 @@ test('the version comes from the first words of claude --version', () => {
 test('the image pins the newest tested Claude Code, and compose.yaml does not pin another', () => {
   const docker = fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8');
   const pin = (docker.match(/^ARG CLAUDE_CODE_VERSION=(\S+)$/m) || [])[1];
-  assert.strictEqual(pin, TESTED.newest, 'move the pin and TESTED.newest in relay/claude-version.js together');
+  assert.strictEqual(pin, TESTED.newest, 'move the pin and TESTED.newest in relay/claude-version.ts together');
   assert.ok(compare(TESTED.oldest, TESTED.newest) <= 0);
   assert.ok(!/CLAUDE_CODE_VERSION/.test(fs.readFileSync(path.join(ROOT, 'compose.yaml'), 'utf8')));
 });

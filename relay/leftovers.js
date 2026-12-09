@@ -5,7 +5,7 @@
 'use strict';
 const fs = require('fs');
 const { execFile } = require('child_process');
-const { planOf, cwdOf } = require('./leftovers-plan.js');
+const { planOf, cwdOf } = require('./leftovers-plan.ts');
 
 const STOP_MS = 5000;
 const zombie = (pid) => { try { return /^\d+ \(.*\) Z /.test(fs.readFileSync('/proc/' + pid + '/stat', 'utf8')); } catch (e) { return false; } };

@@ -7,7 +7,7 @@
 // listOf() gives the Metrics page its list. When the tickets cannot be read it throws, and relay/metrics.js answers
 // moves: null. It takes { signal }: aborting it kills the gh read that list started.
 'use strict';
-const state = require('./state.js');
+const state = require('./state.ts');
 const files = require('./store.js');
 const { claim } = require('./lockfile.js');
 const tickets = require('./tickets.js');

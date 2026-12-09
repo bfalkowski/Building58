@@ -19,8 +19,8 @@
 const { spawn, execFile } = require('child_process');
 const os = require('os');
 const path = require('path');
-const state = require('./state.js');
-const { hookHint } = require('./office-hint.js');
+const state = require('./state.ts');
+const { hookHint } = require('./office-hint.ts');
 const { oneLine } = require('./clean.js');
 
 const RELAY = (process.env.RELAY_URL || 'http://localhost:8787').replace(/\/+$/, '');

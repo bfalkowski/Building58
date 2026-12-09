@@ -9,7 +9,7 @@
 //
 // Each line goes to stdout and, with EGRESS_LOG set, is appended to that file. The room's
 // forwarder (relay/container-forward.js) follows the file and prints its lines in the relay's log
-// (relay/egress-tail.js). Past EGRESS_LOG_MAX bytes (1 MiB) the file is moved to <file>.1 and a new one starts.
+// (relay/egress-tail.ts). Past EGRESS_LOG_MAX bytes (1 MiB) the file is moved to <file>.1 and a new one starts.
 // EGRESS_PORT sets the port (3128). The list is read once at start, so a change to it needs a new image.
 // The one list is relay/egress-hosts.json: to allow a host, add its name there and rebuild (docker compose up -d --build).
 'use strict';

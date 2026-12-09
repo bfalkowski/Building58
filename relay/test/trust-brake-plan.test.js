@@ -1,11 +1,11 @@
 'use strict';
-// The manager's brake (relay/trust-brake-plan.js): one step down from each level, never up, and the same
+// The manager's brake (relay/trust-brake-plan.ts): one step down from each level, never up, and the same
 // switches for each level as the Set level button on the room page.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { KEYS, LEVELS, levelOf, step } = require('../trust-brake-plan.js');
+const { KEYS, LEVELS, levelOf, step } = require('../trust-brake-plan.ts');
 
 test('each level goes one step down, never up, and level 0 and a custom mix have nowhere to go', () => {
   assert.strictEqual(step(LEVELS[0], true), null);
@@ -37,7 +37,7 @@ test('the levels are the page\'s levels', () => {
 
 test('the brake acts on kinds the watch really finds, handoffs included', () => {
   const { STALLS } = require('../trust-brake.js');
-  const { findings } = require('../manager-watch-plan.js');
+  const { findings } = require('../manager-watch-plan.ts');
   const limits = { buildingMs: 1, checkFails: 2, briefMs: 1, slotMs: 1, handoffs: 2, skipMs: 1 };
   const found = findings({ now: 1e12, limits, tasks: [{ id: 't1', ticket: 'T-1', state: 'building', slot: false, dev: 'live', movedAt: 1e12, since: 1e12, checks: [{ name: 'pipeline', heads: 2 }] }], seats: [], runs: [{ task: 't1', ticket: 'T-1', outcome: 'handed' }, { task: 't2', ticket: 'T-2', outcome: 'handed' }], ready: [] });
   for (const kind of STALLS) assert.ok(found.some((f) => f.kind === kind), kind);

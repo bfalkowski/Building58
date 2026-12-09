@@ -1,7 +1,7 @@
 // T-500: a PR red only on a known flaky test gets one rerun by the relay, a note on the flaky ticket and a flake-blocks
 // jam. A second red on the same head is not rerun: it goes to Needs you, or to a shared failure channel while the
 // Lead may unstick the board. Through a real relay with a fake `claude` and a fake `gh` (relay/flake.js,
-// relay/flake-plan.js).
+// relay/flake-plan.ts).
 'use strict';
 const { execFileSync } = require('child_process');
 const fs = require('fs');
@@ -10,8 +10,8 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, removeDir, sleep, until, writeAnswers } = require('./helpers.js');
-const plan = require('../flake-plan.js');
-const { heldBy } = require('../held-words.js');
+const plan = require('../flake-plan.ts');
+const { heldBy } = require('../held-words.ts');
 
 const url = (n) => 'https://github.com/acme/widgets/pull/' + n;
 const run = (n) => 'https://github.com/acme/widgets/actions/runs/' + n + '/job/1';

@@ -14,7 +14,7 @@ const { relay, makeRepo, until, sleep } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const PR = 'https://github.com/acme/widgets/pull/9';
-// Long enough to go in as one paste (PASTE_FROM in relay/typed.js), as a real review prompt does.
+// Long enough to go in as one paste (PASTE_FROM in relay/typed.ts), as a real review prompt does.
 const BRIEF = 'Review PR 9 for T-209. ' + 'Read every changed file, and check each claim in the PR. '.repeat(20);
 
 async function reviewerOn(dropEnter) {
