@@ -11,7 +11,7 @@ const { execFileSync, spawn } = require('child_process');
 const test = require('node:test');
 const assert = require('node:assert');
 const proxy = require('../egress-proxy.ts');
-const { relay, withoutRoom, bun, node, until, ROOT } = require('./helpers.js');
+const { relay, withoutRoom, bun, node, ROOT } = require('./helpers.js');
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-test-')));
 const BUN = bun();
