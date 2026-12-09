@@ -23,7 +23,7 @@ settings:
   # timeout command, so the script is in JavaScript. The run needs bun on PATH (.github/workflows/exhibit.yml
   # installs it), since the test files and the relays they start run on Bun.
   test_command: |-
-    npm ci --ignore-scripts --no-audit --no-fund &&
+    bun install --frozen-lockfile --ignore-scripts &&
     mkdir -p .exhibit/junit &&
     export RUN_FILE='
     const { spawn, execFileSync } = require("node:child_process");
@@ -72,7 +72,7 @@ kinds:
     match: ["docs/**", "**/*.md"]
     risk: low
     needs:
-      - probe: { name: openapi, run: "npm ci --ignore-scripts --no-audit --no-fund && bun relay/test/run.js relay/test/openapi.test.js" }
+      - probe: { name: openapi, run: "bun install --frozen-lockfile --ignore-scripts && bun relay/test/run.js relay/test/openapi.test.js" }
 
   # Flaky tests: 5 labeled defects (category "flaky test"). A sixth, D-066, review saw and left
   # for later, so it is a deferral and not in source. Each was a test that raced a timer or a
@@ -80,7 +80,7 @@ kinds:
   # file the PR added or changed three times at once, with no shared test slots, so the machine is
   # busy. It runs nothing when no such file changed. origin/main must be in the clone, as it is
   # with the workflow's fetch-depth 0. set -e makes any step that fails, such as git merge-base
-  # or npm ci, fail the probe, so it never passes without running the tests.
+  # or bun install, fail the probe, so it never passes without running the tests.
   # The match is the whole folder, wider than the files the defects' PRs changed, because a
   # flaky test can come in any new test file.
   relay-tests:
@@ -94,7 +94,7 @@ kinds:
             base="$(git merge-base HEAD origin/main)";
             files="$(git diff --name-only --diff-filter=AM "$base" HEAD | grep -E '^relay/test/[^/]+[.]test[.]js$' || true)";
             if [ -z "$files" ]; then echo "No relay test file was added or changed."; exit 0; fi;
-            npm ci --ignore-scripts --no-audit --no-fund > /dev/null;
+            bun install --frozen-lockfile --ignore-scripts > /dev/null;
             pids="";
             for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > "load-$i.log" 2>&1 & pids="$pids $!"; done;
             code=0; for p in $pids; do wait "$p" || code=1; done;
@@ -112,7 +112,7 @@ kinds:
       - probe:
           name: room-settings
           run: >-
-            npm ci --ignore-scripts --no-audit --no-fund > /dev/null &&
+            bun install --frozen-lockfile --ignore-scripts > /dev/null &&
             HOME="$(mktemp -d)" RELAY_ROLLBACK=1 RELAY_WORLD=office OFFICE_HOOK_URL=http://127.0.0.1:9/hook
             OFFICE_TICKET_TOKEN=probe OFFICE_ROOM_PROBE=1 CLAUDE_CODE_ROOM_PROBE=1
             bun test --timeout=120000 relay/test/room-env.test.js relay/test/rollback.test.js

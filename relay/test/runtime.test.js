@@ -31,7 +31,7 @@ test('a relay started on Node says the room runs on Bun, and stops with code 1',
   const r = onNode(home, await freePort());
   const code = await new Promise((resolve) => r.child.on('close', resolve));
   assert.strictEqual(code, 1, r.out);
-  assert.match(r.out, /^Building58 runs on Bun\. Install Bun 1\.4 or later \(https:\/\/bun\.sh\), then start the room with npm run office/m);
+  assert.match(r.out, /^Building58 runs on Bun\. Install Bun 1\.4 or later \(https:\/\/bun\.sh\), then start the room with bun run office/m);
 });
 
 test('a relay that an older supervisor starts on Node after Update runs, and asks for a restart on Bun', async (t) => {
@@ -39,7 +39,7 @@ test('a relay that an older supervisor starts on Node after Update runs, and ask
   const r = onNode(home, port, { RELAY_WORKER: '1' });
   t.after(() => { r.child.kill(); fs.rmSync(home, { recursive: true, force: true }); });
   await until(() => /Relay on http:\/\/127\.0\.0\.1:\d+, on Node \d/.test(r.out), 'the relay on Node to listen');
-  assert.match(r.out, /This relay runs on Node, since a supervisor from before Building58 moved to Bun started it\. Stop the room and start it again with npm run office/);
+  assert.match(r.out, /This relay runs on Node, since a supervisor from before Building58 moved to Bun started it\. Stop the room and start it again with bun run office/);
   const res = await fetch('http://127.0.0.1:' + port + '/health');
   assert.strictEqual(res.status, 200);
 });

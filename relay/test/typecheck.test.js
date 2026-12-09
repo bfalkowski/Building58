@@ -3,7 +3,7 @@
 // per-file counts in tsc-baseline.json, which may only go down. Also: a relay .mts file runs on Node with
 // no build step, syntax Node cannot strip always fails, run.js runs TypeScript test files, and Update's
 // check of a commit (checkCommit) finds a new type error without moving the folder. A file renamed with
-// git mv keeps its old count, Windows line ends parse, and a commit that changes package-lock.json is
+// git mv keeps its old count, Windows line ends parse, and a commit that changes bun.lock is
 // skipped, since its packages are not installed yet.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -136,7 +136,7 @@ test('checkCommit checks a commit in a worktree: a new type error is a problem, 
   assert.deepStrictEqual(found.problems, ['relay/b.js has 1 type errors, and ' + typecheck.BASELINE + ' allows 0']);
   assert.strictEqual(git(dir, 'rev-parse', 'HEAD'), clean, 'the folder stays where it was');
   assert.strictEqual(git(dir, 'worktree', 'list').split('\n').length, 1, 'the worktree is gone');
-  const locked = commit('package-lock.json', '{ "lockfileVersion": 3 }\n');
+  const locked = commit('bun.lock', '{ "lockfileVersion": 2 }\n');
   git(dir, 'checkout', '-q', clean);
-  assert.match((await typecheck.checkCommit(dir, locked)).skipped, /changes package-lock\.json/, 'its packages are not installed yet, so it is not checked');
+  assert.match((await typecheck.checkCommit(dir, locked)).skipped, /changes its lockfile/, 'its packages are not installed yet, so it is not checked');
 });

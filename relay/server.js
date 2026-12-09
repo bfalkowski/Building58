@@ -7,7 +7,7 @@
 
 if (process.env.RELAY_WORKER !== '1') {
   if (process.versions.bun) require('./supervisor.js').supervise(__filename);
-  else { console.error('Building58 runs on Bun. Install Bun 1.4 or later (https://bun.sh), then start the room with npm run office, or with bun relay/server.js.'); process.exitCode = 1; }
+  else { console.error('Building58 runs on Bun. Install Bun 1.4 or later (https://bun.sh), then start the room with bun run office, or with bun relay/server.js.'); process.exitCode = 1; }
   return;
 }
 
@@ -293,7 +293,7 @@ async function handle(req, res) {
   if (!authorized(req, url) && !tokenMay && agent && agent.role === 'manager' && agent.channel === m[1]) { problem(res, 403, 'forbidden', 'The manager\'s token reaches only what the watch and the brake need: its notes, lowering the trust level, the jam log, the metrics, filing and noting tickets, and the chat board. It cannot start, move, merge or close work, or change a setting.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && m[2] === '/jams') { problem(res, 403, 'person_only', 'Only the person writes or reads the jam log.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && m[2] === '/floor') { problem(res, 401, 'unauthorized', 'Only the Lead can read the floor.'); return; }
-  if (!authorized(req, url) && !tokenMay) { problem(res, 401, 'unauthorized', agent ? 'This session can only list and file tickets, and read and post on the chat board. Only a Lead you have let move the board can do that, and only one you have let start tickets can start one.' : (givenKey(req, url) ? 'That key is not this relay\'s key. Use the key the relay was started with (RELAY_KEY): the link npm run office prints has it, after key=.' : 'Send the relay key as "Authorization: Bearer <key>" or ?key=<key>, or open the room page with the key once to get its cookie.')); return; }
+  if (!authorized(req, url) && !tokenMay) { problem(res, 401, 'unauthorized', agent ? 'This session can only list and file tickets, and read and post on the chat board. Only a Lead you have let move the board can do that, and only one you have let start tickets can start one.' : (givenKey(req, url) ? 'That key is not this relay\'s key. Use the key the relay was started with (RELAY_KEY): the link bun run office prints has it, after key=.' : 'Send the relay key as "Authorization: Bearer <key>" or ?key=<key>, or open the room page with the key once to get its cookie.')); return; }
   let name = '';
   try { name = decodeURIComponent(m[1]); } catch { name = ''; }
   const rest = m[2] || '';
@@ -453,7 +453,7 @@ server.on('upgrade', (req, socket, head) => { upgrade(req, socket, head).catch((
 server.on('error', (err) => {
   if (err.code === 'EADDRINUSE') {
     console.error('Port ' + PORT + ' is already in use, probably by a relay that is still running.');
-    console.error('Stop it (find it with: lsof -i :' + PORT + '), or start this one on another port, for example: PORT=' + (PORT + 1) + ' npm run relay');
+    console.error('Stop it (find it with: lsof -i :' + PORT + '), or start this one on another port, for example: PORT=' + (PORT + 1) + ' bun run relay');
   } else {
     console.error('The relay could not start: ' + err.message);
   }
@@ -461,7 +461,7 @@ server.on('error', (err) => {
 });
 server.listen(PORT, HOST, async () => {
     console.log('Relay on http://' + HOST + ':' + PORT + ', on ' + (process.versions.bun ? 'Bun ' + process.versions.bun : 'Node ' + process.versions.node));
-    if (!process.versions.bun) console.log('This relay runs on Node, since a supervisor from before Building58 moved to Bun started it. Stop the room and start it again with npm run office to run it on Bun.');
+    if (!process.versions.bun) console.log('This relay runs on Node, since a supervisor from before Building58 moved to Bun started it. Stop the room and start it again with bun run office to run it on Bun.');
     const shown = process.stdout.isTTY || process.env.RELAY_STDOUT_TTY === '1';
     const keyFile = path.join(stateDir(), 'relay-key');
     if (shown) console.log('Key: ' + KEY + (KEY_GIVEN ? '' : '  (random; set RELAY_KEY to choose one)'));

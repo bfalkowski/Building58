@@ -11,7 +11,7 @@ pull requests.
 [![The room at night, from the Building58 trailer](docs/trailer.jpg)](https://bfalkowski.github.io/building58/)
 
 [Watch the trailer](https://bfalkowski.github.io/building58/) (79 seconds, with
-sound). The room makes it itself: `npm run trailer` records it, with its own 80s music. This cut
+sound). The room makes it itself: `bun run trailer` records it, with its own 80s music. This cut
 was also edited by hand after 1:00.
 
 A room is a world: a browser page with the API `window.run`. Other worlds can live in repos of
@@ -59,7 +59,7 @@ The room can run on a server with no screen, so it keeps working while your lapt
 To work on Building58 itself, run the relay straight from this clone. You need:
 
 - Bun 1.4 or later (https://bun.sh), which runs the room.
-- Node 24 or later, for Claude Code and the tools that still run on Node.
+- Node 24 or later, only to record the trailer (`bun run trailer`), which drives Chrome.
 - `git`.
 - `python3`. It runs each session's terminal, with Python's pty module, so the room runs on macOS or Linux.
 - [Claude Code](https://docs.claude.com/en/docs/claude-code), as `claude` on your `PATH`, and logged in.
@@ -69,22 +69,22 @@ To work on Building58 itself, run the relay straight from this clone. You need:
 - A repo for the work, with a GitHub remote you can push to.
 - Internet access: the page loads three.js and the terminal from CDNs.
 
-The demo (`npm run office:demo`) needs only Bun, a browser and internet access.
+The demo (`bun run office:demo`) needs only Bun, a browser and internet access.
 
 Each world runs on a relay of its own, with its own port and key, so one world's restart or key
 does not touch another:
 
 ```
-RELAY_KEY=key-one npm run office               # the office, on 8787: starts its relay and opens the page
-RELAY_KEY=key-one npm run office:demo          # the same, with pretend Claude Code sessions
-RELAY_KEY=key-one RELAY_ROOM_NAME='Room C' npm run office   # the link carries the room's name
-RELAY_KEY=key-two npm run world -- <folder>    # another world, on the port in its world.json
+RELAY_KEY=key-one bun run office               # the office, on 8787: starts its relay and opens the page
+RELAY_KEY=key-one bun run office:demo          # the same, with pretend Claude Code sessions
+RELAY_KEY=key-one RELAY_ROOM_NAME='Room C' bun run office   # the link carries the room's name
+RELAY_KEY=key-two bun run world -- <folder>    # another world, on the port in its world.json
 ```
 
 Each prints its link, for example `http://localhost:8787/office/?channel=office&key=key-one`.
 A world can live in a repo of its own and be linked in as a folder: the relay finds any folder
 with a `world.json`.
-`RELAY_KEY=pick-a-key npm run relay` still serves every world from one relay on 8787.
+`RELAY_KEY=pick-a-key bun run relay` still serves every world from one relay on 8787.
 
 To connect Claude Code to the room, see [office/README.md](office/README.md). Without the
 relay, serve the folder (`python3 -m http.server`) and open `office/`. The room works on its own,
@@ -99,16 +99,19 @@ missing.
 
 ## Lint and test
 
-Install the packages once. A fresh clone runs `npm ci` first, and a Dev checkout finds the main checkout's `node_modules` with no install of its own:
+Install the packages once. A fresh clone runs `bun install` first, and a Dev checkout finds the main checkout's `node_modules` with no install of its own:
 
 ```
-npm ci
-npm run lint
-npm test
+bun install
+bun run lint
+bun run test
 ```
+
+Use `bun run test`, not `bun test`. `bun run test` runs `relay/test/run.js`, which gives each file its home
+folder, its timeout and its test slot. `bun test` alone runs every file in one process without them.
 
 The tests need `python3` and `git`. Lint checks for mistakes only, not style, so long lines are fine.
-`npm test` runs each test file with its own empty home folder, so the tests never touch your
+`bun run test` runs each test file with its own empty home folder, so the tests never touch your
 room's files, and several checkouts can run it at the same time. Each run starts up to 6 files at
 once (`TEST_JOBS` sets it), and all runs on one computer share one test slot for each core
 (`TEST_SLOTS` sets the number, `0` turns the limit off, and a value that is not a whole number counts as
@@ -123,7 +126,7 @@ its slot. A file that has not ended after 10 minutes (`TEST_FILE_SECONDS` sets i
 everything it started, and fails, so one stuck file cannot hang the run. A file that has ended, but
 whose output a process it started still holds 5 seconds later, also fails at once, with a message
 that says so. A file you run with `bun test` yourself gets your own home folder.
-In the room, the browser tests (`npm run test:browser`) share a budget of 4 browsers (`BROWSER_SLOTS` sets it,
+In the room, the browser tests (`bun run test:browser`) share a budget of 4 browsers (`BROWSER_SLOTS` sets it,
 `0` turns it off): a file takes one slot before it launches Chromium and gives it back when its browser closes,
 and one that finds all 4 taken prints `Waiting for a browser slot in this room`. A run of only browser files
 starts 3 at a time there, so two runs fit together. Outside the room, and on CI, there is no budget and a run keeps 6.
@@ -134,17 +137,17 @@ Bun, as every test does. Install that browser once, then run them:
 
 ```
 npx playwright-core install chromium
-npm run test:browser
+bun run test:browser
 ```
 
 A failed test leaves a screenshot and the page's console in `test-results/browser/`.
 
-GitHub runs lint and `npm test` on every pull request, and the room's browser tests on a pull request that touches the page (and on every push to main), on Bun, as jobs that run side by side on arm64 Linux runners, the cheaper kind. A pull request waits for the slowest job, not for all of them in a row. A last job named `pipeline`, the check `main` requires, passes when every job passed or was skipped. Once a week, and when you press Run workflow on the CI workflow in Actions, GitHub runs every job, the browser tests too. Each push to `main` runs what a pull request runs, since two pull requests that each passed can break `main` when they merge close together. The room shows a red `main`. In the room, an automatic review waits until a pull request's
-pipeline is green. A separate Audit workflow runs `npm audit`
+GitHub runs lint and `bun run test` on every pull request, and the room's browser tests on a pull request that touches the page (and on every push to main), on Bun, as jobs that run side by side on arm64 Linux runners, the cheaper kind. A pull request waits for the slowest job, not for all of them in a row. A last job named `pipeline`, the check `main` requires, passes when every job passed or was skipped. Once a week, and when you press Run workflow on the CI workflow in Actions, GitHub runs every job, the browser tests too. Each push to `main` runs what a pull request runs, since two pull requests that each passed can break `main` when they merge close together. The room shows a red `main`. In the room, an automatic review waits until a pull request's
+pipeline is green. A separate Audit workflow runs `bun audit`
 every Monday and when the libraries change.
 
-A pre-commit hook stops commits that add keys or passwords. `npm ci` turns it on, or run
-`npm run hooks` once, which needs no install. For a false alarm, put `secret-check: allow` on
+A pre-commit hook stops commits that add keys or passwords. `bun install` turns it on, or run
+`bun run hooks` once, which needs no install. For a false alarm, put `secret-check: allow` on
 that line. It looks for known patterns, so it can miss a secret, and `--no-verify` skips it. CI runs
 the same check on what each pull request adds, so a secret that gets past the hook still fails the
 `pipeline` check. The same hook then runs lint on the JavaScript files the commit changes, and stops
@@ -175,7 +178,7 @@ Put what a comment would say in its own place instead:
 - History, such as a ticket number or why a change was made, goes in the pull request.
 
 The comments that were there when the rule came in are counted, per file, in
-`eslint-suppressions.json`. `npm run lint` and CI read that file on their own. The counts only go
+`eslint-suppressions.json`. `bun run lint` and CI read that file on their own. The counts only go
 down:
 
 - A file with more comments than its count fails lint. ESLint then lists every comment in that
@@ -186,7 +189,7 @@ down:
   `eslint.config.js` or a merge that leaves the counts wrong, and check that no count went up.
 
 `relay/test/lint-ratchet.test.js` fails when a count is higher than at the merge base with main,
-so a `--suppress-all` that hides a new comment fails `npm test`. Only a person merges a change to
+so a `--suppress-all` that hides a new comment fails `bun run test`. Only a person merges a change to
 `eslint.config.js` or `eslint-local.js`: Autopilot and the Lead leave it to you.
 
 Your editor's ESLint may not read the suppressions file, so it can show every old comment.
@@ -195,7 +198,7 @@ Your editor's ESLint may not read the suppressions file, so it can show every ol
 
 How the room and the relay behave is in [the docs](https://docs.building58.ai), which are built in their own repo and are not kept current from this one. What the code does now is in the tests and in the header block at the top of each file. The relay's calls and routes are in
 [docs/openapi.json](docs/openapi.json), an OpenAPI 3.1 document with a version, which the relay serves at
-`/docs/openapi.json`. `npm run openapi` builds it from `relay/api-routes.json` and `relay/api-schemas.js`.
+`/docs/openapi.json`. `bun run openapi` builds it from `relay/api-routes.json` and `relay/api-schemas.js`.
 The rules for sessions are in [CLAUDE.md](CLAUDE.md) and [docs/constitution.md](docs/constitution.md).
 
 ## License

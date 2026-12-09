@@ -363,7 +363,7 @@ async function handle(req, res, channel, rest, ctx) {
   if (!route) { if (!/^\/checkouts(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown checkout route.'); return true; }
   const deny = terminal.localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
-  if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'Checkouts need the terminal. Start the relay with npm run office, or with RELAY_TERMINAL=1.'); return true; }
+  if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'Checkouts need the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
   const [, id] = route;
   let out;
   if (!id && req.method === 'GET') out = [200, { ok: true, checkouts: listOf(channel).map((c) => view(channel, c)) }];

@@ -464,7 +464,7 @@
   const redraw = () => { if (lastR) draw(lastR); };
   function why(r) {
     if (r.error === 'unauthorized') return 'The relay did not accept this tab. Open the tab again from the room page\'s Board.';
-    if (r.error === 'no_answer') return 'The relay is not answering. Start it with npm run office. This tab tries again every ' + POLL_MS / 1000 + ' seconds.';
+    if (r.error === 'no_answer') return 'The relay is not answering. Start it with bun run office. This tab tries again every ' + POLL_MS / 1000 + ' seconds.';
     return r.message || 'The relay could not list the tickets.';
   }
   let pushed = false;

@@ -25,7 +25,7 @@
 // fetched while an update waits joins it only when it passes the check too; when it fails, the update that
 // waits keeps the commit it had and says why. One merge at a time checks each merge before it goes in, and
 // stops at the first that fails, so the merges before it stay in. A commit with no tsconfig.json, one that
-// changes package-lock.json, or a folder with no TypeScript installed, is pulled without the check, and the
+// changes its lockfile, or a folder with no TypeScript installed, is pulled without the check, and the
 // log says so.
 //
 // It runs git on this computer, so like the terminal it answers only the room page on this machine,
@@ -216,7 +216,7 @@ function restartNow(ctx, channel, forced) {
     try { await fastForward(to); } catch (e) {
       await refusedAt(job.steps ? job.stepStartedAt : Date.parse(job.startedAt), job.steps ? stepFrom() : job.from, to);
       if (job.steps) return endLoop(ctx, stoppedBefore('the relay\'s folder could not fast-forward to ' + to.slice(0, 7) + ': ' + e.message), 'update_failed');
-      note(ctx, 'The restart was called off, since the relay\'s folder could not fast-forward to ' + to.slice(0, 7) + ': ' + e.message + (e.moved ? ' The folder is now on ' + to.slice(0, 7) + ' and the relay was not restarted. Run npm ci there by hand, then press Update.' : ' The folder is as it was.'), channel, 'update_failed');
+      note(ctx, 'The restart was called off, since the relay\'s folder could not fast-forward to ' + to.slice(0, 7) + ': ' + e.message + (e.moved ? ' The folder is now on ' + to.slice(0, 7) + ' and the relay was not restarted. Run bun install there by hand, then press Update.' : ' The folder is as it was.'), channel, 'update_failed');
       job = null; return;
     }
     if (forced) {
@@ -290,7 +290,7 @@ async function handle(req, res, channel, rest, ctx) {
   if (rest !== '/update') return false;
   const deny = terminal.localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
-  if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'Update needs the terminal. Start the relay with npm run office, or with RELAY_TERMINAL=1.'); return true; }
+  if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'Update needs the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
   let out;
   if (req.method === 'GET') out = [200, { ok: true, dir: DIR, branch: BRANCH, run: RUN, update: view(), note: lastNote, noteAt, reloads: lastReloads, steps: STEPPING(), rollback: rolledBack(), host: hostLink.gapWords() }];
   else if (req.method === 'POST') out = await update(await ctx.readJson(req), ctx, channel);
@@ -403,7 +403,7 @@ async function pageStep(ctx, step) {
     const prev = job.at ? job.steps[job.at - 1].sha : job.from;
     let back = 'Update went back to ' + prev.slice(0, 7) + ', so only that merge is out.';
     try { await rollback.checkoutAndInstall(prev, step.sha, r.why); } catch (e) {
-      if (e.moved) back = 'Update went back to ' + prev.slice(0, 7) + ', but its packages do not match: ' + e.message + ' Run npm ci in the relay\'s folder.';
+      if (e.moved) back = 'Update went back to ' + prev.slice(0, 7) + ', but its packages do not match: ' + e.message + ' Run bun install in the relay\'s folder.';
       else back = 'Update could not go back to ' + prev.slice(0, 7) + ', so the folder is on ' + step.sha.slice(0, 7) + ': ' + e.message;
     }
     await logUpdate({ startedAt: job.stepStartedAt, from: prev, to: step.sha, result: 'rolled_back' });

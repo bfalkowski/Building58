@@ -18,7 +18,7 @@
     "lint": "bun --bun eslint .",
     "typecheck": "bun relay/typecheck.js",
     "hooks": "git config core.hooksPath .githooks",
-    "prepare": "npm run hooks"
+    "prepare": "bun run hooks"
   },
   "engines": {
     "node": ">=24",

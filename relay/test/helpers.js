@@ -119,7 +119,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   // wait for a turn after the first unless a test sets RELAY_TOLD_HOLD_MS (relay/test/told-stuck.test.js).
   // The supervisor runs no rollback check, and so no git of its own, unless a test sets RELAY_ROLLBACK: '1'
   // (relay/test/rollback.test.js), as an office session's shell does.
-  // The relay runs on Bun, the bun on PATH (BUN, below), as npm run office starts it. A relay that says it runs on
+  // The relay runs on Bun, the bun on PATH (BUN, below), as bun run office starts it. A relay that says it runs on
   // anything else fails the test.
   // HOST is set here, so a HOST of your own (0.0.0.0, say) cannot move it off the address the test checks.
   // Nor does the room of the shell that runs the test reach the relay: see withoutRoom.

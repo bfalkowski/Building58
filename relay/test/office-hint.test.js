@@ -1,5 +1,5 @@
 'use strict';
-// What npm run office prints about the hooks (T-191). It runs the real relay/office.js against a
+// What bun run office prints about the hooks (T-191). It runs the real relay/office.js against a
 // stand-in relay that says a room page is on screen, so the script prints its hint and exits.
 // The default room is told how to add the hooks, without the key. A second room is told not to.
 // When no page is on screen, the link it prints has a placeholder, and only the browser gets the key.
@@ -77,7 +77,7 @@ test('with no room page on screen, the printed link has a placeholder, and only 
   assert.match(fs.readFileSync(opened, 'utf8'), new RegExp('&key=' + KEY + '$'), 'the browser was not given the key');
 });
 
-// The room's name on the link npm run office opens and prints (T-304). OPEN_CMD is a fake opener
+// The room's name on the link bun run office opens and prints (T-304). OPEN_CMD is a fake opener
 // that writes the link it was given to a file.
 function openedLink(env) {
   return new Promise((resolve) => {

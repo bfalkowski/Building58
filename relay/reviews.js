@@ -601,7 +601,7 @@ async function handle(req, res, channel, rest, rctx) {
   if (!lead && (rest !== '/reviews' || !['GET', 'POST'].includes(req.method))) { rctx.problem(res, 404, 'not_found', 'Unknown reviews route.'); return true; }
   const deny = terminal.localOnly(req, rctx.port);
   if (deny) { rctx.problem(res, 403, 'local_only', deny); return true; }
-  if (!terminal.ENABLED) { rctx.problem(res, 404, 'terminal_off', 'Automatic reviews need the terminal. Start the relay with npm run office, or with RELAY_TERMINAL=1.'); return true; }
+  if (!terminal.ENABLED) { rctx.problem(res, 404, 'terminal_off', 'Automatic reviews need the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
   if (lead) {
     if (!rctx.agent) { rctx.problem(res, 403, 'forbidden', 'Only the Lead asks here, with ticket.js review. Press Get a review on a session instead.'); return true; }
     const [status, out] = await leadReview(channel, await rctx.readJson(req), rctx.agent);

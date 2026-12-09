@@ -1,6 +1,6 @@
 name: Audit
 
-# Known vulnerabilities (CVEs) in the libraries the repo uses: npm audit reads package-lock.json, and the
+# Known vulnerabilities (CVEs) in the libraries the repo uses: bun audit reads bun.lock, and the
 # libraries the room page loads from a CDN are in devDependencies at the same versions
 # (relay/test/install-free.test.js checks that). It fails on a high or critical advisory, and GitHub emails
 # the repo's owner. It runs every Monday, since a new advisory needs no change here, on demand (Actions,
@@ -12,7 +12,7 @@ on:
     branches: [main]
     paths:
       - package.json
-      - package-lock.json
+      - bun.lock
       - office/index.html
       - office/look.js
       - .github/workflows/audit.yml
@@ -25,12 +25,11 @@ permissions:
 
 jobs:
   audit:
-    name: npm audit
+    name: bun audit
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-      - run: npm audit --audit-level=high
+      - name: install bun
+        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+      - run: bun audit --audit-level=high

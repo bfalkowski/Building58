@@ -3,7 +3,7 @@
 // Their processes run in the session host (relay/session-host.js, through relay/host-link.js), so a
 // relay restart leaves them running, and the new relay takes each one back as it was. Stopping the
 // relay for good ends them, and they come back with claude --resume when it starts (relay/sessions.js).
-// Off unless the relay starts with RELAY_TERMINAL=1, which `npm run office` sets.
+// Off unless the relay starts with RELAY_TERMINAL=1, which `bun run office` sets.
 // A start with role reviewer and a prompt (Get a review, no PR) types the reviewer's first step before the prompt,
 // when that skill is installed.
 //
@@ -905,7 +905,7 @@ function hookCheckoutInfo() {
   const c = hook.hookCheckout();
   const root = path.dirname(path.dirname(c.own));
   const dir = /^[\w@%+=:,./-]+$/.test(root) ? root : "'" + root.replace(/'/g, "'\\''") + "'";
-  return Object.assign(c, { fix: c.match ? null : 'cd ' + dir + ' && RELAY_KEY=<your relay key> npm run office:hooks' });
+  return Object.assign(c, { fix: c.match ? null : 'cd ' + dir + ' && RELAY_KEY=<your relay key> bun run office:hooks' });
 }
 
 const MAX_PROMPT = 8000;
@@ -938,7 +938,7 @@ function keys(req, socket, head, channel, id, port) {
   const refuse = (status, words, error, message) => websocket.refuse(socket, status, words, error, message);
   const deny = localOnly(req, port);
   if (deny) return refuse(403, 'Forbidden', 'local_only', deny);
-  if (!ENABLED) return refuse(404, 'Not Found', 'terminal_off', 'The terminal is off. Start the relay with npm run office, or with RELAY_TERMINAL=1.');
+  if (!ENABLED) return refuse(404, 'Not Found', 'terminal_off', 'The terminal is off. Start the relay with bun run office, or with RELAY_TERMINAL=1.');
   const t = find(channel, id);
   if (!t) return refuse(404, 'Not Found', 'no_terminal', 'No such session on this channel.');
   const held = guarded ? guarded(channel, t, 'input') : null;
@@ -964,8 +964,8 @@ async function handle(req, res, channel, rest, ctx) {
   const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (!ENABLED) {
-    if (req.method === 'GET' && rest === '/terminals') { ctx.send(res, 200, { ok: true, enabled: false, home: os.homedir(), message: 'Start the relay with npm run office (or RELAY_TERMINAL=1 npm run relay) to run Claude Code here.' }); return true; }
-    ctx.problem(res, 404, 'terminal_off', 'The terminal is off. Start the relay with npm run office, or with RELAY_TERMINAL=1.'); return true;
+    if (req.method === 'GET' && rest === '/terminals') { ctx.send(res, 200, { ok: true, enabled: false, home: os.homedir(), message: 'Start the relay with bun run office (or RELAY_TERMINAL=1 bun run relay) to run Claude Code here.' }); return true; }
+    ctx.problem(res, 404, 'terminal_off', 'The terminal is off. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true;
   }
   if (isFailed) {
     if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'Unknown terminal route.'); return true; }

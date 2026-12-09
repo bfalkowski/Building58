@@ -10,19 +10,19 @@ block at the top of each file.
 
 ## Run it
 
-Bun 1.4 or later, Node 24 or later (for Claude Code), `git`, `python3`, Claude Code (`claude` on your `PATH`, logged in) and the GitHub
-CLI (`gh`, logged in). Run `npm ci` once. The full list, and what each is for, is in
+Bun 1.4 or later, `git`, `python3`, Claude Code (`claude` on your `PATH`, logged in) and the GitHub
+CLI (`gh`, logged in). Run `bun install` once. The full list, and what each is for, is in
 [the main README](../README.md#without-docker).
 
 ```
-RELAY_KEY=pick-a-key npm run office
+RELAY_KEY=pick-a-key bun run office
 ```
 
 Open the link it prints if no browser opens. To try it without Claude Code, with three pretend
 sessions:
 
 ```
-RELAY_KEY=pick-a-key npm run office:demo
+RELAY_KEY=pick-a-key bun run office:demo
 ```
 
 Without the relay, open `office/` from any web server and press **Run a demo**.
@@ -36,7 +36,7 @@ From your own terminal: start the room as above and leave the page open, then ad
 `~/.claude/settings.json` once, and start a new Claude Code session.
 
 ```
-RELAY_KEY=pick-a-key npm run office:hooks
+RELAY_KEY=pick-a-key bun run office:hooks
 ```
 
 To take them out: `bun relay/office-hook.js --uninstall`. Add them again if you change the

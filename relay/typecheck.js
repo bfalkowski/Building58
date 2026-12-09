@@ -11,7 +11,7 @@
 // - tsc reports an error with no file, such as a bad setting in tsconfig.json.
 // relay/test/typecheck.test.js fails when a count in tsc-baseline.json is higher than at the merge base with main.
 //
-//   bun relay/typecheck.js           checks this checkout, as CI's pipeline job does (npm run typecheck)
+//   bun relay/typecheck.js           checks this checkout, as CI's pipeline job does (bun run typecheck)
 //   bun relay/typecheck.js --lower   lowers each count to what tsc finds now
 //
 // A file renamed with git mv since the merge base with origin/main keeps its old file's count (renames,
@@ -22,8 +22,9 @@
 //
 // Update (relay/update.js) runs checkCommit on the commit it would pull, in a worktree of the relay's
 // folder, before it moves the folder or restarts the relay, and refuses the Update when it has problems.
-// It uses the packages in the relay's own node_modules, so it does not check a commit whose
-// package-lock.json differs from the folder's: that commit's packages are not installed until the pull.
+// It uses the packages in the relay's own node_modules, so it does not check a commit whose lockfile
+// (bun.lock, or package-lock.json before it) differs from the folder's: that commit's packages are not
+// installed until the pull.
 // A commit with no tsconfig.json, and a folder with no TypeScript (the container image installs no dev
 // tools), are not checked either: checkCommit says it skipped and why. On Windows the node_modules link
 // is a junction, which needs no admin rights, and tsc's \r\n line ends are read like \n.
@@ -63,7 +64,7 @@ function parse(output) {
 
 function run(dir, tsc) {
   const bin = tsc || tscIn(dir);
-  if (!bin) return Promise.reject(new Error('TypeScript is not installed in ' + dir + '. Run npm ci.'));
+  if (!bin) return Promise.reject(new Error('TypeScript is not installed in ' + dir + '. Run bun install.'));
   return new Promise((resolve, reject) => {
     execFile(process.execPath, [bin, '-p', dir, '--noEmit', '--pretty', 'false'], { cwd: dir, maxBuffer: 64 * 1024 * 1024, timeout: 600000 }, (err, stdout, stderr) => {
       const found = parse(stdout);
@@ -142,8 +143,8 @@ async function checkCommit(dir, sha) {
   if (!(await has(CONFIG))) return { skipped: sha.slice(0, 7) + ' has no ' + CONFIG + '.' };
   const tsc = tscIn(dir);
   if (!tsc) return { skipped: 'TypeScript is not installed in ' + dir + '.' };
-  const sameLock = await git(dir, ['diff', '--quiet', 'HEAD', sha, '--', 'package-lock.json']).then(() => true, () => false);
-  if (!sameLock) return { skipped: sha.slice(0, 7) + ' changes package-lock.json, and its packages are not installed until the pull.' };
+  const sameLock = await git(dir, ['diff', '--quiet', 'HEAD', sha, '--', 'bun.lock', 'package-lock.json']).then(() => true, () => false);
+  if (!sameLock) return { skipped: sha.slice(0, 7) + ' changes its lockfile, and its packages are not installed until the pull.' };
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'b58-typecheck-'));
   const tree = path.join(tmp, 'tree');
   const link = path.join(tree, 'node_modules');

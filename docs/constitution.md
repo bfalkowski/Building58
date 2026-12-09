@@ -968,25 +968,28 @@ relay is not there, the hook keeps the event in `hook-queue.jsonl` in the room's
 The room runs on Bun 1.4 or later, at the version and checksum `docker/install-bun.sh` pins, and needs
 `python3`. There is no build step. Bun replaces Node for the room (ticket 1386), because it starts faster
 and runs all of TypeScript's syntax, and one runtime is less to keep than two: the relay started on Node
-says so and stops. Node stays only for what still needs it, Claude Code itself and the tools that have not
-moved yet, and goes as each one moves. A runtime npm package is
+says so and stops. Bun also installs the packages, from `bun.lock`. Node stays only for Claude Code in the
+container image and for the scripts that record the trailer and export baked scenes with Chrome, so
+`engines` still names it. A runtime npm package is
 allowed when it is named in this article with the reason it is worth it. The reason to keep the list
 short: each package is code that runs with the room's keys and a person's repos, and its authors
 are people the room does not know. A short list of chosen packages, at exact versions in
-`package-lock.json`, is a risk a person can read in one sitting. A long tree is not.
+`bun.lock`, is a risk a person can read in one sitting. A long tree is not.
 
 Choose in this order. A built-in Node module first. Then a package, for the work that is hard to get
 right by hand: parsing, storage, locking and protocols. Hand-built code last. Each package on the
 list below needs a reason that a person can defend to someone else.
 
 - A checkout needs no install of its own. A Dev checkout lives in `.worktrees/` inside the main
-  checkout, and Node looks for packages in parent folders, so it finds the main checkout's
-  `node_modules`. A fresh clone, the container image, `setup.sh` and Update run `npm ci`.
-- Versions are exact, in `package.json` and in `package-lock.json`. Installs use `npm ci`, never
-  `npm install`.
-- CI runs `npm audit` (`.github/workflows/audit.yml`), and it fails on a high or critical advisory.
+  checkout, and Bun looks for packages in parent folders, so it finds the main checkout's
+  `node_modules`. A fresh clone, the container image, `setup.sh` and Update run
+  `bun install --frozen-lockfile`.
+- Versions are exact, in `package.json` and in `bun.lock`. Installs use `bun install --frozen-lockfile`,
+  which refuses to change the lockfile. Only a pull request that changes a package runs a plain
+  `bun install`, and it commits the new `bun.lock`.
+- CI runs `bun audit` (`.github/workflows/audit.yml`), and it fails on a high or critical advisory.
 - Browser libraries come from a CDN at exact versions, each file with its sha384 hash. Each is also
-  a dev dependency at the same version, so `npm audit` checks what the page runs.
+  a dev dependency at the same version, so `bun audit` checks what the page runs.
 - ESLint and its friends are dev dependencies. They do not need to be on the list.
 - TypeScript and its type packages (`typescript`, `@types/node`, `@types/three`, and
   `@typescript-eslint/parser` for lint) are dev dependencies too. They do not need to be on the list.
@@ -996,9 +999,9 @@ it, as one line of the form ``- `name`: what it does, and why a package is bette
 
 - `@xterm/headless`: the terminal parser of `@xterm/xterm`, which the room page already runs, without a display. It keeps the rows a session's screen shows now, so the relay reads a prompt from them and not from the bytes the session wrote. Escape codes, cursor moves, wide letters and redraws are the hard part of a terminal, and a few regexes over raw bytes get them wrong.
 
-*Enforced by:* `relay/test/install-free.test.js`, in `npm test`: it fails when a runtime dependency
-in `package.json` is not on the list above, is not at an exact version that `package-lock.json`
-holds, when a name on the list is not in `package.json`, when `package-lock.json` is missing, when
+*Enforced by:* `relay/test/install-free.test.js`, in `bun run test`: it fails when a runtime dependency
+in `package.json` is not on the list above, is not at an exact version that `bun.lock`
+holds, when a name on the list is not in `package.json`, when `bun.lock` is missing, when
 `engines` is not `>=24`, or when a CDN link in `office/` or `shared/` does not name an exact version
 or carry its hash. A link to a CDN it does not know is left to review. Whether a package is worth its
 reason is review.
@@ -1038,7 +1041,7 @@ Technical English. Use one word for one thing. Do not use em dashes. pstack's
 `/pstack:technical-writing` applies the Simplified Technical English vocabulary rules, and
 `/pstack:unslop` removes the tells of AI writing.
 
-*Enforced by:* review. For em dashes, `npm test`:
+*Enforced by:* review. For em dashes, `bun run test`:
 `relay/test/plain-words.test.js` checks the code and text in `relay/`, `office/` and `shared/`.
 
 *Check:* a new reader can follow the text on the first read.
@@ -1052,7 +1055,7 @@ folder with a `world.json` that gives its name and channel, and the relay finds 
 own scripts and tests of its own behavior live with it, or in tests that name it. This keeps a
 version with only the relay and the room possible, such as a public one, with no fork.
 
-*Enforced by:* `relay/test/worlds-apart.test.js`, in `npm test`: it fails on any line in `relay/`
+*Enforced by:* `relay/test/worlds-apart.test.js`, in `bun run test`: it fails on any line in `relay/`
 (outside its tests), `office/` or `shared/` that names a folder with a `world.json`, and it checks
 that the relay's startup links come from the `world.json` files alone.
 
@@ -1077,8 +1080,9 @@ The move to TypeScript goes one file at a time, so it never collides with the pu
 open. A pull request that changes a relay file may rename it to `.mts` and type it, and changes each
 `require` of it to the new name. A pull request never renames a file it does not otherwise change.
 It is `.mts` and not `.ts` because the package is CommonJS, so `tsc` reads a `.ts` file as CommonJS,
-and only `.mts` may use `import` and `export`. Node runs a `.mts` file as it is, with no build step,
-so it uses no enum, namespace or other syntax Node cannot strip (`erasableSyntaxOnly`). The page in
+and only `.mts` may use `import` and `export`. Bun runs a `.mts` file as it is, with no build step.
+It still uses no enum, namespace or other syntax Node cannot strip (`erasableSyntaxOnly`): Bun would
+run it, but dropping that rule is the person's decision. The page in
 `office/` and `shared/` stays `.js`, typed by the `.d.ts` files in `shared/`, since a page in
 TypeScript would need a build step, and that is the person's decision.
 
@@ -1091,8 +1095,8 @@ copies of the control character pattern in `relay/`, and a rule against a `setTi
 `eslint-suppressions.json`, and `relay/test/lint-ratchet.test.js` fails when a count goes up.
 The pre-commit check is `.githooks/lint-staged.js`, tested in `relay/test/lint-hook.test.js`.
 `--no-verify` skips it, but CI runs lint on every pull request. A fixed wait in `relay/` is
-left to review. The type check is `relay/typecheck.js`: `npm run typecheck` in CI's required pipeline
-check, and `relay/test/typecheck.test.js` in `npm test`, fail when a file has more type errors than
+left to review. The type check is `relay/typecheck.js`: `bun run typecheck` in CI's required pipeline
+check, and `relay/test/typecheck.test.js` in `bun run test`, fail when a file has more type errors than
 its count, when a count went down and was not lowered, when a count in `tsc-baseline.json` is higher
 than at the merge base with main, or when a file uses syntax Node cannot strip. Update refuses to
 pull a commit that fails it (`relay/update.js`). Renaming only files the pull request changes is review.
@@ -1105,7 +1109,7 @@ pull a commit that fails it (`relay/update.js`). Renaming only files the pull re
 The relay's routes are an API: the room page, the hook, `ticket.js`, other worlds and your own
 scripts call them. So the API is described in `docs/openapi.json`, an OpenAPI document. The relay
 serves it as it serves the rest of `docs/`, so `/docs/openapi.json` is the committed file.
-`npm run openapi` builds it from the route rows in `relay/api-routes.json` and the schemas in
+`bun run openapi` builds it from the route rows in `relay/api-routes.json` and the schemas in
 `relay/api-schemas.js`, so those stay the one place each route is described.
 
 The document carries no version: its version is the fixed word `unversioned`. The room once counted
@@ -1113,10 +1117,10 @@ a version, with one change file for each pull request that changed the API (tick
 every caller is in this repo and changes in the same pull request as the route, and the change file
 failed CI for little gain, so the count was dropped. A pull request that changes a route changes
 its row in `relay/api-routes.json`, its schema in `relay/api-schemas.js` if it has one, and runs
-`npm run openapi`. Changes to the API still go together in one pull request when they can.
+`bun run openapi`. Changes to the API still go together in one pull request when they can.
 
-*Enforced by:* `relay/test/openapi.test.js`, in `npm test`. It fails when `docs/openapi.json` is not
-what `npm run openapi` builds from the route rows, when a route in it does not answer on a real
+*Enforced by:* `relay/test/openapi.test.js`, in `bun run test`. It fails when `docs/openapi.json` is not
+what `bun run openapi` builds from the route rows, when a route in it does not answer on a real
 relay, when the relay does not serve the document at `/docs/openapi.json`, when a real answer does
 not fit its schema in `relay/api-schemas.js`, and when a request that breaks its schema is not
 refused. A new route the route rows leave out is left to review.

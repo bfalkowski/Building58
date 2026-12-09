@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-// Records the trailer (office/trailer.js) to a smooth video: npm run trailer.
+// Records the trailer (office/trailer.js) to a smooth video: bun run trailer.
 // It serves this folder on a local port, opens the room with ?trailer in Chrome with no window, and
 // takes over the page's clock. Each step moves the clock on by exactly one frame, takes a picture and
 // sends it to ffmpeg. A slow computer takes longer, but drops no frames.
 //
-//   npm run trailer                          trailer.mp4, 1920 x 1080 at 60 frames a second
-//   npm run trailer -- --out film.mp4 --fps 30 --width 3840 --height 2160
-//   npm run trailer -- --stills 5,16,47      only those seconds, as PNG pictures, to look at shots
-//   npm run trailer -- --look live           the room lit live, without the baked look
-//   npm run trailer -- --seed 7              another seed: people pick other spots
-//   npm run trailer -- --audio song.m4a --audio-start 12   your own music, from 12 s in, faded out at the end
-//   npm run trailer -- --silent              no music (by default it is office/trailer-music.js)
+//   bun run trailer                          trailer.mp4, 1920 x 1080 at 60 frames a second
+//   bun run trailer -- --out film.mp4 --fps 30 --width 3840 --height 2160
+//   bun run trailer -- --stills 5,16,47      only those seconds, as PNG pictures, to look at shots
+//   bun run trailer -- --look live           the room lit live, without the baked look
+//   bun run trailer -- --seed 7              another seed: people pick other spots
+//   bun run trailer -- --audio song.m4a --audio-start 12   your own music, from 12 s in, faded out at the end
+//   bun run trailer -- --silent              no music (by default it is office/trailer-music.js)
 //
 // Needs ffmpeg on the PATH, and Chrome or the Chromium from npx playwright-core install chromium.
 // Nothing leaves this computer except the page's own CDN and font links.

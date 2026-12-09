@@ -368,7 +368,7 @@ async function handle(req, res, channel, rest, ctx) {
   if (!route) { if (!/^\/officers\/coo(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown COO route.'); return true; }
   const deny = terminal.localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
-  if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'The COO needs the terminal. Start the relay with npm run office, or with RELAY_TERMINAL=1.'); return true; }
+  if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'The COO needs the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
   const verb = route[1];
   let out;
   if (!verb && req.method === 'GET') { const t = running(channel); out = [200, { ok: true, running: t ? t.id : null, report: lastReport(channel) }]; }

@@ -83,7 +83,7 @@ else module.exports = { onMainCommit, hookSettings, hooksInstalled, hookCheckout
 
 function main() {
   const arg = process.argv.slice(2).find((a) => ['--settings', '--install', '--uninstall', '--help', '-h'].includes(a)) || '';
-  if ((arg === '--settings' || arg === '--install') && !process.versions.bun) { console.error('The room runs on Bun, and so do its hooks. Install Bun 1.4 or later (https://bun.sh), then run npm run office:hooks, or bun relay/office-hook.js ' + arg + '.'); process.exit(1); }
+  if ((arg === '--settings' || arg === '--install') && !process.versions.bun) { console.error('The room runs on Bun, and so do its hooks. Install Bun 1.4 or later (https://bun.sh), then run bun run office:hooks, or bun relay/office-hook.js ' + arg + '.'); process.exit(1); }
   if (arg === '--settings') { console.log(JSON.stringify({ hooks: hookSettings() }, null, 2)); explain(); process.exit(0); }
   if (arg === '--install') { install(); process.exit(0); }
   if (arg === '--uninstall') { uninstall(); process.exit(0); }
@@ -422,7 +422,7 @@ function install() {
   for (const e of EVENTS) s.hooks[e] = (s.hooks[e] || []).concat(ours[e]);
   writeSettings(s, 'Added the room hooks to');
   console.log('New Claude Code sessions send their events to ' + RELAY + ', channel ' + INSTALL_CHANNEL + '.');
-  console.log('To pick another channel, run it again with --channel <name>' + (process.env.npm_lifecycle_event ? ' (npm run office:hooks -- --channel <name>)' : '') + '.');
+  console.log('To pick another channel, run it again with --channel <name>' + (process.env.npm_lifecycle_event ? ' (bun run office:hooks -- --channel <name>)' : '') + '.');
 }
 function uninstall() {
   const s = readSettings();

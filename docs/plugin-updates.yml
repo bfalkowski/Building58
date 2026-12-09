@@ -23,27 +23,26 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
+      - name: install bun
+        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
       - name: Find the newer versions
-        run: node relay/plugin-updates.js > updates.json
+        run: bun relay/plugin-updates.js > updates.json
       - name: Open or update one pull request for each plugin
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for name in $(node -e "for (const u of require('./updates.json')) console.log(u.name)"); do
-            field() { node -e "const u = require('./updates.json').find((x) => x.name === '$name'); const l = require('./plugins.json'); const repo = l.marketplaces[u.marketplace]; console.log($1)"; }
+          for name in $(bun -e "for (const u of require('./updates.json')) console.log(u.name)"); do
+            field() { bun -e "const u = require('./updates.json').find((x) => x.name === '$name'); const l = require('./plugins.json'); const repo = l.marketplaces[u.marketplace]; console.log($1)"; }
             to=$(field "u.to.version")
             from=$(field "u.from.version")
             look=$(field "'https://github.com/' + repo + '/compare/' + u.from.commit + '...' + u.to.commit")
             branch="plugin-updates/$name"
             git checkout -q -B "$branch" origin/main
-            node relay/plugin-updates.js --write "$name" > /dev/null
-            npm ci --silent
-            if npm test > test.log 2>&1; then tests="npm test passed with the new pin."; else tests="npm test failed with the new pin: see this run's log."; tail -n 40 test.log; fi
+            bun relay/plugin-updates.js --write "$name" > /dev/null
+            bun install --frozen-lockfile --silent
+            if bun run test > test.log 2>&1; then tests="The tests passed with the new pin."; else tests="The tests failed with the new pin: see this run's log."; tail -n 40 test.log; fi
             git add plugins.json
             git commit -q -m "Move $name to $to (pinned $from)"
             git push -q --force origin "$branch"

@@ -5,7 +5,7 @@ name: CI
 # room shows a red main and Autopilot starts no new ticket until it passes (relay/main-ci.js). A weekly
 # run and a run on demand (Actions, CI, Run workflow) run every job, the browser tests too. GitHub emails
 # the repo's owner when a scheduled run fails. Every job that runs the room's code runs it on Bun, at the
-# version and checksum docker/install-bun.sh pins, as the container image does. Node stays only for npm ci.
+# version and checksum docker/install-bun.sh pins, as the container image does. No job sets up Node.
 on:
   pull_request:
   push:
@@ -27,7 +27,7 @@ jobs:
   # Every line of every tracked file, not just what a pull request adds, so a secret already on main is
   # found too. It is its own job so the checks list shows Secret scan apart from the tests, as in
   # edd-platform. That costs one more rounded-up arm64 minute a run: it needs only a checkout and Bun,
-  # no npm ci. Branch protection does not require it unless you add it there; the
+  # no bun install. Branch protection does not require it unless you add it there; the
   # required pipeline check still runs the scan of what the pull request adds.
   secret-scan:
     name: Secret scan
@@ -41,7 +41,7 @@ jobs:
 
   # What the change touches, so the jobs after it skip what it cannot break. A change
   # touches the page when it changes office/, shared/, index.html, relay/test/browser/,
-  # relay/test/helpers.js, package.json, package-lock.json or this workflow. A run with no pull request, on main, weekly or by hand, runs everything.
+  # relay/test/helpers.js, package.json, bun.lock or this workflow. A run with no pull request, on main, weekly or by hand, runs everything.
   changes:
     name: What changed
     runs-on: ubuntu-24.04-arm
@@ -60,9 +60,9 @@ jobs:
           if [ "$EVENT" != "pull_request" ]; then exit 0; fi
           files=$(git diff --name-only "$BASE" HEAD 2>/dev/null || echo unknown)
           echo "$files"
-          if [ -z "$files" ] || [ "$files" = unknown ] || echo "$files" | grep -qE '^(office/|shared/|index\.html$|relay/test/browser/|relay/test/helpers\.js$|package\.json$|package-lock\.json$|\.github/workflows/ci\.yml$)'; then echo "Touches the page."; echo "page=true" >> "$GITHUB_OUTPUT"; fi
+          if [ -z "$files" ] || [ "$files" = unknown ] || echo "$files" | grep -qE '^(office/|shared/|index\.html$|relay/test/browser/|relay/test/helpers\.js$|package\.json$|bun\.lock$|\.github/workflows/ci\.yml$)'; then echo "Touches the page."; echo "page=true" >> "$GITHUB_OUTPUT"; fi
 
-  # Lint, the type check and npm test, all on Bun. A push to main runs what a pull request runs.
+  # Lint, the type check and the tests, all on Bun. A push to main runs what a pull request runs.
   # The browser tests run beside this job, not after it, so a pull request waits for the slowest
   # job, not for all of them in a row. Each job is an arm64 runner, which costs less a minute than
   # x64 Linux, and GitHub rounds each job up to a minute.
@@ -84,22 +84,17 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: bun .githooks/check-secrets.js --diff "$BASE" HEAD
-      # npm ci needs Node, until the packages move to bun install.
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
       # tsc --noEmit over relay/, office/ and shared/, against the per-file counts in tsc-baseline.json
       # (relay/typecheck.js). A new type error fails here, and so does a count that went down but was not lowered.
       - name: type check
-        run: npm run typecheck
-      - name: npm test
+        run: bun run typecheck
+      - name: tests
         env:
           TEST_SLOTS: '0'
           TEST_JOBS: '8'
-        run: npm test
+        run: bun run test
 
   # The office page in a real browser (relay/test/browser/), with the test files on Bun. The tests serve
   # three.js and xterm from node_modules, so a slow CDN cannot fail them. A pull request runs it only
@@ -114,15 +109,11 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-          cache: npm
-      - run: npm ci
       - name: install bun
         run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
-      - run: npx playwright-core install --with-deps --only-shell chromium
-      - run: npm run test:browser
+      - run: bun install --frozen-lockfile
+      - run: bun x playwright-core install --with-deps --only-shell chromium
+      - run: bun run test:browser
       # A failed browser test leaves its screenshot and the page's console here (relay/test/browser/page.js).
       - uses: actions/upload-artifact@v7
         if: failure()

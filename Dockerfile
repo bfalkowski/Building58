@@ -2,6 +2,8 @@
 #
 # The image holds the tools. The volumes hold what must survive a rebuild: the Building58 folder
 # (the relay updates itself there), the state folder, Claude Code's folder and the repos.
+# The base is Node's image for Claude Code, which npm installs below, and for its node user, which the
+# volumes and docker/start.sh name. The room itself runs on Bun.
 FROM node:26-bookworm-slim
 
 ARG CLAUDE_CODE_VERSION=2.1.330
@@ -14,7 +16,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends gh \
  && rm -rf /var/lib/apt/lists/*
 
-# Bun runs the room (docs/constitution.md article 9), at a pinned version and checksum. Node stays for Claude Code.
+# Bun runs the room and installs its packages (docs/constitution.md article 9), at a pinned version and checksum.
 COPY docker/install-bun.sh /tmp/install-bun.sh
 RUN sh /tmp/install-bun.sh /usr/local/bin && rm /tmp/install-bun.sh
 
@@ -31,8 +33,8 @@ COPY docker/start.sh /usr/local/bin/building58
 RUN install -d -o node -g node /home/node/building58 /home/node/.office-world /home/node/.claude /home/node/repos /home/node/egress
 
 USER node
-# The relay's runtime packages (docs/constitution.md article 9), from the lockfile, in the image.
-RUN cd /opt/building58 && npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+# The relay's runtime packages (docs/constitution.md article 9), from bun.lock, in the image.
+RUN cd /opt/building58 && bun install --frozen-lockfile --production && rm -rf /home/node/.bun/install/cache
 WORKDIR /home/node
 ENV HOST=127.0.0.1 PORT=8787 FORWARD_PORT=8800 RELAY_TERMINAL=1
 EXPOSE 8800

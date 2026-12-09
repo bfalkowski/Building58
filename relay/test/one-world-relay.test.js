@@ -93,7 +93,7 @@ test('a trailing slash on RELAY_WORLD, as tab completion gives, is the same worl
   assert.strictEqual((await get(R, '/')).headers.get('location'), '/garden/');
 });
 
-// npm run world -- <folder> (relay/world.js) with no PORT listens on the port in the world's world.json.
+// bun run world -- <folder> (relay/world.js) with no PORT listens on the port in the world's world.json.
 // A port can be taken between freePort and the listen, so a lost port is tried again with a new one.
 test('relay/world.js starts the world on its own port', async (t) => {
   const { spawn } = require('child_process');
