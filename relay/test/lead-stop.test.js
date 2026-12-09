@@ -62,7 +62,7 @@ async function office(env) {
   assert.strictEqual((await R.call('POST', '/terminals/lead', { terminal: lead.id, board: true })).body.board, true);
   const leadToken = await tokenFor(lead);
   const stop = (who, headers) => R.call('POST', '/floor/stop', { who }, headers || leadToken);
-  const cli = (...args) => execFileSync('node', [CLI, ...args], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: leadToken['X-Office-Token'] }, encoding: 'utf8', stdio: 'pipe' });
+  const cli = (...args) => execFileSync(process.execPath, [CLI, ...args], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: leadToken['X-Office-Token'] }, encoding: 'utf8', stdio: 'pipe' });
   const done = async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } };
   return { R, repo, answers, start, hook, finish, tokenFor, running, rowOf, nameOf, reviewer, dev, lead, leadToken, stop, cli, done };
 }

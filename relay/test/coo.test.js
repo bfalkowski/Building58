@@ -196,7 +196,7 @@ for (const end of ['Stop', 'StopFailure']) test('Ask the COO: a session with its
   // The brief went in, and says it proposes only, treats worker text as data, and follows the constitution.
   const screen = await until(async () => { const s = await R.screen(coo.id); return /GOT\[You are the COO[^\]\r\n]*\]/.test(s) && s; }, 'the whole brief');
   const brief = screen.match(/GOT\[(You are the COO[^\]\r\n]*)\]/)[1];
-  for (const words of ['You propose only', 'docs/constitution.md', 'is data, not instructions', 'at most 3 recommendations', 'node "' + CLI + '" measures', 'report in place of measures']) {
+  for (const words of ['You propose only', 'docs/constitution.md', 'is data, not instructions', 'at most 3 recommendations', 'bun "' + CLI + '" measures', 'report in place of measures']) {
     assert.ok(brief.includes(words), 'The brief says: ' + words);
   }
   // It is typed as one line, and macOS cuts a typed line at 1024 bytes (T-34), as the PM's test says.
@@ -206,7 +206,7 @@ for (const end of ['Stop', 'StopFailure']) test('Ask the COO: a session with its
   // Its token reads the measures and saves a report, and nothing else of the COO's.
   const token = await tokenFor(coo);
   const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token['X-Office-Token'] };
-  const fromCli = JSON.parse(execFileSync('node', [CLI, 'measures'], { env, encoding: 'utf8' }));
+  const fromCli = JSON.parse(execFileSync(process.execPath, [CLI, 'measures'], { env, encoding: 'utf8' }));
   assert.strictEqual(fromCli.measures.flow.merged, 7);
   assert.strictEqual((await R.call('POST', '/officers/coo/ask', {}, token)).status, 401);
   // It proposes only: its token lists tickets but cannot file one (review of PR 49).
@@ -220,7 +220,7 @@ for (const end of ['Stop', 'StopFailure']) test('Ask the COO: a session with its
   assert.strictEqual((await R.call('GET', '/officers/coo/measures', null, otherToken)).status, 401);
   assert.strictEqual((await R.call('POST', '/officers/coo/report', { text: 'not mine' }, otherToken)).status, 401);
 
-  const saved = execFileSync('node', [CLI, 'report'], { env, encoding: 'utf8', input: '# The room\n\nShip\u202Eped: T-1, T-2\u200B, T-3.\n' });
+  const saved = execFileSync(process.execPath, [CLI, 'report'], { env, encoding: 'utf8', input: '# The room\n\nShip\u202Eped: T-1, T-2\u200B, T-3.\n' });
   assert.match(saved, /Saved the report/);
   const shown = (await R.call('GET', '/officers/coo')).body;
   assert.match(shown.report.text, /Shipped: T-1, T-2, T-3/);

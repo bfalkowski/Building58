@@ -185,18 +185,18 @@ test('proposals to replace, merge, close or re-block a ticket wait for the perso
 
   await t.test('ticket.js replace, merge, close and blockers', async () => {
     const env = (tok) => ({ ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: tok['X-Office-Token'] });
-    const run = (args, tok) => spawnSync('node', [CLI, ...args], { env: env(tok || pmT), encoding: 'utf8' });
-    let out = execFileSync('node', [CLI, 'replace', ids.Keeper, '--by', ids.New1 + ',' + ids.Late, '--why', 'Split up.'], { env: env(pmT), encoding: 'utf8' });
+    const run = (args, tok) => spawnSync(process.execPath, [CLI, ...args], { env: env(tok || pmT), encoding: 'utf8' });
+    let out = execFileSync(process.execPath, [CLI, 'replace', ids.Keeper, '--by', ids.New1 + ',' + ids.Late, '--why', 'Split up.'], { env: env(pmT), encoding: 'utf8' });
     assert.match(out, /^Proposed: replace /);
     assert.match(out, /the person approves or declines it/);
     assert.deepStrictEqual((await ticket(ids.Keeper)).proposal.ids, [ids.New1, ids.Late]);
-    out = execFileSync('node', [CLI, 'merge', ids.Keeper, '--into', ids.Late], { env: env(pmT), encoding: 'utf8' });
+    out = execFileSync(process.execPath, [CLI, 'merge', ids.Keeper, '--into', ids.Late], { env: env(pmT), encoding: 'utf8' });
     assert.match(out, /^Proposed: merge /);
     assert.strictEqual((await ticket(ids.Keeper)).proposal.action, 'merge', 'a new proposal takes the place of the old one');
-    out = execFileSync('node', [CLI, 'blockers', ids.Keeper, '--blocked-by', 'none'], { env: env(leadT), encoding: 'utf8' });
+    out = execFileSync(process.execPath, [CLI, 'blockers', ids.Keeper, '--blocked-by', 'none'], { env: env(leadT), encoding: 'utf8' });
     assert.match(out, /^Proposed: blockers /);
     assert.deepStrictEqual((await ticket(ids.Keeper)).proposal.ids, []);
-    out = execFileSync('node', [CLI, 'close', ids.Keeper, '--why', 'Done another way.'], { env: env(pmT), encoding: 'utf8' });
+    out = execFileSync(process.execPath, [CLI, 'close', ids.Keeper, '--why', 'Done another way.'], { env: env(pmT), encoding: 'utf8' });
     assert.match(out, /^Proposed: close /);
     const no = run(['close', ids.Keeper], workerT);
     assert.strictEqual(no.status, 1);

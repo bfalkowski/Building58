@@ -2,7 +2,7 @@
 // staged, not real work: the camera flies a shot list, people are told where to go, and title cards
 // come and go. Close-ups of faces and monitors, the city out of the window, the party with snapshots,
 // and the manager walking through.
-// Everything moves by the page's clock, never by CSS animations, so node office/record-trailer.js can
+// Everything moves by the page's clock, never by CSS animations, so bun office/record-trailer.js can
 // step the clock one frame at a time and make a smooth video on any computer.
 (function () {
   'use strict';

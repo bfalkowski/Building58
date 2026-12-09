@@ -27,7 +27,7 @@ test('a reviewer that has posted ends by itself', async (t) => {
   // The real hook, fed what Claude Code would give it.
   const hook = (s, event, extra) => {
     const payload = Object.assign({ hook_event_name: event, session_id: s.sessionId, cwd: s.cwd }, extra);
-    const r = spawnSync('node', [path.join(ROOT, 'relay', 'office-hook.js')], { input: JSON.stringify(payload), env: { ...withoutRoom(process.env), HOME: R.home, OFFICE_RELAY_KEY: 'test-key', OFFICE_RELAY_URL: 'http://127.0.0.1:' + R.port, OFFICE_CHANNEL: 't' } });
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'relay', 'office-hook.js')], { input: JSON.stringify(payload), env: { ...withoutRoom(process.env), HOME: R.home, OFFICE_RELAY_KEY: 'test-key', OFFICE_RELAY_URL: 'http://127.0.0.1:' + R.port, OFFICE_CHANNEL: 't' } });
     assert.strictEqual(r.status, 0);
   };
   // Events with nothing to trim go straight in: starting a hook process is slow on a busy machine.

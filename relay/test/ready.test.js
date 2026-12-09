@@ -37,7 +37,7 @@ test('who merges, the parts of the note, and what the relay refuses', () => {
   assert.ok(note.includes(HEAD) && note.includes('**Who merges:** the person.') && note.includes('Hand checks still open: none.'));
   // pr-comments.js claims state files when it loads, so it loads in a child with a state folder of its own.
   const state = fs.mkdtempSync(path.join(os.tmpdir(), 'office-ready-'));
-  const ask = (body) => spawnSync('node', ['-e', 'process.stdout.write(String(require(' + JSON.stringify(path.join(ROOT, 'relay', 'pr-comments.js')) + ').isNews({ own: [] }, { body: process.argv[1], kind: "c", url: "u" })))', body], { env: { ...process.env, HOME: state, RELAY_STATE_DIR: state, RELAY_REVIEW_POLL_SECONDS: '0' }, encoding: 'utf8' });
+  const ask = (body) => spawnSync(process.execPath, ['-e', 'process.stdout.write(String(require(' + JSON.stringify(path.join(ROOT, 'relay', 'pr-comments.js')) + ').isNews({ own: [] }, { body: process.argv[1], kind: "c", url: "u" })))', body], { env: { ...process.env, HOME: state, RELAY_STATE_DIR: state, RELAY_REVIEW_POLL_SECONDS: '0' }, encoding: 'utf8' });
   try {
     assert.strictEqual(ask(note).stdout, 'false', 'every session posts as one login, so without the mark the Dev would get the note as a review');
     assert.strictEqual(ask('## Review of a1b2c3d').stdout, 'true', 'a review is still news');
@@ -55,7 +55,7 @@ test('ticket.js ready', async (t) => {
   const read = (f) => { try { return fs.readFileSync(path.join(gh, f), 'utf8'); } catch (e) { return ''; } };
   const finish = async (s) => { for (const e of ['UserPromptSubmit', 'Stop']) { await R.hook({ session_id: s.sessionId.slice(0, 12), hook_event_name: e, title: '' }); await sleep(150); } };
   const tokenOf = (s) => until(() => { try { return sessionToken(s.sessionId); } catch (e) { return null; } }, 'the token');
-  const run = (token, args, input) => spawnSync('node', [CLI, 'ready', ...args], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token }, input: input || '', encoding: 'utf8' });
+  const run = (token, args, input) => spawnSync(process.execPath, [CLI, 'ready', ...args], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token }, input: input || '', encoding: 'utf8' });
 
   const lead = (await R.call('POST', '/terminals', { cwd: repo })).body, other = (await R.call('POST', '/terminals', { cwd: repo })).body;
   await finish(lead); await finish(other);

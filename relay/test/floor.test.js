@@ -161,14 +161,14 @@ test('the floor', async (t) => {
     assert.strictEqual((await floor(otherToken)).status, 401);
     assert.strictEqual((await floor({})).status, 401);
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: leadToken['X-Office-Token'] };
-    const out = execFileSync('node', [CLI, 'floor'], { env, encoding: 'utf8' });
+    const out = execFileSync(process.execPath, [CLI, 'floor'], { env, encoding: 'utf8' });
     const line = (text) => assert.ok(out.split('\n').includes(text), text + ' in:\n' + out);
     line(await nameOf(reviewer) + ' · reviewer of PR 31 · idle · last hook 0 min ago · not one the Lead may stop: the relay did not start it to review a PR');
     line(await nameOf(working) + ' · session · working · last hook 0 min ago · not safe to stop: it is working');
     line(await nameOf(dev) + ' · Dev · idle · last hook 0 min ago · safe to stop: its task waits on the person, idle 0 min, and Bring back returns it to the same checkout');
     line(await nameOf(fresh) + ' · session · idle · no hook yet · not one the Lead may stop: it is not a reviewer or a Dev');
     assert.strictEqual(out.trim().split('\n').length, 8);
-    assert.throws(() => execFileSync('node', [CLI, 'floor'], { env: { ...env, OFFICE_TICKET_TOKEN: otherToken['X-Office-Token'] }, encoding: 'utf8', stdio: 'pipe' }), /Only the Lead can read the floor/);
+    assert.throws(() => execFileSync(process.execPath, [CLI, 'floor'], { env: { ...env, OFFICE_TICKET_TOKEN: otherToken['X-Office-Token'] }, encoding: 'utf8', stdio: 'pipe' }), /Only the Lead can read the floor/);
   });
 
   await t.test('a menu on screen is not safe, though hooks say idle', async () => {
@@ -227,7 +227,7 @@ test('the floor names a merge hold for a Dev whose PR is open', async (t) => {
     const why = 'Its Dev stopped, but its checkout has uncommitted changes, so the PR does not hold all its work.';
     await until(async () => (await rowOf(dev)).mergeHold === why, 'the hold for uncommitted changes');
     const token = await until(() => { try { return sessionToken(lead.sessionId); } catch (e) { return null; } }, 'the token');
-    const out = execFileSync('node', [CLI, 'floor'], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token }, encoding: 'utf8' });
+    const out = execFileSync(process.execPath, [CLI, 'floor'], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token }, encoding: 'utf8' });
     assert.ok(out.includes(' · merge hold: ' + why + ' · '), out);
   });
   await t.test('once the Dev has ended, the Floor still shows the hold for its unpushed work', async () => {
@@ -239,7 +239,7 @@ test('the floor names a merge hold for a Dev whose PR is open', async (t) => {
     assert.strictEqual(ended.mergeHold, why);
     assert.strictEqual(ended.pr, PR);
     const token = sessionToken(lead.sessionId);
-    const out = execFileSync('node', [CLI, 'floor'], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token }, encoding: 'utf8' });
+    const out = execFileSync(process.execPath, [CLI, 'floor'], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token }, encoding: 'utf8' });
     assert.ok(out.includes('merge hold: ' + why), out);
   });
 });

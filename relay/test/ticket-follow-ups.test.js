@@ -51,7 +51,7 @@ test('a Dev files with a priority and a kind, and one follow-ups ticket for each
   await t.test('ticket.js note finds the follow-ups ticket by its title, with or without a #', async () => {
     const CLI = path.join(H.ROOT, 'relay', 'ticket.js');
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: dev['X-Office-Token'] };
-    const note = (title, text) => spawnSync('node', [CLI, 'note', title, '--body', '-'], { env, input: text + '\n', encoding: 'utf8' });
+    const note = (title, text) => spawnSync(process.execPath, [CLI, 'note', title, '--body', '-'], { env, input: text + '\n', encoding: 'utf8' });
     const filed = (await file({ title: 'Follow-ups of PR #20', priority: 'low', kind: 'tests' }, dev)).body.ticket;
     for (const title of ['Follow-ups of PR 20', 'Follow-ups of PR #20']) {
       const r = note(title, 'One more thing.');

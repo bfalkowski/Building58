@@ -62,7 +62,7 @@ test('a session that was told something and did not start shows as stuck', async
 
   await t.test('ticket.js floor shows it as stuck, not idle', async () => {
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: sessionToken(lead.sessionId) };
-    const out = execFileSync('node', [CLI, 'floor'], { env, encoding: 'utf8' });
+    const out = execFileSync(process.execPath, [CLI, 'floor'], { env, encoding: 'utf8' });
     assert.ok(out.split('\n').some((l) => l.startsWith(name + ' · Dev, T-1 · stuck: told 0 min ago and did not start, ')), out);
   });
 

@@ -163,16 +163,16 @@ test('who can edit a ticket, and in which state', async (t) => {
   await t.test('ticket.js edit: a title, a body from stdin, and a worker is refused', async () => {
     const env = (tok) => ({ ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: tok['X-Office-Token'] });
     const body = 'Line one with `backticks` and $(not run)\nLine two';
-    const out = execFileSync('node', [CLI, 'edit', ids.T, '--title', 'In triage, from the CLI', '--body', '-'], { env: env(pmT), input: body, encoding: 'utf8' });
+    const out = execFileSync(process.execPath, [CLI, 'edit', ids.T, '--title', 'In triage, from the CLI', '--body', '-'], { env: env(pmT), input: body, encoding: 'utf8' });
     assert.match(out, /^Edited: /);
     const now = await ticket(ids.T);
     assert.deepStrictEqual([now.title, now.body], ['In triage, from the CLI', body]);
-    const again = execFileSync('node', [CLI, 'edit', ids.T, '--title', 'In triage, from the CLI'], { env: env(pmT), encoding: 'utf8' });
+    const again = execFileSync(process.execPath, [CLI, 'edit', ids.T, '--title', 'In triage, from the CLI'], { env: env(pmT), encoding: 'utf8' });
     assert.match(again, /^Nothing new/);
-    const no = spawnSync('node', [CLI, 'edit', ids.T, '--title', 'No'], { env: env(workerT), encoding: 'utf8' });
+    const no = spawnSync(process.execPath, [CLI, 'edit', ids.T, '--title', 'No'], { env: env(workerT), encoding: 'utf8' });
     assert.strictEqual(no.status, 1);
     assert.match(no.stderr, /Only the person, the PM and the Lead edit a ticket/);
-    const stray = spawnSync('node', [CLI, 'edit', ids.T, 'A', 'title', 'without', 'the', 'flag'], { env: env(pmT), encoding: 'utf8' });
+    const stray = spawnSync(process.execPath, [CLI, 'edit', ids.T, 'A', 'title', 'without', 'the', 'flag'], { env: env(pmT), encoding: 'utf8' });
     assert.strictEqual(stray.status, 1);
     assert.match(stray.stderr, /--title/);
   });

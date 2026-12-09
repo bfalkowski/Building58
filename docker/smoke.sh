@@ -18,7 +18,7 @@ docker run -d --name "$NAME" \
   -e CLAUDE_CMD=/home/node/building58/relay/test/fake-claude.sh \
   "$IMAGE" >/dev/null
 status=0
-docker exec "$NAME" sh -c 'until [ -f /home/node/building58/relay/test/container/smoke.js ]; do sleep 1; done; node /home/node/building58/relay/test/container/smoke.js' || status=$?
+docker exec "$NAME" sh -c 'until [ -f /home/node/building58/relay/test/container/smoke.js ]; do sleep 1; done; bun /home/node/building58/relay/test/container/smoke.js' || status=$?
 if [ "$status" -eq 0 ]; then SMOKE_PORT="$PORT" SMOKE_KEY="$KEY" bun "$HERE/relay/test/container/from-host.js" || status=$?; fi
 if [ "$status" -ne 0 ]; then echo "The container said:"; docker logs "$NAME" 2>&1 | tail -60; fi
 docker rm -f "$NAME" >/dev/null

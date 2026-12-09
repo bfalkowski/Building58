@@ -37,7 +37,7 @@ test('the ticket list comes back in Board order, and ticket.js list prints it wi
   const worker = (await R.call('POST', '/terminals', { cwd: repo })).body;
   const token = await H.until(() => { try { return H.sessionToken(worker.sessionId); } catch (e) { return null; } }, 'the session');
   const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token };
-  const lines = execFileSync('node', [path.join(H.ROOT, 'relay', 'ticket.js'), 'list'], { env, encoding: 'utf8' }).trim().split('\n');
+  const lines = execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.js'), 'list'], { env, encoding: 'utf8' }).trim().split('\n');
   assert.deepStrictEqual(lines.map((l) => l.split(/ {2}/).slice(1, 4)), [
     ['ready', 'high', 'High one'], ['ready', 'high', 'High two'], ['ready', 'normal', 'Normal one'], ['ready', 'normal', 'Normal two'],
     ['ready', 'low', 'Low one'], ['ready', 'low', 'Low two'], ['done', 'high', 'Gets done'], ['rejected', 'high', 'Gets rejected']]);

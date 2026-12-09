@@ -84,7 +84,7 @@ for (const hooksPath of [null, 'my-hooks']) {
 test('a repo whose pre-push already runs the hold is left alone', (t) => {
   const s = setup('.githooks');
   t.after(s.done);
-  fs.writeFileSync(path.join(s.wt, '.githooks', 'pre-push'), '#!/bin/sh\nexec node relay/push-hold.js --pre-push "$1"\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(s.wt, '.githooks', 'pre-push'), '#!/bin/sh\nexec bun relay/push-hold.js --pre-push "$1"\n', { mode: 0o755 });
   s.say('merge', s.commit(s.wt));
   assert.ok(!fs.existsSync(path.join(hold.gitDirOf(s.wt), 'office-hooks')));
 });

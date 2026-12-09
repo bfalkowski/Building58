@@ -328,7 +328,7 @@ async function measuresOf(channel) {
 
 function cooBrief() {
   return ('You are the COO. You propose only: change no code, open no PR, file no tickets, and never start, stop or merge work, move the board, or change a switch. ' +
-    'Read CLAUDE.md and docs/constitution.md first. Run node "' + CLI + '" measures. ' +
+    'Read CLAUDE.md and docs/constitution.md first. Run bun "' + CLI + '" measures. ' +
     'Write a one-page Markdown report. Headline, against the last report: PRs merged alone, merged after getting stuck, merged needing the person; minutes stuck. ' +
     'Then what shipped; each stuck run, on what and how long; each step-in and the wait; evidence per ticket kind. Review rounds are not failures. ' +
     'Then at most 3 recommendations, each with its evidence and what the person would approve: a rung, ticket, limit or constitution change. Say what the measures cannot show. ' +

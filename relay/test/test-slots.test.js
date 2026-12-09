@@ -1,4 +1,4 @@
-// The test slots every npm test on this computer shares (T-351). Four Devs ran the full suite at once,
+// The test slots every bun run test on this computer shares (T-351). Four Devs ran the full suite at once,
 // 24 test files at a time, and each run took 20 minutes instead of 6. These tests use a folder of
 // their own, not the shared one, and start runs as separate processes, as Devs do.
 'use strict';
@@ -69,7 +69,7 @@ test('a run that is stopped lets go of its slots', async (t) => {
   (await next)();
 });
 
-test('npm test waits for a slot, says so, and tells each file it runs to skip the slots', async (t) => {
+test('bun run test waits for a slot, says so, and tells each file it runs to skip the slots', async (t) => {
   const dir = tempDir(t), files = tempDir(t);
   const fixture = path.join(files, 'nested.test.js');
   fs.writeFileSync(fixture, 'process.exitCode = process.env.TEST_SLOTS === "0" ? 0 : 1;');
