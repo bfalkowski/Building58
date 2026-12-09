@@ -27,20 +27,6 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
-export type Io = {
-  git: (dir: string, args: string[]) => string | null;
-  read: (file: string) => string | null;
-  list: (dir: string) => string[];
-  env: Record<string, string | undefined>;
-  versions: Record<string, string | undefined>;
-  arch: string;
-  platform: string;
-  cpus: () => number;
-  memory: () => number;
-  home: () => string;
-  now: () => number;
-  uptime: () => number;
-};
 type Claude = { version: string; oldest: string; newest: string; ok: boolean };
 type Repo = { full: string; name: string };
 export type Live = {
@@ -60,22 +46,24 @@ const SEED = '/opt/building58';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GB = 1024 * 1024 * 1024;
 
-const real: Io = {
-  git(dir, args) {
+const real = {
+  git(dir: string, args: string[]): string | null {
     try { return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }).trim() || null; } catch (e) { return null; }
   },
-  read(file) { try { return fs.readFileSync(file, 'utf8'); } catch (e) { return null; } },
-  list(dir) { try { return fs.readdirSync(dir); } catch (e) { return []; } },
-  env: process.env,
-  versions: process.versions,
-  arch: process.arch,
-  platform: process.platform,
+  read(file: string): string | null { try { return fs.readFileSync(file, 'utf8'); } catch (e) { return null; } },
+  list(dir: string): string[] { try { return fs.readdirSync(dir); } catch (e) { return []; } },
+  env: process.env as Record<string, string | undefined>,
+  versions: process.versions as Record<string, string | undefined>,
+  arch: process.arch as string,
+  platform: process.platform as string,
   cpus: () => os.cpus().length,
   memory: () => os.totalmem(),
   home: () => os.homedir(),
   now: () => Date.now(),
   uptime: () => process.uptime()
 };
+
+export type Io = typeof real;
 
 const vOf = (tag: string): string => tag.replace(/^v/, '').replace(/-.*$/, '');
 const gb = (bytes: number): number => Math.round((bytes / GB) * 10) / 10;
