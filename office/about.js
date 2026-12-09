@@ -28,6 +28,7 @@
       ].concat((r.plugins || []).map((p) => ['Plugin ' + p.id, p.versions.join(', ') + (p.pinned ? (p.ok ? ', the pinned version' : ', but plugins.json pins ' + p.pinned) : '')])) },
       { group: 'Where it runs', rows: [
         ['Place', w.container ? 'a container' : 'this computer'],
+        ['Host', w.host || (w.container ? 'a container cannot see its host: set ROOM_HOST in .env to name it' : 'not known')],
         ['Processor', or(w.platform) + ' ' + or(w.arch) + ', ' + or(w.cpusSeen) + ' cores seen'],
         ['Limits', w.container ? or(w.memoryGb, 'no') + ' GB memory, ' + or(w.cpus, 'no') + ' CPUs' : 'none: not in a container']
       ].concat((w.repos || []).map((x) => ['Repo ' + x.name, x.dir])) },
