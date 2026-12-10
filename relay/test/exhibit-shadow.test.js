@@ -71,6 +71,7 @@ test('the publish job runs no code from a PR, and checks each exhibit against th
   assert.doesNotMatch(publish, /refs\/pull|pr\/\$/);
   assert.match(publish, /e\.pr === Number\(pr\) && e\.head === head/);
   assert.match(publish, /String\(e\.repo\)\.toLowerCase\(\) === repo\.toLowerCase\(\)/);
+  assert.match(publish, /publish --evidence "\$dir\/evidence\.json" --pr "\$pr" --repo "\$GITHUB_REPOSITORY" --head "\$head"/, 'Exhibit also refuses an exhibit for another PR, repo or head');
 });
 
 test('the check job takes a PR number and head only from the plan, in env, never pasted into a script', () => {
