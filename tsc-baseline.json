@@ -33,7 +33,6 @@
   "relay/access.ts": 3,
   "relay/autopilot.js": 3,
   "relay/checkouts.ts": 2,
-  "relay/container-forward.ts": 1,
   "relay/floor.ts": 2,
   "relay/main-ci.ts": 1,
   "relay/reviews.js": 10,

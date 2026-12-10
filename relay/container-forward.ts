@@ -22,7 +22,7 @@ const FORWARD_PORT = Number(process.env.FORWARD_PORT || 8800);
 const relay = spawn(process.execPath, [path.join(import.meta.dirname, 'server.ts')], { stdio: 'inherit' });
 let failed = false;
 relay.on('exit', (code, signal) => process.exit(failed ? 1 : code === null ? (signal === 'SIGTERM' ? 0 : 1) : code));
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => relay.kill(sig));
+for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => relay.kill(sig));
 
 if (process.env.GITHUB_APP_ID) {
   const EVERY = Number(process.env.GITHUB_APP_RENEW_MS) > 0 ? Number(process.env.GITHUB_APP_RENEW_MS) : 10 * 60 * 1000, AGAIN = Math.min(EVERY, 60 * 1000);
