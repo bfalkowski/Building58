@@ -28,7 +28,7 @@ function fake(file, over) {
 }
 
 function plant(file, exports) {
-  mock.module(path.join(__dirname, '..', file), () => exports);
+  mock.module(require.resolve(path.join(__dirname, '..', file)), () => exports);
   return exports;
 }
 

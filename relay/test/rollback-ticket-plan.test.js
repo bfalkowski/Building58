@@ -11,9 +11,9 @@ test('a later failed commit adds a note while the ticket is open and files a new
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-test-')));
   process.env.RELAY_ROLLBACK_TICKETS_FILE = path.join(home, 'rollback-tickets.json');
   process.env.RELAY_STATE_DIR = home;
-  const tickets = require('../tickets.js'), chat = require('../chat.ts'), tasks = require('../tasks.js');
-  const saved = { listAll: tickets.listAll, fileAsRelay: tickets.fileAsRelay, noteAsRelay: tickets.noteAsRelay, channels: chat.channels, announce: chat.announce, mainCheckout: tasks.mainCheckout, defaultBranch: tasks.defaultBranch };
-  t.after(() => { Object.assign(tickets, saved); Object.assign(chat, { channels: saved.channels, announce: saved.announce }); Object.assign(tasks, { mainCheckout: saved.mainCheckout, defaultBranch: saved.defaultBranch }); delete process.env.RELAY_ROLLBACK_TICKETS_FILE; delete process.env.RELAY_STATE_DIR; fs.rmSync(home, { recursive: true, force: true }); });
+  const tickets = require('../tickets.js'), tasks = require('../tasks.js'), { fake } = require('./fake-module.js');
+  const saved = { listAll: tickets.listAll, fileAsRelay: tickets.fileAsRelay, noteAsRelay: tickets.noteAsRelay, mainCheckout: tasks.mainCheckout, defaultBranch: tasks.defaultBranch };
+  t.after(() => { Object.assign(tickets, saved); fake('chat.ts', {}); Object.assign(tasks, { mainCheckout: saved.mainCheckout, defaultBranch: saved.defaultBranch }); delete process.env.RELAY_ROLLBACK_TICKETS_FILE; delete process.env.RELAY_STATE_DIR; fs.rmSync(home, { recursive: true, force: true }); });
   const { look, RETRY_MS } = require('../rollback-ticket.ts');
   const status = {}, filed = [], notes = [];
   let refuse = true, failNote = true;
@@ -22,7 +22,7 @@ test('a later failed commit adds a note while the ticket is open and files a new
     fileAsRelay: async (channel, made) => { filed.push(made); if (refuse) return [429, { message: 'Triage is full' }]; const id = 'T-' + filed.length; status[id] = 'triage'; return [201, { ticket: { id } }]; },
     noteAsRelay: async (channel, id, text) => { if (failNote) { failNote = false; throw new Error('the store was away'); } notes.push({ id, text }); return {}; }
   });
-  Object.assign(chat, { channels: () => ['room'], announce() {} });
+  fake('chat.ts', { channels: () => ['room'], announce() {} });
   Object.assign(tasks, { mainCheckout: async () => '/nowhere', defaultBranch: async () => 'main' });
   let now = Date.now();
   t.mock.method(Date, 'now', () => now);

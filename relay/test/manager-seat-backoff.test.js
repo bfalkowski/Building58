@@ -1,7 +1,7 @@
 // The manager's seat (relay/manager-seat.js): a session that ends soon after it starts counts as a failed try, so the
 // wait grows, and the count clears only after a session ran for a while.
 'use strict';
-const path = require('path');
+const { plant } = require('./fake-module.js');
 const test = require('node:test');
 const assert = require('node:assert');
 
@@ -9,11 +9,11 @@ const load = () => {
   const ends = [];
   const starts = [];
   const sitting = [];
-  const stub = (file, exports) => { const f = require.resolve(path.join('..', file)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
+  const stub = (file, exports) => plant(file, exports);
   stub('terminal.js', { ENABLED: true, isClosing: () => false, isUpdating: () => false, all: () => sitting, onEnd: (fn) => ends.push(fn), start: () => { starts.push(Date.now()); return { status: 201, body: { id: 't1' } }; } });
   stub('skills.js', { brief: () => '' });
   stub('rules.js', { brief: () => '' });
-  stub('delivery.js', { promptOnce() {} });
+  stub('delivery.ts', { promptOnce() {} });
   stub('manager-brief.js', { managerBrief: () => '' });
   delete require.cache[require.resolve('../manager-seat.js')];
   return { seat: require('../manager-seat.js'), ends, starts };

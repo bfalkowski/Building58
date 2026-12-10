@@ -96,7 +96,7 @@
   "relay/test/level-5-lead.test.js": 4,
   "relay/test/manager-jams.test.js": 7,
   "relay/test/manager-retro.test.js": 1,
-  "relay/test/manager-seat-backoff.test.js": 2,
+  "relay/test/manager-seat-backoff.test.js": 1,
   "relay/test/office-hint.test.js": 3,
   "relay/test/one-world-relay.test.js": 1,
   "relay/test/openapi.test.js": 2,
