@@ -5,16 +5,17 @@
 // docs/openapi.json, and relay/test/openapi.test.js checks real answers against RESPONSES and that each
 // route refuses a request that breaks its schema. Each request schema has an example, which the test
 // checks against the schema. Keys are a method and a path under /channels/{channel}.
-'use strict';
 
-const S = (extra) => Object.assign({ type: 'string' }, extra);
-const N = (extra) => Object.assign({ type: 'number' }, extra);
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const S = (extra?) => Object.assign({ type: 'string' }, extra);
+const N = (extra?) => Object.assign({ type: 'number' }, extra);
 const B = { type: 'boolean' };
 const orNull = (schema) => Object.assign({}, schema, { type: [].concat(schema.type, 'null') });
 const list = (items) => ({ type: 'array', items });
-const obj = (properties, required, extra) => Object.assign({ type: 'object', properties, required: required || [], additionalProperties: true }, extra);
+const obj = (properties, required?, extra?) => Object.assign({ type: 'object', properties, required: required || [], additionalProperties: true }, extra);
 const ref = (name) => ({ $ref: '#/components/schemas/' + name });
-const okWith = (properties, required) => obj(Object.assign({ ok: { const: true } }, properties), ['ok'].concat(required || []));
+const okWith = (properties, required?) => obj(Object.assign({ ok: { const: true } }, properties), ['ok'].concat(required || []));
 
 const PRIORITIES = ['high', 'normal', 'low'];
 const STATUSES = ['triage', 'ready', 'started', 'done', 'rejected'];
@@ -286,4 +287,4 @@ function requestSchema(method, rest) {
   return m ? { key: m.key, name: m.name, schema: SCHEMAS[m.name] } : null;
 }
 
-module.exports = { SCHEMAS, REQUESTS, RESPONSES, check, requestSchema, ref };
+export { SCHEMAS, REQUESTS, RESPONSES, check, requestSchema, ref };

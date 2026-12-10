@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const config = require('./config.ts');
 const terminal = require('./terminal.ts');
-const jams = require('./jams.js');
+const jams = require('./jams.ts');
 import { oneLine } from './clean.ts';
 const { JAM_KINDS } = require('./metrics-plan.ts');
 
@@ -81,7 +81,7 @@ async function handle(req, res, channel, rest, ctx) {
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'Stuck answers POST only.'); return true; }
   if (ctx.agent && !ctx.agent.lead) { ctx.problem(res, 403, 'forbidden', 'Only the Lead names stuck items.'); return true; }
-  if (!config.get('leadUnstick')) { ctx.problem(res, 403, 'forbidden', require('./failures.js').NOT_ON); return true; }
+  if (!config.get('leadUnstick')) { ctx.problem(res, 403, 'forbidden', require('./failures.ts').NOT_ON); return true; }
   const out = report(channel, await ctx.readJson(req));
   ctx.send(res, out[0], out[1]);
   return true;

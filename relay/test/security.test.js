@@ -1,6 +1,6 @@
-// The security officer (relay/security.js): what access the room's sessions run with, by name only,
-// the session that reports on it, and the report that stays. Its measures come from relay/access.js
-// and the environment relay/session-env.js gives each session.
+// The security officer (relay/security.ts): what access the room's sessions run with, by name only,
+// the session that reports on it, and the report that stays. Its measures come from relay/access.ts
+// and the environment relay/session-env.ts gives each session.
 'use strict';
 const { execFileSync } = require('child_process');
 const fs = require('fs');
@@ -9,8 +9,8 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, until, sessionToken } = require('./helpers.js');
-const sessionEnv = require('../session-env.js');
-const access = require('../access.js');
+const sessionEnv = require('../session-env.ts');
+const access = require('../access.ts');
 const { checkLine } = require('../../.githooks/check-secrets.js');
 
 const CLI = path.join(__dirname, '..', 'ticket.ts');
@@ -25,7 +25,7 @@ const noLeak = (what, text) => {
   text.split('\n').forEach((line, i) => assert.strictEqual(checkLine(line), null, what + ', line ' + (i + 1) + ', looks like a secret to the secret check'));
 };
 
-test('the environment a session gets, by name only (relay/session-env.js)', () => {
+test('the environment a session gets, by name only (relay/session-env.ts)', () => {
   const parent = { HOME: '/h', PATH: '/bin', RELAY_KEY: 'test-key', RELAY_TERMINAL: '1', CLAUDECODE: '1', GH_TOKEN: GH, MY_API_SECRET: MADE_UP, EDITOR: 'vi' };
   const env = sessionEnv.build(parent, { OFFICE_TERMINAL_ID: 't1', OFFICE_TICKET_TOKEN: 'tok' });
   // The relay takes its own key and settings out, and the variables of a Claude Code session that started it.
@@ -44,7 +44,7 @@ test('the environment a session gets, by name only (relay/session-env.js)', () =
   noLeak('the names', JSON.stringify(n, null, 2));
 });
 
-test('the logins a session inherits, from the files in the home folder (relay/access.js)', () => {
+test('the logins a session inherits, from the files in the home folder (relay/access.ts)', () => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-access-')));
   try {
     fs.mkdirSync(path.join(home, '.config', 'gh'), { recursive: true });
@@ -83,7 +83,7 @@ test('the logins a session inherits, from the files in the home folder (relay/ac
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
-test('the measures compare the access with article 7, and hold names only (relay/access.js)', () => {
+test('the measures compare the access with article 7, and hold names only (relay/access.ts)', () => {
   const m = access.measure({
     env: { PATH: '/bin', RELAY_KEY: 'test-key', GH_TOKEN: GH },
     home: '/nowhere-at-all', root: '/repo',
@@ -105,7 +105,7 @@ test('the measures compare the access with article 7, and hold names only (relay
   noLeak('the measures', JSON.stringify(m, null, 2));
 });
 
-test('the measures say how far the room\'s HTTPS may reach: log mode is a gap, enforce is not, and outside a container nothing limits it (relay/access.js)', () => {
+test('the measures say how far the room\'s HTTPS may reach: log mode is a gap, enforce is not, and outside a container nothing limits it (relay/access.ts)', () => {
   const of = (env) => access.measure({ env, home: '/nowhere-at-all', root: '/repo' });
   const logging = of({ RELAY_IN_CONTAINER: '1' });
   assert.strictEqual(logging.egress.limit, 'log');

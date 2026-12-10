@@ -1,6 +1,6 @@
 // T-465: Let the Lead unstick the board. Off by default, the Lead only reports. On, it merges the duplicate tickets
 // of a failure, sets the one left high and first and starts it, writes the jam log, and an item it names on three
-// passes in a row with no action goes on Needs you (relay/failures.js, relay/lead-stuck.ts, relay/tickets.ts).
+// passes in a row with no action goes on Needs you (relay/failures.ts, relay/lead-stuck.ts, relay/tickets.ts).
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');

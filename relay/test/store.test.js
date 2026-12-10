@@ -178,7 +178,7 @@ test('load sets aside a file with a null entry when asked for records of records
 });
 
 test('every state file read in relay/ passes a shape check, except the files that check their own', () => {
-  const own = ['metrics.ts', 'pause.js', 'rollback.ts', 'update-steps.ts'];
+  const own = ['metrics.ts', 'pause.ts', 'rollback.ts', 'update-steps.ts'];
   const dir = path.join(__dirname, '..');
   const files = [dir, path.join(dir, 'ticket-stores')].flatMap((d) => fs.readdirSync(d).filter((f) => /\.(c|m)?[jt]s$/.test(f)).map((f) => path.join(d, f)));
   const bare = new Set();

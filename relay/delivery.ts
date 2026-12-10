@@ -31,7 +31,7 @@
 // beforeTurn: a hook that says a turn began after it was saved, and before it was typed, drops it as
 // 'expired', since the session went on without it (the continue after a restart, relay/sessions.ts).
 //
-// While the room is paused (relay/pause.js) nothing is typed and nothing expires: every saved message waits in
+// While the room is paused (relay/pause.ts) nothing is typed and nothing expires: every saved message waits in
 // order, and when the room resumes each one's deadline moves later by the time it was paused.
 //
 // An update holds every first brief (a task's, the Lead's, and every first prompt) only while it
@@ -68,7 +68,7 @@ const require = createRequire(import.meta.url);
 import * as state from './state.ts';
 import * as files from './store.ts';
 const terminal = require('./terminal.ts');
-const pause = require('./pause.js');
+const pause = require('./pause.ts');
 import * as config from './config.ts';
 import { claim } from './lockfile.ts';
 import { TOLD_CHECK, TOLD_HOLD } from './stop-verdict.ts';

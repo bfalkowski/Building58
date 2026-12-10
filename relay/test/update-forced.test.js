@@ -159,7 +159,7 @@ test('a forced restart goes back to the last good commit when the new code fails
   await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: s.sessionId.slice(0, 12) });
   const pid = await pidOf(home, s.sessionId);
 
-  fs.appendFileSync(path.join(src, 'relay/floor.js'), 'throw new Error(\'a broken relay\');\n');
+  fs.appendFileSync(path.join(src, 'relay/floor.ts'), 'throw new Error(\'a broken relay\');\n');
   sh(src, 'add', '-A'); sh(src, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'a broken relay');
   const broken = sh(src, 'rev-parse', 'HEAD'); sh(src, 'push', '-q', 'origin', 'main');
   assert.strictEqual((await R.call('POST', '/update', {})).status, 202);

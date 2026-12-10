@@ -1,4 +1,4 @@
-// The Lead is woken by events, not by a clock (467). When relay/stuck.js gets a new item that the Lead owns
+// The Lead is woken by events, not by a clock (467). When relay/stuck.ts gets a new item that the Lead owns
 // (a jam, a red main, a Dev that went quiet), the relay saves a prompt for whichever
 // session is the Lead, through relay/delivery.ts, the same way a huddle report goes in. So it is typed only
 // when notSafeToType says the Lead is idle, with nothing in its prompt and no question up.
@@ -15,15 +15,15 @@ const config = require('./config.ts');
 const terminal = require('./terminal.ts');
 const tasks = require('./tasks.ts');
 const delivery = require('./delivery.ts');
-const stuck = require('./stuck.js');
+const stuck = require('./stuck.ts');
 
 const KEY = 'lead-check';
 const MAX_LISTED = 10;
 const waiting = (channel) => delivery.pending(channel).some((d) => d.key === KEY);
 const forLead = (channel) => stuck.list(channel).filter((i) => i.owner !== 'autopilot');
 
-const failureLines = (channel) => (config.get('leadUnstick') ? require('./failures.js').leadLines(channel) : []);
-const failureOpen = (channel) => config.get('leadUnstick') && require('./failures.js').rooms(channel).length > 0;
+const failureLines = (channel) => (config.get('leadUnstick') ? require('./failures.ts').leadLines(channel) : []);
+const failureOpen = (channel) => config.get('leadUnstick') && require('./failures.ts').rooms(channel).length > 0;
 
 function prompt(items, why, channel) {
   const unstick = config.get('leadUnstick'), open = failureLines(channel);

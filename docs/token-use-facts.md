@@ -44,9 +44,9 @@ Cache lifetime: every cache write in all three transcripts is the 1 hour kind
   a ticket, relay/pm-sort.ts sorts the Board every `pmSortHours`). Each prompt is about 10 000 characters:
   the check text plus the ticket body (up to 2500 characters) plus the open Board, up to 60 lines
   (`relay/pm-check-brief.ts`). Ticket and Board are the last part of the text. Nothing in the room starts
-  the PM again with a small context: the seat only restarts a PM that ended (`relay/pm-seat.js`). Claude
+  the PM again with a small context: the seat only restarts a PM that ended (`relay/pm-seat.ts`). Claude
   Code compacts it by itself, seven times so far, each time from 220k tokens or more.
-- Lead: events (`relay/stuck.js` items, huddle reports, PR watch, review limit) and a heartbeat every
+- Lead: events (`relay/stuck.ts` items, huddle reports, PR watch, review limit) and a heartbeat every
   `leadCheckMinutes` (60). Of 403 prompts, about 260 are `From the relay` stuck or heartbeat prompts, 28 PR
   prompts and 22 chat prompts. Refresh the Lead (`relay/lead-refresh.ts`) starts only when the person
   presses it. `relay/lead-tired.ts` shows "needs a refresh" at 70% of the window and starts nothing.
@@ -66,7 +66,7 @@ Cache lifetime: every cache write in all three transcripts is the 1 hour kind
   it (`relay/seat-steps.ts` PRICES). A check that finds the cache gone pays the full context at the write
   price, about 20 times what the same check costs inside the lifetime (2 against 0.1, in units of the input price).
 - Does the manager send itself changing text at the start? The brief the relay types is fixed text
-  (`relay/manager-brief.js`). The daily review text (`relay/manager-jams.ts`, `dailyText`) puts the jam
+  (`relay/manager-brief.ts`). The daily review text (`relay/manager-jams.ts`, `dailyText`) puts the jam
   counts and the ticket list at the end. The timer text is fixed. A changing start is not the cause.
   In a conversation each new message is added after the cached part, so the order inside a new message does
   not change what is cached. The expiry is the cause.
@@ -99,7 +99,7 @@ Cache lifetime: every cache write in all three transcripts is the 1 hour kind
   for a full day (step 3) needs ticket 1061's per-day split, or a second snapshot taken a day apart. The
   `pm` list in the store (the Metrics PM card) is empty today, so the count of PM checks has to come from the
   transcript (479 so far) until that card records them.
-- The manager's timer lives in the session, so changing it needs the brief (`relay/manager-brief.js`) or a
+- The manager's timer lives in the session, so changing it needs the brief (`relay/manager-brief.ts`) or a
   new manager-side setting.
 
 ## Follow-up tickets, one per fix

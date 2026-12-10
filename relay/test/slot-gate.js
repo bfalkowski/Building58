@@ -1,5 +1,5 @@
 // The slot gate: loaded into every node process of a session the room starts, through NODE_OPTIONS
-// (relay/session-env.js slotGate). In the process of one test file of a node --test run, in any repo,
+// (relay/session-env.ts slotGate). In the process of one test file of a node --test run, in any repo,
 // it takes one of the shared test slots (relay/test/slots.js) before the file loads, and holds it
 // until the process ends. So the test files of every repo a room works in share one pool with
 // Building58's own bun run test, and the computer runs no more of them at once than it has cores. Every

@@ -12,10 +12,10 @@ const test = require('node:test');
 const assert = require('node:assert');
 const door = require('./fake-module.js').swappable('gh.ts');
 const tasks = require('./fake-module.js').swappable('tasks.ts');
-const mainCi = require('../main-ci.js');
+const mainCi = require('../main-ci.ts');
 const updates = require('../updates.ts');
 const incidents = require('../incidents.ts');
-const jams = require('../jams.js');
+const jams = require('../jams.ts');
 const plan = require('../incident-plan.ts');
 const { listOf } = require('../needs-you-plan.ts');
 

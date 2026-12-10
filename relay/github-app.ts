@@ -13,7 +13,7 @@
 //     publishes, when the computer has no Node.
 //
 //   signIn(env) -> { login, botId, expiresAt }, in the container (relay/container-setup.ts and
-//     relay/container-forward.js): makes an installation token and gives it to gh, in its hosts.yml, which
+//     relay/container-forward.ts): makes an installation token and gives it to gh, in its hosts.yml, which
 //     gh reads at each run, so a new token reaches sessions that are already running. git pushes through
 //     gh (gh auth setup-git). With GITHUB_APP_INSTALLATION_ID it uses that installation, or the only one,
 //     or the one for the owner of the first repo in ROOM_REPOS.

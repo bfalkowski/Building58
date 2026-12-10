@@ -33,7 +33,7 @@ function withDev(run) {
   terminal.all = () => [{ id: 't', task: 'x', cwd: '/nowhere', exited: false, stopped: false, lastActAt: 0 }];
   tasks.record = () => {}; tasks.save = () => {}; fake('chat.ts', { announce: () => {} });
   terminal.stop = (...a) => { stopped.push(a); return { ok: true }; };
-  try { run(require('../floor.js'), stopped); } finally { [terminal.all, terminal.questionOnScreen, terminal.stop, tasks.list, tasks.record, tasks.save] = saved; fake('chat.ts', {}); }
+  try { run(require('../floor.ts'), stopped); } finally { [terminal.all, terminal.questionOnScreen, terminal.stop, tasks.list, tasks.record, tasks.save] = saved; fake('chat.ts', {}); }
 }
 
 test('freeForReview asks for a checkout\'s unsaved work once in 10 seconds', () => {
@@ -71,7 +71,7 @@ test('holdersOf names every desk with its holder and why the relay may not stop 
     { id: 't7', who: 'Gus', state: 'waiting', message: 'line one\nline two', lastActAt: 0 },
   ];
   try {
-    const list = require('../floor.js').holdersOf('c3', 3e9, () => false);
+    const list = require('../floor.ts').holdersOf('c3', 3e9, () => false);
     assert.deepStrictEqual(list.map((h) => h.name), ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus']);
     assert.match(list[0].why, /working/);
     assert.match(list[1].why, /PR has not merged/);
@@ -100,11 +100,11 @@ test('holdersOf says what unsaved work a finished or merged Dev has, and nothing
   ];
   try {
     seat.answer = 'its checkout has uncommitted changes';
-    let list = require('../floor.js').holdersOf('c4', 4e9, () => false);
+    let list = require('../floor.ts').holdersOf('c4', 4e9, () => false);
     assert.match(list[0].why, /uncommitted changes/);
     assert.match(list[1].why, /uncommitted changes/);
     seat.answer = null;
-    list = require('../floor.js').holdersOf('c4', 5e9, () => false);
+    list = require('../floor.ts').holdersOf('c4', 5e9, () => false);
     assert.match(list[0].why, /it may be stopped/);
     assert.match(list[1].why, /it may be stopped/);
   } finally { [terminal.all, terminal.questionOnScreen, tasks.list] = saved; fake('chat.ts', {}); }

@@ -6,19 +6,20 @@
 //
 //
 // Like the terminal, this answers only the room page on this machine, while RELAY_TERMINAL=1.
-'use strict';
-const { oneLine, noHidden } = require('./clean.ts');
-const { execFile } = require('child_process');
-const crypto = require('crypto');
-const fs = require('fs');
-const terminal = require('./terminal.ts');
-const tasks = require('./tasks.ts');
-const delivery = require('./delivery.ts');
-const { livenessOf } = require('./liveness.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { oneLine, noHidden } from './clean.ts';
+import { execFile } from 'child_process';
+import crypto from 'crypto';
+import fs from 'fs';
+import * as terminal from './terminal.ts';
+import * as tasks from './tasks.ts';
+import * as delivery from './delivery.ts';
+import { livenessOf } from './liveness.ts';
 
-const door = require('./gh.ts');
+import * as door from './gh.ts';
 const GH_LIMIT = 10000, GIT_LIMIT = 5000;
-const config = require('./config.ts');
+import * as config from './config.ts';
 const ANSWER_LIMIT = () => config.get('huddleAnswerSeconds') * 1000;
 const LEAD_KEEP = 60 * 60 * 1000;
 const MAX_TO_LEAD = 6000;
@@ -29,7 +30,7 @@ const clean = (v, n) => oneLine(noHidden(v), n);
 const ago = (s) => s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm' : Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm';
 
 const gh = (args, cwd, timeout) => door.exec(args, { cwd, timeout }).then((r) => Object.assign(r, { stderr: r.stderr.trim() }));
-function run(cmd, args, cwd, timeout) {
+function run(cmd, args, cwd, timeout): Promise<any> {
   return new Promise((resolve) => {
     execFile(cmd, args, { cwd, timeout, env: Object.assign({}, process.env, { GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0' }) }, (err, stdout, stderr) => {
       resolve({ err, stdout: String(stdout), stderr: String(stderr).trim() });
@@ -93,7 +94,7 @@ function statusOf(t) {
 }
 const STATUS_WORDS = { working: 'working', waiting: 'waiting on you', finished: 'finished its turn', new: 'not started', unknown: 'state unknown, no hooks heard', gone: 'session gone' };
 
-function waitingOn(row, prs) {
+function waitingOn(row, prs): any {
   const pr = row.pr && !row.pr.failed ? row.pr : null;
   if (row.status === 'gone') {
     if (pr && pr.state === 'MERGED') return { on: 'you to move its task to Done' };
@@ -147,7 +148,7 @@ async function rowOf(channel, t, task, names, leadId) {
   const now = Date.now(), lastSeconds = Math.max(0, Math.round((now - t.lastActAt) / 1000));
   const live = livenessOf(t, now).state;
   const status = statusOf(t);
-  return { terminal: t.id, who: clean(names[t.id] || t.who, 40) || 'Session ' + t.sessionId.slice(0, 8), lead: t.id === leadId, role: t.role, ticket: task ? task.ticket : null, title: clean(task ? task.title : t.title, 60) || null, taskId: task ? task.id : null, taskState: task ? task.state : null, status, message: clean(t.message, 160) || null, git, pr, lastSeconds, live, quiet: live === 'quiet', workflowPush: !!(task && require('./workflow-push.js').of(channel, task.id)) };
+  return { terminal: t.id, who: clean(names[t.id] || t.who, 40) || 'Session ' + t.sessionId.slice(0, 8), lead: t.id === leadId, role: t.role, ticket: task ? task.ticket : null, title: clean(task ? task.title : t.title, 60) || null, taskId: task ? task.id : null, taskState: task ? task.state : null, status, message: clean(t.message, 160) || null, git, pr, lastSeconds, live, quiet: live === 'quiet', workflowPush: !!(task && require('./workflow-push.ts').of(channel, task.id)) };
 }
 async function goneRow(task) {
   const pr = task.pr && PR_URL.test(task.pr) ? await prOf(task.repo, task.pr) : null;
@@ -162,14 +163,14 @@ function needsOf(row, items) {
   const item = items.find((i) => (i.terminal ? i.terminal === row.terminal : i.task && i.task === row.taskId));
   row.needs = item ? item.line : null; row.line = lineOf(row);
 }
-async function gather(channel, h) {
+async function gather(channel, h): Promise<any> {
   const list = terminal.all(channel), taskList = tasks.list(channel), lead = terminal.leadOf(channel), names = h.names;
   const taskOf = (t) => taskList.find((x) => x.owner && x.owner.terminal === t.id) || null;
   const gone = taskList.filter((task) => task.state !== 'done' && !terminal.find(channel, task.owner && task.owner.terminal));
   const rows = await Promise.all([...list.map((t) => rowOf(channel, t, taskOf(t), names, lead && lead.id)), ...gone.map(goneRow)]);
   const prs = { leadMerges: !!(lead && lead.merge), mergeVerdict: (pr) => mergeVerdictOn(channel, pr), worked: new Set(rows.filter((r) => r.status === 'working' && r.pr && r.pr.url).map((r) => r.pr.url)) };
   for (const row of rows) { row.answer = h.answerFor(row); finishRow(row, h.noteFor(row), prs); }
-  const items = require('./needs-you.js').itemsOf(channel, Date.now(), { rows }).shown;
+  const items = require('./needs-you.ts').itemsOf(channel, Date.now(), { rows }).shown;
   for (const row of rows) needsOf(row, items);
   const rank = (r) => (r.needs ? 0 : r.status === 'working' ? 1 : 2);
   rows.sort((a, b) => rank(a) - rank(b) || (b.lastSeconds || 0) - (a.lastSeconds || 0));
@@ -307,4 +308,6 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { needsOf, lineOf, waitingOn, handle, noteHook, reportOf: (channel) => latest.get(channel) || null, busy: () => open.size };
+const reportOfExport = (channel) => latest.get(channel) || null;
+const busyExport = () => open.size;
+export { needsOf, lineOf, waitingOn, handle, noteHook, reportOfExport as reportOf, busyExport as busy };

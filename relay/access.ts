@@ -1,8 +1,8 @@
-// What access the room's sessions run with, for the security officer (relay/security.js). Names only:
+// What access the room's sessions run with, for the security officer (relay/security.ts). Names only:
 // this file never returns the value of a variable, a token or a key file, and relay/test/security.test.js
 // checks that with made-up keys.
 //
-//   env          what relay/session-env.js passes on to each session, takes out, and adds
+//   env          what relay/session-env.ts passes on to each session, takes out, and adds
 //   logins       the logins in the home folder a session inherits, such as gh, ssh and aws
 //   folders      where each session runs, and the person's Claude Code permission settings
 //   rungs        which Lead may merge, start tickets or move the board (article 5)
@@ -10,11 +10,12 @@
 //   egress       where the room's HTTPS may go: the proxy's mode (log or enforce) and the hosts it allows, in a container
 //   gaps         where that is short of article 7, local with the least access
 // measure() is a plain function of what it is given, so a test can call it with a made-up home.
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const sessionEnv = require('./session-env.js');
-const EGRESS_HOSTS = path.join(__dirname, 'egress-hosts.json');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import path from 'path';
+import * as sessionEnv from './session-env.ts';
+const EGRESS_HOSTS = path.join(import.meta.dirname, 'egress-hosts.json');
 
 const word = (v) => String(v).replace(/[^\w.@-]/g, '').slice(0, 64);
 const shown = (home, p) => (p === home || p.startsWith(home + path.sep) ? '~' + p.slice(home.length) : p);
@@ -41,7 +42,7 @@ const LOGINS = [
 function logins(home, env) {
   return LOGINS.map(([name, where, ofFile, ofDir]) => {
     const p = where(home, env || {});
-    const out = { name, file: shown(home, p), found: false };
+    const out: Record<string, any> = { name, file: shown(home, p), found: false };
     if (ofDir) { if (!isDir(p)) return out; out.found = true; const d = ofDir(p); if (d) out.detail = d; return out; }
     const text = read(p);
     if (text === null) return out;
@@ -109,7 +110,7 @@ function measure(input) {
 
   return {
     at: input.now || new Date().toISOString(),
-    env: Object.assign(env, { note: 'Names only. A session gets the relay\'s environment, which is the person\'s, without what is removed, and with what is added (relay/session-env.js). The relay takes its own key out of its environment as it starts (relay/server.ts), so it is not in this list to remove.' }),
+    env: Object.assign(env, { note: 'Names only. A session gets the relay\'s environment, which is the person\'s, without what is removed, and with what is added (relay/session-env.ts). The relay takes its own key out of its environment as it starts (relay/server.ts), so it is not in this list to remove.' }),
     logins: all,
     folders: {
       sessions, claude,
@@ -120,4 +121,4 @@ function measure(input) {
   };
 }
 
-module.exports = { measure, logins, claudeSettings };
+export { measure, logins, claudeSettings };

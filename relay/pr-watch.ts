@@ -35,7 +35,7 @@ import * as plan from './pr-watch-plan.ts';
 import { livenessOf } from './liveness.ts';
 import { claim } from './lockfile.ts';
 const gh = require('./gh.ts');
-const stuck = require('./stuck.js');
+const stuck = require('./stuck.ts');
 
 const FILE = state.file('pr-watch.json', 'RELAY_PR_WATCH_FILE');
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/;

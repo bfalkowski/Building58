@@ -56,7 +56,7 @@ test('a relay sends an older host only the messages it knows', async (t) => {
   await old.listening;
   const before = process.env.RELAY_HOST_SOCKET;
   process.env.RELAY_HOST_SOCKET = old.socket;
-  const link = require('../host-link.js');
+  const link = require('../host-link.ts');
   const ops = host.OPS || {}, resize = ops.resize;
   t.after(async () => {
     ops.resize = resize;

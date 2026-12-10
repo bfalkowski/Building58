@@ -2,7 +2,7 @@
 // length tried (70000 bytes through the fake claude, 2942 characters with a real one), so no limit in the
 // path cuts it. This keeps the brief to a size a person can still read, and names the size when it grows.
 // It measures the brief with no skills and no standing rules, in an empty state folder. A live room adds
-// the Dev's skills (relay/skills.js) and up to 10 standing rules (relay/rules.js), so a brief there can be
+// the Dev's skills (relay/skills.ts) and up to 10 standing rules (relay/rules.ts), so a brief there can be
 // several KB longer than this number.
 'use strict';
 const fs = require('fs');

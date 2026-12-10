@@ -22,7 +22,7 @@
 //
 // A Dev posts "@Lead ... needs a bake" on its ticket before it builds (relay/tasks.ts, 1148). No session can run a bake and the
 // Lead has no route to Needs you, so the brief tells the Lead to post @Manager on that chat. The manager decides if the person
-// must know (relay/manager-brief.js). The line costs about 72 bytes of the budget above.
+// must know (relay/manager-brief.ts). The line costs about 72 bytes of the budget above.
 //
 // The Lead marks a PR ready to merge with ticket.ts ready (relay/ready.ts, T-107). Run bare, it prints what
 // to check and what the note says, so the brief only names it.

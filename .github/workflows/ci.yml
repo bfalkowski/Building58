@@ -2,7 +2,7 @@ name: CI
 
 # Each pull request, and each push to main. Two pull requests that each pass can break main when they
 # merge minutes apart, since neither was tested with the other, so main is tested after each merge. The
-# room shows a red main and Autopilot starts no new ticket until it passes (relay/main-ci.js). A weekly
+# room shows a red main and Autopilot starts no new ticket until it passes (relay/main-ci.ts). A weekly
 # run and a run on demand (Actions, CI, Run workflow) run every job, the browser tests too. GitHub emails
 # the repo's owner when a scheduled run fails. Every job that runs the room's code runs it on Bun, at the
 # version and checksum docker/install-bun.sh pins, as the container image does. No job sets up Node.

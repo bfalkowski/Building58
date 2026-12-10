@@ -3,8 +3,9 @@
 // A start that fails is tried again after RETRY_MS, with a longer wait each time, up to MAX_WAIT_MS.
 // A seat that ends within STABLE_MS of starting counts as a failed try. The count clears only after one ran that long.
 // Nothing starts while the relay closes or an update is under way. RELAY_PM_SEAT=0 turns it off.
-'use strict';
-const terminal = require('./terminal.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import * as terminal from './terminal.ts';
 
 const RETRY_MS = Number(process.env.RELAY_PM_SEAT_RETRY_MS) >= 1 ? Number(process.env.RELAY_PM_SEAT_RETRY_MS) : 5000;
 const MAX_WAIT_MS = 60 * 1000;
@@ -29,7 +30,7 @@ async function ensure(channel) {
   if (terminal.all(channel).some((t) => t.standing)) return;
   starting.add(channel);
   let r;
-  try { r = await require('./tickets.ts').seatPm(channel, require('./repo-folder.js')(), ctxOf); } catch (e) { r = [500, { message: e.message }]; } finally { starting.delete(channel); }
+  try { r = await require('./tickets.ts').seatPm(channel, require('./repo-folder.ts').repoFolder(), ctxOf); } catch (e) { r = [500, { message: e.message }]; } finally { starting.delete(channel); }
   if (r[0] < 400) { startedAt.set(channel, Date.now()); ctxOf.log('Started the PM on ' + channel + '.'); return; }
   tries.set(channel, (tries.get(channel) || 0) + 1);
   ctxOf.log('Could not start the PM on ' + channel + ': ' + ((r[1] && r[1].message) || 'unknown') + ' It tries again.');
@@ -49,4 +50,4 @@ function begin(channel, ctx) {
   ensure(channel);
 }
 
-module.exports = { begin, ensure };
+export { begin, ensure };

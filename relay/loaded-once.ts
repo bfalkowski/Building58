@@ -2,7 +2,7 @@
 // file needs the relay stopped and started by hand. A container start file needs the container
 // restarted, since docker/start.sh runs it only then.
 const RELAY_LOADED_ONCE = ['relay/supervisor.ts', 'relay/session-host.ts', 'relay/pty-bridge.py'];
-const CONTAINER_LOADED_ONCE = ['relay/container-forward.js', 'relay/container-setup.ts'];
+const CONTAINER_LOADED_ONCE = ['relay/container-forward.ts', 'relay/container-setup.ts'];
 const LOADED_ONCE = RELAY_LOADED_ONCE.concat(CONTAINER_LOADED_ONCE);
 
 const onceSentence = (files, runs, fix) => (files.length ? ' ' + files.join(' and ') + (files.length > 1 ? ' changed too. They run ' : ' changed too. It runs ') + runs + ', so ' + fix + ' to use the new code.' : '');

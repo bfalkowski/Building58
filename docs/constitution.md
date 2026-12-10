@@ -203,7 +203,7 @@ flaky test, a red main) is fixed in the blocked PR, as its own commit, by every 
 first fix to merge wins. No Dev waits on another, because a Dev that waits holds a desk and does
 nothing, and the one it waits on may not solve it. The room opens one shared chat channel for the
 failure, tells each blocked Dev its name, tells the others when a fix merges, and archives the
-channel (`relay/failures.js`, `relay/test/failures.test.js`).
+channel (`relay/failures.ts`, `relay/test/failures.test.js`).
 
 *Today (2026-11-24):* the person sets priority and order from the Board. The PM's rung (**PM trust**
 at Order or above, T-45 and ticket 386) and the Lead's switch (T-128, off by default) are built:
@@ -254,7 +254,7 @@ whose task is in Waiting on you, even with uncommitted or unpushed work, since i
 (ticket 570). On 2026-11-27 and 28, twice, every Dev's task waited on the person, each idle Dev was
 "not safe to stop", all 9 desks were held, and no review or start could begin.
 
-*Enforced by:* the relay's stop route for the Lead (`relay/floor.js`). It asks the same verdict as
+*Enforced by:* the relay's stop route for the Lead (`relay/floor.ts`). It asks the same verdict as
 the Floor (`relay/stop-verdict.ts`), and refuses a session that is working, waiting on the person at
 a question or menu, the Lead, or the PM while the person talks to it. Then it refuses any session
 that is not one of the three kinds (`leadMayStop` in `relay/stop-verdict.ts`), or a Dev (other than
@@ -802,7 +802,7 @@ reports to the person only what it cannot do. It runs the shared channel of a fa
 two or more PRs, merges the duplicate tickets linked to it, sets the ticket left high and first and
 starts it with a new Dev only while no blocked Dev runs (even with **Let the Lead set priority**
 off, and only for a ticket linked to an open failure channel), reruns the failed job of a check that
-an open failure channel names, once for each commit (`rerun` in `relay/failures.js`), and fixes the
+an open failure channel names, once for each commit (`rerun` in `relay/failures.ts`), and fixes the
 stalls the person fixes by hand through the routes that exist. It writes each fix in the jam log, by
 Lead. Through this switch the Lead never merges, never fixes code, and never touches a ticket that
 is started, done or rejected. An item it names on three passes in a row with no action goes on
@@ -812,7 +812,7 @@ It is off by default and the person can take it back. It is apart from the Lead'
 gives none of them: starting a ticket still needs the Lead's start rung.
 
 *Today (2026-11-25):* built (ticket 465): **Let the Lead unstick the board** in Settings under The
-Lead, `relay/failures.js`, `relay/lead-stuck.ts`, the Lead section of the Metrics page. The relay
+Lead, `relay/failures.ts`, `relay/lead-stuck.ts`, the Lead section of the Metrics page. The relay
 opens the shared channel by itself, whatever the switch says. Enforced by
 `relay/test/failures.test.js` and `relay/test/lead-unstick.test.js`.
 
@@ -906,7 +906,7 @@ How a skill runs in the office:
 
 *Today (2026-11-08):* each role's brief ends with one paragraph that names the skills the person set
 for that role in Settings, by plugin name, and only those installed on the computer
-(`relay/skills.js`). It tells the session to use them where they fit, and that the repo's rules win
+(`relay/skills.ts`). It tells the session to use them where they fit, and that the repo's rules win
 where a skill and `CLAUDE.md` or this file differ. The defaults are Pocock's and pstack's skills
 that work inside one ticket. None of them merges, starts sessions or runs several tickets. Most
 pstack skills run only when a person types their name, so a session cannot call them: the brief
@@ -1118,19 +1118,19 @@ The relay's routes are an API: the room page, the hook, `ticket.ts`, other world
 scripts call them. So the API is described in `docs/openapi.json`, an OpenAPI document. The relay
 serves it as it serves the rest of `docs/`, so `/docs/openapi.json` is the committed file.
 `bun run openapi` builds it from the route rows in `relay/api-routes.json` and the schemas in
-`relay/api-schemas.js`, so those stay the one place each route is described.
+`relay/api-schemas.ts`, so those stay the one place each route is described.
 
 The document carries no version: its version is the fixed word `unversioned`. The room once counted
 a version, with one change file for each pull request that changed the API (ticket 685). Almost
 every caller is in this repo and changes in the same pull request as the route, and the change file
 failed CI for little gain, so the count was dropped. A pull request that changes a route changes
-its row in `relay/api-routes.json`, its schema in `relay/api-schemas.js` if it has one, and runs
+its row in `relay/api-routes.json`, its schema in `relay/api-schemas.ts` if it has one, and runs
 `bun run openapi`. Changes to the API still go together in one pull request when they can.
 
 *Enforced by:* `relay/test/openapi.test.js`, in `bun run test`. It fails when `docs/openapi.json` is not
 what `bun run openapi` builds from the route rows, when a route in it does not answer on a real
 relay, when the relay does not serve the document at `/docs/openapi.json`, when a real answer does
-not fit its schema in `relay/api-schemas.js`, and when a request that breaks its schema is not
+not fit its schema in `relay/api-schemas.ts`, and when a request that breaks its schema is not
 refused. A new route the route rows leave out is left to review.
 
 *Check:* a pull request that touches a route also touches `relay/api-routes.json` and

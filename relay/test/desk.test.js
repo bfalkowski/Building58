@@ -256,7 +256,7 @@ test('the desk shows its ticket in the same Board column as the Board, from Need
 });
 
 test('the Floor finds a Dev\'s live reviewer when the reviewer\'s URL has another form', () => {
-  const { reviewerOf } = require('../floor.js');
+  const { reviewerOf } = require('../floor.ts');
   const dev = { id: 'd1' }, live = { id: 'r1', reviewOf: PR + '/' };
   assert.strictEqual(reviewerOf([dev, live], dev, PR), live);
   assert.strictEqual(reviewerOf([dev, { ...live, posted: { kind: 'comment' } }], dev, PR), null, 'a posted review is not running');

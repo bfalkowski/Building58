@@ -195,7 +195,7 @@ function liveViews(channel: string): Live {
     goodCommit: rollback.ON() ? rollback.read().commit : null,
     safety: {
       trustLevel: level, trustName: level === null ? null : plan.NAMES[level],
-      paused: relayRequire('./pause.js').view().paused,
+      paused: relayRequire('./pause.ts').view().paused,
       ticketsAtOnce: config.get('autopilotAtOnce'), wipLimit: config.get('wipLimit'), mergesADay: config.get('autopilotMerges')
     }
   };

@@ -1,4 +1,4 @@
-// The Pause button in the room bar (office/pause.js, relay/pause.js): it reads Pause or Resume to match the
+// The Pause button in the room bar (office/pause.js, relay/pause.ts): it reads Pause or Resume to match the
 // room, also after a reload, and a pause shows a banner that says why. WebGL off.
 'use strict';
 const test = require('node:test');

@@ -14,7 +14,7 @@ delete process.env.RELAY_KEY; delete process.env.RELAY_KEY_RANDOM;
 
 import http from 'http';
 import fs from 'fs';
-const api = require('./api-schemas.js');
+const api = require('./api-schemas.ts');
 import { tokenReaches } from './token-routes.ts';
 import path from 'path';
 import crypto from 'crypto';
@@ -43,10 +43,10 @@ const SESSIONS = !ONE || ONE.sessions;
 if (SESSIONS) require('./store.ts').secure(require('./state.ts').dir());
 const office = SESSIONS ? {
   terminal: require('./terminal.ts'), tasks: require('./tasks.ts'), checkouts: require('./checkouts.ts'), tickets: require('./tickets.ts'),
-  huddles: require('./huddles.js'), chat: require('./chat.ts'), floor: require('./floor.js'), prComments: require('./pr-comments.ts'),
+  huddles: require('./huddles.ts'), chat: require('./chat.ts'), floor: require('./floor.ts'), prComments: require('./pr-comments.ts'),
   update: require('./update.ts'), sessions: require('./sessions.ts'), reviews: require('./reviews.js'), autopilot: require('./autopilot.js'),
-  config: require('./config.ts'), rules: require('./rules.js'), coo: require('./coo.ts'), metrics: require('./metrics.ts'), jams: require('./jams.js'), failures: require('./failures.js'), flake: require('./flake.ts'), mainRed: require('./main-red.ts'), leadStuck: require('./lead-stuck.ts'), leadCommands: require('./lead-commands.ts'), security: require('./security.js'), boardPush: require('./board-push.ts'), leadCheck: require('./lead-check.ts'), pmSort: require('./pm-sort.ts'),
-  mainMoves: require('./main-moves.ts'), prWatch: require('./pr-watch.ts'), managerWatch: require('./manager-watch.ts'), games: require('./games.ts'), needsYou: require('./needs-you.js'), ready: require('./ready.ts'), oldRelays: require('./old-relays.ts'), awake: require('./awake.ts'), pause: require('./pause.js'), about: require('./about.ts')
+  config: require('./config.ts'), rules: require('./rules.ts'), coo: require('./coo.ts'), metrics: require('./metrics.ts'), jams: require('./jams.ts'), failures: require('./failures.ts'), flake: require('./flake.ts'), mainRed: require('./main-red.ts'), leadStuck: require('./lead-stuck.ts'), leadCommands: require('./lead-commands.ts'), security: require('./security.ts'), boardPush: require('./board-push.ts'), leadCheck: require('./lead-check.ts'), pmSort: require('./pm-sort.ts'),
+  mainMoves: require('./main-moves.ts'), prWatch: require('./pr-watch.ts'), managerWatch: require('./manager-watch.ts'), games: require('./games.ts'), needsYou: require('./needs-you.ts'), ready: require('./ready.ts'), oldRelays: require('./old-relays.ts'), awake: require('./awake.ts'), pause: require('./pause.ts'), about: require('./about.ts')
 } : null;
 if (office) {
   const w = (ONE ? [ONE] : worlds()).find((x) => x.sessions && x.roster);
@@ -405,7 +405,7 @@ let hooksOpen = false;
 const earlyHooks: any[] = [];
 function noteHook(name, event) {
   for (const k of ['terminal', 'tasks', 'prComments', 'huddles', 'reviews', 'coo', 'security', 'chat']) office[k].noteHook(name, event);
-  if (office) require('./workflow-push.js').noteHook(name, event);
+  if (office) require('./workflow-push.ts').noteHook(name, event);
 }
 const LOCAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
 function replayHooks(entries) {
@@ -481,11 +481,11 @@ server.listen(PORT, HOST, async () => {
     await office.oldRelays.begin({ port: PORT, defaultPort: (ONE && ONE.port) || 8787, host: HOST, world: WORLD, log });
     sessions.restoreAll({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     sessions.startLead(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
-    require('./pm-seat.js').begin(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
-    require('./manager-seat.js').begin(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
+    require('./pm-seat.ts').begin(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
+    require('./manager-seat.ts').begin(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.metrics.start(LEAD_CHANNEL);
     reviews.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
-    require('./workflow-push.js').begin();
+    require('./workflow-push.ts').begin();
     autopilot.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.update.begin({ port: PORT, key: KEY, log });
     office.prWatch.begin({ log });
@@ -502,7 +502,7 @@ server.listen(PORT, HOST, async () => {
     hooksOpen = true;
     replayHooks(hookQueue.take(stateDir()).concat(earlyHooks.splice(0)).sort((a, b) => a.event.at - b.event.at));
     setTimeout(() => replayHooks(hookQueue.take(stateDir())), 3000).unref();
-    require('./stuck.js').begin();
+    require('./stuck.ts').begin();
     require('./stuck-watch.ts').begin();
     require('./github-pass.ts').begin();
     leadCheck.begin();

@@ -23,7 +23,7 @@
 //   only pending or cancelled lifts nothing. relay/autopilot.js tells the Dev and logs the jam once.
 //   A refused push is written to office-refused-pushes.jsonl beside the mark, and a later push that goes
 //   through is noted after it: the relay reads it for the jam log and for Needs you (relay/autopilot.js,
-//   relay/needs-you.js), and clears it with the mark.
+//   relay/needs-you.ts), and clears it with the mark.
 //   It also goes through when the remote branch has commits the verdict did not read (a push after
 //   the review began), since then a follow-up review is owed anyway. That holds only for commits this
 //   checkout has: a remote commit it has not fetched is refused, with a message to fetch first.

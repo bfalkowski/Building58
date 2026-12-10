@@ -23,7 +23,7 @@ const require = createRequire(import.meta.url);
 import * as state from './state.ts';
 const files = require('./store.ts');
 const terminal = require('./terminal.ts');
-const pause = require('./pause.js');
+const pause = require('./pause.ts');
 const tasks = require('./tasks.ts');
 const autopilot = require('./autopilot.js');
 const tickets = require('./tickets.ts');
@@ -39,7 +39,7 @@ const brake = require('./trust-brake.ts');
 import * as brakePlan from './trust-brake-plan.ts';
 const jamReview = require('./manager-jams.ts');
 import * as noteRefs from './manager-note-refs.ts';
-const retro = require('./manager-retro.js');
+const retro = require('./manager-retro.ts');
 
 const FILE = state.file('manager-watch.json', 'RELAY_MANAGER_WATCH_FILE');
 const NOTES_KEPT = 30;

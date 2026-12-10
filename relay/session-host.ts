@@ -1,6 +1,6 @@
 // The session host: owns each session's pty-bridge.py and the claude in it, so a relay restart does not
 // touch them. The supervisor (relay/supervisor.ts) starts it once, and the relay connects to it over a
-// local socket (relay/host-link.js). When the relay restarts, the new one connects, gets each session's
+// local socket (relay/host-link.ts). When the relay restarts, the new one connects, gets each session's
 // output so far, and carries on with the same processes.
 //
 // It lives as long as whoever started it: when its stdin closes, it ends every session and stops. So
@@ -14,7 +14,7 @@
 // replaces the last. Each message is one line of JSON.
 // The list reply says the VERSION of these messages the host speaks. A host from before VERSION says
 // none, and counts as 1. OPS says the version each message to the host came in, so a newer relay sends
-// an older host only what it knows (relay/host-link.js). A new message to the host, or a new meaning for
+// an older host only what it knows (relay/host-link.ts). A new message to the host, or a new meaning for
 // one, raises VERSION, and a new message goes in OPS with the new number.
 //   to the host:   { op: 'list' }, { op: 'spawn', id, cwd, env, cmd, cols, rows, meta },
 //                  { op: 'write', id, data (base64) }, { op: 'resize', id, cols, rows },

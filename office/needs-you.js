@@ -1,10 +1,10 @@
 // The Needs you panel in the front office: how many things wait on the person, and one line for each, from the relay
-// (relay/needs-you.js). It reads the list every two seconds, as the huddle bar reads its state. Clicking a line
+// (relay/needs-you.ts). It reads the list every two seconds, as the huddle bar reads its state. Clicking a line
 // opens what it names: the session at its desk, the PR or the failed CI run on GitHub, or the ticket on the Board. A line about
 // another relay on the room's state folder has a Stop button, which asks the relay to stop it (relay/old-relays.ts).
 // A PR Autopilot handed over because its Dev says a finding is a bug has a Fix it button: the person agrees, and
 // the relay lifts the push hold and tells the Dev (POST /autopilot/fix, relay/autopilot.js). A Push this as you line has a
-// details block with the commits, the diff of each workflow file and the command to run (relay/workflow-push.js).
+// details block with the commits, the diff of each workflow file and the command to run (relay/workflow-push.ts).
 // A line about iCloud copies in a task's checkout has a Move them away button. It asks the relay to move them under
 // the checkout's git folder (POST /floor/move-copies, relay/icloud-copies.js).
 (function () {

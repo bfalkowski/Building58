@@ -1,4 +1,4 @@
-// What the person dismissed from Needs you (relay/needs-you.js). Each item has an id, which says what it is
+// What the person dismissed from Needs you (relay/needs-you.ts). Each item has an id, which says what it is
 // about, and a cause, which says why it is there now: its words with the counts of time taken out, its task's
 // state and its PR's head. A dismissed item stays hidden while its cause is the same. When the cause changes, or the
 // item leaves the list and comes back, it shows again.

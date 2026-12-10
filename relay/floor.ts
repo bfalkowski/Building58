@@ -2,7 +2,7 @@
 // which the page shows too, its role, ticket and PR, its state, and whether it can be stopped. The Lead reads it with
 // bun relay/ticket.ts floor. It reads only what the relay already knows, so it interrupts nobody.
 // Whether each can be stopped comes from relay/stop-verdict.ts. Above the sessions it shows each base branch
-// whose latest CI run failed (relay/main-ci.js), with the run's link.
+// whose latest CI run failed (relay/main-ci.ts), with the run's link.
 // POST /floor/move-copies moves the iCloud copies out of a task's checkout, for the person (relay/icloud-copies.js).
 //
 // A Lead the person let move the board can also stop one session, with bun relay/ticket.ts stop,
@@ -13,24 +13,25 @@
 // worker keeps its checkout and branch, so Bring back returns it.
 //
 // Like the terminal, this answers only the room page and the sessions on this machine.
-'use strict';
-const fs = require('fs');
-const terminal = require('./terminal.ts');
-const tasks = require('./tasks.ts');
-const chat = require('./chat.ts');
-const pipeline = require('./pipeline.ts');
-const mainCi = require('./main-ci.js');
-const stuck = require('./stuck.js');
-const { redMain } = require('./needs-you-plan.ts');
-const { oneLine } = require('./clean.ts');
-const { stopVerdict, leadMayStop, forReview, keptFor } = require('./stop-verdict.ts');
-const { deskOf, pairReviewers, samePr } = require('./desk.ts');
-const { livenessOf, jobWords, stuckJobsOf, stuckJobWords } = require('./liveness.ts');
-const { tiredOf } = require('./lead-tired.ts');
-const mergeHold = require('./merge-hold.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import * as terminal from './terminal.ts';
+import * as tasks from './tasks.ts';
+import * as chat from './chat.ts';
+import * as pipeline from './pipeline.ts';
+import * as mainCi from './main-ci.ts';
+import * as stuck from './stuck.ts';
+import { redMain } from './needs-you-plan.ts';
+import { oneLine } from './clean.ts';
+import { stopVerdict, leadMayStop, forReview, keptFor } from './stop-verdict.ts';
+import { deskOf, pairReviewers, samePr } from './desk.ts';
+import { livenessOf, jobWords, stuckJobsOf, stuckJobWords } from './liveness.ts';
+import { tiredOf } from './lead-tired.ts';
+import * as mergeHold from './merge-hold.ts';
 const { holdOf } = mergeHold;
 
-const config = require('./config.ts');
+import * as config from './config.ts';
 const LEAD_STOPS = () => config.get('leadStops');
 const STOP_LIMIT = () => config.get('leadStopLimit');
 const HOUR = 60 * 60 * 1000;
@@ -141,7 +142,7 @@ function pmOf(now) {
   return { trust: trust.level(), trustName: trust.nameOf(trust.level()), sortHours: config.get('pmSortHours'), nextSortAt: at ? new Date(at).toISOString() : null };
 }
 function floorOf(channel, now) {
-  const taskOf = taskFinder(channel), needs = require('./needs-you.js').boardOf(channel, now);
+  const taskOf = taskFinder(channel), needs = require('./needs-you.ts').boardOf(channel, now);
   return pairReviewers(terminal.all(channel).map((t) => rowOf(channel, t, taskOf(t), now, needs)));
 }
 
@@ -182,7 +183,7 @@ function stopOne(channel, who, ctx, now) {
   return [200, { ok: true, stopped: Object.assign(row, { why: verdict.reason }) }];
 }
 
-function endJob(channel, body, ctx, now, viaRung) {
+function endJob(channel, body, ctx, now, viaRung?) {
   const stuckJobs = require('./stuck-jobs.ts');
   const lead = !!ctx.agent;
   if (lead && !viaRung && !LEAD_STOPS()) return [403, { ok: false, error: 'lead_stops_off', message: 'The person has not let the Lead stop sessions, and ending a stuck job is part of it. They turn it on with Let the Lead stop sessions in Settings. Tell them which job is stuck instead.' }];
@@ -229,7 +230,7 @@ function personStop(channel, body, ctx, now) {
   return [200, { ok: true, stopped }];
 }
 
-function stopForDesk(channel, t, task, by, why, purpose) {
+function stopForDesk(channel, t, task, by, why, purpose?) {
   terminal.stop(t);
   const what = 'to free a desk' + (purpose ? ' ' + purpose : '');
   if (task) { tasks.record(task, { type: 'note', note: by + ' stopped its worker ' + what + ': ' + why + '.' }); tasks.save(); }
@@ -255,7 +256,7 @@ function freeDesks(channel, need, now, by, pick) {
 }
 const unsavedSeen = new Map();
 const UNSAVED_KEEP = 10000;
-function unsavedLately(dir, now, fresh) {
+function unsavedLately(dir, now, fresh?) {
   const seen = unsavedSeen.get(dir);
   if (!fresh && seen && now - seen.at < UNSAVED_KEEP) return seen.answer;
   const answer = mergeHold.unsavedWork(dir);
@@ -267,7 +268,7 @@ function holdersOf(channel, now, waits) {
   const taskOf = taskFinder(channel);
   return terminal.all(channel).filter((t) => !t.exited && !t.stopped).map((t) => {
     const task = taskOf(t), verdict = stopVerdict(t, task, now, terminal.questionOnScreen(t));
-    const c = { t, task, verdict, merged: !!task && !!task.pr && merged(channel, task.pr), waits: !!(task && task.pr && waits(task.pr)) };
+    const c: Record<string, any> = { t, task, verdict, merged: !!task && !!task.pr && merged(channel, task.pr), waits: !!(task && task.pr && waits(task.pr)) };
     if (verdict.safe && t.task && task && (task.state === 'done' || c.merged)) c.unsaved = unsavedLately(task.worktree || t.cwd, now);
     return { name: nameOf(t), role: roleOf(t), task: (task && task.ticket) || t.task || null, why: oneLine(keptFor(c), 160) };
   });
@@ -314,4 +315,4 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { reviewerOf, handle, floorOf, endedOf, seatsOf, personStop, freeDesks, freeForReview, holdersOf, merged, LEAD_STOPS, pick, nameOf, endJob };
+export { reviewerOf, handle, floorOf, endedOf, seatsOf, personStop, freeDesks, freeForReview, holdersOf, merged, LEAD_STOPS, pick, nameOf, endJob };

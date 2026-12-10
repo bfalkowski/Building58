@@ -1,4 +1,4 @@
-// The manager's seat (relay/manager-seat.js): a session that ends soon after it starts counts as a failed try, so the
+// The manager's seat (relay/manager-seat.ts): a session that ends soon after it starts counts as a failed try, so the
 // wait grows, and the count clears only after a session ran for a while.
 'use strict';
 const { plant } = require('./fake-module.js');
@@ -11,12 +11,12 @@ const load = () => {
   const sitting = [];
   const stub = (file, exports) => plant(file, exports);
   stub('terminal.js', { ENABLED: true, isClosing: () => false, isUpdating: () => false, all: () => sitting, onEnd: (fn) => ends.push(fn), start: () => { starts.push(Date.now()); return { status: 201, body: { id: 't1' } }; } });
-  stub('skills.js', { brief: () => '' });
-  stub('rules.js', { brief: () => '' });
+  stub('skills.ts', { brief: () => '' });
+  stub('rules.ts', { brief: () => '' });
   stub('delivery.ts', { promptOnce() {} });
-  stub('manager-brief.js', { managerBrief: () => '' });
-  delete require.cache[require.resolve('../manager-seat.js')];
-  return { seat: require('../manager-seat.js'), ends, starts };
+  stub('manager-brief.ts', { managerBrief: () => '' });
+  delete require.cache[require.resolve('../manager-seat.ts')];
+  return { seat: require('../manager-seat.ts'), ends, starts };
 };
 
 test('a seat that ends at once waits longer each time, and a seat that ran a while starts the count again', async (t) => {

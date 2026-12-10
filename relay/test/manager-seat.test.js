@@ -1,4 +1,4 @@
-// The manager's seat (relay/manager-seat.js): the room keeps one manager session running and starts it again
+// The manager's seat (relay/manager-seat.ts): the room keeps one manager session running and starts it again
 // when it ends, and workers have six of the nine desks, because the Lead, the PM and the manager keep three.
 'use strict';
 const fs = require('fs');

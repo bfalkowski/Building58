@@ -5,8 +5,7 @@
 // MARK starts the summary comment that Exhibit's own Action posts. Level 6 does not read it, but relay/pr-comments.ts
 // keeps such a comment from waking the Dev.
 // read(link, cwd, head) -> the same, or null with no stored exhibit for that head, or { failed } when gh could not say.
-'use strict';
-const gh = require('./gh.ts');
+import * as gh from './gh.ts';
 
 const MARK = '<!-- exhibit:pr-summary -->';
 const BRANCH = 'exhibit-data';
@@ -20,7 +19,7 @@ function verdictOf(stored, want) {
   return here && VERDICTS.includes(e.verdict) ? { verdict: e.verdict, commit: e.head } : null;
 }
 
-async function read(link, cwd, head) {
+async function read(link, cwd, head): Promise<any> {
   const m = String(link).match(LINK);
   if (!m) return { failed: 'the PR link is not a GitHub pull request' };
   if (!HEAD.test(String(head))) return { failed: 'the PR\'s head commit is not known' };
@@ -33,4 +32,4 @@ async function read(link, cwd, head) {
   try { return verdictOf(JSON.parse(out), { repo: m[1], pr: m[2], head }); } catch (e) { return { failed: 'the stored exhibit is not JSON' }; }
 }
 
-module.exports = { MARK, BRANCH, verdictOf, read };
+export { MARK, BRANCH, verdictOf, read };

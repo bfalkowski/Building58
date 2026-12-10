@@ -6,8 +6,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const door = require('./fake-module.js').swappable('gh.ts');
 const tasks = require('./fake-module.js').swappable('tasks.ts');
-const mainCi = require('../main-ci.js');
-const stuck = require('../stuck.js');
+const mainCi = require('../main-ci.ts');
+const stuck = require('../stuck.ts');
 
 const realNow = Date.now;
 const start = realNow();

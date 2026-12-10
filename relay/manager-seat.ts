@@ -4,14 +4,15 @@
 // again after RETRY_MS, with a longer wait each time, up to MAX_WAIT_MS. A seat that ends within STABLE_MS of
 // starting counts as a failed try. The count clears only after one ran that long. Nothing starts while the relay
 // closes or an update is under way. RELAY_MANAGER_SEAT=0 turns it off.
-'use strict';
-const path = require('path');
-const terminal = require('./terminal.ts');
-const delivery = require('./delivery.ts');
-const { managerBrief } = require('./manager-brief.js');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import path from 'path';
+import * as terminal from './terminal.ts';
+import * as delivery from './delivery.ts';
+import { managerBrief } from './manager-brief.ts';
 
-const seatFolder = require('./seat-folder.ts');
-const CLI = path.join(__dirname, 'ticket.ts');
+import * as seatFolder from './seat-folder.ts';
+const CLI = path.join(import.meta.dirname, 'ticket.ts');
 const RETRY_MS = Number(process.env.RELAY_MANAGER_SEAT_RETRY_MS) >= 1 ? Number(process.env.RELAY_MANAGER_SEAT_RETRY_MS) : 5000;
 const MAX_WAIT_MS = 60 * 1000;
 const STABLE_MS = Number(process.env.RELAY_MANAGER_SEAT_STABLE_MS) >= 1 ? Number(process.env.RELAY_MANAGER_SEAT_STABLE_MS) : 30 * 1000;
@@ -39,7 +40,7 @@ function ensure(channel) {
     if (r.status < 400) {
       startedAt.set(channel, Date.now());
       ctxOf.log('Started the manager on ' + channel + '.');
-      delivery.promptOnce(channel, r.body.id, managerBrief({ cli: CLI, skills: require('./skills.js').brief('manager') + require('./rules.js').brief() }), (problem) => { if (problem) ctxOf.log('The manager was not briefed: ' + problem); });
+      delivery.promptOnce(channel, r.body.id, managerBrief({ cli: CLI, skills: require('./skills.ts').brief('manager') + require('./rules.ts').brief() }), (problem) => { if (problem) ctxOf.log('The manager was not briefed: ' + problem); });
       return;
     }
     tries.set(channel, (tries.get(channel) || 0) + 1);
@@ -61,4 +62,4 @@ function begin(channel, ctx) {
   ensure(channel);
 }
 
-module.exports = { begin, ensure };
+export { begin, ensure };

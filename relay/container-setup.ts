@@ -12,7 +12,7 @@
 // sign-in from `claude auth status`, which sees that a token is there, not that it works.
 //
 // GitHub: with GITHUB_APP_ID, the room acts as that GitHub App (relay/github-app.ts): this makes its first
-// token, and relay/container-forward.js makes a new one every 10 minutes. Commits are named after its bot.
+// token, and relay/container-forward.ts makes a new one every 10 minutes. Commits are named after its bot.
 // Otherwise, with GH_TOKEN, gh is signed in already. This checks the token with `gh api user`, lets git
 // push with it (`gh auth setup-git`), and names the commits after that account unless git has a name.
 //

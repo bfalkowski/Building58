@@ -34,4 +34,4 @@ bun relay/container-setup.ts
 # The room's own sessions report with their own token, so the hooks need no key. Every session can
 # read ~/.claude/settings.json, so the real key stays out of it, and the hooks get a placeholder.
 env -u RELAY_KEY OFFICE_RELAY_KEY=sessions-use-their-token bun relay/office-hook.ts --install >/dev/null
-exec bun relay/container-forward.js
+exec bun relay/container-forward.ts

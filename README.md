@@ -201,7 +201,7 @@ Your editor's ESLint may not read the suppressions file, so it can show every ol
 
 How the room and the relay behave is in [the docs](https://docs.building58.ai), which are built in their own repo and are not kept current from this one. What the code does now is in the tests and in the header block at the top of each file. The relay's calls and routes are in
 [docs/openapi.json](docs/openapi.json), an OpenAPI 3.1 document with a version, which the relay serves at
-`/docs/openapi.json`. `bun run openapi` builds it from `relay/api-routes.json` and `relay/api-schemas.js`.
+`/docs/openapi.json`. `bun run openapi` builds it from `relay/api-routes.json` and `relay/api-schemas.ts`.
 The rules for sessions are in [CLAUDE.md](CLAUDE.md) and [docs/constitution.md](docs/constitution.md).
 
 ## License

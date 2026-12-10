@@ -9,7 +9,7 @@
       "count": 1
     }
   },
-  "relay/access.js": {
+  "relay/access.ts": {
     "local/no-comments": {
       "count": 1
     }
@@ -54,7 +54,7 @@
       "count": 4
     }
   },
-  "relay/skills.js": {
+  "relay/skills.ts": {
     "local/no-comments": {
       "count": 1
     }

@@ -17,7 +17,7 @@
 // A green rollup without it (aggregate false) makes a review wait as a PR with no checks does.
 // A check name can appear once for each run on the commit. Only the newest run of each name counts
 // (startedAt, then completedAt), so a cancelled older run does not turn a passed newer run red.
-// It keeps the name and address of each failed check too (failed), for the shared failure channels (relay/failures.js).
+// It keeps the name and address of each failed check too (failed), for the shared failure channels (relay/failures.ts).
 // It also keeps whether the PR is still open (open: false once it merged or closed), since a review
 // that waits for a PR that is gone never starts.
 import { createRequire } from 'node:module';
@@ -125,7 +125,7 @@ async function poll() {
     for (const [pr, cwd] of wanted) await ask(pr, cwd);
   } finally { polling = false; }
 }
-const soon = (pr, cwd) => { if (on()) ask(pr, cwd, true).catch(() => {}); };
+const soon = (pr, cwd?) => { if (on()) ask(pr, cwd, true).catch(() => {}); };
 const summary = (pr) => { const p = of(pr); return p ? { state: p.state, head: p.head, open: p.open !== false, at: new Date(p.at).toISOString(), error: p.error || null } : null; };
 
 let begun = false;

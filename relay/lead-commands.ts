@@ -1,16 +1,16 @@
 // The Lead's unstick commands (T-479, the rest of T-466). While the person has turned on Let the Lead unstick the
 // board, the Lead may tell a session something, bring a stopped Dev back, hand a task back to Autopilot and end
-// a stuck command, each through its own route here, and rerun a known flaky job (relay/failures.js). They work
+// a stuck command, each through its own route here, and rerun a known flaky job (relay/failures.ts). They work
 // while Autopilot is on too: leadRefusal in relay/autopilot.js lets them through only with the rung on, and
-// answers 403 with the reason when it is off. Each one that acts writes a jam by: Lead (relay/jams.js).
+// answers 403 with the reason when it is off. Each one that acts writes a jam by: Lead (relay/jams.ts).
 // Autopilot still starts and merges.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const terminal = require('./terminal.ts');
 const delivery = require('./delivery.ts');
-const jams = require('./jams.js');
+const jams = require('./jams.ts');
 const tasks = require('./tasks.ts');
-const floor = require('./floor.js');
+const floor = require('./floor.ts');
 import crypto from 'crypto';
 import { oneLine } from './clean.ts';
 import { JAM_KINDS } from './metrics-plan.ts';

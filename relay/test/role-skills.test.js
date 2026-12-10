@@ -1,4 +1,4 @@
-// Each role's skills, set in Settings (relay/config.ts, relay/skills.js): a brief names the ones on its
+// Each role's skills, set in Settings (relay/config.ts, relay/skills.ts): a brief names the ones on its
 // list that are installed, #office says once which are missing and how to install them, and a bad list
 // is refused. A fake ~/.claude (CLAUDE_CONFIG_DIR) holds the plugins, laid out as Claude Code keeps them.
 'use strict';
@@ -37,7 +37,7 @@ test('what is installed comes from Claude Code\'s plugin files', (t) => {
   const was = process.env.CLAUDE_CONFIG_DIR;
   process.env.CLAUDE_CONFIG_DIR = dir;
   t.after(() => { if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was; fs.rmSync(dir, { recursive: true, force: true }); });
-  const skills = require('../skills.js');
+  const skills = require('../skills.ts');
   const { skills: have, plugins } = skills.installed();
   assert.ok(have.has('mattpocock-skills:tdd'), 'a skill in a nested folder');
   assert.deepStrictEqual(have.get('pstack:blast-radius'), { manual: true, file: path.join(dir, 'plugins', 'cache', 'cursor-plugins', 'pstack', '1.0.0', 'skills', 'blast-radius', 'SKILL.md') }, 'only a person can run it, so the brief gives its file');
@@ -138,7 +138,7 @@ test('a Dev without the code-review skill installed is not told to write a Self-
   const was = process.env.CLAUDE_CONFIG_DIR;
   process.env.CLAUDE_CONFIG_DIR = dir;
   t.after(() => { if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was; fs.rmSync(dir, { recursive: true, force: true }); });
-  const dev = require('../skills.js').brief('dev');
+  const dev = require('../skills.ts').brief('dev');
   assert.ok(dev.includes('Skills run: '), dev);
   assert.ok(!dev.includes('Self-review') && !dev.includes('code-review'), dev);
 });

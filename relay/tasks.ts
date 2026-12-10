@@ -6,7 +6,7 @@
 //
 // A task keeps its ticket's kind (task.kind, given by the ticket's Start in relay/tickets.ts). The brief of a bug, flaky
 // or jam task starts with tdd typed in and carries implement's lines (keep to the ticket, the full suite at the end, then the
-// code-review the relay waits for); any other kind starts with implement (relay/skills.js, relay/test/fix-starts-with-tdd.test.js).
+// code-review the relay waits for); any other kind starts with implement (relay/skills.ts, relay/test/fix-starts-with-tdd.test.js).
 // The brief's lint and test commands are bun run lint and bun run test: the room has no npm, and Bun runs any package.json script
 // (relay/test/brief-repo.test.js).
 import { createRequire } from 'node:module';
@@ -20,7 +20,7 @@ import * as files from './store.ts';
 import * as terminal from './terminal.ts';
 import * as delivery from './delivery.ts';
 import { claim } from './lockfile.ts';
-const { serial } = require('./repo-lock.js');
+const { serial } = require('./repo-lock.ts');
 import * as pipeline from './pipeline.ts';
 import * as gh from './gh.ts';
 import * as config from './config.ts';
@@ -155,12 +155,12 @@ const COMMON_FINDINGS = [
 
 function briefing(task) {
   const brief = task.brief ? ' ' + task.brief : '';
-  const skills = require('./skills.js');
+  const skills = require('./skills.ts');
   if (!task.skillSet) task.skillSet = skills.setName(task.worktree);
   const fix = skills.FIX_KINDS.includes(task.kind) ? skills.slash('dev', skills.TDD, { repo: task.worktree, set: task.skillSet, always: true, any: true }) : null;
   const first = fix || skills.slash('dev', skills.IMPLEMENT, { repo: task.worktree, set: task.skillSet });
   const keep = fix ? ' Keep to the ticket. Run typechecking regularly, single test files regularly, and the full test suite once at the end. Once done, call the Skill tool with code-review on your own diff: the relay holds the review of your PR until you have.' : '';
-  const note = (task.baseNote ? ' ' + task.baseNote : '') + keep + skills.brief('dev', { repo: task.worktree, set: task.skillSet, started: first, without: fix ? skills.IMPLEMENT : undefined }) + require('./rules.js').brief();
+  const note = (task.baseNote ? ' ' + task.baseNote : '') + keep + skills.brief('dev', { repo: task.worktree, set: task.skillSet, started: first, without: fix ? skills.IMPLEMENT : undefined }) + require('./rules.ts').brief();
   const title = task.ticket ? ' Start the PR title with ' + task.ticket + ' and a colon, as in "' + task.ticket + ': ' + task.title + '".' : '';
   const lint = lintLine(task.worktree);
   const browserTests = ' Run only the browser test files you changed; CI runs the rest.';
@@ -338,7 +338,7 @@ function noteMerged(task, at) {
   record(task, { type: 'merged', at: when, pr: task.pr }); save();
 }
 const mergedFor = (task) => (task.history || []).some((x) => x.type === 'merged' && x.pr === task.pr);
-const prMerged = (channel, task) => mergedFor(task) || require('./floor.js').merged(channel, task.pr);
+const prMerged = (channel, task) => mergedFor(task) || require('./floor.ts').merged(channel, task.pr);
 async function clean(channel, task, body) {
   if (task.state !== 'done') return [409, { ok: false, error: 'not_done', message: 'Only a finished task can be cleaned up.' }];
   if (terminal.find(channel, task.owner && task.owner.terminal)) return [409, { ok: false, error: 'running', message: 'Stop its worker first.' }];

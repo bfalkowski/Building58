@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const terminal = require('./terminal.ts');
 const tickets = require('./tickets.ts');
-const floor = require('./floor.js');
+const floor = require('./floor.ts');
 
 const EVERY_MS = 1000;
 const watched = new Map();

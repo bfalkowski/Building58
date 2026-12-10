@@ -2,31 +2,32 @@
 // with and writes a one-page report with at most three recommendations. It frames the risk and says
 // when to escalate, and it does not decide: it proposes only.
 //
-// The measures come from relay/access.js, names only. The last reports stay in security.json, each with
+// The measures come from relay/access.ts, names only. The last reports stay in security.json, each with
 // the measures it was written from. A report that holds a key, or the value of a variable the measures
 // name, is refused, so the report cannot carry a secret the session found.
 //
 // Like the terminal, this answers only the room page on this machine, while RELAY_TERMINAL=1.
-'use strict';
-const { keepLines } = require('./clean.ts');
-const os = require('os');
-const path = require('path');
-const { execFileSync } = require('child_process');
-const state = require('./state.ts');
-const files = require('./store.ts');
-const terminal = require('./terminal.ts');
-const delivery = require('./delivery.ts');
-const config = require('./config.ts');
-const access = require('./access.js');
-const sessionEnv = require('./session-env.js');
-const { claim } = require('./lockfile.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { keepLines } from './clean.ts';
+import os from 'os';
+import path from 'path';
+import { execFileSync } from 'child_process';
+import * as state from './state.ts';
+import * as files from './store.ts';
+import * as terminal from './terminal.ts';
+import * as delivery from './delivery.ts';
+import * as config from './config.ts';
+import * as access from './access.ts';
+import * as sessionEnv from './session-env.ts';
+import { claim } from './lockfile.ts';
 const secretCheck = () => { try { return require('../.githooks/check-secrets.js'); } catch (e) { return null; } };
 
 const FILE = state.file('security.json', 'RELAY_SECURITY_FILE');
 const GRACE = () => config.get('securityGraceSeconds') * 1000;
 const MAX_REPORTS = 20, MAX_REPORT = 20000;
-const ROOT = path.join(__dirname, '..');
-const CLI = path.join(__dirname, 'ticket.ts');
+const ROOT = path.join(import.meta.dirname, '..');
+const CLI = path.join(import.meta.dirname, 'ticket.ts');
 
 let store = {};
 store = files.load(FILE, {}, files.isRecord);
@@ -67,7 +68,7 @@ function securityBrief() {
     'In ' + ROOT + ', read CLAUDE.md and article 7 of docs/constitution.md. Run bun "' + CLI + '" access. It gives names only, and so do you: never print or copy the value of a variable, token or key. ' +
     'Write a one-page Markdown report: the logins sessions inherit, the folders they reach, what the relay takes out of their environment, what the secret check caught, the egress limit, against article 7, which rungs 3 and 4 wait for. ' +
     'Then at most 3 recommendations, each a ticket, limit or constitution change for the person to approve, with evidence. Say what they cannot show. ' +
-    require('./skills.js').brief('security') +
+    require('./skills.ts').brief('security') +
     'Pipe the report into that command with access-report in place of access, and stop.')
     .replace(/\s+/g, ' ').trim();
 }
@@ -139,4 +140,4 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { handle, noteHook, securityBrief };
+export { handle, noteHook, securityBrief };

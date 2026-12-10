@@ -37,11 +37,11 @@ test('reviews, Needs you and the Floor match a reviewer by PR, whatever the URL 
     assert.strictEqual(reviews.devOf('c', PR + '1'), null);
     tasks.workOf = realWork;
     terminal.all = () => [reviewer];
-    const needsYou = require('../needs-you.js');
+    const needsYou = require('../needs-you.ts');
     const row = needsYou.stateOf('c', Date.now()).tasks.find((t) => t.id === 'k1');
     assert.strictEqual(row.reviewRuns, true, 'Needs you sees the reviewer');
     tasks.pipelineOf = () => ({ state: 'green' });
-    const desk = require('../floor.js').floorOf('c', Date.now()).find((r) => r.terminal === 'r1').desk;
+    const desk = require('../floor.ts').floorOf('c', Date.now()).find((r) => r.terminal === 'r1').desk;
     assert.strictEqual(desk.ticket, 'T-1', 'the Floor finds the reviewer\'s task');
     assert.strictEqual(desk.ci, 'green', 'and its pipeline');
     reviewer.posted = { kind: 'comment' };

@@ -12,15 +12,15 @@ const startFiles = () => [...new Set([...fs.readFileSync(path.join(ROOT, 'docker
 
 test('every file docker/start.sh runs is on the load-once list, except one that runs fresh each time', () => {
   const files = startFiles();
-  assert.ok(files.includes('relay/container-setup.ts') && files.includes('relay/container-forward.js'), 'the scan finds the start files: ' + files);
+  assert.ok(files.includes('relay/container-setup.ts') && files.includes('relay/container-forward.ts'), 'the scan finds the start files: ' + files);
   for (const f of files.filter((x) => !RUNS_FRESH_EACH_TIME.includes(x))) assert.ok(update.LOADED_ONCE.includes(f), f + ' runs from docker/start.sh but is not on the load-once list');
 });
 
 test('a changed container start file says the container must restart', () => {
-  const words = update.onceWords(update.onceIn(['relay/container-forward.js', 'relay/update.ts']));
-  assert.match(words, /relay\/container-forward\.js changed too\. It runs only when the container starts, so restart the container, or rebuild the image and start it, to use the new code\./);
+  const words = update.onceWords(update.onceIn(['relay/container-forward.ts', 'relay/update.ts']));
+  assert.match(words, /relay\/container-forward\.ts changed too\. It runs only when the container starts, so restart the container, or rebuild the image and start it, to use the new code\./);
   assert.doesNotMatch(words, /stop the relay yourself/);
-  assert.match(update.onceWords(update.onceIn(['relay/container-setup.ts', 'relay/container-forward.js'])), /container-forward\.js and relay\/container-setup\.ts changed too\. They run only when the container starts/);
+  assert.match(update.onceWords(update.onceIn(['relay/container-setup.ts', 'relay/container-forward.ts'])), /container-forward\.ts and relay\/container-setup\.ts changed too\. They run only when the container starts/);
 });
 
 test('a relay start file keeps its own words, and both kinds together give both', () => {

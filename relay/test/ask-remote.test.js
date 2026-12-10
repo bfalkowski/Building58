@@ -66,7 +66,7 @@ test('the workflow push check, a review fetch and Update ask the remote in batch
   const oldPath = process.env.PATH;
   t.after(() => { process.env.PATH = oldPath; });
   process.env.PATH = bin + path.delimiter + oldPath;
-  const push = require('../workflow-push.js');
+  const push = require('../workflow-push.ts');
   await push.open('#ask', { task: { id: 'a1' }, terminal: { id: 't', cwd: dir } });
   assert.match(fs.readFileSync(seen, 'utf8'), /-o BatchMode=yes/);
 });

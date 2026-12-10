@@ -1,4 +1,4 @@
-// The room's Pause through a real relay (relay/pause.js): the routes are the person's only, the state
+// The room's Pause through a real relay (relay/pause.ts): the routes are the person's only, the state
 // survives a restart, Autopilot says so, and Pause now sends Esc to a session in a turn.
 'use strict';
 const test = require('node:test');

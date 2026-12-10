@@ -2,10 +2,9 @@
 // worktree's HEAD, and git fails it with "bad object worktrees/<name>/HEAD" when another session's checkout is being
 // added or removed in the same repo at that moment. Two reviews that start together made that happen, and one had
 // no reviewer. The lock is per repo, keyed by its common git folder, so other repos do not wait.
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const { git } = require('./ref-mend.ts');
+import fs from 'fs';
+import path from 'path';
+import { git } from './ref-mend.ts';
 
 const tails = new Map();
 
@@ -23,4 +22,5 @@ async function serial(dir, fn) {
   return mine;
 }
 
-module.exports = { serial, held: () => tails.size };
+const heldExport = () => tails.size;
+export { serial, heldExport as held };

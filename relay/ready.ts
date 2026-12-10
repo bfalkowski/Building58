@@ -84,7 +84,7 @@ async function addLabel(pr) {
 
 function holdOf(channel, pr) {
   try {
-    const floor = require('./floor.js'), now = Date.now();
+    const floor = require('./floor.ts'), now = Date.now();
     const row = floor.floorOf(channel, now).concat(floor.endedOf(channel, now)).find((s) => s.pr === pr && s.mergeHold);
     return { hold: row ? row.mergeHold : null };
   } catch (e) { return { failed: oneLine(e.message, 200) || 'it failed' }; }

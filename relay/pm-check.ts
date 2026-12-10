@@ -14,7 +14,7 @@ const delivery = require('./delivery.ts');
 const trust = require('./pm-trust.ts');
 import * as history from './ticket-history.ts';
 import { checkBrief } from './pm-check-brief.ts';
-const skills = require('./skills.js');
+const skills = require('./skills.ts');
 const CLI = require('path').join(import.meta.dirname, 'ticket.ts');
 
 const MAX_CHAIN = 3;

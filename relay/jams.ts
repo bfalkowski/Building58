@@ -5,18 +5,19 @@
 // and one for each conflict hand-over of Autopilot, by 'autopilot': those are listed but not counted.
 // Only the person's key writes or reads over HTTP: a session's token gets 403, except the manager's, which may read, and the Lead's, which may write
 // a jam while Let the Lead unstick the board is on, always by: Lead, and the shared failure channels write one
-// each by: room (relay/failures.js). A Lead jam says whether the Lead fixed it, passed it to the person or saw it
+// each by: room (relay/failures.ts). A Lead jam says whether the Lead fixed it, passed it to the person or saw it
 // and never acted (outcome), which the Metrics page's Lead section counts (relay/metrics-plan.ts). They are kept
 // 90 days in RELAY_JAMS_FILE (jams.json in the state folder). Text goes through oneLine, and a jam holds only
 // a kind from KINDS, ids, times and one line about the fix.
-'use strict';
-const state = require('./state.ts');
-const files = require('./store.ts');
-const terminal = require('./terminal.ts');
-const { oneLine } = require('./clean.ts');
-const { claim } = require('./lockfile.ts');
-const config = require('./config.ts');
-const { rangeOf, RANGES, JAM_KINDS: KINDS } = require('./metrics-plan.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import * as state from './state.ts';
+import * as files from './store.ts';
+import * as terminal from './terminal.ts';
+import { oneLine } from './clean.ts';
+import { claim } from './lockfile.ts';
+import * as config from './config.ts';
+import { rangeOf, RANGES, JAM_KINDS as KINDS } from './metrics-plan.ts';
 
 const KEEP_DAYS = 90;
 const DAY = 24 * 60 * 60 * 1000;
@@ -33,7 +34,7 @@ function save() {
   } catch (e) { console.error('Could not save the jam log to ' + FILE + ': ' + e.message); }
 }
 
-function make(body, now) {
+function make(body, now): any {
   const b = body && typeof body === 'object' ? body : {};
   const bad = (message) => ({ error: message });
   if (!Object.hasOwn(KINDS, b.kind)) return bad('kind is one of ' + Object.keys(KINDS).join(', ') + '.');
@@ -104,4 +105,4 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { handle, listOf, record, make, prune, KINDS, KEEP_DAYS };
+export { handle, listOf, record, make, prune, KINDS, KEEP_DAYS };

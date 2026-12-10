@@ -16,7 +16,7 @@
 //   each session's tokens by kind and its turns, with its role and its ticket
 //     if it had one, so a ticket's tokens stay after its task is cleaned up
 // The list of improvement tickets and their outcomes (moves in the answer, improvement_tickets in the CSV) comes from
-// relay/moves-outcome.js, and is null when the tickets cannot be read, or are not read within 5 seconds
+// relay/moves-outcome.ts, and is null when the tickets cannot be read, or are not read within 5 seconds
 // (RELAY_METRICS_MOVES_LIMIT_MS), at which Metrics gives up and aborts the read it started, so the other numbers still come back and a hung ticket store never holds a load.
 // The DORA measures come from the Update record (relay/updates.ts), made by relay/dora.ts.
 // It reads the rest from Autopilot's run records (relay/autopilot.js), the COO's store (relay/coo.ts) and
@@ -32,7 +32,7 @@ const terminal = require('./terminal.ts');
 const tasks = require('./tasks.ts');
 const autopilot = require('./autopilot.js');
 import * as coo from './coo.ts';
-const mainCi = require('./main-ci.js');
+const mainCi = require('./main-ci.ts');
 const { livenessOf } = require('./liveness.ts');
 import { claim } from './lockfile.ts';
 import * as plan from './metrics-plan.ts';
@@ -40,10 +40,10 @@ import * as roomMemory from './room-memory.ts';
 import * as improving from './improving-plan.ts';
 import * as findingsPlan from './findings-plan.ts';
 import { loopDelay, resetLoopDelay } from './loop-delay.ts';
-const jams = require('./jams.js');
+const jams = require('./jams.ts');
 const seatSteps = require('./seat-steps.ts');
 const wakeSpend = require('./wake-spend.ts');
-const skills = require('./skills.js');
+const skills = require('./skills.ts');
 import * as skillSteps from './skill-steps.ts';
 const history = require('./ticket-history.ts');
 import { oneLine } from './clean.ts';
@@ -183,7 +183,7 @@ function start(channel) {
   setImmediate(() => backfillTraces(Date.now()));
   setInterval(() => backfillTraces(Date.now()), 24 * 60 * 60 * 1000).unref();
   setInterval(() => { for (const c of channels) noteProgress(c, Date.now()); }, 10 * 60 * 1000).unref();
-  if (channel) require('./moves-outcome.js').start(channel);
+  if (channel) require('./moves-outcome.ts').start(channel);
 }
 function noteFindings(input) {
   if (plan.noteRounds(store, input)) save();
@@ -241,7 +241,7 @@ async function movesWithin(channel) {
   let timer;
   const stop = new AbortController();
   const limit = new Promise((resolve, reject) => { timer = setTimeout(() => { stop.abort(); reject(new Error('no answer in ' + movesLimit() + ' ms')); }, movesLimit()); });
-  try { return await Promise.race([require('./moves-outcome.js').listOf(channel, { signal: stop.signal }), limit]); }
+  try { return await Promise.race([require('./moves-outcome.ts').listOf(channel, { signal: stop.signal }), limit]); }
   catch (e) { console.error('The improvement list could not read the tickets: ' + oneLine(e.message, 300)); return null; }
   finally { clearTimeout(timer); }
 }

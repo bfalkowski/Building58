@@ -90,10 +90,10 @@ test('the Lead\'s brief starts reviews through the relay, never in its own sessi
 
 // A Dev posts "@Lead ... needs a bake" before it builds (relay/tasks.ts). No bake can be run by a session, and the
 // Lead has no route of its own to Needs you, so the Lead passes the post to the manager, who decides if the person
-// needs to know and writes the Needs you note (relay/manager-brief.js).
+// needs to know and writes the Needs you note (relay/manager-brief.ts).
 test('the Lead\'s brief passes a post that a ticket needs a bake to the manager, and the manager\'s brief puts it on Needs you', () => {
   const { leadBrief } = require('../lead-brief.ts');
-  const { managerBrief } = require('../manager-brief.js');
+  const { managerBrief } = require('../manager-brief.ts');
   for (const opts of ALL) {
     const brief = leadBrief(path.join(ROOT, 'relay'), opts);
     assert.ok(brief.includes('When a Dev posts that a ticket needs a bake, post @Manager on its chat.'), JSON.stringify(opts));

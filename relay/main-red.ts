@@ -1,5 +1,5 @@
 // A red main gets one rerun when it is only a known flake, and a ticket that fixes it. Each pass looks at each red main that
-// relay/main-ci.js shows. For a run the relay has not looked at, it reads the failed tests from the run's log. If an open flaky
+// relay/main-ci.ts shows. For a run the relay has not looked at, it reads the failed tests from the run's log. If an open flaky
 // ticket names every one (relay/flake-plan.ts knownBy, the rule for a task PR), it reruns the failed jobs once (gh run rerun
 // --failed), notes it on that ticket with the run, tells the room, and logs a main-red jam by the relay. It never reruns a run
 // twice, and a rerun that gh refuses is not tried again, and a look that fails (the log is not there yet) is tried again after a minute. If no open ticket names a failing test of the run (relay/main-red-plan.ts),
@@ -16,8 +16,8 @@ const config = require('./config.ts');
 const tasks = require('./tasks.ts');
 const chat = require('./chat.ts');
 const gh = require('./gh.ts');
-const jams = require('./jams.js');
-const mainCi = require('./main-ci.js');
+const jams = require('./jams.ts');
+const mainCi = require('./main-ci.ts');
 import { oneLine } from './clean.ts';
 import * as flake from './flake-plan.ts';
 import * as plan from './main-red-plan.ts';

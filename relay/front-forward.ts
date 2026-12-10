@@ -1,6 +1,6 @@
 // The front of the room (compose.yaml, service front): the one container that publishes the room's port. The room
 // sits on a network with no other route out, and Docker publishes no port from such a network, so this passes each
-// connection on FRONT_PORT (8800) to the room's forwarder (relay/container-forward.js) at ROOM_HOST:ROOM_FORWARD_PORT
+// connection on FRONT_PORT (8800) to the room's forwarder (relay/container-forward.ts) at ROOM_HOST:ROOM_FORWARD_PORT
 // (room:8800). It holds no token and no .env, and does nothing else. The boundary stays the host's 127.0.0.1 in compose.yaml.
 import net from 'net';
 

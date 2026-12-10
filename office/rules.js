@@ -1,5 +1,5 @@
 // Standing rules in Settings: what you say holds for a while, such as "do not touch the payments folder
-// until Friday". Each has its text, its reason and when it ends. The relay (relay/rules.js) puts the ones
+// until Friday". Each has its text, its reason and when it ends. The relay (relay/rules.ts) puts the ones
 // in force at the end of each new brief. A rule past its date shows as ended and leaves briefs by itself.
 (function () {
   'use strict';

@@ -8,7 +8,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import net from 'net';
 import path from 'path';
-const { LOGIN_LIKE } = require('./session-env.js');
+const { LOGIN_LIKE } = require('./session-env.ts');
 
 const NAME = '.env';
 const EXAMPLES = ['.env.example', '.env.sample', '.env.template'];

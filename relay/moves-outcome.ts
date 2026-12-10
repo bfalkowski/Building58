@@ -1,18 +1,19 @@
 // Fourteen days after a ticket with a Moves line merges, the room posts on the ticket and in #office what that number
-// was the week before the merge, what it is now, and kept or no change. relay/moves-outcome-plan.js decides which
+// was the week before the merge, what it is now, and kept or no change. relay/moves-outcome-plan.ts decides which
 // tickets are due and says it. The numbers are the Improving card's (relay/metrics.ts). Each ticket is posted once:
 // the relay keeps the tickets it posted, and what each post said (the tile name, the two numbers, the outcome and the
 // time), in RELAY_MOVES_OUTCOME_FILE (moves-outcome.json in the state folder), so the list stays after a restart.
 // The result is saved before the note is posted, so a post that fails still shows its outcome and is not repeated.
 // listOf() gives the Metrics page its list. When the tickets cannot be read it throws, and relay/metrics.ts answers
 // moves: null. It takes { signal }: aborting it kills the gh read that list started.
-'use strict';
-const state = require('./state.ts');
-const files = require('./store.ts');
-const { claim } = require('./lockfile.ts');
-const tickets = require('./tickets.ts');
-const chat = require('./chat.ts');
-const plan = require('./moves-outcome-plan.js');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import * as state from './state.ts';
+import * as files from './store.ts';
+import { claim } from './lockfile.ts';
+import * as tickets from './tickets.ts';
+import * as chat from './chat.ts';
+import * as plan from './moves-outcome-plan.ts';
 
 const FILE = state.file('moves-outcome.json', 'RELAY_MOVES_OUTCOME_FILE');
 const ownsFile = claim(FILE);
@@ -36,7 +37,7 @@ const live = {
   announce: (channel, text, id) => chat.announce(channel, text, id)
 };
 
-async function tick(channel, now, deps) {
+async function tick(channel, now, deps?) {
   const d = deps || live, merged = d.merged(channel, now), posted = postedOf(channel);
   if (!merged.length) return 0;
   const items = plan.due({ tickets: await d.listAll(channel), merged, posted, now });
@@ -64,4 +65,4 @@ function start(channel) {
 
 const listOf = async (channel, options) => plan.listOf({ tickets: await tickets.listAll(channel, options), results: resultsOf(channel) });
 
-module.exports = { tick, start, listOf, resultsOf, FILE };
+export { tick, start, listOf, resultsOf, FILE };

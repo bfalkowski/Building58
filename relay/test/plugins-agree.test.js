@@ -40,7 +40,7 @@ test('each skill relay/config.ts names for a role is in a plugin of the list, an
   const used = new Set();
   for (const s of config.SETTINGS.filter((x) => x.kind === 'skills')) {
     const role = s.name.replace('ExtraSkills', '');
-    for (const n of [...String(s.def).split(/[\s,]+/), ...require('../skills.js').coded(role)].filter(Boolean)) {
+    for (const n of [...String(s.def).split(/[\s,]+/), ...require('../skills.ts').coded(role)].filter(Boolean)) {
       const plugin = n.split(':')[0];
       assert.ok(names.has(plugin), s.name + ' names ' + n + ', whose plugin is not in plugins.json');
       used.add(plugin);

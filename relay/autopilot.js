@@ -1,7 +1,7 @@
 // Autopilot: the relay runs tickets from Ready to merged by itself, one rung of article 5 that the
 // person turns on and off with one switch.
 //
-// While the room is paused (relay/pause.js) a look does nothing but say so in its idle line: no start, no
+// While the room is paused (relay/pause.ts) a look does nothing but say so in its idle line: no start, no
 // merge, no hand-over. Autopilot's own on and off state is not changed, and it carries on when the room resumes.
 //
 // While it is on, every RELAY_AUTOPILOT_TICK_MS (20 seconds):
@@ -24,13 +24,13 @@
 //      in that time waits instead (mergeTest).
 //   1b. A verdict saved after its review was posted is linked at once (giveVerdict). A verdict still unposted after 5 minutes
 //      (RELAY_AUTOPILOT_LATE_MS), in a room where Autopilot is on and on a PR whose task is not done, is looked for on GitHub every 3 minutes and linked when its review is there (findPost).
-//   1c. While the newest push run on a PR's base failed (relay/main-ci.js), it merges there only a PR whose ticket fixes the red (relay/main-red-plan.ts
+//   1c. While the newest push run on a PR's base failed (relay/main-ci.ts), it merges there only a PR whose ticket fixes the red (relay/main-red-plan.ts
 //      fixes), or a PR whose checks all started after the red run started and all passed. Any other PR with a merge verdict waits, and its line says
 //      "Waiting: main is red (<test>), only its fix merges". PRs are looked at in Board order of their tickets, so when main is green the waiting ones merge in that
 //      order, each on its own checks as always. A person's own merge is not held.
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open, it starts the next Ready ticket a
 //      person approved, in Board order. With "only" set, just those tickets. While the latest CI run on the
-//      ticket's base branch failed (relay/main-ci.js), it starts none, and its idle line says main is red. The one exception is the open
+//      ticket's base branch failed (relay/main-ci.ts), it starts none, and its idle line says main is red. The one exception is the open
 //      Ready ticket that fixes the red (relay/main-red.ts: it names a failing test, its file or the run), which it starts first even when it
 //      is not first in order, with the idle line "Main is red; starting N, which fixes it", unless one of them already has a task. When every desk is taken, it
 //      frees one of its own sessions the Lead may stop (freeADesk). If none is, it waits for a desk and
@@ -62,14 +62,14 @@
 const fs = require('fs');
 const { execFile } = require('child_process');
 const { mergedMain, holdsAll, withHead, headsSince } = require('./merged-main.ts');
-const workflowPush = require('./workflow-push.js');
+const workflowPush = require('./workflow-push.ts');
 const path = require('path');
 const state = require('./state.ts');
 const files = require('./store.ts');
 const terminal = require('./terminal.ts');
 const tasks = require('./tasks.ts');
 const tickets = require('./tickets.ts');
-const mainCi = require('./main-ci.js');
+const mainCi = require('./main-ci.ts');
 const { redMain } = require('./needs-you-plan.ts');
 const mainRed = require('./main-red.ts');
 const mainRedPlan = require('./main-red-plan.ts');
@@ -78,12 +78,12 @@ const mainMerge = require('./main-merge.ts');
 const owedFirst = require('./owed-first.ts');
 const prComments = require('./pr-comments.ts');
 const update = require('./update.ts');
-const pause = require('./pause.js');
+const pause = require('./pause.ts');
 const delivery = require('./delivery.ts');
 const { claim } = require('./lockfile.ts');
 const plan = require('./autopilot-plan.ts');
 const roundGate = require('./round-gate.ts');
-const floor = require('./floor.js');
+const floor = require('./floor.ts');
 const chat = require('./chat.ts');
 const { livenessOf, stuckJobsOf } = require('./liveness.ts');
 const nudge = require('./nudge.ts');
@@ -100,11 +100,11 @@ const conflictText = require('./conflict-text.ts');
 const FILE = state.file('autopilot.json', 'RELAY_AUTOPILOT_FILE');
 const ghDoor = require('./gh.ts');
 const mergeQueue = require('./merge-queue.ts');
-const stuckLog = require('./stuck.js');
+const stuckLog = require('./stuck.ts');
 const config = require('./config.ts');
-const exhibit = require('./exhibit.js');
+const exhibit = require('./exhibit.ts');
 const pmCheck = require('./pm-check.ts');
-const jams = require('./jams.js');
+const jams = require('./jams.ts');
 const AT_ONCE = () => config.get('autopilotAtOnce');
 const MAX_ROUNDS = () => config.get('maxAutoReviews'), MAX_MERGES_A_DAY = () => config.get('autopilotMerges'), MAIN_MERGES = () => config.get('autopilotMainMerges');
 const NOTES_KEPT = 30;
@@ -1160,7 +1160,7 @@ function handedReasonFor(channel, task) {
 
 const LEAD_KEEPS = 'stop a session the Floor calls safe to stop, move a task to Done once its PR has merged, and ask the relay to review a task\'s PR';
 function leadRefusal(channel, to, merged, command) {
-  if (command) return config.get('leadUnstick') ? null : [403, { ok: false, error: 'forbidden', message: require('./failures.js').NOT_ON + ' Until then ' + command + ' is the person\'s.' }];
+  if (command) return config.get('leadUnstick') ? null : [403, { ok: false, error: 'forbidden', message: require('./failures.ts').NOT_ON + ' Until then ' + command + ' is the person\'s.' }];
   if (!isOn(channel) || (to === 'done' && merged)) return null;
   return [403, { ok: false, error: 'autopilot', message: 'Autopilot is on, so only the relay starts and merges work. The Lead keeps three rights: ' + LEAD_KEEPS + '. ' +
     (to === 'done' ? 'The relay has not seen this PR merge, so it stays where it is.' : 'Leave this to Autopilot, or tell the person.') }];

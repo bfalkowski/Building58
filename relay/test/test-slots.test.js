@@ -253,7 +253,7 @@ test('a node --test run inside a test file that holds the last slot does not wai
 });
 
 test('a session the room starts gets the slot gate through NODE_OPTIONS, unless TEST_SLOTS is 0', (t) => {
-  const { slotGate } = require('../session-env.js');
+  const { slotGate } = require('../session-env.ts');
   const state = tempDir(t);
   const stub = path.join(state, 'slot-gate.js');
   const set = slotGate({ NODE_OPTIONS: '--max-old-space-size=4096' }, state);

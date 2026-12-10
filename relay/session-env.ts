@@ -1,5 +1,5 @@
 // The environment the relay gives each Claude Code session it starts (relay/terminal.ts), and the same
-// thing as names only, for the security officer (relay/access.js). One list, so the report says what
+// thing as names only, for the security officer (relay/access.ts). One list, so the report says what
 // the sessions really get.
 //
 // A session gets the relay's own environment, which is the person's, with these taken out:
@@ -14,11 +14,10 @@
 // set there, unless TEST_SLOTS is 0. NODE_OPTIONS names a stub in the room's state folder, and the stub
 // loads the gate only if it is still there, since a session can outlive the code that started it, as
 // after a rollback, and node does not start when NODE_OPTIONS names a file that is gone.
-'use strict';
-const path = require('path');
-const files = require('./store.ts');
+import path from 'path';
+import * as files from './store.ts';
 
-const GATE = path.join(__dirname, 'test', 'slot-gate.js');
+const GATE = path.join(import.meta.dirname, 'test', 'slot-gate.js');
 
 const RELAY = ['RELAY_KEY', 'OFFICE_RELAY_KEY', 'GITHUB_APP_PRIVATE_KEY', 'RELAY_TICKET_KEY', 'RELAY_TERMINAL', 'RELAY_KEY_RANDOM',
   'RELAY_WORKER', 'RELAY_SUPERVISED', 'RELAY_HOST_SOCKET', 'RELAY_ALERT_URL'];
@@ -53,4 +52,4 @@ function names(base) {
   };
 }
 
-module.exports = { build, names, slotGate, REMOVED, ADDED, LOGIN_LIKE };
+export { build, names, slotGate, REMOVED, ADDED, LOGIN_LIKE };

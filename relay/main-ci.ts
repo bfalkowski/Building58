@@ -15,20 +15,21 @@
 //   none     there is no such run yet
 //   unknown  gh did not answer, or sent something unreadable
 // Only red holds anything back: Needs you shows it with the failed run's link (relay/needs-you-plan.ts), the
-// Lead's Floor shows it (relay/floor.js), and Autopilot starts no new ticket on that base branch (relay/autopilot.js), except the one that fixes the red (relay/main-red.ts).
+// Lead's Floor shows it (relay/floor.ts), and Autopilot starts no new ticket on that base branch (relay/autopilot.js), except the one that fixes the red (relay/main-red.ts).
 // Below half the hour's calls it asks spacing() times less often, and under 100 calls it does not ask, and keeps the
 // last answer (relay/gh.ts). A run that is still going changes nothing, so main stays red until a run passes.
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const config = require('./config.ts');
-const { oneLine } = require('./clean.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import * as config from './config.ts';
+import { oneLine } from './clean.ts';
 
-const door = require('./gh.ts');
-const tasks = require('./tasks.ts');
-const stuck = require('./stuck.js');
-const updates = require('./updates.ts');
+import * as door from './gh.ts';
+import * as tasks from './tasks.ts';
+import * as stuck from './stuck.ts';
+import * as updates from './updates.ts';
 const RED = ['FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE'];
 const OK = ['SUCCESS', 'SKIPPED', 'NEUTRAL'];
 const FIELDS = 'databaseId,workflowName,status,conclusion,url,headSha,event,createdAt';
@@ -137,4 +138,4 @@ function redOf(channel) {
 
 const latest = (repo, branch) => seen.get(keyOf(repo, branch)) || null;
 
-module.exports = { stateOf, check, poll, redOf, latest };
+export { stateOf, check, poll, redOf, latest };
