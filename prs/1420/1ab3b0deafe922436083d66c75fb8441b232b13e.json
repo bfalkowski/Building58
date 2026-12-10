@@ -1,0 +1,607 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "56af6581d528e84b1bad786bb1c6e1ae89a2d18ec8700984569d11b4bd8c3e3b"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1420,
+  "base": "522ae7d5f8634e7188688a4380d844550244eeda",
+  "head": "1ab3b0deafe922436083d66c75fb8441b232b13e",
+  "classification": {
+    "kinds": [
+      "code",
+      "docs",
+      "needs-you",
+      "relay-tests",
+      "test-helpers"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 1975,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 1977,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 1060471
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "openapi",
+        "run": "bun install --frozen-lockfile --ignore-scripts && bun relay/test/run.js relay/test/openapi.test.js"
+      },
+      "kinds": [
+        "docs"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/openapi/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 3887
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/ask-remote.test.js",
+          "relay/test/autopilot-stall-back.test.js",
+          "relay/test/autopilot-stuck.test.js",
+          "relay/test/autopilot.test.js",
+          "relay/test/chat.test.js",
+          "relay/test/checkouts.test.js",
+          "relay/test/commonjs-left.test.js",
+          "relay/test/config-every.test.js",
+          "relay/test/coo-stall-stuck.test.js",
+          "relay/test/coo.test.js",
+          "relay/test/count-saves.js",
+          "relay/test/delivery-before-turn.test.js",
+          "relay/test/delivery-joined.test.js",
+          "relay/test/delivery-redraw.test.js",
+          "relay/test/delivery-typed-at.test.js",
+          "relay/test/exhibit.test.js",
+          "relay/test/fake-module.js",
+          "relay/test/first-brief.test.js",
+          "relay/test/first-prompt-retry.test.js",
+          "relay/test/floor.test.js",
+          "relay/test/github-pass.test.js",
+          "relay/test/helpers.js",
+          "relay/test/lead-brief-typing.test.js",
+          "relay/test/lead-brief.test.js",
+          "relay/test/lead-merge.test.js",
+          "relay/test/lead-start.test.js",
+          "relay/test/lead-stop.test.js",
+          "relay/test/left-out-grace.test.js",
+          "relay/test/liveness.test.js",
+          "relay/test/manager-seat-backoff.test.js",
+          "relay/test/merge-hold.test.js",
+          "relay/test/metrics-plan.test.js",
+          "relay/test/metrics-spend.test.js",
+          "relay/test/no-module-swaps.test.js",
+          "relay/test/pause-gate.test.js",
+          "relay/test/pipeline.test.js",
+          "relay/test/plugins-agree.test.js",
+          "relay/test/pm-check-keeps.test.js",
+          "relay/test/pm-sort-brief.test.js",
+          "relay/test/pr-comments.test.js",
+          "relay/test/push-hold.test.js",
+          "relay/test/red-ci-lift.test.js",
+          "relay/test/relay-behind-rollback.test.js",
+          "relay/test/restart.test.js",
+          "relay/test/review-desk-order.test.js",
+          "relay/test/review-first-step.test.js",
+          "relay/test/review-gaps.test.js",
+          "relay/test/review-prompt.test.js",
+          "relay/test/review-typing.test.js",
+          "relay/test/reviews-starting.test.js",
+          "relay/test/role-models.test.js",
+          "relay/test/role-skills.test.js",
+          "relay/test/rollback-ticket-plan.test.js",
+          "relay/test/rollback-ticket.test.js",
+          "relay/test/seat-steps.test.js",
+          "relay/test/self-review.test.js",
+          "relay/test/settings-tabs.test.js",
+          "relay/test/settings.test.js",
+          "relay/test/skill-steps.test.js",
+          "relay/test/skills-migrate.test.js",
+          "relay/test/skills-repo.test.js",
+          "relay/test/skills-steps.test.js",
+          "relay/test/store.test.js",
+          "relay/test/stuck-watch.test.js",
+          "relay/test/told-hold.test.js",
+          "relay/test/told-stuck.test.js",
+          "relay/test/trace-modes.test.js",
+          "relay/test/triage-retro-slash.test.js",
+          "relay/test/update-container-files.test.js",
+          "relay/test/update-forced.test.js",
+          "relay/test/update-steps.test.js",
+          "relay/test/update-typecheck.test.js",
+          "relay/test/update-waits-for-starts.test.js",
+          "relay/test/words-match-code.test.js"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/ask-remote.test.js > the shared helper keeps a chosen askpass and adds batch mode on top",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/checkouts.test.js > reading a remote's address",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/checkouts.test.js > what a review fetch gives ssh, so it never asks on the relay's terminal",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/commonjs-left.test.js > the relay has no more CommonJS files than LEFT, and LEFT comes down when it has fewer",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/github-pass.test.js > Autopilot, PR comments, the PR watch and chat ask the pass, not their own gh pr view",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/lead-brief.test.js > the unstick prompt tells the Lead to send a kind with ticket.ts stuck, which the relay now requires",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/manager-seat-backoff.test.js > a seat that ends at once waits longer each time, and a seat that ran a while starts the count again",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/metrics-plan.test.js > Metrics counts Skill calls by role from session logs, in the answer and the CSV",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/pm-check-keeps.test.js > a \"first\" answer is used once: the next look at the ticket asks the PM again",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/pm-check-keeps.test.js > a check still counts as a start in progress after the PM answers, until Autopilot takes the answer",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/pm-check-keeps.test.js > advice followed by a proposal, and a hold answer at the hold rung, are not reused",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/pm-check-keeps.test.js > advice from before an edit or a move is not used, so the PM is asked again",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/pm-check-keeps.test.js > advice saved on the ticket before the check is used, and no check is typed",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/pm-check-keeps.test.js > an answer given to the check is dropped when the ticket is edited, so the PM is asked again",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/pm-check-keeps.test.js > an answer stays while Autopilot looks at another ticket, and the ticket starts on it with no second check",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/pm-check-keeps.test.js > an answered ticket never logs \"did not answer\", even after the time is up",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/push-hold.test.js > a cancelled run reads as red but lifts nothing, and a failed one lifts",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/relay-behind-rollback.test.js > the poll skips the commit that failed and takes a newer main",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/relay-behind-rollback.test.js > without a rollback the poll starts an Update for a newer main as before",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/reviews-starting.test.js > a review whose checkout is being made is listed as starting until it ends",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/rollback-ticket-plan.test.js > a later failed commit adds a note while the ticket is open and files a new one once it is closed; a refused filing waits",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/skills-migrate.test.js > an old skills list with an extra entry is migrated to the extra field once",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/skills-repo.test.js > a repo skill named in the list reaches the brief, a swap at one step uses the repo skill, and the plugin skill is the default",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/skills-steps.test.js > slash names a person-only skill on the role's list, and startWith puts its command before the text",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/skills-steps.test.js > the sampler counts a running session's Skill calls by its role, and skips a log that did not grow",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/skills-steps.test.js > with the default lists each role's brief names each skill at its step, a skill taken off the list is not named, and each brief stays under its size",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/triage-retro-slash.test.js > the check, the sort and the retro start with their skill's slash command when it is person-only",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/triage-retro-slash.test.js > with the skill not person-only, or not installed, the message has no slash command",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/update-waits-for-starts.test.js > a restart called off by a start waits again by itself, counting from its first wait",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/words-match-code.test.js > a saved setting does not change the defaults the check reads",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/ask-remote.test.js > ssh runs in batch mode unless an ssh was chosen",
+          "relay/test/ask-remote.test.js > the workflow push check, a review fetch and Update ask the remote in batch mode",
+          "relay/test/autopilot-stall-back.test.js > a Dev that says its work is on main with a commit is handed over with that reason",
+          "relay/test/autopilot-stall-back.test.js > a Dev whose session ended says so",
+          "relay/test/autopilot-stall-back.test.js > a Dev with a hook is idle since that hook",
+          "relay/test/autopilot-stall-back.test.js > a Dev with no hook is idle since its session started, not for 0 minutes",
+          "relay/test/autopilot-stall-back.test.js > a card the person moved after the park stays with them when the task moves again",
+          "relay/test/autopilot-stall-back.test.js > a nudge saved but never typed in says so, not that the Dev ignored it",
+          "relay/test/autopilot-stall-back.test.js > a nudge typed in counts its turn and its minutes from when it went in",
+          "relay/test/autopilot-stall-back.test.js > a reviewer idle past the stall time with no review posted does not hold the PR: its task waits on you and says so",
+          "relay/test/autopilot-stall-back.test.js > a task parked only for a review that did not start comes back once a review starts",
+          "relay/test/autopilot-stall-back.test.js > a task parked with a PR comes back once a review is posted with a verdict, and then merges",
+          "relay/test/autopilot-stall-back.test.js > a task parked with a PR comes back once its Dev sends a hook",
+          "relay/test/autopilot-stall-back.test.js > a task parked with no PR comes back once its Dev opens one, and then merges",
+          "relay/test/autopilot-stall-back.test.js > an on-main hand-over comes back once its Dev opens a PR instead",
+          "relay/test/autopilot-stall-back.test.js > an on-main hand-over stays with the person while its Dev runs not-needed, and the task ends done",
+          "relay/test/autopilot-stall-back.test.js > level 6: a reviewed PR waiting for its Exhibit verdict is not handed over, and merges once the verdict says meets_policy",
+          "relay/test/autopilot-stall-back.test.js > with Autopilot off, a fix verdict posted after the park makes Needs you say to bring back the stopped Dev",
+          "relay/test/autopilot-stall-back.test.js > with Autopilot on, a parked task whose Dev was stopped comes back on a fix verdict, and Bring back resumes the same checkout",
+          "relay/test/autopilot-stall-back.test.js > working out the reason does not forget the nudge: only a park or a hand-over does",
+          "relay/test/autopilot-stuck.test.js > a Dev at a question past the stuck time: its task waits on you, the session stays, and the next ticket starts",
+          "relay/test/autopilot-stuck.test.js > a merge in the relay's own repo joins the waiting update, so the update goes to the merged commit",
+          "relay/test/autopilot-stuck.test.js > a stuck task comes back even over the WIP limit, and Autopilot starts nothing new until there is room",
+          "relay/test/autopilot-stuck.test.js > an update does not wait for a session at a question, and the session comes back still at it",
+          "relay/test/autopilot-stuck.test.js > an update waits on a session in a turn, Autopilot still merges a task it started before, and a merge in another repo is not pulled into it",
+          "relay/test/autopilot.test.js > Autopilot reads the PR again just before it merges, so a check that went red on the same head stops the merge",
+          "relay/test/autopilot.test.js > Autopilot runs a ticket from Ready to merged",
+          "relay/test/autopilot.test.js > Autopilot's list takes ticket ids and labels",
+          "relay/test/autopilot.test.js > Clean up copies the task's moves into its run record, and a task with no record cleans up with nothing copied",
+          "relay/test/autopilot.test.js > Fix it on a PR handed over for a protected file lifts the push hold and keeps the hand-over and the card",
+          "relay/test/autopilot.test.js > Get a review asks for a verdict, and its merge verdict merges, while one with no verdict does not count",
+          "relay/test/autopilot.test.js > a Dev reply with the hold mark sends a merge-verdict PR to the person, even between polls",
+          "relay/test/autopilot.test.js > a Dev whose turn ends without merging develop is asked once more, then the person decides",
+          "relay/test/autopilot.test.js > a Dev whose turn ends without merging main is asked once more, then the person decides",
+          "relay/test/autopilot.test.js > a PR only a person merges follows its review, CI and GitHub, and says once when it is ready",
+          "relay/test/autopilot.test.js > a PR that changes CLAUDE.md waits on the person, and is done once the person merges it",
+          "relay/test/autopilot.test.js > a fix verdict on a PR only a person merges brings its Dev back when none runs, and the task stays with the person",
+          "relay/test/autopilot.test.js > a fix verdict whose Dev is not running brings the Dev back to fix it",
+          "relay/test/autopilot.test.js > a look while a posted review is still being read waits, and does not hand its newer commit to the person",
+          "relay/test/autopilot.test.js > a merge review of a newer commit clears a Dev's hand-over and merges, and one of the same commit does not",
+          "relay/test/autopilot.test.js > a merge review posted with gh pr comment leaves the card, even before its reviewer has left",
+          "relay/test/autopilot.test.js > a merge review posted with gh pr review leaves the card, even before its reviewer has left",
+          "relay/test/autopilot.test.js > a merge verdict on its head merges although the Dev is running a job",
+          "relay/test/autopilot.test.js > a merge verdict waits while the Dev works, and work left unpushed goes to the person",
+          "relay/test/autopilot.test.js > a rebase with no fix does not end a Dev's hold, and a merge review of the fix does",
+          "relay/test/autopilot.test.js > a rebase with no fix, with no fresh copy of main in the checkout, counts the commits of main as new work and ends the hold",
+          "relay/test/autopilot.test.js > a red CI hand-over ends on a merge review of a newer commit with green CI, and not on one of the same commit",
+          "relay/test/autopilot.test.js > a review whose post cannot be read ends the wait, and its verdict counts",
+          "relay/test/autopilot.test.js > a ticket filed before the merge and made a bug after it marks a fix after the merge at the time of the change",
+          "relay/test/autopilot.test.js > level 6: a stored meets_policy lets level 6 merge",
+          "relay/test/autopilot.test.js > level 6: a stored verdict that turns needs_person before the re-read stops the merge and hands the PR over",
+          "relay/test/autopilot.test.js > the ask to merge names the task's base, not main, when the base is another branch",
+          "relay/test/autopilot.test.js > the person's Fix it lifts the push hold, a later review counts, and the Lead needs its merge rung",
+          "relay/test/autopilot.test.js > two rounds that say fix hand the task to the person, and a later merge verdict does not merge it",
+          "relay/test/chat.test.js > a chat channel is deleted when its task moves to Done, and a new empty one starts when it moves back",
+          "relay/test/chat.test.js > a closed PR is asked about less often",
+          "relay/test/chat.test.js > a ticket nobody started has a chat channel, deleted when it is done or rejected",
+          "relay/test/chat.test.js > relay starts in a row make one #office post with a count, and any other post starts a new line",
+          "relay/test/chat.test.js > the chat board",
+          "relay/test/chat.test.js > the first run removes welcome-only channels of tickets that have not started, and nothing else",
+          "relay/test/checkouts.test.js > Add worker",
+          "relay/test/checkouts.test.js > a relay restart",
+          "relay/test/checkouts.test.js > a review of a PR the clone names another way (T-8)",
+          "relay/test/checkouts.test.js > all the desks taken: the checkout is taken back",
+          "relay/test/checkouts.test.js > automatic PR review",
+          "relay/test/coo.test.js > Ask the COO: a session with its brief, that saves a report and gives back its desk, when its turn ends with Stop",
+          "relay/test/coo.test.js > Ask the COO: a session with its brief, that saves a report and gives back its desk, when its turn ends with StopFailure",
+          "relay/test/coo.test.js > a COO that the person talks to after its report stays",
+          "relay/test/coo.test.js > a task Autopilot took back by itself after a stall is no wait on the person",
+          "relay/test/coo.test.js > a task with a second PR counts as merged when that PR merges, not when the first did",
+          "relay/test/coo.test.js > the measures for a few made-up tasks",
+          "relay/test/first-prompt-retry.test.js > a reviewer that never takes its first prompt is handed to the person, with why",
+          "relay/test/first-prompt-retry.test.js > a reviewer whose first Enter is dropped still starts its turn, with no person, and gets the prompt once",
+          "relay/test/floor.test.js > a seat whose trust answer was lost can be answered again when the question comes back",
+          "relay/test/floor.test.js > the floor",
+          "relay/test/floor.test.js > the floor names a merge hold for a Dev whose PR is open",
+          "relay/test/floor.test.js > the floor, while Claude Code asks whether to trust the folder",
+          "relay/test/floor.test.js > the stop verdict",
+          "relay/test/floor.test.js > which kinds the Lead may stop",
+          "relay/test/github-pass.test.js > a PR read while its checks ran is read again when they finish, though its updatedAt did not change",
+          "relay/test/github-pass.test.js > a PR that left the open list is forgotten, so the next ask goes to GitHub",
+          "relay/test/github-pass.test.js > a PR whose merge state changes is read again, though its updatedAt and head did not change (T-533)",
+          "relay/test/github-pass.test.js > a PR with more checks than one page holds is not served from the pass",
+          "relay/test/github-pass.test.js > a changed head is read from the next pass, and a fresh ask still goes to GitHub",
+          "relay/test/github-pass.test.js > a pass with nothing changed costs the same one call, and keeps the same answer",
+          "relay/test/github-pass.test.js > owner and name go as strings, so a repo named 123 or true still reads",
+          "relay/test/github-pass.test.js > under 100 calls the pass makes none, and with less than half left the timer waits longer",
+          "relay/test/github-pass.test.js > with ten open PRs, a pass makes one call, and reading each PR makes none",
+          "relay/test/lead-brief.test.js > answering No, or using Resume, does not bring back the Lead",
+          "relay/test/lead-brief.test.js > every brief the Lead can get with Let the Lead set priority off is under 1344 bytes from a checkout root of 120 characters",
+          "relay/test/lead-brief.test.js > the Lead's brief",
+          "relay/test/lead-brief.test.js > the Lead's brief goes in as one paste, whatever the length of the checkout root",
+          "relay/test/lead-brief.test.js > the Lead's brief leaves reviews to the relay and checks that Devs act on them",
+          "relay/test/lead-brief.test.js > the Lead's brief passes a post that a ticket needs a bake to the manager, and the manager's brief puts it on Needs you",
+          "relay/test/lead-brief.test.js > the Lead's brief starts reviews through the relay, never in its own session",
+          "relay/test/lead-brief.test.js > the brief is never typed on a guess",
+          "relay/test/lead-brief.test.js > the line for Let the Lead set priority stays under 128 bytes",
+          "relay/test/lead-brief.test.js > the whole brief arrives from a checkout root of 250 characters",
+          "relay/test/lead-merge.test.js > Let the Lead merge",
+          "relay/test/lead-merge.test.js > the brief says never merge unless the switch is on, and names the five conditions when it is",
+          "relay/test/lead-merge.test.js > the relay restarting brings the Lead back with the switch as it was",
+          "relay/test/lead-start.test.js > Bring back keeps the number, unless the WIP limit has dropped to it since",
+          "relay/test/lead-start.test.js > a grant has a total: each start uses one, and the last turns the permission off",
+          "relay/test/lead-start.test.js > an approval does not outlive a reject, even when the ticket is put back in Ready outside the relay",
+          "relay/test/lead-start.test.js > the Lead starts only what a person approved, and only when every blocker is done",
+          "relay/test/lead-start.test.js > the Lead starts tickets",
+          "relay/test/lead-start.test.js > the automatic restore after a restart keeps the number and the starts left, unless the WIP limit has dropped to it",
+          "relay/test/lead-start.test.js > with the GitHub issues store, an issue reopened on GitHub as Ready after a reject is not approved",
+          "relay/test/lead-stop.test.js > each desk says its ticket, column and next step, and the person stops the safe ones",
+          "relay/test/lead-stop.test.js > the Lead never stops a session the verdict calls not safe",
+          "relay/test/lead-stop.test.js > the Lead stops only a posted automatic reviewer, or a Dev whose PR merged or whose task is Done",
+          "relay/test/lead-stop.test.js > the switch is off by default",
+          "relay/test/liveness.test.js > a quiet session whose output stops too becomes stuck",
+          "relay/test/liveness.test.js > in a turn, a hook within the stall time: working",
+          "relay/test/liveness.test.js > in a turn, no hook and no output for the stall time: stuck since both went silent",
+          "relay/test/liveness.test.js > in a turn, no hook for the stall time but output still moving: quiet, not working and not stuck",
+          "relay/test/liveness.test.js > its process ended, or it was stopped: gone, whatever its hooks last said",
+          "relay/test/liveness.test.js > out of a turn: idle, or stuck when relay/delivery.ts says it did not start on what it was told",
+          "relay/test/liveness.test.js > waiting on the person is not stuck, however long: the question waits for them",
+          "relay/test/metrics-plan.test.js > Metrics shows the last PM-brief eval report as information, and says so when there is none",
+          "relay/test/metrics-plan.test.js > PM verdicts show once they exist",
+          "relay/test/metrics-plan.test.js > Stalls by kind counts the jams fixed by hand next to the detected ones, per kind, with hours from since to when it was logged",
+          "relay/test/metrics-plan.test.js > a block that is not stalled ends at the next move too",
+          "relay/test/metrics-plan.test.js > a cleaned-up task still counts its wait on you and its fixing time, from its run record",
+          "relay/test/metrics-plan.test.js > a done move from before the block does not end it, and a review note is not a move",
+          "relay/test/metrics-plan.test.js > a jam by autopilot is not counted as fixed by hand",
+          "relay/test/metrics-plan.test.js > a jam signed the relay is not counted as fixed by hand",
+          "relay/test/metrics-plan.test.js > a range that is not 1d, 7d or 30d is not one",
+          "relay/test/metrics-plan.test.js > a run record keeps at most 100 moves, and drops them after 30 days",
+          "relay/test/metrics-plan.test.js > a run with no task keeps its building and review time from the record",
+          "relay/test/metrics-plan.test.js > a stall still open counts to now",
+          "relay/test/metrics-plan.test.js > a stalled nudge that works counts only until the work moved again",
+          "relay/test/metrics-plan.test.js > a stalled task done with no PR counts until done, not until now",
+          "relay/test/metrics-plan.test.js > a task with two PRs ships when its current PR merges, not when its first one did",
+          "relay/test/metrics-plan.test.js > an empty room answers zeros and no data, not an error",
+          "relay/test/metrics-plan.test.js > clean first try and merged with no person differ: a review round or an Autopilot nudge is not a person",
+          "relay/test/metrics-plan.test.js > desks and room load come in buckets of 5 minutes for a day, an hour for 7 days and 6 hours for 30",
+          "relay/test/metrics-plan.test.js > merged per day: Autopilot and the person apart, and a merge older than the range stays out",
+          "relay/test/metrics-plan.test.js > no title, body, prompt or key is in the answer or the CSV",
+          "relay/test/metrics-plan.test.js > outcomes count each result, with the top reasons",
+          "relay/test/metrics-plan.test.js > processes the relay stopped in done tasks are counted per day",
+          "relay/test/metrics-plan.test.js > review rounds per PR: 1, 2, and 3 or more",
+          "relay/test/metrics-plan.test.js > samples are taken every 5 minutes, and nothing older than 90 days is kept",
+          "relay/test/metrics-plan.test.js > stalls by kind, with the hours each cost",
+          "relay/test/metrics-plan.test.js > the CSV has one row for each number, with a header, and quotes what needs it",
+          "relay/test/metrics-plan.test.js > the share of tickets that merged with no help from the person",
+          "relay/test/metrics-plan.test.js > time per ticket splits building, waiting for a review, in review, fixing and waiting on you",
+          "relay/test/metrics-plan.test.js > waits on you: how many each day, how long, and why",
+          "relay/test/no-module-swaps.test.js > no test swaps or plants a .ts relay module except through fake-module.js",
+          "relay/test/no-module-swaps.test.js > the scanner finds each way a test swaps a module, and nothing else",
+          "relay/test/pr-comments.test.js > a move back by the relay never makes Start or Bring back be refused",
+          "relay/test/pr-comments.test.js > a move signed relay on the move route is a move like any other, and counts",
+          "relay/test/pr-comments.test.js > a review comment on a task Autopilot handed to the person tells the Dev but leaves the card in Waiting on you",
+          "relay/test/pr-comments.test.js > a review whose verdict says merge reaches the Dev but leaves the card, and fix moves it",
+          "relay/test/pr-comments.test.js > comments already on the PR when the relay first watches it tell the Dev once, and move no card",
+          "relay/test/pr-comments.test.js > review comments reach the Dev",
+          "relay/test/pr-comments.test.js > the Exhibit summary comment is not news, and other comments still are",
+          "relay/test/push-hold.test.js > a fix before the merge, or on a new file, is refused",
+          "relay/test/push-hold.test.js > a merge of another branch is refused",
+          "relay/test/push-hold.test.js > a merge verdict on a commit older than the PR head does not hold the push",
+          "relay/test/push-hold.test.js > a merge verdict on a green, pending or unread pipeline still has the hold",
+          "relay/test/push-hold.test.js > a merge verdict on a red PR has no mark, and the Dev push goes through",
+          "relay/test/push-hold.test.js > a push over a remote commit this checkout has not fetched is refused with a message to fetch first",
+          "relay/test/push-hold.test.js > a refused push is noted, a later allowed push is noted after it, and the notes go with the mark",
+          "relay/test/push-hold.test.js > after a fix verdict, the mark is gone and a push works",
+          "relay/test/push-hold.test.js > after a merge verdict, a push of a merge of main is allowed, and new work after it is still refused",
+          "relay/test/push-hold.test.js > after a merge verdict, a push of new work is refused with the message",
+          "relay/test/push-hold.test.js > once the remote commit is fetched, a push over it is judged as before",
+          "relay/test/push-hold.test.js > the Dev is told CI is red, not that a finding must be fixed",
+          "relay/test/push-hold.test.js > the mark follows the latest posted verdict, and goes once the PR merges or the task is Done",
+          "relay/test/push-hold.test.js > under a push hold, a merge of main plus a commit that changes an unrelated file is refused, with what and why",
+          "relay/test/push-hold.test.js > under a push hold, a merge of main plus a commit that changes only a file the merge changed is allowed",
+          "relay/test/restart.test.js > Update",
+          "relay/test/restart.test.js > Update moves main only to its upstream, even when another fetch rewrote FETCH_HEAD",
+          "relay/test/restart.test.js > Update waits for a reviewer that has posted to leave",
+          "relay/test/restart.test.js > Update waits for a session answered at its question while it still prints, and not once it goes quiet",
+          "relay/test/restart.test.js > Update waits for a session no hook has reached, and for a checkout being made",
+          "relay/test/restart.test.js > Update waits for an open huddle",
+          "relay/test/restart.test.js > a Notification that is not a question leaves a session in its turn working, and Update still waits for it",
+          "relay/test/restart.test.js > a failed task worker comes back as its task",
+          "relay/test/restart.test.js > a first prompt still waiting when the relay restarts goes in after it",
+          "relay/test/restart.test.js > a new question after an answer is not answered yet, so it holds nothing",
+          "relay/test/restart.test.js > a relay that started no session, such as the demo's, leaves the saved list alone",
+          "relay/test/restart.test.js > a restart brings every session back",
+          "relay/test/restart.test.js > a reviewer that cannot come back keeps its checkout",
+          "relay/test/restart.test.js > a reviewer that had posted when the relay stopped leaves once it is back",
+          "relay/test/restart.test.js > a session that cannot come back stays on the list, marked failed",
+          "relay/test/restart.test.js > a session with no conversation comes back fresh, not as Could not come back",
+          "relay/test/restart.test.js > a task brief typed, with no turn begun when the relay stops, goes in again after it",
+          "relay/test/restart.test.js > an automatic reviewer brought back still ends once its review is posted",
+          "relay/test/restart.test.js > nothing is typed while an update is under way, so a saved message is never cut off",
+          "relay/test/restart.test.js > only the question kinds of Notification, or a question message with no kind, put a session at a question",
+          "relay/test/restart.test.js > quitting soon after a restart is not a failure",
+          "relay/test/restart.test.js > the demo keeps its sessions in a list of its own",
+          "relay/test/restart.test.js > the relay key reaches no git or gh the relay starts, with a chosen key",
+          "relay/test/restart.test.js > the relay key reaches no git or gh the relay starts, with a random key",
+          "relay/test/restart.test.js > the supervisor says so when the relay cannot start",
+          "relay/test/restart.test.js > two presses of Update at once pull only once",
+          "relay/test/restart.test.js > while an update waits for one session, nothing is typed into an idle one",
+          "relay/test/review-first-step.test.js > Get a review on a session with no PR starts with the first step typed in too",
+          "relay/test/review-first-step.test.js > a review of a PR starts with the first step typed in, and with its skill not installed starts with the brief alone",
+          "relay/test/review-prompt.test.js > a reviewer started with a prompt gets it once claude is ready, however slow it starts",
+          "relay/test/review-prompt.test.js > a start with a prompt that is too long is refused, and starts nothing",
+          "relay/test/review-typing.test.js > news that comes while older news is being typed reaches the Dev with each link once",
+          "relay/test/review-typing.test.js > the Dev's own comment, reported while news is being typed, is taken out of it",
+          "relay/test/role-models.test.js > a Lead the relay starts anew gets the Lead model",
+          "relay/test/role-models.test.js > a bad model is refused, and changes nothing",
+          "relay/test/role-models.test.js > a new PM and a new Dev start on their model, and a plain session on none",
+          "relay/test/role-models.test.js > a session brought back with its conversation keeps its model, and the Lead gets one only when it starts anew",
+          "relay/test/role-skills.test.js > a Dev without the code-review skill installed is not told to write a Self-review line",
+          "relay/test/role-skills.test.js > a brief names its installed skills, #office says once what is missing, and empty means none",
+          "relay/test/role-skills.test.js > a skill only a person can run is named with its SKILL.md to read, and a callable one is not",
+          "relay/test/role-skills.test.js > an idea reaches the PM as the to-tickets slash command when that skill is person-only, and as plain text when it is not installed",
+          "relay/test/role-skills.test.js > what is installed comes from Claude Code's plugin files",
+          "relay/test/rollback-ticket.test.js > a rollback files one ticket per failed commit, and main moving past it brings the folder back to main",
+          "relay/test/settings.test.js > Merges a day takes 1 to 200 and keeps its default of 10",
+          "relay/test/settings.test.js > a bad value changes nothing, and no session can read or change the settings",
+          "relay/test/settings.test.js > a value set on the page applies at once, wins over the variable, and stays after a restart",
+          "relay/test/skills-steps.test.js > the sampler adds a session's tokens to its ticket and role: a Dev by its task, a reviewer by its PR, the Lead to its role only",
+          "relay/test/update-container-files.test.js > a changed container start file says the container must restart",
+          "relay/test/update-container-files.test.js > a relay start file keeps its own words, and both kinds together give both",
+          "relay/test/update-container-files.test.js > every file docker/start.sh runs is on the load-once list, except one that runs fresh each time",
+          "relay/test/update-forced.test.js > a forced restart goes back to the last good commit when the new code fails its check",
+          "relay/test/update-forced.test.js > a forced restart that could not fetch the newest commit says so in the log",
+          "relay/test/update-forced.test.js > a forced restart waits for an open tool call, up to the tool wait, then goes ahead",
+          "relay/test/update-forced.test.js > merges every few seconds with sessions always busy: forced restarts keep the batch gap, and each runs the newest commit",
+          "relay/test/update-forced.test.js > toolAt: PostToolUse clears it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > toolAt: PostToolUseFailure clears it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > toolAt: PreToolUse sets it, so the forced restart waits",
+          "relay/test/update-forced.test.js > toolAt: SessionEnd clears it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > toolAt: Stop clears it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > toolAt: StopFailure clears it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > toolAt: UserPromptSubmit clears it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > toolAt: a subagent PostToolUse does not clear it, so the forced restart waits",
+          "relay/test/update-forced.test.js > toolAt: a subagent PreToolUse does not set it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > with a session always in a turn, the update restarts after the limit and the session process lives on",
+          "relay/test/update-forced.test.js > with no session in a turn, the update restarts at once, as before",
+          "relay/test/update-steps.test.js > Update goes through merges one at a time, by itself",
+          "relay/test/update-steps.test.js > resume: what a relay that just started does with the loop it finds",
+          "relay/test/update-steps.test.js > the steps: each merge on main's own line, oldest first, and commits pushed straight to main after the last",
+          "relay/test/update-typecheck.test.js > Update refuses a commit that fails the type check, and pulls once main is fixed",
+          "relay/test/update-typecheck.test.js > a newer commit that fails the type check does not join an update that waits",
+          "relay/test/update-typecheck.test.js > one merge at a time checks each merge, and stops at the first that fails the type check",
+          "relay/test/update-waits-for-starts.test.js > an update that waits restarts first, and the ticket ready to start starts after"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1004169
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]js$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 148
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "room-settings",
+        "run": "bun install --frozen-lockfile --ignore-scripts > /dev/null && HOME=\"$(mktemp -d)\" RELAY_ROLLBACK=1 RELAY_WORLD=office OFFICE_HOOK_URL=http://127.0.0.1:9/hook OFFICE_TICKET_TOKEN=probe OFFICE_ROOM_PROBE=1 CLAUDE_CODE_ROOM_PROBE=1 bun test --timeout=120000 relay/test/room-env.test.js relay/test/rollback.test.js relay/test/restart.test.js relay/test/review-link.test.js"
+      },
+      "kinds": [
+        "test-helpers"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/room-settings/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 150249
+    }
+  ],
+  "verdict": "meets_policy",
+  "gaps": [],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 5,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-10T18:20:58.796Z"
+}
