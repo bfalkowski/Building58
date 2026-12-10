@@ -1,0 +1,365 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "89e9aa707de9dabd78901e66696d9f4402bd41ffc0745348d5b331237296b8d6"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1408,
+  "base": "4a5f92cd1c9d2fc31665b0da2d68712b073ce146",
+  "head": "e0ac6ac82b2a0ca0d8560b99cc5bd213446ed37a",
+  "classification": {
+    "kinds": [
+      "code",
+      "docs",
+      "needs-you",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 1976,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 1976,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 1109738
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "openapi",
+        "run": "bun install --frozen-lockfile --ignore-scripts && bun relay/test/run.js relay/test/openapi.test.js"
+      },
+      "kinds": [
+        "docs"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/openapi/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 4328
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/auto-mode-denied.test.js",
+          "relay/test/autopilot-plan.test.js",
+          "relay/test/autopilot-queue.test.js",
+          "relay/test/board-push.test.js",
+          "relay/test/browser/board.test.js",
+          "relay/test/clean.test.js",
+          "relay/test/commonjs-left.test.js",
+          "relay/test/conflict-dropped-ask.test.js",
+          "relay/test/container-setup.test.js",
+          "relay/test/coo-stall-stuck.test.js",
+          "relay/test/coo.test.js",
+          "relay/test/flake-rerun.test.js",
+          "relay/test/handover-clears.test.js",
+          "relay/test/hook-queue.test.js",
+          "relay/test/hooks-on-bun.test.js",
+          "relay/test/icloud-copies.test.js",
+          "relay/test/incidents.test.js",
+          "relay/test/jam-kind.test.js",
+          "relay/test/kind-label.test.js",
+          "relay/test/known-prompts.test.js",
+          "relay/test/lead-tired.test.js",
+          "relay/test/lead-unstick.test.js",
+          "relay/test/left-out-grace.test.js",
+          "relay/test/lint-ratchet.test.js",
+          "relay/test/lock-race.test.js",
+          "relay/test/lockfile.test.js",
+          "relay/test/main-merge-wiring.test.js",
+          "relay/test/main-moves.test.js",
+          "relay/test/main-red-merge.test.js",
+          "relay/test/main-red-rule.test.js",
+          "relay/test/main-red.test.js",
+          "relay/test/manager-token.test.js",
+          "relay/test/needs-dismissed-unit.test.js",
+          "relay/test/needs-dismissed.test.js",
+          "relay/test/parts.test.js",
+          "relay/test/plugins-agree.test.js",
+          "relay/test/pm-check-brief-cause.test.js",
+          "relay/test/pm-notes.test.js",
+          "relay/test/pm-sort-brief.test.js",
+          "relay/test/pr-comments.test.js",
+          "relay/test/pr-watch-plan.test.js",
+          "relay/test/push-hold-hooks.test.js",
+          "relay/test/ready.test.js",
+          "relay/test/review-earlier-pr.test.js",
+          "relay/test/review-empty.test.js",
+          "relay/test/review-history.test.js",
+          "relay/test/review-link.test.js",
+          "relay/test/room-health.test.js",
+          "relay/test/room-uptime.test.js",
+          "relay/test/round-gate-wiring.test.js",
+          "relay/test/round-gate.test.js",
+          "relay/test/screen.test.js",
+          "relay/test/seat-folder.test.js",
+          "relay/test/self-review.test.js",
+          "relay/test/session-prs.test.js",
+          "relay/test/sign-in-alert.test.js",
+          "relay/test/skills-steps.test.js",
+          "relay/test/stuck-watch.test.js",
+          "relay/test/transcript.fixture.js",
+          "relay/test/unlisted-review.test.js",
+          "relay/test/workflow-push.test.js"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/commonjs-left.test.js > the relay has no more CommonJS files than LEFT, and LEFT comes down when it has fewer",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/container-setup.test.js > ROOM_PLUGINS installs each listed plugin once, skips the ones installed, and prints the Skills line",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/container-setup.test.js > a failed install is named and does not stop the others or the start",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/container-setup.test.js > an installed version other than the list's is said, with both",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/container-setup.test.js > no ROOM_PLUGINS, or none, installs nothing and says so; a bad item is left out",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/flake-rerun.test.js > Autopilot and the Floor say what holds the review",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/hooks-on-bun.test.js > a task's pre-push hook runs the push hold on the program that runs the relay, by full path",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/jam-kind.test.js > a session files a jam ticket at high priority too, and the PM check puts it ahead",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/kind-label.test.js > a label that cannot be created is logged, and nothing else stops",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/kind-label.test.js > a missing kind label is created in the PR's repo, then the PR is labeled",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/lock-race.test.js > a guard held by a live relay makes the takeover wait: this relay does not save, and the lock is left alone",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/lock-race.test.js > a guard left by a dead relay does not stop a takeover of a stale lock",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/lock-race.test.js > an empty guard is not a live one, so the takeover goes on",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/lock-race.test.js > two takeovers of one stale lock: exactly one wins",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/pm-notes.test.js > an odd folder name still makes a plain file name",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/pm-notes.test.js > one file per repo, in the state folder, the same for the same repo",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/pm-notes.test.js > the brief names the file from ~, and says the notes grant nothing and hold no keys",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/ready.test.js > who merges, the parts of the note, and what the relay refuses",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/skills-steps.test.js > the sampler adds a session's tokens to its ticket and role: a Dev by its task, a reviewer by its PR, the Lead to its role only",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/skills-steps.test.js > the sampler counts a running session's Skill calls by its role, and skips a log that did not grow",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/workflow-push.test.js > a task with an open item gets no stall hand-over, and Autopilot says it waits on the person",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/autopilot-queue.test.js > a PR closed while queued leaves queued, is not counted, and goes to the person",
+          "relay/test/autopilot-queue.test.js > a PR in the merge queue is queued, and done and counted only once GitHub says MERGED",
+          "relay/test/autopilot-queue.test.js > a PR the merge queue removes goes back to in_review with the reason, and its Dev is told which check failed",
+          "relay/test/autopilot-queue.test.js > when gh cannot say whether the PR is in the queue, it waits queued and is not counted, and counts once GitHub says MERGED",
+          "relay/test/board-push.test.js > the room page's stream gets the Board at once, and again only when it changes",
+          "relay/test/container-setup.test.js > ROOM_REPOS is a list of owner/name, by spaces or commas, and anything else is left out",
+          "relay/test/container-setup.test.js > a file that is not JSON is set aside and kept, not a reason to stop",
+          "relay/test/container-setup.test.js > a new Claude Code folder gets its first run marked done and a text style",
+          "relay/test/container-setup.test.js > the auto mode environment prompt is marked dismissed, and a dismissal already there is kept",
+          "relay/test/container-setup.test.js > the folders the room works in are trusted, so a new checkout under one asks no trust question",
+          "relay/test/container-setup.test.js > the room's checkout folder is trusted, beside the repos",
+          "relay/test/container-setup.test.js > what the person set is kept, and the key from .env is approved once",
+          "relay/test/coo.test.js > Ask the COO: a session with its brief, that saves a report and gives back its desk, when its turn ends with Stop",
+          "relay/test/coo.test.js > Ask the COO: a session with its brief, that saves a report and gives back its desk, when its turn ends with StopFailure",
+          "relay/test/coo.test.js > a COO that the person talks to after its report stays",
+          "relay/test/coo.test.js > a task Autopilot took back by itself after a stall is no wait on the person",
+          "relay/test/coo.test.js > a task with a second PR counts as merged when that PR merges, not when the first did",
+          "relay/test/coo.test.js > the measures for a few made-up tasks",
+          "relay/test/flake-rerun.test.js > a PR red only on a known flake is rerun once, noted, logged, and a second red goes to Needs you",
+          "relay/test/flake-rerun.test.js > heldBy says which checks hold the review",
+          "relay/test/flake-rerun.test.js > knownBy needs an open ticket that names the failing test, as a flaky one or in its title",
+          "relay/test/flake-rerun.test.js > testsOf reads the failing tests and files of a job log, spec and TAP",
+          "relay/test/hooks-on-bun.test.js > every hook in the settings runs office-hook.js with the full path of the bun that wrote them",
+          "relay/test/hooks-on-bun.test.js > on Node, office-hook.js --install says to use bun and leaves the settings alone",
+          "relay/test/icloud-copies.test.js > a tracked file, an ignored file and a clean checkout are no copies",
+          "relay/test/icloud-copies.test.js > an untracked file named like a tracked one plus a number is a copy, and nothing else is",
+          "relay/test/icloud-copies.test.js > lint ignores an untracked copy of a tracked file, and not another new file",
+          "relay/test/icloud-copies.test.js > moving copies away keeps their folders and content, leaves other files, and clears what Needs you saw",
+          "relay/test/jam-kind.test.js > a jam ticket is high priority and first in High, and no one lowers it",
+          "relay/test/kind-label.test.js > a task's PR gets its ticket's kind label once the task links the PR, and a ticket with no kind adds none",
+          "relay/test/lead-unstick.test.js > an item named on three passes in a row with no action goes to Needs you with the Lead's reason, until it acts",
+          "relay/test/lead-unstick.test.js > off, the Lead only reports: every route it would act through is refused",
+          "relay/test/lead-unstick.test.js > on, one failing check on two PRs: the Lead merges the duplicate tickets, the one left is high and first, and it starts",
+          "relay/test/lead-unstick.test.js > the Lead's jam log: by Lead whatever it sends, since from the first time it named the item, and a person's log stays the person's",
+          "relay/test/lead-unstick.test.js > the rung is in Settings, off by default, and in the Lead's brief only while it is on",
+          "relay/test/lint-ratchet.test.js > a count that went up or a new file is found, and a count that went down is not",
+          "relay/test/lint-ratchet.test.js > no count in eslint-suppressions.json is higher than at the merge base with main",
+          "relay/test/lint-ratchet.test.js > the lint script is plain eslint . on Bun, so no flag skips the suppressions check",
+          "relay/test/main-moves.test.js > #office says once for each move of main on origin, and nothing at the start",
+          "relay/test/main-moves.test.js > a relay behind origin starts its own update, and says so in the log",
+          "relay/test/main-moves.test.js > the poll starts nothing when the relay runs origin's main, and leaves a folder with local changes alone",
+          "relay/test/main-moves.test.js > when origin cannot be asked, the log says so once, and again when it answers",
+          "relay/test/manager-token.test.js > the manager's token reaches the watch and the brake, and gets 403 for the rest",
+          "relay/test/needs-dismissed.test.js > a manager note leaves when its ticket closes, is refused with no key or ids, and a dismissed one returns only on a new cause",
+          "relay/test/pr-comments.test.js > a move back by the relay never makes Start or Bring back be refused",
+          "relay/test/pr-comments.test.js > a move signed relay on the move route is a move like any other, and counts",
+          "relay/test/pr-comments.test.js > a review comment on a task Autopilot handed to the person tells the Dev but leaves the card in Waiting on you",
+          "relay/test/pr-comments.test.js > a review whose verdict says merge reaches the Dev but leaves the card, and fix moves it",
+          "relay/test/pr-comments.test.js > comments already on the PR when the relay first watches it tell the Dev once, and move no card",
+          "relay/test/pr-comments.test.js > review comments reach the Dev",
+          "relay/test/pr-comments.test.js > the Exhibit summary comment is not news, and other comments still are",
+          "relay/test/push-hold-hooks.test.js > a hook file that was edited is written back at the next sync",
+          "relay/test/push-hold-hooks.test.js > a repo whose pre-push already runs the hold is left alone",
+          "relay/test/push-hold-hooks.test.js > in a repo with its own hooksPath, a push after a merge verdict is refused, and before it the repo's pre-push still runs",
+          "relay/test/push-hold-hooks.test.js > in a repo with its own hooksPath, the repo's other hooks run, and can still stop a commit",
+          "relay/test/push-hold-hooks.test.js > in a repo with its own hooksPath, the repo's pre-push can still refuse a push the hold allows, and the main checkout is untouched",
+          "relay/test/push-hold-hooks.test.js > in a repo with the default hooks folder, a push after a merge verdict is refused, and before it the repo's pre-push still runs",
+          "relay/test/push-hold-hooks.test.js > in a repo with the default hooks folder, the repo's other hooks run, and can still stop a commit",
+          "relay/test/push-hold-hooks.test.js > in a repo with the default hooks folder, the repo's pre-push can still refuse a push the hold allows, and the main checkout is untouched",
+          "relay/test/push-hold-hooks.test.js > syncing again changes nothing",
+          "relay/test/ready.test.js > the Lead's brief says to mark ready PRs with ticket.js ready",
+          "relay/test/ready.test.js > ticket.js ready",
+          "relay/test/ready.test.js > with the pipeline check at 0, a new commit still takes the label off, and a failed label is retried without a second note",
+          "relay/test/session-prs.test.js > review news reaches a session with no task",
+          "relay/test/skills-steps.test.js > slash names a person-only skill on the role's list, and startWith puts its command before the text",
+          "relay/test/skills-steps.test.js > with the default lists each role's brief names each skill at its step, a skill taken off the list is not named, and each brief stays under its size",
+          "relay/test/workflow-push.test.js > a commit the Dev amends after the refusal refreshes the item, and the item clears once the new commit is on GitHub",
+          "relay/test/workflow-push.test.js > a failed Dev command with the refusal text makes a Push this as you item, and the task waits on the person",
+          "relay/test/workflow-push.test.js > an open item is kept across a relay restart",
+          "relay/test/workflow-push.test.js > the Lead's look says the person pushes the workflow file, and what the task waits on",
+          "relay/test/workflow-push.test.js > the hook and the relay match the same refusal text",
+          "relay/test/workflow-push.test.js > the hook marks a refused push, in a failed command or a push that printed the refusal",
+          "relay/test/workflow-push.test.js > the item clears and a workflows-push jam is logged when the branch on GitHub reaches the commit"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1139558
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]js$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 697
+    }
+  ],
+  "verdict": "meets_policy",
+  "gaps": [],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 4,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-10T19:35:16.606Z"
+}
