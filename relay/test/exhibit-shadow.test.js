@@ -43,7 +43,7 @@ test('it posts nothing on a PR: no comment, no pull-requests write, no gh commen
 
 test('it uses no secret, and it is in shadow mode', () => {
   assert.doesNotMatch(code, /secrets\./);
-  assert.match(job('check'), /exhibit\.js" check [^\n]*--shadow/);
+  assert.match(job('check'), /exhibit\.ts" check [^\n]*--shadow/);
   assert.doesNotMatch(code, /--enforce|enforce: true/);
 });
 
@@ -71,6 +71,7 @@ test('the publish job runs no code from a PR, and checks each exhibit against th
   assert.doesNotMatch(publish, /refs\/pull|pr\/\$/);
   assert.match(publish, /e\.pr === Number\(pr\) && e\.head === head/);
   assert.match(publish, /String\(e\.repo\)\.toLowerCase\(\) === repo\.toLowerCase\(\)/);
+  assert.match(publish, /publish --evidence "\$dir\/evidence\.json" --pr "\$pr" --repo "\$GITHUB_REPOSITORY" --head "\$head"/, 'Exhibit also refuses an exhibit for another PR, repo or head');
 });
 
 test('the check job takes a PR number and head only from the plan, in env, never pasted into a script', () => {

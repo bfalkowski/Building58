@@ -9,7 +9,7 @@
 #
 # Exhibit's GitHub Action reads github.event.pull_request, which a scheduled run does not have. So this
 # workflow runs the Exhibit CLI directly, from a checkout of the Exhibit repo at the commit below. The commit
-# is the release v0.1.0 (2250e99a09f73305f674c6dcdda04f6397f361bc). The workflow checks that it got that
+# is the release v0.2.0 (ebd40a23d084dacbd65d1009875038110a7f4c21), the first on Bun. The workflow checks that it got that
 # commit and no other. A tag can move and a commit cannot, and the publish job runs this code with a write
 # token. To move to a newer release, change EXHIBIT_COMMIT and this comment in a PR of its own.
 name: Exhibit
@@ -38,7 +38,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  EXHIBIT_COMMIT: 2250e99a09f73305f674c6dcdda04f6397f361bc
+  EXHIBIT_COMMIT: ebd40a23d084dacbd65d1009875038110a7f4c21
   # The first PR with a stored exhibit. A merged PR before it is not checked.
   EXHIBIT_FIRST_PR: '402'
 
@@ -159,7 +159,7 @@ jobs:
         env:
           PR: ${{ matrix.pr }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: bun "$RUNNER_TEMP/exhibit/bin/exhibit.js" check --pr "$PR" --repo "$GITHUB_REPOSITORY" --shadow
+        run: bun "$RUNNER_TEMP/exhibit/bin/exhibit.ts" check --pr "$PR" --repo "$GITHUB_REPOSITORY" --shadow
 
       # The check reads the live head, so a commit pushed during the check makes an exhibit for another head.
       # Such a PR gets a marker artifact, so the publish job skips it.
@@ -212,8 +212,8 @@ jobs:
 
   # Stores each exhibit on the exhibit-data branch. It never runs a PR's code, only the pinned Exhibit.
   # No --comment, so nothing is posted on any PR. The check job runs a PR's code, which can rewrite the
-  # exhibit it uploads. The release v0.1.0 has no --pr, --repo or --head on publish, so this job checks
-  # that the exhibit's PR, repo and head are the ones the plan named, and stores nothing when they are not.
+  # exhibit it uploads. So this job checks that the exhibit's PR, repo and head are the ones the plan named,
+  # and passes them to publish as --pr, --repo and --head, which store nothing when they do not match.
   # Like Exhibit's own check, that stops an exhibit from landing under another PR or head, and no more: it
   # cannot tell a made-up verdict from a true one, so read the data branch with that in mind.
   publish:
@@ -278,7 +278,7 @@ jobs:
               if (!ok) { console.error("The exhibit is for PR " + e.pr + " at " + String(e.head).slice(0, 12) + " in " + e.repo + ", and the plan named PR " + pr + " at " + head.slice(0, 12) + "."); process.exit(1); }
               console.log(String(e.verdict).replace(/[^a-z_]/g, ""));
             ' "$dir/evidence.json" "$pr" "$head" "$GITHUB_REPOSITORY" 2> "$why")" \
-              && bun "$RUNNER_TEMP/exhibit/bin/exhibit.js" publish --evidence "$dir/evidence.json" 2>> "$why"; then
+              && bun "$RUNNER_TEMP/exhibit/bin/exhibit.ts" publish --evidence "$dir/evidence.json" --pr "$pr" --repo "$GITHUB_REPOSITORY" --head "$head" 2>> "$why"; then
               echo "- PR $pr at ${head:0:12}: $verdict" >> "$GITHUB_STEP_SUMMARY"
             else
               failed=1
