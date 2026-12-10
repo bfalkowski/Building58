@@ -1,0 +1,534 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "56af6581d528e84b1bad786bb1c6e1ae89a2d18ec8700984569d11b4bd8c3e3b"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1422,
+  "base": "fd1f98ca1afa5f23b1369b8ade93b5f29c1cbc8b",
+  "head": "50ce3d391187892d0da51f17ffcccd87750e268c",
+  "classification": {
+    "kinds": [
+      "code",
+      "docs",
+      "needs-you",
+      "relay-tests",
+      "test-helpers"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": true,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 1977,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 1977,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 1058566
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "openapi",
+        "run": "bun install --frozen-lockfile --ignore-scripts && bun relay/test/run.js relay/test/openapi.test.js"
+      },
+      "kinds": [
+        "docs"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/openapi/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 3842
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/ask-remote.test.js",
+          "relay/test/brief-size.test.js",
+          "relay/test/browser/room-pause.test.js",
+          "relay/test/commonjs-left.test.js",
+          "relay/test/coo-stall-stuck.test.js",
+          "relay/test/desk.test.js",
+          "relay/test/exhibit.test.js",
+          "relay/test/failures.test.js",
+          "relay/test/github-app.test.js",
+          "relay/test/helpers.js",
+          "relay/test/host-utf8.test.js",
+          "relay/test/host-version.test.js",
+          "relay/test/huddle.test.js",
+          "relay/test/incidents.test.js",
+          "relay/test/jams.test.js",
+          "relay/test/lead-brief.test.js",
+          "relay/test/lead-unstick.test.js",
+          "relay/test/main-ci-unused.test.js",
+          "relay/test/main-ci.test.js",
+          "relay/test/manager-note-refs.test.js",
+          "relay/test/manager-retro.test.js",
+          "relay/test/manager-seat-backoff.test.js",
+          "relay/test/manager-seat.test.js",
+          "relay/test/move-copies-relay.test.js",
+          "relay/test/moves-outcome.test.js",
+          "relay/test/needs-you.test.js",
+          "relay/test/openapi.test.js",
+          "relay/test/pause-gate.test.js",
+          "relay/test/pause.test.js",
+          "relay/test/plugins-agree.test.js",
+          "relay/test/pm-seat-backoff.test.js",
+          "relay/test/pm-seat.test.js",
+          "relay/test/pr-url-forms.test.js",
+          "relay/test/red-ci-lift.test.js",
+          "relay/test/repo-lock.test.js",
+          "relay/test/review-desk-order.test.js",
+          "relay/test/role-models.test.js",
+          "relay/test/role-skills.test.js",
+          "relay/test/rollback-ticket.test.js",
+          "relay/test/rollback.test.js",
+          "relay/test/security.test.js",
+          "relay/test/sign-in-alert.test.js",
+          "relay/test/sign-in-failure.test.js",
+          "relay/test/sign-in-person-pause.test.js",
+          "relay/test/sign-in-usage-limit.test.js",
+          "relay/test/skills-needs-you.test.js",
+          "relay/test/skills-repo.test.js",
+          "relay/test/skills-steps.test.js",
+          "relay/test/slot-gate.js",
+          "relay/test/standing-rules.test.js",
+          "relay/test/store.test.js",
+          "relay/test/stuck-watch.test.js",
+          "relay/test/stuck.test.js",
+          "relay/test/test-slots.test.js",
+          "relay/test/triage-retro-slash.test.js",
+          "relay/test/unlisted-review.test.js",
+          "relay/test/update-container-files.test.js",
+          "relay/test/update-forced.test.js",
+          "relay/test/update-steps.test.js",
+          "relay/test/usage-limit-cursor-move.test.js",
+          "relay/test/usage-limit-terminal.test.js",
+          "relay/test/usage-limit-turn-end.test.js",
+          "relay/test/workflow-push.test.js"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/ask-remote.test.js > the workflow push check, a review fetch and Update ask the remote in batch mode",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/commonjs-left.test.js > the relay has no more CommonJS files than LEFT, and LEFT comes down when it has fewer",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/desk.test.js > the Floor finds a Dev's live reviewer when the reviewer's URL has another form",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/host-utf8.test.js > the relay reads a character split across two chunks whole",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/host-version.test.js > a relay sends an older host only the messages it knows",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/huddle.test.js > a Needs you item with no terminal shows on the row of its task while that session stops",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/lead-brief.test.js > the Lead's brief passes a post that a ticket needs a bake to the manager, and the manager's brief puts it on Needs you",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/manager-note-refs.test.js > the manager's brief and the CLI hint tell it a note needs --ids or --key",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/manager-retro.test.js > the retro prompt runs ticket.ts with bun, never node",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/manager-seat-backoff.test.js > a seat that ends at once waits longer each time, and a seat that ran a while starts the count again",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/plugins-agree.test.js > each skill relay/config.ts names for a role is in a plugin of the list, and each plugin is used",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/pm-seat-backoff.test.js > a seat that ends at once waits longer each time, and a seat that ran a while starts the count again",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/review-desk-order.test.js > freeForReview asks for a checkout's unsaved work once in 10 seconds",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/review-desk-order.test.js > freeForReview never stops a Dev on a cached \"clean\": it asks again for the one it would stop",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/review-desk-order.test.js > holdersOf names every desk with its holder and why the relay may not stop it",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/review-desk-order.test.js > holdersOf says what unsaved work a finished or merged Dev has, and nothing it did not find",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/role-skills.test.js > a Dev without the code-review skill installed is not told to write a Self-review line",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/role-skills.test.js > what is installed comes from Claude Code's plugin files",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/rollback-ticket.test.js > a rollback files one ticket per failed commit, and main moving past it brings the folder back to main",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/rollback.test.js > Update goes back to the last good commit when the new relay fails its check",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/rollback.test.js > a rollback runs bun install when the lockfile differs",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/rollback.test.js > a rollback runs bun install when the lockfile differs, and starts the relay anyway when bun install fails",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/rollback.test.js > a rollback to a commit with no session host stops the host, so the old relay brings each session back once",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/skills-needs-you.test.js > outside a container the commands are Claude Code's own, and a plugin at another version shows both versions",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/skills-needs-you.test.js > with a role's skill missing Needs you shows the line with the install commands, and with it installed the line is gone",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/skills-repo.test.js > a repo skill named in the list reaches the brief, a swap at one step uses the repo skill, and the plugin skill is the default",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/skills-steps.test.js > slash names a person-only skill on the role's list, and startWith puts its command before the text",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/skills-steps.test.js > with the default lists each role's brief names each skill at its step, a skill taken off the list is not named, and each brief stays under its size",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/standing-rules.test.js > a rule holds through its last day, and the brief reads the same whether or not the text ends with a period",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/standing-rules.test.js > ten rules of the longest size keep a brief small",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/store.test.js > every state file read in relay/ passes a shape check, except the files that check their own",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/test-slots.test.js > a session the room starts gets the slot gate through NODE_OPTIONS, unless TEST_SLOTS is 0",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/update-container-files.test.js > a changed container start file says the container must restart",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/update-container-files.test.js > every file docker/start.sh runs is on the load-once list, except one that runs fresh each time",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/update-forced.test.js > a forced restart goes back to the last good commit when the new code fails its check",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/update-steps.test.js > Update goes through merges one at a time, by itself",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/ask-remote.test.js > ssh runs in batch mode unless an ssh was chosen",
+          "relay/test/ask-remote.test.js > the shared helper keeps a chosen askpass and adds batch mode on top",
+          "relay/test/brief-size.test.js > the Dev brief has the step that lists the findings reviewers make most often",
+          "relay/test/brief-size.test.js > the Dev brief says at the start that a change to the baked room needs a bake only the person can run, and how to raise it",
+          "relay/test/brief-size.test.js > the Dev brief says never to put sleep in front of a command, and to load Monitor with ToolSearch before using it",
+          "relay/test/brief-size.test.js > the Dev brief says to run only the browser tests of the files it changed, by name, and leave the whole browser suite to CI (T-1226)",
+          "relay/test/brief-size.test.js > the Dev brief, without skills and rules, stays under 9000 bytes, and goes in as a paste",
+          "relay/test/desk.test.js > a Dev in review: its column, CI and review, and who moves it next",
+          "relay/test/desk.test.js > a Dev told something that did not start: stuck, how long ago, and why, as a step that waits on you",
+          "relay/test/desk.test.js > a Dev's status icon says where its PR stands, with a label to read it by (T-141)",
+          "relay/test/desk.test.js > a Done Dev still working is not safe to stop yet",
+          "relay/test/desk.test.js > a Done Dev with work not pushed is not safe to stop, and says why",
+          "relay/test/desk.test.js > a Done Dev: Done, safe to stop, with the reason",
+          "relay/test/desk.test.js > a PM says Waiting on you only while the relay holds it as idle with nothing to sort",
+          "relay/test/desk.test.js > a posted reviewer: its ticket and column are those of the PR it reviewed",
+          "relay/test/desk.test.js > a reviewer is paired with the Dev whose PR it reviews",
+          "relay/test/desk.test.js > a reviewer still at work",
+          "relay/test/desk.test.js > a session the Floor calls safe, but not one of the two kinds, has no Safe to stop",
+          "relay/test/desk.test.js > a task Waiting on you says why",
+          "relay/test/desk.test.js > samePr matches PR URLs by owner, repo and number",
+          "relay/test/desk.test.js > the Lead is never safe to stop",
+          "relay/test/desk.test.js > the desk shows its ticket in the same Board column as the Board, from Needs you",
+          "relay/test/desk.test.js > the security officer writes its report, then waits for you to read it (review of PR 185)",
+          "relay/test/failures.test.js > a failure on two PRs: one channel, both Devs told, the fix tells the other and closes the ticket, then it is archived",
+          "relay/test/host-utf8.test.js > the host reads a character split across two chunks whole",
+          "relay/test/host-version.test.js > a relay that finds an older host says so in its log and on the Update panel",
+          "relay/test/host-version.test.js > the host says which version of its messages it speaks",
+          "relay/test/huddle.test.js > a clean checkout with no branch has no empty part",
+          "relay/test/huddle.test.js > a green PR with a merge verdict on its head and no GitHub approval waits on the Lead",
+          "relay/test/huddle.test.js > a saved message survives a relay restart",
+          "relay/test/huddle.test.js > a saved report goes to whoever is the Lead when it is typed",
+          "relay/test/huddle.test.js > a stopped task whose PR is merged",
+          "relay/test/huddle.test.js > a task whose session is gone",
+          "relay/test/huddle.test.js > an approved, green PR waits on the Lead when it may merge",
+          "relay/test/huddle.test.js > asking idle sessions",
+          "relay/test/huddle.test.js > nothing is typed if a session gets busy before the question goes in",
+          "relay/test/huddle.test.js > nothing is typed while a menu is on screen, though the hooks say idle",
+          "relay/test/huddle.test.js > one PR, several sessions",
+          "relay/test/huddle.test.js > questions from a huddle do not outlive a restart",
+          "relay/test/huddle.test.js > quiet and stuck in a huddle follow the same rule as the Floor",
+          "relay/test/huddle.test.js > the Lead gets the report",
+          "relay/test/huddle.test.js > the free report",
+          "relay/test/huddle.test.js > the report follows the Lead you chose, after its brief",
+          "relay/test/lead-brief.test.js > answering No, or using Resume, does not bring back the Lead",
+          "relay/test/lead-brief.test.js > every brief the Lead can get with Let the Lead set priority off is under 1344 bytes from a checkout root of 120 characters",
+          "relay/test/lead-brief.test.js > the Lead's brief",
+          "relay/test/lead-brief.test.js > the Lead's brief goes in as one paste, whatever the length of the checkout root",
+          "relay/test/lead-brief.test.js > the Lead's brief leaves reviews to the relay and checks that Devs act on them",
+          "relay/test/lead-brief.test.js > the Lead's brief starts reviews through the relay, never in its own session",
+          "relay/test/lead-brief.test.js > the brief is never typed on a guess",
+          "relay/test/lead-brief.test.js > the line for Let the Lead set priority stays under 128 bytes",
+          "relay/test/lead-brief.test.js > the unstick prompt tells the Lead to send a kind with ticket.ts stuck, which the relay now requires",
+          "relay/test/lead-brief.test.js > the whole brief arrives from a checkout root of 250 characters",
+          "relay/test/lead-unstick.test.js > an item named on three passes in a row with no action goes to Needs you with the Lead's reason, until it acts",
+          "relay/test/lead-unstick.test.js > off, the Lead only reports: every route it would act through is refused",
+          "relay/test/lead-unstick.test.js > on, one failing check on two PRs: the Lead merges the duplicate tickets, the one left is high and first, and it starts",
+          "relay/test/lead-unstick.test.js > the Lead's jam log: by Lead whatever it sends, since from the first time it named the item, and a person's log stays the person's",
+          "relay/test/lead-unstick.test.js > the rung is in Settings, off by default, and in the Lead's brief only while it is on",
+          "relay/test/manager-note-refs.test.js > a note naming ticket 684 and PR 815 leaves when 684 closes and 815 merges, and not before",
+          "relay/test/manager-note-refs.test.js > a note records the tickets and PRs its words name and the ids it was sent",
+          "relay/test/manager-note-refs.test.js > a note that names nothing never settles by itself",
+          "relay/test/manager-note-refs.test.js > an id with no digit, or a PR url with more after it, is not recorded as something that can close",
+          "relay/test/manager-retro.test.js > a person with the relay key starts a retro, and without a manager session it says so",
+          "relay/test/manager-retro.test.js > a proposal that an open ticket, or one done in the last 30 days, holds is a note, and does not count toward the 3",
+          "relay/test/manager-retro.test.js > a retro is due when none started, or a week has passed since the last",
+          "relay/test/manager-retro.test.js > an earlier change is kept when its number is better, and no change when it is not",
+          "relay/test/manager-retro.test.js > at most 3 proposals are filed, each needs a Moves line that names an Improving number",
+          "relay/test/manager-retro.test.js > the follow-ups: one that can mislead is its own ticket, two in a file are merged, an old one nobody asked for is ready to close",
+          "relay/test/manager-retro.test.js > the manager's token has nothing to post before a retro started",
+          "relay/test/manager-retro.test.js > the weekly timer starts one retro, files at most 3 tickets in Triage with a Moves line, and a duplicate becomes a note",
+          "relay/test/manager-seat.test.js > the room keeps a manager running, and starts it again when it ends",
+          "relay/test/manager-seat.test.js > workers have at most 6 desks, and the Lead, the PM and the manager can still sit",
+          "relay/test/move-copies-relay.test.js > the person moves the copies out of a task checkout, a session token is refused, and a bad task is 404",
+          "relay/test/needs-you.test.js > the Needs you route",
+          "relay/test/pause.test.js > Pause now sends Esc to a session in a turn, and a plain Pause does not",
+          "relay/test/pause.test.js > a relay that restarts while paused still brings every session back, a PM and a task Dev included",
+          "relay/test/pause.test.js > pause and resume: the person only, kept in the state folder, shown in GET /autopilot, and a restart keeps it",
+          "relay/test/plugins-agree.test.js > .claude/settings.json offers the listed plugins from the listed marketplaces",
+          "relay/test/plugins-agree.test.js > a plugin installed at another version or commit than the list shows both",
+          "relay/test/plugins-agree.test.js > every plugin in the list is pinned to a version and a commit, in a marketplace the list names",
+          "relay/test/plugins-agree.test.js > the ROOM_PLUGINS default in .env.example is the list",
+          "relay/test/plugins-agree.test.js > the weekly workflow runs the update check and opens or updates one pull request for each plugin",
+          "relay/test/pm-seat.test.js > the room keeps a PM running, and starts it again when it ends",
+          "relay/test/pm-seat.test.js > workers have at most 6 desks, and the Lead and the PM can still sit",
+          "relay/test/review-desk-order.test.js > deskQueue leaves out a follow-up that has to wait for its Dev or for notBefore",
+          "relay/test/role-models.test.js > a Lead the relay starts anew gets the Lead model",
+          "relay/test/role-models.test.js > a bad model is refused, and changes nothing",
+          "relay/test/role-models.test.js > a new PM and a new Dev start on their model, and a plain session on none",
+          "relay/test/role-models.test.js > a session brought back with its conversation keeps its model, and the Lead gets one only when it starts anew",
+          "relay/test/role-skills.test.js > a brief names its installed skills, #office says once what is missing, and empty means none",
+          "relay/test/role-skills.test.js > a skill only a person can run is named with its SKILL.md to read, and a callable one is not",
+          "relay/test/role-skills.test.js > an idea reaches the PM as the to-tickets slash command when that skill is person-only, and as plain text when it is not installed",
+          "relay/test/rollback.test.js > a rollback never touches changes to tracked files",
+          "relay/test/rollback.test.js > a test relay runs no rollback check unless the test asks, even from a shell with RELAY_ROLLBACK=1",
+          "relay/test/rollback.test.js > plan: when a failed check rolls back",
+          "relay/test/rollback.test.js > the record of the last good commit belongs to one folder",
+          "relay/test/rollback.test.js > the tail keeps the last lines a relay printed, and a rollback keeps them without keys",
+          "relay/test/skills-needs-you.test.js > the line names roles and commands, and only what is wrong",
+          "relay/test/skills-steps.test.js > the sampler adds a session's tokens to its ticket and role: a Dev by its task, a reviewer by its PR, the Lead to its role only",
+          "relay/test/skills-steps.test.js > the sampler counts a running session's Skill calls by its role, and skips a log that did not grow",
+          "relay/test/standing-rules.test.js > a session's token reads the rules and is refused for add, change and remove",
+          "relay/test/standing-rules.test.js > each new brief carries the rules in force, and none changes it",
+          "relay/test/store.test.js > a relay makes its state folder 0700 and every state file it writes 0600",
+          "relay/test/store.test.js > a relay with no state folder makes it 0700",
+          "relay/test/store.test.js > isRecord accepts only a plain object",
+          "relay/test/store.test.js > isRecordOfLists accepts channels of session lists and refuses a null session, a non-list or a non-object",
+          "relay/test/store.test.js > isRecordOfRecords accepts an object of objects and refuses a null entry, a number, an array or a non-object",
+          "relay/test/store.test.js > load gives the empty value for a missing file, and makes a loose file private",
+          "relay/test/store.test.js > load keeps a file that has the right shape",
+          "relay/test/store.test.js > load sets a wrong-shaped file aside and starts empty",
+          "relay/test/store.test.js > load sets an unreadable file aside and starts empty",
+          "relay/test/store.test.js > load sets aside a file with a null entry when asked for records of records, and starts empty",
+          "relay/test/store.test.js > no module but relay/store.ts writes a temporary file and renames it",
+          "relay/test/store.test.js > save keeps the old file when the write fails",
+          "relay/test/store.test.js > save makes the file durable before the rename, and the folder after it",
+          "relay/test/store.test.js > save writes the file private and a new folder private",
+          "relay/test/store.test.js > secure makes the state folder 0700 and the files in it 0600",
+          "relay/test/test-slots.test.js > a node --test run inside a test file that holds the last slot does not wait behind it",
+          "relay/test/test-slots.test.js > a run knows when an older run waits, so it lets its slot go after the file it runs now",
+          "relay/test/test-slots.test.js > a run takes a free slot at once, and waits while every slot is taken",
+          "relay/test/test-slots.test.js > a run that is stopped lets go of its slots",
+          "relay/test/test-slots.test.js > a run that waits keeps its wait file fresh, so the order holds while it waits",
+          "relay/test/test-slots.test.js > a run that waits says who holds the slots and that a long wait is normal",
+          "relay/test/test-slots.test.js > a run that was frozen past the stale time writes its wait file again, takes a removed slot back, and knows when another run took its slot",
+          "relay/test/test-slots.test.js > a run whose slot folder was removed does not crash, and has its slot file again after a beat",
+          "relay/test/test-slots.test.js > a session the relay starts gets NODE_OPTIONS with the stub in its state folder",
+          "relay/test/test-slots.test.js > a slot file with only a pid, from an older run, shows no age",
+          "relay/test/test-slots.test.js > a slot held by a run that died is taken back",
+          "relay/test/test-slots.test.js > a slot or wait file that nobody touched for a while is taken back, even when its pid is alive",
+          "relay/test/test-slots.test.js > a waiting run whose wait file was removed writes it again",
+          "relay/test/test-slots.test.js > bun run test waits for a slot, says so, and tells each file it runs to skip the slots",
+          "relay/test/test-slots.test.js > on a Node with no os.availableParallelism, any node a session runs still starts, and a test file counts the cores another way",
+          "relay/test/test-slots.test.js > the pool is as big as the computer has cores, unless TEST_SLOTS says otherwise",
+          "relay/test/test-slots.test.js > the run that waited longest gets the next free slot",
+          "relay/test/test-slots.test.js > the slot gate makes the test files of any node --test run share the slots",
+          "relay/test/update-container-files.test.js > a relay start file keeps its own words, and both kinds together give both",
+          "relay/test/update-forced.test.js > a forced restart that could not fetch the newest commit says so in the log",
+          "relay/test/update-forced.test.js > a forced restart waits for an open tool call, up to the tool wait, then goes ahead",
+          "relay/test/update-forced.test.js > merges every few seconds with sessions always busy: forced restarts keep the batch gap, and each runs the newest commit",
+          "relay/test/update-forced.test.js > toolAt: PostToolUse clears it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > toolAt: PostToolUseFailure clears it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > toolAt: PreToolUse sets it, so the forced restart waits",
+          "relay/test/update-forced.test.js > toolAt: SessionEnd clears it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > toolAt: Stop clears it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > toolAt: StopFailure clears it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > toolAt: UserPromptSubmit clears it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > toolAt: a subagent PostToolUse does not clear it, so the forced restart waits",
+          "relay/test/update-forced.test.js > toolAt: a subagent PreToolUse does not set it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > with a session always in a turn, the update restarts after the limit and the session process lives on",
+          "relay/test/update-forced.test.js > with no session in a turn, the update restarts at once, as before",
+          "relay/test/update-steps.test.js > resume: what a relay that just started does with the loop it finds",
+          "relay/test/update-steps.test.js > the steps: each merge on main's own line, oldest first, and commits pushed straight to main after the last"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1216831
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]js$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 113993
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "room-settings",
+        "run": "bun install --frozen-lockfile --ignore-scripts > /dev/null && HOME=\"$(mktemp -d)\" RELAY_ROLLBACK=1 RELAY_WORLD=office OFFICE_HOOK_URL=http://127.0.0.1:9/hook OFFICE_TICKET_TOKEN=probe OFFICE_ROOM_PROBE=1 CLAUDE_CODE_ROOM_PROBE=1 bun test --timeout=120000 relay/test/room-env.test.js relay/test/rollback.test.js relay/test/restart.test.js relay/test/review-link.test.js"
+      },
+      "kinds": [
+        "test-helpers"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/room-settings/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 148939
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "policy-change",
+      "status": "missing",
+      "how_to_fix": "This change edits evidence.yml, the policy that Exhibit checks changes against. A change to the policy always needs a person, so that a builder cannot change the rules to pass its own PR. Ask a maintainer to review the policy change."
+    }
+  ],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 5,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-10T18:26:26.055Z"
+}
