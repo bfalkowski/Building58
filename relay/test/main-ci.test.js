@@ -10,7 +10,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, removeDir, until, writeAnswers } = require('./helpers.js');
-const { stateOf } = require('../main-ci.js');
+const { stateOf } = require('../main-ci.ts');
 const { listOf } = require('../needs-you-plan.ts');
 
 const RUN = 'https://github.com/acme/widgets/actions/runs/42';

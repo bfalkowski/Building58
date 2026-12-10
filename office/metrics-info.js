@@ -142,7 +142,7 @@
       measures: 'The share of Dev sessions that opened a PR without first running the code-review skill on their own diff.',
       counted: 'From each Dev transcript, for the sessions that ran gh pr create: the session had a self-review when it called code-review, read its whole SKILL.md, started it with an Agent call, or the relay typed it as the first message, before the first gh pr create. A session that opened no PR is not counted. A session counts once, even if it opened more than one PR.',
       good: 'Close to 0%, and 0% is the target.',
-      bad: 'The Dev brief asks for code-review before the PR (relay/skills.js). If the share is high, the brief is not followed: check the Dev\'s skills in Settings and file a ticket with the sessions.'
+      bad: 'The Dev brief asks for code-review before the PR (relay/skills.ts). If the share is high, the brief is not followed: check the Dev\'s skills in Settings and file a ticket with the sessions.'
     },
     'tile:PM-brief eval': {
       measures: 'The score of the last check of the PM brief, run by a person.',

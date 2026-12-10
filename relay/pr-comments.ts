@@ -38,7 +38,7 @@ const terminal = require('./terminal.ts');
 const delivery = require('./delivery.ts');
 const chat = require('./chat.ts');
 import * as sessionPrs from './session-prs.ts';
-const stuckLog = require('./stuck.js');
+const stuckLog = require('./stuck.ts');
 
 const door = require('./gh.ts');
 const GH_LIMIT = 20000;
@@ -53,7 +53,7 @@ const ITEM_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+#(?:issueco
 const DEV_MARK = '<!-- office:dev -->', TOLD_MARK = '<!-- office:told-dev -->';
 const HOLD_MARK = '<!-- office:hold -->';
 import { MARK as READY_MARK } from './ready-plan.ts';
-const EXHIBIT_MARK = require('./exhibit.js').MARK;
+const EXHIBIT_MARK = require('./exhibit.ts').MARK;
 const KEY = (task) => 'review-' + task.id;
 const KEY_ID = /^review-([0-9a-f]{6}|session-[\w-]+)$/;
 const ENDED = 'Review waiting, Dev session has ended';

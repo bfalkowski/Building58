@@ -1,5 +1,5 @@
 'use strict';
-// The COO's stall watch raises a session silent past the stall time into relay/stuck.js, and clears it when
+// The COO's stall watch raises a session silent past the stall time into relay/stuck.ts, and clears it when
 // the session goes on (503). A quiet session that still prints is not raised.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -15,7 +15,7 @@ fake('../terminal.js', { all: () => live, everyone: () => [], onEnd() {}, leadOf
 fake('../tasks.js', { channels: () => [], list: () => [], events: new (require('events'))() });
 fake('../delivery.ts', { pending: () => [], onStuck() {} });
 fake('../tickets.js', {});
-const stuck = require('../stuck.js');
+const stuck = require('../stuck.ts');
 const coo = require('../coo.ts');
 
 const STALL = 30 * 60 * 1000;

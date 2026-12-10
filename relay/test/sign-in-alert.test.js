@@ -1,4 +1,4 @@
-// The alert for a Claude sign-in failure (relay/alert.ts, relay/pause.js fromSignIn): nine sessions failing at once
+// The alert for a Claude sign-in failure (relay/alert.ts, relay/pause.ts fromSignIn): nine sessions failing at once
 // send one alert to RELAY_ALERT_URL with the room's name, the reason, the time and a link, and no token or key. With
 // RELAY_ALERT_URL unset no request is made, and a webhook that is down or refuses is logged and does not stop the pause.
 'use strict';
@@ -16,7 +16,7 @@ const KEY = 'sk-ant-oat01-' + 'made-up-token-value';
 Object.assign(process.env, { RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'), RELAY_SETTINGS_FILE: path.join(home, 'settings.json'), RELAY_PAUSE_FILE: path.join(home, 'pause.json'), RELAY_JAMS_FILE: path.join(home, 'jams.json'), RELAY_STATE_DIR: home, RELAY_ROOM_NAME: 'Room C', RELAY_KEY: KEY, CLAUDE_CODE_OAUTH_TOKEN: KEY, ANTHROPIC_API_KEY: KEY, PORT: '41017' });
 delete process.env.RELAY_REMOTE_URL;
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
-const pause = require('../pause.js');
+const pause = require('../pause.ts');
 const alert = require('../alert.ts');
 
 function webhook(status) {
@@ -116,6 +116,6 @@ test('a webhook that refuses, or is not there, is logged and the room still paus
 });
 
 test('a session does not get RELAY_ALERT_URL, since a webhook address can be a secret', () => {
-  const env = require('../session-env.js').build({ RELAY_ALERT_URL: 'https://hooks.example.com/T0/B0/xyz', EDITOR: 'vi' }, {});
+  const env = require('../session-env.ts').build({ RELAY_ALERT_URL: 'https://hooks.example.com/T0/B0/xyz', EDITOR: 'vi' }, {});
   assert.deepStrictEqual(env, { EDITOR: 'vi' });
 });

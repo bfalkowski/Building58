@@ -1,5 +1,5 @@
 // The manager's jam review: each look of the manager's watch (relay/manager-watch.ts) reads the jam log
-// (relay/jams.js) and asks relay/manager-jams-plan.ts which kind of jam was logged three times in a day. For each
+// (relay/jams.ts) and asks relay/manager-jams-plan.ts which kind of jam was logged three times in a day. For each
 // such cause it files one ticket labelled manager, with the jams as evidence, and posts a short note on the chat
 // board. The next look that sees new jams of the kind adds them to that ticket as a note, and files no second one.
 // Once a day it also types the jam summary to the manager session, so the session can judge what the relay cannot.
@@ -12,7 +12,7 @@ const terminal = require('./terminal.ts');
 const tasks = require('./tasks.ts');
 const tickets = require('./tickets.ts');
 const chat = require('./chat.ts');
-const jams = require('./jams.js');
+const jams = require('./jams.ts');
 const delivery = require('./delivery.ts');
 import { claim } from './lockfile.ts';
 import { oneLine } from './clean.ts';

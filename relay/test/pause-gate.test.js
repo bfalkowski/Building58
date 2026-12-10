@@ -1,4 +1,4 @@
-// While the room is paused (relay/pause.js), nothing starts a session and nothing is typed into one:
+// While the room is paused (relay/pause.ts), nothing starts a session and nothing is typed into one:
 // relay/terminal.ts as it is, relay/delivery.ts with a stand-in for what types. Resume delivers each held
 // message once, in the order saved, and a timed pause and a usage-limit pause end by themselves.
 'use strict';
@@ -13,7 +13,7 @@ const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-pause
 Object.assign(process.env, { RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'), RELAY_SETTINGS_FILE: path.join(home, 'settings.json'), RELAY_PAUSE_FILE: path.join(home, 'pause.json'), RELAY_JAMS_FILE: path.join(home, 'jams.json'), RELAY_STATE_DIR: home, RELAY_TOLD_HOLD_MS: '50', RELAY_DELIVERY_EVERY_MS: '50' });
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 
-const pause = require('../pause.js');
+const pause = require('../pause.ts');
 const real = { ...require('../terminal.ts') };
 const typed = [], sessions = [{ id: 's1', sessionId: 'sess-s1', state: 'idle' }];
 const stand = Object.assign({}, real, {
@@ -23,7 +23,7 @@ const stand = Object.assign({}, real, {
 });
 require('./fake-module.js').plant('terminal.ts', stand);
 const delivery = require('../delivery.ts');
-const jams = require('../jams.js');
+const jams = require('../jams.ts');
 
 const wait = async (ms) => { await sleep(ms); };
 const ctx = { log: () => {} };
@@ -78,8 +78,8 @@ test('a usage-limit message pauses the room until its reset time, and says why',
   const at = Date.now() + 700;
   assert.strictEqual(pause.fromUsageLimit('c', at, 'Ada'), false, 'a pause that ended a moment ago keeps an old message from pausing again');
   fs.writeFileSync(process.env.RELAY_PAUSE_FILE, JSON.stringify({ on: null, ignored: null, resumedAt: 0 }));
-  delete require.cache[require.resolve('../pause.js')];
-  const fresh = require('../pause.js');
+  delete require.cache[require.resolve('../pause.ts')];
+  const fresh = require('../pause.ts');
   assert.strictEqual(fresh.fromUsageLimit('c', at, 'Ada'), true);
   assert.strictEqual(fresh.view().why, 'usage-limit');
   assert.match(fresh.view().reason, /^Paused because Claude's usage limit was reached at \d\d:\d\d\. It resumes by itself at \d\d:\d\d\.$/);
@@ -87,13 +87,13 @@ test('a usage-limit message pauses the room until its reset time, and says why',
   await until(() => !fresh.isPaused(), 'the reset time');
   const early = Date.now() + 5000;
   fs.writeFileSync(process.env.RELAY_PAUSE_FILE, JSON.stringify({ on: null, ignored: null, resumedAt: 0 }));
-  delete require.cache[require.resolve('../pause.js')];
-  const again = require('../pause.js');
+  delete require.cache[require.resolve('../pause.ts')];
+  const again = require('../pause.ts');
   assert.strictEqual(again.fromUsageLimit('c', early, 'Ada'), true);
   again.resume('the person', 'c');
   fs.writeFileSync(process.env.RELAY_PAUSE_FILE, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(process.env.RELAY_PAUSE_FILE, 'utf8')), { resumedAt: 0 })));
-  delete require.cache[require.resolve('../pause.js')];
-  const same = require('../pause.js');
+  delete require.cache[require.resolve('../pause.ts')];
+  const same = require('../pause.ts');
   assert.strictEqual(same.fromUsageLimit('c', early + 1000, 'Ada'), false, 'the same limit, resumed early by the person, does not pause again');
 });
 

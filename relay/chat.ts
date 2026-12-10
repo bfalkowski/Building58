@@ -11,7 +11,7 @@
 //              archive or summary, when its PR merges, its task moves to Done, or the ticket is done or
 //              rejected. A ticket that moves back gets a new, empty one on its next start or post.
 //   failure    one per failure that blocks two or more PRs, such as #failure-browser, made by the relay
-//              (relay/failures.js). The blocked Devs and the Lead post in it. It is archived when the fix has merged
+//              (relay/failures.ts). The blocked Devs and the Lead post in it. It is archived when the fix has merged
 //              and every PR it blocked is done with the failure, or after 24 hours with no post.
 //   fun        made and deleted by the person, such as #random. A session may post once a minute.
 //
@@ -129,7 +129,7 @@ function deleteArchivedTicketRooms() {
     log('Deleted ' + gone.length + ' archived ticket chat channels.');
   }
 }
-const failureRooms = (channel, all) => boardOf(channel).rooms.filter((r) => r.kind === 'failure' && (all || !r.archived));
+const failureRooms = (channel, all?) => boardOf(channel).rooms.filter((r) => r.kind === 'failure' && (all || !r.archived));
 function openFailureRoom(channel, name, failure, text) {
   const old = roomOf(channel, name);
   if (old && old.kind !== 'failure') return null;

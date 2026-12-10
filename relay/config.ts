@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import * as state from './state.ts';
 import * as files from './store.ts';
-const skills = require('./skills.js');
+const skills = require('./skills.ts');
 
 const FILE = state.file('settings.json', 'RELAY_SETTINGS_FILE');
 

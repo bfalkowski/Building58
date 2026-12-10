@@ -140,7 +140,7 @@ function forPersonMerge(pr, locked, verdict, d) {
   return { ready: null, main: now !== d.why || /^(Waiting for CI|CI failed)/.test(now), why: onlyAPerson(locked) + ' ' + now };
 }
 
-const API_FILES = ['relay/api-routes.json', 'docs/openapi.json', 'relay/api-schemas.js'];
+const API_FILES = ['relay/api-routes.json', 'docs/openapi.json', 'relay/api-schemas.ts'];
 const touchesApi = (files) => (files || []).some((f) => API_FILES.includes(f));
 const CONFLICT_ASKS = 2;
 function conflictStep({ known, sameHead, dropped, mergedMain, mainMerges, asks, cap }) {

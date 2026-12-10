@@ -46,7 +46,7 @@ function looksReal(quote, value) {
   return true;
 }
 // options.allow false ignores the allow marker, for text that is not the repo's own, such as the
-// security officer's report (relay/security.js).
+// security officer's report (relay/security.ts).
 function checkLine(line, options) {
   if ((!options || options.allow !== false) && line.includes('secret-check: allow')) return null;
   for (const [what, re] of RULES) if (re.test(line)) return what;
@@ -97,7 +97,7 @@ function tracked(dir) {
   return found;
 }
 
-// The command line. The security officer (relay/access.js) requires this file for checkLine and tracked.
+// The command line. The security officer (relay/access.ts) requires this file for checkLine and tracked.
 function main() {
   if (process.argv.includes('--all')) {
     let found;

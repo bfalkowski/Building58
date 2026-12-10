@@ -5,7 +5,7 @@ name: Audit
 # (relay/test/install-free.test.js checks that). It fails on a high or critical advisory, and GitHub emails
 # the repo's owner. It runs every Monday, since a new advisory needs no change here, on demand (Actions,
 # Audit, Run workflow), and on a push to main that changes the libraries. Only that push run can make main
-# red in the room (relay/main-ci.js counts push runs), so a new advisory found on a Monday never stops
+# red in the room (relay/main-ci.ts counts push runs), so a new advisory found on a Monday never stops
 # Autopilot by itself. It is not part of the required pipeline check, so it never blocks a pull request.
 on:
   push:

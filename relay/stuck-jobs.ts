@@ -5,7 +5,7 @@
 //      reports it.
 //   2. If that job is still stuck SECOND later (10 minutes), the relay ends that one process tree through
 //      the session host, never the session, and logs a stuck-job jam signed 'room', the relay's name in
-//      the jam log (relay/jams.js).
+//      the jam log (relay/jams.ts).
 // The person ends a stuck job at any time with End it on its Needs you line, and the Lead with POST
 // /floor/end-job while Let the Lead stop sessions is on, Autopilot on or off. The host ends only a
 // process that is a job of that session. The relay asks only for a job it holds as stuck, and the host checks only
@@ -13,8 +13,8 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const delivery = require('./delivery.ts');
-const hostLink = require('./host-link.js');
-const jams = require('./jams.js');
+const hostLink = require('./host-link.ts');
+const jams = require('./jams.ts');
 const chat = require('./chat.ts');
 const terminal = require('./terminal.ts');
 const tasks = require('./tasks.ts');

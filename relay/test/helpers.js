@@ -91,7 +91,7 @@ function skillsHome(home) {
   const dir = path.join(home, '.claude-fixture');
   if (fs.existsSync(dir)) return dir;
   const { plugins } = require('../../plugins.json'), config = require('../config.ts');
-  const named = [...config.SETTINGS.filter((x) => x.kind === 'skills').flatMap((x) => String(x.def).split(/[\s,]+/)), ...require('../skills.js').ROLES.flatMap(require('../skills.js').coded)].filter(Boolean);
+  const named = [...config.SETTINGS.filter((x) => x.kind === 'skills').flatMap((x) => String(x.def).split(/[\s,]+/)), ...require('../skills.ts').ROLES.flatMap(require('../skills.ts').coded)].filter(Boolean);
   const list = {};
   for (const p of plugins) {
     const at = path.join(dir, 'plugins', 'cache', p.marketplace, p.name, p.version);

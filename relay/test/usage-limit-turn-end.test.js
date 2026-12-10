@@ -10,7 +10,7 @@ const assert = require('node:assert');
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-usage-limit-terminal-')));
 Object.assign(process.env, { RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'), RELAY_SETTINGS_FILE: path.join(home, 'settings.json'), RELAY_PAUSE_FILE: path.join(home, 'pause.json'), RELAY_JAMS_FILE: path.join(home, 'jams.json'), RELAY_STATE_DIR: home });
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
-const pause = require('../pause.js');
+const pause = require('../pause.ts');
 const terminal = require('../terminal.ts');
 
 const later = () => new Date(Date.now() + 2 * 3600000);

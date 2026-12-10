@@ -49,7 +49,7 @@ function dropAfterWrite(args) {
   flights.delete(args[2]);
   kept.clear();
 }
-function exec(args, { cwd, timeout = 30000, maxBuffer = 16 * 1024 * 1024, input, quiet, cmd, signal } = {}): Promise<any> {
+function exec(args, { cwd, timeout = 30000, maxBuffer = 16 * 1024 * 1024, input, quiet, cmd, signal }: Record<string, any> = {}): Promise<any> {
   if (!quiet) count(args);
   return new Promise((resolve) => {
     const child = execFile(cmd || GH, args, { cwd: cwd && fs.existsSync(cwd) ? cwd : undefined, timeout, maxBuffer, signal, env: Object.assign({}, process.env, { GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0' }) }, (err, stdout, stderr) => { dropAfterWrite(args); resolve({ err, stdout: String(stdout || ''), stderr: String(stderr || '') }); });

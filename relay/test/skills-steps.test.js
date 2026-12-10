@@ -1,4 +1,4 @@
-// What each role's brief says about its Settings skills (relay/skills.js STEPS): each listed skill at its
+// What each role's brief says about its Settings skills (relay/skills.ts STEPS): each listed skill at its
 // step, a skill with no step where it fits, one that is off the list not at all, and each brief under its
 // size. It runs in this process, so the settings file is a throwaway one.
 'use strict';
@@ -34,12 +34,12 @@ test('with the default lists each role\'s brief names each skill at its step, a 
   const was = process.env.CLAUDE_CONFIG_DIR;
   process.env.CLAUDE_CONFIG_DIR = dir;
   t.after(() => { if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was; fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(scratch, { recursive: true, force: true }); });
-  const skills = require('../skills.js'), config = require('../config.ts');
+  const skills = require('../skills.ts'), config = require('../config.ts');
   const of = (role) => skills.brief(role);
   const file = path.join(dir, 'plugins', 'cache', 'claude-plugins-official', 'mattpocock-skills', '1.0.0', 'skills', 'implement', 'SKILL.md');
   assert.ok(of('dev').includes('For the whole build, run mattpocock-skills:implement (it cannot be called, so read ' + file + ' and follow it) (it runs tdd at agreed seams, the full suite at the end). When a test fails'), of('dev'));
   assert.ok(!of('dev').includes('Before you write code'), 'tdd is not on the default list, implement runs it');
-  assert.ok(of('reviewer').includes('mattpocock-skills:code-review with the ticket body as its spec (bun ' + path.resolve(__dirname, '..', 'ticket.ts') + ' show, then the number the PR title starts with). Give it this room\'s rules to check: a route change needs its row in relay/api-routes.json and its schema in relay/api-schemas.js, the PR needs evidence from a real run, and one ticket is one PR, then pstack:blast-radius on the diff.'), of('reviewer'));
+  assert.ok(of('reviewer').includes('mattpocock-skills:code-review with the ticket body as its spec (bun ' + path.resolve(__dirname, '..', 'ticket.ts') + ' show, then the number the PR title starts with). Give it this room\'s rules to check: a route change needs its row in relay/api-routes.json and its schema in relay/api-schemas.ts, the PR needs evidence from a real run, and one ticket is one PR, then pstack:blast-radius on the diff.'), of('reviewer'));
   config.set({ values: { devExtraSkills: 'mattpocock-skills:tdd, ' + config.get('devExtraSkills') } });
   assert.ok(of('dev').includes('Before you write code, run mattpocock-skills:tdd (for a code change). When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run mattpocock-skills:code-review on your own diff against the ticket and CODING_STANDARDS.md, then pstack:blast-radius, then mattpocock-skills:pr for the PR body.'), of('dev'));
   assert.ok(of('dev').includes('Fix what it finds. Start another PR body line "Self-review: " with what you checked and fixed, or "nothing found".'), 'the Dev is told to write a Self-review line');
@@ -57,7 +57,7 @@ test('with the default lists each role\'s brief names each skill at its step, a 
   assert.ok(of('pm').includes('When an idea becomes tickets, run ' + read('to-tickets') + ' (file each blocking edge with ticket.ts create --blocked-by or ticket.ts blockers).'), of('pm'));
   assert.ok(of('pm').includes('For an idea too big for a few tickets, run ' + read('grill-with-docs') + ' (put what it would write in the ticket body, not in files), then ' + read('to-spec') + '.'), of('pm'));
   for (const role of ['lead', 'manager']) assert.ok(of(role).includes('For a pattern ticket (the same jam more than once), run ' + read('retro') + ' on the session logs, and end with proposed checks, rules or brief changes, filed as tickets.'), of(role));
-  assert.ok(require('../manager-brief.js').managerBrief({ cli: 'x', skills: of('manager') }).includes('For a pattern ticket'), 'the manager session gets it');
+  assert.ok(require('../manager-brief.ts').managerBrief({ cli: 'x', skills: of('manager') }).includes('For a pattern ticket'), 'the manager session gets it');
   assert.ok(of('coo').includes('Use these skills where they fit: pstack:principle-explain-the-number.'));
   config.set({ reset: ['devExtraSkills'] });
   const limits = { dev: 1100, reviewer: 850, pm: 1500, lead: 800, manager: 800, coo: 300, security: 300 };
@@ -144,7 +144,7 @@ test('slash names a person-only skill on the role\'s list, and startWith puts it
   const was = process.env.CLAUDE_CONFIG_DIR;
   process.env.CLAUDE_CONFIG_DIR = dir;
   t.after(() => { if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was; fs.rmSync(dir, { recursive: true, force: true }); });
-  const skills = require('../skills.js'), config = require('../config.ts');
+  const skills = require('../skills.ts'), config = require('../config.ts');
   config.set({ reset: ['devExtraSkills'] });
   assert.strictEqual(skills.slash('dev', 'mattpocock-skills:implement'), 'mattpocock-skills:implement');
   assert.strictEqual(skills.slash('dev', 'mattpocock-skills:tdd'), null, 'a skill a session can call is not typed');

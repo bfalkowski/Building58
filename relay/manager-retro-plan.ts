@@ -1,4 +1,4 @@
-// The manager's weekly retro (relay/manager-retro.js), as plain functions the tests can give made-up tickets.
+// The manager's weekly retro (relay/manager-retro.ts), as plain functions the tests can give made-up tickets.
 // due() says when a retro starts: never started, or a week since it started. plan() takes what the manager proposes
 // and says which proposals become tickets in Triage (at most MAX_FILE, each with a Moves line that names a number
 // of the Improving card), which are a note on a ticket that is open, or done in the last 30 days, and which are
@@ -66,7 +66,7 @@ function plan({ proposals, tickets, now }) {
     claimed.push(title);
     if (out.file.length >= MAX_FILE) { out.over.push({ title }); continue; }
     const text = body.split('\n').filter((l) => !/^\s*Moves:/i.test(l)).join('\n').trim();
-    out.file.push({ title, measure: measure.key, body: keepLines(text + '\n\nMoves: ' + measure.name + '\nFiled by the manager\'s weekly retro (relay/manager-retro.js). It is for the person to approve, so it stays in Triage.') });
+    out.file.push({ title, measure: measure.key, body: keepLines(text + '\n\nMoves: ' + measure.name + '\nFiled by the manager\'s weekly retro (relay/manager-retro.ts). It is for the person to approve, so it stays in Triage.') });
   }
   return out;
 }

@@ -10,7 +10,7 @@ const path = require('path');
 const { build, render, VERSION, OUT, PAGE } = require('../openapi.ts');
 const { relay, makeRepo, until, sessionToken } = require('./helpers.js');
 const agentHeaders = (token) => ({ 'X-Office-Token': token });
-const api = require('../api-schemas.js');
+const api = require('../api-schemas.ts');
 
 const routes = () => JSON.parse(fs.readFileSync(PAGE, 'utf8'));
 const spec = () => JSON.parse(fs.readFileSync(OUT, 'utf8'));

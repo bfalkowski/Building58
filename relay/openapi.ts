@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
-const { SCHEMAS, REQUESTS, RESPONSES, ref } = require('./api-schemas.js');
+const { SCHEMAS, REQUESTS, RESPONSES, ref } = require('./api-schemas.ts');
 import { tokenReaches } from './token-routes.ts';
 
 const ROOT = path.join(import.meta.dirname, '..');

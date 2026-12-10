@@ -1,5 +1,5 @@
 'use strict';
-// The Needs you route (relay/needs-you.js) on a real relay with the fake claude: what it lists from the
+// The Needs you route (relay/needs-you.ts) on a real relay with the fake claude: what it lists from the
 // sessions and tasks the relay keeps, and who may read it. The rules for each kind are in needs-you-plan.test.js.
 const test = require('node:test');
 const assert = require('node:assert');

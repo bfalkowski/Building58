@@ -1,4 +1,4 @@
-// The Pause button in the room bar (relay/pause.js). It reads Pause while the room runs and Resume while it is
+// The Pause button in the room bar (relay/pause.ts). It reads Pause while the room runs and Resume while it is
 // paused, and the banner says since when, until when, and why. Beside Pause, an optional time to pause until
 // and Pause now, which also sends Esc to each session in a turn. The relay keeps the state, so a reload shows
 // the same button, and the page looks again every LOOK_EVERY, so a pause that ends by itself shows too.

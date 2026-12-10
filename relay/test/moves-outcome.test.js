@@ -1,10 +1,10 @@
-// The 14-day outcome post of a ticket with a Moves line (relay/moves-outcome-plan.js): the Moves line read from a
+// The 14-day outcome post of a ticket with a Moves line (relay/moves-outcome-plan.ts): the Moves line read from a
 // ticket, which tickets are due 14 days after the merge, the before and after numbers from the Improving rows,
 // and the words.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const plan = require('../moves-outcome-plan.js');
+const plan = require('../moves-outcome-plan.ts');
 const improving = require('../improving-plan.ts');
 
 const DAY = 86400000;
@@ -62,7 +62,7 @@ const os = require('os');
 const path = require('path');
 const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'moves-')), 'moves-outcome.json');
 process.env.RELAY_MOVES_OUTCOME_FILE = file;
-const outcome = require('../moves-outcome.js');
+const outcome = require('../moves-outcome.ts');
 
 function deps(log, tickets, mergedList, extra) {
   const rows = Object.assign(week('2026-12-04', { prs: 1, rounds: 1 }), week('2026-12-20', { prs: 1, rounds: 3 }));
@@ -115,8 +115,8 @@ test('the outcome of a post is kept in the file and read back by a relay that st
   assert.strictEqual(await outcome.tick('keep', NOW, deps(log, tickets, [merged('1', 15)])), 1);
   const saved = JSON.parse(fs.readFileSync(file, 'utf8')).results.keep['1'];
   assert.deepStrictEqual([saved.was, saved.now, saved.outcome], [1, 3, 'no change']);
-  delete require.cache[require.resolve('../moves-outcome.js')];
-  const restarted = require('../moves-outcome.js').resultsOf('keep');
+  delete require.cache[require.resolve('../moves-outcome.ts')];
+  const restarted = require('../moves-outcome.ts').resultsOf('keep');
   assert.deepStrictEqual(restarted['1'], saved);
 });
 
@@ -124,8 +124,8 @@ test('a file from before the list, with only posted and no results, loads, is no
   const old = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'moves-old-')), 'moves-outcome.json');
   fs.writeFileSync(old, JSON.stringify({ posted: { room: { 1: '2026-12-01T00:00:00.000Z' } } }));
   const child = require('child_process').spawnSync(process.execPath, ['-e', `
-    const o = require(${JSON.stringify(require.resolve('../moves-outcome.js'))});
-    const plan = require(${JSON.stringify(require.resolve('../moves-outcome-plan.js'))});
+    const o = require(${JSON.stringify(require.resolve('../moves-outcome.ts'))});
+    const plan = require(${JSON.stringify(require.resolve('../moves-outcome-plan.ts'))});
     const log = [];
     const now = Date.now();
     const d = { merged: () => [{ ticket: '1', at: now - 15 * 86400000 }], listAll: async () => [{ id: '1', title: 'T', status: 'done', body: 'Moves: Tickets merged' }], measures: () => [], note: async () => log.push('note'), announce: () => log.push('announce') };

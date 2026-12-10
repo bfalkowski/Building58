@@ -33,7 +33,7 @@ function setup() {
 test('a repo skill named in the list reaches the brief, a swap at one step uses the repo skill, and the plugin skill is the default', (t) => {
   const { repo, bare } = setup();
   t.after(() => { delete process.env.CLAUDE_CONFIG_DIR; fs.rmSync(scratch, { recursive: true, force: true }); });
-  const skills = require('../skills.js'), config = require('../config.ts');
+  const skills = require('../skills.ts'), config = require('../config.ts');
   config.set({ values: { devExtraSkills: 'verify' } });
   const own = path.join(repo, '.claude', 'skills', 'verify', 'SKILL.md');
   assert.deepStrictEqual([...skills.repoSkills(repo).keys()].sort(), ['implement', 'verify']);

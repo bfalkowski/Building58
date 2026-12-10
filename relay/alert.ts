@@ -1,6 +1,6 @@
 // The alert: one message off the computer to the webhook the person sets in .env as RELAY_ALERT_URL, such
 // as an ntfy topic or a Slack incoming webhook. The room sends one when it pauses for a Claude sign-in
-// failure (relay/pause.js fromSignIn), and other callers can reuse send.
+// failure (relay/pause.ts fromSignIn), and other callers can reuse send.
 //
 //   send(what)       what is the one line of what happened. Posts JSON { text, room, what, at, link } as the
 //                    body only: the room's name can be any text, so it is never put in a header. Slack reads text. Resolves true when the webhook answered 2xx.
@@ -12,7 +12,7 @@
 //                    It reads no token or key.
 //
 // The alert's host must be on the egress list (relay/egress-hosts.json), as README.md says. The egress container gets no
-// env_file, so it never reads the address, which can hold a secret. RELAY_ALERT_URL is in the list of variables a session does not get (relay/session-env.js).
+// env_file, so it never reads the address, which can hold a secret. RELAY_ALERT_URL is in the list of variables a session does not get (relay/session-env.ts).
 import { oneLine } from './clean.ts';
 
 const TIMEOUT_MS = 5000;
@@ -34,7 +34,7 @@ function body(what, now, env) {
   return { text: room + ': ' + line + ' (' + at + ') ' + link, room, what: line, at, link };
 }
 
-async function send(what, env) {
+async function send(what, env?) {
   env = env || process.env;
   const url = urlOf(env);
   if (!url) return false;

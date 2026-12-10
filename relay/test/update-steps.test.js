@@ -87,7 +87,7 @@ test('Update goes through merges one at a time, by itself', async (t) => {
 
   await t.test('three merges are three steps, oldest first, and a page-only merge needs no restart', async () => {
     const restarts = count(R.output(), /Starting the relay again/g);
-    const a = merge(src, 41, 'relay/floor.js', '// PR 41\n');
+    const a = merge(src, 41, 'relay/floor.ts', '// PR 41\n');
     const b = merge(src, 42, 'office/x.html', '<p>PR 42</p>\n');
     // The supervisor loads once, so a merge that changes it needs a stop and start by hand, and the loop says so.
     const c = merge(src, 43, 'relay/supervisor.ts', '// PR 43\n');
@@ -119,7 +119,7 @@ test('Update goes through merges one at a time, by itself', async (t) => {
   await t.test('the person can stop it between steps: the merges before stay in, and the rest wait', async () => {
     const before = sh(dir, 'rev-parse', 'HEAD');
     const d = merge(src, 44, 'office/x.html', '<p>PR 44</p>\n');
-    pr45 = merge(src, 45, 'relay/floor.js', '// PR 45\n');
+    pr45 = merge(src, 45, 'relay/floor.ts', '// PR 45\n');
     push();
     await talk();  // a session in a turn holds the restart PR 45 needs
     const r = await R.call('POST', '/update', {});
@@ -136,8 +136,8 @@ test('Update goes through merges one at a time, by itself', async (t) => {
   });
 
   await t.test('the first failed check stops the loop, and only that merge goes out', async () => {
-    const e = merge(src, 46, 'relay/floor.js', 'throw new Error(\'PR 46 breaks the relay\');\n', [['relay/session-host.ts', '// PR 46\n']]);
-    merge(src, 47, 'relay/floor.js', '// PR 47\n');
+    const e = merge(src, 46, 'relay/floor.ts', 'throw new Error(\'PR 46 breaks the relay\');\n', [['relay/session-host.ts', '// PR 46\n']]);
+    merge(src, 47, 'relay/floor.ts', '// PR 47\n');
     push();
     const r = await R.call('POST', '/update', {});
     assert.strictEqual(r.status, 202, r.body.message);

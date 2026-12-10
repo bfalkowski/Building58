@@ -1,7 +1,7 @@
 // The change failures the room learns from. report() is called by whatever sees one (an Update that rolled
 // back or a relay that came back from a rollback, an Update that brought in a revert PR, the main CI check
 // seeing main red for over an hour). The same failure seen twice, by any of them, is one incident: it logs one
-// jam of its kind (relay/jams.js, by room) and shows one line on Needs you (relay/needs-you-plan.ts) that says
+// jam of its kind (relay/jams.ts, by room) and shows one line on Needs you (relay/needs-you-plan.ts) that says
 // what happened and that a review is under way. Incidents are kept 90 days in RELAY_INCIDENTS_FILE
 // (incidents.json in the state folder), so a restart does not raise one again, and the line stays on Needs you
 // for 3 days or until the person dismisses it. The plain rules are in relay/incident-plan.ts.
@@ -38,7 +38,7 @@ function report(channel, found) {
   store[channel] = list.filter((i) => Date.parse(i.at) >= now - KEEP_DAYS * DAY);
   save();
   const since = Date.parse(found.since);
-  require('./jams.js').record(channel, { kind: found.kind, by: 'room', fix: oneLine(incident.line, 200), pr: incident.pr ? '#' + incident.pr : undefined, since: Number.isFinite(since) && since <= now ? new Date(since).toISOString() : undefined });
+  require('./jams.ts').record(channel, { kind: found.kind, by: 'room', fix: oneLine(incident.line, 200), pr: incident.pr ? '#' + incident.pr : undefined, since: Number.isFinite(since) && since <= now ? new Date(since).toISOString() : undefined });
   return incident;
 }
 const channels = () => require('./tasks.ts').channels();

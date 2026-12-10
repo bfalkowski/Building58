@@ -1,11 +1,11 @@
-// relay/repo-lock.js: git commands that add, remove or read the worktrees of one repo run one at a time (1034).
+// relay/repo-lock.ts: git commands that add, remove or read the worktrees of one repo run one at a time (1034).
 'use strict';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { serial, held } = require('../repo-lock.js');
+const { serial, held } = require('../repo-lock.ts');
 const { git } = require('../ref-mend.ts');
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-lock-')));

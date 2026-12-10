@@ -64,7 +64,7 @@ test('Update goes back to the last good commit when the new relay fails its chec
 
   let second;
   await t.test('a pass: the new relay answers, serves the page and brings back the session, so its commit is recorded', async () => {
-    second = push('relay/floor.js', '// a harmless change\n', 'a relay change');
+    second = push('relay/floor.ts', '// a harmless change\n', 'a relay change');
     const r = await R.call('POST', '/update', {});
     assert.strictEqual(r.status, 202, r.body.message);
     await waitFor(() => good().commit === second, 'the new commit to be recorded');
@@ -78,7 +78,7 @@ test('Update goes back to the last good commit when the new relay fails its chec
   await t.test('a fail: the new relay does not start, so Update checks out the last good commit and restarts on it', async () => {
     await idle(R, s.sessionId);  // the session brought back is heard from, so the restart need not wait for it
     await settled();
-    const broken = push('relay/floor.js', 'throw new Error(\'a broken relay\');\n', 'a broken relay');
+    const broken = push('relay/floor.ts', 'throw new Error(\'a broken relay\');\n', 'a broken relay');
     const r = await R.call('POST', '/update', {});
     assert.strictEqual(r.status, 202, r.body.message);
     const u = await waitFor(async () => { const g = (await R.call('GET', '/update')).body; return g.rollback && g; }, 'the relay to come back on the old commit');
@@ -110,7 +110,7 @@ test('Update goes back to the last good commit when the new relay fails its chec
   await t.test('a fail while the relay still runs: it is stopped, saves its sessions, and Update goes back', async () => {
     await idle(R, s.sessionId);
     // Main is fixed, but the new relay never finishes bringing back its sessions.
-    fs.writeFileSync(path.join(src, 'relay/floor.js'), fs.readFileSync(path.join(src, 'relay/floor.js'), 'utf8').replace('throw new Error(\'a broken relay\');\n', ''));
+    fs.writeFileSync(path.join(src, 'relay/floor.ts'), fs.readFileSync(path.join(src, 'relay/floor.ts'), 'utf8').replace('throw new Error(\'a broken relay\');\n', ''));
     const sessionsFile = path.join(src, 'relay/sessions.ts');
     fs.writeFileSync(sessionsFile, fs.readFileSync(sessionsFile, 'utf8').replace('function restoreAll(ctx) {', 'function restoreAllBefore(ctx) {'));
     const stuck = push('relay/sessions.ts', 'function restoreAll() {}\n', 'a relay that never brings its sessions back');
@@ -217,7 +217,7 @@ test('a rollback to a commit with no session host stops the host, so the old rel
   fs.writeFileSync(goodFile, JSON.stringify({ dir, commit: old, at: new Date().toISOString() }));
   const work = path.join(home, 'work');
   sh(home, 'clone', '-q', origin, work);
-  fs.appendFileSync(path.join(work, 'relay', 'floor.js'), 'throw new Error(\'a broken relay\');\n');
+  fs.appendFileSync(path.join(work, 'relay', 'floor.ts'), 'throw new Error(\'a broken relay\');\n');
   const broken = commitAll(work, 'a broken relay'); sh(work, 'push', '-q', 'origin', 'main');
   const r = await R.call('POST', '/update', {});
   assert.strictEqual(r.status, 202, r.body.message);
@@ -261,7 +261,7 @@ for (const installFails of [false, true]) {
 
     const work = path.join(home, 'work');
     sh(home, 'clone', '-q', origin, work);
-    fs.appendFileSync(path.join(work, 'relay', 'floor.js'), 'throw new Error(\'a broken relay\');\n');
+    fs.appendFileSync(path.join(work, 'relay', 'floor.ts'), 'throw new Error(\'a broken relay\');\n');
     fs.writeFileSync(path.join(work, 'bun.lock'), '{"bad":1}\n');
     const broken = commitAll(work, 'a broken relay and a new lockfile'); sh(work, 'push', '-q', 'origin', 'main');
     const r = await R.call('POST', '/update', {});

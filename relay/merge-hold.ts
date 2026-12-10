@@ -1,7 +1,7 @@
 // Whether a task's PR holds all of its Dev's work yet, asked before a merge (T-203). A merge that leaves
 // the Dev's last fixes behind needs another ticket and PR to land them, as T-139, T-144, T-145 and T-186
 // did. So before Autopilot merges (relay/autopilot.js), and on the Floor the Lead reads before its own
-// merge (relay/floor.js), the relay asks:
+// merge (relay/floor.ts), the relay asks:
 //   - Has the comment check (relay/pr-comments.ts) looked at the PR since the room's latest review of it
 //     was posted? Until then that review is not news yet, though its verdict may already say merge
 //     (T-229). The poll runs about once a minute and Autopilot looks every 20 s, so without this a merge

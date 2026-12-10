@@ -1,6 +1,6 @@
 // The Claude Code panel's back end: runs `claude` in pseudo-terminals on this machine and
 // passes them to the room page. Each terminal is one session, and one worker in the room.
-// Their processes run in the session host (relay/session-host.ts, through relay/host-link.js), so a
+// Their processes run in the session host (relay/session-host.ts, through relay/host-link.ts), so a
 // relay restart leaves them running, and the new relay takes each one back as it was. Stopping the
 // relay for good ends them, and they come back with claude --resume when it starts (relay/sessions.ts).
 // Off unless the relay starts with RELAY_TERMINAL=1, which `bun run office` sets.
@@ -45,9 +45,9 @@ import * as actTime from './act-time.ts';
 import { replayOf } from './replay.ts';
 const STATUS_LINE = { type: 'command', command: JSON.stringify(process.execPath) + ' ' + JSON.stringify(path.join(import.meta.dirname, 'status-line.ts')), padding: 0 };
 const ROOM_TOOLS = ['bun', 'node'].flatMap((run) => ['Bash(' + run + ' relay/ticket.ts:*)', 'Bash(' + run + ' ' + path.join(import.meta.dirname, 'ticket.ts') + ':*)']);
-const link = require('./host-link.js');
+const link = require('./host-link.ts');
 import * as screens from './screen.ts';
-const pause = require('./pause.js');
+const pause = require('./pause.ts');
 import * as pausePlan from './pause-plan.ts';
 
 const ENABLED = process.env.RELAY_TERMINAL === '1';
@@ -65,7 +65,7 @@ import * as config from './config.ts';
 const wipLimit = () => config.get('wipLimit');
 const TAIL = 16 * 1024, SETTLED = 1500, AFTER_TRUST = 400;
 import { claim } from './lockfile.ts';
-const sessionEnv = require('./session-env.js');
+const sessionEnv = require('./session-env.ts');
 import * as seatBoundary from './seat-boundary.ts';
 import * as websocket from './websocket.ts';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -224,7 +224,7 @@ function useStart(channel, t, ticket) {
   saveSessions();
 }
 import { leadBrief } from './lead-brief.ts';
-const skills = require('./skills.js');
+const skills = require('./skills.ts');
 const delivery = () => require('./delivery.ts');
 const BRIEF_KEY = 'lead-brief', NOT_LEAD_KEY = (t) => 'no-longer-lead ' + t.id;
 const NO_LONGER_LEAD = 'You are no longer the Lead of this room. Never merge a pull request: merging stays with the person.';
@@ -236,7 +236,7 @@ const briefHeld = (t) => t.state !== 'idle' || (t.spoke && !t.hooked);
 const autopilotOn = (channel) => require('./autopilot.js').isOn(channel);
 function briefLead(channel, t) {
   t.owesBrief = true;
-  delivery().save(channel, { key: BRIEF_KEY, to: 'lead', terminal: t.id, sessionId: t.sessionId, first: true, text: (leadBrief(import.meta.dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick') }) + skills.brief('lead') + require('./rules.js').brief()).trim(), on: (what, why) => {
+  delivery().save(channel, { key: BRIEF_KEY, to: 'lead', terminal: t.id, sessionId: t.sessionId, first: true, text: (leadBrief(import.meta.dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick') }) + skills.brief('lead') + require('./rules.ts').brief()).trim(), on: (what, why) => {
     t.owesBrief = false; saveSessions();
     if (what !== 'delivered') { console.error('The Lead was not briefed: ' + why); return; }
     if (t.lead && UUID.test(t.sessionId)) { try { saveLead(channel, t); } catch (e) { console.error('Could not save the Lead: ' + e.message); } }
@@ -916,7 +916,7 @@ function startPrompted(channel, body, ctx) {
   const r = start(channel, body, ctx);
   if (prompt && r.status < 400) {
     const who = body.title ? String(body.title).slice(0, 80) : 'A session';
-    const skills = require('./skills.js');
+    const skills = require('./skills.ts');
     const typed = body.role === 'reviewer' ? skills.startWith(skills.slash('reviewer', skills.REVIEW, { repo: r.body.cwd, any: true }), prompt) : prompt;
     delivery().promptOnce(channel, r.body.id, typed, (problem) => { if (problem) ctx.log(who + ' in ' + r.body.cwd + ' did not get its first prompt: ' + problem); });
   }

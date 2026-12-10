@@ -1,7 +1,7 @@
-// The PM's seat (relay/pm-seat.js): a session that ends soon after it starts counts as a failed try, so the
+// The PM's seat (relay/pm-seat.ts): a session that ends soon after it starts counts as a failed try, so the
 // wait grows, and the count clears only after a session ran for a while.
 'use strict';
-const path = require('path');
+const { plant } = require('./fake-module.js');
 const test = require('node:test');
 const assert = require('node:assert');
 
@@ -9,11 +9,11 @@ const load = () => {
   const ends = [];
   const starts = [];
   const sitting = [];
-  const stub = (file, exports) => { const f = require.resolve(path.join('..', file)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
-  stub('terminal.js', { ENABLED: true, isClosing: () => false, isUpdating: () => false, all: () => sitting, onEnd: (fn) => ends.push(fn) });
-  stub('tickets.js', { seatPm: async () => { starts.push(Date.now()); return [201, {}]; } });
-  delete require.cache[require.resolve('../pm-seat.js')];
-  return { seat: require('../pm-seat.js'), ends, starts };
+  const stub = (file, exports) => plant(file, exports);
+  stub('terminal.ts', { ENABLED: true, isClosing: () => false, isUpdating: () => false, all: () => sitting, onEnd: (fn) => ends.push(fn) });
+  stub('tickets.ts', { seatPm: async () => { starts.push(Date.now()); return [201, {}]; } });
+  delete require.cache[require.resolve('../pm-seat.ts')];
+  return { seat: require('../pm-seat.ts'), ends, starts };
 };
 
 test('a seat that ends at once waits longer each time, and a seat that ran a while starts the count again', async (t) => {

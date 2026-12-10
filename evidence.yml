@@ -126,7 +126,7 @@ kinds:
   # when: [fix, feature] would not have applied to PR 48. A refactor here will be asked for a
   # failing test too. The setup note says how to narrow it once a newer release is pinned.
   needs-you:
-    match: ["relay/needs-you-plan.ts", "relay/needs-you.js", "office/needs-you.js"]
+    match: ["relay/needs-you-plan.ts", "relay/needs-you.ts", "office/needs-you.js"]
     risk: medium
     needs:
       - tests-before-after

@@ -4,13 +4,14 @@
 // kept once, whoever raises it again, with the owner that the kind has: Autopilot for the mechanical kinds,
 // the Lead for those that need judgment, the person for what only the person can do. The Lead reads this
 // list (relay/lead-check.ts) and is woken when a new item has the Lead as owner.
-'use strict';
-const { EventEmitter } = require('events');
-const state = require('./state.ts');
-const files = require('./store.ts');
-const { claim } = require('./lockfile.ts');
-const { oneLine } = require('./clean.ts');
-const { JAM_KINDS } = require('./metrics-plan.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { EventEmitter } from 'events';
+import * as state from './state.ts';
+import * as files from './store.ts';
+import { claim } from './lockfile.ts';
+import { oneLine } from './clean.ts';
+import { JAM_KINDS } from './metrics-plan.ts';
 
 const OWNERS = {
   'no-first-review': 'autopilot', 'desks-full': 'autopilot', 'news-untold': 'autopilot', 'merged-not-done': 'autopilot', 'no-new-commit': 'autopilot', 'stale-cache': 'autopilot',
@@ -71,4 +72,4 @@ function begin() {
   require('./tasks.ts').events.on('state', (channel, task) => { if (task.pr && (task.state === 'done' || task.state === 'building')) clear(channel, 'pr ' + task.pr); });
 }
 
-module.exports = { begin, raise, clear, list, toTell, told, untold, reset, events, OWNERS };
+export { begin, raise, clear, list, toTell, told, untold, reset, events, OWNERS };

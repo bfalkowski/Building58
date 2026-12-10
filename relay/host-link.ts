@@ -11,12 +11,11 @@
 // the host's version does not know is not sent.
 // versions() gives the relay's and the host's (null before the host answers), and held() the sessions this relay thinks
 // it has, taken back or waiting to be, for the Health floor of Metrics (relay/uptime-plan.ts).
-'use strict';
-const net = require('net');
-const host = require('./session-host.ts');
-const liveness = require('./liveness.ts');
+import net from 'net';
+import * as host from './session-host.ts';
+import * as liveness from './liveness.ts';
 
-let conn = null, ready = false, closing = false, hostVersion = null, log = () => {};
+let conn = null, ready = false, closing = false, hostVersion = null, log: Function = () => {};
 const heldBack = new Set();
 const sessions = new Map();
 const live = new Map();
@@ -65,7 +64,7 @@ function receive(m) {
 }
 
 function attach(socket) {
-  return new Promise((resolve, reject) => {
+  return new Promise<void>((resolve, reject) => {
     const c = net.createConnection(socket);
     let pending = '';
     c.setEncoding('utf8');
@@ -133,4 +132,5 @@ function dropUnclaimed(log) {
 const onLost = (fn) => { lost = fn; };
 function close() { closing = true; if (conn) conn.end(); }
 
-module.exports = { connect, endJob, versions, held, versionGap, gapWords, spawn, peek, adopt, dropUnclaimed, onLost, close, isReady: () => ready && !!conn && !conn.destroyed };
+const isReadyExport = () => ready && !!conn && !conn.destroyed;
+export { connect, endJob, versions, held, versionGap, gapWords, spawn, peek, adopt, dropUnclaimed, onLost, close, isReadyExport as isReady };

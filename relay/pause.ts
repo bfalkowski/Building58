@@ -22,12 +22,13 @@
 //                            and sends one alert to RELAY_ALERT_URL (relay/alert.ts), once per failure, never one per session
 //   signInOf()               { at, who } while a sign-in failure is kept, until the room is resumed, or null
 //   onPause(fn) / onResume(fn)  fn(state) runs after a pause starts; fn(state, heldMs) after it ends
-'use strict';
-const state = require('./state.ts');
-const files = require('./store.ts');
-const plan = require('./pause-plan.ts');
-const { oneLine } = require('./clean.ts');
-const alert = require('./alert.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import * as state from './state.ts';
+import * as files from './store.ts';
+import * as plan from './pause-plan.ts';
+import { oneLine } from './clean.ts';
+import * as alert from './alert.ts';
 
 const FILE = state.file('pause.json', 'RELAY_PAUSE_FILE');
 const MAX_WAIT = 24 * 60 * 60 * 1000;
@@ -64,7 +65,7 @@ function view() {
 
 function jam(channel, fix) {
   if (!channel) return;
-  try { require('./jams.js').record(channel, { kind: 'other', fix: oneLine('pause: ' + fix, 200), by: 'the relay' }); } catch (e) { console.error('Could not log the pause: ' + e.message); }
+  try { require('./jams.ts').record(channel, { kind: 'other', fix: oneLine('pause: ' + fix, 200), by: 'the relay' }); } catch (e) { console.error('Could not log the pause: ' + e.message); }
 }
 
 let timer = null;
@@ -97,7 +98,7 @@ function pause(opts, channel) {
   run(pauseFns, 'a pause', saved.on, !was || (!!o.now && !was.now));
   return { status: 200, body: Object.assign({ ok: true }, view()) };
 }
-function resume(by, channel) {
+function resume(by, channel?) {
   const p = saved.on;
   if (!p) return { status: 409, body: { ok: false, error: 'not_paused', message: 'The room is not paused.' } };
   saved.on = null;
@@ -144,4 +145,4 @@ async function handle(req, res, channel, rest, ctx) {
 }
 
 arm();
-module.exports = { handle, isPaused, view, idleLine, pause, resume, fromUsageLimit, fromSignIn, signInOf, onPause, onResume };
+export { handle, isPaused, view, idleLine, pause, resume, fromUsageLimit, fromSignIn, signInOf, onPause, onResume };

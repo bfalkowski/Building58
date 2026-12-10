@@ -60,7 +60,7 @@ function checkouts() {
   return require('./leftovers-watch.ts').checkouts().map((c) => ({ ...c, folder: realOf(c.folder) }));
 }
 
-const hostLink = () => require('./host-link.js');
+const hostLink = () => require('./host-link.ts');
 const sessionsNow = () => require('./sessions.ts');
 
 function look(list) {

@@ -5,11 +5,12 @@
 // heading. A rule past its date leaves new briefs by itself and shows as ended in the list. A session can
 // read the list, and only the person adds, changes or removes a rule. Rules reach no session that is
 // already running. The list is kept in rules.json in the state folder.
-'use strict';
-const crypto = require('crypto');
-const state = require('./state.ts');
-const files = require('./store.ts');
-const { oneLine } = require('./clean.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import crypto from 'crypto';
+import * as state from './state.ts';
+import * as files from './store.ts';
+import { oneLine } from './clean.ts';
 
 const FILE = state.file('rules.json', 'RELAY_RULES_FILE');
 const MAX_RULES = 10, MAX_TEXT = 200, MAX_REASON = 200;
@@ -32,8 +33,8 @@ const dateOk = (v) => {
 };
 const stop = (v) => v.replace(/[.\s]+$/, '') + '.';
 const ended = (r, now) => !!r.until && r.until < today(now);
-const view = (r, now) => ({ id: r.id, text: r.text, reason: r.reason, until: r.until || null, ended: ended(r, now), addedAt: r.addedAt });
-const list = (now) => saved.map((r) => view(r, now));
+const view = (r, now?) => ({ id: r.id, text: r.text, reason: r.reason, until: r.until || null, ended: ended(r, now), addedAt: r.addedAt });
+const list = (now?) => saved.map((r) => view(r, now));
 const inForce = (now) => saved.filter((r) => !ended(r, now));
 
 function brief(now) {
@@ -44,7 +45,7 @@ function brief(now) {
 }
 
 function fields(body, partial) {
-  const out = {};
+  const out: Record<string, any> = {};
   for (const [k, max, label] of [['text', MAX_TEXT, 'The rule'], ['reason', MAX_REASON, 'The reason']]) {
     if (partial && body[k] === undefined) continue;
     const v = oneLine(body[k], max + 1);
@@ -103,4 +104,4 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { brief, list, inForce, add, change, remove, handle, today, FILE, MAX_RULES };
+export { brief, list, inForce, add, change, remove, handle, today, FILE, MAX_RULES };

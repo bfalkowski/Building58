@@ -25,7 +25,7 @@ const fake = { all: () => [], leadOf: () => null, notSafeToType: () => 'ended', 
 require('./fake-module.js').plant('terminal.ts', fake);
 const sessionPrs = require('../session-prs.ts');
 const prComments = require('../pr-comments.ts');
-const stuck = require('../stuck.js');
+const stuck = require('../stuck.ts');
 test.after(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
 
 test('a session PR whose posted review no check lists goes to the person, but not before its minimum age', async (t) => {

@@ -1,6 +1,5 @@
-// The manager's brief: what the manager session is told when the room starts it (relay/manager-seat.js). It is
+// The manager's brief: what the manager session is told when the room starts it (relay/manager-seat.ts). It is
 // plain text with no state.
-'use strict';
 
 function managerBrief({ cli, skills }) {
   return ('You are the manager of this room, and the room keeps you at your desk all the time. You watch; you do not build. Do not change any code, commit, or open a pull request. ' +
@@ -16,4 +15,4 @@ function managerBrief({ cli, skills }) {
     'Then wait. The room types to you when there is something to read. ' + skills).replace(/\s+/g, ' ').trim();
 }
 
-module.exports = { managerBrief };
+export { managerBrief };

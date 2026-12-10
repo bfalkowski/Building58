@@ -27,7 +27,7 @@
 //   bun relay/ticket.ts post T-1 "Pushed the fix, @Lead"   (mention one session by name to have it told)
 // Only the Lead can read the floor: each session's name, role, ticket, PR, state, whether it can be stopped,
 // and for a Dev whose PR is open, any merge hold: why a merge now would leave its work out (relay/merge-hold.ts),
-// and above them a line for each main whose latest CI run failed (relay/main-ci.js):
+// and above them a line for each main whose latest CI run failed (relay/main-ci.ts):
 //   bun relay/ticket.ts floor
 // Any session can read the person's standing rules: what holds for a while, with its reason and end date.
 // They are already in the brief. Only the person adds, changes or removes one:

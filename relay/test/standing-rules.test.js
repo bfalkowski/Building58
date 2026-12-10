@@ -1,4 +1,4 @@
-// Standing rules (relay/rules.js): the person keeps a list in Settings, and every brief the relay types
+// Standing rules (relay/rules.ts): the person keeps a list in Settings, and every brief the relay types
 // for a new Dev, reviewer, Lead or PM ends with the rules in force. A session reads the list and cannot
 // change it. The list outlives a restart.
 'use strict';
@@ -94,7 +94,7 @@ test('ten rules of the longest size keep a brief small', async (t) => {
   const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-rules-'));
   process.env.RELAY_RULES_FILE = path.join(dir, 'rules.json');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const rules = require('../rules.js');
+  const rules = require('../rules.ts');
   const was = rules.list().length;
   assert.strictEqual(was, 0);
   for (let i = 0; i < rules.MAX_RULES; i++) assert.strictEqual(rules.add({ text: 't'.repeat(200), reason: 'r'.repeat(200), until: null })[0], 201);
@@ -106,7 +106,7 @@ test('a rule holds through its last day, and the brief reads the same whether or
   const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-rules-'));
   process.env.RELAY_RULES_FILE = path.join(dir, 'rules.json');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const rules = require('../rules.js');
+  const rules = require('../rules.ts');
   for (const r of rules.list()) rules.remove(r.id);
   const noon = (y, m, d) => new Date(y, m - 1, d, 12);
   rules.add({ text: 'No period here', reason: 'Ends with one.', until: '2026-06-10' });

@@ -13,7 +13,7 @@ fake('../delivery.js', { pending: () => pending, save: (c, d) => { saved.push(d)
 let channelOpen = false;
 fake('../failures.js', { rooms: () => (channelOpen ? [{}] : []), leadLines: () => (channelOpen ? ['#failure-browser (browser): blocks PR #1.'] : []) });
 fake('../config.js', { get: (n) => (n === 'leadCheckMinutes' ? 60 : n === 'leadUnstick' ? channelOpen : false), every() {}, onChange() {} });
-const stuck = require('../stuck.js');
+const stuck = require('../stuck.ts');
 const lead = require('../lead-check.ts');
 
 test.beforeEach(() => { channelOpen = false; stuck.reset(); saved.length = 0; pending.length = 0; });
@@ -97,8 +97,8 @@ test('open items are kept in the state folder, and a restart brings them back wi
   const [item] = stuck.list('t');
   stuck.told('t', [item]);
   assert.strictEqual(JSON.parse(require('fs').readFileSync(file, 'utf8')).t.length, 1);
-  delete require.cache[require.resolve('../stuck.js')];
-  const again = require('../stuck.js');
+  delete require.cache[require.resolve('../stuck.ts')];
+  const again = require('../stuck.ts');
   assert.deepStrictEqual(again.list('t').map((i) => [i.id, i.kind, i.owner, i.told]), [['main 1', 'main-red', 'lead', true]]);
   assert.strictEqual(again.raise('t', { kind: 'main-red', id: 'main 1', text: 'again' }).fresh, false);
   again.clear('t', 'main 1');
@@ -116,7 +116,7 @@ test('a file with junk loads what is good and drops the rest', () => {
   const fs = require('fs');
   const file = require('../state.ts').file('stuck.json', 'RELAY_STUCK_FILE');
   const good = { id: 'pr ok', kind: 'handed-over', text: 'ok', since: '2026-11-27T00:00:00.000Z', told: false };
-  const load = (text) => { fs.writeFileSync(file, text); delete require.cache[require.resolve('../stuck.js')]; return require('../stuck.js'); };
+  const load = (text) => { fs.writeFileSync(file, text); delete require.cache[require.resolve('../stuck.ts')]; return require('../stuck.ts'); };
   const mixed = load(JSON.stringify({ t: [good, { id: 5, kind: 'handed-over', since: good.since }, { id: 'pr a', kind: 'nope', since: good.since }, { id: 'pr b', kind: 'handed-over', since: 'not a date' }, null, 'x'], u: 'no' }));
   assert.deepStrictEqual(mixed.list('t').map((i) => i.id), ['pr ok']);
   assert.deepStrictEqual(mixed.list('u'), []);

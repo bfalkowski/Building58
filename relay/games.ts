@@ -51,7 +51,7 @@ import readline from 'readline';
 import { spawn } from 'child_process';
 const terminal = require('./terminal.ts');
 const tickets = require('./tickets.ts');
-const sessionEnv = require('./session-env.js');
+const sessionEnv = require('./session-env.ts');
 
 const API = 1;
 const NEEDS = ['privateBriefs', 'ask', 'files', 'transcript', 'chat', 'phases', 'votes', 'turns', 'sandboxRepo', 'personSeat', 'gameMaster'];

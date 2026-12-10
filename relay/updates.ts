@@ -1,6 +1,6 @@
 // The Update record: one entry for each Update that ended, kept 90 days in RELAY_UPDATES_FILE (updates.json in
 // the state folder), and the times main's CI went red and green. relay/update.ts writes an entry for each
-// Update, and relay/main-ci.js writes the red and green times. relay/dora.ts makes the DORA measures of the
+// Update, and relay/main-ci.ts writes the red and green times. relay/dora.ts makes the DORA measures of the
 // Metrics page from them (relay/metrics.ts). An entry holds only ids and times:
 //   startedAt, endedAt  when the Update began and when it ended
 //   from, to            the commit it came from and the commit it went to

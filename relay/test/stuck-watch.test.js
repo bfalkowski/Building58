@@ -19,7 +19,7 @@ fake('../failures.js', { rooms: () => [], leadLines: () => [] });
 fake('../config.ts', { get: (n) => (n === 'leadCheckMinutes' ? 60 : n === 'pmTalkMinutes' ? 30 : false), every() {}, onChange() {} });
 fake('../needs-you.js', { seatsOf: () => seats });
 fake('../tickets.js', { listAll: async () => board });
-const stuck = require('../stuck.js');
+const stuck = require('../stuck.ts');
 const lead = require('../lead-check.ts');
 const watch = require('../stuck-watch.ts');
 const { listOf } = require('../needs-you-plan.ts');

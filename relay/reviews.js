@@ -62,7 +62,7 @@
 const state = require('./state.ts');
 const files = require('./store.ts');
 const terminal = require('./terminal.ts');
-const pause = require('./pause.js');
+const pause = require('./pause.ts');
 const { livenessOf } = require('./liveness.ts');
 const { samePr } = require('./desk.ts');
 const tasks = require('./tasks.ts');
@@ -390,7 +390,7 @@ function makeRoom(channel, now) {
   for (const t of ending) if (!endingSince.has(t)) endingSince.set(t, now);
   if (ending.some((t) => now - endingSince.get(t) < ENDING_WAIT)) return;
   const pr = queue[0], rec = recOf(channel, pr);
-  const row = require('./floor.js').freeForReview(channel, now, (p) => owesReview(channel, p), 'for the review of PR ' + number(pr));
+  const row = require('./floor.ts').freeForReview(channel, now, (p) => owesReview(channel, p), 'for the review of PR ' + number(pr));
   if (row) {
     deadlocks.delete(channel);
     rec.freed = 'The relay stopped ' + row.name + ' (' + row.role + (row.task ? ', task ' + row.task : '') + ') to free a desk for its review: ' + row.why + '.';
@@ -400,7 +400,7 @@ function makeRoom(channel, now) {
     return;
   }
   if (!deadlocks.has(channel) || deadlocks.get(channel).prs[0] !== pr) {
-    const held = require('./floor.js').holdersOf(channel, now, (p) => owesReview(channel, p)).map((h) => h.name + ' (' + h.role + (h.task ? ', task ' + h.task : '') + '): ' + h.why).join('; ');
+    const held = require('./floor.ts').holdersOf(channel, now, (p) => owesReview(channel, p)).map((h) => h.name + ' (' + h.role + (h.task ? ', task ' + h.task : '') + '): ' + h.why).join('; ');
     say(channel, 'No desk is free for the review of PR ' + number(pr) + ', and the relay may stop no session for it. Stop one yourself. The desks: ' + (held || 'none') + '.', 'off');
   }
   deadlocks.set(channel, { prs: queue, taken: terminal.workersOf(channel) });

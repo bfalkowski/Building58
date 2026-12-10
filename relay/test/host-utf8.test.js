@@ -1,5 +1,5 @@
 // A character of more than one byte can fall across the edge of two chunks on the host socket, in either
-// direction (relay/session-host.ts, relay/host-link.js). It must arrive whole.
+// direction (relay/session-host.ts, relay/host-link.ts). It must arrive whole.
 'use strict';
 const fs = require('fs');
 const net = require('net');
@@ -53,7 +53,7 @@ test('the relay reads a character split across two chunks whole', async (t) => {
   await new Promise((r) => server.listen(socket, r));
   const make = net.createConnection;
   net.createConnection = (...args) => { const c = make.apply(net, args); c.once('data', first); return c; };
-  const link = require('../host-link.js');
+  const link = require('../host-link.ts');
   process.env.RELAY_HOST_SOCKET = socket;
   t.after(() => { net.createConnection = make; link.close(); server.close(); delete process.env.RELAY_HOST_SOCKET; fs.rmSync(dir, { recursive: true, force: true }); });
   await link.connect(() => {});

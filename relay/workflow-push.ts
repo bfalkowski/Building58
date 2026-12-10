@@ -12,18 +12,19 @@
 //   open(channel, { task, terminal }) -> item   keeps one item for the task: { task, ticket, pr, title, terminal, sessionId, cwd, branch, commit, since, commits, files, command }
 //   check(channel)              clears each item whose branch on GitHub has the commit
 //   of(channel, id), waits(channel, id), reasonFor(channel, id, fallback), list(channel)
-'use strict';
-const { execFile } = require('child_process');
-const state = require('./state.ts');
-const { batchSsh } = require('./ref-mend.ts');
-const files = require('./store.ts');
-const { oneLine, keepLines } = require('./clean.ts');
-const { claim } = require('./lockfile.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFile } from 'child_process';
+import * as state from './state.ts';
+import { batchSsh } from './ref-mend.ts';
+import * as files from './store.ts';
+import { oneLine, keepLines } from './clean.ts';
+import { claim } from './lockfile.ts';
 
 const REFUSAL = /refusing to allow a GitHub App to create or update workflow/i;
 const WAITS = 'waits on the person: push';
 const FILE = state.file('workflow-pushes.json', 'RELAY_WORKFLOW_PUSHES_FILE');
-const { DIFF_LIMIT } = require('./needs-you-plan.ts');
+import { DIFF_LIMIT } from './needs-you-plan.ts';
 const FILES_LIMIT = 10, COMMITS_LIMIT = 20;
 const ownsFile = claim(FILE);
 
@@ -43,7 +44,7 @@ const chOf = (channel) => store[channel] || (store[channel] = {});
 const refusedIn = (text) => REFUSAL.test(String(text || ''));
 
 const ASKS_REMOTE = new Set(['ls-remote', 'fetch']);
-async function git(cwd, args) {
+async function git(cwd, args): Promise<any> {
   const env = ASKS_REMOTE.has(args[0]) ? await batchSsh(cwd, process.env) : Object.assign({}, process.env, { GIT_TERMINAL_PROMPT: '0' });
   return new Promise((resolve) => {
     execFile('git', args, { cwd, timeout: 15000, maxBuffer: 4 * 1024 * 1024, env }, (err, stdout) => resolve(err ? null : String(stdout).trim()));
@@ -123,7 +124,7 @@ function tell(channel, item) {
 function logJam(channel, item) {
   const jam = { kind: 'workflows-push', ticket: item.ticket || undefined, pr: item.pr || undefined, since: item.since, fix: oneLine('The person pushed ' + item.branch + ' as themselves: GitHub refuses the App a workflow file.', 200), by: 'the relay' };
   if (hooks.jam) return hooks.jam(channel, jam);
-  require('./jams.js').record(channel, jam);
+  require('./jams.ts').record(channel, jam);
 }
 
 async function reached(item) {
@@ -161,4 +162,5 @@ function begin() {
   });
 }
 
-module.exports = { REFUSAL, refusedIn, noteHook, open, check, of, waits, reasonFor, reasonOf: () => WAITS, list, drop, use, reload, begin };
+const reasonOfExport = () => WAITS;
+export { REFUSAL, refusedIn, noteHook, open, check, of, waits, reasonFor, reasonOfExport as reasonOf, list, drop, use, reload, begin };

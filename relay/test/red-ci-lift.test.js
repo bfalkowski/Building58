@@ -12,7 +12,7 @@ Object.assign(process.env, { RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 const autopilot = require('../autopilot.js');
 const delivery = require('../delivery.ts');
-const jams = require('../jams.js');
+const jams = require('../jams.ts');
 const hold = require('../push-hold.ts');
 
 test('the Dev is told CI is red once, and one push-hold-red-ci jam is logged', () => {

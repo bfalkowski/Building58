@@ -529,7 +529,7 @@ test('a saved message survives a relay restart', async (t) => {
 test('an approved, green PR waits on the Lead when it may merge', async (t) => {
   const o = await office(t), { R, answers, add, finished, huddle, rowOf, repo } = o;
   execFileSync('git', ['checkout', '-q', '-b', 'feature'], { cwd: repo });
-  const approved = { ...green, reviewDecision: 'APPROVED', baseRefName: 'main', mergeable: 'MERGEABLE', files: [{ path: 'relay/huddles.js' }], changedFiles: 1 };
+  const approved = { ...green, reviewDecision: 'APPROVED', baseRefName: 'main', mergeable: 'MERGEABLE', files: [{ path: 'relay/huddles.ts' }], changedFiles: 1 };
   answers({ prs: { feature: approved } });
   const dev = await add();
   await finished(dev);
@@ -578,7 +578,7 @@ test('a green PR with a merge verdict on its head and no GitHub approval waits o
   const keep = (kind, commit) => fs.writeFileSync(file, JSON.stringify({ t: { on: false, only: null, day: null, merged: 0, notes: [], prs: {
     [PR]: { verdicts: [{ kind, commit, sessionId: 'reviewer-' + kind + commit, at: new Date().toISOString(), posted: PR + '#issuecomment-1' }] }
   } } }));
-  const pr = { ...green, reviewDecision: '', headRefOid: HEAD, baseRefName: 'main', mergeable: 'MERGEABLE', files: [{ path: 'relay/huddles.js' }], changedFiles: 1, comments: [{ body: 'review' }] };
+  const pr = { ...green, reviewDecision: '', headRefOid: HEAD, baseRefName: 'main', mergeable: 'MERGEABLE', files: [{ path: 'relay/huddles.ts' }], changedFiles: 1, comments: [{ body: 'review' }] };
   const cases = [
     ['a merge verdict on its head', 'merge', HEAD, {}, /^the Lead to merge/, null],
     ['a merge verdict on an older commit', 'merge', OLD, {}, /^you to read its review and merge, or a fix/, null],
@@ -604,7 +604,7 @@ test('a green PR with a merge verdict on its head and no GitHub approval waits o
 });
 
 test('a Needs you item with no terminal shows on the row of its task while that session stops', () => {
-  const { needsOf } = require('../huddles.js');
+  const { needsOf } = require('../huddles.ts');
   const stopping = { terminal: 't1', taskId: 'k1', status: 'working', waitingOn: 'x', lastSeconds: null };
   const other = { terminal: 't2', taskId: 'k2', status: 'working', waitingOn: 'x', lastSeconds: null };
   const items = [{ terminal: null, task: 'k1', line: 'Bring back the worker' }];

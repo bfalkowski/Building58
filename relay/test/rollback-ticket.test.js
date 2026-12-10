@@ -48,7 +48,7 @@ test('a rollback files one ticket per failed commit, and main moving past it bri
 
   let broken, firstRollback;
   await t.test('one rollback files one ticket in Triage, with the commit, the reason and the last lines, and no key', async () => {
-    broken = push('relay/floor.js', BROKEN, 'a broken relay');
+    broken = push('relay/floor.ts', BROKEN, 'a broken relay');
     assert.strictEqual((await post({})).status, 202);
     firstRollback = await rolledBackFrom(broken);
     assert.strictEqual(sh(dir, 'rev-parse', 'HEAD'), first);
@@ -91,7 +91,7 @@ test('a rollback files one ticket per failed commit, and main moving past it bri
   const polled = () => R.output().split('so the main poll starts an update').length - 1;
   await t.test('a later commit that fails while the ticket is open adds a note, not a ticket', async () => {
     await settled();
-    const again = push('relay/floor.js', BROKEN, 'still broken');
+    const again = push('relay/floor.ts', BROKEN, 'still broken');
     await rolledBackFrom(again);
     const [only] = await tickets();
     const noted = await waitFor(async () => { const x = await ticketOf(only.id); return (x.notes || []).length >= 2 && x; }, 'the second note');
@@ -104,7 +104,7 @@ test('a rollback files one ticket per failed commit, and main moving past it bri
   await t.test('a new commit on origin\'s main brings one Update, which passes and puts the folder back on main', async () => {
     await settled();
     assert.throws(() => sh(dir, 'symbolic-ref', '-q', 'HEAD'), 'the folder is off main after the rollback');
-    fs.writeFileSync(path.join(src, 'relay/floor.js'), fs.readFileSync(path.join(src, 'relay/floor.js'), 'utf8').replaceAll(BROKEN, ''));
+    fs.writeFileSync(path.join(src, 'relay/floor.ts'), fs.readFileSync(path.join(src, 'relay/floor.ts'), 'utf8').replaceAll(BROKEN, ''));
     const fixed = commitAll(src, 'the fix'); sh(src, 'push', '-q', 'origin', 'main');
     await waitFor(() => good().commit === fixed && !good().rollback, 'the fix to pass its check');
     assert.strictEqual(sh(dir, 'symbolic-ref', '--short', 'HEAD'), 'main');

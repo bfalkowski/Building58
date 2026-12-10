@@ -1,4 +1,4 @@
-// The jam log (relay/jams.js): POST /jams and GET /jams for the person only, kept 90 days, and counted in
+// The jam log (relay/jams.ts): POST /jams and GET /jams for the person only, kept 90 days, and counted in
 // Stalls by kind on GET /metrics.
 'use strict';
 const test = require('node:test');
@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { relay, sessionToken, until } = require('./helpers.js');
-const jams = require('../jams.js');
+const jams = require('../jams.ts');
 
 const HOUR = 3600000;
 const iso = (at) => new Date(at).toISOString();
@@ -28,8 +28,8 @@ test('record keeps a hand-over by autopilot for each reason, and keeps the jam w
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-jams-record-')));
   const saved = process.env.RELAY_JAMS_FILE;
   process.env.RELAY_JAMS_FILE = path.join(home, 'jams.json');
-  delete require.cache[require.resolve('../jams.js')];
-  const fresh = require('../jams.js');
+  delete require.cache[require.resolve('../jams.ts')];
+  const fresh = require('../jams.ts');
   try {
     const a = fresh.record('c', { kind: 'handed-over', fix: 'Main kept moving. Reason main-kept-moving.', ticket: 'T-1', pr: 'https://github.com/o/r/pull/1', by: 'autopilot' });
     assert.deepStrictEqual([a.kind, a.by, a.ticket, a.pr], ['handed-over', 'autopilot', 'T-1', 'https://github.com/o/r/pull/1']);
@@ -38,7 +38,7 @@ test('record keeps a hand-over by autopilot for each reason, and keeps the jam w
     assert.strictEqual(fresh.listOf('c').length, 2);
   } finally {
     if (saved === undefined) delete process.env.RELAY_JAMS_FILE; else process.env.RELAY_JAMS_FILE = saved;
-    delete require.cache[require.resolve('../jams.js')];
+    delete require.cache[require.resolve('../jams.ts')];
     fs.rmSync(home, { recursive: true, force: true });
   }
 });

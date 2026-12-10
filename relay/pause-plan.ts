@@ -1,4 +1,4 @@
-// The room's Pause, as plain functions the tests run without a relay (relay/pause.js keeps the state).
+// The room's Pause, as plain functions the tests run without a relay (relay/pause.ts keeps the state).
 //
 //   untilOf(value, now)       the time a person typed, as a millisecond time after now and within MAX_DAYS, or an error
 //   usageLimit(text, now)     the reset time in Claude Code's usage-limit message found in a screen's text, or null

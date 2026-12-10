@@ -1,4 +1,4 @@
-// POST /floor/move-copies (relay/floor.js) through a real relay: Move them away on a Needs you line moves the
+// POST /floor/move-copies (relay/floor.ts) through a real relay: Move them away on a Needs you line moves the
 // iCloud copies out of a task's checkout, and only for the person.
 'use strict';
 const fs = require('fs');

@@ -1,6 +1,6 @@
-// Needs you: one list of what the person has to do now, from state the relay already keeps. relay/needs-you.js
+// Needs you: one list of what the person has to do now, from state the relay already keeps. relay/needs-you.ts
 // gathers that state and the Needs you panel on the room page (office/needs-you.js) shows the list. The huddle
-// headline (relay/huddles.js) and the Board's Waiting on you column (office/board-model.js) count from the same
+// headline (relay/huddles.ts) and the Board's Waiting on you column (office/board-model.js) count from the same
 // list, so all three agree. A plain function with no side effects, so the tests run it without a relay.
 //
 //
@@ -25,12 +25,12 @@
 // why }, where terminal is the running session it is for, and why says in plain words what holds it.
 // A relay is another relay on this room's state folder (relay/old-relays.ts): { pid, file, port, started, paused, worker }.
 // desks is reviews that wait for a desk while the relay may stop no session: { prs, taken }, the longest wait first.
-// signIn is { at, who } while a Claude sign-in failure is kept (relay/pause.js signInOf), or null.
+// signIn is { at, who } while a Claude sign-in failure is kept (relay/pause.ts signInOf), or null.
 // claude is the Claude Code the sessions run, from relay/claude-version.ts: { version, oldest, newest, ok }.
-// skills is what relay/skills.js lacking() gives, or null: { roles: [{ role, names }], commands, differs: [{ id, want, have }] }, where
+// skills is what relay/skills.ts lacking() gives, or null: { roles: [{ role, names }], commands, differs: [{ id, want, have }] }, where
 // roles are the roles whose skills are not installed, commands install them (with docker compose exec in a container), and differs
 // are plugins installed at another version or commit than plugins.json pins, each side as { version, commit }.
-// A main is one base branch whose latest CI run failed (relay/main-ci.js): { name, branch, run: { workflow, sha, url, conclusion } }.
+// A main is one base branch whose latest CI run failed (relay/main-ci.ts): { name, branch, run: { workflow, sha, url, conclusion } }.
 // A write is one ticket whose last write to the GitHub ticket store failed (relay/ticket-stores/github.js):
 // { id, what, message, inMs }, where message is what GitHub said and inMs is the time to the next try.
 // leadStuck is the items the Lead named on three passes in a row without acting: { item, why, passes }.
@@ -40,7 +40,7 @@
 // One rule for each kind. A session gives at most one item, and so does a task. A task whose Dev already has an
 // item gives none, since answering the Dev is the one move. The kinds, most urgent first:
 //   relay        another relay uses this room's state folder, so it can erase what this relay saves
-//   sign-in      Claude rejected the room's sign-in (relay/pause.js signInOf): one line with what to do, until the room is resumed
+//   sign-in      Claude rejected the room's sign-in (relay/pause.ts signInOf): one line with what to do, until the room is resumed
 //   permission   a session waits on the person, and its message asks for permission
 //   question     a session waits on the person for anything else, or a question is on its screen
 //   denied       auto mode refused a tool call of a session, and it has begun no turn since (relay/terminal.ts): the session,
@@ -61,7 +61,7 @@
 //   lead-stuck   an item the Lead named on three passes in a row and did not act on, with the Lead's reason
 //                (relay/lead-stuck.ts), while Let the Lead unstick the board is on
 //   workflow-push a task's Dev committed a workflow file that GitHub refuses the room's App to push: Push this as you, with the
-//                branch, the commits GitHub does not have, the diff of each workflow file and the command to run (relay/workflow-push.js)
+//                branch, the commits GitHub does not have, the diff of each workflow file and the command to run (relay/workflow-push.ts)
 //   incident     a change failure (a rollback, a merged revert PR, or main red over an hour): what happened, and that a
 //                review is under way, for 3 days or until dismissed (relay/incidents.ts)
 //   flake        an open PR that failed a known flaky test again after the relay reran it once, with Let the Lead

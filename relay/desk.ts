@@ -1,6 +1,6 @@
 // What one desk on the Floor says: its ticket and the ticket's column, its PR with the CI and review
 // state, a Dev's status icon, what it is doing now, the next step and who owns it, and whether it is safe to stop.
-// relay/floor.js gathers what the relay already knows (tasks, the pipeline it polls, reviews,
+// relay/floor.ts gathers what the relay already knows (tasks, the pipeline it polls, reviews,
 // Autopilot) and hands it here, so drawing a desk asks GitHub nothing. Plain, so the tests can run
 // it on its own.
 import { createRequire } from 'node:module';

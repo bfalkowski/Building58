@@ -1,4 +1,4 @@
-// Reading the exhibit that the nightly run stored (relay/exhibit.js).
+// Reading the exhibit that the nightly run stored (relay/exhibit.ts).
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -18,12 +18,12 @@ function withGh(answers) {
   process.env.GH_CMD = path.join(__dirname, 'fake-gh.js');
   process.env.FAKE_GH_DIR = dir;
   delete require.cache[require.resolve('../gh.ts')];
-  delete require.cache[require.resolve('../exhibit.js')];
-  return { exhibit: require('../exhibit.js'), calls: () => fs.readFileSync(path.join(dir, 'calls.log'), 'utf8') };
+  delete require.cache[require.resolve('../exhibit.ts')];
+  return { exhibit: require('../exhibit.ts'), calls: () => fs.readFileSync(path.join(dir, 'calls.log'), 'utf8') };
 }
 const AT = 'repos/acme/widgets/contents/prs/7/' + HEAD + '.json';
 
-const { verdictOf } = require('../exhibit.js');
+const { verdictOf } = require('../exhibit.ts');
 const { writeAnswers } = require('./helpers.js');
 
 test('it reads the verdict of an exhibit stored for this PR, head and repo', () => {

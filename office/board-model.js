@@ -1,6 +1,6 @@
 // The Board's rules that do not touch the page: which column a ticket goes in, what a filter keeps,
 // and how much of Done shows. A started ticket is in Waiting on you when the Needs you list names its task
-// (needsYou, from relay/needs-you.js), and a task in Waiting on you that it does not name shows where its
+// (needsYou, from relay/needs-you.ts), and a task in Waiting on you that it does not name shows where its
 // work is. Without needsYou, as from a relay that does not send it, the task's state decides.
 // office/tickets.js draws with them, on the room page and on office/board.html, and relay/test/board.test.js
 // checks them.

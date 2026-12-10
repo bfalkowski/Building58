@@ -26,7 +26,7 @@ const terminal = require('./terminal.ts');
 import * as delivery from './delivery.ts';
 const tasks = require('./tasks.ts');
 import { mending, batchSsh } from './ref-mend.ts';
-const { serial } = require('./repo-lock.js');
+const { serial } = require('./repo-lock.ts');
 const gh = require('./gh.ts');
 import { oneLine } from './clean.ts';
 const { git, linkModules, writeStubEnv, mainCheckout } = tasks;
@@ -290,9 +290,9 @@ async function make(channel, body, ctx, ask) {
   save();
   if (pr && reviewSeen) reviewSeen(channel, pr, c.commit, started.body.id);
   if (pr) noteReviewer(channel, pr, started.body.id, body.by === 'Lead' ? 'Lead' : body.auto ? 'automatic review' : 'you');
-  const skills = require('./skills.js');
+  const skills = require('./skills.ts');
   const first = pr ? skills.slash('reviewer', skills.REVIEW, { repo: top, any: true }) : null;
-  const typed = prompt && pr ? skills.startWith(first, prompt + skills.brief('reviewer', { repo: top, started: first }).trimEnd() + require('./rules.js').brief().trimEnd() + (ask ? askOf(channel) : '')) : prompt;
+  const typed = prompt && pr ? skills.startWith(first, prompt + skills.brief('reviewer', { repo: top, started: first }).trimEnd() + require('./rules.ts').brief().trimEnd() + (ask ? askOf(channel) : '')) : prompt;
   if (typed) delivery.promptOnce(channel, started.body.id, typed, (problem) => { if (problem) ctx.log('The review of ' + pr + ' did not get its prompt: ' + problem); });
   return [201, Object.assign({}, started.body, { checkout: view(channel, c) })];
 }

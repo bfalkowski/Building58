@@ -1,4 +1,4 @@
-// The Huddle buttons on the Floor: one short report on everyone. The relay builds it (relay/huddles.js).
+// The Huddle buttons on the Floor: one short report on everyone. The relay builds it (relay/huddles.ts).
 // Status report reads what is already known and asks nobody. Asking sends idle workers a question,
 // which spends tokens, so it is a separate button that says so. Whether each report also goes to the
 // Lead is a switch in Settings, on the Chat tab, kept in this browser.

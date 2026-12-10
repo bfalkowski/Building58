@@ -4,7 +4,7 @@
 // the ticket is done, three or more new jams of the kind make a new ticket. A rejected ticket is the person's answer,
 // so nothing is filed again for it. Jams signed autopilot, the relay, Lead or room are records of work the room did
 // itself (a red-CI lift, a flake rerun, a refused push it told the Dev about, a shared failure channel that the Devs
-// fix in their own PRs, relay/failures.js), not stalls fixed by hand, so they are no cause. Metrics skips the same four
+// fix in their own PRs, relay/failures.ts), not stalls fixed by hand, so they are no cause. Metrics skips the same four
 // signatures (relay/metrics-plan.ts). Pause notes are still counted here, on purpose.
 import { oneLine, keepLines } from './clean.ts';
 

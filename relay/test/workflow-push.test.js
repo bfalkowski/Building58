@@ -12,7 +12,7 @@ const { execFileSync } = require('child_process');
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-workflow-push-')));
 process.env.RELAY_STATE_DIR = path.join(home, 'state');
-const wp = require('../workflow-push.js');
+const wp = require('../workflow-push.ts');
 const { listOf } = require('../needs-you-plan.ts');
 const { summarize } = require('../office-hook.ts');
 
@@ -136,7 +136,7 @@ test('a commit the Dev amends after the refusal refreshes the item, and the item
 });
 
 test('the Lead\'s look says the person pushes the workflow file, and what the task waits on', () => {
-  const { lineOf, waitingOn } = require('../huddles.js');
+  const { lineOf, waitingOn } = require('../huddles.ts');
   const row = { who: 'Ada', ticket: '435', title: 'Exhibit', status: 'finished', taskState: 'building', pr: null, git: { branch: 'task/x', pushed: true, changed: 0, ahead: 1 }, waitingOn: null, lastSeconds: null, workflowPush: true };
   assert.strictEqual(waitingOn(row, {}).on, 'you: push the workflow file');
   assert.strictEqual(waitingOn(Object.assign({}, row, { workflowPush: false }), {}).on !== 'you: push the workflow file', true);

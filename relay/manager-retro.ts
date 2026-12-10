@@ -6,20 +6,21 @@
 // follow-up that can mislead gets a ticket of its own, two in one file are merged by a note, and an old one nobody
 // asked for gets a note that it is ready to close. It never closes a ticket, which is the person's, and it starts,
 // moves and merges nothing. It keeps its state in RELAY_MANAGER_RETRO_FILE.
-'use strict';
-const state = require('./state.ts');
-const files = require('./store.ts');
-const terminal = require('./terminal.ts');
-const tasks = require('./tasks.ts');
-const tickets = require('./tickets.ts');
-const chat = require('./chat.ts');
-const delivery = require('./delivery.ts');
-const jams = require('./jams.js');
-const { claim } = require('./lockfile.ts');
-const { oneLine } = require('./clean.ts');
-const { JAM_KINDS } = require('./metrics-plan.ts');
-const plan = require('./manager-retro-plan.ts');
-const skills = require('./skills.js');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import * as state from './state.ts';
+import * as files from './store.ts';
+import * as terminal from './terminal.ts';
+import * as tasks from './tasks.ts';
+import * as tickets from './tickets.ts';
+import * as chat from './chat.ts';
+import * as delivery from './delivery.ts';
+import * as jams from './jams.ts';
+import { claim } from './lockfile.ts';
+import { oneLine } from './clean.ts';
+import { JAM_KINDS } from './metrics-plan.ts';
+import * as plan from './manager-retro-plan.ts';
+import * as skills from './skills.ts';
 
 const FILE = state.file('manager-retro.json', 'RELAY_MANAGER_RETRO_FILE');
 const ownsFile = claim(FILE);
@@ -41,12 +42,12 @@ const PAST_KEPT = 40;
 function facts(channel, now, stalls) {
   const metrics = require('./metrics.ts');
   const week = metrics.improvingOf(channel, now), input = metrics.inputOf(channel, '7d', now);
-  const out = { measures: week.measures, problems: [] };
+  const out: Record<string, any> = { measures: week.measures, problems: [] };
   const top = (week.labels || []).filter((l) => l.fixNowPerPr).sort((a, b) => b.fixNowPerPr - a.fixNowPerPr).slice(0, 2);
   for (const l of top) out.problems.push('review label ' + l.label + ': ' + l.fixNowPerPr + ' fix-now findings per PR');
-  const kinds = Object.entries(jams.listOf(channel).filter((j) => now - Date.parse(j.at) < plan.WEEK).reduce((m, j) => Object.assign(m, { [j.kind]: (m[j.kind] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  const kinds = Object.entries<number>(jams.listOf(channel).filter((j) => now - Date.parse(j.at) < plan.WEEK).reduce((m, j) => Object.assign(m, { [j.kind]: (m[j.kind] || 0) + 1 }), {} as Record<string, number>)).sort((a, b) => b[1] - a[1]).slice(0, 2);
   for (const [k, n] of kinds) out.problems.push(n + ' jams of the kind ' + (JAM_KINDS[k] || k));
-  const stalled = Object.entries(stalls || {}).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  const stalled = Object.entries<number>(stalls || {}).sort((a, b) => b[1] - a[1]).slice(0, 2);
   for (const [k, n] of stalled) out.problems.push(n + ' stalls of the kind ' + k);
   const get = (key) => (week.measures.find((m) => m.key === key) || {}).now;
   if (get('roundsPerPr') > 1.5) out.problems.push(get('roundsPerPr') + ' review rounds per PR');
@@ -96,7 +97,7 @@ async function sort(channel, now) {
   const repo = repoOf(channel, all);
   const made = [];
   for (const p of sorted.promote.slice(0, plan.MAX_FILE)) {
-    const [code, out] = repo ? await tickets.fileAsManager(channel, { repo, title: oneLine('Fix what can mislead: ' + p.line, 80), body: p.line + '\n\nThis was a low follow-up on ticket ' + p.ticket + '. The weekly retro made it a ticket of its own because it can mislead or lose data. Filed by the manager\'s weekly retro (relay/manager-retro.js).' }) : [0, {}];
+    const [code, out] = repo ? await tickets.fileAsManager(channel, { repo, title: oneLine('Fix what can mislead: ' + p.line, 80), body: p.line + '\n\nThis was a low follow-up on ticket ' + p.ticket + '. The weekly retro made it a ticket of its own because it can mislead or lose data. Filed by the manager\'s weekly retro (relay/manager-retro.ts).' }) : [0, {}];
     if (code < 300 && out.ticket) { c.handled[p.ticket] = 'promoted'; made.push(p.ticket); await tickets.noteAsManager(channel, p.ticket, 'The weekly retro made ticket ' + out.ticket.id + ' of the line that can mislead: ' + p.line); }
   }
   for (const m of sorted.merge) {
@@ -148,4 +149,5 @@ async function propose(channel, body, stalls) {
 
 const viewOf = (channel) => ({ startedAt: chOf(channel).startedAt ? new Date(chOf(channel).startedAt).toISOString() : null, runs: chOf(channel).runs });
 
-module.exports = { viewOf, WEEK: plan.WEEK, tick, start, sort, propose, facts, promptText };
+const WEEKExport = plan.WEEK;
+export { viewOf, WEEKExport as WEEK, tick, start, sort, propose, facts, promptText };

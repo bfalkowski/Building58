@@ -3,7 +3,7 @@
 // or with the label flaky that names the test, or one whose title does), and the PR does not change that test's file,
 // the relay reruns the failed job once (gh run rerun --failed), notes it on the flaky ticket with the PR, tells the
 // room, and logs a flake-blocks jam by the relay. It never reruns a head twice. When that head fails again after a
-// run that was not red, the PR goes to the shared failure channel (relay/failures.js) while Let the Lead unstick the
+// run that was not red, the PR goes to the shared failure channel (relay/failures.ts) while Let the Lead unstick the
 // board is on, and to Needs you otherwise. A new head starts over. A rerun that gh refuses is kept for that head and not
 // tried again, and a log that names no test file gets no rerun, since the PR's own changes could not be checked. The records are kept in RELAY_FLAKE_FILE
 // (flake-reruns.json in the state folder), so a restart does not rerun a head again. See
@@ -15,9 +15,9 @@ const config = require('./config.ts');
 const tasks = require('./tasks.ts');
 const chat = require('./chat.ts');
 const gh = require('./gh.ts');
-const jams = require('./jams.js');
+const jams = require('./jams.ts');
 const pipeline = require('./pipeline.ts');
-const failures = require('./failures.js');
+const failures = require('./failures.ts');
 import { oneLine } from './clean.ts';
 import * as plan from './flake-plan.ts';
 

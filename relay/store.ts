@@ -15,7 +15,7 @@
 import fs from 'fs';
 import path from 'path';
 
-function load(file, empty, isShape) {
+function load(file, empty, isShape?) {
   try {
     const value = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (value === null) return empty;

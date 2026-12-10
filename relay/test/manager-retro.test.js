@@ -1,4 +1,4 @@
-// The manager's weekly retro (relay/manager-retro.js, relay/manager-retro-plan.ts): the timer starts one retro, at most 3
+// The manager's weekly retro (relay/manager-retro.ts, relay/manager-retro-plan.ts): the timer starts one retro, at most 3
 // proposals become tickets in Triage with a Moves line, a duplicate becomes a note, and the open follow-ups are sorted.
 'use strict';
 const test = require('node:test');
@@ -130,7 +130,7 @@ test('the manager\'s token has nothing to post before a retro started', async (t
 });
 
 test('the retro prompt runs ticket.ts with bun, never node', () => {
-  const text = require('../manager-retro.js').promptText({ numbers: [], problems: [] }, 'weekly', true);
+  const text = require('../manager-retro.ts').promptText({ numbers: [], problems: [] }, 'weekly', true);
   assert.match(text, /bun ticket\.ts manager \(stalls\), bun ticket\.ts jams 7d and bun ticket\.ts metrics 7d/);
   assert.match(text, /Post them with bun ticket\.ts manager retro --body -/);
   assert.match(text, /run bun ticket\.ts manager retro --none/);

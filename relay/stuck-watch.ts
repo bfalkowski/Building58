@@ -1,14 +1,14 @@
 // Three things that stop work and used to stay off the stuck list (716): a session behind a menu or a
 // trust question, a background job that does nothing, and an idle PM with no ticket in Triage or Ready.
-// Every few seconds this reads the same seats as Needs you (relay/needs-you.js), so the two agree, and
-// raises each for relay/stuck.js once it has held for HOLD_MS: a menu or trust question and a stuck job
+// Every few seconds this reads the same seats as Needs you (relay/needs-you.ts), so the two agree, and
+// raises each for relay/stuck.ts once it has held for HOLD_MS: a menu or trust question and a stuck job
 // for the person or the Lead to look at, an idle PM for the person. An item clears when its case ends.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const config = require('./config.ts');
 const terminal = require('./terminal.ts');
 const tasks = require('./tasks.ts');
-const stuck = require('./stuck.js');
+const stuck = require('./stuck.ts');
 import { oneLine } from './clean.ts';
 
 const positive = (name, fallback) => (Number(process.env[name]) > 0 ? Number(process.env[name]) : fallback);
@@ -32,7 +32,7 @@ function wantedOf(seats, now, board) {
 }
 
 async function look(channel, now) {
-  const needs = require('./needs-you.js');
+  const needs = require('./needs-you.ts');
   const all = terminal.all(channel);
   const tasksOf = tasks.list(channel).filter((t) => t.state !== 'done');
   const seats = needs.seatsOf(channel, now, all, (t) => (t.task && tasksOf.find((x) => x.id === t.task)) || tasksOf.find((x) => x.owner && x.owner.terminal === t.id) || null);

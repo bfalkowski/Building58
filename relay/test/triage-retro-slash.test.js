@@ -1,5 +1,5 @@
 // The PM's pre-start check, the PM's board sort and the manager's weekly retro start with the slash command of
-// their skill when it is person-only and installed, and are plain text when it is not (relay/skills.js).
+// their skill when it is person-only and installed, and are plain text when it is not (relay/skills.ts).
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -16,7 +16,7 @@ const { fake } = require('./fake-module.js');
 const tickets = require('./fake-module.js').swappable('tickets.ts');
 const pmCheck = require('../pm-check.ts');
 const pmSort = require('../pm-sort.ts');
-const retro = require('../manager-retro.js');
+const retro = require('../manager-retro.ts');
 
 let runs = 0;
 const CH = 'room';
