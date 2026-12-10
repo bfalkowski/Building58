@@ -67,7 +67,7 @@ module.exports = [
   },
   {
     // Removing control characters is what clean.js does, and terminal.js reads terminal escape codes.
-    files: ['relay/clean.ts', 'relay/terminal.js'],
+    files: ['relay/clean.ts', 'relay/terminal.ts'],
     rules: { 'no-control-regex': 'off', 'no-restricted-syntax': 'off' }
   },
   {

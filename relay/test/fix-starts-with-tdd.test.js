@@ -16,7 +16,7 @@ for (const n of ['implement', 'tdd', 'code-review']) {
 fs.mkdirSync(path.join(home, 'config', 'plugins'), { recursive: true });
 fs.writeFileSync(path.join(home, 'config', 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: { 'mattpocock-skills@m': [{ scope: 'user', installPath: plugin }] } }));
 process.env.CLAUDE_CONFIG_DIR = path.join(home, 'config');
-const tasks = require('../tasks.js');
+const tasks = require('../tasks.ts');
 
 const briefOf = (kind) => tasks.briefing({ title: 'T', worktree: home, branch: 'task/t', base: 'main', ticket: '1', kind });
 

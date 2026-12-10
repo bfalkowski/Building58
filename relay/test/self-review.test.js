@@ -119,7 +119,7 @@ test('the commit time is that of the newest commit of the PR\'s own, so a merge 
 
 test('passes() holds a green head with no call, types the skill once, and lets the head through once the call is there', async () => {
   const { execFileSync } = require('child_process');
-  const terminal = require('../terminal.js');
+  const terminal = require('./fake-module.js').swappable('terminal.ts');
   const dir = fs.mkdtempSync(path.join(home, 'repo-'));
   const sh = (date, ...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t'].concat(a), { encoding: 'utf8', env: Object.assign({}, process.env, { GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date }) }).trim();
   const when = '2026-12-07T10:00:00Z';

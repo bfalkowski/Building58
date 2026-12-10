@@ -193,7 +193,7 @@ test('with RELAY_REMOTE_FULL=1 a sibling site and a POST from another site are r
 test('with RELAY_REMOTE_FULL=1 a request that passed but came from another address is refused', async () => {
   const cfg = cf.fromEnv({ RELAY_REMOTE: '1', RELAY_REMOTE_URL: 'https://' + HOST, RELAY_ACCESS_TEAM: TEAM, RELAY_ACCESS_AUD: AUD, RELAY_ACCESS_EMAIL: EMAIL, RELAY_REMOTE_FULL: '1' });
   const g = cf.gate(cfg, { fetch: async () => ({ ok: true, json: async () => ({ keys: [jwk(good, 'k1')] }) }) });
-  const terminal = require('../terminal.js');
+  const terminal = require('../terminal.ts');
   const req = (addr) => ({ headers: { host: HOST, 'cf-access-jwt-assertion': token() }, socket: { remoteAddress: addr } });
   const near = req('127.0.0.1'), far = req('192.0.2.5');
   assert.ok(await g.allows(near));

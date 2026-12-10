@@ -4,8 +4,8 @@
 process.env.RELAY_MAIN_CI_POLL_SECONDS = '1';
 const test = require('node:test');
 const assert = require('node:assert');
-const door = require('../gh.js');
-const tasks = require('../tasks.js');
+const door = require('./fake-module.js').swappable('gh.ts');
+const tasks = require('./fake-module.js').swappable('tasks.ts');
 const mainCi = require('../main-ci.js');
 const stuck = require('../stuck.js');
 

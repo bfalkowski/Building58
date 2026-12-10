@@ -1,5 +1,5 @@
 // The room's Pause: one switch that stops all Claude work until the person resumes. While it is on, no
-// session starts (relay/terminal.js start answers 409 paused for a task, a reviewer, the PM, the manager,
+// session starts (relay/terminal.ts start answers 409 paused for a task, a reviewer, the PM, the manager,
 // the COO and the security officer), the relay types nothing into any session (notSafeToType answers
 // paused, so every saved message in relay/delivery.ts waits in its queue), and Autopilot, the review
 // loop and the officers' timers do nothing that would start a turn. A session in a turn finishes it and is
@@ -132,7 +132,7 @@ const signInOf = () => saved.signIn;
 
 async function handle(req, res, channel, rest, ctx) {
   if (rest !== '/pause' && rest !== '/resume') return false;
-  const deny = require('./terminal.js').localOnly(req, ctx.port);
+  const deny = require('./terminal.ts').localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (ctx.agent) { ctx.problem(res, 403, 'person_only', 'Only the person pauses or resumes the room.'); return true; }
   if (rest === '/pause' && req.method === 'GET') { ctx.send(res, 200, Object.assign({ ok: true }, view())); return true; }

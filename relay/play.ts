@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // Plays one action in a round of a game, from inside a seat's session (relay/games.ts). The seat is
 // the session itself: its own token says who it is, so a play never names a seat. A seat's folder is
-// empty, so the room gives it this file's full path as OFFICE_PLAY (relay/terminal.js):
+// empty, so the room gives it this file's full path as OFFICE_PLAY (relay/terminal.ts):
 //   bun "$OFFICE_PLAY" ask "Is this allowed?"
 //   bun "$OFFICE_PLAY" <kind> [text]        any other kind the game's brief names, with optional text
 //   bun "$OFFICE_PLAY" <kind> --json '{"item":"I17","decision":"flag"}'

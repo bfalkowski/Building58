@@ -10,8 +10,8 @@ const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-pr-so
 Object.assign(process.env, { RELAY_TASKS_FILE: path.join(home, 'tasks.json'), RELAY_TICKET_HISTORY_FILE: path.join(home, 'ticket-history.json'), RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'), RELAY_SETTINGS_FILE: path.join(home, 'settings.json') });
 const task = (id, pr) => ({ id, title: 'Work', state: 'building', pr, repo: home, owner: { terminal: 't-' + id, sessionId: 'session-' + id }, history: [] });
 fs.writeFileSync(process.env.RELAY_TASKS_FILE, JSON.stringify({ test: [task('aaaaaa', 'https://github.com/O/r/pull/9'), task('bbbbbb', null)] }));
-const tickets = require('../tickets.js');
-require('../tasks.js').begin({ log: () => {} });
+const tickets = require('../tickets.ts');
+require('../tasks.ts').begin({ log: () => {} });
 
 test('a Dev\'s PR is its task\'s PR, in lower case', () => {
   assert.strictEqual(tickets.prOfAgent('test', { id: 't-aaaaaa', role: null }), 'https://github.com/o/r/pull/9');

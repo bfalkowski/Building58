@@ -1,5 +1,5 @@
 // A review starts with the reviewer's first step typed in as a slash command, as a Dev starts with
-// implement (relay/checkouts.ts, relay/terminal.js, skills.startWith). With code-review installed the
+// implement (relay/checkouts.ts, relay/terminal.ts, skills.startWith). With code-review installed the
 // session's first line is /mattpocock-skills:code-review, then the prompt and the brief. With it not
 // installed the review starts with the prompt and the brief alone. Both routes are checked: a review of a
 // PR, and Get a review on a session with no PR. The brief keeps its verdict ask.

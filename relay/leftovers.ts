@@ -1,5 +1,5 @@
 // Finds and stops the processes whose working folder is in a checkout, for relay/leftovers-watch.ts and for Clean
-// up (relay/tasks.js). On Linux it reads /proc/<pid>/cwd. Elsewhere it asks lsof once for every process's folder.
+// up (relay/tasks.ts). On Linux it reads /proc/<pid>/cwd. Elsewhere it asks lsof once for every process's folder.
 // To stop a process it sends SIGTERM, then SIGKILL to each one still running after STOP_MS, and it resolves when
 // they are all gone. A process that has ended and waits for its parent to read its exit counts as gone. It never stops the relay itself or the processes that started it (its parents).
 import fs from 'fs';

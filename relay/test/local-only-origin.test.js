@@ -2,7 +2,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { localOnly } = require('../terminal.js');
+const { localOnly } = require('../terminal.ts');
 
 const PORT = 41999;
 const ask = (origin) => localOnly({ headers: Object.assign({ host: 'localhost:' + PORT }, origin === undefined ? {} : { origin }), socket: { remoteAddress: '127.0.0.1' } }, PORT);

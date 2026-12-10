@@ -1,7 +1,7 @@
 // When review news is from before the room watched a PR (relay/pr-comments.ts), and who marks a card as
-// moved back by the relay (relay/tasks.js moveBack). GitHub gives times in whole seconds on its own clock,
-// and the watch starts on this computer's clock, with milliseconds. relay/pr-comments.ts and relay/tasks.js
-// as they are, with a fake gh and a stand-in for relay/terminal.js, and each check run by the test, so
+// moved back by the relay (relay/tasks.ts moveBack). GitHub gives times in whole seconds on its own clock,
+// and the watch starts on this computer's clock, with milliseconds. relay/pr-comments.ts and relay/tasks.ts
+// as they are, with a fake gh and a stand-in for relay/terminal.ts, and each check run by the test, so
 // nothing here depends on how fast the machine is.
 'use strict';
 const fs = require('fs');
@@ -47,8 +47,8 @@ writeAnswers(ghDir, JSON.stringify({ api }));
 const fake = {
   all: () => [], leadOf: () => null, notSafeToType: () => 'ended', onWork: () => {}, onEnd: () => {}, find: () => null, typeIfSafe: () => {},
 };
-require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
-const tasks = require('../tasks.js');
+require('./fake-module.js').plant('terminal.ts', fake);
+const tasks = require('../tasks.ts');
 const prComments = require('../pr-comments.ts');
 test.after(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
 const byId = (id) => tasks.list('test').find((x) => x.id === id);

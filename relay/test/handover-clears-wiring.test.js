@@ -24,7 +24,7 @@ fs.writeFileSync(path.join(dir, 'autopilot.json'), JSON.stringify({ [CH]: { on: 
 fs.writeFileSync(path.join(dir, 'tasks.json'), JSON.stringify({ [CH]: [mine('t1')] }));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const autopilot = require('../autopilot.js');
-const tasks = require('../tasks.js');
+const tasks = require('../tasks.ts');
 const { writeAnswers } = require('./helpers.js');
 
 const answer = (head, rollup) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: rollup } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));

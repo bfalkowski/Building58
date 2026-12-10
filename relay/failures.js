@@ -12,17 +12,17 @@
 //   links a ticket to it, POST /failures/<channel>/tickets, so it closes when the fix merges
 //   reruns a known-flaky failed job once, POST /rerun
 //   sets the priority and place of a linked ticket, and merges linked duplicates, only while no blocked Dev runs
-//   (ticketMay, used by relay/tickets.js)
+//   (ticketMay, used by relay/tickets.ts)
 // Only the person and the Lead's token open or link. Every route answers only the room page and sessions here.
 'use strict';
 const path = require('path');
 const config = require('./config.ts');
-const terminal = require('./terminal.js');
-const tasks = require('./tasks.js');
+const terminal = require('./terminal.ts');
+const tasks = require('./tasks.ts');
 const chat = require('./chat.ts');
 const delivery = require('./delivery.ts');
 const pipeline = require('./pipeline.ts');
-const gh = require('./gh.js');
+const gh = require('./gh.ts');
 const jams = require('./jams.js');
 const mainCi = require('./main-ci.js');
 const { oneLine } = require('./clean.ts');
@@ -105,7 +105,7 @@ async function fixed(channel, room, pr) {
     tell(channel, devOf(channel, other), 'failure-fixed-' + f.key + '-' + other, 'Main now has the fix for the check "' + f.key + '" (' + nameOfPr(pr) + '). Merge main. If your own fix commit conflicts with it or repeats it, drop yours and keep main\'s. Then carry on.');
   }
   tell(channel, lead(channel), 'failure-fixed-' + f.key + '-lead', 'The fix for the check "' + f.key + '" merged (' + nameOfPr(pr) + '). The room told the other blocked Devs. Ask for the review of the next PR that waits, and check the channel closes.');
-  if (f.tickets.length) await require('./tickets.js').closeForFailure(channel, f.tickets, pr, others, f.key);
+  if (f.tickets.length) await require('./tickets.ts').closeForFailure(channel, f.tickets, pr, others, f.key);
   counted(channel, room, 'The fix merged in ' + nameOfPr(pr) + '.');
 }
 
@@ -239,7 +239,7 @@ async function handle(req, res, channel, rest, ctx) {
   } else if (what === 'failures' && name && req.method === 'POST') {
     const body = (await ctx.readJson(req)) || {}, room = chat.roomOf(channel, name), id = String(body.ticket || '');
     if (!room || room.kind !== 'failure' || room.archived) out = [404, { ok: false, error: 'no_failure', message: 'No open failure channel #' + name + '.' }];
-    else if (!TICKET.test(id) || !(await require('./tickets.js').listAll(channel)).some((t) => t.id === id)) out = [400, { ok: false, error: 'bad_ticket', message: 'No such ticket on this channel.' }];
+    else if (!TICKET.test(id) || !(await require('./tickets.ts').listAll(channel)).some((t) => t.id === id)) out = [400, { ok: false, error: 'bad_ticket', message: 'No such ticket on this channel.' }];
     else { if (!room.failure.tickets.includes(id)) room.failure.tickets.push(id); chat.sayIn(channel, room.name, 'Ticket ' + id + ' is linked to this failure. It closes when the fix merges.'); out = [200, { ok: true, failure: view(room) }]; }
   }
   if (!out) { ctx.problem(res, 404, 'not_found', 'Unknown route.'); return true; }

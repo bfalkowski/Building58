@@ -64,7 +64,7 @@
       "count": 2
     }
   },
-  "relay/terminal.js": {
+  "relay/terminal.ts": {
     "local/no-comments": {
       "count": 2
     }

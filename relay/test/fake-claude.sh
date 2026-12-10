@@ -15,7 +15,7 @@ echo "office play: ${OFFICE_PLAY:-none}"
 # With FAKE_CLAUDE_TRUST set, it asks whether to trust the folder, as a real one does in a new folder.
 # With FAKE_CLAUDE_TRUST=arrow it also waits for the answer. Like a real one, its first choice is No, so
 # Enter alone ends it, and Down, then Enter, picks Yes. It then draws a line as long as a real one's
-# welcome box, so the question is far back on screen (AFTER_TRUST in relay/terminal.js).
+# welcome box, so the question is far back on screen (AFTER_TRUST in relay/terminal.ts).
 if [ -n "$FAKE_CLAUDE_TRUST" ]; then echo "Do you trust the files in this folder?"; fi
 if [ "$FAKE_CLAUDE_TRUST" = "arrow" ]; then
   IFS= read -r answer
@@ -69,7 +69,7 @@ fi
 # With FAKE_CLAUDE_SLOW_EXIT=<seconds>, it takes that long to end once the relay hangs it up, so a test
 # can see a session that is stopped but still ending. A value that is not a number means one second.
 # While it ends it ignores more hang-ups and SIGTERM. The relay sends SIGTERM to pty-bridge.py 1.5
-# seconds after the hang-up (stop in relay/terminal.js), and the bridge then hangs it up again. Without
+# seconds after the hang-up (stop in relay/terminal.ts), and the bridge then hangs it up again. Without
 # this, that second hang-up would start the wait over.
 if [ -n "$FAKE_CLAUDE_SLOW_EXIT" ]; then
   slow_exit=1; [[ "$FAKE_CLAUDE_SLOW_EXIT" =~ ^[0-9]+(\.[0-9]+)?$ ]] && slow_exit=$FAKE_CLAUDE_SLOW_EXIT

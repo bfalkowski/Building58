@@ -10,7 +10,7 @@
 const state = require('./state.ts');
 const files = require('./store.ts');
 const { claim } = require('./lockfile.ts');
-const tickets = require('./tickets.js');
+const tickets = require('./tickets.ts');
 const chat = require('./chat.ts');
 const plan = require('./moves-outcome-plan.js');
 

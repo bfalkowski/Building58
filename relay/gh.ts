@@ -7,9 +7,8 @@
 //   - the relay backs off as the hour's calls run out: it reads gh api rate_limit (which costs no call) every
 //     minute, for core and GraphQL (gh pr view spends GraphQL), whichever is lower, polls less often below half, a quarter and a tenth left, and stops polling below 100 until the reset.
 // A call a person or a session asked for (a merge, a comment, a label) always goes through, and so does Autopilot's fresh read of a PR just before it merges (pr with reserve: true), which spends the last calls.
-'use strict';
-const { execFile } = require('child_process');
-const fs = require('fs');
+import { execFile } from 'child_process';
+import fs from 'fs';
 
 const GH = process.env.GH_CMD || 'gh';
 const FIELDS = 'state,headRefOid,mergeable,mergeStateStatus,statusCheckRollup,mergedAt';
@@ -41,7 +40,7 @@ function usage(minutes) {
   }
   return { total, kinds, prs };
 }
-const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => k + ' ' + n).join(', ');
+const top = (o) => Object.entries<number>(o).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => k + ' ' + n).join(', ');
 
 const WRITES = ['merge', 'close', 'reopen', 'comment', 'edit', 'ready', 'review'];
 function dropAfterWrite(args) {
@@ -50,7 +49,7 @@ function dropAfterWrite(args) {
   flights.delete(args[2]);
   kept.clear();
 }
-function exec(args, { cwd, timeout = 30000, maxBuffer = 16 * 1024 * 1024, input, quiet, cmd, signal } = {}) {
+function exec(args, { cwd, timeout = 30000, maxBuffer = 16 * 1024 * 1024, input, quiet, cmd, signal } = {}): Promise<any> {
   if (!quiet) count(args);
   return new Promise((resolve) => {
     const child = execFile(cmd || GH, args, { cwd: cwd && fs.existsSync(cwd) ? cwd : undefined, timeout, maxBuffer, signal, env: Object.assign({}, process.env, { GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0' }) }, (err, stdout, stderr) => { dropAfterWrite(args); resolve({ err, stdout: String(stdout || ''), stderr: String(stderr || '') }); });
@@ -58,7 +57,7 @@ function exec(args, { cwd, timeout = 30000, maxBuffer = 16 * 1024 * 1024, input,
   });
 }
 const said = (r) => (r.err.code === 'ENOENT' ? 'gh is not installed' : r.err.killed ? 'gh did not answer in time' : String(r.stderr || r.err.message).trim().split('\n')[0].slice(0, 200) || 'gh failed');
-async function run(args, opts) {
+async function run(args, opts?): Promise<any> {
   const r = await exec(args, opts);
   if (r.err) throw new Error(said(r));
   return r.stdout;
@@ -144,4 +143,5 @@ if (process.env.RELAY_GH_BUDGET !== 'off') {
   setInterval(report, REPORT_EVERY_MS).unref();
 }
 
-module.exports = { made: () => made, seed, due, count, exec, run, said, pr, shared, forget, files, usage, spacing, paused, waiting, onPerson, readLimit, budget, FIELDS };
+const madeCount = () => made;
+export { madeCount as made, seed, due, count, exec, run, said, pr, shared, forget, files, usage, spacing, paused, waiting, onPerson, readLimit, budget, FIELDS };

@@ -2,26 +2,26 @@
 // person has to do now. It reads only what the relay already keeps, so it asks gh and git nothing, and the
 // page can read it often. relay/needs-you-plan.ts holds the rules.
 //
-// What it reads: each running session (relay/terminal.js) with its state from relay/liveness.ts and any
-// question on its screen; each task that is not done (relay/tasks.js); Autopilot's hand-over reason and, for a
+// What it reads: each running session (relay/terminal.ts) with its state from relay/liveness.ts and any
+// question on its screen; each task that is not done (relay/tasks.ts); Autopilot's hand-over reason and, for a
 // stall, the last review posted after it (relay/autopilot.js); whether a Dev still owes the continue prompt a
 // restart saved for it (relay/sessions.ts); whether a review of a PR runs, or could not start and the relay
 // stopped trying (relay/reviews.js); the iCloud copies the merge hold last saw in a task's checkout (relay/icloud-copies.js); whether a PR merged or closed
-// (relay/tasks.js, relay/chat.ts, relay/pipeline.ts); and who may merge a PR, from the PR watch (relay/pr-watch.ts) and the last huddle
+// (relay/tasks.ts, relay/chat.ts, relay/pipeline.ts); and who may merge a PR, from the PR watch (relay/pr-watch.ts) and the last huddle
 // report (relay/huddles.js), when they have looked; reviews that wait for a desk the relay could not free
 // (relay/reviews.js); and each saved message (relay/delivery.ts) that has waited
 // UNDELIVERED for a running session, unless that session is in a turn, waits on an answer, or has ended; and
 // each other relay on this room's state folder (relay/old-relays.ts); and each base branch whose latest CI run
-// failed, from the last answer relay/main-ci.js kept; and the GitHub tickets whose notes are signed with another key (relay/tickets.js); and each ticket whose last write to the
-// GitHub ticket store failed (relay/tickets.js); and a Claude sign-in failure the relay kept (relay/pause.js); and the Claude Code the sessions run, when the room was not
+// failed, from the last answer relay/main-ci.js kept; and the GitHub tickets whose notes are signed with another key (relay/tickets.ts); and each ticket whose last write to the
+// GitHub ticket store failed (relay/tickets.ts); and a Claude sign-in failure the relay kept (relay/pause.js); and the Claude Code the sessions run, when the room was not
 // tested with it (relay/claude-version.ts); and the skills the briefs use that are not installed, or plugins installed at another version than plugins.json pins (relay/skills.js). The
 // huddle counts its headline from the same list, and boardOf gives the Board each task's item, so its Waiting
 // on you column holds the tickets the list names.
 //
 // Like the terminal, this answers only the room page on this machine, with the person's key.
 'use strict';
-const terminal = require('./terminal.js');
-const tasks = require('./tasks.js');
+const terminal = require('./terminal.ts');
+const tasks = require('./tasks.ts');
 const autopilot = require('./autopilot.js');
 const reviews = require('./reviews.js');
 const prWatch = require('./pr-watch.ts');
@@ -108,7 +108,7 @@ function stateOf(channel, now, lastReport) {
     .filter((d) => d.target && !d.typed && d.blocked && !NOT_STUCK.has(d.blocked) && d.savedAt && now - d.savedAt > UNDELIVERED)
     .sort((a, b) => a.savedAt - b.savedAt)
     .map((d) => ({ terminal: d.target, who: chat.nameOf(terminal.find(channel, d.target)), minutes: Math.floor((now - d.savedAt) / 60000), why: delivery.whyWaits(d.blocked) }));
-  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), mainFixes: require('./main-red.ts').needsOf(channel), behind: require('./relay-behind.ts').behindOf(now), writes: require('./tickets.js').writeErrors(channel, now), unread: require('./tickets.js').unreadNotes(channel), changed: require('./tickets.js').changedOnGitHub(channel), triage: require('./tickets.js').triagedOf(channel), oomKills: require('./metrics.ts').oomKills(now), memory: require('./room-health.ts').needsOf(now), claude: claudeVersion.current(), signIn: require('./pause.js').signInOf(), skills: require('./skills.js').lacking(), leadStuck: require('./lead-stuck.ts').passedOf(channel), flakes: require('./flake.ts').waitingOf(channel), managerNotes: require('./manager-watch.ts').needsItems(channel), incidents: require('./incidents.ts').needsOf(channel, now) };
+  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), mainFixes: require('./main-red.ts').needsOf(channel), behind: require('./relay-behind.ts').behindOf(now), writes: require('./tickets.ts').writeErrors(channel, now), unread: require('./tickets.ts').unreadNotes(channel), changed: require('./tickets.ts').changedOnGitHub(channel), triage: require('./tickets.ts').triagedOf(channel), oomKills: require('./metrics.ts').oomKills(now), memory: require('./room-health.ts').needsOf(now), claude: claudeVersion.current(), signIn: require('./pause.js').signInOf(), skills: require('./skills.js').lacking(), leadStuck: require('./lead-stuck.ts').passedOf(channel), flakes: require('./flake.ts').waitingOf(channel), managerNotes: require('./manager-watch.ts').needsItems(channel), incidents: require('./incidents.ts').needsOf(channel, now) };
 }
 
 function itemsOf(channel, now, lastReport) {

@@ -30,28 +30,29 @@
 //
 // redraw(t) makes a session draw its whole screen again, as a resize does. It widens the terminal by one
 // column, and puts the width back at the next output, or after REDRAW_BACK. t.cols and t.rows do not change.
-'use strict';
-const crypto = require('crypto');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const state = require('./state.ts');
-const files = require('./store.ts');
-const hook = require('./office-hook.ts');
-const { heldCommit } = require('./on-main.ts');
-const leadTired = require('./lead-tired.ts');
-const actTime = require('./act-time.ts');
-const { replayOf } = require('./replay.ts');
-const STATUS_LINE = { type: 'command', command: JSON.stringify(process.execPath) + ' ' + JSON.stringify(path.join(__dirname, 'status-line.ts')), padding: 0 };
-const ROOM_TOOLS = ['bun', 'node'].flatMap((run) => ['Bash(' + run + ' relay/ticket.ts:*)', 'Bash(' + run + ' ' + path.join(__dirname, 'ticket.ts') + ':*)']);
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import crypto from 'crypto';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import * as state from './state.ts';
+import * as files from './store.ts';
+import * as hook from './office-hook.ts';
+import { heldCommit } from './on-main.ts';
+import * as leadTired from './lead-tired.ts';
+import * as actTime from './act-time.ts';
+import { replayOf } from './replay.ts';
+const STATUS_LINE = { type: 'command', command: JSON.stringify(process.execPath) + ' ' + JSON.stringify(path.join(import.meta.dirname, 'status-line.ts')), padding: 0 };
+const ROOM_TOOLS = ['bun', 'node'].flatMap((run) => ['Bash(' + run + ' relay/ticket.ts:*)', 'Bash(' + run + ' ' + path.join(import.meta.dirname, 'ticket.ts') + ':*)']);
 const link = require('./host-link.js');
-const screens = require('./screen.ts');
+import * as screens from './screen.ts';
 const pause = require('./pause.js');
-const pausePlan = require('./pause-plan.ts');
+import * as pausePlan from './pause-plan.ts';
 
 const ENABLED = process.env.RELAY_TERMINAL === '1';
 const CLAUDE = process.env.CLAUDE_CMD || 'claude';
-const priority = require('./priority.ts');
+import * as priority from './priority.ts';
 const HOOK_KEY = 'sessions-use-their-token';
 const KEEP = 256 * 1024;
 const MAX_TERMINALS = 9;
@@ -60,13 +61,13 @@ const WORKER_DESKS = MAX_TERMINALS - SEAT_DESKS;
 const seated = (t) => !!(t.lead || t.standing || t.role === 'pm' || t.role === 'manager');
 const workersOf = (channel) => all(channel).filter((t) => !t.exited && !seated(t)).length;
 const OUT_BATCH = Number(process.env.RELAY_OUT_BATCH_MS) >= 1 ? Number(process.env.RELAY_OUT_BATCH_MS) : 16;
-const config = require('./config.ts');
+import * as config from './config.ts';
 const wipLimit = () => config.get('wipLimit');
 const TAIL = 16 * 1024, SETTLED = 1500, AFTER_TRUST = 400;
-const { claim } = require('./lockfile.ts');
+import { claim } from './lockfile.ts';
 const sessionEnv = require('./session-env.js');
-const seatBoundary = require('./seat-boundary.ts');
-const websocket = require('./websocket.ts');
+import * as seatBoundary from './seat-boundary.ts';
+import * as websocket from './websocket.ts';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const channels = new Map();
 function termsOf(channel) {
@@ -98,7 +99,7 @@ function expand(dir) {
 }
 function find(channel, id) { return id ? termsOf(channel).get(id) || null : null; }
 
-const { seatAll, nameAll, plainName } = require('./seats.ts');
+import { seatAll, nameAll, plainName } from './seats.ts';
 let roster = [], pool = {};
 const NAME = /^[A-Za-z][A-Za-z'-]{0,23}$/;
 function setRoster(r) {
@@ -158,7 +159,7 @@ function reseat(channel) {
   if (stamped) saveNames();
   if (moved) saveSessions();
 }
-const isPooled = (n) => Object.values(pool).some((list) => list.includes(n));
+const isPooled = (n) => Object.values<any>(pool).some((list) => list.includes(n));
 let describeWork = null;
 const onWork = (fn) => { describeWork = fn; };
 const workOfTerm = (t) => (describeWork ? describeWork(t.channel, t) : null);
@@ -222,7 +223,7 @@ function useStart(channel, t, ticket) {
   if (t.lead && t.talked && UUID.test(t.sessionId)) { try { saveLead(channel, t); } catch (e) { console.error('Could not save the Lead: ' + e.message); } }
   saveSessions();
 }
-const { leadBrief } = require('./lead-brief.ts');
+import { leadBrief } from './lead-brief.ts';
 const skills = require('./skills.js');
 const delivery = () => require('./delivery.ts');
 const BRIEF_KEY = 'lead-brief', NOT_LEAD_KEY = (t) => 'no-longer-lead ' + t.id;
@@ -235,7 +236,7 @@ const briefHeld = (t) => t.state !== 'idle' || (t.spoke && !t.hooked);
 const autopilotOn = (channel) => require('./autopilot.js').isOn(channel);
 function briefLead(channel, t) {
   t.owesBrief = true;
-  delivery().save(channel, { key: BRIEF_KEY, to: 'lead', terminal: t.id, sessionId: t.sessionId, first: true, text: (leadBrief(__dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick') }) + skills.brief('lead') + require('./rules.js').brief()).trim(), on: (what, why) => {
+  delivery().save(channel, { key: BRIEF_KEY, to: 'lead', terminal: t.id, sessionId: t.sessionId, first: true, text: (leadBrief(import.meta.dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick') }) + skills.brief('lead') + require('./rules.js').brief()).trim(), on: (what, why) => {
     t.owesBrief = false; saveSessions();
     if (what !== 'delivered') { console.error('The Lead was not briefed: ' + why); return; }
     if (t.lead && UUID.test(t.sessionId)) { try { saveLead(channel, t); } catch (e) { console.error('Could not save the Lead: ' + e.message); } }
@@ -285,7 +286,7 @@ function bringingBack(saved, fn) { restoring = saved; try { return fn(); } final
 const LAZY_KEYS = ['state', 'message', 'waitingAt', 'hookAt', 'actAt'];
 const LAZY_MS = Number.isFinite(Number(process.env.RELAY_SESSIONS_SAVE_MS || 2000)) ? Math.max(0, Number(process.env.RELAY_SESSIONS_SAVE_MS || 2000)) : 2000;
 let savedSteady = null, lazyTimer = null;
-function saveSessions(now) {
+function saveSessions(now?) {
   if (!ownsSessionsFile || closing && !now) return;
   const all = {}, steady = {};
   for (const channel of new Set([...channels.keys(), ...failed.keys()])) {
@@ -380,7 +381,7 @@ function startLead(channel, cwd, ctx) {
 }
 function sse(res, event, data) { res.write('event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n'); }
 
-function start(channel, body, ctx, onExit, own) {
+function start(channel, body, ctx, onExit?, own?): any {
   const kept = own && own.kept;
   if (pause.isPaused() && !restoring && (body.task || body.role || (own && own.newLead))) return { status: 409, body: { ok: false, error: 'paused', message: pause.view().reason + ' Resume the room to start work.' } };
   const terms = termsOf(channel), running = [...terms.values()].filter((t) => !t.exited);
@@ -412,7 +413,7 @@ function start(channel, body, ctx, onExit, own) {
   if (fresh) clearSavedGrants(channel);
   if (resume) forgetFailed(channel, resume);
   const talked = adopted ? !!adopted.talked : !!resume;
-  const t = { id, channel, cwd, from: body.from || null, title: body.title ? String(body.title).slice(0, 80) : null, task: body.task || null, role: body.role || null, pr: body.pr || null, token, lead, standing: !!(own && own.standing) || !!(kept && kept.standing), board, merge, starts, startsLeft, talked, spoke: adopted ? !!(adopted.spoke || adopted.talked) : talked, state: 'idle', message: null, drafting: false, sinceKey: null, screen: screens.open(cols, rows), shown: '', shownAt: 0, fed: 0, hiddenAt: 0, lastEnterAt: 0, lastActAt: Date.now(), lastOutAt: 0, tail: '', sessionId, startedAt: new Date().toISOString(), hooks: global ? 'global' : 'session', cols, rows,
+  const t: Record<string, any> = { id, channel, cwd, from: body.from || null, title: body.title ? String(body.title).slice(0, 80) : null, task: body.task || null, role: body.role || null, pr: body.pr || null, token, lead, standing: !!(own && own.standing) || !!(kept && kept.standing), board, merge, starts, startsLeft, talked, spoke: adopted ? !!(adopted.spoke || adopted.talked) : talked, state: 'idle', message: null, drafting: false, sinceKey: null, screen: screens.open(cols, rows), shown: '', shownAt: 0, fed: 0, hiddenAt: 0, lastEnterAt: 0, lastActAt: Date.now(), lastOutAt: 0, tail: '', sessionId, startedAt: new Date().toISOString(), hooks: global ? 'global' : 'session', cols, rows,
     io: null, out: [], outSize: 0, viewers: new Set(), keySockets: new Set(), exited: false, exitCode: null, pendingOut: [], flush: null, reviewOf: (own && own.reviewOf) || null, round: (own && own.round) || null, posted: null, ending: null };
   if (restoring && resume && !adopted) { t.restoredAt = Date.now(); t.tries = restoring.tries || 0; }
   if (restoring) {
@@ -477,7 +478,7 @@ function start(channel, body, ctx, onExit, own) {
     const role = skills.roleOf(body, own, lead);
     if (!resume) args.push(...skills.modelArgs(role));
     if (role) skills.notice(channel);
-    const settings = { statusLine: STATUS_LINE, permissions: { allow: ROOM_TOOLS } };
+    const settings: Record<string, any> = { statusLine: STATUS_LINE, permissions: { allow: ROOM_TOOLS } };
     const walls = require('./seat-folder.ts').deny(role);
     if (walls.length) settings.permissions.deny = walls;
     if (!global) settings.hooks = hook.hookSettings({ key: HOOK_KEY, url: 'http://localhost:' + ctx.port, channel });
@@ -491,7 +492,7 @@ function start(channel, body, ctx, onExit, own) {
       OFFICE_TICKET_URL: 'http://localhost:' + ctx.port + '/channels/' + encodeURIComponent(channel) + '/tickets',
       // 127.0.0.1, not localhost: fetch can try only ::1 for localhost.
       OFFICE_HOOK_URL: 'http://127.0.0.1:' + ctx.port + '/channels/' + encodeURIComponent(channel) + '/commands',
-      ...(own && own.round ? { OFFICE_SEAT: '1', OFFICE_PLAY: path.join(__dirname, 'play.ts') } : {})
+      ...(own && own.round ? { OFFICE_SEAT: '1', OFFICE_PLAY: path.join(import.meta.dirname, 'play.ts') } : {})
     });
     if (own && own.round) { delete env.GAMES_REPO; delete env.GAMES_HOME; }
     const cmd = priority.lowered(role, own && own.round ? seatBoundary.wrap([CLAUDE].concat(args), { seatDir: cwd, sessionId, stateDir: require('./state.ts').dir() }) : [CLAUDE].concat(args));
@@ -503,7 +504,7 @@ function start(channel, body, ctx, onExit, own) {
   return { status: 201, body: Object.assign({ ok: true }, info(t)) };
 }
 
-const { ENTER_SETTLES } = require('./stop-verdict.ts');
+import { ENTER_SETTLES } from './stop-verdict.ts';
 const CSI = /\x1b\[[0-?]*[ -/]*[@-~]/, OSC = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/, DCS = /\x1bP[^\x1b]*\x1b\\/;
 const CHARSET = /\x1b[()][A-Za-z0-9]/, ANY_OTHER_ESCAPE = /\x1b./;
 const ANSI = new RegExp([CSI, OSC, DCS, CHARSET, ANY_OTHER_ESCAPE].map((r) => r.source).join('|'), 'g');
@@ -587,7 +588,7 @@ function questionOnScreen(t) {
   return null;
 }
 
-const knownPrompts = require('./known-prompts.ts');
+import * as knownPrompts from './known-prompts.ts';
 const MENU_TEXT = 4000, KNOWN_RETRY = 2000;
 const MENU_WAIT = Number(process.env.RELAY_MENU_WAIT_MS) > 0 ? Number(process.env.RELAY_MENU_WAIT_MS) : 5 * 60 * 1000;
 const answeredFns = [];
@@ -634,7 +635,7 @@ function lookAtMenuOn(t, shown) {
   if (!known) t.knownTries = 0;
 }
 
-function notSafeToType(t, brief) {
+function notSafeToType(t, brief?) {
   if (!t || t.exited || t.stopped) return 'ended';
   if (pause.isPaused()) return 'paused';
   if (heldForUpdate(t, brief)) return 'restarting';
@@ -650,7 +651,7 @@ function notSafeToType(t, brief) {
   if (question) return question;
   return t.shown.includes(SIGN) ? null : 'no_prompt';
 }
-const { asTyped } = require('./typed.ts');
+import { asTyped } from './typed.ts';
 const CLEAR_PROMPT = '\x15';
 // Enter after a pause, since a TUI takes text and Enter that arrive together as a paste.
 const TYPE_SETTLE_DEFAULT = 300, TYPE_SETTLE_MAX = 60000;
@@ -659,7 +660,7 @@ function typeSettle(value) {
   return n >= 1 && n <= TYPE_SETTLE_MAX ? n : TYPE_SETTLE_DEFAULT;
 }
 const TYPE_SETTLE = typeSettle(process.env.RELAY_TYPE_SETTLE_MS);
-function typeIfSafe(t, text, wanted, done, brief) {
+function typeIfSafe(t, text, wanted, done, brief?) {
   const first = notSafeToType(t, brief);
   if (first) { done(first); return; }
   t.io.write(asTyped(text));
@@ -771,7 +772,7 @@ function noteHook(channel, ev) {
   if (t.refresh) advanceRefresh(t);
 }
 
-const leadRefresh = require('./lead-refresh.ts');
+import * as leadRefresh from './lead-refresh.ts';
 const refreshView = (t) => t && { lead: !!t.lead, running: !t.exited && !t.stopped, state: t.state, owesBrief: !!t.owesBrief, sessionId: t.sessionId };
 let refreshRuns = 0;
 const NOT_NOW = { paused: 'The room is paused. Resume it first.', typing: 'You have text typed in the Lead\'s prompt. Send it or clear it first.', menu: 'A menu is open in the Lead\'s session. Close it first.', no_hooks: 'No hooks reach this relay from the Lead, so it cannot tell when a turn ends.', settling: 'The Lead\'s screen is still changing. Try again in a few seconds.', working: 'The Lead is busy. Try again when its turn ends.' };
@@ -1021,7 +1022,7 @@ async function handle(req, res, channel, rest, ctx) {
     const body = await ctx.readJson(req);
     if (t.lead && !t.exited && body.lead !== true) { ctx.problem(res, 409, 'lead', LEAD_STOP_SAYS); return true; }
     t.stoppedBy = ctx.agent ? 'Lead' : 'you';
-    if (!ctx.agent && t.task) require('./tasks.js').stoppedByPerson(channel, t.task);
+    if (!ctx.agent && t.task) require('./tasks.ts').stoppedByPerson(channel, t.task);
     stop(t);
     ctx.send(res, 200, { ok: true }); return true;
   }
@@ -1073,4 +1074,6 @@ function agentFor(req) {
 const all = (channel) => [...termsOf(channel).values()].filter((t) => !t.exited);
 const everyone = () => [...channels.values()].flatMap((terms) => [...terms.values()].filter((t) => !t.exited));
 
-module.exports = { noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, isClosing: () => closing, isUpdating: () => updating(), DESKS: MAX_TERMINALS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, readRows, noteTyping, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
+const isClosing = () => closing;
+const isUpdating = () => updating();
+export { noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, isClosing, isUpdating, MAX_TERMINALS as DESKS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, readRows, noteTyping, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };

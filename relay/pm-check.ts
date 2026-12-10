@@ -3,13 +3,13 @@
 // newest running PM through relay/delivery.ts, so it is typed only when the PM is idle. Before that, it reads the
 // advice the PM already saved on the ticket. An answer is kept until it is used or the ticket is edited or moved,
 // whichever ticket Autopilot looks at, and a ticket with an answer is never checked again. Each later ask says
-// to wait, until the PM answers with ticket.ts advise (relay/tickets.js calls answered), or until
+// to wait, until the PM answers with ticket.ts advise (relay/tickets.ts calls answered), or until
 // pmCheckMinutes pass, or the PM goes. The check never blocks the room: with no PM, no answer in time, or
 // PM trust at Off, the answer is go, and the line in `said` tells why.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const config = require('./config.ts');
-const terminal = require('./terminal.js');
+const terminal = require('./terminal.ts');
 const delivery = require('./delivery.ts');
 const trust = require('./pm-trust.ts');
 import * as history from './ticket-history.ts';

@@ -15,8 +15,8 @@
 // Like the terminal, this answers only the room page and the sessions on this machine.
 'use strict';
 const fs = require('fs');
-const terminal = require('./terminal.js');
-const tasks = require('./tasks.js');
+const terminal = require('./terminal.ts');
+const tasks = require('./tasks.ts');
 const chat = require('./chat.ts');
 const pipeline = require('./pipeline.ts');
 const mainCi = require('./main-ci.js');

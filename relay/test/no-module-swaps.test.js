@@ -29,7 +29,7 @@ test('the scanner finds each way a test swaps a module, and nothing else', () =>
     "const config = require('../config.ts');\nconfig.get = () => 1;",
     "const p = require('../pipeline.ts');\nObject.assign(p, { on: () => true });",
     "require('../merge-hold.ts').unsavedWork = () => 0;",
-    "const tickets = require('../tickets.js'), chat = require('../chat.ts');\nObject.assign(chat, { announce() {} });",
+    "const tickets = require('../tickets.ts'), chat = require('../chat.ts');\nObject.assign(chat, { announce() {} });",
     "require.cache[require.resolve('../terminal.ts')] = { exports: {} };"
   ];
   for (const src of caught) assert.strictEqual(swapsOf(src).length, 1, 'caught: ' + src);

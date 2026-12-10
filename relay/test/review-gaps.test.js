@@ -1,6 +1,6 @@
 // Three gaps in how review news reaches the Dev (relay/pr-comments.ts), left from PR 37: a link told twice,
 // a note on the PR still owed when the task is Done, and news saved for a session that Bring back replaced.
-// relay/pr-comments.ts and relay/delivery.ts as they are, with a fake gh and a stand-in for relay/terminal.js
+// relay/pr-comments.ts and relay/delivery.ts as they are, with a fake gh and a stand-in for relay/terminal.ts
 // that holds each typing until the test lets it finish, as in relay/test/review-typing.test.js.
 'use strict';
 const fs = require('fs');
@@ -40,8 +40,8 @@ const fake = {
   all: () => sessions, leadOf: () => null, notSafeToType: (t) => (t ? null : 'ended'), onWork: () => {}, onEnd: () => {}, find: () => null,
   typeIfSafe: (t, text, wanted, done) => typing.push({ t, text, finish: () => { if (!wanted()) { done('dropped'); return; } entered.push({ t, text }); done(null); } }),
 };
-require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
-const tasks = require('../tasks.js');
+require('./fake-module.js').plant('terminal.ts', fake);
+const tasks = require('../tasks.ts');
 const delivery = require('../delivery.ts');
 const prComments = require('../pr-comments.ts');
 test.after(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));

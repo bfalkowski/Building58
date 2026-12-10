@@ -12,7 +12,7 @@ process.env.FAKE_GH_DIR = dir;
 process.env.GH_CMD = path.join(__dirname, 'fake-gh.js');
 process.env.RELAY_GH_BUDGET = 'off';
 process.env.RELAY_STATE_DIR = dir;
-const door = require('../gh.js');
+const door = require('../gh.ts');
 const pass = require('../github-pass.ts');
 const { writeAnswers } = require('./helpers.js');
 
@@ -112,7 +112,7 @@ test('a PR whose merge state changes is read again, though its updatedAt and hea
 
 test('under 100 calls the pass makes none, and with less than half left the timer waits longer', async () => {
   say([node(21)]);
-  const tasks = require('../tasks.js'), real = { channels: tasks.channels, list: tasks.list };
+  const tasks = require('./fake-module.js').swappable('tasks.ts'), real = { channels: tasks.channels, list: tasks.list };
   tasks.channels = () => ['c'];
   tasks.list = () => [{ pr: link(21), repo: undefined, state: 'building' }];
   try {

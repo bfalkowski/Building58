@@ -1,6 +1,6 @@
 'use strict';
 // A check of a remote never waits on a prompt: git's own is off, and ssh runs in batch mode unless
-// the person chose an ssh (relay/tasks.js askRemote, used by a task's base check and main-moves.js).
+// the person chose an ssh (relay/tasks.ts askRemote, used by a task's base check and main-moves.js).
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -13,7 +13,7 @@ Object.assign(process.env, {
   RELAY_TASKS_FILE: path.join(home, 'tasks.json'), RELAY_TICKET_HISTORY_FILE: path.join(home, 'ticket-history.json'), RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'),
   RELAY_SETTINGS_FILE: path.join(home, 'settings.json'), RELAY_REVIEW_POLL_SECONDS: '0',
 });
-const tasks = require('../tasks.js');
+const tasks = require('../tasks.ts');
 
 const SAVED = ['GIT_SSH_COMMAND', 'GIT_SSH'].map((k) => [k, process.env[k]]);
 const clean = () => { delete process.env.GIT_SSH_COMMAND; delete process.env.GIT_SSH; };

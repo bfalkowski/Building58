@@ -1,5 +1,5 @@
 // When relay/delivery.ts asks a session with no prompt on its screen to draw it again: relay/delivery.ts as it
-// is, with a stand-in for relay/terminal.js. The screen is what notSafeToType says, and redraw is counted.
+// is, with a stand-in for relay/terminal.ts. The screen is what notSafeToType says, and redraw is counted.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -24,7 +24,7 @@ const fake = {
   nudge: (t, text, wanted, done) => done(fake.notSafeToType(t)),
   redraw: (t) => redrawn.push(t.id),
 };
-require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
+require('./fake-module.js').plant('terminal.ts', fake);
 const delivery = require('../delivery.ts');
 const tell = (t, key) => delivery.save('test', { key, terminal: t.id, sessionId: t.sessionId, text: 'News for you.' });
 const count = (id) => redrawn.filter((x) => x === id).length;

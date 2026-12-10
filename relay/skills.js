@@ -2,7 +2,7 @@
 // skills group). A role is 'lead', 'dev', 'reviewer', 'pm', 'manager', 'coo' or 'security'.
 //
 // A model setting is a Claude Code model name or alias, such as opus or claude-sonnet-4-5. Empty means
-// no --model flag, so the session runs on the person's own default. relay/terminal.js adds it only when
+// no --model flag, so the session runs on the person's own default. relay/terminal.ts adds it only when
 // it starts a new session for that role, never on --resume.
 //
 // A role's skills are its coded ones (STEPS, without optional) and the extra ones typed in Settings, by
@@ -16,7 +16,7 @@
 // slash(role, name, { any: true }) names an installed skill even when a session could call it, and startWith
 // puts its command before the text. A brief told its step was typed leaves out "Start by running" for it and
 // keeps the step's note.
-// A Dev's ticket of kind bug, flaky or jam starts with tdd typed in, and not implement (FIX_KINDS, relay/tasks.js briefing):
+// A Dev's ticket of kind bug, flaky or jam starts with tdd typed in, and not implement (FIX_KINDS, relay/tasks.ts briefing):
 // slash(role, name, { always: true }) names the skill even when it is not on the role's list, and brief(role, { without })
 // leaves one skill out of the paragraph, so implement's step is not told twice. When tdd is not installed, implement starts it as before.
 //

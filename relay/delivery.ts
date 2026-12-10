@@ -1,5 +1,5 @@
 // Saved delivery: a message for a session, kept on disk until it can be typed safely. It is typed only
-// when relay/terminal.js says nothing is going on in that session, and the check runs right before
+// when relay/terminal.ts says nothing is going on in that session, and the check runs right before
 // typing, because typed text can answer a permission prompt. It survives a relay restart, and finds a
 // session brought back with the same id. This is the only module that types a message into a session
 // for the relay, a first brief and a first prompt included. Refresh the Lead types its own steps, and
@@ -48,7 +48,7 @@
 // saved prompt moves to the new session.
 //
 // After a note goes in, the relay checks that the session took it up: that a hook said a turn began
-// within TOLD_CHECK. If not, it tries once more, or PROMPT_TRIES more for a first prompt (relay/terminal.js
+// within TOLD_CHECK. If not, it tries once more, or PROMPT_TRIES more for a first prompt (relay/terminal.ts
 // nudge: Enter if the note still shows, or the note typed again), and checks again after each. For TOLD_HOLD
 // (RELAY_TOLD_HOLD_MS, 15 seconds) after a note goes in, nothing else is typed into that session unless a hook
 // says its turn began, and then the turn holds the rest: a hook can come seconds after Enter, and a note typed
@@ -67,7 +67,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import * as state from './state.ts';
 import * as files from './store.ts';
-const terminal = require('./terminal.js');
+const terminal = require('./terminal.ts');
 const pause = require('./pause.js');
 import * as config from './config.ts';
 import { claim } from './lockfile.ts';
@@ -277,7 +277,7 @@ function sendNow(channel, key, done) {
 }
 
 const PROMPT_KEY = (id) => 'first-prompt ' + id;
-function promptOnce(channel, id, text, done, was) {
+function promptOnce(channel, id, text, done, was?) {
   const t = terminal.find(channel, id);
   if (!t || t.exited || t.stopped) { done('the session ended first'); return; }
   if (was && was !== id) drop(channel, PROMPT_KEY(was));

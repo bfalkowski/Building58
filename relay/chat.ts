@@ -30,14 +30,14 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { oneLine, noHidden } from './clean.ts';
-const gh = require('./gh.js');
+const gh = require('./gh.ts');
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import * as state from './state.ts';
 import * as files from './store.ts';
-const terminal = require('./terminal.js');
-const tasks = require('./tasks.js');
+const terminal = require('./terminal.ts');
+const tasks = require('./tasks.ts');
 import * as delivery from './delivery.ts';
 import { claim } from './lockfile.ts';
 

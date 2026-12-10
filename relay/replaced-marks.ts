@@ -7,7 +7,7 @@
 //   sweep(channel, all, update)  writes each change with update(channel, id, changes), one ticket at a
 //              time, so a failure stops at a ticket that is whole. It answers true when every write
 //              went through and false when one threw, so the caller tries again on the next listing.
-// Delete this file, its test and its call in relay/tickets.js once no stored ticket carries the mark.
+// Delete this file, its test and its call in relay/tickets.ts once no stored ticket carries the mark.
 
 function plan(all) {
   return all.filter((t) => t.mark === 'replaced').map((t) => {

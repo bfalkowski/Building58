@@ -15,8 +15,8 @@
 //   update(project, id, changes)  the changed ticket, or null if there is no such ticket
 //
 // A ticket: { id, title, body, status, priority, repo, base, createdBy, blockedBy: [id], createdAt, updatedAt }
-// A store only keeps tickets. The rules about them are in relay/tickets.js, and the checkout and
-// worker doing one are in relay/tasks.js, so none of that has to move when the store does.
+// A store only keeps tickets. The rules about them are in relay/tickets.ts, and the checkout and
+// worker doing one are in relay/tasks.ts, so none of that has to move when the store does.
 'use strict';
 const state = require('../state.ts');
 const files = require('../store.ts');

@@ -12,9 +12,9 @@ const require = createRequire(import.meta.url);
 import * as state from './state.ts';
 const files = require('./store.ts');
 const config = require('./config.ts');
-const tasks = require('./tasks.js');
+const tasks = require('./tasks.ts');
 const chat = require('./chat.ts');
-const gh = require('./gh.js');
+const gh = require('./gh.ts');
 const jams = require('./jams.js');
 const pipeline = require('./pipeline.ts');
 const failures = require('./failures.js');
@@ -47,7 +47,7 @@ async function knownTicket(channel, pr, p) {
     const task = tasks.list(channel).find((t) => t.pr === pr);
     const changed = (await gh.files(pr, p.head, task && task.repo)).map((f) => f.split('/').pop());
     if (tests.files.some((f) => changed.includes(f))) return null;
-    const found = plan.knownBy(await require('./tickets.js').listAll(channel), tests);
+    const found = plan.knownBy(await require('./tickets.ts').listAll(channel), tests);
     return found ? { id: found.id, tests: tests.names.slice(0, 3) } : null;
   })().catch((e) => { console.error('Flake check of ' + pr + ': ' + e.message); checked.delete(key); return null; });
   checked.set(key, asked);
@@ -64,7 +64,7 @@ async function rerun(channel, pr, p, found) {
   if (!got.done.length) return;
   pipeline.soon(pr);
   const checks = got.done.join(', '), test = found.tests.length ? ' (' + found.tests.map((t) => oneLine(t, 100)).join('; ') + ')' : '';
-  const tickets = require('./tickets.js');
+  const tickets = require('./tickets.ts');
   await tickets.noteAsRelay(channel, found.id, 'PR ' + numberOf(pr) + ' went red on ' + short(p.head) + ' only on this known flake: check ' + checks + test + '. The relay reran the failed job once. A second failure on the same commit is not rerun.');
   jams.record(channel, { kind: 'flake-blocks', ticket: found.id, pr, by: 'the relay', fix: oneLine('Reran the failed job of ' + numberOf(pr) + ' once: ' + checks + '. Known flake, ticket ' + found.id + '.', 200) });
   chat.announce(channel, 'The relay reran the failed job of PR ' + numberOf(pr) + ' once: ' + checks + '. It is the known flake on ticket ' + found.id + '.');
@@ -74,7 +74,7 @@ async function second(channel, pr, p, rec) {
   if (rec.second) return;
   rec.second = true; save();
   const checks = rec.checks.join(', ');
-  await require('./tickets.js').noteAsRelay(channel, rec.ticket, 'PR ' + numberOf(pr) + ' failed again on ' + short(p.head) + ' after the relay reran it once: check ' + checks + '. The relay does not rerun it again.');
+  await require('./tickets.ts').noteAsRelay(channel, rec.ticket, 'PR ' + numberOf(pr) + ' failed again on ' + short(p.head) + ' after the relay reran it once: check ' + checks + '. The relay does not rerun it again.');
   if (config.get('leadUnstick') && failures.shareFailure(channel, pr, rec.checks)) rec.shared = true;
   save();
   chat.announce(channel, 'PR ' + numberOf(pr) + ' failed again on ' + short(p.head) + ' after one rerun: ' + checks + '. ' + (rec.shared ? 'It went to the shared failure channel.' : 'It is on Needs you.'));

@@ -11,7 +11,7 @@ const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-usage
 Object.assign(process.env, { RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'), RELAY_SETTINGS_FILE: path.join(home, 'settings.json'), RELAY_PAUSE_FILE: path.join(home, 'pause.json'), RELAY_JAMS_FILE: path.join(home, 'jams.json'), RELAY_STATE_DIR: home });
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 const pause = require('../pause.js');
-const terminal = require('../terminal.js');
+const terminal = require('../terminal.ts');
 
 const later = () => new Date(Date.now() + 2 * 3600000);
 const clockOf = (d) => { const h = d.getHours(); return ((h + 11) % 12 + 1) + ':' + String(d.getMinutes()).padStart(2, '0') + (h < 12 ? 'am' : 'pm'); };

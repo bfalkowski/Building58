@@ -1,4 +1,4 @@
-// How the relay writes text into a session's prompt (relay/terminal.js). Claude Code reads keys about
+// How the relay writes text into a session's prompt (relay/terminal.ts). Claude Code reads keys about
 // 1024 bytes at a time, and was seen keeping only the last piece of a long message (T-34). Marked as one
 // paste, all of it arrives (2942 characters, with real Claude Code). So text from PASTE_FROM bytes up
 // goes in as a paste, and shorter text as keys, which always fit in one read. Bytes, not characters:

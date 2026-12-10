@@ -1,4 +1,4 @@
-// The Board: tickets from Triage to Done. The relay keeps them (relay/tickets.js), and what a
+// The Board: tickets from Triage to Done. The relay keeps them (relay/tickets.ts), and what a
 // card can do comes from there too. Agents' tickets wait in Triage until you approve them here.
 // The same script draws the Board on the room page and in its own tab (office/board.html, the
 // section with data-full). The rules both draw with are in office/board-model.js.

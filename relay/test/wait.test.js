@@ -10,7 +10,7 @@ const assert = require('node:assert');
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-wait-')));
 Object.assign(process.env, { HOME: home, RELAY_STATE_DIR: home });
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
-const tasks = require('../tasks.js');
+const tasks = require('../tasks.ts');
 
 const WAIT = path.join(__dirname, '..', 'wait.ts');
 const run = (args) => spawnSync(process.execPath, [WAIT, ...args], { encoding: 'utf8', timeout: 20000 });

@@ -2,7 +2,7 @@
 // ends, it writes the clear and no Enter. No relay, no fake claude, so no race with a real Enter.
 const test = require('node:test');
 const assert = require('node:assert');
-const terminal = require('../terminal.js');
+const terminal = require('../terminal.ts');
 
 const session = () => {
   const writes = [];

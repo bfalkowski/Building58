@@ -79,7 +79,7 @@ const SCHEMAS = {
     moveBlockers: { type: 'boolean', description: 'With "approve" on a replace or merge: make the Triage and Ready tickets that wait for the ticket wait for the proposal\'s tickets instead.' }
   }, ['decision'], { examples: [{ decision: 'approve', moveBlockers: true }] }),
   TicketMoved: okWith({ ticket: ref('Ticket'), movedBlockers: list(S({ description: 'A ticket whose blocker moved.' })) }, ['ticket']),
-  NewTicketNote: obj({ text: S({ minLength: 1, maxLength: 2000 }) }, ['text'], { examples: [{ text: 'The cause is in relay/tickets.js, not relay/tasks.js. Run bun run test first.' }] }),
+  NewTicketNote: obj({ text: S({ minLength: 1, maxLength: 2000 }) }, ['text'], { examples: [{ text: 'The cause is in relay/tickets.ts, not relay/tasks.ts. Run bun run test first.' }] }),
   TicketEdit: obj({
     title: S({ minLength: 1, maxLength: 80 }),
     body: S({ maxLength: 8000 }),

@@ -6,7 +6,7 @@ import fs from 'fs';
 const NICE = 10;
 const FOUND = ['/usr/bin/nice', '/bin/nice'];
 
-function lowered(role, cmd, found) {
+function lowered(role, cmd, found?) {
   if (role !== 'dev') return cmd;
   const bin = (found || FOUND).find((p) => fs.existsSync(p));
   return bin ? [bin, '-n', String(NICE), ...cmd] : cmd;

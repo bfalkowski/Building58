@@ -3,7 +3,7 @@
 // the task, so it stays through a relay restart and through Clean up, which removes the task.
 //
 //
-// Names. The relay picks the person each session is (relay/seats.ts, through relay/terminal.js). This
+// Names. The relay picks the person each session is (relay/seats.ts, through relay/terminal.ts). This
 // file keeps each name against its session id the moment the relay gives it, so a restart shows the
 // same name, and a session that has ended keeps its name. No page can change it.
 //
@@ -14,7 +14,7 @@ const require = createRequire(import.meta.url);
 import fs from 'fs';
 import * as state from './state.ts';
 const files = require('./store.ts');
-const terminal = require('./terminal.js');
+const terminal = require('./terminal.ts');
 import { claim } from './lockfile.ts';
 
 const FILE = state.file('ticket-history.json', 'RELAY_TICKET_HISTORY_FILE');
@@ -55,7 +55,7 @@ function nameSession(channel, sessionId, name) {
 }
 if (terminal.onNamed) terminal.onNamed((channel, t) => nameSession(channel, t.sessionId, t.who));
 
-function add(channel, ticket, entry, session) {
+function add(channel, ticket, entry, session?) {
   const id = ticket && (ticket.ticket || ticket.id), at = ticket && (ticket.ticketAt || ticket.createdAt);
   if (!id || !/^[\w-]{1,64}$/.test(String(id))) return;
   const e = Object.assign({ at: new Date().toISOString() }, entry);

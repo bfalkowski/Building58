@@ -10,7 +10,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const config = require('./config.ts');
-const terminal = require('./terminal.js');
+const terminal = require('./terminal.ts');
 const jams = require('./jams.js');
 import { oneLine } from './clean.ts';
 const { JAM_KINDS } = require('./metrics-plan.ts');

@@ -1,4 +1,4 @@
-// The environment the relay gives each Claude Code session it starts (relay/terminal.js), and the same
+// The environment the relay gives each Claude Code session it starts (relay/terminal.ts), and the same
 // thing as names only, for the security officer (relay/access.js). One list, so the report says what
 // the sessions really get.
 //

@@ -1,12 +1,12 @@
 // The manager's seat: the room keeps one manager session running, as it does the PM, and starts it again when it ends.
-// It takes one of the three desks kept for the Lead, the PM and the manager (relay/terminal.js), so workers keep six.
+// It takes one of the three desks kept for the Lead, the PM and the manager (relay/terminal.ts), so workers keep six.
 // Its token reaches only what the watch and the brake need (relay/token-routes.ts). A start that fails is tried
 // again after RETRY_MS, with a longer wait each time, up to MAX_WAIT_MS. A seat that ends within STABLE_MS of
 // starting counts as a failed try. The count clears only after one ran that long. Nothing starts while the relay
 // closes or an update is under way. RELAY_MANAGER_SEAT=0 turns it off.
 'use strict';
 const path = require('path');
-const terminal = require('./terminal.js');
+const terminal = require('./terminal.ts');
 const delivery = require('./delivery.ts');
 const { managerBrief } = require('./manager-brief.js');
 

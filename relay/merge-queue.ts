@@ -1,7 +1,7 @@
 // GitHub's merge queue, for Autopilot's merge (relay/autopilot.js). When the repo requires a queue,
 // gh pr merge --merge does not merge: it adds the PR to the queue, which tests it merged with everything
 // ahead of it and merges it only if that passes. gh pr view cannot say whether a PR is in the queue, so
-// inQueue() asks GraphQL for isInMergeQueue of that one PR, through the one door (relay/gh.js).
+// inQueue() asks GraphQL for isInMergeQueue of that one PR, through the one door (relay/gh.ts).
 //   true   the PR is in the queue
 //   false  it is not
 //   null   gh did not answer, or sent something unreadable, so nothing is known
@@ -10,7 +10,7 @@
 // that is OPEN and no longer in the queue was removed by it. relay/test/autopilot-queue.test.js checks it.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const door = require('./gh.js');
+const door = require('./gh.ts');
 
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;
 const QUERY = 'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){isInMergeQueue}}}';

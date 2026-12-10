@@ -7,8 +7,8 @@
 // Like the tickets routes, this is only for the room page on this computer, and only with the terminal on.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const terminal = require('./terminal.js');
-const tickets = require('./tickets.js');
+const terminal = require('./terminal.ts');
+const tickets = require('./tickets.ts');
 const floor = require('./floor.js');
 
 const EVERY_MS = 1000;

@@ -20,7 +20,7 @@ function root(env?) {
   const given = e.RELAY_STATE_DIR;
   return path.join(given ? path.resolve(given.replace(/^~(?=$|[\\/])/, os.homedir())) : path.join(os.homedir(), '.office-world'), 'worktrees');
 }
-const dirFor = (repo, env) => path.join(root(env), path.basename(repo));
+const dirFor = (repo, env?) => path.join(root(env), path.basename(repo));
 const real = (p) => { try { return fs.realpathSync(p); } catch (e) { return p; } };
 function under(base, cwd) {
   for (const b of new Set([base, real(base)])) {

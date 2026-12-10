@@ -15,7 +15,7 @@ process.env.RELAY_GH_BUDGET = 'off';
 const PR = 'https://github.com/o/r/pull/7';
 const say = (more) => writeAnswers(dir, JSON.stringify(Object.assign({ prs: { [PR]: { state: 'OPEN', headRefOid: 'abc', statusCheckRollup: [] } } }, more)));
 say({});
-const door = require('../gh.js');
+const door = require('../gh.ts');
 const calls = () => (fs.existsSync(path.join(dir, 'calls.log')) ? fs.readFileSync(path.join(dir, 'calls.log'), 'utf8') : '').split('\n').filter((l) => l.startsWith('pr view'));
 
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));

@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 import fs from 'fs';
 import * as state from './state.ts';
 const files = require('./store.ts');
-const tasks = require('./tasks.js');
+const tasks = require('./tasks.ts');
 
 const FILE = () => state.file('update-steps.json', 'RELAY_UPDATE_STEPS_FILE');
 const LIMIT = () => Math.min(100, Math.max(1, Math.floor(Number(process.env.RELAY_UPDATE_STEPS)) || 20));

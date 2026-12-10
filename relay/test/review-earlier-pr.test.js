@@ -10,7 +10,7 @@ process.env.RELAY_GH_FRESH_MS = '0';
 const test = require('node:test');
 const assert = require('node:assert');
 const history = require('../review-history.ts');
-const door = require('../gh.js');
+const door = require('../gh.ts');
 const { writeAnswers } = require('./helpers.js');
 
 const NOW = 'https://github.com/acme/widgets/pull/52', OLD = 'https://github.com/acme/widgets/pull/9';

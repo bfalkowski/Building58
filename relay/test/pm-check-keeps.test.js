@@ -9,7 +9,7 @@ const assert = require('node:assert');
 
 process.env.RELAY_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-check-keeps-'));
 process.env.RELAY_PM_CHECK_MS = '60000';
-const terminal = require('../terminal.js');
+const terminal = require('./fake-module.js').swappable('terminal.ts');
 const { fake } = require('./fake-module.js');
 const history = require('../ticket-history.ts');
 const pmCheck = require('../pm-check.ts');

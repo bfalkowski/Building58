@@ -546,7 +546,7 @@ test('github: GitHub does not move updated_at for a blocker change, so the defau
 });
 
 test('github: every call of the store is counted by the one door, and a paused budget stops the refresh', async () => {
-  const door = require('../gh.js');
+  const door = require('../gh.ts');
   const s = github.open({ repo: 'p=o/r', gh: fakeGh, cacheMs: 0, folder: '/home/repo', keyFile: path.join(onGithub().dir, 'key') });
   const before = door.made();
   await s.create('p', { title: 'A', body: 'B', status: 'triage', priority: 'low', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] });

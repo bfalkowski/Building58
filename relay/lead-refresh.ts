@@ -1,5 +1,5 @@
 // Refresh the Lead: it writes its handoff notes, then /clear gives it a new, small conversation, the
-// relay types its brief again, and it reads the notes back. relay/terminal.js runs these steps and
+// relay types its brief again, and it reads the notes back. relay/terminal.ts runs these steps and
 // types each one with its own safe typing. Plain functions, so the tests can run them.
 import path from 'path';
 import * as state from './state.ts';

@@ -1,5 +1,5 @@
 // News that arrives while the relay is typing older news to the Dev: relay/pr-comments.ts and
-// relay/delivery.ts as they are, with a stand-in for relay/terminal.js that holds each typing until
+// relay/delivery.ts as they are, with a stand-in for relay/terminal.ts that holds each typing until
 // the test lets it finish. A typing finishes the way terminal.typeIfSafe does: Enter only if the
 // delivery is still wanted, otherwise the text is taken back out.
 'use strict';
@@ -31,8 +31,8 @@ const fake = {
   all: () => sessions, leadOf: () => null, notSafeToType: (t) => (t ? null : 'ended'), onWork: () => {}, onEnd: () => {}, find: () => null,
   typeIfSafe: (t, text, wanted, done) => typing.push({ t, text, finish: () => { if (!wanted()) { done('dropped'); return; } entered.push({ t, text }); done(null); } }),
 };
-require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
-const tasks = require('../tasks.js');
+require('./fake-module.js').plant('terminal.ts', fake);
+const tasks = require('../tasks.ts');
 const prComments = require('../pr-comments.ts');
 // A gh call still running when the tests end can write calls.log as the folder goes, so removing it tries again.
 test.after(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));

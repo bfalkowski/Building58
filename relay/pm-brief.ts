@@ -1,4 +1,4 @@
-// The PM's brief: what a PM session is told when the person gives it an idea (relay/tickets.js,
+// The PM's brief: what a PM session is told when the person gives it an idea (relay/tickets.ts,
 // askPm). It is plain text with no state.
 import { WORDING_TICKET } from './autopilot-plan.ts';
 

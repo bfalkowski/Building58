@@ -1,5 +1,5 @@
 // A ticket whose merged PR says "part N of M" is one part of a split. It is not done until the
-// parts after it are tickets on the Board, so lost work cannot look finished. Pure: relay/tickets.js
+// parts after it are tickets on the Board, so lost work cannot look finished. Pure: relay/tickets.ts
 // reads the PR text and the Board and asks here.
 import { oneLine } from './clean.ts';
 

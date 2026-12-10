@@ -20,7 +20,7 @@
 // A last sentence names ticket.ts fix, which lifts a Dev's push hold the Lead agrees with (T-385).
 // The path is said relative to ticket.ts, whose full path is already in the brief.
 //
-// A Dev posts "@Lead ... needs a bake" on its ticket before it builds (relay/tasks.js, 1148). No session can run a bake and the
+// A Dev posts "@Lead ... needs a bake" on its ticket before it builds (relay/tasks.ts, 1148). No session can run a bake and the
 // Lead has no route to Needs you, so the brief tells the Lead to post @Manager on that chat. The manager decides if the person
 // must know (relay/manager-brief.js). The line costs about 72 bytes of the budget above.
 //

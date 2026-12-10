@@ -203,7 +203,7 @@ function liveViews(channel: string): Live {
 
 async function handle(req: any, res: any, channel: string, rest: string, ctx: any): Promise<boolean> {
   if (rest !== '/about') return false;
-  const deny = relayRequire('./terminal.js').localOnly(req, ctx.port);
+  const deny = relayRequire('./terminal.ts').localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (ctx.agent) { ctx.problem(res, 401, 'person_only', 'Only the person reads About this room.'); return true; }
   if (req.method !== 'GET') { ctx.problem(res, 405, 'method', 'GET reads About this room.'); return true; }

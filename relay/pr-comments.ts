@@ -33,14 +33,14 @@ const require = createRequire(import.meta.url);
 import { oneLine } from './clean.ts';
 import path from 'path';
 import { execFile } from 'child_process';
-const tasks = require('./tasks.js');
-const terminal = require('./terminal.js');
+const tasks = require('./tasks.ts');
+const terminal = require('./terminal.ts');
 const delivery = require('./delivery.ts');
 const chat = require('./chat.ts');
 import * as sessionPrs from './session-prs.ts';
 const stuckLog = require('./stuck.js');
 
-const door = require('./gh.js');
+const door = require('./gh.ts');
 const GH_LIMIT = 20000;
 const config = require('./config.ts');
 const TICK = 2000;

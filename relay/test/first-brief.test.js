@@ -1,4 +1,4 @@
-// A session's first brief through relay/delivery.ts, with a stand-in for relay/terminal.js, as in
+// A session's first brief through relay/delivery.ts, with a stand-in for relay/terminal.ts, as in
 // relay/test/told-stuck.test.js. The test plays the hooks by setting what terminal.noteHook would.
 // A first brief is in only once a turn begins after it, and stays saved until then.
 'use strict';
@@ -24,7 +24,7 @@ const fake = {
   typeIfSafe: (t, text, wanted, done) => { const p = fake.notSafeToType(t); if (p) { done(p); return; } typed.push({ id: t.id, text }); done(null); },
   nudge: (t, text, wanted, done) => done('working'),
 };
-require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
+require('./fake-module.js').plant('terminal.ts', fake);
 const delivery = require('../delivery.ts');
 
 const startsTurn = (t) => { t.turnAt = Date.now(); t.state = 'working'; t.stuck = null; };  // UserPromptSubmit
@@ -105,7 +105,7 @@ function relayRun(file, { sessions: list, act, ms }) {
       typeIfSafe: (t, text, wanted, done) => { typed.push({ id: t.id, text }); done(null); },
       nudge: (t, text, wanted, done) => done('working'),
     };
-    require.cache[require.resolve('./relay/terminal.js')] = { id: 'terminal', filename: require.resolve('./relay/terminal.js'), loaded: true, exports: fake };
+    require.cache[require.resolve('./relay/terminal.ts')] = { id: 'terminal', filename: require.resolve('./relay/terminal.ts'), loaded: true, exports: fake };
     const delivery = require('./relay/delivery.ts');
     const on = (what) => told.push(what);
     const t = sessions[0];

@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const tasks = require('../tasks.js');
+const tasks = require('../tasks.ts');
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-brief-repo-')));
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));

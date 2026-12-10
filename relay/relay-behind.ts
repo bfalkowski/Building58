@@ -6,7 +6,7 @@
 // checked out main since, only for a main that moved past it, and it tries again to file that commit's ticket (relay/rollback-ticket.ts).
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const tasks = require('./tasks.js');
+const tasks = require('./tasks.ts');
 const update = require('./update.ts');
 const rollback = require('./rollback.ts');
 

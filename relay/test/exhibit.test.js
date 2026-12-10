@@ -17,7 +17,7 @@ function withGh(answers) {
   writeAnswers(dir, JSON.stringify(answers));
   process.env.GH_CMD = path.join(__dirname, 'fake-gh.js');
   process.env.FAKE_GH_DIR = dir;
-  delete require.cache[require.resolve('../gh.js')];
+  delete require.cache[require.resolve('../gh.ts')];
   delete require.cache[require.resolve('../exhibit.js')];
   return { exhibit: require('../exhibit.js'), calls: () => fs.readFileSync(path.join(dir, 'calls.log'), 'utf8') };
 }

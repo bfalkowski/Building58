@@ -8,7 +8,7 @@ const assert = require('node:assert');
 const { ROOT, bun } = require('./helpers.js');
 
 const handled = () => {
-  const src = fs.readFileSync(path.join(ROOT, 'relay', 'terminal.js'), 'utf8');
+  const src = fs.readFileSync(path.join(ROOT, 'relay', 'terminal.ts'), 'utf8');
   const from = src.indexOf('function noteHook(channel, ev)');
   const body = src.slice(from, src.indexOf('\n}\n', from));
   const names = new Set();

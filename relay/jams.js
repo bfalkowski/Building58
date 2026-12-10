@@ -12,7 +12,7 @@
 'use strict';
 const state = require('./state.ts');
 const files = require('./store.ts');
-const terminal = require('./terminal.js');
+const terminal = require('./terminal.ts');
 const { oneLine } = require('./clean.ts');
 const { claim } = require('./lockfile.ts');
 const config = require('./config.ts');

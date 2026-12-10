@@ -3,7 +3,7 @@
 // terminal output: no relay, no fake claude.
 const test = require('node:test');
 const assert = require('node:assert');
-const terminal = require('../terminal.js');
+const terminal = require('../terminal.ts');
 const screens = require('../screen.ts');
 
 const MENU = 'Do you want to proceed?\r\n❯ 1. Yes\r\n  2. No\r\nEnter to confirm · Esc to cancel';

@@ -28,7 +28,7 @@ The numbers are small, and the last section says what they cannot show.
 How a later fix was looked for, for each PR: a later merged PR within 7 days that names it, a bug or
 jam ticket that names it, a revert, a red main on its merge, and a later PR that fixes the same files
 under a fix title. A file overlap alone was not enough, because files such as relay/autopilot.js and
-relay/tasks.js change in most PRs. A PR that only names another PR as the place a jam happened is not a
+relay/tasks.ts change in most PRs. A PR that only names another PR as the place a jam happened is not a
 fix for it. The evidence is in the tickets and PRs named in the tables.
 
 ## The 25 needs_person PRs

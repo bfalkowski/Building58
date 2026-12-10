@@ -6,7 +6,7 @@
 // keeps such a comment from waking the Dev.
 // read(link, cwd, head) -> the same, or null with no stored exhibit for that head, or { failed } when gh could not say.
 'use strict';
-const gh = require('./gh.js');
+const gh = require('./gh.ts');
 
 const MARK = '<!-- exhibit:pr-summary -->';
 const BRANCH = 'exhibit-data';

@@ -1,5 +1,5 @@
 // The PM's seat (relay/pm-seat.js): the room keeps one PM running and starts it again when it ends, and
-// workers have six of the nine desks, because the Lead, the PM and the manager keep three (relay/terminal.js).
+// workers have six of the nine desks, because the Lead, the PM and the manager keep three (relay/terminal.ts).
 'use strict';
 const fs = require('fs');
 const path = require('path');

@@ -20,7 +20,7 @@
 // (RELAY_METRICS_MOVES_LIMIT_MS), at which Metrics gives up and aborts the read it started, so the other numbers still come back and a hung ticket store never holds a load.
 // The DORA measures come from the Update record (relay/updates.ts), made by relay/dora.ts.
 // It reads the rest from Autopilot's run records (relay/autopilot.js), the COO's store (relay/coo.ts) and
-// the tasks (relay/tasks.js). Like the terminal, it answers only the room page on this machine.
+// the tasks (relay/tasks.ts). Like the terminal, it answers only the room page on this machine.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import fs from 'fs';
@@ -28,8 +28,8 @@ import path from 'path';
 import os from 'os';
 import * as state from './state.ts';
 const files = require('./store.ts');
-const terminal = require('./terminal.js');
-const tasks = require('./tasks.js');
+const terminal = require('./terminal.ts');
+const tasks = require('./tasks.ts');
 const autopilot = require('./autopilot.js');
 import * as coo from './coo.ts';
 const mainCi = require('./main-ci.js');

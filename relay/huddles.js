@@ -11,12 +11,12 @@ const { oneLine, noHidden } = require('./clean.ts');
 const { execFile } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
-const terminal = require('./terminal.js');
-const tasks = require('./tasks.js');
+const terminal = require('./terminal.ts');
+const tasks = require('./tasks.ts');
 const delivery = require('./delivery.ts');
 const { livenessOf } = require('./liveness.ts');
 
-const door = require('./gh.js');
+const door = require('./gh.ts');
 const GH_LIMIT = 10000, GIT_LIMIT = 5000;
 const config = require('./config.ts');
 const ANSWER_LIMIT = () => config.get('huddleAnswerSeconds') * 1000;
