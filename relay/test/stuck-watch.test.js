@@ -10,12 +10,13 @@ process.env.RELAY_STUCK_FILE = path.join(os.tmpdir(), 'stuck-watch-' + process.p
 process.env.RELAY_STUCK_WATCH_HOLD_MS = '30000';
 const saved = [], pending = [];
 let seats = [], board = [];
-const fake = (name, exports) => { require.cache[require.resolve(name)] = { id: name, filename: require.resolve(name), loaded: true, exports }; };
+const { plant } = require('./fake-module.js');
+const fake = (name, exports) => plant(name.replace(/^\.\.\//, ''), exports);
 fake('../terminal.js', { leadOf: () => ({ id: 'lead' }), onEnd() {}, all: () => [] });
 fake('../tasks.js', { channels: () => ['t'], list: () => [], events: new (require('events'))() });
-fake('../delivery.js', { pending: () => pending, save: (c, d) => { saved.push(d); pending.splice(0, pending.length, d); }, drop() {}, onStuck() {} });
+fake('../delivery.ts', { pending: () => pending, save: (c, d) => { saved.push(d); pending.splice(0, pending.length, d); }, drop() {}, onStuck() {} });
 fake('../failures.js', { rooms: () => [], leadLines: () => [] });
-fake('../config.js', { get: (n) => (n === 'leadCheckMinutes' ? 60 : n === 'pmTalkMinutes' ? 30 : false), every() {}, onChange() {} });
+fake('../config.ts', { get: (n) => (n === 'leadCheckMinutes' ? 60 : n === 'pmTalkMinutes' ? 30 : false), every() {}, onChange() {} });
 fake('../needs-you.js', { seatsOf: () => seats });
 fake('../tickets.js', { listAll: async () => board });
 const stuck = require('../stuck.js');
@@ -89,13 +90,12 @@ test('a PM that was talked to lately, or has tickets waiting, is not raised', as
 });
 
 test('a board that cannot be read raises no idle PM, and the other cases are still watched and cleared', async () => {
-  const listAll = require('../tickets.js').listAll;
-  require('../tickets.js').listAll = async () => { throw new Error('store down'); };
+  fake('../tickets.js', { listAll: async () => { throw new Error('store down'); } });
   try {
     stuck.raise('t', { kind: 'menu-open', id: 'menu bbbbbbbbbbbb', text: 'old' });
     seats = [seat({ role: 'PM', since: NOW - 31 * 60000 }), seat({ terminal: 'cccccccccccc', stuckJobs: [{ pid: 7, command: 'sleep 9', minutes: 31 }] })];
     await watch.look('t', NOW);
     await watch.look('t', NOW + 31000);
     assert.deepStrictEqual(items(), ['stuck-job lead']);
-  } finally { require('../tickets.js').listAll = listAll; }
+  } finally { fake('../tickets.js', { listAll: async () => board }); }
 });

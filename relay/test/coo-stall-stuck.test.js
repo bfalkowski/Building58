@@ -8,11 +8,12 @@ const path = require('path');
 
 process.env.RELAY_STUCK_FILE = path.join(os.tmpdir(), 'coo-stall-stuck-' + process.pid + '.json');
 process.env.RELAY_COO_FILE = path.join(os.tmpdir(), 'coo-stall-coo-' + process.pid + '.json');
-const fake = (name, exports) => { require.cache[require.resolve(name)] = { id: name, filename: require.resolve(name), loaded: true, exports }; };
+const { plant } = require('./fake-module.js');
+const fake = (name, exports) => plant(name.replace(/^\.\.\//, ''), exports);
 let live = [];
 fake('../terminal.js', { all: () => live, everyone: () => [], onEnd() {}, leadOf: () => null });
 fake('../tasks.js', { channels: () => [], list: () => [], events: new (require('events'))() });
-fake('../delivery.js', { pending: () => [], onStuck() {} });
+fake('../delivery.ts', { pending: () => [], onStuck() {} });
 fake('../tickets.js', {});
 const stuck = require('../stuck.js');
 const coo = require('../coo.ts');

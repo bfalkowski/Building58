@@ -4,7 +4,7 @@
 // an idle one open. forReview picks the one session a review that waits for a desk stops (relay/reviews.js).
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const config = require('./config.js');
+const config = require('./config.ts');
 const { jobsOf, jobWords } = require('./liveness.ts');
 const PM_TALK = () => config.get('pmTalkMinutes') * 60 * 1000;
 const ENTER_SETTLES = 3000;

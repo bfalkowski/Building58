@@ -1,5 +1,5 @@
 // News that arrives while the relay is typing older news to the Dev: relay/pr-comments.ts and
-// relay/delivery.js as they are, with a stand-in for relay/terminal.js that holds each typing until
+// relay/delivery.ts as they are, with a stand-in for relay/terminal.js that holds each typing until
 // the test lets it finish. A typing finishes the way terminal.typeIfSafe does: Enter only if the
 // delivery is still wanted, otherwise the text is taken back out.
 'use strict';

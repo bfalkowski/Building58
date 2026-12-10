@@ -10,7 +10,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { oneLine } from './clean.ts';
-const trust = require('./pm-trust.js');
+const trust = require('./pm-trust.ts');
 
 const ANSWERS = ['start', 'first', 'not-needed', 'duplicate', 'part-of'];
 const MAX_BOARD = 60;

@@ -12,7 +12,7 @@
 //     land after the merge.
 //     A running job alone holds nothing while the push hold covers the PR's head (relay/push-hold.ts): the
 //     latest verdict says merge for that head, so the Dev cannot push, and a job cannot change what merges.
-//   - Was the Dev told something (t.toldAt, set by relay/delivery.js when it types a note) after its
+//   - Was the Dev told something (t.toldAt, set by relay/delivery.ts when it types a note) after its
 //     last turn began (t.turnAt)? Then the review news is delivered, so task.reviews.pending is empty,
 //     but its hooks still say idle until its UserPromptSubmit hook comes, about a second later, and it is
 //     not stuck until RELAY_TOLD_CHECK_MS has passed (T-238). It is about to start, so wait, but only for
@@ -28,14 +28,15 @@
 // holdOf(task, dev, now) -> null, or { act, why }, with a reason word when act is 'person'. act is 'wait'
 // while the Dev may still push, and 'person' when nothing will: the Dev is idle or gone with work its PR
 // does not hold.
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const { execFile, execFileSync } = require('child_process');
-const { livenessOf, jobWords } = require('./liveness.ts');
-const config = require('./config.js');
-const { TOLD_HOLD } = require('./stop-verdict.ts');
-const pushHold = require('./push-hold.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import path from 'path';
+import { execFile, execFileSync } from 'child_process';
+import { livenessOf, jobWords } from './liveness.ts';
+import * as config from './config.ts';
+import { TOLD_HOLD } from './stop-verdict.ts';
+import * as pushHold from './push-hold.ts';
 const icloudCopies = require('./icloud-copies.js');
 
 function onPrHead(git, head) {
@@ -126,4 +127,4 @@ function holdOf(task, dev, now, unsaved = unsavedWork, head = null) {
   return null;
 }
 
-module.exports = { holdOf, unsavedWork, unpushedIn, changesWorkflows, UNPUSHED };
+export { holdOf, unsavedWork, unpushedIn, changesWorkflows, UNPUSHED };

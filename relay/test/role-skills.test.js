@@ -1,4 +1,4 @@
-// Each role's skills, set in Settings (relay/config.js, relay/skills.js): a brief names the ones on its
+// Each role's skills, set in Settings (relay/config.ts, relay/skills.js): a brief names the ones on its
 // list that are installed, #office says once which are missing and how to install them, and a bad list
 // is refused. A fake ~/.claude (CLAUDE_CONFIG_DIR) holds the plugins, laid out as Claude Code keeps them.
 'use strict';

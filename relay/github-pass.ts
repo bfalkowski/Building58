@@ -7,7 +7,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const tasks = require('./tasks.js');
-const config = require('./config.js');
+const config = require('./config.ts');
 const gh = require('./gh.js');
 
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;

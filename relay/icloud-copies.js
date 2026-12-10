@@ -4,7 +4,7 @@
 //                    folder above them, is a tracked name plus " N" before the extension. A file git ignores is
 //                    not listed, and a tracked file is never one.
 //   isCopy(file, tracked) -> whether one path is such a copy of a path in the Set tracked.
-// The merge hold (relay/merge-hold.js) leaves them out of "uncommitted changes", eslint.config.js leaves them out
+// The merge hold (relay/merge-hold.ts) leaves them out of "uncommitted changes", eslint.config.js leaves them out
 // of lint, and Needs you names them, with a button that moves them away.
 //   note(dir, files) and seen(dir) keep what the last look found, so Needs you asks git nothing.
 //   moveAway(dir) -> { moved, to } moves each copy under <git dir>/icloud-copies/<time>/ with its folders kept, so

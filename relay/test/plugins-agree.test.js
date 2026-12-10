@@ -1,5 +1,5 @@
 // One list of plugins: plugins.json, .claude/settings.json (Claude Code offers them in a trusted folder), the
-// ROOM_PLUGINS default in .env.example (a container installs them) and the skills relay/config.js names for each
+// ROOM_PLUGINS default in .env.example (a container installs them) and the skills relay/config.ts names for each
 // role must agree, so a machine gets what the briefs use. The weekly update check runs from the workflow in docs.
 'use strict';
 const fs = require('fs');
@@ -7,7 +7,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const plugins = require('../plugins.ts');
-const config = require('../config.js');
+const config = require('../config.ts');
 
 const root = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
@@ -35,7 +35,7 @@ test('every plugin in the list is pinned to a version and a commit, in a marketp
   }
 });
 
-test('each skill relay/config.js names for a role is in a plugin of the list, and each plugin is used', () => {
+test('each skill relay/config.ts names for a role is in a plugin of the list, and each plugin is used', () => {
   const names = new Set(list.plugins.map((p) => p.name));
   const used = new Set();
   for (const s of config.SETTINGS.filter((x) => x.kind === 'skills')) {

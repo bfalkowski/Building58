@@ -37,7 +37,7 @@
 // An update holds every first brief (a task's, the Lead's, and every first prompt) only while it
 // restarts, not while it waits for a quiet moment, which can take hours (T-147, T-299, T-198). Other
 // saved messages it holds while it waits only for RELAY_UPDATE_HOLD_MS (Settings) from when the wait
-// began, then they go in and the update waits for their turns (relay/update.js).
+// began, then they go in and the update waits for their turns (relay/update.ts).
 // A first prompt (promptOnce) for a reviewer, the PM or the COO is a first brief saved until a turn
 // begins, with two differences. It gives up if it was not typed within RELAY_READY_LIMIT
 // (Settings), counted again from when a relay comes back, or if its session ends while the relay runs. And it is tried PROMPT_TRIES times before
@@ -55,7 +55,7 @@
 // then sits unsent in the prompt while the turn counts for it (T-353). The hold covers a newer note with the same key as the one just typed, since it replaces that note in the saved list but not in the prompt, where the two would go in as one prompt. If it still has not started, the session is stuck
 // (t.stuck: when it was told, and why where the relay can tell), the Floor says so, and the relay
 // stops trying and leaves it to the person. When a note goes in, t.toldAt says when, so the merge hold
-// (relay/merge-hold.js) can wait for a Dev told news whose turn has not begun yet (T-238). Nothing else is typed into a session while it is stuck. The note is saved again for that session id, so Bring back gets it, but a
+// (relay/merge-hold.ts) can wait for a Dev told news whose turn has not begun yet (T-238). Nothing else is typed into a session while it is stuck. The note is saved again for that session id, so Bring back gets it, but a
 // turn that begins in the stuck session itself drops it: that session has it already.
 //   onStuck(fn)  fn (channel, t) runs when a session becomes stuck
 //
@@ -63,14 +63,15 @@
 // restart can keep only output with no prompt mark in it, and then notSafeToType says no_prompt for good.
 // So when a saved message has waited REDRAW_AFTER on a screen with no prompt, the relay asks the session to
 // draw its screen again (terminal.redraw), at most once each REDRAW_EVERY for one session.
-'use strict';
-const state = require('./state.ts');
-const files = require('./store.js');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import * as state from './state.ts';
+import * as files from './store.ts';
 const terminal = require('./terminal.js');
 const pause = require('./pause.js');
-const config = require('./config.js');
-const { claim } = require('./lockfile.ts');
-const { TOLD_CHECK, TOLD_HOLD } = require('./stop-verdict.ts');
+import * as config from './config.ts';
+import { claim } from './lockfile.ts';
+import { TOLD_CHECK, TOLD_HOLD } from './stop-verdict.ts';
 
 const FILE = state.file('deliveries.json', 'RELAY_DELIVERIES_FILE');
 const EVERY = Number(process.env.RELAY_DELIVERY_EVERY_MS) >= 1 ? Number(process.env.RELAY_DELIVERY_EVERY_MS) : 500;
@@ -88,7 +89,7 @@ function persist() {
 const listOf = (channel) => store[channel] || (store[channel] = []);
 const callbacks = new Map();
 
-function save(channel, { key, to, terminal: id, sessionId, text, expiresAt, on, first, untilTurn, beforeTurn, prompt }) {
+function save(channel, { key, to, terminal: id, sessionId, text, expiresAt, on, first, untilTurn, beforeTurn, prompt }: Record<string, any>) {
   const same = listOf(channel).find((x) => x.key === key);
   if (same && same.text === text && same.terminal === (id || null) && same.sessionId === (sessionId || null) && (same.to || null) === (to || null) && !!same.first === !!first && !!same.beforeTurn === !!beforeTurn && !!same.untilTurn === !!untilTurn && !!same.prompt === !!prompt) {
     if (on) callbacks.set(channel + '/' + key, on);
@@ -296,4 +297,4 @@ terminal.onEnd((channel, t, code, closing) => {
   tell(channel, d.key, 'expired', d.typedAt ? 'the session ended after its prompt was typed, before a hook said a turn began' : 'the session ended first');
 });
 
-module.exports = { save, drop, dropWhere, pending, whyWaits, onStuck, promptOnce, sendNow, WHY, TOLD_CHECK, PROMPT_TRIES, REDRAW_EVERY };
+export { save, drop, dropWhere, pending, whyWaits, onStuck, promptOnce, sendNow, WHY, TOLD_CHECK, PROMPT_TRIES, REDRAW_EVERY };

@@ -12,8 +12,8 @@ process.env.RELAY_DELIVERIES_FILE = path.join(home, 'deliveries.json');
 process.env.CLAUDE_CONFIG_DIR = path.join(home, 'claude');
 fs.writeFileSync(path.join(home, 'reviews.json'), JSON.stringify({ c: { prs: {} } }));
 const selfReview = require('../self-review.ts');
-const seatSteps = require('../seat-steps.js');
-const delivery = require('../delivery.js');
+const seatSteps = require('../seat-steps.ts');
+const delivery = require('../delivery.ts');
 const reviews = require('../reviews.js');
 
 const SKILL = 'mattpocock-skills:code-review';
@@ -119,7 +119,6 @@ test('the commit time is that of the newest commit of the PR\'s own, so a merge 
 
 test('passes() holds a green head with no call, types the skill once, and lets the head through once the call is there', async () => {
   const { execFileSync } = require('child_process');
-  const pipeline = require('../pipeline.js');
   const terminal = require('../terminal.js');
   const dir = fs.mkdtempSync(path.join(home, 'repo-'));
   const sh = (date, ...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t'].concat(a), { encoding: 'utf8', env: Object.assign({}, process.env, { GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date }) }).trim();
@@ -130,8 +129,9 @@ test('passes() holds a green head with no call, types the skill once, and lets t
   const head = sh(when, 'rev-parse', 'HEAD');
   const s = setup(lines(says(1)));
   const held = { from: dir, dev: 'd1', at: 1 };
-  const was = [pipeline.on, pipeline.of, pipeline.gate, terminal.find];
-  Object.assign(pipeline, { on: () => true, of: () => ({ head }), gate: () => ({ go: true }) });
+  const was = [terminal.find];
+  const { fake } = require('./fake-module.js');
+  fake('pipeline.ts', { on: () => true, of: () => ({ head }), gate: () => ({ go: true }) });
   terminal.find = () => s.dev;
   try {
     assert.strictEqual(reviews.passes('c', PR, s.rec, held, null), false, 'the commit time is not known yet');
@@ -144,5 +144,5 @@ test('passes() holds a green head with no call, types the skill once, and lets t
     fs.writeFileSync(seatSteps.fileOf(cwd, s.dev.sessionId, process.env.CLAUDE_CONFIG_DIR), lines(says(1), call(60 * 24 * 365 * 5)));
     assert.strictEqual(reviews.passes('c', PR, s.rec, held, null), true, 'a call after the commit lets the head through');
     assert.strictEqual(s.rec.why, null);
-  } finally { [pipeline.on, pipeline.of, pipeline.gate, terminal.find] = was; delivery.drop('c', 'self-review ' + PR); }
+  } finally { [terminal.find] = was; fake('pipeline.ts', {}); delivery.drop('c', 'self-review ' + PR); }
 });

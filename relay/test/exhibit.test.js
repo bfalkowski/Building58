@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const config = require('../config.js');
+const config = require('../config.ts');
 
 const HEAD = 'c36bfef' + '0'.repeat(33);
 const PR = 'https://github.com/acme/widgets/pull/7';

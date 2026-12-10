@@ -395,7 +395,7 @@ Levels 3, 4 and 5 take the person out of a step, so they would wait for the hidd
 sessions with only the access they need (article 7). They do not wait today.
 
 **Level 1, Review loop, as it is today.** Review findings go back to the Dev by themselves, with a
-limit on the rounds (T-4, T-17). The limit is **Automatic reviews per PR** (`maxAutoReviews` in `relay/config.js`, 3 by default).
+limit on the rounds (T-4, T-17). The limit is **Automatic reviews per PR** (`maxAutoReviews` in `relay/config.ts`, 3 by default).
 A PR that reaches it gets no more automatic reviews, and the person decides what next.
 
 **Level 2, The Lead keeps work moving, as it is today.** The Lead keeps tickets moving (T-18), and stops finished or idle sessions (article 3). The stop is the part with its own switch, as follows. On 2026-11-03 the person could not tell which sessions could
@@ -474,7 +474,7 @@ Lead runs `gh pr merge` with the person's full GitHub login, not with only the a
 2. Every blocking and fix-now finding is fixed, and the Lead checked each fix in the code. The pull
    request holds all its Dev's work. While the Dev's session runs, the Floor
    (`bun relay/ticket.ts floor`) shows no merge hold on its row. The merge hold
-   (`relay/merge-hold.js`) is on while the Dev may still be answering the latest review, and while
+   (`relay/merge-hold.ts`) is on while the Dev may still be answering the latest review, and while
    the Dev is idle with uncommitted or unpushed work, or work git cannot check. The Floor lists only
    running sessions, so once the Dev's session has ended, the Lead checks the task's checkout itself:
    `git status` shows no changes, and every commit is on a remote.
@@ -528,12 +528,12 @@ line in a brief:
 
 | Brake | What the relay does | Enforced in | Test |
 | --- | --- | --- | --- |
-| Merge only on a merge verdict and green checks | Each review gives a verdict, merge or fix, from the reviewer's own token, and a verdict counts once posted and only for the commit the reviewer read. It says fix while any finding is blocking or fix now (article 4). The relay merges only when the latest verdict says merge for the current head, every check on that head passed, GitHub can merge it, and the PR holds all its Dev's work. It names that commit to GitHub, which refuses the merge if the PR moved since. A commit after a merge verdict needs a follow-up review that says merge. A follow-up reads only the commits since the last review, and for a merge of main only how its conflicts were resolved. | `relay/autopilot-plan.ts` (`forReviewed`), `relay/merge-hold.js`, `relay/autopilot.js` | `relay/test/autopilot-plan.test.js`, `relay/test/merge-hold.test.js` |
+| Merge only on a merge verdict and green checks | Each review gives a verdict, merge or fix, from the reviewer's own token, and a verdict counts once posted and only for the commit the reviewer read. It says fix while any finding is blocking or fix now (article 4). The relay merges only when the latest verdict says merge for the current head, every check on that head passed, GitHub can merge it, and the PR holds all its Dev's work. It names that commit to GitHub, which refuses the merge if the PR moved since. A commit after a merge verdict needs a follow-up review that says merge. A follow-up reads only the commits since the last review, and for a merge of main only how its conflicts were resolved. | `relay/autopilot-plan.ts` (`forReviewed`), `relay/merge-hold.ts`, `relay/autopilot.js` | `relay/test/autopilot-plan.test.js`, `relay/test/merge-hold.test.js` |
 | Never a PR that changes CLAUDE.md, the constitution or the lint rules | A PR that lists `CLAUDE.md`, `docs/constitution.md`, `eslint.config.js` or `eslint-local.js` among its files, even by a rename, goes to the person in Waiting on you. It is never merged by the relay or the Lead. | `relay/autopilot-plan.ts` (`PROTECTED`), and `relay/pr-watch-plan.ts` for a PR it did not start | `relay/test/autopilot-plan.test.js`, `relay/test/pr-watch-plan.test.js` |
-| The daily merge limit | At most 10 PRs a day (`autopilotMerges` in `relay/config.js`). The PR waits, with the reason on its card, until the next day or until the person merges it. | `relay/autopilot.js` (`MAX_MERGES_A_DAY`) | `relay/test/autopilot-limit.test.js` |
+| The daily merge limit | At most 10 PRs a day (`autopilotMerges` in `relay/config.ts`). The PR waits, with the reason on its card, until the next day or until the person merges it. | `relay/autopilot.js` (`MAX_MERGES_A_DAY`) | `relay/test/autopilot-limit.test.js` |
 | The WIP limit | It starts a ticket only while fewer tasks are being built than `RELAY_WIP_LIMIT` (3 by default), counting every task, Autopilot's or not, and one start at a time (`RELAY_AUTOPILOT_AT_ONCE`, 1). It starts only a Ready ticket a person approved, whose blockers are done, that is not on hold or replaced, and that no open design ticket shapes, in Board order, and one at a time. | `relay/autopilot.js`, `relay/tasks.js` (`wipLimit`) | `relay/test/autopilot-desks.test.js` |
 | The review-round limit | After the **Review rounds** the person sets (2 by default, 1 to 5) that still say fix, a failed check, a closed PR or a failed merge, the task goes to Waiting on you with the reason, and the relay leaves it alone. | `relay/autopilot.js`, `relay/autopilot-plan.ts` | `relay/test/autopilot-plan.test.js`, `relay/test/autopilot-stuck.test.js` |
-| The stall hand-over | When nothing moves a task for the stall time (`autopilotStallMinutes` in `relay/config.js`), the relay first nudges a Dev that stopped without a PR, and then hands the task to the person in Waiting on you, leaving the session running. It brings the task back by itself once something moves it. The merge hold (`relay/merge-hold.js`) also hands over a task whose Dev is idle or gone with uncommitted or unpushed work, work git cannot check, or review news it was never told. | `relay/autopilot.js` (`stalled`), `relay/merge-hold.js` | `relay/test/autopilot-stuck.test.js`, `relay/test/autopilot-stall-back.test.js`, `relay/test/merge-hold.test.js` |
+| The stall hand-over | When nothing moves a task for the stall time (`autopilotStallMinutes` in `relay/config.ts`), the relay first nudges a Dev that stopped without a PR, and then hands the task to the person in Waiting on you, leaving the session running. It brings the task back by itself once something moves it. The merge hold (`relay/merge-hold.ts`) also hands over a task whose Dev is idle or gone with uncommitted or unpushed work, work git cannot check, or review news it was never told. | `relay/autopilot.js` (`stalled`), `relay/merge-hold.ts` | `relay/test/autopilot-stuck.test.js`, `relay/test/autopilot-stall-back.test.js`, `relay/test/merge-hold.test.js` |
 | Rollback | After a merge it pulls main into the relay's own folder, as **Update** does, and starts nothing while that runs. When the supervisor runs with `RELAY_ROLLBACK=1` (off by default) and the relay fails to answer on the new code, it checks out the last good commit and starts again, at most once in a row, and never over changes to tracked files. | `relay/rollback.ts`, `relay/supervisor.ts` | `relay/test/rollback.test.js` |
 
 It works only on tasks it started, plus a PR it finds by its branch, which it reviews and hands to
@@ -1107,7 +1107,7 @@ left to review. The type check is `relay/typecheck.ts`: `bun run typecheck` in C
 check, and `relay/test/typecheck.test.js` in `bun run test`, fail when a file has more type errors than
 its count, when a count went down and was not lowered, when a count in `tsc-baseline.json` is higher
 than at the merge base with main, or when a file uses syntax Node cannot strip. Update refuses to
-pull a commit that fails it (`relay/update.js`). Renaming only files the pull request changes is review.
+pull a commit that fails it (`relay/update.ts`). Renaming only files the pull request changes is review.
 
 *Check:* lint and the type check pass with no change to the lint config, the suppressions file or
 `tsc-baseline.json`, other than counts that went down.

@@ -17,7 +17,7 @@ const commit = (cwd, file, text, message) => {
 const talk = (R, sid) => R.hook({ hook_event_name: 'UserPromptSubmit', session_id: sid.slice(0, 12) });
 const idle = (R, sid) => R.hook({ hook_event_name: 'Stop', session_id: sid.slice(0, 12) });
 const terminals = async (R) => (await R.call('GET', '/terminals')).body.terminals;
-// A task's brief is in once a turn begins after it (relay/delivery.js). The fake sends no hooks, so the
+// A task's brief is in once a turn begins after it (relay/delivery.ts). The fake sends no hooks, so the
 // test says a turn began once the brief shows.
 async function takesBrief(R, id, sid) {
   await until(async () => /GOT\[Your task is to build/.test(await R.screen(id)), 'the brief');

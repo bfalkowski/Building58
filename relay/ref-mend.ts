@@ -1,6 +1,6 @@
 // Mending: a copy of a ref, such as refs/stash 2, that iCloud or Finder made in a synced folder makes git fail with
 // bad object. mending runs a git command, and when it fails on such a copy, takes the file away and runs it again.
-// Review fetches (relay/checkouts.js) and the base fetch when a task starts (relay/tasks.js) both use it.
+// Review fetches (relay/checkouts.ts) and the base fetch when a task starts (relay/tasks.js) both use it.
 import { execFile } from 'child_process';
 import fs from 'fs';
 import path from 'path';

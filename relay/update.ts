@@ -30,31 +30,32 @@
 //
 // It runs git on this computer, so like the terminal it answers only the room page on this machine,
 // and only while RELAY_TERMINAL=1.
-'use strict';
-const { execFileSync } = require('child_process');
-const path = require('path');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import path from 'path';
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
-const { batchSsh } = require('./ref-mend.ts');
-const checkouts = require('./checkouts.js');
+import { batchSsh } from './ref-mend.ts';
+import * as checkouts from './checkouts.ts';
 const huddles = require('./huddles.js');
-const { RESTART } = require('./supervisor.ts');
-const { onceWords, onceIn } = require('./loaded-once.ts');
-const coo = require('./coo.ts');
-const { oneLine } = require('./clean.ts');
+import { RESTART } from './supervisor.ts';
+import { onceWords, onceIn } from './loaded-once.ts';
+import * as coo from './coo.ts';
+import { oneLine } from './clean.ts';
 const hostLink = require('./host-link.js');
-const rollback = require('./rollback.ts');
-const steps = require('./update-steps.ts');
-const { installIfLockChanged } = require('./install-deps.ts');
-const typecheck = require('./typecheck.ts');
-const config = require('./config.js');
-const updates = require('./updates.ts');
-const state = require('./state.ts');
-const files = require('./store.js');
-const { livenessOf, jobsOf } = require('./liveness.ts');
+import * as rollback from './rollback.ts';
+import * as steps from './update-steps.ts';
+import { installIfLockChanged } from './install-deps.ts';
+import * as typecheck from './typecheck.ts';
+import * as config from './config.ts';
+import * as updates from './updates.ts';
+import * as state from './state.ts';
+import * as files from './store.ts';
+import { livenessOf, jobsOf } from './liveness.ts';
 const noteForCoo = (channel, kind, detail) => { if (channel) coo.noteEvent(channel, kind, detail); };
 
-const DIR = path.resolve(process.env.RELAY_UPDATE_DIR || path.join(__dirname, '..'));
+const DIR = path.resolve(process.env.RELAY_UPDATE_DIR || path.join(import.meta.dirname, '..'));
 const BRANCH = 'main';
 const pull = async () => ({ timeout: 60000, env: await batchSsh(DIR, process.env) });
 const SUPERVISED = process.env.RELAY_SUPERVISED === '1';
@@ -74,7 +75,7 @@ const forceAt = (waitSince) => { const last = lastForced(); return Math.max(wait
 const toolOpen = () => terminal.everyone().some((t) => t.toolAt && Date.now() - t.toolAt < TOOL_STALE_MS);
 const minutesOf = (ms) => Math.max(0, Math.round(ms / 60000));
 const logUpdate = (info) => updates.note(DIR, info);
-const refusedAt = (startedAt, from, to) => logUpdate({ startedAt, from, to, result: 'refused' });
+const refusedAt = (startedAt, from?, to?) => logUpdate({ startedAt, from, to, result: 'refused' });
 let job = null;
 let pulling = false;
 let HOME_CTX = null;
@@ -112,7 +113,7 @@ function whoIsBusy() {
 function view() {
   if (!job) return null;
   const waiting = job.state === 'waiting';
-  const v = { state: job.state, from: job.from, to: job.to, files: job.files, startedAt: job.startedAt, waitingOn: waiting ? whoIsBusy() : [] };
+  const v: Record<string, any> = { state: job.state, from: job.from, to: job.to, files: job.files, startedAt: job.startedAt, waitingOn: waiting ? whoIsBusy() : [] };
   if (waiting && job.waitSince) Object.assign(v, { waitedMinutes: minutesOf(Date.now() - job.waitSince), restartsAnywayAt: new Date(forceAt(job.waitSince)).toISOString() });
   if (job.steps) {
     const s = job.steps[Math.min(job.at, job.steps.length - 1)];
@@ -128,7 +129,9 @@ async function movedPast(back) {
   return !!to && to !== back.failed && tasks.git(DIR, ['merge-base', '--is-ancestor', back.failed, to]).then(() => true, () => false);
 }
 
-async function refusal() {
+type Reply = any[];
+
+async function refusal(): Promise<Reply | null> {
   const branch = await tasks.git(DIR, ['symbolic-ref', '--short', '-q', 'HEAD']).catch(() => '');
   const back = branch ? null : rolledBack();
   if (branch !== BRANCH && !(back && await movedPast(back))) {
@@ -143,7 +146,7 @@ async function refusal() {
   return null;
 }
 
-async function fetchMain() {
+async function fetchMain(): Promise<any> {
   try { await tasks.git(DIR, ['fetch', '--quiet'], await pull()); } catch (e) {
     return { refused: [409, { ok: false, error: 'pull_failed', message: 'git fetch in ' + DIR + ' failed: ' + e.message }] };
   }
@@ -230,7 +233,7 @@ function restartNow(ctx, channel, forced) {
   }, 300);
 }
 
-async function update(body, ctx, channel) {
+async function update(body, ctx, channel?): Promise<Reply> {
   if (body.cancel) {
     if (job && job.steps) {
       if (job.state === 'waiting') endLoop(ctx, stoppedBefore('you stopped it.'), null);
@@ -302,7 +305,7 @@ async function handle(req, res, channel, rest, ctx) {
 const run = (ctx) => (pulling ? Promise.resolve([200, { ok: true, changed: false, message: 'A pull is already under way, and it gets this merge too.' }])
   : job && job.steps && job.state !== 'restarting' ? pullMoreSteps(ctx) : job && job.state === 'waiting' ? pullMore(ctx) : update({}, ctx));
 const calledOffAsFetched = () => [200, { ok: true, changed: false, restart: false, message: 'The restart was called off as it fetched, so nothing was pulled. Press Update to pull the new code.' }];
-async function pullMore(ctx) {
+async function pullMore(ctx): Promise<Reply> {
   pulling = true;
   try {
     const refused = await refusal();
@@ -481,7 +484,7 @@ function begin(ctx) {
   }, 500);
 }
 
-async function pullMoreSteps(ctx) {
+async function pullMoreSteps(ctx): Promise<Reply> {
   pulling = true;
   try {
     const refused = await refusal();
@@ -502,4 +505,6 @@ async function pullMoreSteps(ctx) {
   } finally { pulling = false; }
 }
 
-module.exports = { handle, isRelayFile, run, updating, restarting, waiting, begin, DIR, BRANCH, rolledBack, fileRollbackTicket, loaded: () => LOADED, ctxOf: () => HOME_CTX };
+const loaded = () => LOADED;
+const ctxOf = () => HOME_CTX;
+export { handle, isRelayFile, run, updating, restarting, waiting, begin, DIR, BRANCH, rolledBack, fileRollbackTicket, loaded, ctxOf };

@@ -1,4 +1,4 @@
-// relay/store.js is the one place a state file is read and written (CLAUDE.md).
+// relay/store.ts is the one place a state file is read and written (CLAUDE.md).
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { relay, removeDir } = require('./helpers.js');
-const store = require('../store.js');
+const store = require('../store.ts');
 
 const dirOf = () => fs.mkdtempSync(path.join(os.tmpdir(), 'store-test-'));
 const mode = (p) => fs.statSync(p).mode & 0o777;
@@ -143,13 +143,13 @@ test('a relay makes its state folder 0700 and every state file it writes 0600', 
   } finally { await R.stop(); removeDir(home); }
 });
 
-test('no module but relay/store.js writes a temporary file and renames it', () => {
+test('no module but relay/store.ts writes a temporary file and renames it', () => {
   const root = path.join(__dirname, '..');
   const found = [];
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).forEach((d) => {
     const p = path.join(dir, d.name);
     if (d.isDirectory()) { if (d.name !== 'test' && d.name !== 'node_modules') walk(p); return; }
-    if (!/\.(c|m)?[jt]s$/.test(d.name) || p === path.join(root, 'store.js')) return;
+    if (!/\.(c|m)?[jt]s$/.test(d.name) || p === path.join(root, 'store.ts')) return;
     if (/renameSync\(\s*(tmp|[^,)]*\.tmp)\b/.test(fs.readFileSync(p, 'utf8'))) found.push(path.relative(root, p));
   });
   walk(root);

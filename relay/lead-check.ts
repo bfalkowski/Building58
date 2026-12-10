@@ -1,6 +1,6 @@
 // The Lead is woken by events, not by a clock (467). When relay/stuck.js gets a new item that the Lead owns
 // (a jam, a red main, a Dev that went quiet), the relay saves a prompt for whichever
-// session is the Lead, through relay/delivery.js, the same way a huddle report goes in. So it is typed only
+// session is the Lead, through relay/delivery.ts, the same way a huddle report goes in. So it is typed only
 // when notSafeToType says the Lead is idle, with nothing in its prompt and no question up.
 //
 // An item the person owns (a hand-over) wakes no one: it is listed, shows in Needs you, and the Lead sees it in
@@ -11,10 +11,10 @@
 // no item or failure channel is open any more, a prompt still waiting is taken back at once, and at startup too.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const config = require('./config.js');
+const config = require('./config.ts');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
-const delivery = require('./delivery.js');
+const delivery = require('./delivery.ts');
 const stuck = require('./stuck.js');
 
 const KEY = 'lead-check';

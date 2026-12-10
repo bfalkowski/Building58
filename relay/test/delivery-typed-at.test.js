@@ -17,7 +17,7 @@ const fake = {
   notSafeToType: () => null, questionOnScreen: () => null, noteShown: () => false, typeIfSafe: (t, text, still, done) => { finish.push(done); }, nudge: () => {}, redraw: () => {},
 };
 require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
-const delivery = require('../delivery.js');
+const delivery = require('../delivery.ts');
 
 test('on hears when typing began, not when it was reported done', async () => {
   const heard = [];

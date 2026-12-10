@@ -1,4 +1,4 @@
-// The model and the skills each role runs with, set in Settings (relay/config.js, the Models and
+// The model and the skills each role runs with, set in Settings (relay/config.ts, the Models and
 // skills group). A role is 'lead', 'dev', 'reviewer', 'pm', 'manager', 'coo' or 'security'.
 //
 // A model setting is a Claude Code model name or alias, such as opus or claude-sonnet-4-5. Empty means
@@ -75,7 +75,7 @@ function names(v) {
   return [...new Set(out)];
 }
 const skillsOk = (v) => names(v) !== null;
-const wanted = (role) => [...new Set([...coded(role), ...(names(require('./config.js').get(role + 'ExtraSkills')) || [])])];
+const wanted = (role) => [...new Set([...coded(role), ...(names(require('./config.ts').get(role + 'ExtraSkills')) || [])])];
 function migrate(role, old) {
   const have = new Set(coded(role));
   return (names(old) || []).filter((n) => !have.has(n)).join(', ');
@@ -241,7 +241,7 @@ function notice(channel) {
   const text = missingText();
   if (!text || said.get(channel) === text) return;
   said.set(channel, text);
-  try { require('./chat.js').announce(channel, text); } catch (e) { console.error('Could not say which skills are missing: ' + e.message); }
+  try { require('./chat.ts').announce(channel, text); } catch (e) { console.error('Could not say which skills are missing: ' + e.message); }
 }
 
 function roleOf(body, own, lead) {
@@ -252,7 +252,7 @@ function roleOf(body, own, lead) {
 }
 function modelArgs(role) {
   if (!role) return [];
-  const m = require('./config.js').get(role + 'Model');
+  const m = require('./config.ts').get(role + 'Model');
   return m && MODEL.test(m) ? ['--model', m] : [];
 }
 

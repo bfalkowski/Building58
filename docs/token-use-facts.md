@@ -10,7 +10,7 @@ behavior. The fixes are separate tickets, each with a setting (see the end).
   Each record is the sum for the whole life of the session, not for one day. Each of the three roles
   has one session, so the 3 December totals in the ticket are life totals.
 - Per-turn numbers: Claude Code's own transcript of each session
-  (`~/.claude/projects/<folder>/<session id>.jsonl`, read as `relay/seat-steps.js` reads it). A turn here
+  (`~/.claude/projects/<folder>/<session id>.jsonl`, read as `relay/seat-steps.ts` reads it). A turn here
   is one API call. Context at a turn is input plus cache-write plus cache-read tokens of that call.
   A prompt is one message typed into the session (by the relay, a person or the session's own timer).
 - Read on 3 December 2026 at 20:27 UTC. The transcript totals match the store (PM cache writes
@@ -63,7 +63,7 @@ Cache lifetime: every cache write in all three transcripts is the 1 hour kind
   tokens at a prompt, and 4.38 M cache writes over 51 expired gaps is about 86k tokens per expired gap.
   The cache-write share (21.7%, the ticket's 21%) is this.
 - Cost: a cache write of the 1 hour kind costs twice the input price and a cache read costs a fraction of
-  it (`relay/seat-steps.js` PRICES). A check that finds the cache gone pays the full context at the write
+  it (`relay/seat-steps.ts` PRICES). A check that finds the cache gone pays the full context at the write
   price, about 20 times what the same check costs inside the lifetime (2 against 0.1, in units of the input price).
 - Does the manager send itself changing text at the start? The brief the relay types is fixed text
   (`relay/manager-brief.js`). The daily review text (`relay/manager-jams.ts`, `dailyText`) puts the jam

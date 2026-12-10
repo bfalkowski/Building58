@@ -11,7 +11,7 @@ test('a later failed commit adds a note while the ticket is open and files a new
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-test-')));
   process.env.RELAY_ROLLBACK_TICKETS_FILE = path.join(home, 'rollback-tickets.json');
   process.env.RELAY_STATE_DIR = home;
-  const tickets = require('../tickets.js'), chat = require('../chat.js'), tasks = require('../tasks.js');
+  const tickets = require('../tickets.js'), chat = require('../chat.ts'), tasks = require('../tasks.js');
   const saved = { listAll: tickets.listAll, fileAsRelay: tickets.fileAsRelay, noteAsRelay: tickets.noteAsRelay, channels: chat.channels, announce: chat.announce, mainCheckout: tasks.mainCheckout, defaultBranch: tasks.defaultBranch };
   t.after(() => { Object.assign(tickets, saved); Object.assign(chat, { channels: saved.channels, announce: saved.announce }); Object.assign(tasks, { mainCheckout: saved.mainCheckout, defaultBranch: saved.defaultBranch }); delete process.env.RELAY_ROLLBACK_TICKETS_FILE; delete process.env.RELAY_STATE_DIR; fs.rmSync(home, { recursive: true, force: true }); });
   const { look, RETRY_MS } = require('../rollback-ticket.ts');

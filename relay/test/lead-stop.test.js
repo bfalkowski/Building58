@@ -74,10 +74,10 @@ test('the switch is off by default', async (t) => {
   const r = await o.stop(name);
   assert.strictEqual(r.status, 403);
   assert.strictEqual(r.body.error, 'lead_stops_off');
-  assert.match(r.body.message, /Let the Lead stop sessions in Settings/);  // the switch moved from the variable to Settings (relay/config.js)
+  assert.match(r.body.message, /Let the Lead stop sessions in Settings/);  // the switch moved from the variable to Settings (relay/config.ts)
   assert.ok(await o.running(idle), 'nobody was stopped');
   assert.throws(() => o.cli('stop', name), /has not let the Lead stop sessions/);
-  // The person turns it on in Settings, with no restart (relay/config.js), and the same ask works.
+  // The person turns it on in Settings, with no restart (relay/config.ts), and the same ask works.
   assert.strictEqual((await o.R.call('POST', '/settings', { values: { leadStops: true } })).status, 200);
   const after = await o.stop(name);
   assert.strictEqual(after.status, 200, JSON.stringify(after.body));

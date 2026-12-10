@@ -8,11 +8,12 @@
 // is fsynced, so a power loss leaves the old file or the new one, never an empty one. A new folder is 0700.
 // It throws when the save fails: the caller says what could not be saved.
 // write: the same for text that is not JSON.
+// onSave: a listener told the path of each file save writes, after it is written. A test relay counts its
+// saves with it (relay/test/count-saves.js).
 // secure: the state folder is made (0700 if new) and set to 0700, and each file in it loses its group and other bits (a 0644 file becomes 0600, a script keeps its owner's execute bit), once at start.
 // A later move to another kind of store changes only this file.
-'use strict';
-const fs = require('fs');
-const path = require('path');
+import fs from 'fs';
+import path from 'path';
 
 function load(file, empty, isShape) {
   try {
@@ -52,8 +53,12 @@ function write(file, text) {
   quietly(() => syncFolder(dir));
 }
 
-function save(file, value, options) {
+const listeners: Function[] = [];
+function onSave(listener: Function) { listeners.push(listener); }
+
+function save(file, value, options?) {
   write(file, (options && options.compact ? JSON.stringify(value) : JSON.stringify(value, null, 2)) + '\n');
+  for (const listener of listeners) listener(file);
 }
 
 function secure(dir) {
@@ -70,4 +75,4 @@ const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isRecordOfRecords = (v) => isRecord(v) && Object.values(v).every(isRecord);
 
 const isRecordOfLists = (v) => isRecord(v) && Object.values(v).every((list) => Array.isArray(list) && list.every(isRecord));
-module.exports = { isRecord, isRecordOfRecords, isRecordOfLists, load, save, write, secure };
+export { isRecord, isRecordOfRecords, isRecordOfLists, load, save, write, secure, onSave };

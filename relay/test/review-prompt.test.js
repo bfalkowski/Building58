@@ -2,7 +2,7 @@
 // Get a review on a session with no PR starts a reviewer in that session's folder (T-278). The page
 // used to wait 5 seconds, type the brief, wait 300 ms and press Enter. A claude that took longer to
 // start lost the brief. Now the page sends the brief with the start, and the relay types it once the
-// session shows its prompt (delivery.promptOnce in relay/delivery.js), as for a review of a PR.
+// session shows its prompt (delivery.promptOnce in relay/delivery.ts), as for a review of a PR.
 // The fake claude here takes 3 seconds to draw its prompt and says EARLY[...] for keys typed before.
 const test = require('node:test');
 const assert = require('node:assert');

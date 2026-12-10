@@ -1,4 +1,4 @@
-// How long a second note waits for a turn after the first one (T-353): relay/delivery.js as it is, with a
+// How long a second note waits for a turn after the first one (T-353): relay/delivery.ts as it is, with a
 // stand-in for relay/terminal.js. The check that a told session started is far off here, so only the hold
 // decides when the second note goes in.
 'use strict';
@@ -24,7 +24,7 @@ const fake = {
   nudge: (t, text, wanted, done) => done('working'),
 };
 require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
-const delivery = require('../delivery.js');
+const delivery = require('../delivery.ts');
 const typedTo = (id) => typed.filter((x) => x.id === id);
 
 test('with no turn after the first note, the second goes in once the hold has passed', async () => {

@@ -1,4 +1,4 @@
-// The chat board (relay/chat.js): a real relay, a fake claude and a fake gh.
+// The chat board (relay/chat.ts): a real relay, a fake claude and a fake gh.
 'use strict';
 const { execFileSync } = require('child_process');
 const fs = require('fs');
@@ -50,7 +50,7 @@ test('the chat board', async (t) => {
     assert.ok((await texts('office')).includes(ticket.id + ' started by you: Chat about it.'));
     assert.ok((await texts(ticket.id)).includes(ticket.id + ' started by you: Chat about it.'), 'the same chat channel, not a new one');
     worker = task.worker.terminal;
-    // A first brief is in once a turn begins after it (relay/delivery.js), and the fake sends no hooks.
+    // A first brief is in once a turn begins after it (relay/delivery.ts), and the fake sends no hooks.
     await until(async () => /GOT\[Your task is to build/.test(await R.screen(worker)), 'the brief typed');
     await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: task.owner.sessionId.slice(0, 12) });
     await until(async () => (await call('GET', '/tasks/' + task.id)).body.task.briefed, 'the brief');
@@ -303,9 +303,9 @@ test('a ticket nobody started has a chat channel, deleted when it is done or rej
     await until(async () => (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === term.id).sessionId, 'the session');
     const sid = (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === term.id).sessionId;
     await until(() => sessionTokens(sid).length, 'its token');
-    const out = execFileSync(bun(), [path.join(ROOT, 'relay', 'ticket.ts'), 'post', ticket.id, 'Found the cause in relay/chat.js.'], { encoding: 'utf8', env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: sessionToken(sid) } });
+    const out = execFileSync(bun(), [path.join(ROOT, 'relay', 'ticket.ts'), 'post', ticket.id, 'Found the cause in relay/chat.ts.'], { encoding: 'utf8', env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: sessionToken(sid) } });
     assert.match(out, new RegExp('^Posted in #' + ticket.id));
-    assert.ok((await texts(ticket.id)).includes('Found the cause in relay/chat.js.'));
+    assert.ok((await texts(ticket.id)).includes('Found the cause in relay/chat.ts.'));
   });
   await t.test('a rejected ticket\'s chat channel is deleted, and a new one starts when it goes back to Triage and someone posts', async () => {
     assert.strictEqual((await R.call('POST', '/tickets/' + ticket.id + '/move', { to: 'rejected' })).status, 200);
@@ -315,7 +315,7 @@ test('a ticket nobody started has a chat channel, deleted when it is done or rej
     assert.strictEqual((await R.call('POST', '/tickets/' + ticket.id + '/move', { to: 'triage' })).status, 200);
     assert.ok(!(await rooms()).includes(ticket.id), 'moving back makes none');
     assert.strictEqual((await R.call('POST', '/chat/' + ticket.id, { text: 'Open again.' })).status, 201);
-    assert.ok(!(await texts(ticket.id)).includes('Found the cause in relay/chat.js.'), 'the old posts are gone');
+    assert.ok(!(await texts(ticket.id)).includes('Found the cause in relay/chat.ts.'), 'the old posts are gone');
   });
   await t.test('a ticket moved to Done without a task deletes its chat channel', async () => {
     assert.strictEqual((await R.call('POST', '/tickets/' + ticket.id + '/move', { to: 'done', pr: 'https://github.com/o/r/pull/9' })).status, 200);

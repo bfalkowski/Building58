@@ -22,18 +22,18 @@ test('deskQueue leaves out a follow-up that has to wait for its Dev or for notBe
 });
 
 const seat = { calls: 0, answer: 'its checkout has 1 uncommitted file' };
-require('../merge-hold.js').unsavedWork = () => { seat.calls += 1; return seat.answer; };
+require('./fake-module.js').fake('merge-hold.ts', { unsavedWork: () => { seat.calls += 1; return seat.answer; } });
 function withDev(run) {
   const terminal = require('../terminal.js'), tasks = require('../tasks.js');
-  const chat = require('../chat.js');
-  const saved = [terminal.all, terminal.questionOnScreen, terminal.stop, tasks.list, tasks.record, tasks.save, chat.announce];
+  const { fake } = require('./fake-module.js');
+  const saved = [terminal.all, terminal.questionOnScreen, terminal.stop, tasks.list, tasks.record, tasks.save];
   const stopped = [];
   tasks.list = () => [{ id: 'x', state: 'done', worktree: '/nowhere' }];
   terminal.questionOnScreen = () => false;
   terminal.all = () => [{ id: 't', task: 'x', cwd: '/nowhere', exited: false, stopped: false, lastActAt: 0 }];
-  tasks.record = () => {}; tasks.save = () => {}; chat.announce = () => {};
+  tasks.record = () => {}; tasks.save = () => {}; fake('chat.ts', { announce: () => {} });
   terminal.stop = (...a) => { stopped.push(a); return { ok: true }; };
-  try { run(require('../floor.js'), stopped); } finally { [terminal.all, terminal.questionOnScreen, terminal.stop, tasks.list, tasks.record, tasks.save, chat.announce] = saved; }
+  try { run(require('../floor.js'), stopped); } finally { [terminal.all, terminal.questionOnScreen, terminal.stop, tasks.list, tasks.record, tasks.save] = saved; fake('chat.ts', {}); }
 }
 
 test('freeForReview asks for a checkout\'s unsaved work once in 10 seconds', () => {
@@ -85,15 +85,15 @@ test('holdersOf names every desk with its holder and why the relay may not stop 
 });
 
 test('holdersOf says what unsaved work a finished or merged Dev has, and nothing it did not find', () => {
-  const terminal = require('../terminal.js'), tasks = require('../tasks.js'), chat = require('../chat.js');
-  const saved = [terminal.all, terminal.questionOnScreen, tasks.list, chat.prMerged];
+  const terminal = require('../terminal.js'), tasks = require('../tasks.js'), { fake } = require('./fake-module.js');
+  const saved = [terminal.all, terminal.questionOnScreen, tasks.list];
   const pr = (n) => 'https://github.com/a/b/pull/' + n;
   tasks.list = () => [
     { id: 'd', state: 'done', pr: pr(1), worktree: '/done-dir' },
     { id: 'm', state: 'review', pr: pr(2), worktree: '/merged-dir' },
   ];
   terminal.questionOnScreen = () => false;
-  chat.prMerged = (c, p) => p === pr(2);
+  fake('chat.ts', { prMerged: (c, p) => p === pr(2) });
   terminal.all = () => [
     { id: 'u1', who: 'Dee', task: 'd', cwd: '/done-dir', state: 'idle', lastActAt: 0 },
     { id: 'u2', who: 'Mo', task: 'm', cwd: '/merged-dir', state: 'idle', lastActAt: 0 },
@@ -107,5 +107,5 @@ test('holdersOf says what unsaved work a finished or merged Dev has, and nothing
     list = require('../floor.js').holdersOf('c4', 5e9, () => false);
     assert.match(list[0].why, /it may be stopped/);
     assert.match(list[1].why, /it may be stopped/);
-  } finally { [terminal.all, terminal.questionOnScreen, tasks.list, chat.prMerged] = saved; }
+  } finally { [terminal.all, terminal.questionOnScreen, tasks.list] = saved; fake('chat.ts', {}); }
 });

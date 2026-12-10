@@ -1,4 +1,4 @@
-// Which skill steps a Dev session ran, read from the calls in Claude Code's transcript of it (relay/seat-steps.js
+// Which skill steps a Dev session ran, read from the calls in Claude Code's transcript of it (relay/seat-steps.ts
 // hands them over in order). A skill ran when the session called it with the Skill tool, started it with an Agent
 // call that names it, read its whole SKILL.md (a skill only a person can run cannot be called), or the relay
 // typed its slash command as the session's first message. A part of a SKILL.md, such as the Read tool with a

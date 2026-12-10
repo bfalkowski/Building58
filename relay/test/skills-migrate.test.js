@@ -18,7 +18,7 @@ test('an old skills list with an extra entry is migrated to the extra field once
     wipLimit: 2
   }));
   const run = () => JSON.parse(execFileSync(process.execPath, ['-e',
-    "const c = require('./relay/config.js'); console.log(JSON.stringify({ dev: c.get('devExtraSkills'), reviewer: c.get('reviewerExtraSkills'), pm: c.get('pmExtraSkills'), lead: c.get('leadExtraSkills') }));"],
+    "const c = require('./relay/config.ts'); console.log(JSON.stringify({ dev: c.get('devExtraSkills'), reviewer: c.get('reviewerExtraSkills'), pm: c.get('pmExtraSkills'), lead: c.get('leadExtraSkills') }));"],
   { cwd: path.join(__dirname, '..', '..'), env: { ...process.env, RELAY_SETTINGS_FILE: file, RELAY_STATE_DIR: scratch }, encoding: 'utf8' }).trim().split('\n').pop());
   try {
     const first = run();

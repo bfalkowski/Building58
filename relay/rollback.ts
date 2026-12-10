@@ -5,14 +5,14 @@
 // good-commit.json in the state folder. A fail after an Update's restart checks that commit out in the
 // relay's folder and starts the relay again on it, at most once in a row, and never over changes to
 // tracked files. It keeps the last lines the failed relay printed (tail), with keys and tokens taken out
-// (relay/scrub.ts), in the record of the rollback. The relay that comes back tells the page (relay/update.js). The install step loads relay/install-deps.ts only when it runs, and
+// (relay/scrub.ts), in the record of the rollback. The relay that comes back tells the page (relay/update.ts). The install step loads relay/install-deps.ts only when it runs, and
 // before the checkout, since the commit it goes back to may not have that file. The supervisor does not load relay/tasks.js with it.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import path from 'path';
 import * as state from './state.ts';
-const files = require('./store.js');
+const files = require('./store.ts');
 import { scrub } from './scrub.ts';
 
 const TAIL_LINES = 40;

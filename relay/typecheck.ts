@@ -20,7 +20,7 @@
 // even when typing it changed most lines, and so does any rename git finds. The ratchet test carries
 // renames the same way.
 //
-// Update (relay/update.js) runs checkCommit on the commit it would pull, in a worktree of the relay's
+// Update (relay/update.ts) runs checkCommit on the commit it would pull, in a worktree of the relay's
 // folder, before it moves the folder or restarts the relay, and refuses the Update when it has problems.
 // It uses the packages in the relay's own node_modules, so it does not check a commit whose lockfile
 // (bun.lock, or package-lock.json before it) differs from the folder's: that commit's packages are not

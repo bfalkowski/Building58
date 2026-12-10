@@ -34,7 +34,7 @@ test('with the default lists each role\'s brief names each skill at its step, a 
   const was = process.env.CLAUDE_CONFIG_DIR;
   process.env.CLAUDE_CONFIG_DIR = dir;
   t.after(() => { if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was; fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(scratch, { recursive: true, force: true }); });
-  const skills = require('../skills.js'), config = require('../config.js');
+  const skills = require('../skills.js'), config = require('../config.ts');
   const of = (role) => skills.brief(role);
   const file = path.join(dir, 'plugins', 'cache', 'claude-plugins-official', 'mattpocock-skills', '1.0.0', 'skills', 'implement', 'SKILL.md');
   assert.ok(of('dev').includes('For the whole build, run mattpocock-skills:implement (it cannot be called, so read ' + file + ' and follow it) (it runs tdd at agreed seams, the full suite at the end). When a test fails'), of('dev'));
@@ -106,10 +106,10 @@ test('the sampler counts a running session\'s Skill calls by its role, and skips
     metrics.watchSkills();
     assert.strictEqual(stored()[0].steps.owes, true, 'an absolute edit under the session\'s cwd reaches the measure with cwd, so it owes verify');
     assert.strictEqual(stored()[0].steps.verify, false);
-    const seatSteps = require('../seat-steps.js'), read = seatSteps.read;
+    const { fake } = require('./fake-module.js'), read = require('../seat-steps.ts').read;
     let reads = 0;
-    seatSteps.read = (...args) => { reads++; return read(...args); };
-    try { metrics.watchSkills(); } finally { seatSteps.read = read; }
+    fake('seat-steps.ts', { read: (file, opts) => { reads++; return read(file, opts); } });
+    try { metrics.watchSkills(); } finally { fake('seat-steps.ts', {}); }
     assert.strictEqual(reads, 0, 'a log of the same size is not read again');
     assert.strictEqual(stored()[0].calls, 3);
   } finally { terminal.everyone = was; delete process.env.CLAUDE_CONFIG_DIR; fs.rmSync(claude, { recursive: true, force: true }); }
@@ -144,7 +144,7 @@ test('slash names a person-only skill on the role\'s list, and startWith puts it
   const was = process.env.CLAUDE_CONFIG_DIR;
   process.env.CLAUDE_CONFIG_DIR = dir;
   t.after(() => { if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was; fs.rmSync(dir, { recursive: true, force: true }); });
-  const skills = require('../skills.js'), config = require('../config.js');
+  const skills = require('../skills.js'), config = require('../config.ts');
   config.set({ reset: ['devExtraSkills'] });
   assert.strictEqual(skills.slash('dev', 'mattpocock-skills:implement'), 'mattpocock-skills:implement');
   assert.strictEqual(skills.slash('dev', 'mattpocock-skills:tdd'), null, 'a skill a session can call is not typed');

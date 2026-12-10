@@ -1,6 +1,6 @@
 // A huddle: one short report on everyone, for the person and the Lead. The free report reads what the
 // relay, git and gh already know, so it interrupts nobody and spends no tokens. Asking is a separate
-// choice: only idle sessions get a question, through relay/delivery.js, and anyone who has not answered
+// choice: only idle sessions get a question, through relay/delivery.ts, and anyone who has not answered
 // when the time is up is reported as not answering, so a huddle always finishes. What needs the person, and
 // the count in the headline, come from the Needs you list (relay/needs-you-plan.ts), so they agree with it.
 //
@@ -13,12 +13,12 @@ const crypto = require('crypto');
 const fs = require('fs');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
-const delivery = require('./delivery.js');
+const delivery = require('./delivery.ts');
 const { livenessOf } = require('./liveness.ts');
 
 const door = require('./gh.js');
 const GH_LIMIT = 10000, GIT_LIMIT = 5000;
-const config = require('./config.js');
+const config = require('./config.ts');
 const ANSWER_LIMIT = () => config.get('huddleAnswerSeconds') * 1000;
 const LEAD_KEEP = 60 * 60 * 1000;
 const MAX_TO_LEAD = 6000;

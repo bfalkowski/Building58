@@ -11,24 +11,24 @@
 // stays while it is on that list. The panel lists it with its id for Resume.
 //
 // A reviewer's, the PM's or the COO's first prompt that no turn began on before the restart goes in after it
-// (relay/delivery.js, promptOnce).
+// (relay/delivery.ts, promptOnce).
 //
 // Then the room's channel gets a Lead, if none came back (startLead).
 //
 // A task's worker comes back the way Bring back brings it (relay/tasks.js), so a task whose brief
 // never went in starts over with it. A worker brought back with claude --resume that was in a turn when
 // the relay stopped, on a task in Building or Changes requested with no PR, had that turn cut short and
-// comes back idle (T-348). So the relay saves one continue prompt for it (relay/delivery.js), typed once
+// comes back idle (T-348). So the relay saves one continue prompt for it (relay/delivery.ts), typed once
 // it shows its prompt mark, and dropped if a turn begins first. One taken back still running goes on in
 // its turn and gets none. While the prompt waits, Needs you does not list the Dev as idle (owesContinue). A worker or reviewer in its own checkout keeps the checkout's
-// clean-up for when it ends (relay/checkouts.js).
+// clean-up for when it ends (relay/checkouts.ts).
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import fs from 'fs';
 const terminal = require('./terminal.js');
-const delivery = require('./delivery.js');
+const delivery = require('./delivery.ts');
 const tasks = require('./tasks.js');
-const checkouts = require('./checkouts.js');
+const checkouts = require('./checkouts.ts');
 
 const GONE = 'its task is gone';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

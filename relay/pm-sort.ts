@@ -1,14 +1,14 @@
 // The PM's scheduled sort of the Board. Every pmSortHours (Settings; 0 is
-// off) the relay saves the sort brief for the newest running PM through relay/delivery.js, so it is typed only
+// off) the relay saves the sort brief for the newest running PM through relay/delivery.ts, so it is typed only
 // when the PM is idle. It never runs while a start is in progress: a ticket starting, Autopilot starting one,
 // or a PM check that Autopilot waits on. A sort that is due then waits, and is tried again every
 // RETRY_MS. What the PM may do is the PM trust rung, which the brief names: at Advise it only writes advice, and at Off nothing is asked.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const config = require('./config.js');
+const config = require('./config.ts');
 const terminal = require('./terminal.js');
-const delivery = require('./delivery.js');
-const trust = require('./pm-trust.js');
+const delivery = require('./delivery.ts');
+const trust = require('./pm-trust.ts');
 import * as pmCheck from './pm-check.ts';
 import { sortBrief } from './pm-check-brief.ts';
 const skills = require('./skills.js');

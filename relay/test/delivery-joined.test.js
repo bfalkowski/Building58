@@ -1,4 +1,4 @@
-// One prompt holds one relay message (T-1092). relay/delivery.js as it is, with a stand-in for
+// One prompt holds one relay message (T-1092). relay/delivery.ts as it is, with a stand-in for
 // relay/terminal.js. A newer note with the same key as one just typed replaces it in the saved list, but
 // the older one may still be in the prompt, so the newer one waits out the hold like any other note.
 'use strict';
@@ -24,7 +24,7 @@ const fake = {
   nudge: (t, text, wanted, done) => done('working'),
 };
 require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
-const delivery = require('../delivery.js');
+const delivery = require('../delivery.ts');
 const typedTo = (id) => typed.filter((x) => x.id === id);
 
 test('a newer note with the same key waits out the hold after the older one went in', async () => {

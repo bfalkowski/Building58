@@ -11,11 +11,11 @@
 // a kind from KINDS, ids, times and one line about the fix.
 'use strict';
 const state = require('./state.ts');
-const files = require('./store.js');
+const files = require('./store.ts');
 const terminal = require('./terminal.js');
 const { oneLine } = require('./clean.ts');
 const { claim } = require('./lockfile.ts');
-const config = require('./config.js');
+const config = require('./config.ts');
 const { rangeOf, RANGES, JAM_KINDS: KINDS } = require('./metrics-plan.ts');
 
 const KEEP_DAYS = 90;

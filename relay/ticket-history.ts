@@ -13,7 +13,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import fs from 'fs';
 import * as state from './state.ts';
-const files = require('./store.js');
+const files = require('./store.ts');
 const terminal = require('./terminal.js');
 import { claim } from './lockfile.ts';
 

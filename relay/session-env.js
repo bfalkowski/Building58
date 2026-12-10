@@ -16,7 +16,7 @@
 // after a rollback, and node does not start when NODE_OPTIONS names a file that is gone.
 'use strict';
 const path = require('path');
-const files = require('./store.js');
+const files = require('./store.ts');
 
 const GATE = path.join(__dirname, 'test', 'slot-gate.js');
 

@@ -7,7 +7,7 @@
 //   events   stalls (a session in a turn that sent no hook and printed nothing for a while), quiet spells
 //            (no hook for a while, but its screen still moved), crashes (a session that ended
 //            with an error nobody asked for), sessions that did not start on what they were told
-//            (relay/delivery.js), updates that failed or were called off, and sessions the person
+//            (relay/delivery.ts), updates that failed or were called off, and sessions the person
 //            stopped by hand
 //   reports  the last reports, each with the measures it was written from
 // measure() is a plain function of those, so the tests can show the measures for made-up tasks.
@@ -18,16 +18,16 @@ const require = createRequire(import.meta.url);
 import { keepLines, noHidden } from './clean.ts';
 import path from 'path';
 import * as state from './state.ts';
-const files = require('./store.js');
+const files = require('./store.ts');
 const terminal = require('./terminal.js');
 const pause = require('./pause.js');
-const delivery = require('./delivery.js');
+const delivery = require('./delivery.ts');
 const tasks = require('./tasks.js');
 const tickets = require('./tickets.js');
 import { claim } from './lockfile.ts';
 
 const FILE = state.file('coo.json', 'RELAY_COO_FILE');
-const config = require('./config.js');
+const config = require('./config.ts');
 const { livenessOf } = require('./liveness.ts');
 const stuckLog = require('./stuck.js');
 const GRACE = () => config.get('cooGraceSeconds') * 1000;

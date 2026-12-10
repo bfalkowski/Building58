@@ -1,11 +1,11 @@
-// Which skill steps a Dev ran, measured from a sample transcript (relay/skill-steps.ts, relay/seat-steps.js).
+// Which skill steps a Dev ran, measured from a sample transcript (relay/skill-steps.ts, relay/seat-steps.ts).
 'use strict';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const seatSteps = require('../seat-steps.js');
+const seatSteps = require('../seat-steps.ts');
 const skillSteps = require('../skill-steps.ts');
 const plan = require('../metrics-plan.ts');
 

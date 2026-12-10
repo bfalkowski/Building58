@@ -3,16 +3,16 @@
 // the check failed and the last lines the failed relay printed, with keys and tokens taken out (relay/scrub.ts).
 // A second rollback on the same commit, or on a later commit while the ticket of an earlier failure is still open (main is
 // still broken), adds a note to that ticket and files nothing. look is called by whatever sees
-// a rollback (relay/update.js, relay/relay-behind.ts), may be called again and again, and does each thing once: the
+// a rollback (relay/update.ts, relay/relay-behind.ts), may be called again and again, and does each thing once: the
 // records are kept in RELAY_ROLLBACK_TICKETS_FILE (rollback-tickets.json in the state folder), the newest 50, one per
 // room and failed commit, with the time of each rollback it has seen. A ticket the store refuses is tried again after
 // RETRY_MS. The alert to RELAY_ALERT_URL is its own ticket (1284). Tests: relay/test/rollback-ticket.test.js.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.js');
+const files = require('./store.ts');
 const tasks = require('./tasks.js');
-const chat = require('./chat.js');
+const chat = require('./chat.ts');
 import * as steps from './update-steps.ts';
 import { oneLine } from './clean.ts';
 import { scrub } from './scrub.ts';

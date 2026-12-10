@@ -1,5 +1,5 @@
 // The Update record: one entry for each Update that ended, kept 90 days in RELAY_UPDATES_FILE (updates.json in
-// the state folder), and the times main's CI went red and green. relay/update.js writes an entry for each
+// the state folder), and the times main's CI went red and green. relay/update.ts writes an entry for each
 // Update, and relay/main-ci.js writes the red and green times. relay/dora.ts makes the DORA measures of the
 // Metrics page from them (relay/metrics.ts). An entry holds only ids and times:
 //   startedAt, endedAt  when the Update began and when it ended
@@ -12,7 +12,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.js');
+const files = require('./store.ts');
 const tasks = require('./tasks.js');
 import * as dora from './dora.ts';
 import { claim } from './lockfile.ts';

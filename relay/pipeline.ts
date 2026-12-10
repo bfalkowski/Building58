@@ -20,8 +20,9 @@
 // It keeps the name and address of each failed check too (failed), for the shared failure channels (relay/failures.js).
 // It also keeps whether the PR is still open (open: false once it merged or closed), since a review
 // that waits for a PR that is gone never starts.
-'use strict';
-const config = require('./config.js');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import * as config from './config.ts';
 const gh = require('./gh.js');
 
 const CALM_MS = 10 * 60 * 1000;
@@ -101,7 +102,7 @@ async function view(pr, cwd, fresh) {
   }
 }
 const asking = new Map();
-function ask(pr, cwd, fresh) {
+function ask(pr, cwd, fresh?) {
   if (asking.has(pr)) return asking.get(pr);
   const done = view(pr, cwd, fresh).then((now) => {
     const was = seen.get(pr), at = Date.now();
@@ -134,4 +135,4 @@ function begin() {
   config.every('pipelinePollSeconds', poll, 1000);
 }
 
-module.exports = { newestRuns, onClosed, failingOf, hasAggregate, stateOf, failedOf, gate, watch, of, soon, summary, on, begin, poll };
+export { newestRuns, onClosed, failingOf, hasAggregate, stateOf, failedOf, gate, watch, of, soon, summary, on, begin, poll };

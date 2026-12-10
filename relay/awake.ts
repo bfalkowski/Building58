@@ -13,18 +13,18 @@
 // Wake: a timer that runs every RELAY_AWAKE_EVERY_MS (5 seconds) sees the clock jump by more than
 // RELAY_WAKE_GAP_MS (30 seconds) when the computer slept. For WAKE_WATCH after that, each look finds the
 // sessions whose last output is the sleep message and whose hooks do not say they wait on the person, and
-// saves one carry-on note for each (relay/delivery.js). The message can come seconds after the wake, so the
+// saves one carry-on note for each (relay/delivery.ts). The message can come seconds after the wake, so the
 // relay looks again and again for a while. Each look before a wake counts the sleep messages on each
 // session's screen, and only a message beyond that count is new, so one from an earlier sleep does not
 // count, whatever else the session prints. A session is noted once for each wake, and not while it is in a turn.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { spawn } from 'child_process';
-const config = require('./config.js');
+const config = require('./config.ts');
 const tasks = require('./tasks.js');
 const autopilot = require('./autopilot.js');
 const terminal = require('./terminal.js');
-const delivery = require('./delivery.js');
+const delivery = require('./delivery.ts');
 
 const EVERY = Number(process.env.RELAY_AWAKE_EVERY_MS) >= 1 ? Number(process.env.RELAY_AWAKE_EVERY_MS) : 5000;
 const WAKE_GAP = Number(process.env.RELAY_WAKE_GAP_MS) >= 1 ? Number(process.env.RELAY_WAKE_GAP_MS) : 30000;

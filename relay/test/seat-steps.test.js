@@ -1,11 +1,11 @@
-// relay/seat-steps.js: a seat's steps and spend, read from a Claude Code transcript.
+// relay/seat-steps.ts: a seat's steps and spend, read from a Claude Code transcript.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const seatSteps = require('../seat-steps.js');
+const seatSteps = require('../seat-steps.ts');
 const { writeTranscript, REQUEST_USD } = require('./transcript.fixture.js');
 
 function home(t) {

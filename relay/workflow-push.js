@@ -16,7 +16,7 @@
 const { execFile } = require('child_process');
 const state = require('./state.ts');
 const { batchSsh } = require('./ref-mend.ts');
-const files = require('./store.js');
+const files = require('./store.ts');
 const { oneLine, keepLines } = require('./clean.ts');
 const { claim } = require('./lockfile.ts');
 
@@ -118,7 +118,7 @@ function noteHook(channel, ev) {
 function tell(channel, item) {
   const text = 'Your commit is on GitHub, no reset: the person pushed ' + item.branch + ' and GitHub now has ' + item.commit.slice(0, 7) + '. Carry on from your checkout as it is.';
   if (hooks.tell) return hooks.tell(channel, item, text);
-  require('./delivery.js').save(channel, { key: 'workflow-push ' + item.task, terminal: item.terminal, sessionId: item.sessionId, text, expiresAt: Date.now() + 60 * 60 * 1000 });
+  require('./delivery.ts').save(channel, { key: 'workflow-push ' + item.task, terminal: item.terminal, sessionId: item.sessionId, text, expiresAt: Date.now() + 60 * 60 * 1000 });
 }
 function logJam(channel, item) {
   const jam = { kind: 'workflows-push', ticket: item.ticket || undefined, pr: item.pr || undefined, since: item.since, fix: oneLine('The person pushed ' + item.branch + ' as themselves: GitHub refuses the App a workflow file.', 200), by: 'the relay' };
@@ -156,7 +156,7 @@ function forget(channel) {
   for (const id of Object.keys(chOf(channel))) if (!open.has(id)) drop(channel, id);
 }
 function begin() {
-  require('./config.js').every('autopilotTickSeconds', () => {
+  require('./config.ts').every('autopilotTickSeconds', () => {
     for (const channel of Object.keys(store)) { forget(channel); check(channel).catch((e) => console.error('Could not look at the workflow pushes: ' + e.message)); }
   });
 }

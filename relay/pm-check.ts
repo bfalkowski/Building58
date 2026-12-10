@@ -1,6 +1,6 @@
 // The PM's check of a ticket before Autopilot starts it. Autopilot asks
 // consult() on each look at the ticket it would start next. The first ask saves the check brief for the
-// newest running PM through relay/delivery.js, so it is typed only when the PM is idle. Before that, it reads the
+// newest running PM through relay/delivery.ts, so it is typed only when the PM is idle. Before that, it reads the
 // advice the PM already saved on the ticket. An answer is kept until it is used or the ticket is edited or moved,
 // whichever ticket Autopilot looks at, and a ticket with an answer is never checked again. Each later ask says
 // to wait, until the PM answers with ticket.ts advise (relay/tickets.js calls answered), or until
@@ -8,10 +8,10 @@
 // PM trust at Off, the answer is go, and the line in `said` tells why.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const config = require('./config.js');
+const config = require('./config.ts');
 const terminal = require('./terminal.js');
-const delivery = require('./delivery.js');
-const trust = require('./pm-trust.js');
+const delivery = require('./delivery.ts');
+const trust = require('./pm-trust.ts');
 import * as history from './ticket-history.ts';
 import { checkBrief } from './pm-check-brief.ts';
 const skills = require('./skills.js');

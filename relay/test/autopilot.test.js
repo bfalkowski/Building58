@@ -16,7 +16,7 @@ const PR = 'https://github.com/acme/widgets/pull/7';
 const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
 const markOf = (wt) => { try { return JSON.parse(fs.readFileSync(path.join(pushHold.gitDirOf(wt), pushHold.MARK), 'utf8')); } catch (e) { return null; } };
 // The Dev's push: GitHub gets the commit as the PR's head, and the checkout has a remote branch that holds
-// it, as a real push does, so nothing in it is unpushed (relay/merge-hold.js).
+// it, as a real push does, so nothing in it is unpushed (relay/merge-hold.ts).
 const pushPr = (wt, origin) => { pushHead(wt, origin); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD'); };
 
 test('Autopilot runs a ticket from Ready to merged', async (t) => {
@@ -294,7 +294,7 @@ test('Get a review asks for a verdict, and its merge verdict merges, while one w
 
 // T-186: June's fixes were still uncommitted when PR 141 merged, so they needed another PR. Before a merge,
 // Autopilot waits while the Dev may still be answering the latest review, and hands work its PR does not
-// hold to the person (relay/merge-hold.js).
+// hold to the person (relay/merge-hold.ts).
 test('a merge verdict waits while the Dev works, and work left unpushed goes to the person', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_PIPELINE_POLL_SECONDS: '1' });  // no automatic reviews
@@ -1004,7 +1004,7 @@ for (const how of ['comment', 'review']) {
     await R.call('POST', '/autopilot', { on: true, only: ticket.id });
     const x = await until(task, 'the task'), wt = x.worktree;
     const dev = (await terminals()).find((y) => y.id === x.worker.terminal);
-    // Its brief is in once a turn begins after it (relay/delivery.js), and only then can the Dev be told more.
+    // Its brief is in once a turn begins after it (relay/delivery.ts), and only then can the Dev be told more.
     await until(async () => /GOT\[Your task is to build/.test(await R.screen(dev.id)), 'the brief');
     await say(dev, 'UserPromptSubmit');
     fs.writeFileSync(path.join(wt, 'a.txt'), 'hello\n');

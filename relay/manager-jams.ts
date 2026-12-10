@@ -7,13 +7,13 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.js');
+const files = require('./store.ts');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const tickets = require('./tickets.js');
-const chat = require('./chat.js');
+const chat = require('./chat.ts');
 const jams = require('./jams.js');
-const delivery = require('./delivery.js');
+const delivery = require('./delivery.ts');
 import { claim } from './lockfile.ts';
 import { oneLine } from './clean.ts';
 import { JAM_KINDS } from './metrics-plan.ts';

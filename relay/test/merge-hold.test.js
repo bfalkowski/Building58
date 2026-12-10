@@ -1,4 +1,4 @@
-// Whether a PR holds all its Dev's work before a merge (relay/merge-hold.js, T-203), with real git checkouts.
+// Whether a PR holds all its Dev's work before a merge (relay/merge-hold.ts, T-203), with real git checkouts.
 'use strict';
 const { execFileSync } = require('child_process');
 const fs = require('fs');
@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 process.env.RELAY_SETTINGS_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'merge-hold-settings-')), 'settings.json');
 delete process.env.RELAY_REVIEW_POLL_SECONDS;
-const { holdOf, unsavedWork } = require('../merge-hold.js');
+const { holdOf, unsavedWork } = require('../merge-hold.ts');
 
 const now = 10 * 60 * 60 * 1000;
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();

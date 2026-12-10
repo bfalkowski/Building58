@@ -11,13 +11,12 @@
 // The names and skills it returns count a skill once per session (by its name after the last colon) when the seat
 // called it with the Skill tool, read its SKILL.md, or named it on a 'Skills run:' line of its own words or a command.
 // turns counts the seat's prompts, the brief included, and not a tool result.
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const seatBoundary = require('./seat-boundary.ts');
-const skillSteps = require('./skill-steps.ts');
-const traceModes = require('./trace-modes.ts');
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import * as seatBoundary from './seat-boundary.ts';
+import * as skillSteps from './skill-steps.ts';
+import * as traceModes from './trace-modes.ts';
 
 const PRICES = [
   { model: 'claude-fable-5-1', input: 10, output: 50, cacheRead: 0.25 },
@@ -61,7 +60,7 @@ function fileOf(cwd, sessionId, configDir) {
 
 function read(file, opts) {
   const withSteps = !(opts && opts.steps === false), withCalls = !!(opts && opts.calls);
-  const out = { found: false, steps: [], truncated: false, worked: false, skills: 0, names: {}, events: [], first: '', tokens: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, usd: 0, unpriced: [], turns: 0 };
+  const out: Record<string, any> = { found: false, steps: [], truncated: false, worked: false, skills: 0, names: {}, events: [], first: '', tokens: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, usd: 0, unpriced: [], turns: 0 };
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return out; }
   out.found = true;
@@ -69,7 +68,7 @@ function read(file, opts) {
   const trace = opts && opts.trace ? traceModes.collector(clean) : null;
   let chars = 0, briefed = false;
   const ranShort = new Set(), viaFile = new Set();
-  const named = (...list) => {
+  const named = (...list: any[]) => {
     for (const name of list) {
       const key = name && skillSteps.short(name);
       if (!key || ranShort.has(key) || Object.keys(out.names).length >= MAX_NAMES) continue;
@@ -79,7 +78,7 @@ function read(file, opts) {
       skillSteps.bump(out.names, name, 1);
     }
   };
-  const add = (kind, s, more) => {
+  const add = (kind, s, more?) => {
     if (!withSteps) return;
     if (out.steps.length >= MAX_STEPS || chars >= MAX_CHARS) { out.truncated = true; return; }
     const t = cut(s, STEP[kind]);
@@ -140,4 +139,4 @@ function read(file, opts) {
   return out;
 }
 
-module.exports = { read, fileOf, costOf, priceOf, clean, PRICES };
+export { read, fileOf, costOf, priceOf, clean, PRICES };

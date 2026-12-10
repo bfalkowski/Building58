@@ -15,14 +15,14 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const state = require('./state.ts');
-const files = require('./store.js');
+const files = require('./store.ts');
 const terminal = require('./terminal.js');
-const delivery = require('./delivery.js');
+const delivery = require('./delivery.ts');
 const { claim } = require('./lockfile.ts');
 const { serial } = require('./repo-lock.js');
-const pipeline = require('./pipeline.js');
+const pipeline = require('./pipeline.ts');
 const gh = require('./gh.js');
-const config = require('./config.js');
+const config = require('./config.ts');
 const { WORDING_TICKET } = require('./autopilot-plan.ts');
 const history = require('./ticket-history.ts');
 const stubEnv = require('./stub-env.ts');
@@ -388,7 +388,7 @@ function ofHook(channel, ev) {
 }
 async function ofTaskRepo(task, url) {
   if (!task.repo || !fs.existsSync(task.repo)) return true;
-  const remotes = await require('./checkouts.js').githubRemotes(task.repo);
+  const remotes = await require('./checkouts.ts').githubRemotes(task.repo);
   const [, owner, name] = url.match(/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\//);
   return !remotes.length || remotes.some((r) => r.repo.toLowerCase() === (owner + '/' + name).toLowerCase());
 }

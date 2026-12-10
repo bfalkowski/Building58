@@ -1,7 +1,7 @@
 // The room's Pause: one switch that stops all Claude work until the person resumes. While it is on, no
 // session starts (relay/terminal.js start answers 409 paused for a task, a reviewer, the PM, the manager,
 // the COO and the security officer), the relay types nothing into any session (notSafeToType answers
-// paused, so every saved message in relay/delivery.js waits in its queue), and Autopilot, the review
+// paused, so every saved message in relay/delivery.ts waits in its queue), and Autopilot, the review
 // loop and the officers' timers do nothing that would start a turn. A session in a turn finishes it and is
 // then held, never killed. Timers that only read GitHub keep running.
 //
@@ -24,7 +24,7 @@
 //   onPause(fn) / onResume(fn)  fn(state) runs after a pause starts; fn(state, heldMs) after it ends
 'use strict';
 const state = require('./state.ts');
-const files = require('./store.js');
+const files = require('./store.ts');
 const plan = require('./pause-plan.ts');
 const { oneLine } = require('./clean.ts');
 const alert = require('./alert.ts');

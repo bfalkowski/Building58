@@ -7,7 +7,7 @@
 //
 // The channel's state lives on its chat room (room.failure), so a restart keeps it:
 //   { key, prs, tickets, fixedBy, fixedAt, openedAt, jammed }
-// The Lead, while the person has turned on Let the Lead unstick the board (relay/config.js, leadUnstick):
+// The Lead, while the person has turned on Let the Lead unstick the board (relay/config.ts, leadUnstick):
 //   opens a channel the room did not see, POST /failures
 //   links a ticket to it, POST /failures/<channel>/tickets, so it closes when the fix merges
 //   reruns a known-flaky failed job once, POST /rerun
@@ -16,12 +16,12 @@
 // Only the person and the Lead's token open or link. Every route answers only the room page and sessions here.
 'use strict';
 const path = require('path');
-const config = require('./config.js');
+const config = require('./config.ts');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
-const chat = require('./chat.js');
-const delivery = require('./delivery.js');
-const pipeline = require('./pipeline.js');
+const chat = require('./chat.ts');
+const delivery = require('./delivery.ts');
+const pipeline = require('./pipeline.ts');
 const gh = require('./gh.js');
 const jams = require('./jams.js');
 const mainCi = require('./main-ci.js');

@@ -1,6 +1,6 @@
 // Stuck jobs. The session host (relay/jobs.ts) says which of a session's jobs did nothing for 30 minutes:
 // no CPU in its process tree and no new output in its output file. This module acts on that, once a look:
-//   1. A Dev with a stuck job is told once, as a saved message (relay/delivery.js): the command, that it
+//   1. A Dev with a stuck job is told once, as a saved message (relay/delivery.ts): the command, that it
 //      has done nothing, and that a wait for a background command ends by itself, since Claude Code
 //      reports it.
 //   2. If that job is still stuck SECOND later (10 minutes), the relay ends that one process tree through
@@ -12,10 +12,10 @@
 // that the process is a job of that session.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const delivery = require('./delivery.js');
+const delivery = require('./delivery.ts');
 const hostLink = require('./host-link.js');
 const jams = require('./jams.js');
-const chat = require('./chat.js');
+const chat = require('./chat.ts');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 import { stuckJobsOf, stuckJobWords } from './liveness.ts';

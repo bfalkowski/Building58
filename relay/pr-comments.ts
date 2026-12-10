@@ -18,7 +18,7 @@
 //   owesPost  { links, count }: the PR has not yet been told that the Dev was told
 //   problem   why gh could not be asked, or null
 //   posted    { url, at, seen }: the room's latest automatic review of the PR, posted so its verdict
-//             counts. The post starts a check at once, and relay/merge-hold.js holds a merge until a check
+//             counts. The post starts a check at once, and relay/merge-hold.ts holds a merge until a check
 //             that worked has listed that link (seen), since GitHub may list a new comment late (T-229). A
 //             link that is not a comment's is seen by the first check that worked and lists a review sent
 //             after the post. After MAX_MISSES checks that worked, over at least RELAY_UNLISTED_MIN_MS
@@ -26,7 +26,7 @@
 //             check asked for while one runs waits for it, then runs on its own, since the one under way
 //             may have begun before the post.
 //
-// The message is typed through relay/delivery.js, so only while the Dev's session is idle. It has
+// The message is typed through relay/delivery.ts, so only while the Dev's session is idle. It has
 // links and a count, never a comment's words. T-4's review loop can call tell() with its own news.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -35,14 +35,14 @@ import path from 'path';
 import { execFile } from 'child_process';
 const tasks = require('./tasks.js');
 const terminal = require('./terminal.js');
-const delivery = require('./delivery.js');
-const chat = require('./chat.js');
+const delivery = require('./delivery.ts');
+const chat = require('./chat.ts');
 import * as sessionPrs from './session-prs.ts';
 const stuckLog = require('./stuck.js');
 
 const door = require('./gh.js');
 const GH_LIMIT = 20000;
-const config = require('./config.js');
+const config = require('./config.ts');
 const TICK = 2000;
 const CLOCK_MARGIN = 60 * 1000;
 const MAX_MISSES = 5;

@@ -1,4 +1,4 @@
-// Settings the person changes on the page while the relay runs (relay/config.js): GET and POST /settings.
+// Settings the person changes on the page while the relay runs (relay/config.ts): GET and POST /settings.
 'use strict';
 const fs = require('fs');
 const path = require('path');

@@ -17,7 +17,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.js');
+const files = require('./store.ts');
 import { claim } from './lockfile.ts';
 
 const FILE = state.file('session-prs.json', 'RELAY_SESSION_PRS_FILE');

@@ -7,7 +7,7 @@
 'use strict';
 const path = require('path');
 const terminal = require('./terminal.js');
-const delivery = require('./delivery.js');
+const delivery = require('./delivery.ts');
 const { managerBrief } = require('./manager-brief.js');
 
 const seatFolder = require('./seat-folder.ts');

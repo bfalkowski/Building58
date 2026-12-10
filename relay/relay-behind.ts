@@ -7,7 +7,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const tasks = require('./tasks.js');
-const update = require('./update.js');
+const update = require('./update.ts');
 const rollback = require('./rollback.ts');
 
 const BEHIND_MS = 60 * 60 * 1000;

@@ -1,5 +1,5 @@
 // While the room is paused (relay/pause.js), nothing starts a session and nothing is typed into one:
-// relay/terminal.js as it is, relay/delivery.js with a stand-in for what types. Resume delivers each held
+// relay/terminal.js as it is, relay/delivery.ts with a stand-in for what types. Resume delivers each held
 // message once, in the order saved, and a timed pause and a usage-limit pause end by themselves.
 'use strict';
 const fs = require('fs');
@@ -22,7 +22,7 @@ const stand = Object.assign({}, real, {
   typeIfSafe: (t, text, wanted, done) => { typed.push(text); done(null); }
 });
 require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: stand };
-const delivery = require('../delivery.js');
+const delivery = require('../delivery.ts');
 const jams = require('../jams.js');
 
 const wait = async (ms) => { await sleep(ms); };

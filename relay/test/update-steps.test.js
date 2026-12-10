@@ -1,5 +1,5 @@
 'use strict';
-// Update goes through merges one at a time while RELAY_ROLLBACK=1 (relay/update.js, relay/update-steps.ts).
+// Update goes through merges one at a time while RELAY_ROLLBACK=1 (relay/update.ts, relay/update-steps.ts).
 // As in relay/test/rollback.test.js, the relay here is a copy of this one in a git folder of its own, so
 // each step really changes the code it runs, and a broken merge really breaks it.
 const { execFileSync } = require('child_process');
