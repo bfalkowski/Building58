@@ -1,0 +1,419 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "89e9aa707de9dabd78901e66696d9f4402bd41ffc0745348d5b331237296b8d6"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1407,
+  "base": "52a658d73aea5ef3da588c5bf95f306b684d6e2a",
+  "head": "88fa97244d83d82d0a6126b4622a4a70fb73830f",
+  "classification": {
+    "kinds": [
+      "code",
+      "docs",
+      "needs-you",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 1975,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 1976,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 1184383
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "openapi",
+        "run": "bun install --frozen-lockfile --ignore-scripts && bun relay/test/run.js relay/test/openapi.test.js"
+      },
+      "kinds": [
+        "docs"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/openapi/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 4738
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/about.test.js",
+          "relay/test/act-time.test.js",
+          "relay/test/base-ref.test.js",
+          "relay/test/board.test.js",
+          "relay/test/brief-size.test.js",
+          "relay/test/cf-access.test.js",
+          "relay/test/claude-version.test.js",
+          "relay/test/commonjs-left.test.js",
+          "relay/test/conflict-text.test.js",
+          "relay/test/dora.test.js",
+          "relay/test/egress-proxy.test.js",
+          "relay/test/failures-plan.test.js",
+          "relay/test/failures.test.js",
+          "relay/test/fake-claude.sh",
+          "relay/test/first-prompt-retry.test.js",
+          "relay/test/flake-rerun.test.js",
+          "relay/test/job-relay.test.js",
+          "relay/test/jobs.test.js",
+          "relay/test/lead-brief.test.js",
+          "relay/test/lead-commands.test.js",
+          "relay/test/lead-merge.test.js",
+          "relay/test/lead-order.test.js",
+          "relay/test/lead-unstick.test.js",
+          "relay/test/leftovers-plan.test.js",
+          "relay/test/level-5-lead.test.js",
+          "relay/test/main-merge-wiring.test.js",
+          "relay/test/manager-note-refs.test.js",
+          "relay/test/manager-watch-plan.test.js",
+          "relay/test/menu-on-screen.test.js",
+          "relay/test/merged-main.test.js",
+          "relay/test/metrics.test.js",
+          "relay/test/no-check.test.js",
+          "relay/test/nudge-on-main.test.js",
+          "relay/test/office-hint.test.js",
+          "relay/test/pause-plan.test.js",
+          "relay/test/priority.test.js",
+          "relay/test/ready.test.js",
+          "relay/test/replaced-marks.test.js",
+          "relay/test/replay.test.js",
+          "relay/test/room-health.test.js",
+          "relay/test/room-memory.test.js",
+          "relay/test/room-uptime.test.js",
+          "relay/test/round-gate.test.js",
+          "relay/test/screen.test.js",
+          "relay/test/scrub.test.js",
+          "relay/test/sign-in-failure.test.js",
+          "relay/test/skill-steps.test.js",
+          "relay/test/stuck-job-relay.test.js",
+          "relay/test/stuck.test.js",
+          "relay/test/terminal-stream.test.js",
+          "relay/test/ticket-notes.test.js",
+          "relay/test/ticket-order.test.js",
+          "relay/test/ticket-twins.test.js",
+          "relay/test/tickets.test.js",
+          "relay/test/trace-modes.test.js",
+          "relay/test/trust-brake-plan.test.js",
+          "relay/test/update-container-files.test.js",
+          "relay/test/websocket.test.js"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/commonjs-left.test.js > the relay has no more CommonJS files than LEFT, and LEFT comes down when it has fewer",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/job-relay.test.js > Autopilot neither parks nor nudges a Dev with a job, and nudges once it ends",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/job-relay.test.js > a Dev nudged, then parked at a question and back, is nudged again on its next stall",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/job-relay.test.js > a Dev that takes a turn after the nudge and stops again with no PR is parked, not nudged again",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/job-relay.test.js > a Dev whose session ended with no PR is brought back at once, not parked",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/job-relay.test.js > a session that ends its turn with a job running is busy until the job ends, and a helper does not count",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/job-relay.test.js > an idle Dev with no PR is nudged once, then parked with what is true if nothing comes of it",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/job-relay.test.js > an update stops waiting for a job that has run past the stall time, and the job runs on through the restart",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/job-relay.test.js > an update waits for a session running a job, and restarts once the job ends",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/lead-brief.test.js > every brief the Lead can get with Let the Lead set priority off is under 1344 bytes from a checkout root of 120 characters",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/lead-brief.test.js > the Lead's brief goes in as one paste, whatever the length of the checkout root",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/lead-brief.test.js > the Lead's brief leaves reviews to the relay and checks that Devs act on them",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/lead-brief.test.js > the Lead's brief passes a post that a ticket needs a bake to the manager, and the manager's brief puts it on Needs you",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/lead-brief.test.js > the Lead's brief starts reviews through the relay, never in its own session",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/lead-brief.test.js > the line for Let the Lead set priority stays under 128 bytes",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/lead-brief.test.js > the whole brief arrives from a checkout root of 250 characters",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/lead-commands.test.js > the Lead's brief opens with keeping work moving, files stuck work as a jam ticket, and keeps its rules",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/lead-merge.test.js > the brief says never merge unless the switch is on, and names the five conditions when it is",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/lead-unstick.test.js > the rung is in Settings, off by default, and in the Lead's brief only while it is on",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/metrics.test.js > the event-loop delay takes the timer's own 10 ms off, and a blocked loop shows",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/ready.test.js > the Lead's brief says to mark ready PRs with ticket.js ready",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/stuck.test.js > a file with junk loads what is good and drops the rest",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/stuck.test.js > a session item is not saved, since the session may end while the relay is down",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/stuck.test.js > open items are kept in the state folder, and a restart brings them back with their told mark",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/tickets.test.js > a ticket filed on GitHub with only a label lists, works in the relay's folder, and starts",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/tickets.test.js > tickets on the github store",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/board.test.js > Changes requested has its own column, apart from Building",
+          "relay/test/board.test.js > Done shows the first 8 the relay sends, and every older one when asked",
+          "relay/test/board.test.js > a card names its assignee once, and adds only other seated people (T-24)",
+          "relay/test/board.test.js > a card names the seated people on its ticket, and no one else",
+          "relay/test/board.test.js > a column keeps the order the relay sends, so the page and ticket.js list agree (T-42)",
+          "relay/test/board.test.js > a long Triage or Ready column folds into one group per priority, high first",
+          "relay/test/board.test.js > a started ticket follows Needs you: in Waiting on you when it names the task, else where its work is",
+          "relay/test/board.test.js > a task state goes in exactly one column",
+          "relay/test/board.test.js > a task waiting on its pipeline stays in Building (T-11)",
+          "relay/test/board.test.js > by label, a long Triage or Ready column folds into one group per label, A to Z, then No label",
+          "relay/test/board.test.js > each ticket lands in one column, or none if rejected",
+          "relay/test/board.test.js > issueLinkOf gives a GitHub issue link as Issue #n, and nothing for any other address",
+          "relay/test/board.test.js > the Board takes its names from the model",
+          "relay/test/board.test.js > the board tab polls: it opens no event stream",
+          "relay/test/board.test.js > the filter keeps a label, or tickets with no label",
+          "relay/test/board.test.js > the filter matches text, repo and priority together",
+          "relay/test/board.test.js > the relay serves the board tab",
+          "relay/test/board.test.js > the room page links the board tab, and both use one board",
+          "relay/test/failures.test.js > a failure on two PRs: one channel, both Devs told, the fix tells the other and closes the ticket, then it is archived",
+          "relay/test/first-prompt-retry.test.js > a reviewer that never takes its first prompt is handed to the person, with why",
+          "relay/test/first-prompt-retry.test.js > a reviewer whose first Enter is dropped still starts its turn, with no person, and gets the prompt once",
+          "relay/test/lead-brief.test.js > answering No, or using Resume, does not bring back the Lead",
+          "relay/test/lead-brief.test.js > the Lead's brief",
+          "relay/test/lead-brief.test.js > the brief is never typed on a guess",
+          "relay/test/lead-brief.test.js > the unstick prompt tells the Lead to send a kind with ticket.js stuck, which the relay now requires",
+          "relay/test/lead-commands.test.js > hand-back takes only a task Autopilot handed over for a reason the Lead may give back",
+          "relay/test/lead-commands.test.js > with Autopilot on and the rung off, each command answers 403 with the reason and changes nothing",
+          "relay/test/lead-commands.test.js > with Autopilot on and the rung on, tell, stop-command, bring-back and rerun work, and hand-back refuses a task the person moved, each logged by Lead",
+          "relay/test/lead-merge.test.js > Let the Lead merge",
+          "relay/test/lead-merge.test.js > the relay restarting brings the Lead back with the switch as it was",
+          "relay/test/lead-unstick.test.js > an item named on three passes in a row with no action goes to Needs you with the Lead's reason, until it acts",
+          "relay/test/lead-unstick.test.js > off, the Lead only reports: every route it would act through is refused",
+          "relay/test/lead-unstick.test.js > on, one failing check on two PRs: the Lead merges the duplicate tickets, the one left is high and first, and it starts",
+          "relay/test/lead-unstick.test.js > the Lead's jam log: by Lead whatever it sends, since from the first time it named the item, and a person's log stays the person's",
+          "relay/test/metrics.test.js > the relay delay of each room sample comes back on load.delay and in the CSV",
+          "relay/test/metrics.test.js > the route answers each chart's numbers for 1, 7 and 30 days, and the CSV, for the person on this computer only",
+          "relay/test/metrics.test.js > the route answers the four DORA measures, and the CSV has them, with the same access as the rest",
+          "relay/test/metrics.test.js > the route lists every ticket with a Moves line and its outcome, kept in the state folder, and the CSV has them",
+          "relay/test/metrics.test.js > when the tickets are not read within the limit, moves is null and the rest of the numbers still come back",
+          "relay/test/metrics.test.js > when the tickets are not read within the limit, the gh child that read them is killed",
+          "relay/test/metrics.test.js > when the tickets cannot be read, moves is null and the rest of the numbers still come back",
+          "relay/test/metrics.test.js > with fewer than three Updates kept, the route says there is not enough data",
+          "relay/test/ready.test.js > ticket.js ready",
+          "relay/test/ready.test.js > who merges, the parts of the note, and what the relay refuses",
+          "relay/test/ready.test.js > with the pipeline check at 0, a new commit still takes the label off, and a failed label is retried without a second note",
+          "relay/test/stuck-job-relay.test.js > a Dev's own token cannot end a stuck job, and the Lead needs the board",
+          "relay/test/stuck-job-relay.test.js > a stuck job shows on the Floor and Needs you, the Dev is told once, and after the second look only the job ends",
+          "relay/test/stuck-job-relay.test.js > the Lead ends a stuck job only with Let the Lead stop sessions on, and while Autopilot is on",
+          "relay/test/stuck-job-relay.test.js > the person ends a stuck job with End it, and a job that is not stuck is refused",
+          "relay/test/stuck.test.js > a new item the Lead owns prompts the Lead at once, and one Autopilot or the person owns does not",
+          "relay/test/stuck.test.js > a prompt that still waits is replaced by one with every open item",
+          "relay/test/stuck.test.js > a second new item prompts about itself, not the first one again",
+          "relay/test/stuck.test.js > an open failure channel with no stuck item prompts on the heartbeat and is kept by the sweep",
+          "relay/test/stuck.test.js > every jam kind has one owner",
+          "relay/test/stuck.test.js > one stuck task is reported once, with one owner, whoever finds it",
+          "relay/test/stuck.test.js > the heartbeat prompts again only while an item is open, and a cleared one is not listed",
+          "relay/test/stuck.test.js > with nothing stuck, the heartbeat and a sweep prompt no one",
+          "relay/test/tickets.test.js > Start again on a deleted base leaves a ticket that can be rejected",
+          "relay/test/tickets.test.js > Start and Merged elsewhere at once leave one consistent ticket",
+          "relay/test/tickets.test.js > Start pressed while a move to Done is still writing waits for it, and loses",
+          "relay/test/tickets.test.js > a GitHub write that fails: the Board still reads, the card and Needs you name it once, and a later write clears it",
+          "relay/test/tickets.test.js > a PM that leaves a file keeps its checkout, and the checkouts route names the PM",
+          "relay/test/tickets.test.js > a base ahead of its remote keeps its commits, and the brief says the PR will show them",
+          "relay/test/tickets.test.js > a base behind its remote starts from the remote, and leaves the local branch alone",
+          "relay/test/tickets.test.js > a base change at the same moment as Start either lands first or is refused, never half",
+          "relay/test/tickets.test.js > a base change that would make two open tickets with one title on one branch is refused",
+          "relay/test/tickets.test.js > a base force-pushed on the remote is not mistaken for an unreachable remote",
+          "relay/test/tickets.test.js > a base level with its remote says nothing extra",
+          "relay/test/tickets.test.js > a base never pushed still starts, and the brief does not promise a PR GitHub would refuse",
+          "relay/test/tickets.test.js > a base that has moved both ways keeps its commits too",
+          "relay/test/tickets.test.js > a base that has since been deleted says so, and the ticket stays Ready for a new base",
+          "relay/test/tickets.test.js > a branch name Start would refuse is refused at filing, and says why",
+          "relay/test/tickets.test.js > a folder in the middle of a bisect is told to finish it, not to check out a branch",
+          "relay/test/tickets.test.js > a folder in the middle of a rebase is told to finish it, not to check out a branch",
+          "relay/test/tickets.test.js > a folder on no branch cannot file, since there is nothing to start from",
+          "relay/test/tickets.test.js > a git failure while reading the branch is reported as what it is",
+          "relay/test/tickets.test.js > a person can change a ticket's base before it starts, and the brief follows",
+          "relay/test/tickets.test.js > a person gets the branch of the folder they gave, even a task's",
+          "relay/test/tickets.test.js > a plain New task counts against the limit too",
+          "relay/test/tickets.test.js > a remote that cannot be reached does not stop a task",
+          "relay/test/tickets.test.js > a repo with no remote gets the plain brief",
+          "relay/test/tickets.test.js > a reset store does not match old tasks",
+          "relay/test/tickets.test.js > a session files against the repo's default branch, not its task's base or its own branch",
+          "relay/test/tickets.test.js > a store that cannot keep the task PRs still lets Clean up finish, and says so",
+          "relay/test/tickets.test.js > a store that fails during Clean up keeps the task, so the ticket can still hear",
+          "relay/test/tickets.test.js > a store that fails while starting leaves nothing running",
+          "relay/test/tickets.test.js > a task from a linked worktree checks that branch against its remote, and goes under the main checkout",
+          "relay/test/tickets.test.js > a ticket carries a kind from filing until it starts (github)",
+          "relay/test/tickets.test.js > a ticket carries a kind from filing until it starts (local)",
+          "relay/test/tickets.test.js > a ticket carries labels, and only the person adds a new one (github)",
+          "relay/test/tickets.test.js > a ticket carries labels, and only the person adds a new one (local)",
+          "relay/test/tickets.test.js > a ticket filed before bases were recorded starts from the main folder's branch",
+          "relay/test/tickets.test.js > a ticket filed from a linked worktree starts from that branch, not the main folder's",
+          "relay/test/tickets.test.js > a ticket from before bases is a duplicate on any branch",
+          "relay/test/tickets.test.js > a worktree of a bare repo files against itself, and can start",
+          "relay/test/tickets.test.js > an ignored file that turns up while the ticket store answers Clean up is asked about too",
+          "relay/test/tickets.test.js > moves respect the limit only where they add to it",
+          "relay/test/tickets.test.js > starting a task brings no tags from the remote into the repo",
+          "relay/test/tickets.test.js > the PM asked from a linked worktree reads that branch and files against it",
+          "relay/test/tickets.test.js > the PM reads the remote's latest base, and leaves the main folder as it was",
+          "relay/test/tickets.test.js > the default branch is the one the remote names, even when the main folder is on another",
+          "relay/test/tickets.test.js > the recorded base wins over a branch the ticket text names (T-52)",
+          "relay/test/tickets.test.js > the same title is a duplicate only on the same branch",
+          "relay/test/tickets.test.js > ticket.js show prints a ticket's title, status, priority, filer, blockers and body (github)",
+          "relay/test/tickets.test.js > ticket.js show prints a ticket's title, status, priority, filer, blockers and body (local)",
+          "relay/test/tickets.test.js > tickets on the local store",
+          "relay/test/tickets.test.js > tickets on the memory store",
+          "relay/test/tickets.test.js > two relays on one tickets file do not erase each other",
+          "relay/test/tickets.test.js > with no remote and no main or master, a session files against the main folder's branch",
+          "relay/test/tickets.test.js > with no remote, or a remote that cannot be reached, the PM reads the local branch and the log says why"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1107161
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]js$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 384
+    }
+  ],
+  "verdict": "meets_policy",
+  "gaps": [],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 4,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-10T20:07:36.065Z"
+}
