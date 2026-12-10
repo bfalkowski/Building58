@@ -1,6 +1,6 @@
 // Checkouts: a session's own git worktree, so sessions added on one folder cannot change each other's
 // files or the folder itself. Add worker gets one on a new branch, and an automatic PR review gets
-// one at the PR's latest commit. Tasks have their own (relay/tasks.js).
+// one at the PR's latest commit. Tasks have their own (relay/tasks.ts).
 //
 // A review of a PR types the reviewer's first step (mattpocock-skills:code-review) as the first line, then the
 // prompt and the reviewer brief. With that skill not installed it types the prompt and brief alone.
@@ -22,12 +22,12 @@ import fs from 'fs';
 import path from 'path';
 import * as state from './state.ts';
 import * as files from './store.ts';
-const terminal = require('./terminal.js');
+const terminal = require('./terminal.ts');
 import * as delivery from './delivery.ts';
-const tasks = require('./tasks.js');
+const tasks = require('./tasks.ts');
 import { mending, batchSsh } from './ref-mend.ts';
 const { serial } = require('./repo-lock.js');
-const gh = require('./gh.js');
+const gh = require('./gh.ts');
 import { oneLine } from './clean.ts';
 const { git, linkModules, writeStubEnv, mainCheckout } = tasks;
 import * as worktrees from './worktrees.ts';
@@ -163,7 +163,7 @@ async function sourceFor(folder, owner, name) {
 const ROOM = path.join(import.meta.dirname, '..');
 const isCloneOf = async (top, owner, name) => !!(top && ((await sourceFor(top, owner, name)) || {}).remote);
 async function roomCloneOf(channel, owner, name) {
-  const tickets = await require('./tickets.js').listAll(channel).catch(() => []);
+  const tickets = await require('./tickets.ts').listAll(channel).catch(() => []);
   for (const folder of new Set([ROOM].concat(tickets.map((t) => t.repo).filter(Boolean)))) {
     const top = fs.existsSync(folder) && await git(folder, ['rev-parse', '--show-toplevel']).catch(() => null);
     if (await isCloneOf(top, owner, name)) return top;

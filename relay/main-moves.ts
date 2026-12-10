@@ -8,7 +8,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const config = require('./config.ts');
-const tasks = require('./tasks.js');
+const tasks = require('./tasks.ts');
 const chat = require('./chat.ts');
 const update = require('./update.ts');
 const behind = require('./relay-behind.ts');

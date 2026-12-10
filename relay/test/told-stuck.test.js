@@ -1,5 +1,5 @@
 // A session told something that does not start on it: relay/delivery.ts as it is, with a stand-in for
-// relay/terminal.js. The test plays the hooks by setting what terminal.noteHook would (turnAt, state,
+// relay/terminal.ts. The test plays the hooks by setting what terminal.noteHook would (turnAt, state,
 // and stuck cleared when a turn begins), and what is on screen through notSafeToType and noteShown.
 'use strict';
 const fs = require('fs');
@@ -21,7 +21,7 @@ const nudged = [];   // { id, how }: the second try
 const session = (id, sessionId) => { const t = { id, sessionId: sessionId || 'sess-' + id, state: 'idle', screen: null, shown: false }; sessions.push(t); return t; };
 const enders = [];  // what delivery.js runs when a session ends (terminal.onEnd)
 const fake = {
-  all: () => sessions.filter((t) => !t.exited), leadOf: () => null, find: () => null, onWork: () => {}, onEnd: (fn) => { enders.push(fn); },
+  all: () => sessions.filter((t) => !t.exited), leadOf: () => null, find: () => null, owePrompt: () => {}, onWork: () => {}, onEnd: (fn) => { enders.push(fn); },
   notSafeToType: (t) => (!t || t.exited ? 'ended' : t.state !== 'idle' ? t.state : t.screen),
   questionOnScreen: (t) => (t.screen === 'menu' || t.screen === 'trust' ? t.screen : null),
   noteShown: (t) => t.shown,
@@ -33,7 +33,7 @@ const fake = {
     nudged.push({ id: t.id, how: 'typed' }); typed.push({ id: t.id, text }); done(null, 'typed');
   },
 };
-require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
+require('./fake-module.js').plant('terminal.ts', fake);
 const delivery = require('../delivery.ts');
 const stuckSeen = [];
 delivery.onStuck((channel, t) => stuckSeen.push(t.id));

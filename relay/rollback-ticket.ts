@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import * as state from './state.ts';
 const files = require('./store.ts');
-const tasks = require('./tasks.js');
+const tasks = require('./tasks.ts');
 const chat = require('./chat.ts');
 import * as steps from './update-steps.ts';
 import { oneLine } from './clean.ts';
@@ -31,7 +31,7 @@ function save() {
   try { files.save(FILE, recs, { compact: true }); } catch (e) { console.error('Rollback ticket: could not save: ' + e.message); }
 }
 
-const tickets = () => require('./tickets.js');
+const tickets = () => require('./tickets.ts');
 const short = (sha) => String(sha || '').slice(0, 7);
 const keyOf = (channel, failed) => channel + '\n' + failed;
 

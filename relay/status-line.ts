@@ -1,4 +1,4 @@
-// The status line of a session the room starts (relay/terminal.js passes it in --settings). Claude
+// The status line of a session the room starts (relay/terminal.ts passes it in --settings). Claude
 // Code runs it after each change in the session and hands it JSON on stdin. It prints how tired the
 // session is, how much of its context window it has used, by the levels in relay/lead-tired.ts:
 //   ◑ context 62% · getting tired

@@ -6,7 +6,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const config = require('./config.ts');
-const terminal = require('./terminal.js');
+const terminal = require('./terminal.ts');
 const reviews = require('./reviews.js');
 const autopilot = require('./autopilot.js');
 import { oneLine } from './clean.ts';

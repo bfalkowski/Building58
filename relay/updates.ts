@@ -13,7 +13,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import * as state from './state.ts';
 const files = require('./store.ts');
-const tasks = require('./tasks.js');
+const tasks = require('./tasks.ts');
 import * as dora from './dora.ts';
 import { claim } from './lockfile.ts';
 

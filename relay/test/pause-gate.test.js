@@ -1,5 +1,5 @@
 // While the room is paused (relay/pause.js), nothing starts a session and nothing is typed into one:
-// relay/terminal.js as it is, relay/delivery.ts with a stand-in for what types. Resume delivers each held
+// relay/terminal.ts as it is, relay/delivery.ts with a stand-in for what types. Resume delivers each held
 // message once, in the order saved, and a timed pause and a usage-limit pause end by themselves.
 'use strict';
 const fs = require('fs');
@@ -14,14 +14,14 @@ Object.assign(process.env, { RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 
 const pause = require('../pause.js');
-const real = require('../terminal.js');
+const real = { ...require('../terminal.ts') };
 const typed = [], sessions = [{ id: 's1', sessionId: 'sess-s1', state: 'idle' }];
 const stand = Object.assign({}, real, {
   all: () => sessions, leadOf: () => null, find: () => null,
   notSafeToType: (t) => (real.notSafeToType(t || { exited: true }) === 'paused' ? 'paused' : !t ? 'ended' : t.state !== 'idle' ? t.state : null),
   typeIfSafe: (t, text, wanted, done) => { typed.push(text); done(null); }
 });
-require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: stand };
+require('./fake-module.js').plant('terminal.ts', stand);
 const delivery = require('../delivery.ts');
 const jams = require('../jams.js');
 

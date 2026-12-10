@@ -37,7 +37,7 @@ fs.writeFileSync(fakeSsh, '#!/bin/sh\necho "hostname github.com"\n', { mode: 0o7
 process.env.RELAY_SSH_CMD = fakeSsh;
 git(tasksOf[3].repo, 'config', 'url.https://github.com/bfalkowski/Building58.git.insteadOf', 'widgets-mirror:main');
 fs.writeFileSync(process.env.RELAY_TASKS_FILE, JSON.stringify({ test: tasksOf }));
-const tasks = require('../tasks.js');
+const tasks = require('../tasks.ts');
 const logged = [];
 tasks.begin({ log: (m) => logged.push(m) });
 const REAL = 'https://github.com/bfalkowski/Building58/pull/320';

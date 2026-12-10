@@ -6,10 +6,10 @@
 // Autopilot still starts and merges.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const terminal = require('./terminal.js');
+const terminal = require('./terminal.ts');
 const delivery = require('./delivery.ts');
 const jams = require('./jams.js');
-const tasks = require('./tasks.js');
+const tasks = require('./tasks.ts');
 const floor = require('./floor.js');
 import crypto from 'crypto';
 import { oneLine } from './clean.ts';

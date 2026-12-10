@@ -1,11 +1,11 @@
 // The manager's watch: every managerWatchSeconds (60) the relay reads what it already keeps, looks for the six signs
 // that work is stuck (relay/manager-watch-plan.ts), and the manager says what it finds. See
 //
-// What it reads: each task (relay/tasks.js), its Dev's session and the reviewers' sessions (relay/terminal.js,
-// relay/liveness.ts), each open task PR's checks from the shared lookup (relay/gh.js), Autopilot's finished runs
-// (relay/autopilot.js) and the tickets in Ready (relay/tickets.js). It changes no status, session or PR. Its only
+// What it reads: each task (relay/tasks.ts), its Dev's session and the reviewers' sessions (relay/terminal.ts,
+// relay/liveness.ts), each open task PR's checks from the shared lookup (relay/gh.ts), Autopilot's finished runs
+// (relay/autopilot.js) and the tickets in Ready (relay/tickets.ts). It changes no status, session or PR. Its only
 // writes are its own file, RELAY_MANAGER_WATCH_FILE, and these:
-//   - One ticket in Triage for each new problem, labelled manager, filed with relay/tickets.js, at most
+//   - One ticket in Triage for each new problem, labelled manager, filed with relay/tickets.ts, at most
 //     FILE_PER_LOOK in one look. A problem over the cap gets no ticket, and the look adds one summary note naming them.
 //     The ticket carries the tasks, tickets and PRs it is about in its alert field.
 //   - One note on an open alert when its cause comes back.
@@ -22,14 +22,14 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import * as state from './state.ts';
 const files = require('./store.ts');
-const terminal = require('./terminal.js');
+const terminal = require('./terminal.ts');
 const pause = require('./pause.js');
-const tasks = require('./tasks.js');
+const tasks = require('./tasks.ts');
 const autopilot = require('./autopilot.js');
-const tickets = require('./tickets.js');
+const tickets = require('./tickets.ts');
 const pipeline = require('./pipeline.ts');
 const config = require('./config.ts');
-const gh = require('./gh.js');
+const gh = require('./gh.ts');
 const chat = require('./chat.ts');
 import { oneLine, keepLines } from './clean.ts';
 const { livenessOf } = require('./liveness.ts');

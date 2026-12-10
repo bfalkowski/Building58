@@ -3,8 +3,8 @@
 // The relay only adds the label. A ticket with no kind adds none, and no label is taken off.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const door = require('./gh.js');
-const tasks = require('./tasks.js');
+const door = require('./gh.ts');
+const tasks = require('./tasks.ts');
 import { oneLine } from './clean.ts';
 
 const PREFIX = 'kind:';

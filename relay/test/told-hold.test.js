@@ -1,5 +1,5 @@
 // How long a second note waits for a turn after the first one (T-353): relay/delivery.ts as it is, with a
-// stand-in for relay/terminal.js. The check that a told session started is far off here, so only the hold
+// stand-in for relay/terminal.ts. The check that a told session started is far off here, so only the hold
 // decides when the second note goes in.
 'use strict';
 const fs = require('fs');
@@ -23,7 +23,7 @@ const fake = {
   typeIfSafe: (t, text, wanted, done) => { const p = fake.notSafeToType(t); if (p) { done(p); return; } typed.push({ id: t.id, text, at: Date.now() }); done(null); },
   nudge: (t, text, wanted, done) => done('working'),
 };
-require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
+require('./fake-module.js').plant('terminal.ts', fake);
 const delivery = require('../delivery.ts');
 const typedTo = (id) => typed.filter((x) => x.id === id);
 

@@ -12,8 +12,8 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const config = require('./config.ts');
-const terminal = require('./terminal.js');
-const tasks = require('./tasks.js');
+const terminal = require('./terminal.ts');
+const tasks = require('./tasks.ts');
 const delivery = require('./delivery.ts');
 const stuck = require('./stuck.js');
 

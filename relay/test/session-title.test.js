@@ -78,7 +78,7 @@ test('the relay keeps each session\'s customTitle, sends it, and brings it back 
 
   await t.test('it survives a restart', async () => {
     // A worker whose brief is not marked delivered yet starts over after a restart, with a new session
-    // (relay/tasks.js resume). Wait for the mark, so the worker comes back in its own conversation.
+    // (relay/tasks.ts resume). Wait for the mark, so the worker comes back in its own conversation.
     await until(async () => (await R.call('GET', '/tasks')).body.tasks.find((x) => x.id === task.id).briefed === true, 'the brief marked delivered');
     await R.kill();
     R = await relay(RESUME, home);

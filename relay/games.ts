@@ -26,7 +26,7 @@
 // The spend is what the game reports plus each seat's tokens at API prices, read from the seat's own
 // transcript every RELAY_SEAT_SPEND_MS (5 seconds), so a spend cap counts the seats too.
 //
-// While a round runs, the Lead and Autopilot start no new tickets (relay/tickets.js), and the person
+// While a round runs, the Lead and Autopilot start no new tickets (relay/tickets.ts), and the person
 // cannot type into a seat. A round is Watch all (the default): the person can open any seat's screen.
 // Or Watch none, for when the person plays too: seat screens are refused until the round ends.
 //
@@ -49,8 +49,8 @@ import path from 'path';
 import crypto from 'crypto';
 import readline from 'readline';
 import { spawn } from 'child_process';
-const terminal = require('./terminal.js');
-const tickets = require('./tickets.js');
+const terminal = require('./terminal.ts');
+const tickets = require('./tickets.ts');
 const sessionEnv = require('./session-env.js');
 
 const API = 1;

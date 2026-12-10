@@ -21,9 +21,9 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { spawn } from 'child_process';
 const config = require('./config.ts');
-const tasks = require('./tasks.js');
+const tasks = require('./tasks.ts');
 const autopilot = require('./autopilot.js');
-const terminal = require('./terminal.js');
+const terminal = require('./terminal.ts');
 const delivery = require('./delivery.ts');
 
 const EVERY = Number(process.env.RELAY_AWAKE_EVERY_MS) >= 1 ? Number(process.env.RELAY_AWAKE_EVERY_MS) : 5000;

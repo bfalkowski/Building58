@@ -1,7 +1,7 @@
 // How tired a session is: how much of its context window it has used since its last /clear or
 // refresh. Claude Code gives the number to a session's status line (context_window.used_percentage);
 // relay/status-line.ts prints the level there and sends the number to the relay, which keeps it with
-// the session (relay/terminal.js). The Floor shows the Lead's, and ticket.ts floor and ticket.ts tired
+// the session (relay/terminal.ts). The Floor shows the Lead's, and ticket.ts floor and ticket.ts tired
 // say it to the Lead. One set of levels for all of them, here. Plain functions, so the tests run them.
 //
 // Refresh the Lead (relay/lead-refresh.ts) starts only when the person presses it, so there is no

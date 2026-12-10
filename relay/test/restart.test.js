@@ -588,7 +588,7 @@ test('two presses of Update at once pull only once', async (t) => {
 });
 
 test('Update moves main only to its upstream, even when another fetch rewrote FETCH_HEAD', async (t) => {
-  // A task's fetch of its base (relay/tasks.js) can land between Update's fetch and its plan, and
+  // A task's fetch of its base (relay/tasks.ts) can land between Update's fetch and its plan, and
   // leaves FETCH_HEAD naming that branch for merge. This git does that after every plain fetch.
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-fetch-')));
   const bin = path.join(tmp, 'bin'), other = path.join(tmp, 'other-sha');

@@ -9,9 +9,9 @@
 'use strict';
 const state = require('./state.ts');
 const files = require('./store.ts');
-const terminal = require('./terminal.js');
-const tasks = require('./tasks.js');
-const tickets = require('./tickets.js');
+const terminal = require('./terminal.ts');
+const tasks = require('./tasks.ts');
+const tickets = require('./tickets.ts');
 const chat = require('./chat.ts');
 const delivery = require('./delivery.ts');
 const jams = require('./jams.js');

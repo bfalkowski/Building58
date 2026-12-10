@@ -2,7 +2,7 @@
 // at most three recommendations. It proposes only.
 //
 // The relay keeps the measures the report needs, from what it already sees. Most come from the tasks'
-// own history (relay/tasks.js) and the Board. What nothing else keeps, this file keeps in coo.json:
+// own history (relay/tasks.ts) and the Board. What nothing else keeps, this file keeps in coo.json:
 //   hands    each time a session waited on the person: when, for how long, and how it ended
 //   events   stalls (a session in a turn that sent no hook and printed nothing for a while), quiet spells
 //            (no hook for a while, but its screen still moved), crashes (a session that ended
@@ -19,11 +19,11 @@ import { keepLines, noHidden } from './clean.ts';
 import path from 'path';
 import * as state from './state.ts';
 const files = require('./store.ts');
-const terminal = require('./terminal.js');
+const terminal = require('./terminal.ts');
 const pause = require('./pause.js');
 const delivery = require('./delivery.ts');
-const tasks = require('./tasks.js');
-const tickets = require('./tickets.js');
+const tasks = require('./tasks.ts');
+const tickets = require('./tickets.ts');
 import { claim } from './lockfile.ts';
 
 const FILE = state.file('coo.json', 'RELAY_COO_FILE');

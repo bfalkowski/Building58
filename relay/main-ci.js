@@ -17,7 +17,7 @@
 // Only red holds anything back: Needs you shows it with the failed run's link (relay/needs-you-plan.ts), the
 // Lead's Floor shows it (relay/floor.js), and Autopilot starts no new ticket on that base branch (relay/autopilot.js), except the one that fixes the red (relay/main-red.ts).
 // Below half the hour's calls it asks spacing() times less often, and under 100 calls it does not ask, and keeps the
-// last answer (relay/gh.js). A run that is still going changes nothing, so main stays red until a run passes.
+// last answer (relay/gh.ts). A run that is still going changes nothing, so main stays red until a run passes.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -25,8 +25,8 @@ const path = require('path');
 const config = require('./config.ts');
 const { oneLine } = require('./clean.ts');
 
-const door = require('./gh.js');
-const tasks = require('./tasks.js');
+const door = require('./gh.ts');
+const tasks = require('./tasks.ts');
 const stuck = require('./stuck.js');
 const updates = require('./updates.ts');
 const RED = ['FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE'];
@@ -85,7 +85,7 @@ function ask(repo, branch) {
 const lived = (entry, intervals) => Date.now() - entry.at <= config.get('mainCiPollSeconds') * 1000 * intervals;
 function reposOf(channel) {
   const out = new Map();
-  for (const t of require('./tasks.js').list(channel)) {
+  for (const t of require('./tasks.ts').list(channel)) {
     if (!t.repo || !t.base) continue;
     const key = keyOf(t.repo, t.base);
     if (t.state !== 'done' || (afterDone.has(key) && lived(afterDone.get(key), AFTER_DONE_INTERVALS))) out.set(key, [t.repo, t.base]);

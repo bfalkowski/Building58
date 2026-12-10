@@ -189,7 +189,7 @@ test('a forced restart waits for an open tool call, up to the tool wait, then go
   assert.ok(Date.now() >= startedAt + 5500, 'not before the limit plus the tool wait');
 });
 
-// Whether the update waits for a tool call shows whether a session's toolAt is set (relay/terminal.js).
+// Whether the update waits for a tool call shows whether a session's toolAt is set (relay/terminal.ts).
 // A second session stays in a turn, so a Stop on the first does not make the room quiet.
 const openAfter = async (t, events, goes) => {
   const { R, session, busy, push, run } = await room(t, { RELAY_UPDATE_WAIT_MS: '1000', RELAY_UPDATE_FORCED_MS: '600000', RELAY_UPDATE_TOOL_WAIT_MS: '600000' });

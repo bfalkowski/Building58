@@ -1,4 +1,4 @@
-// Ask the PM (relay/tickets.js, askPm): with a standing PM seated, the idea goes to that PM and no
+// Ask the PM (relay/tickets.ts, askPm): with a standing PM seated, the idea goes to that PM and no
 // second PM starts. With none seated, a PM starts for the idea.
 'use strict';
 const test = require('node:test');

@@ -16,8 +16,8 @@ const delivery = require('./delivery.ts');
 const hostLink = require('./host-link.js');
 const jams = require('./jams.js');
 const chat = require('./chat.ts');
-const terminal = require('./terminal.js');
-const tasks = require('./tasks.js');
+const terminal = require('./terminal.ts');
+const tasks = require('./tasks.ts');
 import { stuckJobsOf, stuckJobWords } from './liveness.ts';
 import { oneLine } from './clean.ts';
 

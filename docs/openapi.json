@@ -6000,7 +6000,7 @@
         "additionalProperties": true,
         "examples": [
           {
-            "text": "The cause is in relay/tickets.js, not relay/tasks.js. Run bun run test first."
+            "text": "The cause is in relay/tickets.ts, not relay/tasks.ts. Run bun run test first."
           }
         ]
       },

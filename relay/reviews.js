@@ -7,7 +7,7 @@
 //   only for a PR of a repo the room has a clone of (roomKnows in relay/checkouts.ts). Any other PR is
 //   ignored with a log line, since the person's global hooks report every session on this computer (T-192).
 //   A hook from a task's Dev whose PR head is not the task's branch, or is a fork, starts no first review, the
-//   same check that keeps the link off the task (headOf in relay/tasks.js). When gh cannot tell, the review starts.
+//   same check that keeps the link off the task (headOf in relay/tasks.ts). When gh cannot tell, the review starts.
 //   A review the checkout refuses as unrelated, of another project, is dropped and not tried again, and the
 //   panel says so once, since a line may already say its review starts.
 //   A follow-up review. While Review again after each push is on (it starts off, article 5), a reviewed
@@ -61,18 +61,18 @@
 'use strict';
 const state = require('./state.ts');
 const files = require('./store.ts');
-const terminal = require('./terminal.js');
+const terminal = require('./terminal.ts');
 const pause = require('./pause.js');
 const { livenessOf } = require('./liveness.ts');
 const { samePr } = require('./desk.ts');
-const tasks = require('./tasks.js');
+const tasks = require('./tasks.ts');
 const checkouts = require('./checkouts.ts');
 const delivery = require('./delivery.ts');
 const { claim } = require('./lockfile.ts');
 const reviewHistory = require('./review-history.ts');
 const prComments = require('./pr-comments.ts');
 const { keepLines, oneLine } = require('./clean.ts');
-const door = require('./gh.js');
+const door = require('./gh.ts');
 const conflictText = require('./conflict-text.ts');
 const { PR_URL, prBrief, followBrief, followUps, followUpOwed } = require('../office/reviews.js');
 const config = require('./config.ts');

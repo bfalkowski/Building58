@@ -16,8 +16,8 @@ const FORM = 'http://github.com/O/R/pull/31/files';
 test('reviews, Needs you and the Floor match a reviewer by PR, whatever the URL form', () => {
   const dir = home;
   process.env.RELAY_REVIEWS_FILE = path.join(dir, 'reviews.json');
-  const terminal = require('../terminal.js');
-  const tasks = require('../tasks.js');
+  const terminal = require('./fake-module.js').swappable('terminal.ts');
+  const tasks = require('./fake-module.js').swappable('tasks.ts');
   const reviewer = { id: 'r1', sessionId: 'abcdef123456', tail: '', sinceKey: null, heard: true, role: 'reviewer', reviewOf: FORM, exited: false, posted: null, state: 'idle', spoke: true, hooked: true, lastActAt: Date.now() - 1e6, viewers: new Set(), startedAt: new Date().toISOString() };
   const realAll = terminal.all, realList = tasks.list, realPipe = tasks.pipelineOf, realWork = tasks.workOf;
   terminal.all = () => [reviewer];

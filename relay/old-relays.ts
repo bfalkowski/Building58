@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
 import { execFile } from 'child_process';
-const terminal = require('./terminal.js');
+const terminal = require('./terminal.ts');
 import * as state from './state.ts';
 const { psOf, planOf } = require('./old-relays-plan.ts');
 

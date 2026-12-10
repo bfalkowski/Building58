@@ -101,7 +101,7 @@ const hooks = { taskOf: null, tell: null, jam: null };
 function use(overrides) { Object.assign(hooks, overrides); }
 function taskOf(channel, ev) {
   if (hooks.taskOf) return hooks.taskOf(channel, ev);
-  const terminal = require('./terminal.js'), tasks = require('./tasks.js');
+  const terminal = require('./terminal.ts'), tasks = require('./tasks.ts');
   const sid = String(ev.session_id || '');
   const t = sid && terminal.all(channel).find((x) => x.sessionId && x.sessionId.startsWith(sid));
   if (!t || !t.cwd) return null;
@@ -152,7 +152,7 @@ const reasonFor = (channel, id, fallback) => (waits(channel, id) ? WAITS : fallb
 const list = (channel) => Object.values(store[channel] || {});
 function drop(channel, id) { if (store[channel]) { delete store[channel][id]; save(); } }
 function forget(channel) {
-  const tasks = require('./tasks.js'), open = new Set(tasks.list(channel).filter((t) => t.state !== 'done').map((t) => t.id));
+  const tasks = require('./tasks.ts'), open = new Set(tasks.list(channel).filter((t) => t.state !== 'done').map((t) => t.id));
   for (const id of Object.keys(chOf(channel))) if (!open.has(id)) drop(channel, id);
 }
 function begin() {

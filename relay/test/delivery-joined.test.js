@@ -1,5 +1,5 @@
 // One prompt holds one relay message (T-1092). relay/delivery.ts as it is, with a stand-in for
-// relay/terminal.js. A newer note with the same key as one just typed replaces it in the saved list, but
+// relay/terminal.ts. A newer note with the same key as one just typed replaces it in the saved list, but
 // the older one may still be in the prompt, so the newer one waits out the hold like any other note.
 'use strict';
 const fs = require('fs');
@@ -23,7 +23,7 @@ const fake = {
   typeIfSafe: (t, text, wanted, done) => { typed.push({ id: t.id, text, at: Date.now() }); done(null); },
   nudge: (t, text, wanted, done) => done('working'),
 };
-require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
+require('./fake-module.js').plant('terminal.ts', fake);
 const delivery = require('../delivery.ts');
 const typedTo = (id) => typed.filter((x) => x.id === id);
 

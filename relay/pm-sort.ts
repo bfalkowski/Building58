@@ -6,7 +6,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const config = require('./config.ts');
-const terminal = require('./terminal.js');
+const terminal = require('./terminal.ts');
 const delivery = require('./delivery.ts');
 const trust = require('./pm-trust.ts');
 import * as pmCheck from './pm-check.ts';
@@ -20,14 +20,14 @@ const KEY = 'pm-sort';
 const due = new Set<any>();
 let timer = null, ticked = Date.now();
 
-const startInProgress = (channel) => require('./tickets.js').startingNow(channel) || require('./autopilot.js').starting() || pmCheck.waiting(channel);
+const startInProgress = (channel) => require('./tickets.ts').startingNow(channel) || require('./autopilot.js').starting() || pmCheck.waiting(channel);
 
 async function ask(channel) {
   if (trust.level() < trust.ADVISE) return { done: true, why: 'PM trust is Off.' };
   const pm = pmCheck.seat(channel);
   if (!pm) return { done: true, why: 'No PM is running.' };
   if (startInProgress(channel)) return { done: false, why: 'A start is in progress.' };
-  const all = await require('./tickets.js').listAll(channel);
+  const all = await require('./tickets.ts').listAll(channel);
   if (!all.some((t) => ['triage', 'ready'].includes(t.status))) return { done: true, why: 'No ticket is in Triage or Ready.' };
   if (startInProgress(channel)) return { done: false, why: 'A start is in progress.' };
   delivery.save(channel, { key: KEY, terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.slash('pm', skills.TRIAGE), sortBrief({ all, rung: trust.level(), cli: CLI })), expiresAt: Date.now() + 60 * 60 * 1000 });

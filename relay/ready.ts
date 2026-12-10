@@ -24,13 +24,13 @@ import * as state from './state.ts';
 const files = require('./store.ts');
 const config = require('./config.ts');
 const chat = require('./chat.ts');
-const terminal = require('./terminal.js');
-const tasks = require('./tasks.js');
+const terminal = require('./terminal.ts');
+const tasks = require('./tasks.ts');
 const autopilot = require('./autopilot.js');
 import * as plan from './ready-plan.ts';
 import { oneLine, keepLines } from './clean.ts';
 import { claim } from './lockfile.ts';
-const door = require('./gh.js');
+const door = require('./gh.ts');
 
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;
 const SHA = /^[0-9a-f]{7,64}$/;

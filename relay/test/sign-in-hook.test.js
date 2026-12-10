@@ -1,5 +1,5 @@
 // A StopFailure hook whose transcript ends in Claude Code's authentication error pauses the room with no
-// reset time and puts one sign-in line on Needs you (relay/terminal.js checkSignInTranscript).
+// reset time and puts one sign-in line on Needs you (relay/terminal.ts checkSignInTranscript).
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');

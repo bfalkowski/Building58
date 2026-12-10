@@ -1,5 +1,5 @@
 // The Tasks panel: new tasks, and every task with its state, worker, branch and PR. The relay
-// keeps them (relay/tasks.js). Click a task to see its worker. Each task also goes on the board
+// keeps them (relay/tasks.ts). Click a task to see its worker. Each task also goes on the board
 // on the brick wall, through the "tasks" action.
 (function () {
   'use strict';

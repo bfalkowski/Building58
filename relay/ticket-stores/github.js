@@ -77,7 +77,7 @@
 'use strict';
 const { keepLines, oneLine, noHidden } = require('../clean.ts');
 const { execFileSync } = require('child_process');
-const door = require('../gh.js');
+const door = require('../gh.ts');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');

@@ -6,7 +6,7 @@ const fs = require('fs');
 process.env.RELAY_MAIN_RED_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'office-main-red-retry-')), 'main-red.json');
 const test = require('node:test');
 const assert = require('node:assert');
-const gh = require('../gh.js');
+const gh = require('./fake-module.js').swappable('gh.ts');
 const mainRed = require('../main-red.ts');
 
 test('a failed read of the log is tried again after a minute, not at each look', async (t) => {

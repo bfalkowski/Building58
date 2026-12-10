@@ -1,5 +1,5 @@
 // A press of Let the Lead merge while the Lead's brief is being typed: relay/delivery.ts as it is, with
-// a stand-in for relay/terminal.js that holds each typing until the test lets it finish, as in
+// a stand-in for relay/terminal.ts that holds each typing until the test lets it finish, as in
 // relay/test/review-typing.test.js. A typing finishes the way terminal.typeIfSafe does: Enter only if
 // the delivery is still wanted, otherwise the text is taken back out. The brief is saved as
 // terminal.briefLead saves it: one key, for the Lead, first. Holding the typing makes the press land
@@ -25,7 +25,7 @@ const fake = {
   typeIfSafe: (t, text, wanted, done) => typing.push({ text, finish: () => { if (!wanted()) { done('dropped'); return; } entered.push(text); done(null); } }),
   nudge: (t, text, wanted, done) => done('working'),
 };
-require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
+require('./fake-module.js').plant('terminal.ts', fake);
 const delivery = require('../delivery.ts');
 
 const OFF = 'You are the Lead of this room. Never merge a pull request.';

@@ -6,8 +6,8 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const config = require('./config.ts');
-const terminal = require('./terminal.js');
-const tasks = require('./tasks.js');
+const terminal = require('./terminal.ts');
+const tasks = require('./tasks.ts');
 const stuck = require('./stuck.js');
 import { oneLine } from './clean.ts';
 
@@ -40,7 +40,7 @@ async function look(channel, now) {
   const board = { empty: false };
   if (seats.some((s) => s.role === 'PM' && s.live === 'idle' && quiet(s))) {
     try {
-      const listed = await require('./tickets.js').listAll(channel);
+      const listed = await require('./tickets.ts').listAll(channel);
       board.empty = !listed.some((x) => x.status === 'triage' || x.status === 'ready');
     } catch (e) { console.error('Could not read the board to look for an idle PM on ' + channel + ': ' + e.message); }
   }

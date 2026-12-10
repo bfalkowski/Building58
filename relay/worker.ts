@@ -42,7 +42,7 @@ if (WORLD && !ONE) { console.error('RELAY_WORLD is ' + WORLD + ', but ' + path.j
 const SESSIONS = !ONE || ONE.sessions;
 if (SESSIONS) require('./store.ts').secure(require('./state.ts').dir());
 const office = SESSIONS ? {
-  terminal: require('./terminal.js'), tasks: require('./tasks.js'), checkouts: require('./checkouts.ts'), tickets: require('./tickets.js'),
+  terminal: require('./terminal.ts'), tasks: require('./tasks.ts'), checkouts: require('./checkouts.ts'), tickets: require('./tickets.ts'),
   huddles: require('./huddles.js'), chat: require('./chat.ts'), floor: require('./floor.js'), prComments: require('./pr-comments.ts'),
   update: require('./update.ts'), sessions: require('./sessions.ts'), reviews: require('./reviews.js'), autopilot: require('./autopilot.js'),
   config: require('./config.ts'), rules: require('./rules.js'), coo: require('./coo.ts'), metrics: require('./metrics.ts'), jams: require('./jams.js'), failures: require('./failures.js'), flake: require('./flake.ts'), mainRed: require('./main-red.ts'), leadStuck: require('./lead-stuck.ts'), leadCommands: require('./lead-commands.ts'), security: require('./security.js'), boardPush: require('./board-push.ts'), leadCheck: require('./lead-check.ts'), pmSort: require('./pm-sort.ts'),
@@ -129,7 +129,7 @@ function keyToCookie(req, res, url) {
 }
 function signOut(req, res) {
   if (req.method !== 'POST') { nothingHere(req, res); return; }
-  const deny = require('./terminal.js').localOnly(req, PORT);
+  const deny = require('./terminal.ts').localOnly(req, PORT);
   if (deny) { problem(res, 403, 'local_only', deny); return; }
   const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
   send(res, 200, { ok: true }, { 'Set-Cookie': COOKIE + '=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' + secure });

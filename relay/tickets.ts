@@ -1,6 +1,6 @@
 // Tickets: work that exists before anyone starts on it. Anyone can file one. What an agent files
 // waits in Triage for a person; what a person files is Ready. Starting a ticket makes a task
-// (relay/tasks.js), which brings the checkout and the worker. One exception to Triage, the red-main rule (relay/main-red-plan.ts
+// (relay/tasks.ts), which brings the checkout and the worker. One exception to Triage, the red-main rule (relay/main-red-plan.ts
 // namedBy): while main is red, a session's ticket of kind jam or flaky that names a test, or the file of a test, that the newest
 // red run on the ticket's repo and base failed is Ready and approved, with a note that says so, and Autopilot starts it first.
 // See relay/test/main-red-rule.test.js.
@@ -10,32 +10,35 @@
 // reads the issue again, keeps that text as the one built from, and saves a message with it for the Dev's session.
 //
 // Where tickets are kept is up to the store: see relay/ticket-stores/local.js.
-'use strict';
-const { keepLines, oneLine, noHidden } = require('./clean.ts');
-const path = require('path');
-const fs = require('fs');
-const { execFile } = require('child_process');
-const terminal = require('./terminal.js');
-const delivery = require('./delivery.ts');
-const tasks = require('./tasks.js');
-const checkouts = require('./checkouts.ts');
-const chat = require('./chat.ts');
-const history = require('./ticket-history.ts');
-const config = require('./config.ts');
-const pmNotes = require('./pm-notes.ts');
-const { pmBrief, standingBrief, ideaForSeat } = require('./pm-brief.ts');
-const { boardOrder, firstRank, lastRank, placeNear } = require('./ticket-order.ts');
-const { heldBack, proposalWords } = require('./autopilot-plan.ts');
-const { likelyTwins } = require('./ticket-twins.ts');
-const { writeLine } = require('./needs-you-plan.ts');
-const notes = require('./ticket-notes.ts');
-const trust = require('./pm-trust.ts');
-const pmCheck = require('./pm-check.ts');
-const { ANSWERS } = require('./pm-check-brief.ts');
-const parts = require('./parts.ts');
-const replacedMarks = require('./replaced-marks.ts');
+import * as ticketsModule from './tickets.ts';
+import * as kindLabel from './kind-label.ts';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { keepLines, oneLine, noHidden } from './clean.ts';
+import path from 'path';
+import fs from 'fs';
+import { execFile } from 'child_process';
+import * as terminal from './terminal.ts';
+import * as delivery from './delivery.ts';
+import * as tasks from './tasks.ts';
+import * as checkouts from './checkouts.ts';
+import * as chat from './chat.ts';
+import * as history from './ticket-history.ts';
+import * as config from './config.ts';
+import * as pmNotes from './pm-notes.ts';
+import { pmBrief, standingBrief, ideaForSeat } from './pm-brief.ts';
+import { boardOrder, firstRank, lastRank, placeNear } from './ticket-order.ts';
+import { heldBack, proposalWords } from './autopilot-plan.ts';
+import { likelyTwins } from './ticket-twins.ts';
+import { writeLine } from './needs-you-plan.ts';
+import * as notes from './ticket-notes.ts';
+import * as trust from './pm-trust.ts';
+import * as pmCheck from './pm-check.ts';
+import { ANSWERS } from './pm-check-brief.ts';
+import * as parts from './parts.ts';
+import * as replacedMarks from './replaced-marks.ts';
 const mainCi = require('./main-ci.js');
-const mainRedPlan = require('./main-red-plan.ts');
+import * as mainRedPlan from './main-red-plan.ts';
 
 const STATUSES = ['triage', 'ready', 'started', 'done', 'rejected'];
 const PRIORITIES = ['high', 'normal', 'low'];
@@ -72,7 +75,7 @@ const PR_LINK = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d{0,9}$/;
 const MAX_TITLE = 80, MAX_BODY = 8000, MAX_TRIAGE = 100, MAX_PER_PR = 3;
 const PM_PARTS = ['What to build', 'Acceptance criteria', 'Blocked by', 'Out of scope'];
 const partsMissing = (text) => PM_PARTS.filter((part) => !new RegExp('^[\\s#*_>|\\d.)-]*' + part + '\\b', 'im').test(text));
-const CLI = path.join(__dirname, 'ticket.ts');
+const CLI = path.join(import.meta.dirname, 'ticket.ts');
 
 function openStore() {
   const spec = process.env.RELAY_TICKET_STORE || 'local';
@@ -141,7 +144,7 @@ const builtFromOf = (t) => (t.status === 'started' && t.builtFrom && t.builtFrom
 const unreadNotes = (channel) => (typeof store.unreadNotes === 'function' ? store.unreadNotes(channel) : { count: 0, ids: [], line: null });
 const writeErrors = (channel, now) => (typeof store.writeErrors === 'function' ? store.writeErrors(channel) : []).map((w) => Object.assign({}, w, { inMs: w.nextAt - now }));
 const needsYouOf = (channel) => require('./needs-you.js').boardOf(channel, Date.now());
-async function view(channel, ticket, all, needs) {
+async function view(channel, ticket, all, needs?) {
   const task = tasks.ofTicket(channel, ticket);
   const { assignee, history: steps } = history.view(channel, ticket, task);
   const board = task && task.state !== 'done' && (needs === undefined ? needsYouOf(channel) : needs);
@@ -160,7 +163,7 @@ async function followTasks(channel, list) {
   return list;
 }
 const unmarked = new Set();
-async function listAll(channel, options) {
+async function listAll(channel, options?) {
   let list = await store.list(channel, options);
   if (!unmarked.has(channel) && list.some((t) => t.mark === 'replaced')) {
     if (await replacedMarks.sweep(channel, list, (c, id, changes) => store.update(c, id, changes))) { unmarked.add(channel); list = await store.list(channel, options); }
@@ -200,7 +203,7 @@ async function create(channel, body, agent) {
   const [status, out] = await inTurn(channel, () => file(channel, { title, text, priority, repo, base, blockedBy: body.blockedBy, shapes: body.shapes, kind: body.kind, labels: body.labels }, agent));
   return [status, strange && status === 201 ? Object.assign(out, { warning: strange }) : out];
 }
-async function ownRepo() { try { return await tasks.mainCheckout(path.join(__dirname, '..')); } catch (e) { return null; } }
+async function ownRepo() { try { return await tasks.mainCheckout(path.join(import.meta.dirname, '..')); } catch (e) { return null; } }
 async function outsideWarning(channel, repo) {
   if (repo === await ownRepo() || (await listAll(channel)).some((t) => t.repo === repo)) return null;
   return 'This ticket names ' + repo + ', the folder you work in. The room has no other ticket for that repo, and it is not the room\'s own repo. If the work is for another repo, the ticket will start in the wrong one: run ticket.ts from a session in the right repo, or tell the person.';
@@ -231,7 +234,7 @@ async function closeAlert(channel, id, why) {
 }
 const MANAGER = { role: 'manager', cwd: '' };
 const noteAsManager = (channel, id, text) => addNote(channel, { id }, { text }, MANAGER);
-async function file(channel, { title, text, priority, repo, base, blockedBy: asked, shapes: askedShapes, kind: askedKind, labels: askedLabels, alert }, agent) {
+async function file(channel, { title, text, priority, repo, base, blockedBy: asked, shapes: askedShapes, kind: askedKind, labels: askedLabels, alert }: Record<string, any>, agent) {
   const all = await listAll(channel);
   const { kind, error } = kindFrom(askedKind, all, agent);
   if (error) return error;
@@ -341,8 +344,8 @@ async function move(channel, ticket, body, agent) {
   });
 }
 
-const gh = (args, cwd) => require('./gh.js').exec(args, { cwd, timeout: 20000 }).then((r) => (r.err ? { err: String(r.stderr || r.err.message).trim().split('\n')[0] } : { out: r.stdout }));
-const run = (cmd, args, cwd) => new Promise((done) => execFile(cmd, args, { cwd, timeout: 20000, env: Object.assign({}, process.env, { GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0' }) }, (err, out, errOut) => done(err ? { err: String(errOut || err.message).trim().split('\n')[0] } : { out })));
+const gh = (args, cwd) => require('./gh.ts').exec(args, { cwd, timeout: 20000 }).then((r) => (r.err ? { err: String(r.stderr || r.err.message).trim().split('\n')[0] } : { out: r.stdout }));
+const run = (cmd, args, cwd) => new Promise<any>((done) => execFile(cmd, args, { cwd, timeout: 20000, env: Object.assign({}, process.env, { GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0' }) }, (err, out, errOut) => done(err ? { err: String(errOut || err.message).trim().split('\n')[0] } : { out })));
 const ownerRepo = (link) => { const m = /github\.com[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i.exec(link) || /github\.com\/([\w.-]+)\/([\w.-]+)\/pull\//i.exec(link); return m ? (m[1] + '/' + m[2]).toLowerCase() : null; };
 async function prDoubt(ticket, pr) {
   if (!ticket.repo || !fs.existsSync(ticket.repo)) return ['pr_unchecked', ticket.id + ' names no repo on this computer, so the relay cannot check that ' + pr + ' merged there. Ask the person to mark it Done.'];
@@ -422,7 +425,7 @@ function addNote(channel, ticket, body, agent) {
 const PROPOSALS = ['replace', 'merge', 'close', 'blockers'];
 const CLOSED_AS = { replace: 'replaced', merge: 'merged', close: 'closed' };
 const MAX_WHY = 500;
-function proposalFrom(body) {
+function proposalFrom(body): any {
   const bad = (message) => ({ error: [400, { ok: false, error: 'bad_proposal', message }] });
   const action = String(body.action || '');
   if (!PROPOSALS.includes(action)) return bad('A proposal is one of: ' + PROPOSALS.join(', ') + '.');
@@ -590,7 +593,7 @@ async function closeForFailure(channel, ids, pr, others, key) {
 }
 const ADVICE_WORDS = { start: 'start', first: 'another first', 'not-needed': 'not needed', duplicate: 'a duplicate', 'part-of': 'part of another ticket' };
 const HOLDS = { 'not-needed': 'close', duplicate: 'merge', 'part-of': 'merge' };
-function adviceFrom(body) {
+function adviceFrom(body): any {
   const bad = (message) => ({ error: [400, { ok: false, error: 'bad_advice', message }] });
   const answer = String(body.answer || '');
   if (!ANSWERS.includes(answer)) return bad('The answer is one of: ' + ANSWERS.join(', ') + '.');
@@ -712,7 +715,7 @@ function leadMayStart(channel, ticket, all, agent) {
   return null;
 }
 
-const starting = new Set();
+const starting = new Set<string>();
 let holder = () => null;
 const holdStarts = (fn) => { holder = fn; };
 const heldWhy = (channel) => holder(channel);
@@ -725,7 +728,7 @@ async function start(channel, ticket, body, ctx) {
   leadStarting.add(channel);
   try { return await startTicket(channel, ticket, body, ctx, agent); } finally { leadStarting.delete(channel); }
 }
-async function startTicket(channel, ticket, body, ctx, agent, by) {
+async function startTicket(channel, ticket, body, ctx, agent?, by?) {
   const key = channel + '/' + ticket.id;
   if (tasks.ofTicket(channel, ticket)) return [409, { ok: false, error: 'started', message: 'This ticket already has a task.' }];
   if (ticket.status !== 'ready' && ticket.status !== 'started') return [409, { ok: false, error: 'not_ready', message: 'Only a Ready ticket can start. This one is ' + ticket.status + '.' }];
@@ -758,7 +761,7 @@ async function startTicket(channel, ticket, body, ctx, agent, by) {
   } finally { starting.delete(key); }
 }
 
-async function pmGround(from) {
+async function pmGround(from): Promise<any> {
   let top, base;
   try { top = await tasks.git(from, ['rev-parse', '--show-toplevel']); } catch (e) { return [400, { ok: false, error: 'bad_repo', message: 'The PM needs a git repo: ' + from }]; }
   try { base = await tasks.branchOf(top); } catch (e) {
@@ -854,7 +857,7 @@ async function edit(channel, ticket, body, agent) {
   const theirs = agent ? asked.filter((k) => PERSON_ONLY.includes(k)) : [];
   if (theirs.length) return [403, { ok: false, error: 'forbidden', message: 'Only the person changes a ticket\'s ' + theirs.join(', ') + '. A PM or Lead edits its title, body and priority.' }];
   if (agent && body.priority !== undefined) { const off = orderOff(channel, agent, ticket.id); if (off) return off; }
-  const want = {};
+  const want: Record<string, any> = {};
   if (body.title !== undefined) {
     want.title = clean(body.title).replace(/\s+/g, ' ');
     if (!want.title) return [400, { ok: false, error: 'bad_title', message: 'A ticket needs a title.' }];
@@ -906,7 +909,7 @@ async function edit(channel, ticket, body, agent) {
       const twin = all.find((t) => t.id !== now.id && t.status !== 'done' && (agent || t.status !== 'rejected') && t.repo === now.repo && t.title.toLowerCase() === title.toLowerCase() && (!t.base || t.base === base));
       if (twin) return [409, { ok: false, error: 'duplicate', message: twin.id + ' already has that title' + (twin.base ? ' on ' + twin.base : ' in this repo') + (twin.status === 'rejected' ? ', and the person rejected it' : '') + (what.includes('title') ? '. Use another title, or that ticket.' : '. Use that ticket, or reject one of them.'), ticket: await view(channel, twin, all) }];
     }
-    const changes = {};
+    const changes: Record<string, any> = {};
     for (const k of what) changes[k] = want[k];
     const others = all.filter((t) => t.id !== now.id);
     if (what.includes('priority')) Object.assign(changes, { rank: want.kind === JAM ? firstRank(others, want.priority, Date.now()) : lastRank(others, want.priority, Date.now()) }, setBy(agent, 'priority'));
@@ -1023,5 +1026,6 @@ async function noteAsRelay(channel, id, text) {
   const ticket = (await listAll(channel)).find((t) => t.id === id);
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
-module.exports = { storeName: store.name, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
-require('./kind-label.ts').begin(module.exports);
+const storeName = store.name;
+export { storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+kindLabel.begin(ticketsModule);

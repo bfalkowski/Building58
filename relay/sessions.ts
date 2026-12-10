@@ -1,5 +1,5 @@
 // Brings back every session that was running when the last relay stopped, with the same title, task,
-// role, PR, person (relay/seats.ts), and Lead, board and merge state. relay/terminal.js keeps the list in
+// role, PR, person (relay/seats.ts), and Lead, board and merge state. relay/terminal.ts keeps the list in
 // sessions.json in the state folder. After a restart a session is still running in the session host
 // (relay/session-host.ts), so it is taken back as it is: the same process, desk and output, and a turn
 // in progress goes on. After a stop it starts again with `claude --resume` in the same folder. A
@@ -7,7 +7,7 @@
 // A session still running in the host that nothing takes back ends.
 //
 // One that cannot come back (start refuses it, or it ends within seconds) stays on the list marked
-// failed, and the next start tries again (relay/terminal.js), unless its folder is gone. Its checkout
+// failed, and the next start tries again (relay/terminal.ts), unless its folder is gone. Its checkout
 // stays while it is on that list. The panel lists it with its id for Resume.
 //
 // A reviewer's, the PM's or the COO's first prompt that no turn began on before the restart goes in after it
@@ -15,7 +15,7 @@
 //
 // Then the room's channel gets a Lead, if none came back (startLead).
 //
-// A task's worker comes back the way Bring back brings it (relay/tasks.js), so a task whose brief
+// A task's worker comes back the way Bring back brings it (relay/tasks.ts), so a task whose brief
 // never went in starts over with it. A worker brought back with claude --resume that was in a turn when
 // the relay stopped, on a task in Building or Changes requested with no PR, had that turn cut short and
 // comes back idle (T-348). So the relay saves one continue prompt for it (relay/delivery.ts), typed once
@@ -25,9 +25,9 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import fs from 'fs';
-const terminal = require('./terminal.js');
+const terminal = require('./terminal.ts');
 const delivery = require('./delivery.ts');
-const tasks = require('./tasks.js');
+const tasks = require('./tasks.ts');
 const checkouts = require('./checkouts.ts');
 
 const GONE = 'its task is gone';

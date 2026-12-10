@@ -14,7 +14,7 @@ const assert = require('node:assert');
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-brief-size-')));
 Object.assign(process.env, { HOME: home, RELAY_STATE_DIR: home });
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
-const tasks = require('../tasks.js');
+const tasks = require('../tasks.ts');
 const { PASTE_FROM } = require('../typed.ts');
 
 const BUDGET = 9000;

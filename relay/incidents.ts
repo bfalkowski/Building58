@@ -41,7 +41,7 @@ function report(channel, found) {
   require('./jams.js').record(channel, { kind: found.kind, by: 'room', fix: oneLine(incident.line, 200), pr: incident.pr ? '#' + incident.pr : undefined, since: Number.isFinite(since) && since <= now ? new Date(since).toISOString() : undefined });
   return incident;
 }
-const channels = () => require('./tasks.js').channels();
+const channels = () => require('./tasks.ts').channels();
 const reportAll = (found) => channels().map((c) => report(c, found)).filter(Boolean);
 
 const listOf = (channel) => of(channel).slice();

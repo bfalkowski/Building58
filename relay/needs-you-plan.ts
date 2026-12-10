@@ -34,7 +34,7 @@
 // A write is one ticket whose last write to the GitHub ticket store failed (relay/ticket-stores/github.js):
 // { id, what, message, inMs }, where message is what GitHub said and inMs is the time to the next try.
 // leadStuck is the items the Lead named on three passes in a row without acting: { item, why, passes }.
-// triage is the tickets in Triage: [{ id, title }] (relay/tickets.js triagedOf).
+// triage is the tickets in Triage: [{ id, title }] (relay/tickets.ts triagedOf).
 // flakes is the PRs that failed a known flaky test again after the relay reran it once: { pr, checks, ticket } (relay/flake.ts).
 //
 // One rule for each kind. A session gives at most one item, and so does a task. A task whose Dev already has an
@@ -43,7 +43,7 @@
 //   sign-in      Claude rejected the room's sign-in (relay/pause.js signInOf): one line with what to do, until the room is resumed
 //   permission   a session waits on the person, and its message asks for permission
 //   question     a session waits on the person for anything else, or a question is on its screen
-//   denied       auto mode refused a tool call of a session, and it has begun no turn since (relay/terminal.js): the session,
+//   denied       auto mode refused a tool call of a session, and it has begun no turn since (relay/terminal.ts): the session,
 //                the command and the reason
 //   desks        reviews wait for a desk, and the relay may stop none of the sessions that hold them all
 //   main         the latest push run of CI on main failed, so Autopilot starts no new ticket on that branch
