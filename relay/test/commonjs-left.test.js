@@ -8,7 +8,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 
-const LEFT = 49;
+const LEFT = 43;
 const left = () => fs.readdirSync(path.join(__dirname, '..')).filter((f) => f.endsWith('.js')).length;
 
 test('the relay has no more CommonJS files than LEFT, and LEFT comes down when it has fewer', () => {

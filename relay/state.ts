@@ -9,7 +9,7 @@ function dir() {
   const given = process.env.RELAY_STATE_DIR;
   return given ? path.resolve(home(given)) : path.join(os.homedir(), '.office-world');
 }
-function file(name, variable) {
+function file(name, variable?) {
   return (variable && process.env[variable]) || path.join(dir(), name);
 }
 function shown(p) {

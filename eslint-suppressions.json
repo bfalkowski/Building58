@@ -39,7 +39,7 @@
       "count": 3
     }
   },
-  "relay/rollback.js": {
+  "relay/rollback.ts": {
     "local/no-comments": {
       "count": 1
     }

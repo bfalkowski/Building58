@@ -1,6 +1,6 @@
 // Update installs the packages after it moves the relay's folder, but only when the lockfile changed
-// (relay/install-deps.js): bun install for a commit with bun.lock, npm ci for an older one with only
-// package-lock.json. Real git, a fake installer.
+// (relay/install-deps.ts): bun install for a commit with bun.lock. An older one with only package-lock.json
+// needs Node, so it is refused and nothing runs. Real git, a fake installer.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { installIfLockChanged } = require('../install-deps.js');
+const { installIfLockChanged } = require('../install-deps.ts');
 
 const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim();
 function repo() {
@@ -31,14 +31,14 @@ test('runs bun install with no dev packages when bun.lock changed and the folder
   assert.deepStrictEqual(calls, [{ cwd: dir, cmd: ['bun', 'install', '--frozen-lockfile', '--production'] }]);
 });
 
-test('a commit from before bun.lock, with only package-lock.json, installs with npm ci', async () => {
+test('a commit from before bun.lock, with only package-lock.json, is refused and runs nothing', async () => {
   const dir = repo();
   const from = git(dir, 'rev-parse', 'HEAD');
   git(dir, 'rm', '-q', 'bun.lock');
   const to = commit(dir, 'package-lock.json', '{"b":1}\n');
   const calls = [];
-  await installIfLockChanged(dir, from, to, async (cwd, cmd) => { calls.push(cmd); });
-  assert.deepStrictEqual(calls, [['npm', 'ci', '--omit=dev']]);
+  await assert.rejects(installIfLockChanged(dir, from, to, async (cwd, cmd) => { calls.push(cmd); }), /before Building58 moved to Bun.*0\.6\.x/);
+  assert.deepStrictEqual(calls, []);
 });
 
 test('keeps the dev tools when the folder has them', async () => {
@@ -75,7 +75,7 @@ test('a rollback across a changed lockfile installs in the folder it went back t
   process.env.RELAY_UPDATE_DIR = dir;
   try {
     const calls = [];
-    await require('../rollback.js').checkoutAndInstall(prev, failed, 'it failed', async (cwd, cmd) => { calls.push({ cwd, cmd, lock: fs.readFileSync(path.join(cwd, 'bun.lock'), 'utf8') }); });
+    await require('../rollback.ts').checkoutAndInstall(prev, failed, 'it failed', async (cwd, cmd) => { calls.push({ cwd, cmd, lock: fs.readFileSync(path.join(cwd, 'bun.lock'), 'utf8') }); });
     assert.strictEqual(git(dir, 'rev-parse', 'HEAD'), prev);
     assert.deepStrictEqual(calls, [{ cwd: dir, cmd: ['bun', 'install', '--frozen-lockfile', '--production'], lock: '{"a":1}\n' }]);
   } finally { delete process.env.RELAY_UPDATE_DIR; }
@@ -89,7 +89,7 @@ test('a rollback whose install fails is still on the earlier commit and still re
   process.env.RELAY_UPDATE_DIR = dir;
   process.env.RELAY_GOOD_FILE = path.join(stateDir, 'good-commit.json');
   try {
-    const rollback = require('../rollback.js');
+    const rollback = require('../rollback.ts');
     await assert.rejects(rollback.checkoutAndInstall(prev, failed, 'it failed', async () => { throw new Error('boom'); }), (e) => e.moved === true && /bun install.*boom/.test(e.message));
     assert.strictEqual(git(dir, 'rev-parse', 'HEAD'), prev);
     assert.strictEqual(rollback.read().rollback.failed, failed);

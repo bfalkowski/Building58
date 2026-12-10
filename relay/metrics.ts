@@ -18,7 +18,7 @@
 // The list of improvement tickets and their outcomes (moves in the answer, improvement_tickets in the CSV) comes from
 // relay/moves-outcome.js, and is null when the tickets cannot be read, or are not read within 5 seconds
 // (RELAY_METRICS_MOVES_LIMIT_MS), at which Metrics gives up and aborts the read it started, so the other numbers still come back and a hung ticket store never holds a load.
-// The DORA measures come from the Update record (relay/updates.js), made by relay/dora.ts.
+// The DORA measures come from the Update record (relay/updates.ts), made by relay/dora.ts.
 // It reads the rest from Autopilot's run records (relay/autopilot.js), the COO's store (relay/coo.ts) and
 // the tasks (relay/tasks.js). Like the terminal, it answers only the room page on this machine.
 import { createRequire } from 'node:module';
@@ -47,7 +47,7 @@ const skills = require('./skills.js');
 import * as skillSteps from './skill-steps.ts';
 const history = require('./ticket-history.ts');
 import { oneLine } from './clean.ts';
-const updates = require('./updates.js');
+const updates = require('./updates.ts');
 import * as roomHealth from './room-health.ts';
 
 const FILE = state.file('metrics.json', 'RELAY_METRICS_FILE');

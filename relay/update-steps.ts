@@ -1,11 +1,12 @@
 // Update's steps: while RELAY_ROLLBACK=1, Update takes main forward one merge at a time, not straight
 // to the latest (relay/update.js). This lists the steps and keeps the loop in a file, since a step that
 // changes relay files ends the relay, and the next relay carries the loop on once its check passes
-// (relay/rollback.js). A record for another folder reads as none. resume is pure, so its rules are
+// (relay/rollback.ts). A record for another folder reads as none. resume is pure, so its rules are
 // tested on their own.
-'use strict';
-const fs = require('fs');
-const state = require('./state.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import * as state from './state.ts';
 const files = require('./store.js');
 const tasks = require('./tasks.js');
 
@@ -47,4 +48,4 @@ function resume(loop, { loaded, back, now }) {
   return { go: 'drop', why: 'this relay runs ' + String(loaded).slice(0, 7) + ', not ' + step.sha.slice(0, 7) + ', the step it restarted for' };
 }
 
-module.exports = { FILE, LIMIT, STALE, list, prOf, name, names, read, write, clear, resume };
+export { FILE, LIMIT, STALE, list, prOf, name, names, read, write, clear, resume };

@@ -11,7 +11,7 @@
 // relay has stopped and saved its list, so that relay brings each session back once.
 //
 // While RELAY_ROLLBACK=1, it checks each relay it starts, and goes back to the last commit that
-// passed when the relay fails on an Update's new code (relay/rollback.js). For that it reads the lines each relay
+// passed when the relay fails on an Update's new code (relay/rollback.ts). For that it reads the lines each relay
 // prints, keeps the last ones for the ticket of a rollback (after the relay has stopped, it waits up to a second for what is left in the pipes), and passes them on to the terminal as before. A pipe is not a
 // terminal, so it tells the relay when its own is one (RELAY_STDOUT_TTY), and the relay still shows its key there.
 //
@@ -27,17 +27,17 @@
 //
 // It loads once and runs until you stop the relay, so a change here needs a stop and start by hand.
 // Keep it small.
-'use strict';
-const { spawn } = require('child_process');
-const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
-const rollback = require('./rollback.js');
-const sessionHost = require('./session-host.ts');
+import type { Writable } from 'node:stream';
+import { spawn } from 'child_process';
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import * as rollback from './rollback.ts';
+import * as sessionHost from './session-host.ts';
 
 const RESTART = 75;
 
-const drained = (s) => new Promise((r) => (s.readableEnded || s.destroyed ? r() : s.once('end', r).once('close', r)));
+const drained = (s) => new Promise<void>((r) => (s.readableEnded || s.destroyed ? r() : s.once('end', r).once('close', r)));
 
 const onDisk = (f) => [f, f.replace(/\.ts$/, '.js'), f.replace(/\.js$/, '.ts')].find((x) => fs.existsSync(x)) || f;
 function supervise(file) {
@@ -58,7 +58,7 @@ function supervise(file) {
     env.RELAY_STARTS = String((Number(env.RELAY_STARTS) || 0) + 1);
     const me = child = spawn(process.execPath, [onDisk(file)].concat(process.argv.slice(2)), { env, stdio: guard ? ['inherit', 'pipe', 'pipe'] : 'inherit', detached: true });
     const log = rollback.tail();
-    if (guard) for (const [from, to] of [[me.stdout, process.stdout], [me.stderr, process.stderr]]) { from.setEncoding('utf8'); from.on('data', (d) => { log.push(d); to.write(d); }); }
+    if (guard) for (const [from, to] of [[me.stdout, process.stdout], [me.stderr, process.stderr]]) { from.setEncoding('utf8'); from.on('data', (d) => { log.push(d); (to as Writable).write(d); }); }
     let checking = guard, back = null;
     function failed(why) {
       checking = false;
@@ -110,4 +110,4 @@ function supervise(file) {
   run(false, false);
 }
 
-module.exports = { supervise, RESTART };
+export { supervise, RESTART };

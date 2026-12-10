@@ -47,7 +47,6 @@
   "relay/pm-seat.js": 2,
   "relay/reviews.js": 31,
   "relay/rules.js": 3,
-  "relay/supervisor.js": 2,
   "relay/tasks.js": 9,
   "relay/terminal.js": 2,
   "relay/test/autopilot-queue.test.js": 1,

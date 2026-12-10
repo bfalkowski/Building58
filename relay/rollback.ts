@@ -1,18 +1,19 @@
-// The way back from a relay that fails on new code. The supervisor (relay/supervisor.js) loads this
+// The way back from a relay that fails on new code. The supervisor (relay/supervisor.ts) loads this
 // once, so a broken relay cannot break it. While RELAY_ROLLBACK=1, each time it starts the relay it
 // checks that the relay answers /health, serves the room page, and brings back the sessions it
 // saved, within RELAY_ROLLBACK_SECONDS. A pass records the commit as the last good one, in
 // good-commit.json in the state folder. A fail after an Update's restart checks that commit out in the
 // relay's folder and starts the relay again on it, at most once in a row, and never over changes to
 // tracked files. It keeps the last lines the failed relay printed (tail), with keys and tokens taken out
-// (relay/scrub.ts), in the record of the rollback. The relay that comes back tells the page (relay/update.js). The install step loads relay/install-deps.js only when it runs, and
+// (relay/scrub.ts), in the record of the rollback. The relay that comes back tells the page (relay/update.js). The install step loads relay/install-deps.ts only when it runs, and
 // before the checkout, since the commit it goes back to may not have that file. The supervisor does not load relay/tasks.js with it.
-'use strict';
-const { execFileSync } = require('child_process');
-const path = require('path');
-const state = require('./state.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import path from 'path';
+import * as state from './state.ts';
 const files = require('./store.js');
-const { scrub } = require('./scrub.ts');
+import { scrub } from './scrub.ts';
 
 const TAIL_LINES = 40;
 const TAIL_WIDTH = 300;
@@ -20,7 +21,7 @@ const TAIL_KEEP = 4000;
 const ON = () => process.env.RELAY_ROLLBACK === '1';
 const WITHIN = () => Math.max(5, Number(process.env.RELAY_ROLLBACK_SECONDS) || 60) * 1000;
 const FILE = () => state.file('good-commit.json', 'RELAY_GOOD_FILE');
-const DIR = () => path.resolve(process.env.RELAY_UPDATE_DIR || path.join(__dirname, '..'));
+const DIR = () => path.resolve(process.env.RELAY_UPDATE_DIR || path.join(import.meta.dirname, '..'));
 
 const git = (args) => execFileSync('git', args, { cwd: DIR(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 20000 }).trim();
 function head() { try { return git(['rev-parse', 'HEAD']); } catch (e) { return null; } }
@@ -47,7 +48,7 @@ function plan({ newCode, again, good, head: now, dirty }) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function get(url, key) {
+async function get(url, key?) {
   try {
     const r = await fetch(url, { headers: key ? { Authorization: 'Bearer ' + key } : {}, signal: AbortSignal.timeout(3000) });
     return { status: r.status, text: await r.text() };
@@ -57,7 +58,7 @@ function host() {
   const h = String(process.env.HOST || '127.0.0.1').replace(/^\[|\]$/g, '');
   return h === '::1' ? '[::1]' : h === 'localhost' ? 'localhost' : '127.0.0.1';
 }
-async function check({ port, key, alive, within }) {
+async function check({ port, key, alive, within }: { port: string | number, key: string, alive: () => boolean, within?: number }) {
   const base = 'http://' + host() + ':' + port, limit = within || WITHIN(), end = Date.now() + limit;
   let why = 'it did not answer /health within ' + Math.round(limit / 1000) + ' seconds';
   while (Date.now() < end) {
@@ -81,9 +82,9 @@ async function check({ port, key, alive, within }) {
 
 function onBranch() { try { git(['symbolic-ref', '-q', 'HEAD']); return true; } catch (e) { return false; } }
 function checkout(commit) { git(['-c', 'advice.detachedHead=false', 'checkout', '-q', '--detach', commit]); }
-async function checkoutAndInstall(commit, from, why, run, log) {
+async function checkoutAndInstall(commit, from, why, run?, log?) {
   let load = null, installIfLockChanged = null;
-  try { installIfLockChanged = require('./install-deps.js').installIfLockChanged; } catch (e) { load = e; }
+  try { installIfLockChanged = require('./install-deps.ts').installIfLockChanged; } catch (e) { load = e; }
   checkout(commit);
   noteRollback(from, commit, why, log);
   try {
@@ -109,4 +110,4 @@ function tail() {
   };
 }
 
-module.exports = { ON, WITHIN, FILE, DIR, host, head, changed, onBranch, read, passed, plan, check, checkout, checkoutAndInstall, noteRollback, tail };
+export { ON, WITHIN, FILE, DIR, host, head, changed, onBranch, read, passed, plan, check, checkout, checkoutAndInstall, noteRollback, tail };

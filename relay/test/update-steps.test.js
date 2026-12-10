@@ -1,5 +1,5 @@
 'use strict';
-// Update goes through merges one at a time while RELAY_ROLLBACK=1 (relay/update.js, relay/update-steps.js).
+// Update goes through merges one at a time while RELAY_ROLLBACK=1 (relay/update.js, relay/update-steps.ts).
 // As in relay/test/rollback.test.js, the relay here is a copy of this one in a git folder of its own, so
 // each step really changes the code it runs, and a broken merge really breaks it.
 const { execFileSync } = require('child_process');
@@ -9,7 +9,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, sleep, ROOT } = require('./helpers.js');
-const steps = require('../update-steps.js');
+const steps = require('../update-steps.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const git = (cwd, ...args) => sh(cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args);
@@ -90,16 +90,16 @@ test('Update goes through merges one at a time, by itself', async (t) => {
     const a = merge(src, 41, 'relay/floor.js', '// PR 41\n');
     const b = merge(src, 42, 'office/x.html', '<p>PR 42</p>\n');
     // The supervisor loads once, so a merge that changes it needs a stop and start by hand, and the loop says so.
-    const c = merge(src, 43, 'relay/supervisor.js', '// PR 43\n');
+    const c = merge(src, 43, 'relay/supervisor.ts', '// PR 43\n');
     push();
     const r = await R.call('POST', '/update', {});
     assert.strictEqual(r.status, 202, r.body.message);
     assert.match(r.body.message, /3 merges\. Update takes them one at a time, oldest first: PR 41, PR 42, PR 43/);
     assert.deepStrictEqual({ at: r.body.update.step.at, of: r.body.update.step.of, name: r.body.update.step.name }, { at: 1, of: 3, name: 'PR 41' });
-    assert.match(r.body.message, /relay\/supervisor\.js changed too\. It runs until you stop the relay yourself/);
+    assert.match(r.body.message, /relay\/supervisor\.ts changed too\. It runs until you stop the relay yourself/);
     const g = await ended(/Update is done: 3 merges in/);
-    assert.match(g.note, /relay\/supervisor\.js changed too\. It runs until you stop the relay yourself, so stop and start it once/);
-    assert.match(R.output(), /3 of 3, PR 43 changes relay files, so the relay restarts on it once no session is in a turn\. relay\/supervisor\.js changed too/);
+    assert.match(g.note, /relay\/supervisor\.ts changed too\. It runs until you stop the relay yourself, so stop and start it once/);
+    assert.match(R.output(), /3 of 3, PR 43 changes relay files, so the relay restarts on it once no session is in a turn\. relay\/supervisor\.ts changed too/);
     const out = R.output();
     assert.match(out, /Update: 1 of 3, PR 41 changes relay files[\s\S]*Update: 1 of 3, PR 41 passed its check[\s\S]*Update: 2 of 3, PR 42 changes no relay file[\s\S]*Update: 3 of 3, PR 43 changes relay files[\s\S]*Update: 3 of 3, PR 43 passed its check/);
     assert.strictEqual(count(out, /Starting the relay again/g) - restarts, 2, 'a restart for PR 41 and PR 43, none for PR 42');

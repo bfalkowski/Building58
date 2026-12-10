@@ -1034,7 +1034,7 @@ async function connectHost(log) {
   const supervised = process.env.RELAY_SUPERVISED === '1';
   link.onLost(() => {
     log('The session host stopped, so every session ended with it. ' + (supervised ? 'The relay restarts and brings them back.' : 'The relay stops. Start it again and they come back.'));
-    closing = true; process.exit(supervised ? require('./supervisor.js').RESTART : 1);
+    closing = true; process.exit(supervised ? require('./supervisor.ts').RESTART : 1);
   });
   await link.connect(log);
 }

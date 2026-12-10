@@ -9,12 +9,13 @@
 //   commits, prs        the first-parent commits it brought in, and for each merged PR its number, merge
 //                       commit, merge time, its first commit's time, and the PR it reverts, if it is a revert
 // A step of the one-merge-at-a-time Update (RELAY_ROLLBACK=1) is an entry of its own.
-'use strict';
-const state = require('./state.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import * as state from './state.ts';
 const files = require('./store.js');
 const tasks = require('./tasks.js');
-const dora = require('./dora.ts');
-const { claim } = require('./lockfile.ts');
+import * as dora from './dora.ts';
+import { claim } from './lockfile.ts';
 
 const KEEP_DAYS = 90;
 const DAY = 24 * 60 * 60 * 1000;
@@ -104,4 +105,4 @@ function prOf(sha) {
 const updatesList = () => store.updates.slice();
 const redsList = (repos) => store.reds.filter((r) => !repos || repos.includes(r.repo));
 
-module.exports = { note, noteMain, longRed, prOf, describe, updatesList, redsList, KEEP_DAYS, FILE };
+export { note, noteMain, longRed, prOf, describe, updatesList, redsList, KEEP_DAYS, FILE };
