@@ -1,7 +1,6 @@
 'use strict';
-// The room runs on Bun (docs/constitution.md article 9, ticket 1386). Started on Node, the relay says so and stops. A
-// relay that an older supervisor on Node starts after Update still runs, and asks for a restart on Bun. The relay
-// and its session host run on the supervisor's Bun. A relay on Bun reaches other hosts through the egress proxy,
+// The room runs on Bun (docs/constitution.md article 9, ticket 1386). Started on Node, the relay says so and stops, as the supervisor
+// or as the relay itself. The relay and its session host run on the supervisor's Bun. A relay on Bun reaches other hosts through the egress proxy,
 // because it asks them with fetch only.
 const fs = require('fs');
 const net = require('net');
@@ -12,7 +11,7 @@ const { execFileSync, spawn } = require('child_process');
 const test = require('node:test');
 const assert = require('node:assert');
 const proxy = require('../egress-proxy.ts');
-const { relay, withoutRoom, bun, node, until, ROOT } = require('./helpers.js');
+const { relay, withoutRoom, bun, node, ROOT } = require('./helpers.js');
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-test-')));
 const BUN = bun();
@@ -25,23 +24,16 @@ const onNode = (home, port, extra) => {
   return r;
 };
 
-test('a relay started on Node says the room runs on Bun, and stops with code 1', async (t) => {
+test('a relay started on Node, as the supervisor or as the relay itself, says the room runs on Bun, and stops with code 1', async (t) => {
   const home = tmp();
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const r = onNode(home, await freePort());
+  const w = onNode(home, await freePort(), { RELAY_WORKER: '1' });
+  const wcode = await new Promise((resolve) => w.child.on('close', resolve));
+  assert.strictEqual(wcode, 1, 'started as the relay itself on Node, it stops too: ' + w.out);
   const code = await new Promise((resolve) => r.child.on('close', resolve));
   assert.strictEqual(code, 1, r.out);
   assert.match(r.out, /^Building58 runs on Bun\. Install Bun 1\.4 or later \(https:\/\/bun\.sh\), then start the room with bun run office/m);
-});
-
-test('a relay that an older supervisor starts on Node after Update runs, and asks for a restart on Bun', async (t) => {
-  const home = tmp(), port = await freePort();
-  const r = onNode(home, port, { RELAY_WORKER: '1' });
-  t.after(() => { r.child.kill(); fs.rmSync(home, { recursive: true, force: true }); });
-  await until(() => /Relay on http:\/\/127\.0\.0\.1:\d+, on Node \d/.test(r.out), 'the relay on Node to listen');
-  assert.match(r.out, /This relay runs on Node, since a supervisor from before Building58 moved to Bun started it\. Stop the room and start it again with bun run office/);
-  const res = await fetch('http://127.0.0.1:' + port + '/health');
-  assert.strictEqual(res.status, 200);
 });
 
 test('a real relay, its supervisor and its session host all run on Bun', async (t) => {

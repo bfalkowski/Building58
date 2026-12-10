@@ -84,7 +84,7 @@ function openedLink(env) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-name-'));
     const opener = path.join(dir, 'open.js');
     const out = path.join(dir, 'link.txt');
-    fs.writeFileSync(opener, '#!/usr/bin/env node\nrequire("fs").writeFileSync(' + JSON.stringify(out) + ', process.argv[2]);\n', { mode: 0o755 });
+    fs.writeFileSync(opener, '#!/usr/bin/env bun\nrequire("fs").writeFileSync(' + JSON.stringify(out) + ', process.argv[2]);\n', { mode: 0o755 });
     const server = http.createServer((req, res) => {
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify(req.url === '/health' ? { ok: true } : { ok: true, pagesVisible: /\/channels\/(.*)/.test(req.url) && fs.existsSync(out) ? 1 : 0 }));

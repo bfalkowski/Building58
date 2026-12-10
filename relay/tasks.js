@@ -7,7 +7,7 @@
 // A task keeps its ticket's kind (task.kind, given by the ticket's Start in relay/tickets.js). The brief of a bug, flaky
 // or jam task starts with tdd typed in and carries implement's lines (keep to the ticket, the full suite at the end, then the
 // code-review the relay waits for); any other kind starts with implement (relay/skills.js, relay/test/fix-starts-with-tdd.test.js).
-// The brief's lint and test commands are the repo's own: bun run for a repo with bun.lock, npm otherwise
+// The brief's lint and test commands are bun run lint and bun run test: the room has no npm, and Bun runs any package.json script
 // (relay/test/brief-repo.test.js).
 'use strict';
 const { EventEmitter } = require('events');
@@ -133,15 +133,14 @@ const LINT_FILES = [
   '.eslintrc', '.eslintrc.js', '.eslintrc.cjs', '.eslintrc.mjs', '.eslintrc.json', '.eslintrc.yaml', '.eslintrc.yml',
   'eslint-local.js', 'eslint-suppressions.json'
 ];
-const bunRepo = (folder) => fs.existsSync(path.join(folder, 'bun.lock')) || fs.existsSync(path.join(folder, 'bun.lockb'));
-const testCommand = (folder) => (bunRepo(folder) ? 'bun run test' : 'npm test');
+const testCommand = () => 'bun run test';
 function lintLine(folder) {
   let scripts = null;
   try { scripts = JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8')).scripts; } catch (e) { scripts = null; }
   if (!scripts || typeof scripts.lint !== 'string') return '';
   const files = LINT_FILES.filter((f) => fs.existsSync(path.join(folder, f)));
   const never = files.length ? ' Never change ' + (files.length > 1 ? files.slice(0, -1).join(', ') + ' or ' + files[files.length - 1] : files[0]) + ' to pass it.' : '';
-  return ' Run ' + (bunRepo(folder) ? 'bun' : 'npm') + ' run lint before you push, and do what its messages say.' + never;
+  return ' Run bun run lint before you push, and do what its messages say.' + never;
 }
 
 const COMMON_FINDINGS = [
@@ -164,7 +163,7 @@ function briefing(task) {
   const title = task.ticket ? ' Start the PR title with ' + task.ticket + ' and a colon, as in "' + task.ticket + ': ' + task.title + '".' : '';
   const lint = lintLine(task.worktree);
   const browserTests = ' Run only the browser test files you changed; CI runs the rest.';
-  const flaky = ' If ' + testCommand(task.worktree) + ' fails in files you did not touch, run it on ' + task.base + ' in a fresh checkout (origin/' + task.base + ' if the repo has a remote) before you stop or ask. If the failing test is a known flake in code your PR does not touch, say so on the flaky ticket with bun ' + path.join(__dirname, 'ticket.ts') + ' note, and stop. The relay reruns that job once, so do not rerun, retry or sleep.';
+  const flaky = ' If ' + testCommand() + ' fails in files you did not touch, run it on ' + task.base + ' in a fresh checkout (origin/' + task.base + ' if the repo has a remote) before you stop or ask. If the failing test is a known flake in code your PR does not touch, say so on the flaky ticket with bun ' + path.join(__dirname, 'ticket.ts') + ' note, and stop. The relay reruns that job once, so do not rerun, retry or sleep.';
   const checks = ' Then run gh pr checks --watch on it. If a check fails, fix it on this branch, push, and watch again. Say the work is ready only once every check passes, also after each push. If gh reports no checks, ask again in a minute, then say so in the PR.';
   const waits = ' Never put sleep in front of a command. Never loop on a log line or a background command. To wait for one run bun ' + path.join(__dirname, 'wait.ts') + ' --limit <seconds> -- <command>: it ends it at the limit, exit 124. Other loops need a counter. Monitor with an until-loop also waits: load it first with ToolSearch "select:Monitor".';
   const workflows = ' If the change touches a file under .github/workflows, GitHub refuses the room\'s App any push that holds it, so the person pushes that commit as themselves. GitHub refuses the whole push if any commit in it changes a workflow file, so decide before you commit. If the branch also holds other work, commit that here, push and open the PR. Then run git switch -c on a branch named like this one with -workflow added, started from origin/' + task.base + ', commit the workflow change there alone, and run git push once so the room sees the refusal and puts Push this as you on Needs you. Then check out ' + task.branch + ' again. If the branch holds only the workflow change, commit it here and run git push once. Then stop: say the commit is ready, which branch holds it, and that the person pushes it and opens the PR.';

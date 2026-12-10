@@ -2,10 +2,11 @@
 #
 # The image holds the tools. The volumes hold what must survive a rebuild: the Building58 folder
 # (the relay updates itself there), the state folder, Claude Code's folder and the repos.
-# The room runs on Bun, and Claude Code is its own native build. The base is still Node's image, for two
-# things: Node and npm for the repos the sessions work on, which may use them, and its node user, which
-# the volumes, docker/start.sh and setup.sh's helper name. Node can leave once those repos do not need it.
-FROM node:26-bookworm-slim
+# The room runs on Bun, and Claude Code is its own native build, so the image has no Node and no npm: the
+# repos the sessions work on (Building58 and Exhibit) run on Bun too. The base is plain Debian. The user is
+# still called node, with uid 1000, because the volumes, docker/start.sh and setup.sh's helper name
+# /home/node, and the files in the volumes belong to uid 1000.
+FROM debian:bookworm-slim
 
 ARG CLAUDE_CODE_VERSION=2.1.330
 
@@ -15,7 +16,9 @@ RUN apt-get update \
  && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list \
  && apt-get update \
  && apt-get install -y --no-install-recommends gh \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd --gid 1000 node \
+ && useradd --uid 1000 --gid node --create-home --shell /bin/bash node
 
 # Bun runs the room and installs its packages (docs/constitution.md article 9), at a pinned version and checksum.
 COPY docker/install-bun.sh /tmp/install-bun.sh

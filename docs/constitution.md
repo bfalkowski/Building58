@@ -970,9 +970,9 @@ The room runs on Bun 1.4 or later, at the version and checksum `docker/install-b
 and runs all of TypeScript's syntax, and one runtime is less to keep than two: the relay started on Node
 says so and stops. Bun also installs the packages, from `bun.lock`, and runs every script in this repo,
 the trailer and the baked scene export included, so `engines` names only Bun. Claude Code in the container
-image is its own native build, not an npm package. Node stays in the image only for the repos the room's
-sessions work on, which may still use Node and npm. It can leave the image once those repos no longer
-need it. A runtime npm package is
+image is its own native build, not an npm package. The image has no Node and no npm: the repos the room's
+sessions work on (Building58 and Exhibit) run on Bun too, so a repo that needs Node runs in a room of its
+own image. A runtime npm package is
 allowed when it is named in this article with the reason it is worth it. The reason to keep the list
 short: each package is code that runs with the room's keys and a person's repos, and its authors
 are people the room does not know. A short list of chosen packages, at exact versions in

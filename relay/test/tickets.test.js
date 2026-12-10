@@ -1151,7 +1151,7 @@ test('a repo with no remote gets the plain brief', async (t) => {
   assert.match(await briefOf(R, task), /pull request against main\. Start the PR title with T-1 and a colon, as in "T-1: No remote"\. Do not merge it\.\]?/);
   assert.match(await briefOf(R, task), /Then run gh pr checks --watch on it\. If a check fails, fix it on this branch, push, and watch again\. Say the work is ready only once every check passes/, 'no review or merge before a green pipeline (T-11)');
   assert.doesNotMatch(await briefOf(R, task), /npm run lint|eslint/, 'this repo has no lint script, so the brief names no lint rules');
-  assert.match(await briefOf(R, task), /If npm test fails in files you did not touch, run it on main in a fresh checkout \(origin\/main if the repo has a remote\) before you stop or ask\./, 'no CI-less rerun hint');
+  assert.match(await briefOf(R, task), /If bun run test fails in files you did not touch, run it on main in a fresh checkout \(origin\/main if the repo has a remote\) before you stop or ask\./, 'no CI-less rerun hint');
 });
 test('a reset store does not match old tasks', async (t) => {
   const R = await relay(); t.after(R.stop);

@@ -36,6 +36,16 @@ publishes an image.
    in its Building58 volume (`docker/start.sh`). So press **Update** in the room after the restart,
    to bring that code to main.
 
+## Version numbers until 1.0
+
+1.0.0 is kept for the finished move to Bun and TypeScript (ticket 1402). Until then every release is a minor
+or patch version of 0 (0.9.0, 0.10.0, ...), however large. Tag 1.0.0 only when all of these hold:
+
+- every relay file is .ts (relay/test/commonjs-left.test.js says LEFT is 0);
+- the tests and tools are off CommonJS too, and package.json says "type": "module";
+- no createRequire bridge is left in relay/;
+- the image has no Node and no npm (true from 0.9.0).
+
 ## When a release fails
 
 Nothing is published unless both images pass, so a failed release leaves the registry as it was.
