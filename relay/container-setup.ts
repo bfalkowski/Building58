@@ -29,7 +29,7 @@ import os from 'os';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import { oneLine } from './clean.ts';
-const files = require('./store.js');
+const files = require('./store.ts');
 
 const run = (cmd, args, ms?) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: ms || 20000 }).trim();
 const said = (e) => oneLine((e && (e.stderr || e.message)) || e, 200);

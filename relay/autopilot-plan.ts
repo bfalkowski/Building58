@@ -15,7 +15,7 @@ const PROTECTED = ['CLAUDE.md', 'docs/constitution.md', 'eslint.config.js', 'esl
 const WORDING_TICKET = 'CLAUDE.md and constitution updates';
 import fs from 'fs';
 import path from 'path';
-const { stateOf, failedOf } = require('./pipeline.js');
+const { stateOf, failedOf } = require('./pipeline.ts');
 import { heldBy } from './held-words.ts';
 import { boardOrder } from './ticket-order.ts';
 
@@ -106,7 +106,7 @@ function noCheckStep({ pr, rec, now }) {
   return { act: 'person', track, reason: 'no-ci', why: 'The head ' + at + ' still has no check ' + mins + ' min after a close and reopen, so CI did not start.' };
 }
 
-const { UNPUSHED } = require('./merge-hold.js');
+const { UNPUSHED } = require('./merge-hold.ts');
 const LEFT_OUT_MS = 5 * 60 * 1000;
 function leftOutStep({ hold, workflow, seen, now, graceMs = LEFT_OUT_MS }) {
   const unpushed = UNPUSHED.test(hold.why || '');

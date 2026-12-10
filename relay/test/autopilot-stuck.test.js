@@ -141,7 +141,7 @@ test('an update waits on a session in a turn, Autopilot still merges a task it s
   fs.writeFileSync(path.join(task.worktree, 'a.txt'), 'hello\n');
   sh(task.worktree, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
   pushHead(task.worktree, origin);
-  sh(task.worktree, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');  // as a real push records it, so nothing is unpushed (relay/merge-hold.js)
+  sh(task.worktree, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');  // as a real push records it, so nothing is unpushed (relay/merge-hold.ts)
   const head = sh(task.worktree, 'rev-parse', 'HEAD');
   writeAnswers(gh, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
   await say(task.owner.sessionId, 'UserPromptSubmit');

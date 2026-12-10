@@ -1,11 +1,11 @@
-// Every setting has a tab, and the Settings window has the tabs relay/config.js names, each with a panel
+// Every setting has a tab, and the Settings window has the tabs relay/config.ts names, each with a panel
 // and a place for its settings (office/index.html, office/settings-tabs.js).
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const config = require('../config.js');
+const config = require('../config.ts');
 
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'office', 'index.html'), 'utf8');
 const ids = (re) => [...html.matchAll(re)].map((m) => m[1]);

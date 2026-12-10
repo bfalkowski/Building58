@@ -1,6 +1,7 @@
-'use strict';
-const state = require('./state.ts');
-const files = require('./store.js');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import * as state from './state.ts';
+import * as files from './store.ts';
 const skills = require('./skills.js');
 
 const FILE = state.file('settings.json', 'RELAY_SETTINGS_FILE');
@@ -16,7 +17,7 @@ const TABS = [
   { id: 'about', label: 'About this room', about: 'What the room runs: code, image, runtime, limits. Read only.' }
 ];
 
-const SETTINGS = [
+const SETTINGS: Array<Record<string, any>> = [
   { name: 'wipLimit', group: 'Work', tab: 'autopilot', label: 'WIP limit', unit: 'tasks', env: 'RELAY_WIP_LIMIT', def: 3, min: 1, max: 10,
     what: 'The most tasks that can be building at the same time. When this many are building, the relay refuses Start, Bring back, the Lead\'s starts and Autopilot\'s starts.' },
   { name: 'readyMinutes', group: 'Work', tab: 'room', label: 'Wait for a new session for', unit: 'minutes', env: 'RELAY_READY_LIMIT', scale: 1 / 60000, def: 10, min: 1, max: 60,
@@ -132,7 +133,7 @@ const SETTINGS = [
 const defOf = (s) => (s.defFor ? s.defFor() : s.def);
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));
 
-let saved = {};
+let saved: Record<string, any> = {};
 saved = files.load(FILE, {}, files.isRecord);
 const switchedOn = saved.pmOrder === true && !Object.prototype.hasOwnProperty.call(saved, 'pmTrust');
 if (Object.prototype.hasOwnProperty.call(saved, 'pmOrder')) {
@@ -217,7 +218,7 @@ async function handle(req, res, channel, rest, rctx) {
   return true;
 }
 
-function every(name, fn, firstMs, unitMs = 1000) {
+function every(name, fn, firstMs?, unitMs = 1000) {
   let first = true, timer = null;
   const next = () => {
     const ms = get(name) * unitMs;
@@ -229,4 +230,4 @@ function every(name, fn, firstMs, unitMs = 1000) {
   next();
 }
 
-module.exports = { get, list, set, onChange, every, handle, SETTINGS, TABS, FILE };
+export { get, list, set, onChange, every, handle, SETTINGS, TABS, FILE };

@@ -4,7 +4,7 @@
 // The Lead runs ticket.ts ready <PR link> <head commit> with its note on stdin. The relay then:
 //   - checks what it can check itself (relay/ready-plan.ts refusal): the PR is open, its base is main, its
 //     head is the commit the Lead named, its pipeline is green there, GitHub says it merges cleanly, and its
-//     Dev has no merge hold (relay/merge-hold.js). The review and the findings are the Lead's to check,
+//     Dev has no merge hold (relay/merge-hold.ts). The review and the findings are the Lead's to check,
 //     and the note says how.
 //   - posts one comment headed Ready to merge, with the head, who merges it and the Lead's note. It starts
 //     with the ready mark, so relay/pr-comments.ts does not pass it to the Dev as a review.
@@ -21,9 +21,9 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.js');
-const config = require('./config.js');
-const chat = require('./chat.js');
+const files = require('./store.ts');
+const config = require('./config.ts');
+const chat = require('./chat.ts');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const autopilot = require('./autopilot.js');

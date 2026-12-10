@@ -10,7 +10,7 @@
 //      merge it, mark its task done, tell its Dev to merge main for a conflict (once more if a turn ends at
 //      the same head, then the person decides: askToMergeMain), bring back its Dev when
 //      a fix, a conflict or untold review news needs one and none runs (bringBack), hand it to the person (Waiting on you,
-//      with the reason), or wait. Before a merge, relay/merge-hold.js asks whether
+//      with the reason), or wait. Before a merge, relay/merge-hold.ts asks whether
 //      the PR holds all its Dev's work: a Dev still at work waits, and one idle or gone with work in its
 //      checkout that is not pushed goes to the person. A PR handed over only because it changes a file
 //      only a person merges is still read at each look (follow): its reason follows its review, CI and
@@ -47,7 +47,7 @@
 // queue removed it: the task goes back to in_review with the reason, its Dev is told which check failed in the group, and the PR is not queued again
 // until it has new commits. When gh cannot say whether it is in the queue, the PR waits queued and is not counted. relay/test/autopilot-queue.test.js checks it.
 // It merges at most MAX_MERGES_A_DAY PRs a day, and never one that changes CLAUDE.md or the
-// constitution. After a merge it pulls main into the relay's folder (relay/update.js), which
+// constitution. After a merge it pulls main into the relay's folder (relay/update.ts), which
 // restarts the relay once no session is busy if relay files changed. While that update waits, Autopilot
 // starts no new task, so the quiet moment comes. Its other work goes on, and it stops all of it once the restart begins.
 // A task whose Dev or reviewer is stuck (stalled below) goes to Waiting on you, its session left running
@@ -65,7 +65,7 @@ const { mergedMain, holdsAll, withHead, headsSince } = require('./merged-main.ts
 const workflowPush = require('./workflow-push.js');
 const path = require('path');
 const state = require('./state.ts');
-const files = require('./store.js');
+const files = require('./store.ts');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const tickets = require('./tickets.js');
@@ -77,22 +77,22 @@ const reviews = require('./reviews.js');
 const mainMerge = require('./main-merge.ts');
 const owedFirst = require('./owed-first.ts');
 const prComments = require('./pr-comments.ts');
-const update = require('./update.js');
+const update = require('./update.ts');
 const pause = require('./pause.js');
-const delivery = require('./delivery.js');
+const delivery = require('./delivery.ts');
 const { claim } = require('./lockfile.ts');
 const plan = require('./autopilot-plan.ts');
 const roundGate = require('./round-gate.ts');
 const floor = require('./floor.js');
-const chat = require('./chat.js');
+const chat = require('./chat.ts');
 const { livenessOf, stuckJobsOf } = require('./liveness.ts');
 const nudge = require('./nudge.ts');
 const { BUILDING } = require('./building-states.ts');
-const { holdOf, unpushedIn, changesWorkflows, UNPUSHED } = require('./merge-hold.js');
+const { holdOf, unpushedIn, changesWorkflows, UNPUSHED } = require('./merge-hold.ts');
 const runs = require('./autopilot-runs.ts');
 const pushHold = require('./push-hold.ts');
 const baseRefOf = require('./base-ref.ts');
-const pipeline = require('./pipeline.js');
+const pipeline = require('./pipeline.ts');
 const noCheckRun = require('./no-check.ts');
 const { oneLine } = require('./clean.ts');
 const conflictText = require('./conflict-text.ts');
@@ -101,7 +101,7 @@ const FILE = state.file('autopilot.json', 'RELAY_AUTOPILOT_FILE');
 const ghDoor = require('./gh.js');
 const mergeQueue = require('./merge-queue.ts');
 const stuckLog = require('./stuck.js');
-const config = require('./config.js');
+const config = require('./config.ts');
 const exhibit = require('./exhibit.js');
 const pmCheck = require('./pm-check.ts');
 const jams = require('./jams.js');

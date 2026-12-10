@@ -36,7 +36,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const state = require('./state.ts');
-const files = require('./store.js');
+const files = require('./store.ts');
 const hook = require('./office-hook.ts');
 const { heldCommit } = require('./on-main.ts');
 const leadTired = require('./lead-tired.ts');
@@ -60,7 +60,7 @@ const WORKER_DESKS = MAX_TERMINALS - SEAT_DESKS;
 const seated = (t) => !!(t.lead || t.standing || t.role === 'pm' || t.role === 'manager');
 const workersOf = (channel) => all(channel).filter((t) => !t.exited && !seated(t)).length;
 const OUT_BATCH = Number(process.env.RELAY_OUT_BATCH_MS) >= 1 ? Number(process.env.RELAY_OUT_BATCH_MS) : 16;
-const config = require('./config.js');
+const config = require('./config.ts');
 const wipLimit = () => config.get('wipLimit');
 const TAIL = 16 * 1024, SETTLED = 1500, AFTER_TRUST = 400;
 const { claim } = require('./lockfile.ts');
@@ -224,7 +224,7 @@ function useStart(channel, t, ticket) {
 }
 const { leadBrief } = require('./lead-brief.ts');
 const skills = require('./skills.js');
-const delivery = () => require('./delivery.js');
+const delivery = () => require('./delivery.ts');
 const BRIEF_KEY = 'lead-brief', NOT_LEAD_KEY = (t) => 'no-longer-lead ' + t.id;
 const NO_LONGER_LEAD = 'You are no longer the Lead of this room. Never merge a pull request: merging stays with the person.';
 function tellNoLongerLead(channel, t) {

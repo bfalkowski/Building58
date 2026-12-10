@@ -10,7 +10,7 @@ const assert = require('node:assert');
 process.env.RELAY_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-check-keeps-'));
 process.env.RELAY_PM_CHECK_MS = '60000';
 const terminal = require('../terminal.js');
-const delivery = require('../delivery.js');
+const { fake } = require('./fake-module.js');
 const history = require('../ticket-history.ts');
 const pmCheck = require('../pm-check.ts');
 
@@ -22,12 +22,11 @@ const all = [A, B];
 
 function setup(t) {
   const saved = [], dropped = [];
-  const real = { all: terminal.all, save: delivery.save, drop: delivery.drop };
+  const real = { all: terminal.all };
   terminal.all = () => [PM];
-  delivery.save = (channel, d) => { saved.push(d.key); };
-  delivery.drop = (channel, key) => { dropped.push(key); };
+  fake('delivery.ts', { save: (channel, d) => { saved.push(d.key); }, drop: (channel, key) => { dropped.push(key); } });
   pmCheck.forget();
-  t.after(() => { Object.assign(terminal, { all: real.all }); Object.assign(delivery, { save: real.save, drop: real.drop }); pmCheck.forget(); });
+  t.after(() => { Object.assign(terminal, { all: real.all }); fake('delivery.ts', {}); pmCheck.forget(); });
   return { saved, dropped };
 }
 const advise = (tk, answer) => {
@@ -94,9 +93,8 @@ test('a "first" answer is used once: the next look at the ticket asks the PM aga
   const { saved } = setup(t);
   const G = ticket('600'), H = ticket('601');
   const pair = [G, H];
-  const trust = require('../pm-trust.js'), level = trust.level;
-  trust.level = () => trust.HOLD;
-  t.after(() => { trust.level = level; });
+  fake('pm-trust.ts', { level: () => require('../pm-trust.ts').HOLD });
+  t.after(() => fake('pm-trust.ts', {}));
   pmCheck.consult(CH, G, pair);
   advise(G, { answer: 'first', of: '601', why: 'It fixes a stall.' });
   const first = pmCheck.consult(CH, G, pair);
@@ -115,9 +113,8 @@ test('advice followed by a proposal, and a hold answer at the hold rung, are not
   assert.ok(pmCheck.consult(CH, I, all).wait);
   assert.deepStrictEqual(saved, ['pm-check 700']);
   history.add(CH, J, { stage: 'pm-advice', by: 'PM', answer: 'duplicate', of: '225', why: 'Same.', rung: 2 });
-  const trust = require('../pm-trust.js'), level = trust.level;
-  trust.level = () => trust.HOLD;
-  t.after(() => { trust.level = level; });
+  fake('pm-trust.ts', { level: () => require('../pm-trust.ts').HOLD });
+  t.after(() => fake('pm-trust.ts', {}));
   assert.ok(pmCheck.consult(CH, J, all).wait);
   assert.deepStrictEqual(saved, ['pm-check 700', 'pm-check 701']);
 });

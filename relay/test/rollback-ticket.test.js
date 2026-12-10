@@ -1,6 +1,6 @@
 'use strict';
 // After a rollback the relay files one ticket for the failed commit and, once origin's main moves past it,
-// takes the new main by itself (relay/rollback-ticket.ts, relay/update.js, relay/relay-behind.ts). The relay here
+// takes the new main by itself (relay/rollback-ticket.ts, relay/update.ts, relay/relay-behind.ts). The relay here
 // is a copy of this one in a git folder of its own, and a commit that throws at start is the relay that fails its check.
 const { execFileSync } = require('child_process');
 const fs = require('fs');

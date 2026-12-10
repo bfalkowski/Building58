@@ -52,7 +52,7 @@ const TASKS = [
     moved(at(13), 'in_review', 'waiting_on_you', 'Autopilot', 'Autopilot: Its reviewer Ada has not started on its brief for 30 minutes. The session is still open at its desk: look at it there.'),
     moved(at(13, 45), 'waiting_on_you', 'in_review', 'Autopilot', 'Autopilot: Ada moved again, so the task is back.'), { at: at(14), type: 'merged', pr: PR(6) }, moved(at(14), 'in_review', 'done', 'Autopilot')
   ], { pr: PR(6) }),
-  // Its reviewer did not start on its prompt for 20 minutes (relay/delivery.js), and it is not merged yet: stuck.
+  // Its reviewer did not start on its prompt for 20 minutes (relay/delivery.ts), and it is not merged yet: stuck.
   task('aaaaa7', 'T-7', 'A plant by the window', 'in_review', [
     { at: at(12), type: 'created', to: 'building', by: 'Autopilot' }, { at: at(12, 20), type: 'pr', pr: PR(7) }, moved(at(12, 30), 'building', 'in_review', 'Autopilot')
   ], { pr: PR(7) }),

@@ -1,5 +1,5 @@
 // Autopilot's nudge (relay/autopilot.js, stalled). Before it hands you a task whose Dev stopped with no
-// PR, it tells the Dev once, through the saved delivery queue (relay/delivery.js). On 2026-11-08 three
+// PR, it tells the Dev once, through the saved delivery queue (relay/delivery.ts). On 2026-11-08 three
 // Devs ended their turn to wait for npm test in the background. A relay restart ended two of those runs,
 // those Devs never acted again, and Autopilot parked all three. One message would have started them.
 //
@@ -12,7 +12,7 @@
 // restart watch() asks for it again while the nudge still waits to go in.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const delivery = require('./delivery.js');
+const delivery = require('./delivery.ts');
 import { livenessOf } from './liveness.ts';
 
 const BASE = 'Your task has no PR yet. If a test run was lost, run it again in the foreground and open the PR. If you are blocked, say why.';

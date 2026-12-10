@@ -21,7 +21,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import crypto from 'crypto';
 import fs from 'fs';
-const files = require('./store.js');
+const files = require('./store.ts');
 import http from 'http';
 import os from 'os';
 import path from 'path';

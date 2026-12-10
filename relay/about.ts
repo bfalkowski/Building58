@@ -179,11 +179,11 @@ function collect(io: Io, live: Live) {
 }
 
 function liveViews(channel: string): Live {
-  const config = relayRequire('./config.js');
+  const config = relayRequire('./config.ts');
   const trust = relayRequire('./trust-brake.ts');
   const plan = relayRequire('./trust-brake-plan.ts');
   const rollback = relayRequire('./rollback.ts');
-  const update = relayRequire('./update.js');
+  const update = relayRequire('./update.ts');
   let level: number | null = null;
   try { level = trust.levelNow(channel); } catch (e) { level = null; }
   return {

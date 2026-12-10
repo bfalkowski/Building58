@@ -37,13 +37,13 @@
 //   POST /rounds/current/finish    asks the game for its score and reveal
 //   POST /rounds/current/stop      ends the round with no score
 //   GET  /rounds                   past rounds: id, game, time, spend and score only
-//   GET  /rounds/{id}/seats/{seat}/steps   what one seat did, from its own transcript (relay/seat-steps.js).
+//   GET  /rounds/{id}/seats/{seat}/steps   what one seat did, from its own transcript (relay/seat-steps.ts).
 //                                  For the round that runs only under Watch all, and for a past round any time.
 // And with a seat's own token:
 //   POST /play                     { kind, args } one action for that seat. The answer comes back.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const config = require('./config.js');
+const config = require('./config.ts');
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
@@ -63,7 +63,7 @@ const KEEP_PAST = 50;
 
 import * as roundSeats from './round-seats.ts';
 import * as seatBoundary from './seat-boundary.ts';
-const seatSteps = require('./seat-steps.js');
+const seatSteps = require('./seat-steps.ts');
 const SPEND_EVERY = () => (Number(process.env.RELAY_SEAT_SPEND_MS) >= 50 ? Number(process.env.RELAY_SEAT_SPEND_MS) : 5000);
 
 const repo = () => process.env.GAMES_REPO || '';

@@ -1,4 +1,4 @@
-// Failure modes in a Dev's transcript (1095), counted with plain patterns. relay/seat-steps.js feeds this each
+// Failure modes in a Dev's transcript (1095), counted with plain patterns. relay/seat-steps.ts feeds this each
 // line of the transcript it already reads, so a transcript is read once. Only counts leave this file: no prompt,
 // no command and no error text.
 //

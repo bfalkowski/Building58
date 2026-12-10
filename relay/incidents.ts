@@ -8,7 +8,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.js');
+const files = require('./store.ts');
 import { claim } from './lockfile.ts';
 import { oneLine } from './clean.ts';
 import * as plan from './incident-plan.ts';

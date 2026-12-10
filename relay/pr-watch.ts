@@ -9,7 +9,7 @@
 //   2. relay/pr-watch-plan.ts says who owes the next move, and what to do about it:
 //      - no review read the head: ask relay/reviews.js for one, within its limit on automatic reviews;
 //      - blocking findings, a conflict with main, a failed check, or commits the idle Dev has not pushed: tell the
-//        Dev, as a saved message (relay/delivery.js), which checks that a turn began after it and else marks the
+//        Dev, as a saved message (relay/delivery.ts), which checks that a turn began after it and else marks the
 //        Dev stuck (T-100);
 //      - reviewed at the head, green and clean: tell the Lead. One that changes CLAUDE.md or the constitution
 //        waits on the person.
@@ -21,16 +21,16 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.js');
+const files = require('./store.ts');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const reviews = require('./reviews.js');
 const autopilot = require('./autopilot.js');
-const { unpushedIn } = require('./merge-hold.js');
+const { unpushedIn } = require('./merge-hold.ts');
 import { ciOf } from './autopilot-plan.ts';
-const delivery = require('./delivery.js');
-const chat = require('./chat.js');
-const config = require('./config.js');
+const delivery = require('./delivery.ts');
+const chat = require('./chat.ts');
+const config = require('./config.ts');
 import * as plan from './pr-watch-plan.ts';
 import { livenessOf } from './liveness.ts';
 import { claim } from './lockfile.ts';

@@ -11,7 +11,7 @@ const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-red-c
 Object.assign(process.env, { RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'), RELAY_JAMS_FILE: path.join(home, 'jams.json'), RELAY_SETTINGS_FILE: path.join(home, 'settings.json') });
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 const autopilot = require('../autopilot.js');
-const delivery = require('../delivery.js');
+const delivery = require('../delivery.ts');
 const jams = require('../jams.js');
 const hold = require('../push-hold.ts');
 

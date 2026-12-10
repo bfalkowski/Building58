@@ -1,5 +1,5 @@
 'use strict';
-// Update type-checks the commit it would pull (relay/update.js, relay/typecheck.ts, ticket 1385). A commit
+// Update type-checks the commit it would pull (relay/update.ts, relay/typecheck.ts, ticket 1385). A commit
 // with a type error over its tsc-baseline.json is refused with type_check_failed and the reason, and the
 // relay's folder stays where it was. Once main is fixed, Update pulls. A newer commit fetched into an
 // update that waits joins it only when it passes; one that fails leaves the update on the commit it had.

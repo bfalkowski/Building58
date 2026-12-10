@@ -8,12 +8,12 @@
 // moves and merges nothing. It keeps its state in RELAY_MANAGER_RETRO_FILE.
 'use strict';
 const state = require('./state.ts');
-const files = require('./store.js');
+const files = require('./store.ts');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
 const tickets = require('./tickets.js');
-const chat = require('./chat.js');
-const delivery = require('./delivery.js');
+const chat = require('./chat.ts');
+const delivery = require('./delivery.ts');
 const jams = require('./jams.js');
 const { claim } = require('./lockfile.ts');
 const { oneLine } = require('./clean.ts');

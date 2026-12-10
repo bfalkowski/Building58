@@ -1,6 +1,6 @@
 'use strict';
 // An update that waits for a quiet moment restarts the relay anyway after a limit, at most once in a
-// batch window, and still goes back to the last good commit when the new code fails (relay/update.js).
+// batch window, and still goes back to the last good commit when the new code fails (relay/update.ts).
 // Through a real relay, with a fake claude, so the session process is a real one.
 const { execFileSync } = require('child_process');
 const fs = require('fs');

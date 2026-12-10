@@ -1,4 +1,4 @@
-// A session's first brief through relay/delivery.js, with a stand-in for relay/terminal.js, as in
+// A session's first brief through relay/delivery.ts, with a stand-in for relay/terminal.js, as in
 // relay/test/told-stuck.test.js. The test plays the hooks by setting what terminal.noteHook would.
 // A first brief is in only once a turn begins after it, and stays saved until then.
 'use strict';
@@ -25,7 +25,7 @@ const fake = {
   nudge: (t, text, wanted, done) => done('working'),
 };
 require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
-const delivery = require('../delivery.js');
+const delivery = require('../delivery.ts');
 
 const startsTurn = (t) => { t.turnAt = Date.now(); t.state = 'working'; t.stuck = null; };  // UserPromptSubmit
 const endsTurn = (t) => { t.state = 'idle'; };                                             // Stop
@@ -106,7 +106,7 @@ function relayRun(file, { sessions: list, act, ms }) {
       nudge: (t, text, wanted, done) => done('working'),
     };
     require.cache[require.resolve('./relay/terminal.js')] = { id: 'terminal', filename: require.resolve('./relay/terminal.js'), loaded: true, exports: fake };
-    const delivery = require('./relay/delivery.js');
+    const delivery = require('./relay/delivery.ts');
     const on = (what) => told.push(what);
     const t = sessions[0];
     delivery.save('test', { key: 'brief r', terminal: t.id, sessionId: t.sessionId, text: 'Build the bell.', first: true, untilTurn: true, on });

@@ -1,6 +1,6 @@
 // The chat board: the relay's news in #office, one chat channel per ticket, and fun ones you
 // make. A ticket's is deleted when its PR merges or it is done. A failure's is archived: it is listed
-// under Archived, to read (relay/chat.js). Posting here types nothing into a session, unless
+// under Archived, to read (relay/chat.ts). Posting here types nothing into a session, unless
 // the post mentions exactly one of them by name, and then only a pointer, once it is idle.
 (function () {
   'use strict';

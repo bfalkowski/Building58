@@ -8,7 +8,7 @@
 'use strict';
 const crypto = require('crypto');
 const state = require('./state.ts');
-const files = require('./store.js');
+const files = require('./store.ts');
 const { oneLine } = require('./clean.ts');
 
 const FILE = state.file('rules.json', 'RELAY_RULES_FILE');

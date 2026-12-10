@@ -40,12 +40,12 @@ const ONE = WORLD ? worldIn(WORLD) : null;
 if (WORLD && !ONE) { console.error('RELAY_WORLD is ' + WORLD + ', but ' + path.join(ROOT, WORLD, 'world.json') + ' is missing or has no name and channel.'); process.exit(1); }
 
 const SESSIONS = !ONE || ONE.sessions;
-if (SESSIONS) require('./store.js').secure(require('./state.ts').dir());
+if (SESSIONS) require('./store.ts').secure(require('./state.ts').dir());
 const office = SESSIONS ? {
-  terminal: require('./terminal.js'), tasks: require('./tasks.js'), checkouts: require('./checkouts.js'), tickets: require('./tickets.js'),
-  huddles: require('./huddles.js'), chat: require('./chat.js'), floor: require('./floor.js'), prComments: require('./pr-comments.ts'),
-  update: require('./update.js'), sessions: require('./sessions.ts'), reviews: require('./reviews.js'), autopilot: require('./autopilot.js'),
-  config: require('./config.js'), rules: require('./rules.js'), coo: require('./coo.ts'), metrics: require('./metrics.ts'), jams: require('./jams.js'), failures: require('./failures.js'), flake: require('./flake.ts'), mainRed: require('./main-red.ts'), leadStuck: require('./lead-stuck.ts'), leadCommands: require('./lead-commands.ts'), security: require('./security.js'), boardPush: require('./board-push.ts'), leadCheck: require('./lead-check.ts'), pmSort: require('./pm-sort.ts'),
+  terminal: require('./terminal.js'), tasks: require('./tasks.js'), checkouts: require('./checkouts.ts'), tickets: require('./tickets.js'),
+  huddles: require('./huddles.js'), chat: require('./chat.ts'), floor: require('./floor.js'), prComments: require('./pr-comments.ts'),
+  update: require('./update.ts'), sessions: require('./sessions.ts'), reviews: require('./reviews.js'), autopilot: require('./autopilot.js'),
+  config: require('./config.ts'), rules: require('./rules.js'), coo: require('./coo.ts'), metrics: require('./metrics.ts'), jams: require('./jams.js'), failures: require('./failures.js'), flake: require('./flake.ts'), mainRed: require('./main-red.ts'), leadStuck: require('./lead-stuck.ts'), leadCommands: require('./lead-commands.ts'), security: require('./security.js'), boardPush: require('./board-push.ts'), leadCheck: require('./lead-check.ts'), pmSort: require('./pm-sort.ts'),
   mainMoves: require('./main-moves.ts'), prWatch: require('./pr-watch.ts'), managerWatch: require('./manager-watch.ts'), games: require('./games.ts'), needsYou: require('./needs-you.js'), ready: require('./ready.ts'), oldRelays: require('./old-relays.ts'), awake: require('./awake.ts'), pause: require('./pause.js'), about: require('./about.ts')
 } : null;
 if (office) {

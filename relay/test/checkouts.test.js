@@ -20,7 +20,7 @@ function helpers(R) {
   const talk = async (t) => { await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: t.sessionId.slice(0, 12) }); await until(async () => (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === t.id).talked, 'the session to talk'); };
   const idle = async (c) => until(async () => { const v = await listed(c); return v && !v.running && v; }, 'it to be free');
   // A review's checkout is kept only once the relay has looked at what the session left, after the session
-  // ends (settle in relay/checkouts.js). Changing the files before that look races it, so wait for left.
+  // ends (settle in relay/checkouts.ts). Changing the files before that look races it, so wait for left.
   const kept = async (c) => until(async () => { const v = await listed(c); return v && !v.running && v.left && v; }, 'the relay to keep it');
   return { add, stop, listed, gone, talk, idle, kept };
 }
@@ -517,7 +517,7 @@ test('automatic PR review', async (t) => {
 });
 
 test('reading a remote\'s address', () => {
-  const { parseRemote } = require('../checkouts.js');
+  const { parseRemote } = require('../checkouts.ts');
   const repoOf = (url) => { const r = parseRemote(url); return r && [r.host, r.repo, r.ssh]; };
   assert.deepStrictEqual(repoOf('https://github.com/acme/widgets.git'), ['github.com', 'acme/widgets', false]);
   assert.deepStrictEqual(repoOf('https://user@github.com/acme/widgets/'), ['github.com', 'acme/widgets', false]);
@@ -531,7 +531,7 @@ test('reading a remote\'s address', () => {
 });
 
 test('what a review fetch gives ssh, so it never asks on the relay\'s terminal', () => {
-  const { quietEnv } = require('../checkouts.js');
+  const { quietEnv } = require('../checkouts.ts');
   const pick = (e) => [e.GIT_TERMINAL_PROMPT, e.SSH_ASKPASS, e.SSH_ASKPASS_REQUIRE];
   assert.deepStrictEqual(pick(quietEnv({ PATH: '/bin' })), ['0', '/usr/bin/false', 'force']);
   assert.deepStrictEqual(pick(quietEnv({ SSH_ASKPASS: '/opt/my-askpass' })), ['0', '/opt/my-askpass', 'prefer'], 'their own askpass, not the terminal');

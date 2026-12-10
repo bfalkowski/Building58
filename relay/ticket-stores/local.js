@@ -7,7 +7,7 @@
 //
 //   name                          a short name, shown on the board
 //   local                         true if it keeps tickets on this computer. Only then does a deleted chat
-//                                 channel leave a summary on its ticket (relay/chat.js).
+//                                 channel leave a summary on its ticket (relay/chat.ts).
 //   list(project)                 every ticket, oldest first
 //   triaged(project)              optional, not a promise: { id, title } of each ticket in Triage, for Needs you
 //   get(project, id)              one ticket, or null
@@ -19,7 +19,7 @@
 // worker doing one are in relay/tasks.js, so none of that has to move when the store does.
 'use strict';
 const state = require('../state.ts');
-const files = require('../store.js');
+const files = require('../store.ts');
 const { claim } = require('../lockfile.ts');
 
 function open(options) {

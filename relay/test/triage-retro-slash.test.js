@@ -12,7 +12,7 @@ process.env.RELAY_STATE_DIR = path.join(dir, 'state');
 process.env.CLAUDE_CONFIG_DIR = path.join(dir, 'claude');
 process.env.RELAY_PM_CHECK_MS = '60000';
 const terminal = require('../terminal.js');
-const delivery = require('../delivery.js');
+const { fake } = require('./fake-module.js');
 const tickets = require('../tickets.js');
 const pmCheck = require('../pm-check.ts');
 const pmSort = require('../pm-sort.ts');
@@ -38,13 +38,11 @@ function install(skills) {
 
 async function typed(t) {
   const out = {};
-  const real = { all: terminal.all, save: delivery.save, drop: delivery.drop, once: delivery.promptOnce, list: tickets.listAll };
+  const real = { all: terminal.all, list: tickets.listAll };
   terminal.all = () => [PM, MANAGER];
-  delivery.save = (channel, d) => { out[d.key] = d.text; };
-  delivery.drop = () => {};
-  delivery.promptOnce = (channel, id, text) => { out['retro'] = text; };
+  fake('delivery.ts', { save: (channel, d) => { out[d.key] = d.text; }, drop: () => {}, promptOnce: (channel, id, text) => { out['retro'] = text; } });
   tickets.listAll = async () => [ticket];
-  t.after(() => { Object.assign(terminal, { all: real.all }); Object.assign(delivery, { save: real.save, drop: real.drop, promptOnce: real.once }); tickets.listAll = real.list; pmCheck.forget(); });
+  t.after(() => { Object.assign(terminal, { all: real.all }); fake('delivery.ts', {}); tickets.listAll = real.list; pmCheck.forget(); });
   pmCheck.forget();
   assert.deepStrictEqual(await pmSort.ask(CH), { done: true, sent: true });
   assert.ok(pmCheck.consult(CH, ticket, [ticket]).wait);

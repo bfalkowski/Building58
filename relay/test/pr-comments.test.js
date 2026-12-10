@@ -31,7 +31,7 @@ test('review comments reach the Dev', async (t) => {
   const get = async (id) => (await R.call('GET', '/tasks/' + id)).body.task;
   const sid = (task) => task.owner.sessionId.slice(0, 12);
   const idle = async (task) => { await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: sid(task) }); await R.hook({ hook_event_name: 'Stop', session_id: sid(task) }); };
-  // A first brief is in once a turn begins after it (relay/delivery.js), and the fake sends no hooks.
+  // A first brief is in once a turn begins after it (relay/delivery.ts), and the fake sends no hooks.
   const briefIn = async (task) => {
     await until(async () => /GOT\[Your task is to build/.test(await R.screen(task.worker.terminal)), 'the brief typed');
     await idle(task);
@@ -186,7 +186,7 @@ async function office(t, extra) {
   const get = async (id) => (await R.call('GET', '/tasks/' + id)).body.task;
   const sid = (task) => task.owner.sessionId.slice(0, 12);
   const idle = async (task) => { await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: sid(task) }); await R.hook({ hook_event_name: 'Stop', session_id: sid(task) }); };
-  // A first brief is in once a turn begins after it (relay/delivery.js), and the fake sends no hooks.
+  // A first brief is in once a turn begins after it (relay/delivery.ts), and the fake sends no hooks.
   const briefIn = async (task) => {
     await until(async () => /GOT\[Your task is to build/.test(await R.screen(task.worker.terminal)), 'the brief typed');
     await idle(task);

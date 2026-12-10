@@ -8,10 +8,10 @@
 // moves: null. It takes { signal }: aborting it kills the gh read that list started.
 'use strict';
 const state = require('./state.ts');
-const files = require('./store.js');
+const files = require('./store.ts');
 const { claim } = require('./lockfile.ts');
 const tickets = require('./tickets.js');
-const chat = require('./chat.js');
+const chat = require('./chat.ts');
 const plan = require('./moves-outcome-plan.js');
 
 const FILE = state.file('moves-outcome.json', 'RELAY_MOVES_OUTCOME_FILE');

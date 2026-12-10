@@ -1,5 +1,5 @@
 // The Update button in the room bar: fetches merged changes for the relay's folder
-// (relay/update.js). If only page files changed, the folder fast-forwards and the page reloads. If
+// (relay/update.ts). If only page files changed, the folder fast-forwards and the page reloads. If
 // the relay's own files changed, the relay waits until no session is in a turn,
 // then fast-forwards and restarts, brings every session back, and the page reloads when it answers
 // again. If the new relay failed its check and the supervisor went back to the last good commit,

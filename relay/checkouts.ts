@@ -14,24 +14,25 @@
 // error after a move names it too. A copy with no hash and no ref: line is kept. It and any other bad ref are
 // named, with their file, in the error the review gives.
 // Like the terminal, this answers only the room page on this machine, while RELAY_TERMINAL=1.
-'use strict';
-const { execFile } = require('child_process');
-const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
-const state = require('./state.ts');
-const files = require('./store.js');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFile } from 'child_process';
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import * as state from './state.ts';
+import * as files from './store.ts';
 const terminal = require('./terminal.js');
-const delivery = require('./delivery.js');
+import * as delivery from './delivery.ts';
 const tasks = require('./tasks.js');
-const { mending, batchSsh } = require('./ref-mend.ts');
+import { mending, batchSsh } from './ref-mend.ts';
 const { serial } = require('./repo-lock.js');
 const gh = require('./gh.js');
-const { oneLine } = require('./clean.ts');
+import { oneLine } from './clean.ts';
 const { git, linkModules, writeStubEnv, mainCheckout } = tasks;
-const worktrees = require('./worktrees.ts');
-const history = require('./ticket-history.ts');
-const { claim } = require('./lockfile.ts');
+import * as worktrees from './worktrees.ts';
+import * as history from './ticket-history.ts';
+import { claim } from './lockfile.ts';
 
 const FILE = state.file('checkouts.json', 'RELAY_CHECKOUTS_FILE');
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;
@@ -159,7 +160,7 @@ async function sourceFor(folder, owner, name) {
   const urls = remotes.map((r) => r.prefix + owner + '/' + name + '.git').concat('https://github.com/' + owner + '/' + name + '.git');
   return { urls: [...new Set(urls)] };
 }
-const ROOM = path.join(__dirname, '..');
+const ROOM = path.join(import.meta.dirname, '..');
 const isCloneOf = async (top, owner, name) => !!(top && ((await sourceFor(top, owner, name)) || {}).remote);
 async function roomCloneOf(channel, owner, name) {
   const tickets = await require('./tickets.js').listAll(channel).catch(() => []);
@@ -385,4 +386,5 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { forPm, pmBaseOf, parseRemote, roomKnows, githubRemotes, unsecret, quietEnv, handle, create, sweep, onExitFor, onReview, useAsk, busy: () => making };
+const busy = () => making;
+export { forPm, pmBaseOf, parseRemote, roomKnows, githubRemotes, unsecret, quietEnv, handle, create, sweep, onExitFor, onReview, useAsk, busy };

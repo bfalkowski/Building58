@@ -1,4 +1,4 @@
-// A press of Let the Lead merge while the Lead's brief is being typed: relay/delivery.js as it is, with
+// A press of Let the Lead merge while the Lead's brief is being typed: relay/delivery.ts as it is, with
 // a stand-in for relay/terminal.js that holds each typing until the test lets it finish, as in
 // relay/test/review-typing.test.js. A typing finishes the way terminal.typeIfSafe does: Enter only if
 // the delivery is still wanted, otherwise the text is taken back out. The brief is saved as
@@ -26,7 +26,7 @@ const fake = {
   nudge: (t, text, wanted, done) => done('working'),
 };
 require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
-const delivery = require('../delivery.js');
+const delivery = require('../delivery.ts');
 
 const OFF = 'You are the Lead of this room. Never merge a pull request.';
 const ON = 'You are the Lead of this room. Merge only if the five conditions hold.';

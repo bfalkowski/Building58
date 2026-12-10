@@ -1,5 +1,5 @@
 'use strict';
-// Update says a container restart is needed when a file docker/start.sh runs changes (relay/update.js).
+// Update says a container restart is needed when a file docker/start.sh runs changes (relay/update.ts).
 const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
@@ -17,7 +17,7 @@ test('every file docker/start.sh runs is on the load-once list, except one that 
 });
 
 test('a changed container start file says the container must restart', () => {
-  const words = update.onceWords(update.onceIn(['relay/container-forward.js', 'relay/update.js']));
+  const words = update.onceWords(update.onceIn(['relay/container-forward.js', 'relay/update.ts']));
   assert.match(words, /relay\/container-forward\.js changed too\. It runs only when the container starts, so restart the container, or rebuild the image and start it, to use the new code\./);
   assert.doesNotMatch(words, /stop the relay yourself/);
   assert.match(update.onceWords(update.onceIn(['relay/container-setup.ts', 'relay/container-forward.js'])), /container-forward\.js and relay\/container-setup\.ts changed too\. They run only when the container starts/);

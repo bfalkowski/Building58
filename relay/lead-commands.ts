@@ -7,7 +7,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const terminal = require('./terminal.js');
-const delivery = require('./delivery.js');
+const delivery = require('./delivery.ts');
 const jams = require('./jams.js');
 const tasks = require('./tasks.js');
 const floor = require('./floor.js');

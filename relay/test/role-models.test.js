@@ -1,4 +1,4 @@
-// Each role's model, set in Settings (relay/config.js, relay/skills.js): a new session for that role
+// Each role's model, set in Settings (relay/config.ts, relay/skills.js): a new session for that role
 // starts with --model, a plain session and a resumed one never do. The fake claude prints the command
 // it was given, so the test reads it off the screen.
 'use strict';

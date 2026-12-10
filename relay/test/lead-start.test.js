@@ -24,7 +24,7 @@ test('the Lead starts tickets', async (t) => {
   const ticket = async (id) => (await R.call('GET', '/tickets/' + id)).body.ticket;
   const building = async () => (await R.call('GET', '/tasks')).body.tasks.filter((x) => x.state === 'building' && x.worker).length;
   // The worker gets past the trust question, so its brief goes in, and a turn begins after it, so it is in
-  // (relay/delivery.js). The fake sends no hooks, so the test sends them.
+  // (relay/delivery.ts). The fake sends no hooks, so the test sends them.
   const pickUp = async (task) => {
     const id = task.worker ? task.worker.terminal : (await R.call('GET', '/tasks/' + task.id)).body.task.worker.terminal;
     await talk(task.owner.sessionId);
@@ -208,7 +208,7 @@ test('the Lead starts only what a person approved, and only when every blocker i
     assert.strictEqual((await move(theirs.id, 'ready')).body.ticket.approvedBy, 'you');
     const task = (await R.call('GET', '/tasks')).body.tasks[0];
     await until(async () => /GOT\[Your task is to build/.test(await R.screen(task.worker.terminal)), 'the brief typed');
-    await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: task.owner.sessionId.slice(0, 12) });  // in once a turn begins (relay/delivery.js)
+    await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: task.owner.sessionId.slice(0, 12) });  // in once a turn begins (relay/delivery.ts)
     await until(async () => (await R.call('GET', '/tasks/' + task.id)).body.task.briefed, 'the brief');
     assert.strictEqual((await startAs(theirs.id, leadToken)).status, 200);
   });
@@ -266,7 +266,7 @@ test('a grant has a total: each start uses one, and the last turns the permissio
   assert.strictEqual((await R.call('GET', '/tickets')).body.leadStartsLeft, 1);
   const task = (await R.call('GET', '/tasks')).body.tasks[0];
   await until(async () => /GOT\[Your task is to build/.test(await R.screen(task.worker.terminal)), 'the brief typed');
-  await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: task.owner.sessionId.slice(0, 12) });  // in once a turn begins (relay/delivery.js)
+  await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: task.owner.sessionId.slice(0, 12) });  // in once a turn begins (relay/delivery.ts)
   await until(async () => (await R.call('GET', '/tasks/' + task.id)).body.task.briefed, 'the brief');
   assert.strictEqual((await startAs(tickets[1])).status, 200);
   const off = await now();

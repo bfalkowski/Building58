@@ -1,5 +1,5 @@
 // Keeps the relay running across a restart. `bun relay/server.ts` starts here, and runs the relay
-// itself as a child. When the relay exits with RESTART (the Update button, relay/update.js), this
+// itself as a child. When the relay exits with RESTART (the Update button, relay/update.ts), this
 // starts it again from the files on disk, on the same port with the same key. Any other exit ends
 // this too, and Ctrl+C or a stop reaches the relay through here, so it can save its sessions first.
 //

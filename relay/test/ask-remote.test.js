@@ -48,7 +48,7 @@ test('the shared helper keeps a chosen askpass and adds batch mode on top', asyn
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   clean();
   const { batchSsh } = require('../ref-mend.ts');
-  const { quietEnv } = require('../checkouts.js');
+  const { quietEnv } = require('../checkouts.ts');
   const env = await batchSsh(dir, quietEnv({ PATH: '/bin' }));
   assert.deepStrictEqual([env.GIT_TERMINAL_PROMPT, env.SSH_ASKPASS_REQUIRE, env.GIT_SSH_COMMAND, env.PATH], ['0', 'force', 'ssh -o BatchMode=yes', '/bin']);
 });

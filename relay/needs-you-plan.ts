@@ -21,7 +21,7 @@
 // review posted after Autopilot handed it over because nothing moved it: { kind, commit, url, current }, where current
 // says the PR's head is that commit, and reviewFailed is why its PR's automatic review could not start, once the
 // relay stopped trying.
-// A wait is one saved message (relay/delivery.js) that has not gone in for a long time: { terminal, who, minutes,
+// A wait is one saved message (relay/delivery.ts) that has not gone in for a long time: { terminal, who, minutes,
 // why }, where terminal is the running session it is for, and why says in plain words what holds it.
 // A relay is another relay on this room's state folder (relay/old-relays.ts): { pid, file, port, started, paused, worker }.
 // desks is reviews that wait for a desk while the relay may stop no session: { prs, taken }, the longest wait first.

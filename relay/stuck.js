@@ -7,7 +7,7 @@
 'use strict';
 const { EventEmitter } = require('events');
 const state = require('./state.ts');
-const files = require('./store.js');
+const files = require('./store.ts');
 const { claim } = require('./lockfile.ts');
 const { oneLine } = require('./clean.ts');
 const { JAM_KINDS } = require('./metrics-plan.ts');
@@ -66,7 +66,7 @@ function untold(channel) { for (const i of list(channel)) i.told = false; save()
 function reset() { open.clear(); save(); }
 
 function begin() {
-  require('./delivery.js').onStuck((channel, t) => raise(channel, { kind: 'dev-idle', id: 'session ' + t.id, text: (t.name || 'A session') + ' is stuck: ' + ((t.stuck && t.stuck.why) || 'it did not take a message') + '.', since: t.stuck && t.stuck.at }));
+  require('./delivery.ts').onStuck((channel, t) => raise(channel, { kind: 'dev-idle', id: 'session ' + t.id, text: (t.name || 'A session') + ' is stuck: ' + ((t.stuck && t.stuck.why) || 'it did not take a message') + '.', since: t.stuck && t.stuck.at }));
   require('./terminal.js').onEnd((channel, t) => clear(channel, 'session ' + t.id));
   require('./tasks.js').events.on('state', (channel, task) => { if (task.pr && (task.state === 'done' || task.state === 'building')) clear(channel, 'pr ' + task.pr); });
 }

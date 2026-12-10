@@ -1,5 +1,5 @@
 // Update's steps: while RELAY_ROLLBACK=1, Update takes main forward one merge at a time, not straight
-// to the latest (relay/update.js). This lists the steps and keeps the loop in a file, since a step that
+// to the latest (relay/update.ts). This lists the steps and keeps the loop in a file, since a step that
 // changes relay files ends the relay, and the next relay carries the loop on once its check passes
 // (relay/rollback.ts). A record for another folder reads as none. resume is pure, so its rules are
 // tested on their own.
@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import fs from 'fs';
 import * as state from './state.ts';
-const files = require('./store.js');
+const files = require('./store.ts');
 const tasks = require('./tasks.js');
 
 const FILE = () => state.file('update-steps.json', 'RELAY_UPDATE_STEPS_FILE');

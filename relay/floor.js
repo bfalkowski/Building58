@@ -17,8 +17,8 @@
 const fs = require('fs');
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
-const chat = require('./chat.js');
-const pipeline = require('./pipeline.js');
+const chat = require('./chat.ts');
+const pipeline = require('./pipeline.ts');
 const mainCi = require('./main-ci.js');
 const stuck = require('./stuck.js');
 const { redMain } = require('./needs-you-plan.ts');
@@ -27,9 +27,10 @@ const { stopVerdict, leadMayStop, forReview, keptFor } = require('./stop-verdict
 const { deskOf, pairReviewers, samePr } = require('./desk.ts');
 const { livenessOf, jobWords, stuckJobsOf, stuckJobWords } = require('./liveness.ts');
 const { tiredOf } = require('./lead-tired.ts');
-const { holdOf, unsavedWork } = require('./merge-hold.js');
+const mergeHold = require('./merge-hold.ts');
+const { holdOf } = mergeHold;
 
-const config = require('./config.js');
+const config = require('./config.ts');
 const LEAD_STOPS = () => config.get('leadStops');
 const STOP_LIMIT = () => config.get('leadStopLimit');
 const HOUR = 60 * 60 * 1000;
@@ -63,7 +64,7 @@ function leadVerdict(channel, t, task, now) {
   const v = stopVerdict(t, task, now, terminal.questionOnScreen(t));
   if (!v.safe) return { safe: false, canStop: false, reason: v.reason };
   const kind = leadMayStop(t, task, merged(channel, task && task.pr));
-  const unsaved = kind.may && !kind.keeps && t.task ? unsavedWork(task.worktree || t.cwd) : null;
+  const unsaved = kind.may && !kind.keeps && t.task ? mergeHold.unsavedWork(task.worktree || t.cwd) : null;
   if (!kind.may || unsaved) return { safe: true, canStop: false, reason: 'not one the Lead may stop: ' + (unsaved || kind.reason) };
   return { safe: true, canStop: true, reason: kind.why + v.reason };
 }
@@ -80,7 +81,7 @@ function deskFor(channel, t, task, work, verdict, now, needs) {
     t, role, work, now, verdict,
     task: shown && Object.assign({}, shown, { pipeline: pipe }, needs ? needs.get(shown.id) || { needsYou: null, reviewRuns: false } : null),
     pipeline: pipe,
-    failed: pipe && pipe.state === 'red' ? ((require('./pipeline.js').of(pr) || {}).failed || []).map((f) => f.name) : [],
+    failed: pipe && pipe.state === 'red' ? ((require('./pipeline.ts').of(pr) || {}).failed || []).map((f) => f.name) : [],
     review: pr ? require('./reviews.js').deskOf(channel, pr) : null,
     reviewing: !!reviewer,
     autopilot: shown ? require('./autopilot.js').deskOf(channel, shown) : null,
@@ -136,7 +137,7 @@ function taskFinder(channel) {
   return (t) => (t.task && taskList.find((x) => x.id === t.task)) || taskList.find((x) => x.owner && x.owner.terminal === t.id) || null;
 }
 function pmOf(now) {
-  const trust = require('./pm-trust.js'), at = require('./pm-sort.ts').nextAt(now);
+  const trust = require('./pm-trust.ts'), at = require('./pm-sort.ts').nextAt(now);
   return { trust: trust.level(), trustName: trust.nameOf(trust.level()), sortHours: config.get('pmSortHours'), nextSortAt: at ? new Date(at).toISOString() : null };
 }
 function floorOf(channel, now) {
@@ -257,7 +258,7 @@ const UNSAVED_KEEP = 10000;
 function unsavedLately(dir, now, fresh) {
   const seen = unsavedSeen.get(dir);
   if (!fresh && seen && now - seen.at < UNSAVED_KEEP) return seen.answer;
-  const answer = unsavedWork(dir);
+  const answer = mergeHold.unsavedWork(dir);
   for (const [d, v] of unsavedSeen) if (now - v.at >= UNSAVED_KEEP) unsavedSeen.delete(d);
   unsavedSeen.set(dir, { at: now, answer });
   return answer;

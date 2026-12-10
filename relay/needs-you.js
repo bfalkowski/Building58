@@ -7,9 +7,9 @@
 // stall, the last review posted after it (relay/autopilot.js); whether a Dev still owes the continue prompt a
 // restart saved for it (relay/sessions.ts); whether a review of a PR runs, or could not start and the relay
 // stopped trying (relay/reviews.js); the iCloud copies the merge hold last saw in a task's checkout (relay/icloud-copies.js); whether a PR merged or closed
-// (relay/tasks.js, relay/chat.js, relay/pipeline.js); and who may merge a PR, from the PR watch (relay/pr-watch.ts) and the last huddle
+// (relay/tasks.js, relay/chat.ts, relay/pipeline.ts); and who may merge a PR, from the PR watch (relay/pr-watch.ts) and the last huddle
 // report (relay/huddles.js), when they have looked; reviews that wait for a desk the relay could not free
-// (relay/reviews.js); and each saved message (relay/delivery.js) that has waited
+// (relay/reviews.js); and each saved message (relay/delivery.ts) that has waited
 // UNDELIVERED for a running session, unless that session is in a turn, waits on an answer, or has ended; and
 // each other relay on this room's state folder (relay/old-relays.ts); and each base branch whose latest CI run
 // failed, from the last answer relay/main-ci.js kept; and the GitHub tickets whose notes are signed with another key (relay/tickets.js); and each ticket whose last write to the
@@ -26,11 +26,11 @@ const autopilot = require('./autopilot.js');
 const reviews = require('./reviews.js');
 const prWatch = require('./pr-watch.ts');
 const huddles = require('./huddles.js');
-const pipeline = require('./pipeline.js');
-const chat = require('./chat.js');
+const pipeline = require('./pipeline.ts');
+const chat = require('./chat.ts');
 const { livenessOf, stuckJobsOf } = require('./liveness.ts');
 const { samePr } = require('./desk.ts');
-const delivery = require('./delivery.js');
+const delivery = require('./delivery.ts');
 const { owesContinue } = require('./sessions.ts');
 const { listOf } = require('./needs-you-plan.ts');
 const oldRelays = require('./old-relays.ts');

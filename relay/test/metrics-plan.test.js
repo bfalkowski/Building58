@@ -254,7 +254,7 @@ test('a range that is not 1d, 7d or 30d is not one', () => {
 
 test('Metrics counts Skill calls by role from session logs, in the answer and the CSV', () => {
   const fs = require('fs'), os = require('os'), path = require('path');
-  const seatSteps = require('../seat-steps.js');
+  const seatSteps = require('../seat-steps.ts');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skill-log-'));
   const log = (name, calls, other) => {
     const lines = [];

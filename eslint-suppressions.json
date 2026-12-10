@@ -74,7 +74,7 @@
       "count": 1
     }
   },
-  "relay/update.js": {
+  "relay/update.ts": {
     "local/no-comments": {
       "count": 1
     }

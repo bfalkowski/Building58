@@ -18,7 +18,7 @@
 // The rules, which the tests in relay/test/chat.test.js hold it to:
 //   1. A post types nothing into a session. Sessions read the board with bun relay/ticket.ts chat.
 //      Only a post that mentions exactly one session (@Theo, or @Lead) is typed in, and only as a
-//      pointer to the chat channel, never the post's words, through relay/delivery.js.
+//      pointer to the chat channel, never the post's words, through relay/delivery.ts.
 //   2. Posts are information, not orders. What is typed in and what ticket.ts prints says so.
 //   3. Every route answers only the room page and sessions on this computer (localOnly).
 //   4. Each chat channel keeps its newest KEEP posts, and drops older ones.
@@ -27,28 +27,29 @@
 //   7. When the relay starts, it deletes the ticket chat channels that an older relay archived.
 //
 // Like the terminal, this answers only while RELAY_TERMINAL=1.
-'use strict';
-const { oneLine, noHidden } = require('./clean.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { oneLine, noHidden } from './clean.ts';
 const gh = require('./gh.js');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const state = require('./state.ts');
-const files = require('./store.js');
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import * as state from './state.ts';
+import * as files from './store.ts';
 const terminal = require('./terminal.js');
 const tasks = require('./tasks.js');
-const delivery = require('./delivery.js');
-const { claim } = require('./lockfile.ts');
+import * as delivery from './delivery.ts';
+import { claim } from './lockfile.ts';
 
 const FILE = state.file('chat.json', 'RELAY_CHAT_FILE');
-const config = require('./config.js');
+import * as config from './config.ts';
 const KEEP = () => config.get('chatKeep');
 const MAX_TEXT = 500, MAX_FUN = 10, CLOSED_EVERY = 10;
 const GAP = { ticket: 5 * 1000, failure: 5 * 1000, fun: 60 * 1000 };
 const MENTION_KEEP = 60 * 60 * 1000;
 const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/(\d+)$/;
 const FUN_NAME = /^[a-z][a-z0-9-]{0,23}$/;
-const CLI = path.join(__dirname, 'ticket.ts');
+const CLI = path.join(import.meta.dirname, 'ticket.ts');
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
 const clean = (v, n) => oneLine(noHidden(v).replace(/[«»]/g, '"'), n);
@@ -68,7 +69,7 @@ function boardOf(channel) {
   if (!b.rooms.some((r) => r.name === 'office')) b.rooms.unshift(newRoom('office', 'office', 'relay'));
   return b;
 }
-function newRoom(name, kind, createdBy, extra) {
+function newRoom(name, kind, createdBy, extra?) {
   return Object.assign({ name, kind, ticket: null, ticketAt: null, title: null, createdAt: new Date().toISOString(), createdBy, seq: 0, posts: [] }, extra || {});
 }
 const roomOf = (channel, name) => boardOf(channel).rooms.find((r) => r.name.toLowerCase() === String(name).toLowerCase()) || null;
@@ -84,7 +85,7 @@ function add(room, post) {
   if (room.posts.length > KEEP()) room.posts.splice(0, room.posts.length - KEEP());
   return p;
 }
-function announce(channel, text, ticket, max) {
+function announce(channel, text, ticket?, max?) {
   const words = clean(text, max || MAX_TEXT);
   add(roomOf(channel, 'office') || boardOf(channel).rooms[0], { from: 'office', by: 'relay', text: words });
   const room = ticket && roomOf(channel, ticket);
@@ -169,7 +170,7 @@ async function openTicketOf(channel, name) {
   const task = tasks.list(channel).find((x) => x.ticket === t.id && x.ticketAt === t.createdAt);
   return task && task.pr && (tasks.prMerged(channel, task) || prMerged(channel, task.pr)) ? null : t;
 }
-async function roomOrTicket(channel, name, make) {
+async function roomOrTicket(channel, name, make?) {
   const room = roomOf(channel, name);
   if (room || !make) return room;
   const t = await openTicketOf(channel, name);
@@ -457,4 +458,4 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-module.exports = { channels, handle, noteHook, failureRooms, openFailureRoom, sayIn, archiveFailureRoom, roomOf, reviewNews, onFindTicket, openTicketRoom, deleteTicketRoom, started, poll, announce, announceAll, prMerged, prClosed, nameOf };
+export { channels, handle, noteHook, failureRooms, openFailureRoom, sayIn, archiveFailureRoom, roomOf, reviewNews, onFindTicket, openTicketRoom, deleteTicketRoom, started, poll, announce, announceAll, prMerged, prClosed, nameOf };

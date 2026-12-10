@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const plan = require('../metrics-plan.ts');
-const seatSteps = require('../seat-steps.js');
+const seatSteps = require('../seat-steps.ts');
 const runs = require('../autopilot-runs.ts');
 
 const NOW = Date.parse('2026-11-24T12:00:00.000Z');

@@ -318,7 +318,7 @@ test('the brief is never typed on a guess', async (t) => {
     await hook(s.sessionId, { hook_event_name: 'UserPromptSubmit', title: '' });
     await R.call('POST', '/terminals/lead', { terminal: s.id });
     await held(s);
-    // Past the ready limit it is still saved (relay/delivery.js): it never gives up while it is the Lead.
+    // Past the ready limit it is still saved (relay/delivery.ts): it never gives up while it is the Lead.
     assert.doesNotMatch(R.output(), /was not briefed/, 'it does not give up');
     await hook(s.sessionId, { hook_event_name: 'UserPromptSubmit', title: '' });
     await held(s);
@@ -358,9 +358,10 @@ test('the brief is never typed on a guess', async (t) => {
 });
 
 test('the unstick prompt tells the Lead to send a kind with ticket.ts stuck, which the relay now requires', () => {
-  const config = require('../config.js'), get = config.get;
-  config.get = (n) => (n === 'leadUnstick' ? true : get(n));
+  const { fake } = require('./fake-module.js');
+  const get = require('../config.ts').get;
+  fake('config.ts', { get: (n) => (n === 'leadUnstick' ? true : get(n)) });
   try {
     assert.match(require('../lead-check.ts').prompt([], 'x', 'office'), /ticket\.ts stuck and a --kind/);
-  } finally { config.get = get; }
+  } finally { fake('config.ts', {}); }
 });

@@ -1,4 +1,4 @@
-// A session told something that does not start on it: relay/delivery.js as it is, with a stand-in for
+// A session told something that does not start on it: relay/delivery.ts as it is, with a stand-in for
 // relay/terminal.js. The test plays the hooks by setting what terminal.noteHook would (turnAt, state,
 // and stuck cleared when a turn begins), and what is on screen through notSafeToType and noteShown.
 'use strict';
@@ -34,7 +34,7 @@ const fake = {
   },
 };
 require.cache[require.resolve('../terminal.js')] = { id: 'terminal', filename: require.resolve('../terminal.js'), loaded: true, exports: fake };
-const delivery = require('../delivery.js');
+const delivery = require('../delivery.ts');
 const stuckSeen = [];
 delivery.onStuck((channel, t) => stuckSeen.push(t.id));
 

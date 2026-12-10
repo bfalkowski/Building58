@@ -6,7 +6,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import fs from 'fs';
-const seatSteps = require('./seat-steps.js');
+const seatSteps = require('./seat-steps.ts');
 
 const STARTS: [RegExp, string][] = [
   [/^PM check from the relay/, 'pm-check'],

@@ -1,4 +1,4 @@
-// The files that load once, and the words Update says when one changes (relay/update.js). A relay
+// The files that load once, and the words Update says when one changes (relay/update.ts). A relay
 // file needs the relay stopped and started by hand. A container start file needs the container
 // restarted, since docker/start.sh runs it only then.
 const RELAY_LOADED_ONCE = ['relay/supervisor.ts', 'relay/session-host.ts', 'relay/pty-bridge.py'];

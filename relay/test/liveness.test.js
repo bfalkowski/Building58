@@ -43,7 +43,7 @@ test('waiting on the person is not stuck, however long: the question waits for t
   assert.deepStrictEqual(of(turn({ state: 'waiting', waitingAt: now - 90 * min, lastActAt: now - 90 * min, lastOutAt: now - 90 * min })), { state: 'waiting', since: now - 90 * min, cause: null });
 });
 
-test('out of a turn: idle, or stuck when relay/delivery.js says it did not start on what it was told', () => {
+test('out of a turn: idle, or stuck when relay/delivery.ts says it did not start on what it was told', () => {
   assert.deepStrictEqual(of(turn({ state: 'idle', lastActAt: now - 90 * min, lastOutAt: now - 90 * min })), { state: 'idle', since: now - 90 * min, cause: null });
   assert.deepStrictEqual(of(turn({ state: 'idle', stuck: { at: now - 3 * min, why: 'a menu is open on its screen' } })), { state: 'stuck', since: now - 3 * min, cause: 'told' });
 });

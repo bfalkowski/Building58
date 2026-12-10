@@ -17,7 +17,7 @@ const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import * as state from './state.ts';
-const files = require('./store.js');
+const files = require('./store.ts');
 import { claim } from './lockfile.ts';
 import * as plan from './health-plan.ts';
 const metricsPlan = require('./metrics-plan.ts');

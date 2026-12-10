@@ -1,4 +1,4 @@
-// config.every (relay/config.js): a setting turned on from 0 runs its first call after the short
+// config.every (relay/config.ts): a setting turned on from 0 runs its first call after the short
 // first wait, not the full interval. The hold-mark test in autopilot.test.js turns comment checks
 // on with POST /settings and waits on that first call, so a change here fails this small test first (T-301).
 'use strict';
@@ -11,7 +11,7 @@ const assert = require('node:assert');
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'config-every-'));
 process.env.RELAY_SETTINGS_FILE = path.join(home, 'settings.json');
 delete process.env.RELAY_REVIEW_POLL_SECONDS;
-const config = require('../config.js');
+const config = require('../config.ts');
 
 test('a setting turned on from 0 runs its first call after firstMs, not the full interval', (t) => {
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));

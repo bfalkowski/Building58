@@ -10,13 +10,13 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.js');
-const config = require('./config.js');
+const files = require('./store.ts');
+const config = require('./config.ts');
 const tasks = require('./tasks.js');
-const chat = require('./chat.js');
+const chat = require('./chat.ts');
 const gh = require('./gh.js');
 const jams = require('./jams.js');
-const pipeline = require('./pipeline.js');
+const pipeline = require('./pipeline.ts');
 const failures = require('./failures.js');
 import { oneLine } from './clean.ts';
 import * as plan from './flake-plan.ts';
