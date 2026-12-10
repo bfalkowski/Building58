@@ -43,7 +43,7 @@ test('it posts nothing on a PR: no comment, no pull-requests write, no gh commen
 
 test('it uses no secret, and it is in shadow mode', () => {
   assert.doesNotMatch(code, /secrets\./);
-  assert.match(job('check'), /exhibit\.js" check [^\n]*--shadow/);
+  assert.match(job('check'), /exhibit\.ts" check [^\n]*--shadow/);
   assert.doesNotMatch(code, /--enforce|enforce: true/);
 });
 
