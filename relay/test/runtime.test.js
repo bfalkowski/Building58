@@ -19,7 +19,7 @@ const freePort = () => new Promise((resolve) => { const s = net.createServer(); 
 const onNode = (home, port, extra) => {
   const env = { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', ...extra };
   const child = spawn(node(), [path.join(ROOT, 'relay', 'server.ts')], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  const r = { child, out: '' };
+  const r = { child, out: '', closed: new Promise((resolve) => child.on('close', resolve)) };
   child.stdout.on('data', (d) => { r.out += d; }); child.stderr.on('data', (d) => { r.out += d; });
   return r;
 };
@@ -29,9 +29,9 @@ test('a relay started on Node, as the supervisor or as the relay itself, says th
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const r = onNode(home, await freePort());
   const w = onNode(home, await freePort(), { RELAY_WORKER: '1' });
-  const wcode = await new Promise((resolve) => w.child.on('close', resolve));
+  const wcode = await w.closed;
   assert.strictEqual(wcode, 1, 'started as the relay itself on Node, it stops too: ' + w.out);
-  const code = await new Promise((resolve) => r.child.on('close', resolve));
+  const code = await r.closed;
   assert.strictEqual(code, 1, r.out);
   assert.match(r.out, /^Building58 runs on Bun\. Install Bun 1\.4 or later \(https:\/\/bun\.sh\), then start the room with bun run office/m);
 });
