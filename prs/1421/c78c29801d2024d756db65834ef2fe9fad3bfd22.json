@@ -1,0 +1,461 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "56af6581d528e84b1bad786bb1c6e1ae89a2d18ec8700984569d11b4bd8c3e3b"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1421,
+  "base": "6fc22b29dcaa94601aaf9b8b76520fcee04cefcf",
+  "head": "c78c29801d2024d756db65834ef2fe9fad3bfd22",
+  "classification": {
+    "kinds": [
+      "code",
+      "docs",
+      "needs-you",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 1977,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 1977,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 1056410
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "openapi",
+        "run": "bun install --frozen-lockfile --ignore-scripts && bun relay/test/run.js relay/test/openapi.test.js"
+      },
+      "kinds": [
+        "docs"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/openapi/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 4206
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/ask-remote.test.js",
+          "relay/test/ask-standing-pm.test.js",
+          "relay/test/base-fetch-mend.test.js",
+          "relay/test/brief-repo.test.js",
+          "relay/test/brief-size.test.js",
+          "relay/test/cf-access.test.js",
+          "relay/test/commonjs-left.test.js",
+          "relay/test/delivery-before-turn.test.js",
+          "relay/test/delivery-joined.test.js",
+          "relay/test/delivery-redraw.test.js",
+          "relay/test/delivery-typed-at.test.js",
+          "relay/test/exhibit.test.js",
+          "relay/test/fake-claude.sh",
+          "relay/test/fake-module.js",
+          "relay/test/first-brief.test.js",
+          "relay/test/fix-starts-with-tdd.test.js",
+          "relay/test/follow-dev-start.test.js",
+          "relay/test/gh-door.test.js",
+          "relay/test/gh-one-door.test.js",
+          "relay/test/github-pass.test.js",
+          "relay/test/handover-clears-wiring.test.js",
+          "relay/test/hook-events.test.js",
+          "relay/test/hook-pr-branch.test.js",
+          "relay/test/hook-pr-repo.test.js",
+          "relay/test/icloud-copies.test.js",
+          "relay/test/incidents.test.js",
+          "relay/test/lead-brief-typing.test.js",
+          "relay/test/lead-brief.test.js",
+          "relay/test/lead-unstick.test.js",
+          "relay/test/local-only-origin.test.js",
+          "relay/test/main-ci-unused.test.js",
+          "relay/test/main-red-retry.test.js",
+          "relay/test/menu-on-screen.test.js",
+          "relay/test/no-module-swaps.test.js",
+          "relay/test/pause-gate.test.js",
+          "relay/test/pm-check-keeps.test.js",
+          "relay/test/pm-seat.test.js",
+          "relay/test/pr-url-forms.test.js",
+          "relay/test/restart.test.js",
+          "relay/test/review-clock.test.js",
+          "relay/test/review-desk-order.test.js",
+          "relay/test/review-earlier-pr.test.js",
+          "relay/test/review-first-step.test.js",
+          "relay/test/review-gaps.test.js",
+          "relay/test/review-typing.test.js",
+          "relay/test/rollback-ticket-plan.test.js",
+          "relay/test/self-review.test.js",
+          "relay/test/session-claim.test.js",
+          "relay/test/session-title.test.js",
+          "relay/test/sign-in-failure.test.js",
+          "relay/test/sign-in-hook.test.js",
+          "relay/test/skills-steps.test.js",
+          "relay/test/ticket-pr-source.test.js",
+          "relay/test/ticket-stores.test.js",
+          "relay/test/told-hold.test.js",
+          "relay/test/told-stuck.test.js",
+          "relay/test/triage-retro-slash.test.js",
+          "relay/test/type-clear.test.js",
+          "relay/test/type-settle.test.js",
+          "relay/test/unlisted-review.test.js",
+          "relay/test/update-forced.test.js",
+          "relay/test/update-waits-for-starts.test.js",
+          "relay/test/usage-limit-cursor-move.test.js",
+          "relay/test/usage-limit-terminal.test.js",
+          "relay/test/usage-limit-turn-end.test.js",
+          "relay/test/wait.test.js"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/cf-access.test.js > with RELAY_REMOTE_FULL=1 a request that passed but came from another address is refused",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/commonjs-left.test.js > the relay has no more CommonJS files than LEFT, and LEFT comes down when it has fewer",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/exhibit.test.js > read asks the exhibit-data branch for the file of the head, and posts nothing",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/exhibit.test.js > read says null when no exhibit is stored for the head, and failed when gh could not say",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/gh-one-door.test.js > no file in relay/ outside gh.ts runs gh, except the named exceptions",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/hook-events.test.js > the hook settings name every event noteHook handles",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/icloud-copies.test.js > lint ignores an untracked copy of a tracked file, and not another new file",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/review-desk-order.test.js > freeForReview asks for a checkout's unsaved work once in 10 seconds",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/review-desk-order.test.js > freeForReview never stops a Dev on a cached \"clean\": it asks again for the one it would stop",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/review-desk-order.test.js > holdersOf names every desk with its holder and why the relay may not stop it",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/review-desk-order.test.js > holdersOf says what unsaved work a finished or merged Dev has, and nothing it did not find",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/rollback-ticket-plan.test.js > a later failed commit adds a note while the ticket is open and files a new one once it is closed; a refused filing waits",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/self-review.test.js > passes() holds a green head with no call, types the skill once, and lets the head through once the call is there",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/skills-steps.test.js > the sampler adds a session's tokens to its ticket and role: a Dev by its task, a reviewer by its PR, the Lead to its role only",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/skills-steps.test.js > the sampler counts a running session's Skill calls by its role, and skips a log that did not grow",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/ticket-stores.test.js > github: every call of the store is counted by the one door, and a paused budget stops the refresh",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/update-waits-for-starts.test.js > a restart called off by a start waits again by itself, counting from its first wait",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/ask-standing-pm.test.js > Ask the PM gives the idea to the standing PM and starts no second PM",
+          "relay/test/ask-standing-pm.test.js > Ask the PM starts a PM for the idea when no standing PM sits",
+          "relay/test/ask-standing-pm.test.js > an idea the standing PM never got is told on the chat board",
+          "relay/test/ask-standing-pm.test.js > two ideas asked in a row both reach the standing PM, each once",
+          "relay/test/cf-access.test.js > 403 for a future nbf",
+          "relay/test/cf-access.test.js > 403 for alg HS256",
+          "relay/test/cf-access.test.js > 403 for alg none",
+          "relay/test/cf-access.test.js > 403 with no detail for a bad signature",
+          "relay/test/cf-access.test.js > 403 with no detail for a token that is not a token",
+          "relay/test/cf-access.test.js > 403 with no detail for an expired token",
+          "relay/test/cf-access.test.js > 403 with no detail for an unknown key id",
+          "relay/test/cf-access.test.js > 403 with no detail for another Origin",
+          "relay/test/cf-access.test.js > 403 with no detail for another email",
+          "relay/test/cf-access.test.js > 403 with no detail for no MFA",
+          "relay/test/cf-access.test.js > 403 with no detail for no authentication methods",
+          "relay/test/cf-access.test.js > 403 with no detail for no token",
+          "relay/test/cf-access.test.js > 403 with no detail for the wrong audience",
+          "relay/test/cf-access.test.js > 403 with no detail for the wrong issuer",
+          "relay/test/cf-access.test.js > RELAY_ACCESS_MFA is amr unless set, and any other value stops the relay",
+          "relay/test/cf-access.test.js > RELAY_REMOTE_FULL is off unless 1, and any other value stops the relay",
+          "relay/test/cf-access.test.js > a request through the tunnel under another Host is checked too",
+          "relay/test/cf-access.test.js > a string audience and an email in other case are accepted",
+          "relay/test/cf-access.test.js > a valid token for the owner reaches the room page",
+          "relay/test/cf-access.test.js > a valid token with Origin null gets 403",
+          "relay/test/cf-access.test.js > local use does not change",
+          "relay/test/cf-access.test.js > remote mode is off by default, and a half-set one stops the relay",
+          "relay/test/cf-access.test.js > the keys are fetched at most once a minute when the fetch fails, and again for a new key id after it",
+          "relay/test/cf-access.test.js > the room's terminal routes refuse a request with a Cf- header, even under a localhost Host",
+          "relay/test/cf-access.test.js > with RELAY_ACCESS_MFA=cloudflare a token with no amr gets in, and every other check still holds",
+          "relay/test/cf-access.test.js > with RELAY_ACCESS_MFA=cloudflare, a future nbf and a forged alg still get 403",
+          "relay/test/cf-access.test.js > with RELAY_REMOTE_FULL=1 a sibling site and a POST from another site are refused",
+          "relay/test/cf-access.test.js > with RELAY_REMOTE_FULL=1 the owner uses a local-only route through the tunnel, and only the owner",
+          "relay/test/cf-access.test.js > without RELAY_REMOTE_FULL a valid token still gets 403 local_only on a local-only route",
+          "relay/test/exhibit.test.js > it reads the verdict of an exhibit stored for this PR, head and repo",
+          "relay/test/exhibit.test.js > it says nothing for an exhibit of another PR, head or repo, or with an unknown verdict",
+          "relay/test/exhibit.test.js > the level 6 switch is off by default",
+          "relay/test/gh-one-door.test.js > each named exception still exists and still runs gh",
+          "relay/test/icloud-copies.test.js > a tracked file, an ignored file and a clean checkout are no copies",
+          "relay/test/icloud-copies.test.js > an untracked file named like a tracked one plus a number is a copy, and nothing else is",
+          "relay/test/icloud-copies.test.js > moving copies away keeps their folders and content, leaves other files, and clears what Needs you saw",
+          "relay/test/lead-brief.test.js > answering No, or using Resume, does not bring back the Lead",
+          "relay/test/lead-brief.test.js > every brief the Lead can get with Let the Lead set priority off is under 1344 bytes from a checkout root of 120 characters",
+          "relay/test/lead-brief.test.js > the Lead's brief",
+          "relay/test/lead-brief.test.js > the Lead's brief goes in as one paste, whatever the length of the checkout root",
+          "relay/test/lead-brief.test.js > the Lead's brief leaves reviews to the relay and checks that Devs act on them",
+          "relay/test/lead-brief.test.js > the Lead's brief passes a post that a ticket needs a bake to the manager, and the manager's brief puts it on Needs you",
+          "relay/test/lead-brief.test.js > the Lead's brief starts reviews through the relay, never in its own session",
+          "relay/test/lead-brief.test.js > the brief is never typed on a guess",
+          "relay/test/lead-brief.test.js > the line for Let the Lead set priority stays under 128 bytes",
+          "relay/test/lead-brief.test.js > the unstick prompt tells the Lead to send a kind with ticket.ts stuck, which the relay now requires",
+          "relay/test/lead-brief.test.js > the whole brief arrives from a checkout root of 250 characters",
+          "relay/test/lead-unstick.test.js > an item named on three passes in a row with no action goes to Needs you with the Lead's reason, until it acts",
+          "relay/test/lead-unstick.test.js > off, the Lead only reports: every route it would act through is refused",
+          "relay/test/lead-unstick.test.js > on, one failing check on two PRs: the Lead merges the duplicate tickets, the one left is high and first, and it starts",
+          "relay/test/lead-unstick.test.js > the Lead's jam log: by Lead whatever it sends, since from the first time it named the item, and a person's log stays the person's",
+          "relay/test/lead-unstick.test.js > the rung is in Settings, off by default, and in the Lead's brief only while it is on",
+          "relay/test/no-module-swaps.test.js > no test swaps or plants a .ts relay module except through fake-module.js",
+          "relay/test/no-module-swaps.test.js > the scanner finds each way a test swaps a module, and nothing else",
+          "relay/test/pm-seat.test.js > the room keeps a PM running, and starts it again when it ends",
+          "relay/test/pm-seat.test.js > workers have at most 6 desks, and the Lead and the PM can still sit",
+          "relay/test/restart.test.js > Update",
+          "relay/test/restart.test.js > Update moves main only to its upstream, even when another fetch rewrote FETCH_HEAD",
+          "relay/test/restart.test.js > Update waits for a reviewer that has posted to leave",
+          "relay/test/restart.test.js > Update waits for a session answered at its question while it still prints, and not once it goes quiet",
+          "relay/test/restart.test.js > Update waits for a session no hook has reached, and for a checkout being made",
+          "relay/test/restart.test.js > Update waits for an open huddle",
+          "relay/test/restart.test.js > a Notification that is not a question leaves a session in its turn working, and Update still waits for it",
+          "relay/test/restart.test.js > a failed task worker comes back as its task",
+          "relay/test/restart.test.js > a first prompt still waiting when the relay restarts goes in after it",
+          "relay/test/restart.test.js > a new question after an answer is not answered yet, so it holds nothing",
+          "relay/test/restart.test.js > a relay that started no session, such as the demo's, leaves the saved list alone",
+          "relay/test/restart.test.js > a restart brings every session back",
+          "relay/test/restart.test.js > a reviewer that cannot come back keeps its checkout",
+          "relay/test/restart.test.js > a reviewer that had posted when the relay stopped leaves once it is back",
+          "relay/test/restart.test.js > a session that cannot come back stays on the list, marked failed",
+          "relay/test/restart.test.js > a session with no conversation comes back fresh, not as Could not come back",
+          "relay/test/restart.test.js > a task brief typed, with no turn begun when the relay stops, goes in again after it",
+          "relay/test/restart.test.js > an automatic reviewer brought back still ends once its review is posted",
+          "relay/test/restart.test.js > nothing is typed while an update is under way, so a saved message is never cut off",
+          "relay/test/restart.test.js > only the question kinds of Notification, or a question message with no kind, put a session at a question",
+          "relay/test/restart.test.js > quitting soon after a restart is not a failure",
+          "relay/test/restart.test.js > the demo keeps its sessions in a list of its own",
+          "relay/test/restart.test.js > the relay key reaches no git or gh the relay starts, with a chosen key",
+          "relay/test/restart.test.js > the relay key reaches no git or gh the relay starts, with a random key",
+          "relay/test/restart.test.js > the supervisor says so when the relay cannot start",
+          "relay/test/restart.test.js > two presses of Update at once pull only once",
+          "relay/test/restart.test.js > while an update waits for one session, nothing is typed into an idle one",
+          "relay/test/review-desk-order.test.js > deskQueue leaves out a follow-up that has to wait for its Dev or for notBefore",
+          "relay/test/review-first-step.test.js > Get a review on a session with no PR starts with the first step typed in too",
+          "relay/test/review-first-step.test.js > a review of a PR starts with the first step typed in, and with its skill not installed starts with the brief alone",
+          "relay/test/self-review.test.js > a Dev with no transcript, or no commit time, holds nothing",
+          "relay/test/self-review.test.js > a call after the head's commit lets the review start",
+          "relay/test/self-review.test.js > a call before the last commit does not count",
+          "relay/test/self-review.test.js > a merge of main alone adds no commit of its own, so its head needs no new code-review",
+          "relay/test/self-review.test.js > a push after the typed review passes; the next head needs its own call",
+          "relay/test/self-review.test.js > a typed command with no answer yet does not count",
+          "relay/test/self-review.test.js > no Skill call: the skill is typed in once for the head, and the review waits",
+          "relay/test/self-review.test.js > the commit time is that of the newest commit of the PR's own, so a merge of main does not move it",
+          "relay/test/self-review.test.js > the typed command counts once the Dev answered it and is idle, not while it works",
+          "relay/test/session-claim.test.js > a hook finds its desk by its terminal, or by one prefix, and never by the first of two",
+          "relay/test/session-claim.test.js > a session token cannot take another session's id through SessionStart",
+          "relay/test/session-claim.test.js > a session token still moves its own desk to a new id",
+          "relay/test/session-title.test.js > OFFICE_SHOW_TITLES=0 keeps customTitle back too",
+          "relay/test/session-title.test.js > a plain session keeps its title after /compact, and loses it after /clear",
+          "relay/test/session-title.test.js > the hook sends the /rename title as customTitle, and title as before",
+          "relay/test/session-title.test.js > the relay keeps each session's customTitle, sends it, and brings it back after a restart",
+          "relay/test/sign-in-hook.test.js > a stop failure with a sign-in error in the transcript pauses the room once",
+          "relay/test/skills-steps.test.js > slash names a person-only skill on the role's list, and startWith puts its command before the text",
+          "relay/test/skills-steps.test.js > with the default lists each role's brief names each skill at its step, a skill taken off the list is not named, and each brief stays under its size",
+          "relay/test/ticket-stores.test.js > github: GitHub does not move updated_at for a blocker change, so the default full read comes within 5 minutes",
+          "relay/test/ticket-stores.test.js > github: a 422 names the field and code GitHub refused, and no secret",
+          "relay/test/ticket-stores.test.js > github: a call that fails says what gh said",
+          "relay/test/ticket-stores.test.js > github: a channel with no repo has no tickets and cannot file one",
+          "relay/test/ticket-stores.test.js > github: a create that fails part way leaves no ticket and no open issue",
+          "relay/test/ticket-stores.test.js > github: a get of an id the fresh list lacks, a get with fresh, and a get while the list read fails each read the one issue",
+          "relay/test/ticket-stores.test.js > github: a note another key signed is kept as it is, so a lost key cannot rewrite the repo and base",
+          "relay/test/ticket-stores.test.js > github: a note is an issue comment the relay signed, and it reads back as a note",
+          "relay/test/ticket-stores.test.js > github: a note that already holds a hidden space after an @ is still read back",
+          "relay/test/ticket-stores.test.js > github: a read after the first asks only for issues changed since, and still shows the closed ones",
+          "relay/test/ticket-stores.test.js > github: a read that finishes before its signal aborts is not cut off",
+          "relay/test/ticket-stores.test.js > github: a reader that gives up while another reader waits does not kill the shared read",
+          "relay/test/ticket-stores.test.js > github: a reader that gives up with no other reader kills the gh child",
+          "relay/test/ticket-stores.test.js > github: a ticket carries its issue URL, and the URL is not written into the note",
+          "relay/test/ticket-stores.test.js > github: a ticket carries no issue URL that is not an issue page on GitHub",
+          "relay/test/ticket-stores.test.js > github: a ticket with a kind has the label kind:<kind>, a changed kind swaps it, and no kind adds none",
+          "relay/test/ticket-stores.test.js > github: a write nobody tries again clears at the first read after its wait, and the next failure still waits longer",
+          "relay/test/ticket-stores.test.js > github: a write that fails is named with GitHub's message and the next try, and a write that later succeeds clears it",
+          "relay/test/ticket-stores.test.js > github: a write that fails waits before its next try, so a read each second makes a few tries a minute, not one each",
+          "relay/test/ticket-stores.test.js > github: an @name in a note does not notify, and the note reads back as written",
+          "relay/test/ticket-stores.test.js > github: an issue filed on GitHub is a ticket once it has a room label, and a cached list catches up",
+          "relay/test/ticket-stores.test.js > github: an issue filed on GitHub that looks like an open ticket shows its twin on its card, once",
+          "relay/test/ticket-stores.test.js > github: an issue first read through get shows its twin, and a ticket the relay filed does not",
+          "relay/test/ticket-stores.test.js > github: an issue fixed on GitHub by hand clears its failed write at the next read",
+          "relay/test/ticket-stores.test.js > github: blockers are issue dependencies, and the rest is hidden in the body",
+          "relay/test/ticket-stores.test.js > github: blockers are read again only when the issue changed, so a refresh costs one list request",
+          "relay/test/ticket-stores.test.js > github: gets after a restart or a stale list share one list read and read no single issue",
+          "relay/test/ticket-stores.test.js > github: ids differ and the list is oldest first",
+          "relay/test/ticket-stores.test.js > github: keeps the PR a ticket came from, which the per-PR cap counts",
+          "relay/test/ticket-stores.test.js > github: keeps what it is given and picks an id",
+          "relay/test/ticket-stores.test.js > github: missing tickets are null, and projects are separate",
+          "relay/test/ticket-stores.test.js > github: notes signed with another key are counted, logged once, and a person's move signs a new note",
+          "relay/test/ticket-stores.test.js > github: only an issue with comments costs a request to read them, and a write reuses them",
+          "relay/test/ticket-stores.test.js > github: status and priority are labels, and done and rejected close the issue",
+          "relay/test/ticket-stores.test.js > github: the key from the environment is the same on every relay, so two relays read each other's notes",
+          "relay/test/ticket-stores.test.js > github: the repo is kept as owner/name, and read back as this computer's clone",
+          "relay/test/ticket-stores.test.js > github: the waits between tries grow, and stop at the cap",
+          "relay/test/ticket-stores.test.js > github: tickets already on GitHub when the relay starts are not warned about",
+          "relay/test/ticket-stores.test.js > github: update changes only what it is told",
+          "relay/test/ticket-stores.test.js > github: what it returns is a copy",
+          "relay/test/ticket-stores.test.js > github: zero-width and direction-changing characters in an issue are taken out when read and when filed",
+          "relay/test/ticket-stores.test.js > local: an unreadable file is kept aside, not written over",
+          "relay/test/ticket-stores.test.js > local: ids differ and the list is oldest first",
+          "relay/test/ticket-stores.test.js > local: keeps the PR a ticket came from, which the per-PR cap counts",
+          "relay/test/ticket-stores.test.js > local: keeps what it is given and picks an id",
+          "relay/test/ticket-stores.test.js > local: missing tickets are null, and projects are separate",
+          "relay/test/ticket-stores.test.js > local: tickets and numbering survive reopening",
+          "relay/test/ticket-stores.test.js > local: update changes only what it is told",
+          "relay/test/ticket-stores.test.js > local: what it returns is a copy",
+          "relay/test/ticket-stores.test.js > memory: ids differ and the list is oldest first",
+          "relay/test/ticket-stores.test.js > memory: keeps the PR a ticket came from, which the per-PR cap counts",
+          "relay/test/ticket-stores.test.js > memory: keeps what it is given and picks an id",
+          "relay/test/ticket-stores.test.js > memory: missing tickets are null, and projects are separate",
+          "relay/test/ticket-stores.test.js > memory: update changes only what it is told",
+          "relay/test/ticket-stores.test.js > memory: what it returns is a copy",
+          "relay/test/update-forced.test.js > a forced restart goes back to the last good commit when the new code fails its check",
+          "relay/test/update-forced.test.js > a forced restart that could not fetch the newest commit says so in the log",
+          "relay/test/update-forced.test.js > a forced restart waits for an open tool call, up to the tool wait, then goes ahead",
+          "relay/test/update-forced.test.js > merges every few seconds with sessions always busy: forced restarts keep the batch gap, and each runs the newest commit",
+          "relay/test/update-forced.test.js > toolAt: PostToolUse clears it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > toolAt: PostToolUseFailure clears it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > toolAt: PreToolUse sets it, so the forced restart waits",
+          "relay/test/update-forced.test.js > toolAt: SessionEnd clears it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > toolAt: Stop clears it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > toolAt: StopFailure clears it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > toolAt: UserPromptSubmit clears it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > toolAt: a subagent PostToolUse does not clear it, so the forced restart waits",
+          "relay/test/update-forced.test.js > toolAt: a subagent PreToolUse does not set it, so the forced restart does not wait",
+          "relay/test/update-forced.test.js > with a session always in a turn, the update restarts after the limit and the session process lives on",
+          "relay/test/update-forced.test.js > with no session in a turn, the update restarts at once, as before",
+          "relay/test/update-waits-for-starts.test.js > an update that waits restarts first, and the ticket ready to start starts after"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1018901
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]js$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 146
+    }
+  ],
+  "verdict": "meets_policy",
+  "gaps": [],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 4,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-10T18:18:39.014Z"
+}
