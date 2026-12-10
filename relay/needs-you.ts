@@ -4,12 +4,12 @@
 //
 // What it reads: each running session (relay/terminal.ts) with its state from relay/liveness.ts and any
 // question on its screen; each task that is not done (relay/tasks.ts); Autopilot's hand-over reason and, for a
-// stall, the last review posted after it (relay/autopilot.js); whether a Dev still owes the continue prompt a
+// stall, the last review posted after it (relay/autopilot.ts); whether a Dev still owes the continue prompt a
 // restart saved for it (relay/sessions.ts); whether a review of a PR runs, or could not start and the relay
-// stopped trying (relay/reviews.js); the iCloud copies the merge hold last saw in a task's checkout (relay/icloud-copies.js); whether a PR merged or closed
+// stopped trying (relay/reviews.ts); the iCloud copies the merge hold last saw in a task's checkout (relay/icloud-copies.js); whether a PR merged or closed
 // (relay/tasks.ts, relay/chat.ts, relay/pipeline.ts); and who may merge a PR, from the PR watch (relay/pr-watch.ts) and the last huddle
 // report (relay/huddles.ts), when they have looked; reviews that wait for a desk the relay could not free
-// (relay/reviews.js); and each saved message (relay/delivery.ts) that has waited
+// (relay/reviews.ts); and each saved message (relay/delivery.ts) that has waited
 // UNDELIVERED for a running session, unless that session is in a turn, waits on an answer, or has ended; and
 // each other relay on this room's state folder (relay/old-relays.ts); and each base branch whose latest CI run
 // failed, from the last answer relay/main-ci.ts kept; and the GitHub tickets whose notes are signed with another key (relay/tickets.ts); and each ticket whose last write to the
@@ -23,8 +23,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import * as terminal from './terminal.ts';
 import * as tasks from './tasks.ts';
-const autopilot = require('./autopilot.js');
-const reviews = require('./reviews.js');
+const autopilot = require('./autopilot.ts');
+const reviews = require('./reviews.ts');
 import * as prWatch from './pr-watch.ts';
 import * as huddles from './huddles.ts';
 import * as pipeline from './pipeline.ts';

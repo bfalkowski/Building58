@@ -1,7 +1,7 @@
 // The Lead's unstick commands (T-479, the rest of T-466). While the person has turned on Let the Lead unstick the
 // board, the Lead may tell a session something, bring a stopped Dev back, hand a task back to Autopilot and end
 // a stuck command, each through its own route here, and rerun a known flaky job (relay/failures.ts). They work
-// while Autopilot is on too: leadRefusal in relay/autopilot.js lets them through only with the rung on, and
+// while Autopilot is on too: leadRefusal in relay/autopilot.ts lets them through only with the rung on, and
 // answers 403 with the reason when it is off. Each one that acts writes a jam by: Lead (relay/jams.ts).
 // Autopilot still starts and merges.
 import { createRequire } from 'node:module';
@@ -51,7 +51,7 @@ function bringBack(channel, body, ctx) {
 
 function handBack(channel, body) {
   const task = taskOf(channel, body.task);
-  const autopilot = require('./autopilot.js');
+  const autopilot = require('./autopilot.ts');
   if (!task) return [404, { ok: false, error: 'no_task', message: 'No such task on this channel. ticket.ts tasks lists them.' }];
   if (!autopilot.isOn(channel)) return [409, { ok: false, error: 'autopilot_off', message: 'Autopilot is off, so there is nothing to hand this back to.' }];
   if (task.state !== 'waiting_on_you') return [409, { ok: false, error: 'not_handed', message: 'That task is in ' + task.state + ', not Waiting on you, so Autopilot did not hand it over.' }];
@@ -76,7 +76,7 @@ async function handle(req, res, channel, rest, ctx) {
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'The Lead commands answer POST only.'); return true; }
   if (!ctx.agent || !ctx.agent.lead) { ctx.problem(res, 403, 'forbidden', 'Only the Lead uses this route.'); return true; }
-  const refused = require('./autopilot.js').leadRefusal(channel, '', false, route[1]);
+  const refused = require('./autopilot.ts').leadRefusal(channel, '', false, route[1]);
   if (refused) { ctx.send(res, refused[0], refused[1]); return true; }
   const raw = await ctx.readJson(req), body = raw && typeof raw === 'object' ? raw : {};
   const out = route[1] === 'tell' ? tell(channel, body) : route[1] === 'bring-back' ? bringBack(channel, body, ctx) : route[1] === 'hand-back' ? handBack(channel, body) : stopCommand(channel, body, ctx);

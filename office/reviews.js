@@ -1,5 +1,5 @@
 // Which review starts, and with which brief: Get a review on the page, and the automatic reviews the
-// relay starts (relay/reviews.js). Plain functions, so both can load them, and so can the tests.
+// relay starts (relay/reviews.ts). Plain functions, so both can load them, and so can the tests.
 (function () {
   'use strict';
   const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;

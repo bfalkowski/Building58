@@ -90,7 +90,7 @@ const onPerson = (pr) => waiters.some((fn) => { try { return !!fn(pr); } catch (
 const freshMs = (pr) => Math.round((onPerson(pr) ? QUIET_MS : FRESH_MS) * spacing());
 
 const views = new Map(), flights = new Map(), listings = new Map();
-function pr(link, cwd, opts) {
+function pr(link, cwd, opts?) {
   const o = opts || {};
   const now = Date.now(), have = views.get(link);
   const age = have ? now - have.at : Infinity;

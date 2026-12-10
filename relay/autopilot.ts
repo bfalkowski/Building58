@@ -35,7 +35,7 @@
 //      is not first in order, with the idle line "Main is red; starting N, which fixes it", unless one of them already has a task. When every desk is taken, it
 //      frees one of its own sessions the Lead may stop (freeADesk). If none is, it waits for a desk and
 //      tries again on its next look. It turns itself off only for a start that fails for another reason.
-// Reviews: relay/reviews.js starts the first review and, while Autopilot is on, a follow-up after each
+// Reviews: relay/reviews.ts starts the first review and, while Autopilot is on, a follow-up after each
 // push. A review that waits for a desk goes before a start, and is not a stall: it frees a desk by itself,
 // and the PR's line says whom it stopped, or that it may stop none (deskLine). Each review asks the
 // reviewer for a verdict, merge or fix, which it gives with ticket.ts verdict before it posts. A verdict
@@ -58,60 +58,62 @@
 //
 // What it keeps (the switch, the verdicts, the day's merges, and one run record for each ticket it starts,
 // relay/autopilot-runs.ts) is in RELAY_AUTOPILOT_FILE, so a restart keeps it.
-'use strict';
-const fs = require('fs');
-const { execFile } = require('child_process');
-const { mergedMain, holdsAll, withHead, headsSince } = require('./merged-main.ts');
-const workflowPush = require('./workflow-push.ts');
-const path = require('path');
-const state = require('./state.ts');
-const files = require('./store.ts');
-const terminal = require('./terminal.ts');
-const tasks = require('./tasks.ts');
-const tickets = require('./tickets.ts');
-const mainCi = require('./main-ci.ts');
-const { redMain } = require('./needs-you-plan.ts');
-const mainRed = require('./main-red.ts');
-const mainRedPlan = require('./main-red-plan.ts');
-const reviews = require('./reviews.js');
-const mainMerge = require('./main-merge.ts');
-const owedFirst = require('./owed-first.ts');
-const prComments = require('./pr-comments.ts');
-const update = require('./update.ts');
-const pause = require('./pause.ts');
-const delivery = require('./delivery.ts');
-const { claim } = require('./lockfile.ts');
-const plan = require('./autopilot-plan.ts');
-const roundGate = require('./round-gate.ts');
-const floor = require('./floor.ts');
-const chat = require('./chat.ts');
-const { livenessOf, stuckJobsOf } = require('./liveness.ts');
-const nudge = require('./nudge.ts');
-const { BUILDING } = require('./building-states.ts');
-const { holdOf, unpushedIn, changesWorkflows, UNPUSHED } = require('./merge-hold.ts');
-const runs = require('./autopilot-runs.ts');
-const pushHold = require('./push-hold.ts');
-const baseRefOf = require('./base-ref.ts');
-const pipeline = require('./pipeline.ts');
-const noCheckRun = require('./no-check.ts');
-const { oneLine } = require('./clean.ts');
-const conflictText = require('./conflict-text.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import { execFile } from 'child_process';
+import { mergedMain, holdsAll, withHead, headsSince } from './merged-main.ts';
+import * as workflowPush from './workflow-push.ts';
+import path from 'path';
+import * as state from './state.ts';
+import * as files from './store.ts';
+import * as terminal from './terminal.ts';
+import * as tasks from './tasks.ts';
+import * as tickets from './tickets.ts';
+import * as mainCi from './main-ci.ts';
+import { redMain } from './needs-you-plan.ts';
+import * as mainRed from './main-red.ts';
+import * as mainRedPlan from './main-red-plan.ts';
+import * as reviews from './reviews.ts';
+import * as mainMerge from './main-merge.ts';
+import * as owedFirst from './owed-first.ts';
+import * as prComments from './pr-comments.ts';
+import * as update from './update.ts';
+import * as pause from './pause.ts';
+import * as delivery from './delivery.ts';
+import { claim } from './lockfile.ts';
+import * as plan from './autopilot-plan.ts';
+import * as roundGate from './round-gate.ts';
+import * as floor from './floor.ts';
+import * as chat from './chat.ts';
+import { livenessOf, stuckJobsOf } from './liveness.ts';
+import * as nudge from './nudge.ts';
+import { BUILDING } from './building-states.ts';
+import { holdOf, unpushedIn, changesWorkflows, UNPUSHED } from './merge-hold.ts';
+import * as runs from './autopilot-runs.ts';
+import * as pushHold from './push-hold.ts';
+import * as baseRefOf from './base-ref.ts';
+import * as pipeline from './pipeline.ts';
+import * as noCheckRun from './no-check.ts';
+import { oneLine } from './clean.ts';
+import * as conflictText from './conflict-text.ts';
 
 const FILE = state.file('autopilot.json', 'RELAY_AUTOPILOT_FILE');
-const ghDoor = require('./gh.ts');
-const mergeQueue = require('./merge-queue.ts');
-const stuckLog = require('./stuck.ts');
-const config = require('./config.ts');
-const exhibit = require('./exhibit.ts');
-const pmCheck = require('./pm-check.ts');
-const jams = require('./jams.ts');
+import * as ghDoor from './gh.ts';
+import * as mergeQueue from './merge-queue.ts';
+import * as stuckLog from './stuck.ts';
+import * as config from './config.ts';
+import * as exhibit from './exhibit.ts';
+import * as pmCheck from './pm-check.ts';
+import * as jams from './jams.ts';
 const AT_ONCE = () => config.get('autopilotAtOnce');
 const MAX_ROUNDS = () => config.get('maxAutoReviews'), MAX_MERGES_A_DAY = () => config.get('autopilotMerges'), MAIN_MERGES = () => config.get('autopilotMainMerges');
 const NOTES_KEPT = 30;
 const BY = 'Autopilot';
 
 const ownsFile = claim(FILE);
-let store = {};
+type Channel = { prs: Record<string, any>, runs?: Record<string, any>, stuck?: Record<string, any>, [key: string]: any };
+let store: Record<string, Channel> = {};
 if (ownsFile) store = files.load(FILE, {}, files.isRecord);
 function save() {
   if (!ownsFile) return;
@@ -119,7 +121,7 @@ function save() {
     files.save(FILE, store);
   } catch (e) { console.error('Could not save Autopilot to ' + FILE + ': ' + e.message); }
 }
-const chOf = (channel) => store[channel] || (store[channel] = { on: false, only: null, day: null, merged: 0, prs: {}, notes: [] });
+const chOf = (channel): Channel => store[channel] || (store[channel] = { on: false, only: null, day: null, merged: 0, prs: {}, notes: [] });
 const isOn = (channel) => !!(store[channel] && store[channel].on);
 const anyOn = () => Object.keys(store).some(isOn);
 const STALE = 'Autopilot is off, so nothing checks this PR now, and its last reason may be old. Look at its head and its CI before you merge.';
@@ -157,7 +159,7 @@ function note(channel, text) {
   if (ctx) ctx.log('Autopilot: ' + text);
 }
 
-const gh = (args, cwd) => ghDoor.run(args, { cwd });
+const gh = (args, cwd?) => ghDoor.run(args, { cwd });
 const git = (cwd, args) => new Promise((resolve, reject) => execFile('git', args, { cwd, timeout: 10000 }, (e, out) => (e ? reject(e) : resolve(out.trim()))));
 
 const verdictAsk = () => ' Mark each finding blocking, fix now or follow-up. Blocking: a bug, or something that does not do what the PR says. ' +
@@ -185,7 +187,7 @@ async function giveVerdict(channel, agent, kind) {
   const rec = recOf(channel, pr);
   const mine = (v) => v.sessionId === agent.sessionId && !v.posted;
   rec.verdicts = rec.verdicts.filter((v) => !mine(v));
-  const verdict = { kind, commit, sessionId: agent.sessionId, at: new Date().toISOString(), posted: (agent.posted && agent.posted.url) || null };
+  const verdict: Record<string, any> = { kind, commit, sessionId: agent.sessionId, at: new Date().toISOString(), posted: (agent.posted && agent.posted.url) || null };
   const since = rec.handedOver && handedHeadOf(channel, rec);
   if (since && since !== commit) {
     const task = tasks.list(channel).find((x) => x.pr === pr);
@@ -392,7 +394,7 @@ const HAND_BACK = 'Handed back to Autopilot by the Lead.';
 const fixFirst = (rec, h) => handedReasonOf(rec) === 'dev-says-bug' && h.by === 'you' && BUILDING.includes(h.to);
 const handedBack = (task, rec) => (task.history || []).some((h) => h.type === 'moved' && h.at > rec.handedOverAt && !fixFirst(rec, h) && (h.by === 'you' || (h.by === 'Lead' && h.note === HAND_BACK)));
 const ANSWERED_BY_REVIEW = ['dev-says-bug', 'ci-red'];
-const OLD_REASONS = [[/^Its Dev says a finding the review marked non-blocking is a bug/, 'dev-says-bug'], [/^CI failed on the reviewed commit/, 'ci-red']];
+const OLD_REASONS: [RegExp, string][] = [[/^Its Dev says a finding the review marked non-blocking is a bug/, 'dev-says-bug'], [/^CI failed on the reviewed commit/, 'ci-red']];
 const handedReasonOf = (rec) => rec.handedReason || (OLD_REASONS.find(([text]) => text.test(rec.handedOver || '')) || [])[1] || null;
 function handedHeadOf(channel, rec) {
   if (rec.handedOverHead) return rec.handedOverHead;
@@ -642,7 +644,7 @@ async function lookAt(channel, task) {
 }
 const CONFLICT_KEY = (task) => 'autopilot-conflict ' + task.pr;
 const mergeBase = (task) => ' ' + conflictText.STEPS(plan.baseOf(task)) + ' A follow-up review checks how you resolved it.';
-async function conflictAsk(channel, task, rec, pr, dev) {
+async function conflictAsk(channel, task, rec, pr, dev?) {
   const again = rec.conflictAsks > 1, base = plan.baseOf(task);
   const jobs = again && dev ? stuckJobsOf(dev).map((j) => ({ command: oneLine(j.command, 120), minutes: Math.floor((Date.now() - j.since) / 60000) })) : [];
   const files = again ? (task.worktree ? await conflictText.filesOnce(channel + ' ' + task.pr, pr.headRefOid, () => conflictText.readFiles(task.worktree, base)).catch(() => []) : []) : [];
@@ -784,7 +786,7 @@ async function mergedYet(channel, task) {
   try { pr = await ghDoor.pr(task.pr, task.repo); } catch (e) { return; }
   if (pr.state === 'MERGED') markDone(channel, task);
 }
-function handOver(channel, task, rec, why, reason, head) {
+function handOver(channel, task, rec, why, reason, head?) {
   if (task.bringBack) { delete task.bringBack; tasks.save(); }
   rec.handedOver = why; rec.handedOverAt = new Date().toISOString(); rec.handedReason = reason; rec.handedOverHead = head || null; save();
   handRun(channel, task, reason);
@@ -1098,7 +1100,7 @@ function decideFix(channel, task, by) {
 }
 const findTask = (channel, what) => tasks.list(channel).find((x) => what && (x.id === what || x.ticket === what || x.pr === what)) || null;
 
-function holdPushes(channel, only) {
+function holdPushes(channel, only?) {
   for (const task of tasks.list(channel)) {
     if (!task.pr || !task.worktree || (only && task !== only)) continue;
     try { pushHold.sync(task, verdictOf(channel, task.pr), pipeline.of(task.pr)); } catch (e) { if (ctx) ctx.log('Could not mark the push hold of ' + task.worktree + ': ' + e.message); }
@@ -1189,4 +1191,5 @@ function turnOff(channel, by) {
 }
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
-module.exports = { look, bringBackLate, HAND_BACK, handedReasonFor, tellRedCi, turnOff, runsKept, starting: () => starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns };
+const startingExport = () => starting;
+export { look, bringBackLate, HAND_BACK, handedReasonFor, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns };

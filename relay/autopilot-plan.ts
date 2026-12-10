@@ -1,4 +1,4 @@
-// What Autopilot does next (relay/autopilot.js). Plain functions with no side effects, so the tests
+// What Autopilot does next (relay/autopilot.ts). Plain functions with no side effects, so the tests
 // can load them without starting a relay.
 // A review counts only if its comment has a verdict line and words on what was checked. The verdict is
 // read from the last line that starts with Verdict (up to three spaces and * _ # - may come first; a line

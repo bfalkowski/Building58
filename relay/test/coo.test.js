@@ -268,7 +268,7 @@ test('a COO that the person talks to after its report stays', async (t) => {
 });
 
 // Autopilot parked a task because nothing moved it, and took it back by itself once its Dev opened a PR
-// (relay/autopilot.js movedAgain). The person did nothing, so it is no step-in (T-211).
+// (relay/autopilot.ts movedAgain). The person did nothing, so it is no step-in (T-211).
 test('a task Autopilot took back by itself after a stall is no wait on the person', async (t) => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-coo-')));
   const one = task('bbbbb1', 'T-1', 'A clock on the wall', 'done', [

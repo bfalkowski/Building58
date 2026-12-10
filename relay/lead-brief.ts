@@ -29,8 +29,8 @@
 //
 // While Autopilot is on (autopilot: true, level 5), only the relay starts and merges, whatever the merge
 // switch says, and the brief names the Lead's three rights in the same words as the level on the page and
-// article 5. The relay holds the Lead to them too (leadRefusal in relay/autopilot.js). The third, a review
-// through the relay, needs no Let the Lead start reviews while Autopilot is on (relay/reviews.js, T-333).
+// article 5. The relay holds the Lead to them too (leadRefusal in relay/autopilot.ts). The third, a review
+// through the relay, needs no Let the Lead start reviews while Autopilot is on (relay/reviews.ts, T-333).
 //
 // Setting priority and order is the person's switch too (leadOrder, Let the Lead set priority, T-128).
 // While it is on, one line says the Lead may set them when the person asks, and never undoes a ticket the

@@ -233,7 +233,7 @@ function tellNoLongerLead(channel, t) {
     on: (what, why) => { if (what !== 'delivered') console.log('A replaced Lead was not told it may no longer merge: ' + why); } });
 }
 const briefHeld = (t) => t.state !== 'idle' || (t.spoke && !t.hooked);
-const autopilotOn = (channel) => require('./autopilot.js').isOn(channel);
+const autopilotOn = (channel) => require('./autopilot.ts').isOn(channel);
 function briefLead(channel, t) {
   t.owesBrief = true;
   delivery().save(channel, { key: BRIEF_KEY, to: 'lead', terminal: t.id, sessionId: t.sessionId, first: true, text: (leadBrief(import.meta.dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick') }) + skills.brief('lead') + require('./rules.ts').brief()).trim(), on: (what, why) => {

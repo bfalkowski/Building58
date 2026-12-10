@@ -127,9 +127,9 @@ test('a check still counts as a start in progress after the PM answers, until Au
   assert.strictEqual(pmCheck.waiting(CH), true, 'asked');
   advise(D, { answer: 'start', of: null, why: 'Fine.' });
   assert.strictEqual(pmCheck.waiting(CH), false, 'Autopilot is off, so nothing takes the answer');
-  const ap = require('../autopilot.js'), isOn = ap.isOn;
-  ap.isOn = () => true;
-  t.after(() => { ap.isOn = isOn; });
+  const { fake } = require('./fake-module.js');
+  fake('autopilot.ts', { isOn: () => true });
+  t.after(() => { fake('autopilot.ts', {}); });
   assert.strictEqual(pmCheck.waiting(CH), true, 'answered, and the ticket has not started yet');
   const now = Date.now;
   Date.now = () => now() + 61 * 1000;

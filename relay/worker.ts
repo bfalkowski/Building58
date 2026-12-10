@@ -44,7 +44,7 @@ if (SESSIONS) require('./store.ts').secure(require('./state.ts').dir());
 const office = SESSIONS ? {
   terminal: require('./terminal.ts'), tasks: require('./tasks.ts'), checkouts: require('./checkouts.ts'), tickets: require('./tickets.ts'),
   huddles: require('./huddles.ts'), chat: require('./chat.ts'), floor: require('./floor.ts'), prComments: require('./pr-comments.ts'),
-  update: require('./update.ts'), sessions: require('./sessions.ts'), reviews: require('./reviews.js'), autopilot: require('./autopilot.js'),
+  update: require('./update.ts'), sessions: require('./sessions.ts'), reviews: require('./reviews.ts'), autopilot: require('./autopilot.ts'),
   config: require('./config.ts'), rules: require('./rules.ts'), coo: require('./coo.ts'), metrics: require('./metrics.ts'), jams: require('./jams.ts'), failures: require('./failures.ts'), flake: require('./flake.ts'), mainRed: require('./main-red.ts'), leadStuck: require('./lead-stuck.ts'), leadCommands: require('./lead-commands.ts'), security: require('./security.ts'), boardPush: require('./board-push.ts'), leadCheck: require('./lead-check.ts'), pmSort: require('./pm-sort.ts'),
   mainMoves: require('./main-moves.ts'), prWatch: require('./pr-watch.ts'), managerWatch: require('./manager-watch.ts'), games: require('./games.ts'), needsYou: require('./needs-you.ts'), ready: require('./ready.ts'), oldRelays: require('./old-relays.ts'), awake: require('./awake.ts'), pause: require('./pause.ts'), about: require('./about.ts')
 } : null;

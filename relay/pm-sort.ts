@@ -20,7 +20,7 @@ const KEY = 'pm-sort';
 const due = new Set<any>();
 let timer = null, ticked = Date.now();
 
-const startInProgress = (channel) => require('./tickets.ts').startingNow(channel) || require('./autopilot.js').starting() || pmCheck.waiting(channel);
+const startInProgress = (channel) => require('./tickets.ts').startingNow(channel) || require('./autopilot.ts').starting() || pmCheck.waiting(channel);
 
 async function ask(channel) {
   if (trust.level() < trust.ADVISE) return { done: true, why: 'PM trust is Off.' };

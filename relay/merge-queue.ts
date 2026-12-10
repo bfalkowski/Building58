@@ -1,4 +1,4 @@
-// GitHub's merge queue, for Autopilot's merge (relay/autopilot.js). When the repo requires a queue,
+// GitHub's merge queue, for Autopilot's merge (relay/autopilot.ts). When the repo requires a queue,
 // gh pr merge --merge does not merge: it adds the PR to the queue, which tests it merged with everything
 // ahead of it and merges it only if that passes. gh pr view cannot say whether a PR is in the queue, so
 // inQueue() asks GraphQL for isInMergeQueue of that one PR, through the one door (relay/gh.ts).

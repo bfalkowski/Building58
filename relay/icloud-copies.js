@@ -1,5 +1,5 @@
 // iCloud and Finder copy a file in a synced folder under the same name plus " 2" (relay/autopilot 2.js beside
-// relay/autopilot.js), and a folder the same way. Such a copy of a tracked file is no work. This finds them:
+// relay/autopilot.ts), and a folder the same way. Such a copy of a tracked file is no work. This finds them:
 //   copiesIn(dir) -> the paths, relative to the checkout, of untracked files whose name, or the name of a
 //                    folder above them, is a tracked name plus " N" before the extension. A file git ignores is
 //                    not listed, and a tracked file is never one.

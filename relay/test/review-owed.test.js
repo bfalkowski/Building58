@@ -20,7 +20,7 @@ test('an owed follow-up review is owed to Autopilot, the card and Needs you say 
     [pr]: { count: 1, head: 'abc', pending: { from: '/w', at: 1, watch: true, same: true }, waits: false },
     [first]: { count: 0, head: null, first: { at: 1 }, waits: false },
   } } }));
-  const reviews = require('../reviews.js');
+  const reviews = require('../reviews.ts');
   assert.strictEqual(reviews.owes('c', pr), true, 'Autopilot sees a review owed, so it does not hand the PR over as stalled');
   assert.strictEqual(reviews.deskOf('c', pr).followUp, true);
   assert.strictEqual(reviews.deskOf('c', first).followUp, false, 'a first review is not a follow-up');

@@ -31,7 +31,7 @@ test('firstReviews holds a first review for an owed Dev while a desk is free, an
   process.env.RELAY_REVIEWS_FILE = path.join(dir, 'reviews.json');
   process.env.RELAY_PIPELINE_POLL_SECONDS = '0';
   fs.writeFileSync(process.env.RELAY_REVIEWS_FILE, '{}');
-  const reviews = require('../reviews.js');
+  const reviews = require('../reviews.ts');
   const pr = 'https://github.com/a/b/pull/1';
   const record = () => ({ prs: { [pr]: { count: 0, head: null, pending: null, waits: false, first: { at: 1, desk: true } } } });
   let owed = true;

@@ -14,7 +14,7 @@ fs.writeFileSync(path.join(home, 'reviews.json'), JSON.stringify({ c: { prs: {} 
 const selfReview = require('../self-review.ts');
 const seatSteps = require('../seat-steps.ts');
 const delivery = require('../delivery.ts');
-const reviews = require('../reviews.js');
+const reviews = require('../reviews.ts');
 
 const SKILL = 'mattpocock-skills:code-review';
 const T0 = Date.parse('2026-12-07T10:00:00Z');

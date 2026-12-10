@@ -19,7 +19,7 @@ test('a failed, held or person-owned review does not wait to start; a free one d
     'https://github.com/a/b/pull/4': rec({ why: 'Waiting for CI.' }),
     'https://github.com/a/b/pull/5': rec({ first: { at: 2, desk: true } }),
   } } }));
-  const reviews = require('../reviews.js');
+  const reviews = require('../reviews.ts');
   const n = (x) => 'https://github.com/a/b/pull/' + x;
   assert.deepStrictEqual(reviews.waiting('c'), [n(1), n(5)]);
   assert.deepStrictEqual([1, 2, 3, 4, 5].map((x) => reviews.owes('c', n(x))), [true, false, false, false, true]);

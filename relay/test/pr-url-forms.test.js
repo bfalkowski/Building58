@@ -23,7 +23,7 @@ test('reviews, Needs you and the Floor match a reviewer by PR, whatever the URL 
   terminal.all = () => [reviewer];
   tasks.list = () => [{ id: 'k1', ticket: 'T-1', title: 'x', state: 'in_review', pr: PR }];
   try {
-    const reviews = require('../reviews.js');
+    const reviews = require('../reviews.ts');
     assert.ok(reviews.owes('c', PR), 'reviews sees the reviewer');
     assert.ok(!reviews.owes('c', PR + '1'), 'another PR number is not matched');
     assert.ok(reviews.owesReview('c', PR), 'owesReview sees the unposted reviewer');

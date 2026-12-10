@@ -121,19 +121,17 @@ test('the Lead\'s brief opens with keeping work moving, files stuck work as a ja
 });
 
 test('hand-back takes only a task Autopilot handed over for a reason the Lead may give back', () => {
-  const resolve = (name) => require.resolve(name);
+  const { plant } = require('./fake-module.js');
   const moved = [];
-  const stub = (file, exports) => { require.cache[resolve(file)] = { id: file, filename: resolve(file), loaded: true, exports }; };
   const task = { id: 'abc123', state: 'waiting_on_you', pr: PR, ticket: 'T-1' };
-  const keep = Object.keys(require.cache);
   let reason = null;
-  stub('../terminal.js', {});
-  stub('../autopilot.js', { HAND_BACK: 'Handed back to Autopilot by the Lead.', isOn: () => true, handedReasonFor: () => reason });
-  stub('../tasks.js', { list: () => [task], setState: (c, t, to, by, note) => moved.push([to, by, note]) });
-  stub('../jams.js', { record: () => {} });
-  stub('../floor.js', {});
-  stub('../delivery.js', {});
-  try {
+  plant('terminal.ts', {});
+  plant('autopilot.ts', { HAND_BACK: 'Handed back to Autopilot by the Lead.', isOn: () => true, handedReasonFor: () => reason });
+  plant('tasks.ts', { list: () => [task], setState: (c, t, to, by, note) => moved.push([to, by, note]) });
+  plant('jams.ts', { record: () => {} });
+  plant('floor.ts', {});
+  plant('delivery.ts', {});
+  {
     const { handBack } = require('../lead-commands.ts');
     const none = handBack('c', { task: 'abc123' });
     assert.deepStrictEqual([none[0], none[1].error], [409, 'not_handed']);
@@ -148,7 +146,5 @@ test('hand-back takes only a task Autopilot handed over for a reason the Lead ma
       assert.strictEqual(handBack('c', { task: 'abc123' })[0], 200, r);
     }
     assert.deepStrictEqual(moved[0], ['in_review', 'Lead', 'Handed back to Autopilot by the Lead.']);
-  } finally {
-    for (const k of Object.keys(require.cache)) if (!keep.includes(k) || /lead-commands|\/(tasks|terminal|jams|floor|delivery|autopilot)\.js$/.test(k)) delete require.cache[k];
   }
 });

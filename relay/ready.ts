@@ -26,7 +26,7 @@ const config = require('./config.ts');
 const chat = require('./chat.ts');
 const terminal = require('./terminal.ts');
 const tasks = require('./tasks.ts');
-const autopilot = require('./autopilot.js');
+const autopilot = require('./autopilot.ts');
 import * as plan from './ready-plan.ts';
 import { oneLine, keepLines } from './clean.ts';
 import { claim } from './lockfile.ts';
