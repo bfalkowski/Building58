@@ -13,7 +13,7 @@ const sessionEnv = require('../session-env.js');
 const access = require('../access.js');
 const { checkLine } = require('../../.githooks/check-secrets.js');
 
-const CLI = path.join(__dirname, '..', 'ticket.js');
+const CLI = path.join(__dirname, '..', 'ticket.ts');
 const tokenFor = (s) => until(() => { try { return { 'X-Office-Token': sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the session');
 
 // Made-up values that look like real keys, built here so this file holds none whole.
@@ -145,7 +145,7 @@ for (const end of ['Stop', 'StopFailure']) test('Ask security: a session with it
   const raw = execFileSync(process.execPath, [CLI, 'access'], { env, encoding: 'utf8' });
   console.log(raw);  // what the security officer reads, for the PR
   const m = JSON.parse(raw).measures;
-  // The relay took its key out of its own environment as it started (relay/server.js), so it is not even there to remove.
+  // The relay took its key out of its own environment as it started (relay/server.ts), so it is not even there to remove.
   assert.ok(m.env.removed.includes('RELAY_TERMINAL') && !m.env.passedOn.includes('RELAY_KEY'));
   assert.ok(m.env.loginLike.includes('GH_TOKEN') && m.env.loginLike.includes('MY_API_SECRET'));
   assert.ok(m.folders.sessions.some((s) => s.who === officer.who));

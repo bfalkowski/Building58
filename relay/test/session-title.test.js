@@ -10,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, sleep, until } = require('./helpers.js');
 
-const HOOK = path.join(__dirname, '..', 'office-hook.js');
+const HOOK = path.join(__dirname, '..', 'office-hook.ts');
 const line = (r) => JSON.stringify(r) + '\n';
 function transcript(...records) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-title-'));

@@ -3,13 +3,13 @@
 //
 // A claim holds the relay's pid. A relay that is killed leaves its claims, and the pid can be another
 // process by the time the next relay starts: after a reboot, or in a new container, which numbers its
-// processes from 1 again. So a claim counts only while its pid is still a relay (relay/server.js), read
+// processes from 1 again. So a claim counts only while its pid is still a relay (relay/server.ts), read
 // from /proc/<pid>/cmdline, or from ps where there is no /proc. If neither can say, it counts.
 import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
 
-const RELAY = /relay[\\/]server\.js/;
+const RELAY = /relay[\\/]server\.[jt]s/;
 function alive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
 function isRelay(pid) {
   if (fs.existsSync('/proc/self')) {

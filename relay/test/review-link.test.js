@@ -14,7 +14,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
-const { summarize } = require('../office-hook.js');
+const { summarize } = require('../office-hook.ts');
 const { prBrief } = require('../../office/reviews.js');
 const { reviewPostFor } = require('../autopilot-plan.ts');
 
@@ -165,7 +165,7 @@ test('a review heading names the commit it reviewed, or a range ending in it', (
 });
 
 test('the hook says a prompt is a task notice, and sends none of its words', () => {
-  const { summarize } = require('../office-hook.js');
+  const { summarize } = require('../office-hook.ts');
   const ev = (prompt) => summarize({ hook_event_name: 'UserPromptSubmit', session_id: 's', prompt });
   assert.strictEqual(ev('<task-notification>\n<task-id>x</task-id>\n<summary>secret words</summary>\n</task-notification>').notice, true);
   assert.strictEqual(ev('please look at <task-notification>').notice, undefined);

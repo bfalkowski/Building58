@@ -3,7 +3,7 @@
 // tool calls show on their monitor. When nobody needs them, they make coffee, sit on the
 // couch, look out of the window or play ping pong.
 // The world is driven through window.run, the contract every world page keeps, so the relay
-// (../shared/relay.js and relay/server.js) works with it unchanged.
+// (../shared/relay.js and relay/server.ts) works with it unchanged.
 // This file makes one room. office/view3d.js builds it live, with the 3D scene, or frozen, with the
 // scene left out, and keeps window.run. What a frozen room needs to come back (sessions, tasks,
 // events) is in host.shared, which survives the room.
@@ -2204,7 +2204,7 @@ window.createOfficeRoom = function (host) {
     ready: { desc: 'Waits until the room is built. Answers at once if it is.', params: {}, run: () => ({ ok: true, people: people.length }) },
     state: { desc: 'A JSON snapshot of the room.', params: {}, run: () => ({ ok: true, state: snapshot() }) },
     roster: { desc: 'Who works here and which skills send them to work.', params: {}, run: () => ({ ok: true, people: people.map((p) => ({ id: p.id, name: p.name, role: p.role, skills: p.skills, floater: p.floater, lead: p.lead })) }) },
-    hook: { desc: 'A Claude Code hook event, as sent by relay/office-hook.js.', params: { event: 'the hook payload' },
+    hook: { desc: 'A Claude Code hook event, as sent by relay/office-hook.ts.', params: { event: 'the hook payload' },
       run: (c, src) => { const p = c.event || c.payload; if (!p || typeof p !== 'object') return fail('bad_param', 'Send the hook payload as "event".'); const r = onHook(p, src); emit('hook', { event: p.hook_event_name || '', tool: p.tool_name || null, who: r.who, session: r.session, ...(r.prUrl ? { prUrl: r.prUrl, cwd: p.cwd || null } : {}), ...(r.pushed ? { pushed: true } : {}) }, src); return Object.assign({ ok: true }, r); } },
     sessions: { desc: 'The sessions the relay runs, so each has a person. The Claude Code panel sends this.', params: { list: 'the relay\'s terminals' },
       run: (c, src) => { if (!Array.isArray(c.list)) return fail('bad_param', 'Send "list".'); syncSessions(c.list, src); return { ok: true, sessions: sessions.size }; } },

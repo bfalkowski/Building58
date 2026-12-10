@@ -43,7 +43,7 @@ function ok(what, cond, detail) {
   ok('the relay answers /health', true);
   ok('the Building58 folder is a git checkout', fs.existsSync(path.join(APP, '.git')));
   const settings = fs.readFileSync(path.join(os.homedir(), '.claude', 'settings.json'), 'utf8');
-  ok('the hooks are in ~/.claude/settings.json', settings.includes('office-hook.js'));
+  ok('the hooks are in ~/.claude/settings.json', settings.includes('office-hook.ts'));
   ok('the key is not in ~/.claude/settings.json', !settings.includes(process.env.RELAY_KEY));
   const config = JSON.parse(fs.readFileSync(path.join(process.env.CLAUDE_CONFIG_DIR, '.claude.json'), 'utf8'));
   ok('Claude Code\'s first run is marked done, so no text style question blocks a session', config.hasCompletedOnboarding === true);
@@ -63,7 +63,7 @@ function ok(what, cond, detail) {
   }, 30);
   const before = await mine();
   ok('the session is idle before its hook', before.state === 'idle', before.state);
-  const hook = spawnSync(process.execPath, [path.join(APP, 'relay', 'office-hook.js')], {
+  const hook = spawnSync(process.execPath, [path.join(APP, 'relay', 'office-hook.ts')], {
     input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: sessionId, cwd: path.join(os.homedir(), 'repos') }),
     env: Object.assign({}, process.env, { OFFICE_HOOK_URL: BASE + '/channels/office/commands', OFFICE_TICKET_TOKEN: token }),
     encoding: 'utf8'

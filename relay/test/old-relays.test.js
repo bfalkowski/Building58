@@ -17,7 +17,7 @@ test('an old copy of this relay is stopped at start, and another relay on the fo
   t.after(async () => { await old.remove(); });
   const supervisor = old.child.pid;
   const kids = childrenOf(supervisor);
-  const worker = kids.find((k) => /relay\/server\.js/.test(k.command)).pid, host = kids.find((k) => /session-host\.js/.test(k.command)).pid;
+  const worker = kids.find((k) => /relay\/server\.ts/.test(k.command)).pid, host = kids.find((k) => /session-host\.ts/.test(k.command)).pid;
 
   process.kill(supervisor, 'SIGSTOP');
   process.kill(worker, 'SIGKILL');
@@ -39,7 +39,7 @@ test('an old copy of this relay is stopped at start, and another relay on the fo
   const items = (await other.call('GET', '/needs-you')).body.items;
   assert.strictEqual(items[0].kind, 'relay');
   assert.deepStrictEqual(items[0].link, { stop: now.child.pid });
-  assert.match(items[0].line, new RegExp('^Stop the other relay, pid ' + now.child.pid + ': it runs \\S+relay/server\\.js on port ' + now.port + ' since '));
+  assert.match(items[0].line, new RegExp('^Stop the other relay, pid ' + now.child.pid + ': it runs \\S+relay/server\\.ts on port ' + now.port + ' since '));
 
   const nobody = await fetch(other.base + '/old-relays/' + now.child.pid + '/stop', { method: 'POST', headers: { Authorization: 'Bearer test-key', Origin: 'https://evil.example' } });
   assert.strictEqual(nobody.status, 403, 'only the room page on this computer stops a relay');

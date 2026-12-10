@@ -8,10 +8,10 @@
 // that shared config, so this marks that prompt dismissed (relay/known-prompts.ts). It also asks whether to
 // trust each new folder, and a new task's checkout is a new folder. The person listed
 // the repos in ROOM_REPOS, and the room runs from the Building58 folder, so those folders are marked trusted:
-// Claude Code trusts a folder inside a trusted one, so each checkout under .worktrees starts with no question, and so does one in the room's checkout folder (relay/worktrees.js), which is marked trusted too. It reads the
+// Claude Code trusts a folder inside a trusted one, so each checkout under .worktrees starts with no question, and so does one in the room's checkout folder (relay/worktrees.ts), which is marked trusted too. It reads the
 // sign-in from `claude auth status`, which sees that a token is there, not that it works.
 //
-// GitHub: with GITHUB_APP_ID, the room acts as that GitHub App (relay/github-app.js): this makes its first
+// GitHub: with GITHUB_APP_ID, the room acts as that GitHub App (relay/github-app.ts): this makes its first
 // token, and relay/container-forward.js makes a new one every 10 minutes. Commits are named after its bot.
 // Otherwise, with GH_TOKEN, gh is signed in already. This checks the token with `gh api user`, lets git
 // push with it (`gh auth setup-git`), and names the commits after that account unless git has a name.
@@ -22,15 +22,16 @@
 // Skills: with ROOM_PLUGINS (plugin@marketplace, by spaces or commas), each plugin not installed yet is installed
 // into the claude volume, once the person has listed it, since a plugin is code every session runs. The line
 // says what was installed, what was there, what failed and any plugin at another version than plugins.json.
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { execFileSync } = require('child_process');
-const { oneLine } = require('./clean.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { execFileSync } from 'child_process';
+import { oneLine } from './clean.ts';
 const files = require('./store.js');
 
-const run = (cmd, args, ms) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: ms || 20000 }).trim();
+const run = (cmd, args, ms?) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: ms || 20000 }).trim();
 const said = (e) => oneLine((e && (e.stderr || e.message)) || e, 200);
 
 function claudeConfig(env, trusted) {
@@ -66,7 +67,7 @@ function claudeSignIn() {
 
 async function gitHubApp(env) {
   let r;
-  try { r = await require('./github-app.js').signIn(env); } catch (e) { return 'GitHub: the App could not sign in: ' + said(e); }
+  try { r = await require('./github-app.ts').signIn(env); } catch (e) { return 'GitHub: the App could not sign in: ' + said(e); }
   try { run('gh', ['auth', 'setup-git']); } catch (e) { return 'GitHub: signed in as ' + r.login + ', but git cannot push with it: ' + said(e); }
   run('git', ['config', '--global', 'user.name', r.login]);
   run('git', ['config', '--global', 'user.email', r.botId + '+' + r.login + '@users.noreply.github.com']);
@@ -87,7 +88,7 @@ function gitHub(env) {
 
 const REPO = /^([A-Za-z0-9][A-Za-z0-9-]*)\/([A-Za-z0-9_.-]+?)(?:\.git)?$/;
 function repoList(value) {
-  const ok = [], bad = [];
+  const ok: any[] = [], bad: any[] = [];
   for (const item of String(value || '').split(/[\s,]+/).filter(Boolean)) {
     const m = item.match(REPO);
     if (!m || m[2] === '.' || m[2] === '..') bad.push(oneLine(item, 100));
@@ -124,7 +125,7 @@ function skills(env, run) {
   const pl = require('./plugins.ts'), dir = pl.claudeDir(env), want = pl.ids(env.ROOM_PLUGINS), pins = pl.list();
   const lines = want.bad.map((b) => 'Skills: ' + b + ' is not plugin@marketplace or owner/repo, so it is left out.');
   if (!want.plugins.length && !want.sources.length) return lines.concat('Skills: none in ROOM_PLUGINS, so briefs name no skills. Add plugin@marketplace for each plugin to install.');
-  const did = [], had = [], failed = [];
+  const did: any[] = [], had: any[] = [], failed: any[] = [];
   const attempt = (what, args) => { try { run('claude', args, 300000); return true; } catch (e) { failed.push(what + ' (' + said(e) + ')'); return false; } };
   const markets = new Set(pl.knownMarkets(dir));
   for (const source of want.sources) attempt('marketplace ' + source, ['plugin', 'marketplace', 'add', source]);
@@ -141,7 +142,7 @@ function skills(env, run) {
   }
   const now = pl.installedIn(dir);
   const off = pl.differs(now).filter((d) => want.plugins.includes(d.id));
-  const parts = [];
+  const parts: any[] = [];
   if (did.length) parts.push('installed ' + did.join(', '));
   if (had.length) parts.push('already there ' + had.join(', '));
   if (failed.length) parts.push('failed ' + failed.join('; ') + ', so the next start tries again');
@@ -149,7 +150,7 @@ function skills(env, run) {
   return lines.concat('Skills: ' + parts.join('. ') + '.');
 }
 
-const trustedFolders = (home, env) => [path.join(home, 'building58'), require('./worktrees.js').root(env)].concat(repoList(env.ROOM_REPOS).ok.map((r) => path.join(home, 'repos', r.name)));
+const trustedFolders = (home, env) => [path.join(home, 'building58'), require('./worktrees.ts').root(env)].concat(repoList(env.ROOM_REPOS).ok.map((r) => path.join(home, 'repos', r.name)));
 async function main(env) {
   const home = os.homedir();
   const trusted = trustedFolders(home, env);
@@ -160,5 +161,5 @@ async function main(env) {
   try { for (const line of skills(env, run)) console.log(line); } catch (e) { console.log('Skills: could not check the plugins: ' + said(e)); }
 }
 
-if (require.main === module) main(process.env).catch((e) => console.log('Setup: ' + said(e)));
-module.exports = { claudeConfig, repoList, skills, trustedFolders };
+if (import.meta.main) main(process.env).catch((e) => console.log('Setup: ' + said(e)));
+export { claudeConfig, repoList, skills, trustedFolders };

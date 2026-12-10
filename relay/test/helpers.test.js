@@ -8,11 +8,11 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, until } = require('./helpers.js');
-const { VERSION } = require('../session-host.js');
+const { VERSION } = require('../session-host.ts');
 
 // The relay closes a kept-alive connection after 5 idle seconds. A test that blocks for longer, as a few
 // execFileSync calls do on a busy machine, cannot see that close, and its next request used to fail
-// with "fetch failed" (ECONNRESET). In tickets.test.js the child was ticket.js, and the reset request
+// with "fetch failed" (ECONNRESET). In tickets.test.js the child was ticket.ts, and the reset request
 // was the test's own next call, not the child's: the child opens a new connection (T-220).
 test('a request after the test was blocked longer than the relay keeps a connection still gets its answer', async (t) => {
   const R = await relay(); t.after(R.stop);

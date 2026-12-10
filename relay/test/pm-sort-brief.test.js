@@ -13,7 +13,7 @@ const board = [
 ];
 
 test('rung 4 names the three closes, the note and the summary list', () => {
-  const text = sortBrief({ all: board, rung: trust.MERGE, cli: 'relay/ticket.js' });
+  const text = sortBrief({ all: board, rung: trust.MERGE, cli: 'relay/ticket.ts' });
   assert.match(text, /already done on main.*advise ID not-needed with the short commit sha in --why/);
   assert.match(text, /Manager alert ticket.*cause has cleared.*advise ID not-needed/);
   assert.match(text, /duplicate.*advise ID duplicate --of KEEP-ID/);

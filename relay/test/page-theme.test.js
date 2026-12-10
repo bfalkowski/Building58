@@ -139,7 +139,7 @@ test('a page that sets its own data-theme before the script keeps it, whatever i
 });
 
 test('All worlds, every world page, the room, the board tab, and help.html load the theme before their styles', () => {
-  // A world is a folder with a world.json (relay/server.js); its page is the index.html in it.
+  // A world is a folder with a world.json (relay/server.ts); its page is the index.html in it.
   const worlds = fs.readdirSync(ROOT, { withFileTypes: true })
     .filter((d) => d.isDirectory() && fs.existsSync(path.join(ROOT, d.name, 'world.json')) && fs.existsSync(path.join(ROOT, d.name, 'index.html')))
     .map((d) => path.join(ROOT, d.name, 'index.html'));

@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers } = require('./helpers.js');
 
-const CLI = path.join(ROOT, 'relay', 'ticket.js');
+const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 const PR = 'https://github.com/acme/widgets/pull/12';
 const FILES = 'repos/acme/widgets/pulls/12/files';
 const HEAD = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678', NEXT = 'ffffeeee0000111122223333444455556666aaaa';
@@ -44,7 +44,7 @@ test('who merges, the parts of the note, and what the relay refuses', () => {
   } finally { removeDir(state); }
 });
 
-test('ticket.js ready', async (t) => {
+test('ticket.ts ready', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ RELAY_PIPELINE_POLL_SECONDS: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
   t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } });
@@ -190,7 +190,7 @@ test('with the pipeline check at 0, a new commit still takes the label off, and 
   await until(() => read('edited.log').includes(PR + ' --remove-label ready to merge'), 'the label to come off with the pipeline check off');
 });
 
-test('the Lead\'s brief says to mark ready PRs with ticket.js ready', () => {
+test('the Lead\'s brief says to mark ready PRs with ticket.ts ready', () => {
   const { leadBrief } = require('../lead-brief.ts');
-  for (const opts of [{}, { merge: true }, { autopilot: true }, { merge: true, autopilot: true }]) assert.ok(leadBrief('/r/relay', opts).includes('Check PRs against the code and the pipeline, then ticket.js ready.'), JSON.stringify(opts));
+  for (const opts of [{}, { merge: true }, { autopilot: true }, { merge: true, autopilot: true }]) assert.ok(leadBrief('/r/relay', opts).includes('Check PRs against the code and the pipeline, then ticket.ts ready.'), JSON.stringify(opts));
 });

@@ -14,7 +14,7 @@ const switchTo = (R, on) => R.call('POST', '/settings', { values: { leadOrder: o
 const switchNow = async (R) => (await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'leadOrder').value;
 // T-180: the line the Lead's brief has while the switch is on, and only then.
 const { ORDER } = require('../lead-brief.ts');
-const LINE = 'When the person asks, order Triage or Ready tickets with ticket.js priority and order; never undo one set by the person.';
+const LINE = 'When the person asks, order Triage or Ready tickets with ticket.ts priority and order; never undo one set by the person.';
 const briefs = (screen) => screen.split('GOT[You are the Lead of this room.').slice(1).map((x) => x.split(']')[0]);
 
 test('the Lead\'s brief names priority and order only while the switch is on', () => {
@@ -23,7 +23,7 @@ test('the Lead\'s brief names priority and order only while the switch is on', (
   for (const opts of [{}, { merge: true }, { autopilot: true }]) {
     const off = leadBrief('/r/relay', opts), on = leadBrief('/r/relay', { ...opts, order: true });
     assert.ok(on.includes(LINE), JSON.stringify(opts));
-    assert.ok(!off.includes(LINE) && !/ticket\.js priority|set by the person/.test(off), 'off, it says nothing more: ' + JSON.stringify(opts));
+    assert.ok(!off.includes(LINE) && !/ticket\.ts priority|set by the person/.test(off), 'off, it says nothing more: ' + JSON.stringify(opts));
     assert.strictEqual(on.replace(ORDER, ''), off, 'the switch adds the line and changes nothing else');
   }
 });
@@ -119,13 +119,13 @@ test('the Lead sets priority and order only with the switch on, only in Triage o
     assert.strictEqual(r.body.ticket.orderedBy, 'you');
   });
 
-  await t.test('ticket.js priority and order work for the Lead', async () => {
+  await t.test('ticket.ts priority and order work for the Lead', async () => {
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: leadT['X-Office-Token'] };
-    const cli = (...args) => execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.js'), ...args], { env, encoding: 'utf8' });
+    const cli = (...args) => execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.ts'), ...args], { env, encoding: 'utf8' });
     assert.match(cli('priority', ids.A, 'high'), new RegExp('^Priority: ' + ids.A + ' {2}high {2}A'));
     assert.match(cli('order', ids.C, '--before', ids.B), new RegExp('^Placed: ' + ids.C + ' {2}before ' + ids.B));
     assert.strictEqual((await ticket(ids.C)).orderedBy, 'Lead');
-    assert.throws(() => execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.js'), 'priority', ids.Done, 'low'], { env, encoding: 'utf8', stdio: 'pipe' }), /Triage or Ready/);
+    assert.throws(() => execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.ts'), 'priority', ids.Done, 'low'], { env, encoding: 'utf8', stdio: 'pipe' }), /Triage or Ready/);
   });
 
   await t.test('a session that is no longer the Lead gets 403', async () => {
@@ -136,8 +136,8 @@ test('the Lead sets priority and order only with the switch on, only in Triage o
     assert.match(old.body.message, /^Only the person, the PM and the Lead edit a ticket\./, 'the old Lead is told it is not its to set');
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: leadT['X-Office-Token'] };
     const before = await ticket(ids.B);
-    assert.throws(() => execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.js'), 'priority', ids.B, 'low'], { env, encoding: 'utf8', stdio: 'pipe' }),
-      (e) => /Only the person, the PM and the Lead edit a ticket\./.test(String(e.stderr) + String(e.stdout)), 'ticket.js priority from the old Lead');
+    assert.throws(() => execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.ts'), 'priority', ids.B, 'low'], { env, encoding: 'utf8', stdio: 'pipe' }),
+      (e) => /Only the person, the PM and the Lead edit a ticket\./.test(String(e.stderr) + String(e.stdout)), 'ticket.ts priority from the old Lead');
     const after = await ticket(ids.B);
     assert.deepStrictEqual([after.priority, after.orderedBy], [before.priority, before.orderedBy], 'the old Lead changed nothing');
     assert.strictEqual((await prio(ids.B, 'low', workerT)).status, 200, 'the new Lead');

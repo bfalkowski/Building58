@@ -259,10 +259,10 @@ test('a Dev that says its work is on main with a commit is handed over with that
   const { dev, say, parked, lastMove } = await rig(t);
   await say(dev, 'Stop', { on_main: '7db2737' });
   const p = await parked();
-  assert.match(lastMove(p).note, /^Autopilot: Its Dev says the work is already on main in commit 7db2737, so this is not a stall: it can close the ticket with ticket\.js not-needed T-\d+ --commit 7db2737 --why\.$/);
+  assert.match(lastMove(p).note, /^Autopilot: Its Dev says the work is already on main in commit 7db2737, so this is not a stall: it can close the ticket with ticket\.ts not-needed T-\d+ --commit 7db2737 --why\.$/);
 });
 
-// Ticket 641: the Dev's first step after the hand-over is ticket.js not-needed, whose PreToolUse hook comes
+// Ticket 641: the Dev's first step after the hand-over is ticket.ts not-needed, whose PreToolUse hook comes
 // before the POST. That hook must not send the task back to Building, where a stall time later it is nudged
 // to open a PR. The task goes back only when the Dev opens a PR.
 test('an on-main hand-over stays with the person while its Dev runs not-needed, and the task ends done', async (t) => {
@@ -271,7 +271,7 @@ test('an on-main hand-over stays with the person while its Dev runs not-needed, 
   const commit = sh(wt, 'rev-parse', 'HEAD');
   await say(dev, 'Stop', { on_main: commit.slice(0, 7) });
   await parked();
-  const command = 'node relay/ticket.js not-needed ' + ticket.id + ' --commit ' + commit.slice(0, 7) + " --why 'on main'";
+  const command = 'node relay/ticket.ts not-needed ' + ticket.id + ' --commit ' + commit.slice(0, 7) + " --why 'on main'";
   await say(dev, 'PreToolUse', { tool_name: 'Bash', tool_input: { command } });
   await R.call('POST', '/autopilot', { on: true, only: [ticket.id] });  // a tick now, after the hook
   assert.strictEqual((await taskOf()).state, 'waiting_on_you', 'the not-needed call is no reason to go back');

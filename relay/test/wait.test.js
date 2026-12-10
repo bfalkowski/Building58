@@ -1,4 +1,4 @@
-// A Dev waits for a command with relay/wait.js, which always ends, and the Dev's brief names it.
+// A Dev waits for a command with relay/wait.ts, which always ends, and the Dev's brief names it.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -12,12 +12,12 @@ Object.assign(process.env, { HOME: home, RELAY_STATE_DIR: home });
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 const tasks = require('../tasks.js');
 
-const WAIT = path.join(__dirname, '..', 'wait.js');
+const WAIT = path.join(__dirname, '..', 'wait.ts');
 const run = (args) => spawnSync(process.execPath, [WAIT, ...args], { encoding: 'utf8', timeout: 20000 });
 
-test('the Dev brief names wait.js and the limit, and no loop on a log line', () => {
+test('the Dev brief names wait.ts and the limit, and no loop on a log line', () => {
   const text = tasks.briefing({ title: 'T', worktree: home, branch: 'task/t', base: 'main', ticket: '1' });
-  assert.ok(text.includes('bun ' + WAIT + ' --limit'), 'the brief names wait.js with --limit');
+  assert.ok(text.includes('bun ' + WAIT + ' --limit'), 'the brief names wait.ts with --limit');
   assert.match(text, /Never loop on a log line/);
 });
 

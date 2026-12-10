@@ -12,7 +12,7 @@ const assert = require('node:assert');
 const { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers } = require('./helpers.js');
 const { leadBrief, AUTOPILOT } = require('../lead-brief.ts');
 
-const CLI = path.join(ROOT, 'relay', 'ticket.js');
+const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 const KEEPS = 'stop a session the Floor calls safe to stop, move a task to Done once its PR has merged, and ask the relay to review a task\'s PR';
 const NEVER = 'Never merge a pull request: merging stays with the person.';
 const RUNG = 'Read the merge rung in docs/constitution.md';
@@ -84,14 +84,14 @@ test('at level 5 the Lead keeps stops and moving merged tasks to Done, and nothi
     await until(async () => (await R.screen(lead.id)).includes(AUTOPILOT.trim()), 'the Autopilot brief');
   });
 
-  await t.test('ticket.js stop works on a session the Floor calls safe to stop', async () => {
+  await t.test('ticket.ts stop works on a session the Floor calls safe to stop', async () => {
     // A merged Dev is safe to stop and one the Lead may stop, with the same verdict as at level 2.
     const name = await nameOf(merged);
     assert.match(await cli('stop', name), new RegExp('^Stopped: ' + name + ' '), 'stopped by name');
     await until(async () => !(await running(merged)), 'the merged Dev to stop');
   });
 
-  await t.test('ticket.js task <id> done works for a task whose PR merged', async () => {
+  await t.test('ticket.ts task <id> done works for a task whose PR merged', async () => {
     await cli('task', merged.task.id, 'done');
     assert.strictEqual((await taskOf(merged.task.id)).state, 'done');
     assert.strictEqual((await taskOf(merged.task.id)).history.at(-1).by, 'Lead');
@@ -118,7 +118,7 @@ test('at level 5 the Lead keeps stops and moving merged tasks to Done, and nothi
     assert.deepStrictEqual([filed.id, ready.id].map((id) => tickets.find((x) => x.id === id).status), ['triage', 'ready']);
   });
 
-  await t.test('ticket.js start is refused, even with the start switch on', async () => {
+  await t.test('ticket.ts start is refused, even with the start switch on', async () => {
     const r = await R.call('POST', '/terminals/lead', { terminal: lead.id, lead: true, starts: 1, total: 1 });
     assert.strictEqual(r.body.starts, 1, JSON.stringify(r.body));
     await refused(cli('start', ready.id), 'a start');

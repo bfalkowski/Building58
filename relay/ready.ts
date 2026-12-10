@@ -1,7 +1,7 @@
 // The Lead marks a pull request ready to merge (T-107), so the person can tell from the PR itself, and
 // from the PR list, that it has been through every review.
 //
-// The Lead runs ticket.js ready <PR link> <head commit> with its note on stdin. The relay then:
+// The Lead runs ticket.ts ready <PR link> <head commit> with its note on stdin. The relay then:
 //   - checks what it can check itself (relay/ready-plan.ts refusal): the PR is open, its base is main, its
 //     head is the commit the Lead named, its pipeline is green there, GitHub says it merges cleanly, and its
 //     Dev has no merge hold (relay/merge-hold.js). The review and the findings are the Lead's to check,

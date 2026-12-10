@@ -1,4 +1,4 @@
-// How the hook (relay/office-hook.js) tells the relay a Dev opened a pull request: only when gh pr create
+// How the hook (relay/office-hook.ts) tells the relay a Dev opened a pull request: only when gh pr create
 // really ran, and only from a line that is the link alone, as gh prints it. A Dev that reads code or tests
 // which mention gh pr create, or hold a sample link, opens no pull request. In the container trial a Dev
 // ran grep "gh pr create" with sed of a test file, and the room took https://github.com/acme/widgets/pull/7,
@@ -6,7 +6,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { prMade, summarize } = require('../office-hook.js');
+const { prMade, summarize } = require('../office-hook.ts');
 
 const REAL = 'https://github.com/bfalkowski/Building58/pull/320';
 const FAKE = 'https://github.com/acme/widgets/pull/7';

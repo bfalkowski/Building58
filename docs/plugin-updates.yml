@@ -5,7 +5,7 @@ name: Plugin updates
 # that is open already is updated, not opened twice. This runs once for the repo, whether or not any room is
 # running. The person merges it, and every room and machine installs the new pin at its next start.
 # Copy this file to .github/workflows/plugin-updates.yml: the room's GitHub App cannot change that folder.
-# relay/test/plugin-updates.test.js checks that this file runs relay/plugin-updates.js each week.
+# relay/test/plugin-updates.test.js checks that this file runs relay/plugin-updates.ts each week.
 on:
   schedule:
     - cron: '41 5 * * 1'
@@ -26,7 +26,7 @@ jobs:
       - name: install bun
         run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
       - name: Find the newer versions
-        run: bun relay/plugin-updates.js > updates.json
+        run: bun relay/plugin-updates.ts > updates.json
       - name: Open or update one pull request for each plugin
         env:
           GH_TOKEN: ${{ github.token }}
@@ -40,7 +40,7 @@ jobs:
             look=$(field "'https://github.com/' + repo + '/compare/' + u.from.commit + '...' + u.to.commit")
             branch="plugin-updates/$name"
             git checkout -q -B "$branch" origin/main
-            bun relay/plugin-updates.js --write "$name" > /dev/null
+            bun relay/plugin-updates.ts --write "$name" > /dev/null
             bun install --frozen-lockfile --silent
             if bun run test > test.log 2>&1; then tests="The tests passed with the new pin."; else tests="The tests failed with the new pin: see this run's log."; tail -n 40 test.log; fi
             git add plugins.json

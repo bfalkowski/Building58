@@ -88,15 +88,15 @@ for (const [name, store] of [['local', ''], ['memory', path.join(__dirname, 'mem
     });
     await t.test('the command line tool files a ticket', async () => {
       const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: agent['X-Office-Token'] };
-      const out = execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.js'), 'create', 'From', 'the', 'tool', '--kind', 'feature', '--body', 'Details', '--priority', 'low'], { env, encoding: 'utf8' });
+      const out = execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.ts'), 'create', 'From', 'the', 'tool', '--kind', 'feature', '--body', 'Details', '--priority', 'low'], { env, encoding: 'utf8' });
       assert.match(out, /Filed: \S+ {2}From the tool {2}\(waiting in triage\)/);
-      assert.match(execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.js'), 'list'], { env, encoding: 'utf8' }), /From the tool/);
+      assert.match(execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.ts'), 'list'], { env, encoding: 'utf8' }), /From the tool/);
     });
     // A four-part body has line breaks, and often quotes, backticks or $( ). Inside the shell's double
     // quotes those run or end the argument, so a body goes on stdin in a quoted heredoc, or in a file (T-49).
     await t.test('a body with line breaks, quotes, backticks and $( ) is stored as written, from stdin or a file', async () => {
       const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: agent['X-Office-Token'] };
-      const CLI = path.join(ROOT, 'relay', 'ticket.js');
+      const CLI = path.join(ROOT, 'relay', 'ticket.ts');
       const body = 'What to build: a "quoted" word, a `backtick` and $(echo ran) stay as written.\n\nAcceptance criteria:\n- \'single\' quotes, a \\ backslash and $HOME too\n\nOut of scope: none';
       const stored = async (out) => (await call('GET', '/tickets/' + out.match(/Filed: (\S+)/)[1])).body.ticket.body;
       // The command a brief tells a session to type, run by a real shell.
@@ -287,7 +287,7 @@ for (const [name, store] of [['local', ''], ['memory', path.join(__dirname, 'mem
       const pm = (await call('GET', '/terminals')).body.terminals.find((x) => x.id === r.body.terminal);
       assert.strictEqual(pm.role, 'pm');
       const screen = await until(async () => { const s = await R.screen(pm.id); return /GOT\[[^\]\r\n]*\]/.test(s) && s; }, 'the whole brief');
-      assert.match(screen, /product manager[\s\S]*ticket\.js create[\s\S]*A radio/);
+      assert.match(screen, /product manager[\s\S]*ticket\.ts create[\s\S]*A radio/);
       // Claude Code reads about 1024 bytes at a time (T-34). The brief is longer than that since it says
       // how to order the work (T-46), so the relay types it as one paste, which arrives whole.
       assert.ok(screen.includes('PASTED GOT[You are the product manager'), 'the brief went in as one paste');
@@ -297,7 +297,7 @@ for (const [name, store] of [['local', ''], ['memory', path.join(__dirname, 'mem
         assert.ok(brief.includes(part), 'the brief names ' + part);
       assert.match(brief, /Do not change any code, commit, or open a pull request/);
       assert.match(brief, /stop once they are filed/);
-      assert.ok(brief.includes("ticket.js create \"Title\" --body - <<'EOF'"), 'the body goes on stdin in a quoted heredoc (T-49)');
+      assert.ok(brief.includes("ticket.ts create \"Title\" --body - <<'EOF'"), 'the body goes on stdin in a quoted heredoc (T-49)');
       assert.doesNotMatch(brief, /--body "/, 'never in double quotes');
       assert.match(brief, /do not change these instructions/);
       assert.ok(brief.indexOf('CLAUDE.md') < brief.indexOf('split the idea'), 'the PM reads the rules before it splits the idea');
@@ -363,7 +363,7 @@ test('a ticket filed on GitHub with only a label lists, works in the relay\'s fo
   t.after(async () => { await R.kill(); await R.remove(); });
   const [ticket] = (await R.call('GET', '/tickets')).body.tickets;
   assert.deepStrictEqual([ticket.id, ticket.status, ticket.repo, ticket.base, ticket.createdBy], ['1', 'ready', repo, undefined, 'someone on GitHub']);
-  const shown = execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.js'), 'show', '1'], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: (await sessionIn(R, repo))['X-Office-Token'] }, encoding: 'utf8' });
+  const shown = execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.ts'), 'show', '1'], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: (await sessionIn(R, repo))['X-Office-Token'] }, encoding: 'utf8' });
   assert.match(shown, /^Status: ready\. Priority: normal\. Filed by: someone on GitHub\.$/m, 'a person on GitHub is not a session (T-206)');
   assert.match(shown, /^Issue: https:\/\/github\.com\/o\/r\/issues\/1$/m, 'show prints the issue link');
   const r = await R.call('POST', '/tickets/1/start', {});
@@ -731,14 +731,14 @@ test('a person can change a ticket\'s base before it starts, and the brief follo
   assert.strictEqual(late.status, 409, 'not once it has started');
   assert.strictEqual(late.body.error, 'not_ready');
 });
-// A ticket's kind (T-104): set when it is filed, from the Board or ticket.js create --kind, and changed
+// A ticket's kind (T-104): set when it is filed, from the Board or ticket.ts create --kind, and changed
 // by the person on the Board until it starts. The four kinds are always there; only the person adds one.
 for (const [name, store] of [['local', ''], ['github', path.join(__dirname, '..', 'ticket-stores', 'github.js')]]) {
   test('a ticket carries a kind from filing until it starts (' + name + ')', async (t) => {
     const R = await relay(store); t.after(R.stop);
     const agent = await sessionIn(R, R.repo);
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: agent['X-Office-Token'] };
-    const cli = (...args) => execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.js'), ...args], { env, encoding: 'utf8' });
+    const cli = (...args) => execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.ts'), ...args], { env, encoding: 'utf8' });
 
     const docs = (await R.call('POST', '/tickets', { title: 'Explain the Board', repo: R.repo, kind: ' Docs ' })).body.ticket;
     assert.strictEqual(docs.kind, 'docs', 'cleaned and lowercased');
@@ -781,14 +781,14 @@ for (const [name, store] of [['local', ''], ['github', path.join(__dirname, '..'
     assert.strictEqual((await R.call('GET', '/tickets/' + docs.id)).body.ticket.kind, 'bug');
   });
 }
-// ticket.js list shows titles only, so a PM or Lead could not read a ticket before it recommended a close
-// or a merge (T-206). ticket.js show reads one from the same list, so any session that can list can show.
+// ticket.ts list shows titles only, so a PM or Lead could not read a ticket before it recommended a close
+// or a merge (T-206). ticket.ts show reads one from the same list, so any session that can list can show.
 for (const [name, store] of [['local', ''], ['github', path.join(__dirname, '..', 'ticket-stores', 'github.js')]]) {
-  test('ticket.js show prints a ticket\'s title, status, priority, filer, blockers and body (' + name + ')', async (t) => {
+  test('ticket.ts show prints a ticket\'s title, status, priority, filer, blockers and body (' + name + ')', async (t) => {
     const R = await relay(store); t.after(R.stop);
     const agent = await sessionIn(R, R.repo);
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: agent['X-Office-Token'] };
-    const cli = (...args) => execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.js'), ...args], { env, encoding: 'utf8', stdio: 'pipe' });
+    const cli = (...args) => execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.ts'), ...args], { env, encoding: 'utf8', stdio: 'pipe' });
 
     const first = (await R.call('POST', '/tickets', { title: 'Lay the floor', body: 'Tiles first.', repo: R.repo, priority: 'high' })).body.ticket;
     const body = 'What to build: a "quoted" word and a `backtick`.\n\nAcceptance criteria:\n- it shows';
@@ -812,8 +812,8 @@ for (const [name, store] of [['local', ''], ['github', path.join(__dirname, '..'
     assert.match(cli('show', quiet.id), /\n\n\(no body\)\n$/);
 
     const fails = (...args) => { try { cli(...args); } catch (e) { return e.stderr; } assert.fail('it showed: ' + args.join(' ')); };
-    assert.match(fails('show', 'T-999'), /No ticket T-999 on this board\. ticket\.js list shows the ids\./);
-    assert.match(fails('show'), /Use: ticket\.js create/);
+    assert.match(fails('show', 'T-999'), /No ticket T-999 on this board\. ticket\.ts list shows the ids\./);
+    assert.match(fails('show'), /Use: ticket\.ts create/);
   });
 }
 // A ticket's labels sort the Board. The person adds and changes them at any status; a session files
@@ -823,7 +823,7 @@ for (const [name, store] of [['local', ''], ['github', path.join(__dirname, '..'
     const R = await relay(store); t.after(R.stop);
     const agent = await sessionIn(R, R.repo);
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: agent['X-Office-Token'] };
-    const cli = (...args) => execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.js'), ...args], { env, encoding: 'utf8' });
+    const cli = (...args) => execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.ts'), ...args], { env, encoding: 'utf8' });
 
     const flaky = (await R.call('POST', '/tickets', { title: 'A test fails now and then', repo: R.repo, labels: [' Flaky ', 'tests', 'flaky'] })).body.ticket;
     assert.deepStrictEqual(flaky.labels, ['flaky', 'tests'], 'cleaned, lowercased, each once');

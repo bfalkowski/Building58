@@ -1,4 +1,4 @@
-// Which PRs the nightly Exhibit run checks (relay/exhibit-nightly-plan.js).
+// Which PRs the nightly Exhibit run checks (relay/exhibit-nightly-plan.ts).
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -54,7 +54,7 @@ test('a row with a number or a head that is not what GitHub gives is dropped, so
 });
 
 test('as a command it reads the list on stdin and prints JSON, and refuses a bad number', () => {
-  const file = path.join(__dirname, '..', 'exhibit-nightly-plan.js');
+  const file = path.join(__dirname, '..', 'exhibit-nightly-plan.ts');
   const recent = pr(9, { updatedAt: new Date().toISOString() });
   const ok = spawnSync(process.execPath, [file, '--hours', '2', '--max', '5'], { input: JSON.stringify([recent]), encoding: 'utf8' });
   assert.strictEqual(ok.status, 0);

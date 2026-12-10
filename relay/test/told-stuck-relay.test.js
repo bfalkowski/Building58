@@ -1,5 +1,5 @@
 // A session told something that never starts a turn, through a real relay with a fake `claude`: the
-// relay tries once more, then the Floor, ticket.js floor and #office say it is stuck, with why.
+// relay tries once more, then the Floor, ticket.ts floor and #office say it is stuck, with why.
 'use strict';
 const { execFileSync } = require('child_process');
 const path = require('path');
@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { relay, makeRepo, sleep, until, sessionToken, ROOT } = require('./helpers.js');
 
-const CLI = path.join(ROOT, 'relay', 'ticket.js');
+const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 const POINTER = /GOT\[[^\]a-z]{0,8}The room chat board has/g;  // what the fake claude got, not the echo of typing
 
 test('a session that was told something and did not start shows as stuck', async (t) => {
@@ -60,7 +60,7 @@ test('a session that was told something and did not start shows as stuck', async
     assert.strictEqual(((await R.screen(dev.id)).match(/GOT\[/g) || []).length, before + 2, 'then it stops trying');
   });
 
-  await t.test('ticket.js floor shows it as stuck, not idle', async () => {
+  await t.test('ticket.ts floor shows it as stuck, not idle', async () => {
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: sessionToken(lead.sessionId) };
     const out = execFileSync(process.execPath, [CLI, 'floor'], { env, encoding: 'utf8' });
     assert.ok(out.split('\n').some((l) => l.startsWith(name + ' · Dev, T-1 · stuck: told 0 min ago and did not start, ')), out);

@@ -49,7 +49,7 @@ module.exports = [
     languageOptions: { sourceType: 'script', globals: { ...globals.browser, THREE: 'readonly' } }
   },
   {
-    // Also loaded with require: by relay/office.js, relay/server.js (the roster), and by the tests.
+    // Also loaded with require: by relay/office.ts, relay/server.ts (the roster), and by the tests.
     files: ['office/demo-session.js', 'office/look.js', 'office/seats.js', 'office/roster.js', 'office/poses.js', 'office/figures.js', 'office/holidays.js', 'office/reviews.js', 'office/board-model.js', 'office/manager-lines.js'],
     languageOptions: { globals: { module: 'writable' } }
   },

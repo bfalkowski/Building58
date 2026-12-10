@@ -1,4 +1,4 @@
-// The relay and ticket.js check a ticket when it is filed. A PM's body needs the four parts its
+// The relay and ticket.ts check a ticket when it is filed. A PM's body needs the four parts its
 // brief asks for: What to build, Acceptance criteria, Blocked by and Out of scope. Other sessions and the
 // person file any body. A --blocked-by id that no ticket has is refused, and so is a blocker list written
 // with spaces, where the second id would join the title. Each refusal says what to fix, and files nothing.
@@ -10,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const H = require('./helpers.js');
 
-const CLI = path.join(__dirname, '..', 'ticket.js');
+const CLI = path.join(__dirname, '..', 'ticket.ts');
 const FOUR = 'What to build: a thing.\n\nAcceptance criteria:\n- it works\n\nBlocked by: none\n\nOut of scope: the rest.';
 
 test('a ticket is checked when it is filed', async (t) => {
@@ -59,7 +59,7 @@ test('a ticket is checked when it is filed', async (t) => {
       const r = await R.call('POST', '/tickets', { title: 'Waits on nothing', body: FOUR, blockedBy: [first, 'T-999'], priority: 'normal', kind: 'feature' }, who);
       assert.strictEqual(r.status, 400);
       assert.strictEqual(r.body.error, 'bad_blocker');
-      assert.match(r.body.message, /No such ticket: T-999\. .*ticket\.js list/);
+      assert.match(r.body.message, /No such ticket: T-999\. .*ticket\.ts list/);
     }
     assert.ok(!(await titles()).includes('Waits on nothing'));
   });
@@ -71,7 +71,7 @@ test('a ticket is checked when it is filed', async (t) => {
     assert.match(r.body.message, new RegExp('--blocked-by ' + first + ',' + second));
   });
 
-  await t.test('ticket.js refuses blockers written with spaces, and files nothing', async () => {
+  await t.test('ticket.ts refuses blockers written with spaces, and files nothing', async () => {
     for (const ids of [[first, second], [first + ',', second], [first + ' ' + second], [first + ', ' + second]]) {
       const err = fails(workerT, ['Spaced from the tool', '--priority', 'normal', '--kind', 'feature', '--body', 'Do it.', '--blocked-by', ...ids]);
       assert.match(err, new RegExp('Write the ids after --blocked-by with commas and no spaces: --blocked-by ' + first + ',' + second + '\\.'), ids.join(' | '));
@@ -81,19 +81,19 @@ test('a ticket is checked when it is filed', async (t) => {
     for (const title of ['Spaced from the tool', 'Spaced from the tool ' + second, 'Spaced shapes']) assert.ok(!all.includes(title), title + ' was not filed');
   });
 
-  await t.test('ticket.js files blockers written with commas, and a title word after them', async () => {
+  await t.test('ticket.ts files blockers written with commas, and a title word after them', async () => {
     const out = execFileSync(process.execPath, [CLI, 'create', '--blocked-by', first + ',' + second, 'Waits', 'on', 'two', '--priority', 'normal', '--kind', 'feature', '--body', 'Do it.'], { env: cli(workerT), encoding: 'utf8' });
     const id = out.match(/Filed: (\S+) {2}Waits on two/)[1];
     assert.deepStrictEqual((await R.call('GET', '/tickets/' + id)).body.ticket.blockedBy, [first, second]);
   });
 
-  await t.test('ticket.js reads a bare number after the ids as a title word', async () => {
+  await t.test('ticket.ts reads a bare number after the ids as a title word', async () => {
     const out = execFileSync(process.execPath, [CLI, 'create', '--blocked-by', first, '2', 'bugs', '--priority', 'normal', '--kind', 'feature', '--body', 'Do it.'], { env: cli(workerT), encoding: 'utf8' });
     const id = out.match(/Filed: (\S+) {2}2 bugs/)[1];
     assert.deepStrictEqual((await R.call('GET', '/tickets/' + id)).body.ticket.blockedBy, [first]);
   });
 
-  await t.test('ticket.js refuses a run of bare numbers before a flag', async () => {
+  await t.test('ticket.ts refuses a run of bare numbers before a flag', async () => {
     assert.match(fails(workerT, ['Many ids', '--blocked-by', '12', '13', '14', '--priority', 'normal', '--kind', 'bug', '--body', 'Do it.']), /--blocked-by 12,13,14/);
     assert.ok(!(await titles()).some((x) => /13/.test(x)));
   });
@@ -107,7 +107,7 @@ test('a ticket is checked when it is filed', async (t) => {
     }
   });
 
-  await t.test('ticket.js shows the PM what its body lacks', async () => {
+  await t.test('ticket.ts shows the PM what its body lacks', async () => {
     const err = fails(pmT, ['From the PM', '--body', '-'], 'What to build: a thing.\n');
     assert.match(err, /Missing: Acceptance criteria, Blocked by, Out of scope\./);
   });

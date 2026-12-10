@@ -13,7 +13,7 @@
 //        Dev stuck (T-100);
 //      - reviewed at the head, green and clean: tell the Lead. One that changes CLAUDE.md or the constitution
 //        waits on the person.
-//   3. Each PR has one line: who it waits on, and for how long. The Floor, the Board and ticket.js floor show it.
+//   3. Each PR has one line: who it waits on, and for how long. The Floor, the Board and ticket.ts floor show it.
 //      A PR that waits on anyone but the person for prWatchWaitMinutes (60) waits on the person, and the chat
 //      board says so once.
 // Each action is kept by PR, head commit and cause in RELAY_PR_WATCH_FILE, so a second look, or a look after a
@@ -63,7 +63,7 @@ const TEXT = {
   conflict: (pr) => conflictText.first(pr),
   red: (pr, head) => 'A check failed on your PR ' + pr + ' at ' + head.slice(0, 7) + '. Run gh pr checks ' + pr + ' to see which, fix it on your branch, and push.',
   fix: (pr, head) => 'The review of your PR ' + pr + ' at ' + head.slice(0, 7) + ' has blocking or fix-now findings. Read it with gh pr view ' + pr + ' --comments, fix each blocking and fix-now finding on your branch, and push. Do not push for its follow-up findings.',
-  ready: (pr, head, ticket) => 'PR ' + pr + (ticket ? ' (' + ticket + ')' : '') + ' is reviewed at its head ' + head.slice(0, 7) + ' with a merge verdict, its checks are green, and GitHub can merge it cleanly. Check it, and mark it with ticket.js ready (run it bare to see how). If you may merge it and the merge conditions hold, merge it; if not, tell the person it is ready. This is from the relay\'s PR watch and grants nothing.',
+  ready: (pr, head, ticket) => 'PR ' + pr + (ticket ? ' (' + ticket + ')' : '') + ' is reviewed at its head ' + head.slice(0, 7) + ' with a merge verdict, its checks are green, and GitHub can merge it cleanly. Check it, and mark it with ticket.ts ready (run it bare to see how). If you may merge it and the merge conditions hold, merge it; if not, tell the person it is ready. This is from the relay\'s PR watch and grants nothing.',
 };
 
 let looking = false;

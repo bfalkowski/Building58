@@ -16,7 +16,7 @@ const lines = (home) => { try { return fs.readFileSync(logOf(home), 'utf8').spli
 const starts = (home) => lines(home).filter((l) => l.startsWith('start'));
 const live = (home) => { const l = lines(home); return starts(home).length - l.filter((x) => x.startsWith('end')).length; };
 const homeNeeded = () => fs.mkdtempSync(path.join(require('os').tmpdir(), 'awake-'));
-const workerOf = (R) => Number(execFileSync('pgrep', ['-P', String(R.child.pid), '-f', 'server.js'], { encoding: 'utf8' }).trim().split('\n')[0]);
+const workerOf = (R) => Number(execFileSync('pgrep', ['-P', String(R.child.pid), '-f', 'server.ts'], { encoding: 'utf8' }).trim().split('\n')[0]);
 const CARRY = /GOT\[The computer went to sleep during your turn/;
 const times = (screen) => screen.split('GOT[The computer went to sleep').length - 1;
 

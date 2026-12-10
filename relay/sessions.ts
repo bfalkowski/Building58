@@ -1,7 +1,7 @@
 // Brings back every session that was running when the last relay stopped, with the same title, task,
 // role, PR, person (relay/seats.ts), and Lead, board and merge state. relay/terminal.js keeps the list in
 // sessions.json in the state folder. After a restart a session is still running in the session host
-// (relay/session-host.js), so it is taken back as it is: the same process, desk and output, and a turn
+// (relay/session-host.ts), so it is taken back as it is: the same process, desk and output, and a turn
 // in progress goes on. After a stop it starts again with `claude --resume` in the same folder. A
 // session nobody spoke to has no conversation to resume, so it starts a new one in the same place.
 // A session still running in the host that nothing takes back ends.

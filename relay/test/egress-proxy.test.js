@@ -1,5 +1,5 @@
 'use strict';
-// The egress proxy (relay/egress-proxy.js): CONNECT to a listed host on 443 is tunneled; any other host is
+// The egress proxy (relay/egress-proxy.ts): CONNECT to a listed host on 443 is tunneled; any other host is
 // tunneled and logged "would refuse" in log mode, and answered 403 and logged in enforce mode. Its lines reach
 // the relay's log (relay/egress-tail.ts), and compose.yaml sends the room's HTTPS through it.
 const fs = require('fs');
@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const proxy = require('../egress-proxy.js');
+const proxy = require('../egress-proxy.ts');
 const tail = require('../egress-tail.ts');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -164,7 +164,7 @@ test('compose.yaml sends the room through the egress service, which holds no tok
   assert.match(room, /CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"/);
   assert.match(room, /condition: service_healthy/);
   assert.match(egress, /EGRESS_MODE: \$\{EGRESS_MODE:-log\}/);
-  assert.match(egress, /relay\/egress-proxy\.js/);
+  assert.match(egress, /relay\/egress-proxy\.ts/);
   assert.doesNotMatch(egress, /env_file/, 'the proxy must not receive .env, where the tokens are');
   assert.match(fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8'), /install -d -o node -g node [^\n]*\/home\/node\/egress/);
 });

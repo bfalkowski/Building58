@@ -2,18 +2,19 @@
 // do not upload it: <root>/<repo name>/<checkout>, where root is RELAY_WORKTREES, or else worktrees in the state
 // folder (~/.office-world/worktrees). A checkout made before this stays in <repo>/.worktrees until its task is
 // done and cleaned. A checkout holds work that is not pushed yet, so root is never /tmp.
-//   bun relay/worktrees.js           lists the checkouts in root, and which are finished
-//   bun relay/worktrees.js clean     removes the finished ones with git worktree remove
+//   bun relay/worktrees.ts           lists the checkouts in root, and which are finished
+//   bun relay/worktrees.ts clean     removes the finished ones with git worktree remove
 // A checkout is finished when no task that is not done and no checkout of the room has its folder. A folder git
 // does not know is named and left alone. Nothing is ever removed with rm.
-'use strict';
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 
 const LEGACY = '.worktrees';
-function root(env) {
+function root(env?) {
   const e = env || process.env;
   if (e.RELAY_WORKTREES) return path.resolve(e.RELAY_WORKTREES.replace(/^~(?=$|[\\/])/, os.homedir()));
   const given = e.RELAY_STATE_DIR;
@@ -49,10 +50,10 @@ function stateFile(name, variable, env) {
 }
 function readState(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return {}; } }
 function inUse(env) {
-  const used = new Set();
+  const used = new Set<any>();
   const add = (p) => { if (p) { used.add(path.resolve(p)); used.add(real(p)); } };
-  for (const list of Object.values(readState(stateFile('tasks.json', 'RELAY_TASKS_FILE', env)))) for (const t of list || []) if (t.state !== 'done') add(t.worktree);
-  for (const list of Object.values(readState(stateFile('checkouts.json', 'RELAY_CHECKOUTS_FILE', env)))) for (const c of list || []) add(c.path);
+  for (const list of Object.values<any>(readState(stateFile('tasks.json', 'RELAY_TASKS_FILE', env)))) for (const t of list || []) if (t.state !== 'done') add(t.worktree);
+  for (const list of Object.values<any>(readState(stateFile('checkouts.json', 'RELAY_CHECKOUTS_FILE', env)))) for (const c of list || []) add(c.path);
   return used;
 }
 function repoOf(folder) {
@@ -65,12 +66,12 @@ function leftIn(folder) {
   try { link = fs.lstatSync(path.join(folder, 'node_modules')).isSymbolicLink(); } catch (e) { link = false; }
   return out.split('\0').filter((e) => e && !(link && e === '!! node_modules') && !(stub.ours(folder) && e === '!! ' + stub.NAME));
 }
-function scan(env) {
-  const base = root(env), used = inUse(env), found = [];
-  let repos = [];
+function scan(env?) {
+  const base = root(env), used = inUse(env), found: any[] = [];
+  let repos: any[] = [];
   try { repos = fs.readdirSync(base); } catch (e) { return found; }
   for (const r of repos) {
-    let names = [];
+    let names: any[] = [];
     try { names = fs.readdirSync(path.join(base, r)); } catch (e) { continue; }
     for (const n of names) {
       const folder = path.join(base, r, n);
@@ -83,8 +84,8 @@ function scan(env) {
   }
   return found;
 }
-function clean(env) {
-  const out = [];
+function clean(env?) {
+  const out: any[] = [];
   for (const c of scan(env)) {
     if (c.state !== 'finished') { out.push(c); continue; }
     try {
@@ -97,12 +98,12 @@ function clean(env) {
   return out;
 }
 
-if (require.main === module) {
+if (import.meta.main) {
   const doClean = process.argv[2] === 'clean';
   const rows = doClean ? clean() : scan();
   console.log('Checkouts in ' + root() + ': ' + (rows.length || 'none'));
   for (const r of rows) console.log(r.state + ': ' + r.folder + (r.why ? ' (' + r.why + ')' : ''));
-  if (!doClean && rows.some((r) => r.state === 'finished')) console.log('Run: bun relay/worktrees.js clean');
+  if (!doClean && rows.some((r) => r.state === 'finished')) console.log('Run: bun relay/worktrees.ts clean');
 }
 
-module.exports = { root, dirFor, projectOf, isCheckout, scan, clean, LEGACY };
+export { root, dirFor, projectOf, isCheckout, scan, clean, LEGACY };

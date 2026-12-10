@@ -5,14 +5,14 @@
 // the same way eslint-suppressions.json holds lint's. The check fails when:
 // - a file has more errors than its count (a file the baseline does not name has a count of 0);
 // - a file has fewer errors than its count, so the count must come down in the same pull request
-//   (bun relay/typecheck.js --lower writes the lower counts, and nothing here ever raises one);
+//   (bun relay/typecheck.ts --lower writes the lower counts, and nothing here ever raises one);
 // - any file uses syntax Node cannot strip or a module form tsconfig.json does not allow, whatever its
 //   count (ALWAYS: erasableSyntaxOnly and verbatimModuleSyntax), so a relay .ts file runs with no build step;
 // - tsc reports an error with no file, such as a bad setting in tsconfig.json.
 // relay/test/typecheck.test.js fails when a count in tsc-baseline.json is higher than at the merge base with main.
 //
-//   bun relay/typecheck.js           checks this checkout, as CI's pipeline job does (bun run typecheck)
-//   bun relay/typecheck.js --lower   lowers each count to what tsc finds now
+//   bun relay/typecheck.ts           checks this checkout, as CI's pipeline job does (bun run typecheck)
+//   bun relay/typecheck.ts --lower   lowers each count to what tsc finds now
 //
 // A file renamed with git mv since the merge base with origin/main keeps its old file's count (renames,
 // carry), so a relay file renamed to .ts with some errors fixed passes, and --lower moves its count to
@@ -28,12 +28,11 @@
 // A commit with no tsconfig.json, and a folder with no TypeScript (the container image installs no dev
 // tools), are not checked either: checkCommit says it skipped and why. On Windows the node_modules link
 // is a junction, which needs no admin rights, and tsc's \r\n line ends are read like \n.
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { execFile } = require('child_process');
-const { git } = require('./ref-mend.ts');
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { execFile } from 'child_process';
+import { git } from './ref-mend.ts';
 
 const BASELINE = 'tsc-baseline.json';
 const CONFIG = 'tsconfig.json';
@@ -46,7 +45,7 @@ function tscIn(dir) {
 }
 
 function parse(output) {
-  const counts = {}, always = [], loose = [];
+  const counts: Record<string, any> = {}, always: any[] = [], loose: any[] = [];
   for (const line of String(output).split(/\r?\n/)) {
     const m = line.match(LINE);
     if (m) {
@@ -58,11 +57,11 @@ function parse(output) {
     const l = line.match(LOOSE);
     if (l) loose.push(l[1] + ' ' + l[2]);
   }
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const total = Object.values<any>(counts).reduce((a, b) => a + b, 0);
   return { counts, always, loose, total };
 }
 
-function run(dir, tsc) {
+function run(dir, tsc?): Promise<any> {
   const bin = tsc || tscIn(dir);
   if (!bin) return Promise.reject(new Error('TypeScript is not installed in ' + dir + '. Run bun install.'));
   return new Promise((resolve, reject) => {
@@ -80,7 +79,7 @@ function readBaseline(dir) {
 }
 
 function compare(baseline, counts) {
-  const over = [], under = [];
+  const over: any[] = [], under: any[] = [];
   for (const file of new Set([...Object.keys(baseline), ...Object.keys(counts)])) {
     const was = baseline[file] || 0, now = counts[file] || 0;
     if (now > was) over.push({ file, was, now });
@@ -92,7 +91,7 @@ function compare(baseline, counts) {
 
 function carry(baseline, renamed) {
   const out = Object.assign({}, baseline);
-  for (const [now, was] of Object.entries(renamed || {})) {
+  for (const [now, was] of Object.entries<any>(renamed || {})) {
     if (out[now] != null || out[was] == null) continue;
     out[now] = out[was];
     delete out[was];
@@ -102,7 +101,7 @@ function carry(baseline, renamed) {
 
 async function renames(dir, base) {
   const parts = (await git(dir, ['diff', '--name-status', '--find-renames=40%', '-z', base])).split('\0').filter(Boolean);
-  const renamed = {}, gone = new Set(), added = [];
+  const renamed: Record<string, any> = {}, gone = new Set<any>(), added: any[] = [];
   for (let i = 0; i < parts.length; i++) {
     const status = parts[i][0];
     if (status === 'R' || status === 'C') { if (status === 'R') renamed[parts[i + 2]] = parts[i + 1]; i += 2; continue; }
@@ -122,7 +121,7 @@ async function mergeBase(dir) {
 }
 
 function lowered(baseline, counts) {
-  const out = {};
+  const out: Record<string, any> = {};
   for (const file of Object.keys(baseline).sort()) {
     const n = Math.min(baseline[file], counts[file] || 0);
     if (n > 0) out[file] = n;
@@ -162,25 +161,25 @@ async function checkCommit(dir, sha) {
 }
 
 async function main(args) {
-  const dir = path.join(__dirname, '..');
+  const dir = path.join(import.meta.dirname, '..');
   const found = await run(dir);
   const base = await mergeBase(dir);
   const baseline = carry(readBaseline(dir), base ? await renames(dir, base) : {});
   if (args.includes('--lower')) {
     const next = lowered(baseline, found.counts);
     fs.writeFileSync(path.join(dir, BASELINE), JSON.stringify(next, null, 2) + '\n');
-    console.log('Wrote ' + BASELINE + ': ' + Object.values(next).reduce((a, b) => a + b, 0) + ' errors in ' + Object.keys(next).length + ' files.');
+    console.log('Wrote ' + BASELINE + ': ' + Object.values<any>(next).reduce((a, b) => a + b, 0) + ' errors in ' + Object.keys(next).length + ' files.');
     return 0;
   }
   const bad = problems(found, baseline);
   const under = compare(baseline, found.counts).under;
   console.log('Type check: ' + found.total + ' errors in ' + Object.keys(found.counts).length + ' files, against ' + BASELINE + '.');
   for (const p of bad) console.log('  ' + p);
-  for (const u of under) console.log('  ' + u.file + ' has ' + u.now + ' type errors, fewer than the ' + u.was + ' in ' + BASELINE + '. Good. Lower the count: bun relay/typecheck.js --lower');
+  for (const u of under) console.log('  ' + u.file + ' has ' + u.now + ' type errors, fewer than the ' + u.was + ' in ' + BASELINE + '. Good. Lower the count: bun relay/typecheck.ts --lower');
   if (bad.length) console.log('Fix the new type errors. Do not raise a count in ' + BASELINE + '. Run bun x tsc -p . --noEmit to see each one.');
   return bad.length || under.length ? 1 : 0;
 }
 
-if (require.main === module) main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (e) => { console.error(e.message); process.exitCode = 1; });
+if (import.meta.main) main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (e) => { console.error(e.message); process.exitCode = 1; });
 
-module.exports = { BASELINE, ALWAYS, tscIn, parse, run, readBaseline, compare, carry, renames, mergeBase, lowered, problems, checkCommit };
+export { BASELINE, ALWAYS, tscIn, parse, run, readBaseline, compare, carry, renames, mergeBase, lowered, problems, checkCommit };

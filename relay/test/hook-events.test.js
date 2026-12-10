@@ -18,7 +18,7 @@ const handled = () => {
 };
 
 test('the hook settings name every event noteHook handles', () => {
-  const out = execFileSync(bun(), [path.join(ROOT, 'relay', 'office-hook.js'), '--settings'], { env: { ...process.env, OFFICE_RELAY_KEY: 'k' }, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  const out = execFileSync(bun(), [path.join(ROOT, 'relay', 'office-hook.ts'), '--settings'], { env: { ...process.env, OFFICE_RELAY_KEY: 'k' }, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
   const hooks = JSON.parse(out).hooks;
   const events = handled();
   assert.ok(events.has('Stop') && events.has('StopFailure'), 'the scan finds the events');

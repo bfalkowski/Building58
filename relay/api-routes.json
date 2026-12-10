@@ -81,7 +81,7 @@
   "name": "createTicket",
   "method": "POST",
   "path": "/channels/{channel}/tickets",
-  "about": "File a ticket. The body needs a title, and can have body, priority, repo, kind, labels, blockedBy and shapes. The answer has the new ticket. The relay takes zero-width characters and bidi controls out of the title and body, here, in an edit and when it reads an issue from GitHub, so none reaches a brief. A ticket of kind jam is filed at high priority, first among the high ones, whatever priority says (Kind). When the same repo already has an open ticket with the same title, the answer is that ticket, with duplicate: true, and nothing new is filed. For a session's token, a rejected ticket counts too. A Dev's token must send priority and kind: without them the answer is 400 bad_priority or bad_kind, naming the allowed values. A title Follow-ups of PR 12 from a Dev must be priority low, and a second one for the same PR and repo gets 409 follow_ups_exist (for any session) with ticket, the id of the first (see Filing). A session's ticket gets 429 triage_full when Triage holds 100, and 429 pr_tickets_full, with ticket, the id of the first, when the PR of the session already has 3 tickets (see Filing). A session's ticket names the repo of the folder it works in. When that repo is not the room's own and the room has no ticket for it, the ticket is still filed, and the answer has a warning that names the repo, which ticket.js create prints."
+  "about": "File a ticket. The body needs a title, and can have body, priority, repo, kind, labels, blockedBy and shapes. The answer has the new ticket. The relay takes zero-width characters and bidi controls out of the title and body, here, in an edit and when it reads an issue from GitHub, so none reaches a brief. A ticket of kind jam is filed at high priority, first among the high ones, whatever priority says (Kind). When the same repo already has an open ticket with the same title, the answer is that ticket, with duplicate: true, and nothing new is filed. For a session's token, a rejected ticket counts too. A Dev's token must send priority and kind: without them the answer is 400 bad_priority or bad_kind, naming the allowed values. A title Follow-ups of PR 12 from a Dev must be priority low, and a second one for the same PR and repo gets 409 follow_ups_exist (for any session) with ticket, the id of the first (see Filing). A session's ticket gets 429 triage_full when Triage holds 100, and 429 pr_tickets_full, with ticket, the id of the first, when the PR of the session already has 3 tickets (see Filing). A session's ticket names the repo of the folder it works in. When that repo is not the room's own and the room has no ticket for it, the ticket is still filed, and the answer has a warning that names the repo, which ticket.ts create prints."
  },
  {
   "section": "routes",
@@ -298,14 +298,14 @@
   "name": "postVerdict",
   "method": "POST",
   "path": "/channels/{channel}/autopilot/verdict",
-  "about": "A reviewer's verdict on the PR it reviews: {\"kind\": \"merge\"} or \"fix\", as ticket.js verdict sends it. Only a reviewer's token."
+  "about": "A reviewer's verdict on the PR it reviews: {\"kind\": \"merge\"} or \"fix\", as ticket.ts verdict sends it. Only a reviewer's token."
  },
  {
   "section": "routes",
   "name": "answerGate",
   "method": "POST",
   "path": "/channels/{channel}/autopilot/gate",
-  "about": "The round-3 gate: {\"pr\", \"id\", \"answer\"}, the PR link, a finding's id such as f1, and \"fix\" or \"follow-up\", as ticket.js gate sends it. A technical finding takes the Lead's token, a functional one the PM's, and the person's key answers either. See The round-3 gate."
+  "about": "The round-3 gate: {\"pr\", \"id\", \"answer\"}, the PR link, a finding's id such as f1, and \"fix\" or \"follow-up\", as ticket.ts gate sends it. A technical finding takes the Lead's token, a functional one the PM's, and the person's key answers either. See The round-3 gate."
  },
  {
   "section": "routes",
@@ -319,7 +319,7 @@
   "name": "getRules",
   "method": "GET",
   "path": "/channels/{channel}/rules",
-  "about": "The standing rules, each with id, text, reason, until (a date, or null for until the person removes it), ended and addedAt. Any session's token can read it (ticket.js rules). See Standing rules."
+  "about": "The standing rules, each with id, text, reason, until (a date, or null for until the person removes it), ended and addedAt. Any session's token can read it (ticket.ts rules). See Standing rules."
  },
  {
   "section": "routes",
@@ -424,7 +424,7 @@
   "name": "reportContext",
   "method": "POST",
   "path": "/channels/{channel}/terminals/context",
-  "about": "Only with a session's own token, as its status line (relay/status-line.js) sends it: {\"session_id\", \"percent\", \"size\"}, how much of its context window that conversation has used. A session_id that is not the session's conversation now is refused with 409, and the relay key with 403. See How tired the Lead is."
+  "about": "Only with a session's own token, as its status line (relay/status-line.ts) sends it: {\"session_id\", \"percent\", \"size\"}, how much of its context window that conversation has used. A session_id that is not the session's conversation now is refused with 409, and the relay key with 403. See How tired the Lead is."
  },
  {
   "section": "routes",
@@ -480,7 +480,7 @@
   "name": "startUpdate",
   "method": "POST",
   "path": "/channels/{channel}/update",
-  "about": "Fetches for the relay's folder and pulls when the plan says, as Update does. Before it pulls, it type-checks the commit (relay/typecheck.js), and refuses with 409 type_check_failed and the problems when the check fails. {\"cancel\": true} calls off a restart that is waiting, or stops a loop through merges between steps (One merge at a time)."
+  "about": "Fetches for the relay's folder and pulls when the plan says, as Update does. Before it pulls, it type-checks the commit (relay/typecheck.ts), and refuses with 409 type_check_failed and the problems when the check fails. {\"cancel\": true} calls off a restart that is waiting, or stops a loop through merges between steps (One merge at a time)."
  },
  {
   "section": "routes",
@@ -746,7 +746,7 @@
   "name": "play",
   "method": "POST",
   "path": "/channels/{channel}/play",
-  "about": "Only with a seat's own token, as relay/play.js sends it (a seat runs it as node \"$OFFICE_PLAY\"): {\"kind\", \"args\"}, one action for that seat. The answer has the game's answer. A body that names a seat gets 400, and any other caller 403."
+  "about": "Only with a seat's own token, as relay/play.ts sends it (a seat runs it as node \"$OFFICE_PLAY\"): {\"kind\", \"args\"}, one action for that seat. The answer has the game's answer. A body that names a seat gets 400, and any other caller 403."
  },
  {
   "section": "routes",

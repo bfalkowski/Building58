@@ -14,7 +14,7 @@ const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-workf
 process.env.RELAY_STATE_DIR = path.join(home, 'state');
 const wp = require('../workflow-push.js');
 const { listOf } = require('../needs-you-plan.ts');
-const { summarize } = require('../office-hook.js');
+const { summarize } = require('../office-hook.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const REFUSAL = "! [remote rejected] HEAD -> task/x (refusing to allow a GitHub App to create or update workflow `.github/workflows/exhibit.yml` without `workflows` permission)";

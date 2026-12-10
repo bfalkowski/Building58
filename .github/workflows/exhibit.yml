@@ -62,7 +62,7 @@ jobs:
         run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
       # Every merged PR of this repo, and the open PRs updated in the window, minus those whose head already
       # has an exhibit on the data branch, so a night that failed or ran over the cap is made up and a PR is
-      # never checked twice for one head. The choice is relay/exhibit-nightly-plan.js, and
+      # never checked twice for one head. The choice is relay/exhibit-nightly-plan.ts, and
       # relay/test/exhibit-nightly-plan.test.js tests it.
       - id: pick
         env:
@@ -84,7 +84,7 @@ jobs:
           gh pr list --state merged --limit 2000 --json "$fields" > "$RUNNER_TEMP/merged.json"
           gh pr list --state open --limit 200 --search "updated:>=$since" --json "$fields" > "$RUNNER_TEMP/open.json"
           bun -e 'const f = (n) => JSON.parse(require("fs").readFileSync(process.env.RUNNER_TEMP + "/" + n, "utf8")); console.log(JSON.stringify(f("merged.json").concat(f("open.json"))))' \
-            | bun relay/exhibit-nightly-plan.js --hours "$HOURS" --max "$MAX" --min-pr "$EXHIBIT_FIRST_PR" --stored "$RUNNER_TEMP/stored.txt" > "$RUNNER_TEMP/plan.json"
+            | bun relay/exhibit-nightly-plan.ts --hours "$HOURS" --max "$MAX" --min-pr "$EXHIBIT_FIRST_PR" --stored "$RUNNER_TEMP/stored.txt" > "$RUNNER_TEMP/plan.json"
           prs="$(bun -e 'console.log(JSON.stringify(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).prs))' "$RUNNER_TEMP/plan.json")"
           count="$(bun -e 'console.log(JSON.parse(process.argv[1]).length)' "$prs")"
           waiting="$(bun -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).waiting)' "$RUNNER_TEMP/plan.json")"

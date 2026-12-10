@@ -11,7 +11,7 @@ const https = require('https');
 const { execFileSync, spawn } = require('child_process');
 const test = require('node:test');
 const assert = require('node:assert');
-const proxy = require('../egress-proxy.js');
+const proxy = require('../egress-proxy.ts');
 const { relay, withoutRoom, bun, node, until, ROOT } = require('./helpers.js');
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-test-')));
@@ -19,7 +19,7 @@ const BUN = bun();
 const freePort = () => new Promise((resolve) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = /** @type {net.AddressInfo} */ (s.address()).port; s.close(() => resolve(p)); }); });
 const onNode = (home, port, extra) => {
   const env = { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', ...extra };
-  const child = spawn(node(), [path.join(ROOT, 'relay', 'server.js')], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(node(), [path.join(ROOT, 'relay', 'server.ts')], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
   const r = { child, out: '' };
   child.stdout.on('data', (d) => { r.out += d; }); child.stderr.on('data', (d) => { r.out += d; });
   return r;
@@ -53,8 +53,8 @@ test('a real relay, its supervisor and its session host all run on Bun', async (
   assert.strictEqual(path.basename(args(R.child.pid)[0]), 'bun', 'the supervisor runs on bun');
   const kids = execFileSync('ps', ['-o', 'args=', '--ppid', String(R.child.pid)], { encoding: 'utf8' }).trim().split('\n').map((l) => l.trim().split(/\s+/));
   const on = (script) => kids.filter((a) => a.some((x) => x.endsWith(script))).map((a) => path.basename(a[0]));
-  assert.deepStrictEqual(on('relay/server.js'), ['bun'], 'the relay runs on bun: ' + JSON.stringify(kids));
-  assert.deepStrictEqual(on('relay/session-host.js'), ['bun'], 'the session host runs on bun: ' + JSON.stringify(kids));
+  assert.deepStrictEqual(on('relay/server.ts'), ['bun'], 'the relay runs on bun: ' + JSON.stringify(kids));
+  assert.deepStrictEqual(on('relay/session-host.ts'), ['bun'], 'the session host runs on bun: ' + JSON.stringify(kids));
 });
 
 test('a fetch on Bun goes through HTTPS_PROXY to the egress proxy, which refuses a host off the list', async (t) => {

@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync, execFileSync } = require('child_process');
-const hold = require('../push-hold.js');
+const hold = require('../push-hold.ts');
 
 const PR = 'https://github.com/acme/widgets/pull/9';
 
@@ -84,7 +84,7 @@ for (const hooksPath of [null, 'my-hooks']) {
 test('a repo whose pre-push already runs the hold is left alone', (t) => {
   const s = setup('.githooks');
   t.after(s.done);
-  fs.writeFileSync(path.join(s.wt, '.githooks', 'pre-push'), '#!/bin/sh\nexec bun relay/push-hold.js --pre-push "$1"\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(s.wt, '.githooks', 'pre-push'), '#!/bin/sh\nexec bun relay/push-hold.ts --pre-push "$1"\n', { mode: 0o755 });
   s.say('merge', s.commit(s.wt));
   assert.ok(!fs.existsSync(path.join(hold.gitDirOf(s.wt), 'office-hooks')));
 });

@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const { relay, makeRepo, until } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
-const WT = require('../worktrees.js');
+const WT = require('../worktrees.ts');
 
 test('where checkouts live', async (t) => {
   const R = await relay(), { call } = R;
@@ -68,6 +68,6 @@ test('where checkouts live', async (t) => {
     assert.strictEqual(WT.projectOf('/somewhere/proj/.worktrees/x', env), 'proj');
     const before = process.env.RELAY_WORKTREES;
     process.env.RELAY_WORKTREES = env.RELAY_WORKTREES;
-    try { assert.strictEqual(require('../office-hook.js').projectOf(path.join(env.RELAY_WORKTREES, 'proj', 'x')), 'proj'); } finally { if (before === undefined) delete process.env.RELAY_WORKTREES; else process.env.RELAY_WORKTREES = before; }
+    try { assert.strictEqual(require('../office-hook.ts').projectOf(path.join(env.RELAY_WORKTREES, 'proj', 'x')), 'proj'); } finally { if (before === undefined) delete process.env.RELAY_WORKTREES; else process.env.RELAY_WORKTREES = before; }
   });
 });

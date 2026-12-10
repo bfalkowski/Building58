@@ -173,7 +173,7 @@ test('a test relay runs no rollback check unless the test asks, even from a shel
   assert.strictEqual(fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '', '', 'the supervisor ran git, so its rollback check was on');
 });
 
-// A commit from before the session host stands in here as a relay with no relay/session-host.js. Like
+// A commit from before the session host stands in here as a relay with no relay/session-host.ts. Like
 // the real one, it serves the page, says it brought its sessions back, and ignores RELAY_HOST_SOCKET. It
 // writes down what it was given, so the test sees it.
 const OLD_RELAY = [
@@ -191,7 +191,7 @@ test('a rollback to a commit with no session host stops the host, so the old rel
   const dir = path.join(home, 'relay-folder'), origin = path.join(home, 'origin.git');
   sh(home, 'init', '-q', '-b', 'main', dir);
   fs.mkdirSync(path.join(dir, 'relay'));
-  fs.writeFileSync(path.join(dir, 'relay', 'server.js'), OLD_RELAY);
+  fs.writeFileSync(path.join(dir, 'relay', 'server.ts'), OLD_RELAY);
   const old = commitAll(dir, 'a relay from before the session host');
   const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', 'relay', 'office', 'shared', 'package.json'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
   for (const f of files) {

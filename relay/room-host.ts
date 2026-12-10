@@ -1,10 +1,10 @@
-// What the Health floor of Metrics reads about the container and the session host (relay/session-host.js) from
+// What the Health floor of Metrics reads about the container and the session host (relay/session-host.ts) from
 // /proc (RELAY_PROC_DIR in the tests), for relay/uptime-plan.ts:
 //   bootOf(dir)            when the container started, in ms: the machine's boot time (btime in /proc/stat) plus the
 //                          start of process 1, which is what a container runs first. null when /proc has neither.
 //   startOf(dir, pid)      when a process started, in ms, the same way
 //   hostOf(dir, procs, socket, parent)  the session host's row, or null when none runs. procs is relay/room-procs.ts
-//                          readAll(). The host is the node process running session-host.js with the socket the supervisor
+//                          readAll(). The host is the node process running session-host.ts with the socket the supervisor
 //                          named, and with none named (a relay that started its own host), the one that is parent's child.
 //                          memoryKb and peakKb are its VmRSS and VmHWM, cpuMs its user and system time, openFiles the
 //                          entries in its fd folder, held the pty-bridge processes under it that live, and zombies its
@@ -32,7 +32,7 @@ const bootOf = (dir) => startOf(dir, 1);
 
 function hostOf(dir, procs, socket, parent) {
   const mine = (p) => (socket ? p.args.includes(socket) : p.ppid === parent);
-  const host = (procs || []).find((p) => p.state !== 'Z' && p.args.some((a) => path.basename(a) === 'session-host.js') && mine(p));
+  const host = (procs || []).find((p) => p.state !== 'Z' && p.args.some((a) => /^session-host\.[jt]s$/.test(path.basename(a))) && mine(p));
   if (!host) return null;
   const stat = statOf(dir, host.pid), kids = procs.filter((p) => p.ppid === host.pid);
   let openFiles = null;

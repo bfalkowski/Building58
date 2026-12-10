@@ -1,4 +1,4 @@
-// The warning under the room bar when the global hooks run office-hook.js from another checkout than the
+// The warning under the room bar when the global hooks run office-hook.ts from another checkout than the
 // relay's own (T-57). It shows the command to run, never the key, and goes away once they match.
 'use strict';
 const fs = require('fs');
@@ -23,16 +23,16 @@ pageTest('the room bar warns about hooks from another checkout, with the command
   await p.open();
   assert.strictEqual(await p.page.locator('#cc-hooks-warn').isVisible(), false, 'no global hooks, no warning');
 
-  settings('/old/building58-worker-sessions/relay/office-hook.js');
+  settings('/old/building58-worker-sessions/relay/office-hook.ts');
   const warn = p.page.locator('#cc-hooks-warn');
   await warn.waitFor();  // the panel reads /terminals every 2 seconds
   const text = await warn.innerText();
-  assert.match(text, /\/old\/building58-worker-sessions\/relay\/office-hook\.js/);
+  assert.match(text, /\/old\/building58-worker-sessions\/relay\/office-hook\.ts/);
   assert.ok(text.includes('cd ' + fs.realpathSync(ROOT) + ' && RELAY_KEY=<your relay key> bun run office:hooks'), text);
   assert.ok(!(await p.page.content()).includes('secret-hook-key'), 'the key never reaches the page');
   assert.strictEqual(await p.page.locator('#office-notes #cc-hooks-warn').count(), 1, 'it shows once, under the room bar');
 
-  settings(path.join(ROOT, 'relay', 'office-hook.js'));
+  settings(path.join(ROOT, 'relay', 'office-hook.ts'));
   await until(p, () => document.getElementById('cc-hooks-warn').hidden);
   assert.deepStrictEqual(p.errors, []);
 });

@@ -1,5 +1,5 @@
-// Which routes a session's own token reaches, as a pure function: relay/server.js asks it for each
-// request with a token, and relay/openapi.js asks it for each operation, so docs/openapi.json says which
+// Which routes a session's own token reaches, as a pure function: relay/server.ts asks it for each
+// request with a token, and relay/openapi.ts asks it for each operation, so docs/openapi.json says which
 // tokens reach a route from the same rule the relay keeps. A route a token reaches may still refuse it,
 // such as a priority without its switch. rest is the path under /channels/{channel}, and seat is true
 // for a session that is a seat in a game round.

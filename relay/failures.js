@@ -28,7 +28,7 @@ const mainCi = require('./main-ci.js');
 const { oneLine } = require('./clean.ts');
 const plan = require('./failures-plan.ts');
 
-const CLI = path.join(__dirname, 'ticket.js');
+const CLI = path.join(__dirname, 'ticket.ts');
 const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/(\d+)$/;
 const TICKET = /^[\w-]{1,64}$/;
 const RELAY = { role: 'relay', who: 'the relay' };
@@ -158,7 +158,7 @@ function leadLines(channel) {
     if (fresh.length) {
       const who = [...new Set(fresh.map((p) => p.from))];
       const others = blocked.filter((b) => b.dev && !who.includes(chat.nameOf(b.dev))).map((b) => chat.nameOf(b.dev));
-      line += ' New posts from ' + who.join(', ') + '. Read them with ticket.js chat ' + room.name + '. If one has a fix that passes, tell ' + (others.length ? others.join(', ') : 'the other blocked Devs') + ' by name to take it or stop theirs, and ask for the review of that PR first.';
+      line += ' New posts from ' + who.join(', ') + '. Read them with ticket.ts chat ' + room.name + '. If one has a fix that passes, tell ' + (others.length ? others.join(', ') : 'the other blocked Devs') + ' by name to take it or stop theirs, and ask for the review of that PR first.';
     }
     const quiet = blocked.filter((b) => b.dev && !room.posts.some((p) => p.from === chat.nameOf(b.dev))).map((b) => chat.nameOf(b.dev));
     if (quiet.length) line += ' Not posted yet: ' + quiet.join(', ') + '. Check each one.';

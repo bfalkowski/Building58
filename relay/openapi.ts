@@ -5,16 +5,17 @@
 // and that real answers fit their schemas (docs/constitution.md, article 15).
 // Each operation's tag comes from the first part of its path, and TAGS gives each one the name and
 // line the docs show, so a new group of routes needs its own entry there.
-//   bun relay/openapi.js           writes docs/openapi.json
-//   bun relay/openapi.js --check   exits 1 if docs/openapi.json is out of date
-'use strict';
-const fs = require('fs');
-const path = require('path');
+//   bun relay/openapi.ts           writes docs/openapi.json
+//   bun relay/openapi.ts --check   exits 1 if docs/openapi.json is out of date
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import path from 'path';
 const { SCHEMAS, REQUESTS, RESPONSES, ref } = require('./api-schemas.js');
-const { tokenReaches } = require('./token-routes.ts');
+import { tokenReaches } from './token-routes.ts';
 
-const ROOT = path.join(__dirname, '..');
-const PAGE = path.join(__dirname, 'api-routes.json');
+const ROOT = path.join(import.meta.dirname, '..');
+const PAGE = path.join(import.meta.dirname, 'api-routes.json');
 const OUT = path.join(ROOT, 'docs', 'openapi.json');
 const VERSION = 'unversioned';
 
@@ -65,7 +66,7 @@ const SEGMENT_TAG = { rounds: 'games', play: 'games', resume: 'pause', rerun: 'f
 function tagOf(r) {
   const part = r.section === 'calls' ? 'calls' : r.path.split('/')[3];
   const key = SEGMENT_TAG[part] || part;
-  if (!TAGS[key]) throw new Error('No tag for ' + r.method + ' ' + r.path + '. Add "' + key + '" to TAGS in relay/openapi.js.');
+  if (!TAGS[key]) throw new Error('No tag for ' + r.method + ' ' + r.path + '. Add "' + key + '" to TAGS in relay/openapi.ts.');
   return TAGS[key][0];
 }
 
@@ -73,7 +74,7 @@ function paramOf(name, full) {
   const before = full.slice(0, full.indexOf('{' + name + '}')).split('/').filter(Boolean);
   const key = PARAMS[before[before.length - 1] + '/' + name] ? before[before.length - 1] + '/' + name : name;
   const p = PARAMS[key];
-  if (!p) throw new Error('No pattern for {' + name + '} in ' + full + '. Add it to PARAMS in relay/openapi.js.');
+  if (!p) throw new Error('No pattern for {' + name + '} in ' + full + '. Add it to PARAMS in relay/openapi.ts.');
   return { name, in: 'path', required: true, description: p.description, schema: { type: 'string', pattern: p.pattern } };
 }
 
@@ -86,7 +87,7 @@ const SAMPLE = { channel: 'c', page: '1', name: 'general', seat: 'S1', pid: '1' 
 const sample = (p) => p.replace(/\{(\w+)\}/g, (_, k) => (k === 'id' && /terminals\/\{id\}/.test(p) ? '000000000000' : k === 'id' && /tasks\/\{id\}|checkouts\/\{id\}/.test(p) ? '000000' : k === 'id' && /rounds\/\{id\}/.test(p) ? '00000000' : k === 'id' && /commands\/\{id\}/.test(p) ? '00000000-0000-0000-0000-000000000000' : k === 'id' ? 'T-1' : k === 'role' ? (p.includes('measures') || p.includes('report') ? null : 'coo') : SAMPLE[k]));
 function tokensOf(r) {
   if (!r.path.startsWith('/channels/{channel}/')) return [];
-  const rest = r.path.slice('/channels/{channel}'.length), out = [];
+  const rest = r.path.slice('/channels/{channel}'.length), out: any[] = [];
   for (const [who, agent] of ROLES) {
     const roles = rest.includes('{role}') ? ['coo', 'security'] : [null];
     if (roles.some((role) => tokenReaches(agent, r.method, (role ? rest.replace('{role}', role) : rest).replace(/\{\w+\}/g, (m) => sample(m)), false))) out.push(who);
@@ -104,7 +105,7 @@ function operation(r) {
   const success = /\/keys$/.test(r.path) ? { description: 'Switches to a WebSocket: each text message is typed into the session as keys.' }
     : stream ? { description: 'A stream of server-sent events, open until either side closes it.', content: { 'text/event-stream': { schema: { type: 'string' } } } }
     : { description: 'Done.', content: { 'application/json': { schema: ref(RESPONSES[key] || 'Ok') } } };
-  const op = {
+  const op: Record<string, any> = {
     tags: [tagOf(r)],
     summary: words(r.name),
     description: r.about + (r.path === '/health' ? '' : '\n\nTokens: ' + (tokens.length ? 'the relay key, and the token of ' + tokens.join(', ') + '. A route a token reaches can still refuse it, as the description says.' : 'the relay key only.')),
@@ -120,7 +121,7 @@ function operation(r) {
 }
 
 function build(routes) {
-  const paths = {};
+  const paths: Record<string, any> = {};
   for (const r of routes) {
     const at = paths[r.path] = paths[r.path] || {}, m = r.method.toLowerCase();
     if (at[m]) throw new Error(r.method + ' ' + r.path + ' is in relay/api-routes.json twice.');
@@ -136,8 +137,8 @@ function build(routes) {
     },
     servers: [{ url: 'http://localhost:8787', description: 'The relay on this computer. bun run office starts it on 8787.' }],
     security: [{ relayKey: [] }, { relayKeyQuery: [] }, { relayKeyCookie: [] }, { sessionToken: [] }],
-    tags: Object.values(TAGS).filter(([name]) => Object.values(paths).some((o) => Object.values(o).some((x) => x.tags[0] === name))).map(([name, description]) => ({ name, description })),
-    paths: Object.fromEntries(Object.entries(paths).sort(([a], [b]) => a.localeCompare(b))),
+    tags: Object.values<any>(TAGS).filter(([name]) => Object.values<any>(paths).some((o) => Object.values<any>(o).some((x) => x.tags[0] === name))).map(([name, description]) => ({ name, description })),
+    paths: Object.fromEntries(Object.entries<any>(paths).sort(([a], [b]) => a.localeCompare(b))),
     components: {
       securitySchemes: {
         relayKey: { type: 'http', scheme: 'bearer', description: 'The relay key, RELAY_KEY: Authorization: Bearer <key>.' },
@@ -155,15 +156,15 @@ function build(routes) {
 
 const render = () => JSON.stringify(build(JSON.parse(fs.readFileSync(PAGE, 'utf8'))), null, 2) + '\n';
 
-if (require.main === module) {
+if (import.meta.main) {
   const want = render();
   if (process.argv.includes('--check')) {
     const have = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
     if (have !== want) { console.error('docs/openapi.json is out of date. Run bun run openapi.'); process.exit(1); }
   } else {
     fs.writeFileSync(OUT, want);
-    console.log('Wrote docs/openapi.json, ' + Object.values(JSON.parse(want).paths).reduce((n, o) => n + Object.keys(o).length, 0) + ' operations.');
+    console.log('Wrote docs/openapi.json, ' + Object.values<any>(JSON.parse(want).paths).reduce((n, o) => n + Object.keys(o).length, 0) + ' operations.');
   }
 }
 
-module.exports = { VERSION, build, render, OUT, PAGE, TAGS };
+export { VERSION, build, render, OUT, PAGE, TAGS };

@@ -33,7 +33,7 @@ const stuckLog = require('./stuck.js');
 const GRACE = () => config.get('cooGraceSeconds') * 1000;
 const MAX_HANDS = 500, MAX_EVENTS = 200, MAX_REPORTS = 20, MAX_REPORT = 20000, RECENT = 10;
 const ROOT = path.join(import.meta.dirname, '..');
-const CLI = path.join(import.meta.dirname, 'ticket.js');
+const CLI = path.join(import.meta.dirname, 'ticket.ts');
 
 let store = {};
 store = files.load(FILE, {}, files.isRecord);

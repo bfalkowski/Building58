@@ -16,11 +16,11 @@
 // While RELAY_ROLLBACK=1, it takes main forward one merge at a time instead. A merge that changes no
 // relay file goes in at once and is checked on this relay. One that changes relay files restarts the
 // relay, and the next relay carries the loop on once the supervisor's check passes (begin, called from
-// relay/server.js). The loop stops at the first failed check, at its limit, or when the person stops it
+// relay/server.ts). The loop stops at the first failed check, at its limit, or when the person stops it
 // between steps (relay/update-steps.js).
 //
 // Before it pulls, it type-checks the commit it would pull against that commit's tsc-baseline.json, in a
-// worktree, so the folder does not move (relay/typecheck.js, checkCommit). When the check fails it refuses
+// worktree, so the folder does not move (relay/typecheck.ts, checkCommit). When the check fails it refuses
 // with type_check_failed and the reasons, and the folder and the relay stay as they were. A newer commit
 // fetched while an update waits joins it only when it passes the check too; when it fails, the update that
 // waits keeps the commit it had and says why. One merge at a time checks each merge before it goes in, and
@@ -46,7 +46,7 @@ const hostLink = require('./host-link.js');
 const rollback = require('./rollback.js');
 const steps = require('./update-steps.js');
 const { installIfLockChanged } = require('./install-deps.js');
-const typecheck = require('./typecheck.js');
+const typecheck = require('./typecheck.ts');
 const config = require('./config.js');
 const updates = require('./updates.js');
 const state = require('./state.ts');
@@ -176,7 +176,7 @@ async function typeRefusal(to, ctx) {
   if (found.skipped) { ctx.log('Update: no type check, since ' + found.skipped); return null; }
   if (!found.problems.length) return null;
   const more = found.problems.length > 3 ? '; and ' + (found.problems.length - 3) + ' more' : '';
-  return { ok: false, error: 'type_check_failed', problems: found.problems.slice(0, 20).map((p) => oneLine(p, 300)), message: 'Update will not pull ' + to.slice(0, 7) + ', since it fails the type check (relay/typecheck.js): ' + oneLine(found.problems.slice(0, 3).join('; '), 600) + more + '. Fix main first. The relay\'s folder is as it was.' };
+  return { ok: false, error: 'type_check_failed', problems: found.problems.slice(0, 20).map((p) => oneLine(p, 300)), message: 'Update will not pull ' + to.slice(0, 7) + ', since it fails the type check (relay/typecheck.ts): ' + oneLine(found.problems.slice(0, 3).join('; '), 600) + more + '. Fix main first. The relay\'s folder is as it was.' };
 }
 
 function restartWhenQuiet(ctx, channel) {

@@ -1,5 +1,5 @@
 // A session's token claims no other session's id: its SessionStart may move its own desk only to an id no other desk holds,
-// and its later hooks move no other desk (relay/server.js, relay/terminal.js noteHook).
+// and its later hooks move no other desk (relay/server.ts, relay/terminal.js noteHook).
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');

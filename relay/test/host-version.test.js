@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const host = require('../session-host.js');
+const host = require('../session-host.ts');
 const { relay, until } = require('./helpers.js');
 
 function fakeHost(version) {

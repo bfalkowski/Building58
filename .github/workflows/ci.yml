@@ -87,7 +87,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run lint
       # tsc --noEmit over relay/, office/ and shared/, against the per-file counts in tsc-baseline.json
-      # (relay/typecheck.js). A new type error fails here, and so does a count that went down but was not lowered.
+      # (relay/typecheck.ts). A new type error fails here, and so does a count that went down but was not lowered.
       - name: type check
         run: bun run typecheck
       - name: tests

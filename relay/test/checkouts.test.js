@@ -464,7 +464,7 @@ test('automatic PR review', async (t) => {
     assert.strictEqual(refs(), '');
   });
   await t.test('a follow-up review starts only when a push moved the PR, however the push was written (T-70)', async () => {
-    const { pushedIn } = require('../office-hook.js');
+    const { pushedIn } = require('../office-hook.ts');
     const terminals = async () => (await R.call('GET', '/terminals')).body.terminals.length;
     // The way the T-21 Dev pushed to PR 35: quiet, and piped, so the exit status is hidden too.
     const push = (to) => {

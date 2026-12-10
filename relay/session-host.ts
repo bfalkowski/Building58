@@ -24,22 +24,21 @@
 //                  { op: 'out', id, data (base64) }, { op: 'exit', id, code },
 //                  { op: 'jobs', id, count, since, stuck: [{ pid, command, since }] }  when the commands its
 //                  claude started and that still run change, or one becomes stuck (relay/jobs.ts). jobs in the list is the last of these, or null.
-'use strict';
-const { spawn } = require('child_process');
-const fs = require('fs');
-const net = require('net');
-const os = require('os');
-const path = require('path');
-const jobs = require('./jobs.ts');
+import { spawn } from 'child_process';
+import fs from 'fs';
+import net from 'net';
+import os from 'os';
+import path from 'path';
+import * as jobs from './jobs.ts';
 
 const KEEP = 256 * 1024;
-const BRIDGE = path.join(__dirname, 'pty-bridge.py');
+const BRIDGE = path.join(import.meta.dirname, 'pty-bridge.py');
 const ENDING = 3000;
 const VERSION = 3;
 const OPS = { list: 1, spawn: 1, write: 1, resize: 1, hangup: 1, kill: 1, end: 3 };
 
 function serve(socket) {
-  const sessions = new Map();
+  const sessions = new Map<any, any>();
   let client = null;
   const send = (msg) => { if (client && !client.destroyed) client.write(JSON.stringify(msg) + '\n'); };
 
@@ -57,7 +56,7 @@ function serve(socket) {
     child.stdio[3].on('error', () => {});
     child.stdout.on('data', out);
     child.stderr.on('data', out);
-    child.on('error', (err) => out(Buffer.from('\r\nCould not start the terminal: ' + (err.code === 'ENOENT' ? 'python3 was not found.' : err.message) + '\r\n')));
+    child.on('error', (err: any) => out(Buffer.from('\r\nCould not start the terminal: ' + (err.code === 'ENOENT' ? 'python3 was not found.' : err.message) + '\r\n')));
     child.on('close', (code) => {
       s.exited = true; s.code = code;
       if (client && !client.destroyed) { send({ op: 'exit', id: s.id, code }); sessions.delete(s.id); }
@@ -118,7 +117,7 @@ function serve(socket) {
 function launch() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-host-'));
   const socket = path.join(dir, 'host.sock');
-  const child = spawn(process.execPath, [__filename, socket], { stdio: ['pipe', 'pipe', 'inherit'], detached: true });
+  const child = spawn(process.execPath, [import.meta.filename, socket], { stdio: ['pipe', 'pipe', 'inherit'], detached: true });
   child.stdin.on('error', () => {});
   const ready = new Promise((resolve) => {
     child.stdout.once('data', () => resolve(true));
@@ -133,6 +132,6 @@ function launch() {
   return { socket, child, ready, stop };
 }
 
-if (require.main === module) serve(process.argv[2]);
+if (import.meta.main) serve(process.argv[2]);
 
-module.exports = { launch, VERSION, OPS };
+export { launch, VERSION, OPS };

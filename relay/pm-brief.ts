@@ -4,13 +4,13 @@ import { WORDING_TICKET } from './autopilot-plan.ts';
 
 function pmBrief({ idea, mayOrder, notes, cli, skills }) {
   const order = mayOrder
-    ? 'Then run ticket.js list, place each new ticket among the Triage and Ready ones of its priority with ticket.js order ID --before ID (or --after ID), and reorder Triage and Ready tickets with ticket.js priority ID high|normal|low and order. Leave a ticket marked set by the person as it is. ' +
+    ? 'Then run ticket.ts list, place each new ticket among the Triage and Ready ones of its priority with ticket.ts order ID --before ID (or --after ID), and reorder Triage and Ready tickets with ticket.ts priority ID high|normal|low and order. Leave a ticket marked set by the person as it is. ' +
       'A person approves your tickets, so stop once they are filed and ordered, and end with one short list: what you changed and why. '
-    : 'Do not run ticket.js priority or order: the person has not let you. A person approves your tickets, so stop once they are filed, and end with one short list: what you filed, and the order you recommend and why. ';
+    : 'Do not run ticket.ts priority or order: the person has not let you. A person approves your tickets, so stop once they are filed, and end with one short list: what you filed, and the order you recommend and why. ';
   return ('You are the product manager for this repo. Do not change any code, commit, or open a pull request. ' +
     'First read CLAUDE.md and docs/constitution.md, each if there is one. ' + notes + 'Then split the idea below into tickets, each one pull request for one developer. ' +
     'Write each body in four parts: What to build (the behavior the user sees), Acceptance criteria (each checked on its own, naming the seams to test at), Blocked by (tickets it waits for, or none), Out of scope. Describe behavior, not file paths. ' +
-    'File each with: bun ' + cli + ' create "Title" --body - <<\'EOF\', the body, then EOF; before << add --priority high, normal or low on each, --kind docs, tests, bug or feature (or another that ticket.js kinds lists) on every ticket, which the GitHub store shows as the label kind:KIND on its issue and PR, and --blocked-by ID,ID if one waits for others. ' +
+    'File each with: bun ' + cli + ' create "Title" --body - <<\'EOF\', the body, then EOF; before << add --priority high, normal or low on each, --kind docs, tests, bug or feature (or another that ticket.ts kinds lists) on every ticket, which the GitHub store shows as the label kind:KIND on its issue and PR, and --blocked-by ID,ID if one waits for others. ' +
     'When one ticket is too big and you split it into parts, file every later part yourself, in the same run, each with bun ' + cli + ' create and --blocked-by the part before it, and link them in your note. Never leave a later part only in a note: a ticket whose PR says "part 1 of N" does not close until the later parts are tickets. ' +
     'File code tickets without changes to CLAUDE.md or docs/constitution.md: only a person merges a PR that changes them, so the code would wait too. ' +
     'Gather wording changes to those two files into one open ticket, the one in Triage or Ready whose title starts with "' + WORDING_TICKET + '", not one ticket per change: add each change to its body with bun ' + cli + ' edit ID --body - <<\'EOF\', the whole body, then EOF, keeping what is there. If none is open, file "' + WORDING_TICKET + '". If create says Already filed because that title has started or was rejected, file it as "' + WORDING_TICKET + ', " and today\'s date, with --blocked-by the started one if it started. If the dated title also started or was rejected the same day, add a number after the date, such as "' + WORDING_TICKET + ', " and today\'s date and " 2", then " 3", until create does not say Already filed. ' +
@@ -29,7 +29,7 @@ function standingBrief({ mayOrder, notes, cli, skills }) {
     'First read CLAUDE.md and docs/constitution.md, each if there is one. ' + notes +
     'Then wait. The room types a brief to you before it starts a ticket, and now and then to sort the Board. Answer each one the way it says, with bun ' + cli + '. ' +
     'When the person gives you an idea, split it into tickets, each one pull request for one developer, and file them with bun ' + cli + ' create. ' +
-    (mayOrder ? 'You may order Triage and Ready tickets. ' : 'Do not run ticket.js priority or order: the person has not let you. ') +
+    (mayOrder ? 'You may order Triage and Ready tickets. ' : 'Do not run ticket.ts priority or order: the person has not let you. ') +
     'Order work by the goal: stronger checks first, then fewer decisions for the person, then a truer room, then looks. ' +
     skills).replace(/\s+/g, ' ').trim();
 }

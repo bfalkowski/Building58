@@ -114,9 +114,9 @@ test('the PM sets priority and order only with the switch on, only in Triage or 
     assert.strictEqual((await prio(ids.Started, 'high')).status, 409, 'the person still gets 409 on a started ticket');
   });
 
-  await t.test('ticket.js priority and order work for the PM', async () => {
+  await t.test('ticket.ts priority and order work for the PM', async () => {
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: pmT['X-Office-Token'] };
-    const cli = (...args) => execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.js'), ...args], { env, encoding: 'utf8' });
+    const cli = (...args) => execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.ts'), ...args], { env, encoding: 'utf8' });
     assert.match(cli('priority', ids.A, 'high'), new RegExp('^Priority: ' + ids.A + ' {2}high {2}A'));
     assert.match(cli('priority', ids.A, 'high'), new RegExp('^Already high, nothing changed: ' + ids.A), 'a priority it already has');
     assert.match(cli('order', ids.C, '--before', ids.B), new RegExp('^Placed: ' + ids.C + ' {2}before ' + ids.B));
@@ -125,7 +125,7 @@ test('the PM sets priority and order only with the switch on, only in Triage or 
     const line = (id) => cli('list').split('\n').find((l) => l.startsWith(id + '  '));
     assert.match(line(ids.B), /\(set by the person\)$/, 'the person placed B');
     assert.doesNotMatch(line(ids.C), /set by the person/, 'the PM placed C');
-    assert.throws(() => execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.js'), 'priority', ids.Done, 'low'], { env, encoding: 'utf8', stdio: 'pipe' }), /Triage or Ready/);
+    assert.throws(() => execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.ts'), 'priority', ids.Done, 'low'], { env, encoding: 'utf8', stdio: 'pipe' }), /Triage or Ready/);
   });
 
   await t.test('only the newest running PM may set the order', async () => {
@@ -210,7 +210,7 @@ test('the PM\'s brief asks for a priority on each ticket, and orders the work on
     // T-239: wording changes to CLAUDE.md and the constitution gather in one ticket, apart from code tickets.
     assert.match(brief, /File code tickets without changes to CLAUDE\.md or docs\/constitution\.md/, name);
     assert.ok(brief.includes('into one open ticket, the one in Triage or Ready'), name + ': one grouped ticket');
-    assert.match(brief, /ticket\.js edit ID --body -/, name + ': it adds to the open one');
+    assert.match(brief, /ticket\.ts edit ID --body -/, name + ': it adds to the open one');
     assert.ok(brief.includes('the one in Triage or Ready whose title starts with "CLAUDE.md and constitution updates"'), name + ': a dated one counts too');
     assert.match(brief, /If create says Already filed because that title has started or was rejected, file it as "CLAUDE\.md and constitution updates, " and today's date/, name + ': a rejected title does not stop the next one');
     assert.ok(brief.includes('If the dated title also started or was rejected the same day, add a number after the date'), name + ': a same-day collision gets a number');
@@ -219,11 +219,11 @@ test('the PM\'s brief asks for a priority on each ticket, and orders the work on
   assert.ok(on.endsWith('The idea: ' + long), 'the whole brief arrived, idea last');
   assert.ok(off.endsWith('The idea: An idea while off'));
 
-  assert.ok(on.includes('ticket.js order ID --before ID'), 'on: it places new tickets');
+  assert.ok(on.includes('ticket.ts order ID --before ID'), 'on: it places new tickets');
   assert.ok(on.includes('reorder Triage and Ready tickets'), 'on: it reorders Triage and Ready');
   assert.ok(on.includes('Leave a ticket marked set by the person as it is'), 'on: it does not undo the person');
   assert.ok(on.includes('what you changed and why'), 'on: it says what it changed');
-  assert.ok(off.includes('Do not run ticket.js priority or order'), 'off: it does not try the commands');
+  assert.ok(off.includes('Do not run ticket.ts priority or order'), 'off: it does not try the commands');
   assert.ok(off.includes('the order you recommend'), 'off: it recommends an order');
   assert.doesNotMatch(off, /order ID --before/);
   assert.notStrictEqual(on.slice(0, on.indexOf('The idea:')), off.slice(0, off.indexOf('The idea:')));

@@ -34,7 +34,7 @@
       "count": 2
     }
   },
-  "relay/office-hook.js": {
+  "relay/office-hook.ts": {
     "local/no-comments": {
       "count": 3
     }
@@ -49,12 +49,7 @@
       "count": 1
     }
   },
-  "relay/server.js": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
-  "relay/session-host.js": {
+  "relay/session-host.ts": {
     "local/no-comments": {
       "count": 4
     }
@@ -64,7 +59,7 @@
       "count": 1
     }
   },
-  "relay/status-line.js": {
+  "relay/status-line.ts": {
     "local/no-comments": {
       "count": 2
     }
@@ -84,7 +79,7 @@
       "count": 1
     }
   },
-  "relay/world.js": {
+  "relay/world.ts": {
     "local/no-comments": {
       "count": 1
     }

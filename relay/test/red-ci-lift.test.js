@@ -1,4 +1,4 @@
-// When CI goes red under a merge verdict, the Dev is told once and one jam is logged (relay/autopilot.js tellRedCi, relay/push-hold.js).
+// When CI goes red under a merge verdict, the Dev is told once and one jam is logged (relay/autopilot.js tellRedCi, relay/push-hold.ts).
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -13,7 +13,7 @@ test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 const autopilot = require('../autopilot.js');
 const delivery = require('../delivery.js');
 const jams = require('../jams.js');
-const hold = require('../push-hold.js');
+const hold = require('../push-hold.ts');
 
 test('the Dev is told CI is red once, and one push-hold-red-ci jam is logged', () => {
   const repo = path.join(home, 'repo');

@@ -33,11 +33,11 @@ function fakeProc({ held = 7, zombies = 0, socket = SOCKET } = {}) {
   fs.writeFileSync(dir + '/stat', 'cpu  1 2 3 4\nbtime ' + BTIME + '\n');
   fs.writeFileSync(dir + '/meminfo', 'MemTotal:       16777216 kB\n');
   proc(dir, 1, { comm: 'node', args: ['node', 'relay/supervisor.js'], ppid: 0, rssKb: 50 * 1024, start: 6000 });
-  proc(dir, 50, { comm: 'node', args: ['node', '/app/relay/session-host.js', socket], ppid: 1, rssKb: 85 * 1024, hwmKb: 101 * 1024, cpuTicks: 36000, start: 7000, fds: 48 });
+  proc(dir, 50, { comm: 'node', args: ['node', '/app/relay/session-host.ts', socket], ppid: 1, rssKb: 85 * 1024, hwmKb: 101 * 1024, cpuTicks: 36000, start: 7000, fds: 48 });
   for (let i = 0; i < held; i++) proc(dir, 100 + i, { comm: 'python3', args: ['python3', '/app/relay/pty-bridge.py', '80'], ppid: 50, rssKb: 9 * 1024 });
   for (let i = 0; i < zombies; i++) proc(dir, 200 + i, { comm: 'claude', ppid: 50, state: 'Z' });
   proc(dir, 300, { comm: 'python3', args: ['python3', '/app/relay/pty-bridge.py', '80'], ppid: 1, rssKb: 9 * 1024 });
-  proc(dir, 301, { comm: 'node', args: ['node', '/app/relay/session-host.js', '/tmp/office-host-other/host.sock'], ppid: 2, rssKb: 40 * 1024 });
+  proc(dir, 301, { comm: 'node', args: ['node', '/app/relay/session-host.ts', '/tmp/office-host-other/host.sock'], ppid: 2, rssKb: 40 * 1024 });
   return dir;
 }
 
@@ -188,7 +188,7 @@ test('the route answers uptime, the live session host row and a restart read as 
   assert.deepStrictEqual(h.restarts, [{ at: new Date(boot).toISOString(), cause: 'oom' }]);
   assert.strictEqual(h.uptime.containerSince, new Date(boot).toISOString());
   assert.strictEqual(h.uptime.reloads, 0);
-  assert.deepStrictEqual(h.uptime.versions, { relay: require('../session-host.js').VERSION, host: require('../session-host.js').VERSION, differs: false });
+  assert.deepStrictEqual(h.uptime.versions, { relay: require('../session-host.ts').VERSION, host: require('../session-host.ts').VERSION, differs: false });
   assert.ok(h.uptime.hostSince, 'the host the supervisor started is found in /proc');
   assert.strictEqual(h.host.socketAnswers, true);
   assert.strictEqual(h.host.held, h.host.relayHolds);

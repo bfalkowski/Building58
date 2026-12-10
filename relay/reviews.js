@@ -46,10 +46,10 @@
 // switches, the counts and the commit each PR's last review read are
 // kept in RELAY_REVIEWS_FILE, so a restart keeps them.
 //
-// The Lead asks for a review (T-98): POST /reviews/lead with { pr }, from ticket.js review, while the person's
+// The Lead asks for a review (T-98): POST /reviews/lead with { pr }, from ticket.ts review, while the person's
 // switch Let the Lead start reviews is on (off by default, article 5), or while Autopilot is on whatever the
 // switch says (T-333; autopilot.follows, from relay/autopilot.js, says it is on). Only the Lead's token reaches it
-// (relay/server.js); the person's key gets 403, since the page has Get a review. It is the review Get a review
+// (relay/server.ts); the person's key gets 403, since the page has Get a review. It is the review Get a review
 // starts on a session with a PR: the same checkouts.create, brief and verdict ask, in its own checkout, and the
 // reviewer posts and leaves. The relay refuses a PR that is no task's, one that a reviewer is reviewing or is
 // about to, an ask with no desk free, and a PR that has had MAX_AUTO_REVIEWS. The Lead's reviews count in the
@@ -603,7 +603,7 @@ async function handle(req, res, channel, rest, rctx) {
   if (deny) { rctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { rctx.problem(res, 404, 'terminal_off', 'Automatic reviews need the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
   if (lead) {
-    if (!rctx.agent) { rctx.problem(res, 403, 'forbidden', 'Only the Lead asks here, with ticket.js review. Press Get a review on a session instead.'); return true; }
+    if (!rctx.agent) { rctx.problem(res, 403, 'forbidden', 'Only the Lead asks here, with ticket.ts review. Press Get a review on a session instead.'); return true; }
     const [status, out] = await leadReview(channel, await rctx.readJson(req), rctx.agent);
     rctx.send(res, status, out);
     return true;

@@ -1,5 +1,5 @@
 'use strict';
-// What bun run office prints about the hooks (T-191). It runs the real relay/office.js against a
+// What bun run office prints about the hooks (T-191). It runs the real relay/office.ts against a
 // stand-in relay that says a room page is on screen, so the script prints its hint and exits.
 // The default room is told how to add the hooks, without the key. A second room is told not to.
 // When no page is on screen, the link it prints has a placeholder, and only the browser gets the key.
@@ -27,7 +27,7 @@ function standIn() {
 function runOffice(env) {
   return new Promise((resolve) => {
     const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(RELAY_|OFFICE_|CHANNEL$)/.test(k)));
-    execFile(process.execPath, [path.join(ROOT, 'relay', 'office.js')], { env: Object.assign(clean, { RELAY_KEY: KEY, OPEN_CMD: 'true' }, env), timeout: 20000 }, (err, stdout, stderr) => resolve({ code: err ? err.code : 0, out: stdout + stderr }));
+    execFile(process.execPath, [path.join(ROOT, 'relay', 'office.ts')], { env: Object.assign(clean, { RELAY_KEY: KEY, OPEN_CMD: 'true' }, env), timeout: 20000 }, (err, stdout, stderr) => resolve({ code: err ? err.code : 0, out: stdout + stderr }));
   });
 }
 
@@ -52,9 +52,9 @@ test('the default room is told how to add the hooks, with a placeholder for the 
   for (const url of ['http://localhost:8787', 'http://127.0.0.1:8787']) {
     assert.ok(isDefaultOffice(url, DEFAULT_DIR), url);
     const hint = hookHint(url, DEFAULT_DIR, 'office');
-    assert.match(hint, /OFFICE_RELAY_KEY=<your relay key> bun relay\/office-hook\.js --install/);
+    assert.match(hint, /OFFICE_RELAY_KEY=<your relay key> bun relay\/office-hook\.ts --install/);
   }
-  assert.match(hookHint('http://localhost:8787', DEFAULT_DIR, 'my project'), /office-hook\.js --install --channel 'my project'$/);
+  assert.match(hookHint('http://localhost:8787', DEFAULT_DIR, 'my project'), /office-hook\.ts --install --channel 'my project'$/);
   assert.ok(!isDefaultOffice('http://localhost:8790', DEFAULT_DIR));
   assert.ok(!isDefaultOffice('http://example.com:8787', DEFAULT_DIR));
 });

@@ -11,7 +11,7 @@ const delivery = require('./delivery.js');
 const { managerBrief } = require('./manager-brief.js');
 
 const seatFolder = require('./seat-folder.ts');
-const CLI = path.join(__dirname, 'ticket.js');
+const CLI = path.join(__dirname, 'ticket.ts');
 const RETRY_MS = Number(process.env.RELAY_MANAGER_SEAT_RETRY_MS) >= 1 ? Number(process.env.RELAY_MANAGER_SEAT_RETRY_MS) : 5000;
 const MAX_WAIT_MS = 60 * 1000;
 const STABLE_MS = Number(process.env.RELAY_MANAGER_SEAT_STABLE_MS) >= 1 ? Number(process.env.RELAY_MANAGER_SEAT_STABLE_MS) : 30 * 1000;

@@ -53,7 +53,7 @@ test('the ticket itself is never its own duplicate', () => {
   assert.deepStrictEqual(likelyTwins(Object.assign({}, me), [me]), []);
 });
 
-test('filing warns about likely duplicates and still files, through the relay and ticket.js', async (tt) => {
+test('filing warns about likely duplicates and still files, through the relay and ticket.ts', async (tt) => {
   const R = await H.relay({});
   tt.after(R.stop);
   const repo = H.makeRepo(R.home);
@@ -69,13 +69,13 @@ test('filing warns about likely duplicates and still files, through the relay an
   const worker = (await R.call('POST', '/terminals', { cwd: repo })).body;
   const token = await H.until(() => { try { return H.sessionToken(worker.sessionId); } catch (e) { return null; } }, 'the session');
   const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token };
-  const out = execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.js'), 'create', 'The github store test hangs', '--body', 'tickets.test.js never ends.', '--priority', 'normal', '--kind', 'bug'], { env, encoding: 'utf8' });
+  const out = execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.ts'), 'create', 'The github store test hangs', '--body', 'tickets.test.js never ends.', '--priority', 'normal', '--kind', 'bug'], { env, encoding: 'utf8' });
   assert.match(out, /^Filed: \S+ {2}The github store test hangs/);
   assert.match(out, new RegExp('Likely duplicates? of open tickets:\\n  ' + first.id + ' {2}tickets\\.test\\.js hangs on the github store {2}\\(ready\\)'));
   assert.match(out, /@Lead/, 'says how to stop it: ask the Lead to reject one');
   assert.match(out, /its own ticket channel/, 'names the channel a session has');
   assert.match(out, /tells the person, or says so in its PR/, 'and what to do with no channel');
-  const quiet = execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.js'), 'create', 'Name each desk', '--body', 'A plate on each desk.', '--priority', 'normal', '--kind', 'feature'], { env, encoding: 'utf8' });
+  const quiet = execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.ts'), 'create', 'Name each desk', '--body', 'A plate on each desk.', '--priority', 'normal', '--kind', 'feature'], { env, encoding: 'utf8' });
   assert.doesNotMatch(quiet, /Likely/);
 });
 

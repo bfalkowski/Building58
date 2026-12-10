@@ -131,13 +131,13 @@ test('the task\'s own Dev proposes to close its ticket as not needed', async (t)
   await t.test('the Dev brief names the command, and the command asks for a commit and a reason', async () => {
     const sixth = await file('Brief check'), got = await begin(sixth);
     const seen = await H.until(async () => { const text = (await R.screen(got.task.owner.terminal)).replace(/\s+/g, ' '); return /GOT\[Your task is to build/.test(text) && text; }, 'the brief typed');
-    assert.match(seen, /ticket\.js not-needed \S+ --commit <sha> --why/);
+    assert.match(seen, /ticket\.ts not-needed \S+ --commit <sha> --why/);
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: got.token['X-Office-Token'] };
-    const run = (args) => spawnSync(process.execPath, [path.join(__dirname, '..', 'ticket.js'), ...args], { env, encoding: 'utf8' });
+    const run = (args) => spawnSync(process.execPath, [path.join(__dirname, '..', 'ticket.ts'), ...args], { env, encoding: 'utf8' });
     for (const args of [['not-needed', sixth.id, '--why', 'x'], ['not-needed', sixth.id, '--commit', onMain]]) {
       const out = run(args);
       assert.strictEqual(out.status, 1);
-      assert.match(out.stderr, /Use: ticket\.js not-needed/);
+      assert.match(out.stderr, /Use: ticket\.ts not-needed/);
     }
     const ok = run(['not-needed', sixth.id, '--commit', onMain, '--why', 'on main']);
     assert.strictEqual(ok.status, 0, ok.stderr);

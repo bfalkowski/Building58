@@ -1,4 +1,4 @@
-// The room as a GitHub App (relay/github-app.js): the token it signs to ask GitHub for an installation token,
+// The room as a GitHub App (relay/github-app.ts): the token it signs to ask GitHub for an installation token,
 // the settings it sends GitHub to create the App, and what it writes for gh and into .env. No test talks to
 // GitHub. And a session never gets the App's private key (relay/session-env.js).
 'use strict';
@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { jwt, keyOf, hostsYml, manifest, setEnv, ownerOf } = require('../github-app.js');
+const { jwt, keyOf, hostsYml, manifest, setEnv, ownerOf } = require('../github-app.ts');
 const sessionEnv = require('../session-env.js');
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });

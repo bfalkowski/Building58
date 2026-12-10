@@ -66,7 +66,7 @@ test('with no display, it prints the ssh -L command and does not say a browser w
 });
 
 test('with no display, the Bun helper gets the port and --no-open', { skip }, () => {
-  assert.match(run(true), /BUN relay\/github-app\.js create --env \.env --port 47123 --no-open/);
+  assert.match(run(true), /BUN relay\/github-app\.ts create --env \.env --port 47123 --no-open/);
 });
 
 test('with no display, it prints the room tunnel and the links, and opens nothing', { skip }, () => {
@@ -76,13 +76,13 @@ test('with no display, it prints the room tunnel and the links, and opens nothin
   assert.doesNotMatch(out, /OPENED/);
 });
 
-test('github-app.js create --no-open prints the link and starts no opener', () => {
+test('github-app.ts create --no-open prints the link and starts no opener', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'setup-'));
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
   const mark = path.join(dir, 'opened');
   for (const name of ['open', 'xdg-open']) fs.writeFileSync(path.join(bin, name), '#!/bin/sh\ntouch "' + mark + '"\n', { mode: 0o755 });
-  const child = spawn(process.execPath, [path.join(root, 'relay', 'github-app.js'), 'create', '--env', path.join(dir, '.env'), '--port', '0', '--no-open'], { env: { PATH: bin + ':/usr/bin:/bin' } });
+  const child = spawn(process.execPath, [path.join(root, 'relay', 'github-app.ts'), 'create', '--env', path.join(dir, '.env'), '--port', '0', '--no-open'], { env: { PATH: bin + ':/usr/bin:/bin' } });
   return new Promise((resolve) => {
     let out = '';
     child.stdout.on('data', (d) => { out += d; if ((out.match(/\n/g) || []).length >= 2) child.kill(); });
@@ -103,12 +103,12 @@ test('with a display, it prints no ssh command and opens the link', { skip }, ()
   assert.match(out, /OPENED http:\/\/localhost:8787\/office\//);
 });
 
-test('github-app.js create on a taken port says so plainly and exits 1', () => {
+test('github-app.ts create on a taken port says so plainly and exits 1', () => {
   const net = require('net');
   const busy = net.createServer();
   return new Promise((resolve) => busy.listen(0, '127.0.0.1', () => {
     const port = busy.address().port;
-    const child = spawn(process.execPath, [path.join(root, 'relay', 'github-app.js'), 'create', '--print', '--port', String(port), '--no-open']);
+    const child = spawn(process.execPath, [path.join(root, 'relay', 'github-app.ts'), 'create', '--print', '--port', String(port), '--no-open']);
     let err = '';
     child.stderr.on('data', (d) => { err += d; });
     child.on('close', (code) => {

@@ -6,7 +6,7 @@ const { checkBrief } = require('../pm-check-brief.ts');
 
 test('the check brief names the cause check and the moved ticket date', () => {
   const t = { id: '225', status: 'ready', title: 'A ticket', body: 'Do it.' };
-  const text = checkBrief({ ticket: t, all: [t], rung: 1, cli: 'relay/ticket.js', minutes: 10 });
+  const text = checkBrief({ ticket: t, all: [t], rung: 1, cli: 'relay/ticket.ts', minutes: 10 });
   assert.match(text, /cause it names, not only its symptom/);
   assert.match(text, /git log -S/);
   assert.match(text, /date of a ticket moved to GitHub as unknown/);

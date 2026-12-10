@@ -97,7 +97,7 @@ test('a failure on two PRs: one channel, both Devs told, the fix tells the other
   await t.test('when a Dev posts a fix, the Lead\'s next pass names who posted and the other blocked Dev to tell', async () => {
     const said = await R.call('POST', '/chat/failure-browser', { text: 'Pushed a fix, and it passes' }, await tokenOf(one.task.owner));
     assert.strictEqual(said.status, 201, JSON.stringify(said.body));
-    const pass = async () => { const m = (await R.screen(lead.id, 400)).match(/Failure channels open now: #failure-browser \(browser\): blocks (.*?) New posts from (.+?)\. Read them with ticket\.js chat failure-browser\. If one has a fix that passes, tell (.+?) by name to take it or stop theirs, and ask for the review of that PR first\./); return m && { blocks: m[1], poster: m[2], told: m[3] }; };
+    const pass = async () => { const m = (await R.screen(lead.id, 400)).match(/Failure channels open now: #failure-browser \(browser\): blocks (.*?) New posts from (.+?)\. Read them with ticket\.ts chat failure-browser\. If one has a fix that passes, tell (.+?) by name to take it or stop theirs, and ask for the review of that PR first\./); return m && { blocks: m[1], poster: m[2], told: m[3] }; };
     const got = await until(pass, 'the Lead\'s pass', 150);
     assert.notStrictEqual(got.poster, got.told, 'it tells the other Dev, not the one who posted');
     assert.ok(got.blocks.includes(got.poster) && got.blocks.includes(got.told), got.blocks);

@@ -1,5 +1,5 @@
 // A ticket body in the shell's double quotes runs its backticks and $( ) as commands and ends at a
-// quote, so ticket.js reads a body from stdin or a file (T-49). This checks that CLAUDE.md, the
+// quote, so ticket.ts reads a body from stdin or a file (T-49). This checks that CLAUDE.md, the
 // manual and the code in relay/, where the briefs live, show only those forms (T-152).
 'use strict';
 const test = require('node:test');

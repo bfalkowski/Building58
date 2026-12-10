@@ -1,4 +1,4 @@
-// One relay per world (RELAY_WORLD, relay/server.js): a relay started for one world serves that
+// One relay per world (RELAY_WORLD, relay/server.ts): a relay started for one world serves that
 // world alone, and a world without sessions never loads the room's parts, so it keeps no room
 // files and answers none of the room's routes. Made-up worlds in a scratch RELAY_ROOT, so the test
 // does not depend on the real ones.
@@ -93,9 +93,9 @@ test('a trailing slash on RELAY_WORLD, as tab completion gives, is the same worl
   assert.strictEqual((await get(R, '/')).headers.get('location'), '/garden/');
 });
 
-// bun run world -- <folder> (relay/world.js) with no PORT listens on the port in the world's world.json.
+// bun run world -- <folder> (relay/world.ts) with no PORT listens on the port in the world's world.json.
 // A port can be taken between freePort and the listen, so a lost port is tried again with a new one.
-test('relay/world.js starts the world on its own port', async (t) => {
+test('relay/world.ts starts the world on its own port', async (t) => {
   const { spawn } = require('child_process');
   const net = require('net');
   const r = root(t);
@@ -106,7 +106,7 @@ test('relay/world.js starts the world on its own port', async (t) => {
   const freePort = () => new Promise((ok) => { const srv = net.createServer().listen(0, '127.0.0.1', () => { const p = srv.address().port; srv.close(() => ok(p)); }); });
   const start = async (port) => {
     fs.writeFileSync(path.join(r, 'garden', 'world.json'), JSON.stringify({ name: 'the garden', channel: 'yard', port }));
-    const child = spawn(bun(), [path.join(__dirname, '..', 'world.js'), 'garden'], { env: { ...env, HOME: home, HOST: '127.0.0.1', RELAY_ROOT: r, RELAY_KEY: 'test-key', RELAY_RESUME: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(bun(), [path.join(__dirname, '..', 'world.ts'), 'garden'], { env: { ...env, HOME: home, HOST: '127.0.0.1', RELAY_ROOT: r, RELAY_KEY: 'test-key', RELAY_RESUME: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
     const ended = new Promise((ok) => child.once('exit', ok));
     children.push(async () => {
       if (child.exitCode !== null || child.signalCode) return;

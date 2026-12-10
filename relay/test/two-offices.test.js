@@ -11,7 +11,7 @@ const assert = require('node:assert');
 const { execFileSync, spawn } = require('child_process');
 const { relay, makeRepo, until, sessionToken, ROOT } = require('./helpers.js');
 
-const HOOK = path.join(ROOT, 'relay', 'office-hook.js');
+const HOOK = path.join(ROOT, 'relay', 'office-hook.ts');
 const newHome = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-test-')));
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return null; } };
 const text = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (e) { return ''; } };

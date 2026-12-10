@@ -7,11 +7,11 @@ const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { launch } = require('../session-host.js');
+const { launch } = require('../session-host.ts');
 const queue = require('../hook-queue.ts');
 const { relay, makeRepo, sleep, until, sessionToken, ROOT } = require('./helpers.js');
 
-const HOOK = path.join(ROOT, 'relay', 'office-hook.js');
+const HOOK = path.join(ROOT, 'relay', 'office-hook.ts');
 const terminals = async (R) => (await R.call('GET', '/terminals')).body.terminals;
 const stateOf = async (R, id) => ((await terminals(R)).find((x) => x.id === id) || {}).state;
 // The hook as Claude Code runs it, in a session the relay started: its token and its relay's address.

@@ -1,11 +1,11 @@
-// The session host on its own (relay/session-host.js): a session outlives the connection that started
+// The session host on its own (relay/session-host.ts): a session outlives the connection that started
 // it, the next connection gets its output so far and drives it, and the session ends with the host.
 'use strict';
 const fs = require('fs');
 const net = require('net');
 const test = require('node:test');
 const assert = require('node:assert');
-const { launch, VERSION } = require('../session-host.js');
+const { launch, VERSION } = require('../session-host.ts');
 const { until } = require('./helpers.js');
 
 // A connection to the host, as a relay makes one: lines of JSON each way.

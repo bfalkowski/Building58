@@ -4,7 +4,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { editedTo, summarize } = require('../office-hook.js');
+const { editedTo, summarize } = require('../office-hook.ts');
 
 const PR = 'https://github.com/acme/widgets/pull/7';
 

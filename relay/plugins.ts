@@ -2,7 +2,7 @@
 // each marketplace's GitHub repo and each plugin's marketplace, version and git commit. The same plugins are
 // in .claude/settings.json (so Claude Code offers them when someone trusts the folder) and in ROOM_PLUGINS in
 // .env.example (so a container installs them), and relay/test/plugins-agree.test.js fails when they differ.
-// Moving to a newer version is a pull request that changes plugins.json (relay/plugin-updates.js makes it).
+// Moving to a newer version is a pull request that changes plugins.json (relay/plugin-updates.ts makes it).
 //
 //   list() -> { marketplaces: { name: 'owner/repo' }, plugins: [{ name, marketplace, version, commit }] }
 //   ids(text) -> the name@marketplace items and owner/repo items in a ROOM_PLUGINS value, split by spaces or commas

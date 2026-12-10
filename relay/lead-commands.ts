@@ -43,7 +43,7 @@ function taskOf(channel, id) {
 
 function bringBack(channel, body, ctx) {
   const task = taskOf(channel, body.task);
-  if (!task) return [404, { ok: false, error: 'no_task', message: 'No such task on this channel. ticket.js tasks lists them.' }];
+  if (!task) return [404, { ok: false, error: 'no_task', message: 'No such task on this channel. ticket.ts tasks lists them.' }];
   const [status, out] = tasks.resume(channel, task, {}, ctx, 'Lead');
   if (status < 400) log(channel, 'dev-idle', 'Brought back the Dev of ' + (task.ticket || 'task ' + task.id), task);
   return [status, out];
@@ -52,7 +52,7 @@ function bringBack(channel, body, ctx) {
 function handBack(channel, body) {
   const task = taskOf(channel, body.task);
   const autopilot = require('./autopilot.js');
-  if (!task) return [404, { ok: false, error: 'no_task', message: 'No such task on this channel. ticket.js tasks lists them.' }];
+  if (!task) return [404, { ok: false, error: 'no_task', message: 'No such task on this channel. ticket.ts tasks lists them.' }];
   if (!autopilot.isOn(channel)) return [409, { ok: false, error: 'autopilot_off', message: 'Autopilot is off, so there is nothing to hand this back to.' }];
   if (task.state !== 'waiting_on_you') return [409, { ok: false, error: 'not_handed', message: 'That task is in ' + task.state + ', not Waiting on you, so Autopilot did not hand it over.' }];
   const reason = autopilot.handedReasonFor(channel, task);

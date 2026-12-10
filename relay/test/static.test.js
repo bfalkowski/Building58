@@ -12,7 +12,7 @@ const { relay } = require('./helpers.js');
 test('The static server', async (t) => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-root-')));
   const put = (rel) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), 'x'); };
-  ['office/index.html', 'node_modules/eslint/package.json', 'office/node_modules/x/index.js', '.git/config', 'relay/server.js'].forEach(put);
+  ['office/index.html', 'node_modules/eslint/package.json', 'office/node_modules/x/index.js', '.git/config', 'relay/server.ts'].forEach(put);
   const R = await relay({ RELAY_ROOT: root });
   t.after(async () => { await R.stop(); fs.rmSync(root, { recursive: true, force: true }); });
   // node:http, not fetch: Bun's fetch turns a path that starts with // into one slash before it sends it.
@@ -31,7 +31,7 @@ test('The static server', async (t) => {
   });
   await t.test('still refuses dot folders and relay/', async () => {
     assert.strictEqual(await get('/.git/config'), 404);
-    assert.strictEqual(await get('/relay/server.js'), 404);
+    assert.strictEqual(await get('/relay/server.ts'), 404);
   });
   await t.test('refuses relay/ in any case', async () => {
     assert.strictEqual(await get('/RELAY/server.js'), 404);

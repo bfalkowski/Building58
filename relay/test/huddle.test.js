@@ -246,7 +246,7 @@ test('asking idle sessions', async (t) => {
     for (const left of [busy, asking, fresh]) assert.doesNotMatch(await typed(left), /HUDDLE-/);
   });
   // It answers from the real hook, reading what Claude Code passes it at the end of a turn.
-  const answer = spawnSync(process.execPath, [path.join(ROOT, 'relay', 'office-hook.js')], {
+  const answer = spawnSync(process.execPath, [path.join(ROOT, 'relay', 'office-hook.ts')], {
     input: JSON.stringify({ hook_event_name: 'Stop', session_id: speaker.sessionId, last_assistant_message: 'Fine.\nHUDDLE-' + marker + ': on the pa\u202Erser, next\u200B the tests, waiting on nothing\nSecret other words' }),
     env: { ...withoutRoom(process.env), OFFICE_RELAY_KEY: 'test-key', OFFICE_RELAY_URL: 'http://127.0.0.1:' + R.port, OFFICE_CHANNEL: 't', OFFICE_SHOW_TITLES: '0' }, encoding: 'utf8'
   });

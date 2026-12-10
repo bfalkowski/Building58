@@ -50,13 +50,13 @@ const STEPS = {
     { skill: 'pr', plugin: 'mattpocock-skills', when: 'Before you open the PR, run', note: ' for the PR body' }
   ],
   reviewer: [
-    { skill: 'code-review', plugin: 'mattpocock-skills', when: 'Start by running', note: ' with the ticket body as its spec (bun ' + path.join(__dirname, 'ticket.js') + ' show, then the number the PR title starts with). Give it this room\'s rules to check: a route change needs its row in relay/api-routes.json and its schema in relay/api-schemas.js, the PR needs evidence from a real run, and one ticket is one PR' },
+    { skill: 'code-review', plugin: 'mattpocock-skills', when: 'Start by running', note: ' with the ticket body as its spec (bun ' + path.join(__dirname, 'ticket.ts') + ' show, then the number the PR title starts with). Give it this room\'s rules to check: a route change needs its row in relay/api-routes.json and its schema in relay/api-schemas.js, the PR needs evidence from a real run, and one ticket is one PR' },
     { skill: 'blast-radius', plugin: 'pstack', when: 'Start by running', note: ' on the diff' }
   ],
   pm: [
     { skill: 'sharpen', plugin: 'pstack', when: 'When you check a ticket, run', note: ' on it' },
     { skill: 'triage', plugin: 'mattpocock-skills', when: 'On every Triage ticket in the board sort, and before a ticket starts, run' },
-    { skill: 'to-tickets', plugin: 'mattpocock-skills', when: 'When an idea becomes tickets, run', note: ' (file each blocking edge with ticket.js create --blocked-by or ticket.js blockers)' },
+    { skill: 'to-tickets', plugin: 'mattpocock-skills', when: 'When an idea becomes tickets, run', note: ' (file each blocking edge with ticket.ts create --blocked-by or ticket.ts blockers)' },
     { skill: 'grill-with-docs', plugin: 'mattpocock-skills', when: 'For an idea too big for a few tickets, run', note: ' (put what it would write in the ticket body, not in files)' },
     { skill: 'to-spec', plugin: 'mattpocock-skills', when: 'For an idea too big for a few tickets, run' }
   ],

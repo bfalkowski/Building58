@@ -39,14 +39,14 @@ services:
       - claude:/home/node/.claude
       - repos:/home/node/repos
 
-  # The egress proxy (relay/egress-proxy.js): the only host the room's HTTPS requests may reach, from the list in
+  # The egress proxy (relay/egress-proxy.ts): the only host the room's HTTPS requests may reach, from the list in
   # relay/egress-hosts.json. EGRESS_MODE=log (the default) lets every host through and logs each one off the list as
   # "would refuse"; read it with docker compose logs egress, or in the room's log. EGRESS_MODE=enforce refuses them.
   # It has no env_file, so it holds no token. It is on both networks: it is the room's only way out.
   egress:
     image: ghcr.io/bfalkowski/building58:${BUILDING58_VERSION:-latest}
     build: .
-    entrypoint: ["/usr/bin/tini", "--", "bun", "/opt/building58/relay/egress-proxy.js"]
+    entrypoint: ["/usr/bin/tini", "--", "bun", "/opt/building58/relay/egress-proxy.ts"]
     environment:
       EGRESS_MODE: ${EGRESS_MODE:-log}
       EGRESS_LOG: /home/node/egress/refused.log
@@ -63,13 +63,13 @@ services:
       timeout: 5s
       retries: 3
 
-  # The front (relay/front-forward.js): publishes the room's page, on this computer only, and passes it to the room.
+  # The front (relay/front-forward.ts): publishes the room's page, on this computer only, and passes it to the room.
   # The room page can run any command in the container, so the port is on 127.0.0.1 and nowhere else.
   # It has no env_file, so it holds no token.
   front:
     image: ghcr.io/bfalkowski/building58:${BUILDING58_VERSION:-latest}
     build: .
-    entrypoint: ["/usr/bin/tini", "--", "bun", "/opt/building58/relay/front-forward.js"]
+    entrypoint: ["/usr/bin/tini", "--", "bun", "/opt/building58/relay/front-forward.ts"]
     ports:
       - "127.0.0.1:${ROOM_PORT:-8787}:8800"
     restart: unless-stopped

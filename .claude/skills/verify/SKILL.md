@@ -16,7 +16,7 @@ set -a; . ./.env; set +a
 : "${PORT:?no PORT in .env}"; [ "$PORT" != 8787 ] || { echo 'PORT is 8787, the person'"'"'s room'; exit 1; }
 SCRATCH=/tmp/verify-$PORT; mkdir -p $SCRATCH
 HOME=$SCRATCH/home RELAY_STATE_DIR=$SCRATCH/state PORT=$PORT RELAY_KEY=stub \
-  RELAY_TERMINAL=1 RELAY_WORLD=office bun relay/server.js > $SCRATCH/room.log 2>&1 &
+  RELAY_TERMINAL=1 RELAY_WORLD=office bun relay/server.ts > $SCRATCH/room.log 2>&1 &
 echo $! > $SCRATCH/pid
 for i in $(seq 60); do curl -sf http://127.0.0.1:$PORT/health >/dev/null && break; sleep 0.5; done
 curl -sf http://127.0.0.1:$PORT/health >/dev/null || { tail -20 $SCRATCH/room.log; echo 'the room did not start'; }
@@ -65,6 +65,6 @@ rm -rf $SCRATCH
 ```
 
 The supervisor stops the relay, which stops its session host and the sessions in it.
-If `pgrep` still lists a `relay/server.js`, `session-host.js`, `pty-bridge.py` or `claude` that runs from
+If `pgrep` still lists a `relay/server.ts`, `session-host.ts`, `pty-bridge.py` or `claude` that runs from
 this checkout, `kill` it by its pid and look again. Also stop a browser you started. Never stop a process
 that runs from another folder: other tasks run there. Leave a room running only if the person asks.

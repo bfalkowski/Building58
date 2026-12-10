@@ -10,7 +10,7 @@ const assert = require('node:assert');
 const { relay, until, sleep, sessionToken } = require('./helpers.js');
 const GRACE_MS = 1000;
 
-const CLI = path.join(__dirname, '..', 'ticket.js');
+const CLI = path.join(__dirname, '..', 'ticket.ts');
 const tokenFor = (s) => until(() => { try { return { 'X-Office-Token': sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the session');
 const at = (h, m) => '2026-11-03T' + String(h).padStart(2, '0') + ':' + String(m || 0).padStart(2, '0') + ':00.000Z';
 const moved = (when, from, to, by, note) => ({ at: when, type: 'moved', from, to, by, note });

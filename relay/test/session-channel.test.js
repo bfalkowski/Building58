@@ -13,7 +13,7 @@ test('a session started from a page reports to that page channel', async (t) => 
   // OFFICE_CHANNEL in the relay's own environment must not reach the session.
   const R = await relay({ OFFICE_CHANNEL: 'office' }); t.after(R.stop);
   fs.mkdirSync(path.join(R.home, '.claude'), { recursive: true });
-  fs.writeFileSync(path.join(R.home, '.claude', 'settings.json'), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'node /x/relay/office-hook.js' }] }] } }));
+  fs.writeFileSync(path.join(R.home, '.claude', 'settings.json'), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'node /x/relay/office-hook.ts' }] }] } }));
   const call = async (channel, method, p, body) => {
     const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + channel + p, { method, headers: { Authorization: 'Bearer test-key', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     return { status: r.status, body: await r.json() };
@@ -31,7 +31,7 @@ test('a session started from a page reports to that page channel', async (t) => 
   assert.strictEqual(a.status, 201, JSON.stringify(a.body));
   const out = await until(async () => { const s = await screen('my-project', a.body.id); return s.includes('office channel:') && s; }, 'the session');
   assert.match(out, /office channel: my-project\r?\n/);
-  // Its --settings has only the room's status line (relay/status-line.js), which says how full its context is.
+  // Its --settings has only the room's status line (relay/status-line.ts), which says how full its context is.
   assert.doesNotMatch(out, /"hooks"/, 'with the hooks installed globally the panel adds none of its own');
   assert.match(out, /--settings \{"statusLine":/);
 });
@@ -63,7 +63,7 @@ test('office:hooks run inside a panel session does not pin that session channel'
   const settings = path.join(home, '.claude', 'settings.json');
   const install = (env, args) => {
     const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^OFFICE_|^RELAY_/.test(k)));
-    const p = spawnSync(bun(), [path.join(ROOT, 'relay', 'office-hook.js'), '--install'].concat(args || []), { env: Object.assign(clean, { HOME: home, OFFICE_RELAY_KEY: 'k' }, env), encoding: 'utf8' });
+    const p = spawnSync(bun(), [path.join(ROOT, 'relay', 'office-hook.ts'), '--install'].concat(args || []), { env: Object.assign(clean, { HOME: home, OFFICE_RELAY_KEY: 'k' }, env), encoding: 'utf8' });
     assert.strictEqual(p.status, 0, p.stderr);
     return { said: p.stdout + p.stderr, command: JSON.parse(fs.readFileSync(settings, 'utf8')).hooks.Stop[0].hooks[0].command };
   };
@@ -91,7 +91,7 @@ test('office:hooks run inside a panel session does not pin that session channel'
   got = install({ OFFICE_CHANNEL: 'my-project', OFFICE_TERMINAL_ID: 'x' }, ['--channel', 'mine']);
   assert.match(got.command, /OFFICE_CHANNEL=mine /);
   // --channel with no name, or a flag as its name, is refused and nothing is installed.
-  const raw = (args) => spawnSync(bun(), [path.join(ROOT, 'relay', 'office-hook.js')].concat(args), { env: Object.assign({}, process.env, { HOME: home, OFFICE_RELAY_KEY: 'k' }), encoding: 'utf8' });
+  const raw = (args) => spawnSync(bun(), [path.join(ROOT, 'relay', 'office-hook.ts')].concat(args), { env: Object.assign({}, process.env, { HOME: home, OFFICE_RELAY_KEY: 'k' }), encoding: 'utf8' });
   fs.rmSync(settings, { force: true });
   for (const args of [['--install', '--channel', '--foo'], ['--install', '--channel'], ['--install', '--channel='], ['--install', '--channel=-x']]) {
     const bad = raw(args);
@@ -104,7 +104,7 @@ test('office:hooks run inside a panel session does not pin that session channel'
   assert.strictEqual(late.status, 0, late.stderr);
   assert.match(JSON.parse(fs.readFileSync(settings, 'utf8')).hooks.Stop[0].hooks[0].command, /OFFICE_CHANNEL=late /);
   // --settings prints the same, and says how to pick a channel.
-  const p = spawnSync(bun(), [path.join(ROOT, 'relay', 'office-hook.js'), '--settings', '--channel', 'b c'], { env: Object.assign({}, process.env, inherited, { OFFICE_RELAY_KEY: 'k' }), encoding: 'utf8' });
+  const p = spawnSync(bun(), [path.join(ROOT, 'relay', 'office-hook.ts'), '--settings', '--channel', 'b c'], { env: Object.assign({}, process.env, inherited, { OFFICE_RELAY_KEY: 'k' }), encoding: 'utf8' });
   assert.match(JSON.parse(p.stdout).hooks.Stop[0].hooks[0].command, /OFFICE_CHANNEL='b c' /);
   assert.match(p.stderr, /--channel <name>/);
 });

@@ -1,5 +1,5 @@
 // A character of more than one byte can fall across the edge of two chunks on the host socket, in either
-// direction (relay/session-host.js, relay/host-link.js). It must arrive whole.
+// direction (relay/session-host.ts, relay/host-link.js). It must arrive whole.
 'use strict';
 const fs = require('fs');
 const net = require('net');
@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { launch } = require('../session-host.js');
+const { launch } = require('../session-host.ts');
 const { until } = require('./helpers.js');
 
 const TITLE = 'Café 日本語 🎉';

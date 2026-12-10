@@ -6,9 +6,9 @@
 # in place of opening it, and before the GitHub App step it prints the ssh -L command to run on your laptop.
 #   1. .env from .env.example, readable only by you, with a random RELAY_KEY.
 #   2. Claude Code: a token from `claude setup-token`, or a Claude Console API key, pasted once.
-#   3. GitHub: the room's own GitHub App (relay/github-app.js create), then a link to install it. With no
+#   3. GitHub: the room's own GitHub App (relay/github-app.ts create), then a link to install it. With no
 #      Bun 1.4 or later on this computer, the helper runs in a container from the room's image, with
-#      this clone's relay/github-app.js copied in. It runs there on node, which every image version has, so
+#      this clone's relay/github-app.ts copied in. It runs there on node, which every image version has, so
 #      any image version works. It listens on 127.0.0.1 at
 #      SETUP_APP_PORT, 47123 unless you set it.
 #   4. ROOM_REPOS: the repos the room works on, as owner/name.
@@ -90,7 +90,7 @@ if [ -z "$(get GITHUB_APP_ID)$(get GH_TOKEN)" ]; then
   fi
   bun_ok=$(bun -e 'const [a, b] = Bun.version.split(".").map(Number); console.log(a > 1 || (a === 1 && b >= 4) ? 1 : 0)' 2>/dev/null || echo 0)
   if [ "$bun_ok" = 1 ] && bun install --frozen-lockfile --silent; then
-    bun relay/github-app.js create --env "$ENV" --port "$APP_PORT" $(headless && echo --no-open)
+    bun relay/github-app.ts create --env "$ENV" --port "$APP_PORT" $(headless && echo --no-open)
     install=""
   else
     image="ghcr.io/bfalkowski/building58:$(get BUILDING58_VERSION)"; [ "$image" = "ghcr.io/bfalkowski/building58:" ] && image="ghcr.io/bfalkowski/building58:latest"
@@ -99,7 +99,7 @@ if [ -z "$(get GITHUB_APP_ID)$(get GH_TOKEN)" ]; then
     docker pull -q "$image" >/dev/null || stop "Could not download $image."
     docker rm -f "$HELPER" >/dev/null 2>&1 || true
     docker create --name "$HELPER" -p "127.0.0.1:$APP_PORT:$APP_PORT" --entrypoint node "$image" /tmp/github-app.js create --print --host 0.0.0.0 --port "$APP_PORT" $(headless && echo --no-open) >/dev/null || stop "Could not make the helper container."
-    docker cp -q relay/github-app.js "$HELPER:/tmp/github-app.js"
+    docker cp -q relay/github-app.ts "$HELPER:/tmp/github-app.js"
     out=$(mktemp)
     docker start -a "$HELPER" > "$out" 2>&1 &
     helper=$!

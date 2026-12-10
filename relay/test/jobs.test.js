@@ -8,7 +8,7 @@ const { isJob, parseEtime, parsePs, jobsUnder, treeOf, commandOf, track, isStuck
 const { livenessOf } = require('../liveness.ts');
 
 const BASH_TOOL = '/bin/zsh -c source /Users/ada/.claude/shell-snapshots/snapshot-zsh-1794111846202-3o197b.sh 2>/dev/null || true && setopt NO_EXTENDED_GLOB NO_NOMATCH && eval \'npm test\' < /dev/null && pwd -P >| /var/folders/x/T/claude-a1b2-cwd';
-const HOOK = '/bin/sh -c OFFICE_RELAY_KEY=k OFFICE_RELAY_URL=http://localhost:8787 OFFICE_CHANNEL=office node /Users/ada/building58/relay/office-hook.js';
+const HOOK = '/bin/sh -c OFFICE_RELAY_KEY=k OFFICE_RELAY_URL=http://localhost:8787 OFFICE_CHANNEL=office node /Users/ada/building58/relay/office-hook.ts';
 
 test('a shell from the Bash tool is a job, from its first second', () => {
   assert.strictEqual(isJob({ args: BASH_TOOL, ageMs: 0 }), true);
@@ -44,7 +44,7 @@ test('ps times read as milliseconds', () => {
 
 test('a session\'s jobs are the jobs of the claude under its bridge, and no one else\'s', () => {
   const table = parsePs([
-    '  100     1  07:48:10 00:00:00 node /x/relay/session-host.js /tmp/host.sock',
+    '  100     1  07:48:10 00:00:00 node /x/relay/session-host.ts /tmp/host.sock',
     '  200   100  07:48:10 00:00:00 python3 /x/relay/pty-bridge.py 120 32 claude --resume a',
     '  201   200  07:48:10 00:00:00 claude --resume a',
     '  300   201     02:21 00:00:00 ' + BASH_TOOL,

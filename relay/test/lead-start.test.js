@@ -10,7 +10,7 @@ const assert = require('node:assert');
 const { relay, makeRepo, sleep, until, sessionToken, ROOT } = require('./helpers.js');
 
 const tokenFor = (s) => until(() => { try { return { 'X-Office-Token': sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the session');
-const CLI = path.join(ROOT, 'relay', 'ticket.js');
+const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 
 test('the Lead starts tickets', async (t) => {
   const R = await relay({ RELAY_WIP_LIMIT: '3', FAKE_CLAUDE_TRUST: '1' });
