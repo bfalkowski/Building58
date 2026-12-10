@@ -182,7 +182,7 @@ function liveViews(channel: string): Live {
   const config = relayRequire('./config.js');
   const trust = relayRequire('./trust-brake.ts');
   const plan = relayRequire('./trust-brake-plan.ts');
-  const rollback = relayRequire('./rollback.js');
+  const rollback = relayRequire('./rollback.ts');
   const update = relayRequire('./update.js');
   let level: number | null = null;
   try { level = trust.levelNow(channel); } catch (e) { level = null; }

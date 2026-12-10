@@ -11,7 +11,7 @@ test('the poll skips the commit that failed and takes a newer main', async (t) =
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-test-')));
   const was = { dir: process.env.RELAY_UPDATE_DIR, file: process.env.RELAY_GOOD_FILE, state: process.env.RELAY_STATE_DIR };
   process.env.RELAY_UPDATE_DIR = path.join(home, 'folder'); process.env.RELAY_GOOD_FILE = path.join(home, 'good-commit.json'); process.env.RELAY_STATE_DIR = home;
-  const rollback = require('../rollback.js'), update = require('../update.js'), behind = require('../relay-behind.ts');
+  const rollback = require('../rollback.ts'), update = require('../update.js'), behind = require('../relay-behind.ts');
   const saved = { loaded: update.loaded, updating: update.updating, ctxOf: update.ctxOf, run: update.run };
   t.after(() => {
     Object.assign(update, saved); behind.reset();

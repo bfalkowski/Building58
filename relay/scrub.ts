@@ -1,5 +1,5 @@
-// Takes keys and tokens out of text before the relay keeps it or files it in a ticket (relay/rollback.js,
-// relay/rollback-ticket.js). It knows the shapes the secret check knows (.githooks/check-secrets.js), a key= or
+// Takes keys and tokens out of text before the relay keeps it or files it in a ticket (relay/rollback.ts,
+// relay/rollback-ticket.ts). It knows the shapes the secret check knows (.githooks/check-secrets.js), a key= or
 // token= pair, a Bearer header, and the value of any variable of this process whose name says key, token,
 // secret or password. It loads with the supervisor, so it needs no other file of the relay. Tests: relay/test/scrub.test.js.
 const SHAPES = [

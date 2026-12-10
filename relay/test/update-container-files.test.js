@@ -24,8 +24,8 @@ test('a changed container start file says the container must restart', () => {
 });
 
 test('a relay start file keeps its own words, and both kinds together give both', () => {
-  assert.match(update.onceWords(['relay/supervisor.js']), /^ relay\/supervisor\.js changed too\. It runs until you stop the relay yourself, so stop and start it once to use the new code\.$/);
-  const both = update.onceWords(['relay/supervisor.js', 'relay/container-setup.ts']);
+  assert.match(update.onceWords(['relay/supervisor.ts']), /^ relay\/supervisor\.ts changed too\. It runs until you stop the relay yourself, so stop and start it once to use the new code\.$/);
+  const both = update.onceWords(['relay/supervisor.ts', 'relay/container-setup.ts']);
   assert.match(both, /stop and start it once to use the new code\. relay\/container-setup\.ts changed too/);
   assert.strictEqual(update.onceWords([]), '');
 });

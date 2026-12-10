@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 if (!process.versions.bun) {
   console.error('Building58 runs on Bun. Install Bun 1.4 or later (https://bun.sh), then start the room with bun run office, or with bun relay/server.ts.'); process.exitCode = 1;
 } else if (process.env.RELAY_WORKER !== '1') {
-  require('./supervisor.js').supervise(import.meta.filename);
+  require('./supervisor.ts').supervise(import.meta.filename);
 } else {
   await import('./worker.ts');
 }

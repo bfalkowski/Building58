@@ -11,13 +11,13 @@
 // After a rollback the folder is on the last good commit, off main, and Update refuses to pull there until a person
 // checks out main. Once origin's main has moved past the commit that failed, it does not refuse: it takes the new main
 // forward and puts the folder back on main. It never goes to the commit that failed (relay/relay-behind.ts, and the
-// steps skip it). It files a ticket for each failed commit (relay/rollback-ticket.js).
+// steps skip it). It files a ticket for each failed commit (relay/rollback-ticket.ts).
 //
 // While RELAY_ROLLBACK=1, it takes main forward one merge at a time instead. A merge that changes no
 // relay file goes in at once and is checked on this relay. One that changes relay files restarts the
 // relay, and the next relay carries the loop on once the supervisor's check passes (begin, called from
 // relay/server.ts). The loop stops at the first failed check, at its limit, or when the person stops it
-// between steps (relay/update-steps.js).
+// between steps (relay/update-steps.ts).
 //
 // Before it pulls, it type-checks the commit it would pull against that commit's tsc-baseline.json, in a
 // worktree, so the folder does not move (relay/typecheck.ts, checkCommit). When the check fails it refuses
@@ -38,17 +38,17 @@ const tasks = require('./tasks.js');
 const { batchSsh } = require('./ref-mend.ts');
 const checkouts = require('./checkouts.js');
 const huddles = require('./huddles.js');
-const { RESTART } = require('./supervisor.js');
+const { RESTART } = require('./supervisor.ts');
 const { onceWords, onceIn } = require('./loaded-once.ts');
 const coo = require('./coo.ts');
 const { oneLine } = require('./clean.ts');
 const hostLink = require('./host-link.js');
-const rollback = require('./rollback.js');
-const steps = require('./update-steps.js');
-const { installIfLockChanged } = require('./install-deps.js');
+const rollback = require('./rollback.ts');
+const steps = require('./update-steps.ts');
+const { installIfLockChanged } = require('./install-deps.ts');
 const typecheck = require('./typecheck.ts');
 const config = require('./config.js');
-const updates = require('./updates.js');
+const updates = require('./updates.ts');
 const state = require('./state.ts');
 const files = require('./store.js');
 const { livenessOf, jobsOf } = require('./liveness.ts');
@@ -437,7 +437,7 @@ async function pageCheck(port) {
 
 function fileRollbackTicket() {
   const back = rolledBack();
-  if (back) require('./rollback-ticket.js').look(DIR, back);
+  if (back) require('./rollback-ticket.ts').look(DIR, back);
 }
 
 function noteRolledBack() {

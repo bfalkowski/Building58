@@ -1,5 +1,5 @@
 // The session host: owns each session's pty-bridge.py and the claude in it, so a relay restart does not
-// touch them. The supervisor (relay/supervisor.js) starts it once, and the relay connects to it over a
+// touch them. The supervisor (relay/supervisor.ts) starts it once, and the relay connects to it over a
 // local socket (relay/host-link.js). When the relay restarts, the new one connects, gets each session's
 // output so far, and carries on with the same processes.
 //

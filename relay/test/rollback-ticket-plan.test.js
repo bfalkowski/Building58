@@ -1,6 +1,6 @@
 'use strict';
 // When a later failed commit adds a note and when it files a ticket, and when a refused filing is tried again
-// (relay/rollback-ticket.js). The ticket store and the chat are stubbed.
+// (relay/rollback-ticket.ts). The ticket store and the chat are stubbed.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -14,7 +14,7 @@ test('a later failed commit adds a note while the ticket is open and files a new
   const tickets = require('../tickets.js'), chat = require('../chat.js'), tasks = require('../tasks.js');
   const saved = { listAll: tickets.listAll, fileAsRelay: tickets.fileAsRelay, noteAsRelay: tickets.noteAsRelay, channels: chat.channels, announce: chat.announce, mainCheckout: tasks.mainCheckout, defaultBranch: tasks.defaultBranch };
   t.after(() => { Object.assign(tickets, saved); Object.assign(chat, { channels: saved.channels, announce: saved.announce }); Object.assign(tasks, { mainCheckout: saved.mainCheckout, defaultBranch: saved.defaultBranch }); delete process.env.RELAY_ROLLBACK_TICKETS_FILE; delete process.env.RELAY_STATE_DIR; fs.rmSync(home, { recursive: true, force: true }); });
-  const { look, RETRY_MS } = require('../rollback-ticket.js');
+  const { look, RETRY_MS } = require('../rollback-ticket.ts');
   const status = {}, filed = [], notes = [];
   let refuse = true, failNote = true;
   Object.assign(tickets, {

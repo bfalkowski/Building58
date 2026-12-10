@@ -1,5 +1,5 @@
 'use strict';
-// The way back from a relay that fails on new code (relay/rollback.js, relay/supervisor.js). The
+// The way back from a relay that fails on new code (relay/rollback.ts, relay/supervisor.ts). The
 // relay here is a copy of this one in a git folder of its own, so an Update really changes the code
 // it runs, and a broken commit really breaks it.
 const { execFileSync } = require('child_process');
@@ -8,7 +8,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const { relay, sleep, removeDir, ROOT } = require('./helpers.js');
-const rollback = require('../rollback.js');
+const rollback = require('../rollback.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const commitAll = (cwd, message) => { sh(cwd, 'add', '-A'); sh(cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', message); return sh(cwd, 'rev-parse', 'HEAD'); };
@@ -235,13 +235,13 @@ test('a rollback to a commit with no session host stops the host, so the old rel
 });
 
 // The lockfile differs between the failed commit and the last good one, so a rollback has to put the
-// packages back before the relay starts again. A npm that writes down each call stands in for the real one.
-for (const npmFails of [false, true]) {
-  test('a rollback runs npm ci when the lockfile differs' + (npmFails ? ', and starts the relay anyway when npm ci fails' : ''), async (t) => {
+// packages back before the relay starts again. A Bun that writes down each call stands in for the real one.
+for (const installFails of [false, true]) {
+  test('a rollback runs bun install when the lockfile differs' + (installFails ? ', and starts the relay anyway when bun install fails' : ''), async (t) => {
     const home = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-test-')));
-    const dir = path.join(home, 'relay-folder'), origin = path.join(home, 'origin.git'), bin = path.join(home, 'bin'), log = path.join(home, 'npm.log');
+    const dir = path.join(home, 'relay-folder'), origin = path.join(home, 'origin.git'), bin = path.join(home, 'bin'), log = path.join(home, 'bun.log');
     fs.mkdirSync(bin);
-    fs.writeFileSync(path.join(bin, 'npm'), '#!/bin/sh\necho "$PWD $@" >> "$NPM_LOG"\n' + (npmFails ? '[ "$(wc -l < "$NPM_LOG")" -gt 1 ] && { echo "no network" >&2; exit 1; }\n' : '') + 'exit 0\n', { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, 'bun'), '#!/bin/sh\necho "$PWD $@" >> "$BUN_LOG"\n' + (installFails ? '[ "$(wc -l < "$BUN_LOG")" -gt 1 ] && { echo "no network" >&2; exit 1; }\n' : '') + 'exit 0\n', { mode: 0o755 });
     sh(home, 'init', '-q', '-b', 'main', dir);
     const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', 'relay', 'office', 'shared', 'package.json'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
     for (const f of files) {
@@ -249,20 +249,20 @@ for (const npmFails of [false, true]) {
       fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
       fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
     }
-    fs.writeFileSync(path.join(dir, 'package-lock.json'), '{"good":1}\n');
+    fs.writeFileSync(path.join(dir, 'bun.lock'), '{"good":1}\n');
     const old = commitAll(dir, 'the relay');
     sh(home, 'clone', '-q', '--bare', dir, origin); sh(dir, 'remote', 'add', 'origin', origin); sh(dir, 'fetch', '-q', 'origin'); sh(dir, 'branch', '-q', '-u', 'origin/main');
     const goodFile = path.join(home, '.office-world', 'good-commit.json');
     const good = () => { try { return JSON.parse(fs.readFileSync(goodFile, 'utf8')); } catch (e) { return {}; } };
 
-    const R = await relay({ RELAY_ROLLBACK: '1', RELAY_RESUME: '1', RELAY_ROLLBACK_SECONDS: '15', PATH: bin + ':' + process.env.PATH, NPM_LOG: log }, home, { root: dir });
+    const R = await relay({ RELAY_ROLLBACK: '1', RELAY_RESUME: '1', RELAY_ROLLBACK_SECONDS: '15', RELAY_BUN_CMD: path.join(bin, 'bun'), BUN_LOG: log }, home, { root: dir });
     t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
     await waitFor(() => good().commit === old, 'the old commit to pass');
 
     const work = path.join(home, 'work');
     sh(home, 'clone', '-q', origin, work);
     fs.appendFileSync(path.join(work, 'relay', 'floor.js'), 'throw new Error(\'a broken relay\');\n');
-    fs.writeFileSync(path.join(work, 'package-lock.json'), '{"bad":1}\n');
+    fs.writeFileSync(path.join(work, 'bun.lock'), '{"bad":1}\n');
     const broken = commitAll(work, 'a broken relay and a new lockfile'); sh(work, 'push', '-q', 'origin', 'main');
     const r = await R.call('POST', '/update', {});
     assert.strictEqual(r.status, 202, r.body.message);
@@ -271,9 +271,9 @@ for (const npmFails of [false, true]) {
     await waitFor(() => good().rollback && good().rollback.failed === broken && good().commit === old, 'the old commit to pass its check again');
     assert.strictEqual(sh(dir, 'rev-parse', 'HEAD'), old, 'the folder is on the old commit');
     const calls = fs.readFileSync(log, 'utf8').trim().split('\n');
-    assert.strictEqual(calls.length, 2, 'npm ran for the Update to the broken commit, and for the rollback');
-    assert.match(calls[1], new RegExp('^' + dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' ci'));
-    if (npmFails) assert.match(R.output(), /packages do not match: npm ci failed.*no network/);
+    assert.strictEqual(calls.length, 2, 'bun install ran for the Update to the broken commit, and for the rollback');
+    assert.match(calls[1], new RegExp('^' + dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' install --frozen-lockfile'));
+    if (installFails) assert.match(R.output(), /packages do not match: bun install failed.*no network/);
     else assert.doesNotMatch(R.output(), /do not match/);
   });
 }

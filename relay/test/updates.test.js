@@ -1,4 +1,4 @@
-// The Update record (relay/updates.js): what an entry holds, read from a real git folder, and what is kept.
+// The Update record (relay/updates.ts): what an entry holds, read from a real git folder, and what is kept.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -9,7 +9,7 @@ const { execFileSync } = require('child_process');
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-updates-')));
 process.env.RELAY_UPDATES_FILE = path.join(home, 'updates.json');
-const updates = require('../updates.js');
+const updates = require('../updates.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', env: Object.assign({}, process.env, { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' }) }).trim();
 const dated = (date) => ({ GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date });

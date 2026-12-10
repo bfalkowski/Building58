@@ -32,7 +32,7 @@ function fakeProc({ held = 7, zombies = 0, socket = SOCKET } = {}) {
   const dir = temp();
   fs.writeFileSync(dir + '/stat', 'cpu  1 2 3 4\nbtime ' + BTIME + '\n');
   fs.writeFileSync(dir + '/meminfo', 'MemTotal:       16777216 kB\n');
-  proc(dir, 1, { comm: 'node', args: ['node', 'relay/supervisor.js'], ppid: 0, rssKb: 50 * 1024, start: 6000 });
+  proc(dir, 1, { comm: 'node', args: ['node', 'relay/supervisor.ts'], ppid: 0, rssKb: 50 * 1024, start: 6000 });
   proc(dir, 50, { comm: 'node', args: ['node', '/app/relay/session-host.ts', socket], ppid: 1, rssKb: 85 * 1024, hwmKb: 101 * 1024, cpuTicks: 36000, start: 7000, fds: 48 });
   for (let i = 0; i < held; i++) proc(dir, 100 + i, { comm: 'python3', args: ['python3', '/app/relay/pty-bridge.py', '80'], ppid: 50, rssKb: 9 * 1024 });
   for (let i = 0; i < zombies; i++) proc(dir, 200 + i, { comm: 'claude', ppid: 50, state: 'Z' });
