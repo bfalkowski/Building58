@@ -1,5 +1,5 @@
 // What access the room's sessions run with, for the security officer (relay/security.ts). Names only:
-// this file never returns the value of a variable, a token or a key file, and relay/test/security.test.js
+// this file never returns the value of a variable, a token or a key file, and relay/test/security.test.ts
 // checks that with made-up keys.
 //
 //   env          what relay/session-env.ts passes on to each session, takes out, and adds

@@ -4,12 +4,12 @@
 // and baseRefLater with the relay's own async git.
 import { execFile } from 'child_process';
 
-function refsOf(base, remote) {
+function refsOf(base, remote?) {
   const refs = ['refs/remotes/' + (remote || 'origin') + '/' + base, 'refs/remotes/origin/' + base];
   return refs.filter((ref, i) => refs.indexOf(ref) === i);
 }
 
-function baseRef(git, base, remote) {
+function baseRef(git, base, remote?) {
   for (const ref of refsOf(base, remote)) {
     try { const sha = git(['rev-parse', '--verify', '--quiet', ref]); if (sha) return sha; } catch (e) { continue; }
   }

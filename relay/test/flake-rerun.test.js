@@ -39,6 +39,15 @@ test('knownBy needs an open ticket that names the failing test, as a flaky one o
   assert.strictEqual(plan.knownBy([flaky], { names: [], files: [] }), null);
 });
 
+test('a .test.ts file is read from a log, and a ticket that names its .js name still owns it', () => {
+  const spec = plan.testsOf('✖ relay/test/browser/pingpong.test.ts\n' + LOG('relay/test/browser/pingpong.test.ts'));
+  assert.deepStrictEqual(spec, { names: [TEST], files: ['pingpong.test.ts'] }, 'the file is a file, not a test name');
+  const tests = { names: [TEST], files: ['pingpong.test.ts'] };
+  assert.strictEqual(plan.knownBy([{ id: '413', status: 'ready', title: 'pingpong.test.js fails in the browser job', body: '' }], tests).id, '413', 'a ticket filed before the move to .ts');
+  assert.strictEqual(plan.knownBy([{ id: '414', status: 'ready', title: 'pingpong.test.ts fails', body: '' }], { names: [TEST], files: ['pingpong.test.js'] }).id, '414');
+  assert.strictEqual(plan.knownBy([{ id: '415', status: 'ready', title: 'trailer.test.js fails in the browser job', body: '' }], tests), null, 'a ticket for another file does not own it');
+});
+
 test('heldBy says which checks hold the review', () => {
   assert.strictEqual(heldBy(['browser']), 'held: check browser failed');
   assert.strictEqual(heldBy(['browser', 'lint', 'browser']), 'held: checks browser and lint failed');

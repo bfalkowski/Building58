@@ -1,5 +1,5 @@
 // The dependency policy's check (docs/constitution.md article 9), apart from the files it reads, so
-// relay/test/dependency-policy.test.js can run it on examples. The lockfile is bun.lock: JSON with commas
+// relay/test/dependency-policy.test.ts can run it on examples. The lockfile is bun.lock: JSON with commas
 // after the last item, whose packages map each name to a list that starts with name@version.
 'use strict';
 

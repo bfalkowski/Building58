@@ -1,6 +1,6 @@
 // The room bar while Update goes through merges one at a time (office/update.js). The relay's answers
 // to /update are played by the test, since the loop itself is tested at the relay
-// (relay/test/update-steps.test.js): here, what the page shows, its stop button, and its reload.
+// (relay/test/update-steps.test.ts): here, what the page shows, its stop button, and its reload.
 'use strict';
 const assert = require('node:assert');
 const test = require('node:test');

@@ -5888,7 +5888,7 @@
         "additionalProperties": true,
         "examples": [
           {
-            "title": "Flaky test in tasks.test.js",
+            "title": "Flaky test in tasks.test.ts",
             "body": "It fails about one run in ten on CI.",
             "priority": "normal",
             "kind": "bug",
@@ -6076,7 +6076,7 @@
         "description": "Any of these, saved together, or none when one is refused. A PM or the Lead sends only title, body and priority.",
         "examples": [
           {
-            "title": "Flaky test in tasks.test.js on CI",
+            "title": "Flaky test in tasks.test.ts on CI",
             "priority": "high"
           }
         ]
@@ -6262,7 +6262,7 @@
         "additionalProperties": true,
         "examples": [
           {
-            "title": "Fix the flaky test in tasks.test.js",
+            "title": "Fix the flaky test in tasks.test.ts",
             "brief": "Find why it fails about one run in ten on CI, and fix it."
           }
         ]

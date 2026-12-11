@@ -17,7 +17,7 @@ test('a ticket\'s history', async (t) => {
   let R = await relay({ RELAY_WIP_LIMIT: '5' });
   const home = R.home, repo = makeRepo(home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
-  // A PR the reviewer can fetch, as auto-review.test.js does it.
+  // A PR the reviewer can fetch, as auto-review.test.ts does it.
   const origin = path.join(home, 'origin.git');
   sh(home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
