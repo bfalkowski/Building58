@@ -141,3 +141,27 @@ test('checkCommit checks a commit in a worktree: a new type error is a problem, 
   git(dir, 'checkout', '-q', clean);
   assert.match((await typecheck.checkCommit(dir, locked)).skipped, /changes its lockfile/, 'its packages are not installed yet, so it is not checked');
 });
+
+const fakeTsc = (t, name, body) => {
+  const dir = tmp(t, name);
+  write(dir, 'fake-tsc.js', body);
+  return { dir, bin: path.join(dir, 'fake-tsc.js') };
+};
+const SOME_ERRORS = "console.log('relay/a.js(1,2): error TS2339: Property x.');\n";
+
+test('a tsc that printed some errors and then died by a signal is refused, with its stderr and the signal', async (t) => {
+  const { dir, bin } = fakeTsc(t, 'signal', SOME_ERRORS + "console.error('out of memory');\nprocess.kill(process.pid, 'SIGKILL');\n");
+  await assert.rejects(typecheck.run(dir, bin), /tsc failed.*SIGKILL.*out of memory/);
+});
+
+test('a tsc that printed some errors and exited 3 is refused, with its stderr and the exit code', async (t) => {
+  const { dir, bin } = fakeTsc(t, 'exit3', SOME_ERRORS + "console.error('boom');\nprocess.exit(3);\n");
+  await assert.rejects(typecheck.run(dir, bin), /tsc failed.*exit code 3.*boom/);
+});
+
+test('a tsc that printed errors and exited 2 is a full result, and so is one that exited 0', async (t) => {
+  const two = fakeTsc(t, 'exit2', SOME_ERRORS + 'process.exit(2);\n');
+  assert.deepStrictEqual((await typecheck.run(two.dir, two.bin)).counts, { 'relay/a.js': 1 });
+  const zero = fakeTsc(t, 'exit0', 'process.exit(0);\n');
+  assert.strictEqual((await typecheck.run(zero.dir, zero.bin)).total, 0);
+});

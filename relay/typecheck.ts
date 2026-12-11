@@ -8,7 +8,10 @@
 //   (bun relay/typecheck.ts --lower writes the lower counts, and nothing here ever raises one);
 // - any file uses syntax Node cannot strip or a module form tsconfig.json does not allow, whatever its
 //   count (ALWAYS: erasableSyntaxOnly and verbatimModuleSyntax), so a relay .ts file runs with no build step;
-// - tsc reports an error with no file, such as a bad setting in tsconfig.json.
+// - tsc reports an error with no file, such as a bad setting in tsconfig.json;
+// - tsc did not finish: run() refuses any result unless tsc exited 0 or 2 with no signal (a crash, a kill or the
+//   600 second limit), with tsc's stderr and the exit code or signal in the message, so a tsc that died
+//   halfway never counts as a full result with lower counts.
 // relay/test/typecheck.test.js fails when a count in tsc-baseline.json is higher than at the merge base with main.
 //
 //   bun relay/typecheck.ts           checks this checkout, as CI's pipeline job does (bun run typecheck)
@@ -66,9 +69,12 @@ function run(dir, tsc?): Promise<any> {
   if (!bin) return Promise.reject(new Error('TypeScript is not installed in ' + dir + '. Run bun install.'));
   return new Promise((resolve, reject) => {
     execFile(process.execPath, [bin, '-p', dir, '--noEmit', '--pretty', 'false'], { cwd: dir, maxBuffer: 64 * 1024 * 1024, timeout: 600000 }, (err, stdout, stderr) => {
-      const found = parse(stdout);
-      if (err && !found.total && !found.loose.length) return reject(new Error('tsc failed in ' + dir + ': ' + String(stderr || err.message).trim()));
-      resolve(found);
+      const code = err ? (err as any).code : 0, signal = err ? (err as any).signal : null;
+      if (signal || (code !== 0 && code !== 2)) {
+        const how = signal ? 'was stopped by ' + signal : 'exited with exit code ' + code;
+        return reject(new Error('tsc failed in ' + dir + ': it ' + how + '. ' + String(stderr || (err && err.message) || '').trim()));
+      }
+      resolve(parse(stdout));
     });
   });
 }
