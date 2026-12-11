@@ -7,7 +7,7 @@
 version: 3
 
 settings:
-  # All of relay/test/*.test.js as JUnit, six files at a time, as relay/test/run.js runs them.
+  # All of relay/test/*.test.ts as JUnit, six files at a time, as relay/test/run.js runs them.
   # run.js writes no JUnit, so this does what it does with bun test: each file gets a new empty
   # HOME of its own, so no test reads a room's files under ~/.office-world or another file's, and
   # writes its own JUnit file. Then the files are joined into one. --ignore-scripts skips
@@ -46,7 +46,7 @@ settings:
     }, limit * 1000);
     child.on("exit", (code) => { clearTimeout(timer); process.exit(code ?? 1); });
     ' &&
-    { ls relay/test/*.test.js | xargs -P 6 -n 1 sh -c 'HOME="$(mktemp -d)" bun -e "$RUN_FILE" "$1"' sh; code=$?;
+    { ls relay/test/*.test.ts | xargs -P 6 -n 1 sh -c 'HOME="$(mktemp -d)" bun -e "$RUN_FILE" "$1"' sh; code=$?;
     { echo '<?xml version="1.0" encoding="utf-8"?>'; echo '<testsuites>'; sed -e '/^<?xml/d' -e '/^<testsuites[ >]/d' -e '/^<\/testsuites>$/d' .exhibit/junit/*.xml; echo '</testsuites>'; } > .exhibit/junit.xml;
     exit $code; }
   test_results: .exhibit/junit.xml
@@ -84,7 +84,7 @@ kinds:
   # The match is the whole folder, wider than the files the defects' PRs changed, because a
   # flaky test can come in any new test file.
   relay-tests:
-    match: ["relay/test/*.test.js"]
+    match: ["relay/test/*.test.ts"]
     risk: medium
     needs:
       - probe:
@@ -92,7 +92,7 @@ kinds:
           run: >-
             set -e;
             base="$(git merge-base HEAD origin/main)";
-            files="$(git diff --name-only --diff-filter=AM "$base" HEAD | grep -E '^relay/test/[^/]+[.]test[.]js$' || true)";
+            files="$(git diff --name-only --diff-filter=AM "$base" HEAD | grep -E '^relay/test/[^/]+[.]test[.]ts$' || true)";
             if [ -z "$files" ]; then echo "No relay test file was added or changed."; exit 0; fi;
             bun install --frozen-lockfile --ignore-scripts > /dev/null;
             pids="";
