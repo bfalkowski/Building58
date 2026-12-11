@@ -22,20 +22,20 @@ const TEST = 'the trailer\'s ping pong cue clears a game already going';
 const LOG = (file) => '✖ ' + TEST + ' (30001.2ms)\n    at ' + file + ':40:3\n';
 
 test('testsOf reads the failing tests and files of a job log, spec and TAP', () => {
-  const spec = plan.testsOf(LOG('relay/test/browser/pingpong.test.js') + '✔ a test that passed (5ms)\n');
-  assert.deepStrictEqual(spec, { names: [TEST], files: ['pingpong.test.js'] });
+  const spec = plan.testsOf(LOG('relay/test/browser/pingpong.test.ts') + '✔ a test that passed (5ms)\n');
+  assert.deepStrictEqual(spec, { names: [TEST], files: ['pingpong.test.ts'] });
   const tap = plan.testsOf('not ok 3 - ' + TEST + '\nnot ok 4 - tests\n');
   assert.deepStrictEqual(tap.names, [TEST]);
   assert.deepStrictEqual(plan.testsOf(''), { names: [], files: [] });
 });
 
 test('knownBy needs an open ticket that names the failing test, as a flaky one or in its title', () => {
-  const tests = { names: [TEST], files: ['pingpong.test.js'] };
+  const tests = { names: [TEST], files: ['pingpong.test.ts'] };
   const flaky = { id: '368', status: 'ready', labels: ['flaky'], title: 'Ping pong flake', body: 'The test "' + TEST + '" times out.' };
   assert.strictEqual(plan.knownBy([flaky], tests).id, '368');
   assert.strictEqual(plan.knownBy([Object.assign({}, flaky, { status: 'done' })], tests), null, 'a closed ticket owns no flake');
   assert.strictEqual(plan.knownBy([Object.assign({}, flaky, { labels: [], body: 'mentions ' + TEST })], tests), null, 'a body alone, on a ticket that is not flaky, does not count');
-  assert.strictEqual(plan.knownBy([{ id: '413', status: 'ready', title: 'pingpong.test.js fails in the browser job', body: '' }], tests).id, '413', 'its title names the file');
+  assert.strictEqual(plan.knownBy([{ id: '413', status: 'ready', title: 'pingpong.test.ts fails in the browser job', body: '' }], tests).id, '413', 'its title names the file');
   assert.strictEqual(plan.knownBy([flaky], { names: [TEST, 'another test that fails'], files: [] }), null, 'every failing test must be known');
   assert.strictEqual(plan.knownBy([flaky], { names: [], files: [] }), null);
 });
@@ -44,9 +44,9 @@ test('a .test.ts file is read from a log, and a ticket that names its .js name s
   const spec = plan.testsOf('✖ relay/test/browser/pingpong.test.ts\n' + LOG('relay/test/browser/pingpong.test.ts'));
   assert.deepStrictEqual(spec, { names: [TEST], files: ['pingpong.test.ts'] }, 'the file is a file, not a test name');
   const tests = { names: [TEST], files: ['pingpong.test.ts'] };
-  assert.strictEqual(plan.knownBy([{ id: '413', status: 'ready', title: 'pingpong.test.js fails in the browser job', body: '' }], tests).id, '413', 'a ticket filed before the move to .ts');
-  assert.strictEqual(plan.knownBy([{ id: '414', status: 'ready', title: 'pingpong.test.ts fails', body: '' }], { names: [TEST], files: ['pingpong.test.js'] }).id, '414');
-  assert.strictEqual(plan.knownBy([{ id: '415', status: 'ready', title: 'trailer.test.js fails in the browser job', body: '' }], tests), null, 'a ticket for another file does not own it');
+  assert.strictEqual(plan.knownBy([{ id: '413', status: 'ready', title: 'pingpong.test.ts fails in the browser job', body: '' }], tests).id, '413', 'a ticket filed before the move to .ts');
+  assert.strictEqual(plan.knownBy([{ id: '414', status: 'ready', title: 'pingpong.test.ts fails', body: '' }], { names: [TEST], files: ['pingpong.test.ts'] }).id, '414');
+  assert.strictEqual(plan.knownBy([{ id: '415', status: 'ready', title: 'trailer.test.ts fails in the browser job', body: '' }], tests), null, 'a ticket for another file does not own it');
 });
 
 test('heldBy says which checks hold the review', () => {
@@ -88,7 +88,7 @@ test('a PR red only on a known flake is rerun once, noted, logged, and a second 
     await until(async () => (await R.call('GET', '/tasks/' + task.id)).body.task.pr === link, 'the PR link');
     return ticket;
   };
-  const flaky = (await R.call('POST', '/tickets', { title: 'pingpong.test.js fails in the browser job on a PR that does not touch office/', body: 'The test "' + TEST + '" times out.', repo, labels: ['flaky'] })).body.ticket;
+  const flaky = (await R.call('POST', '/tickets', { title: 'pingpong.test.ts fails in the browser job on a PR that does not touch office/', body: 'The test "' + TEST + '" times out.', repo, labels: ['flaky'] })).body.ticket;
   const reruns = () => (fs.existsSync(path.join(gh, 'rerun.log')) ? fs.readFileSync(path.join(gh, 'rerun.log'), 'utf8').trim().split('\n') : []);
   const needs = async () => (await R.call('GET', '/needs-you')).body.items.filter((i) => i.kind === 'flake');
 
@@ -103,7 +103,7 @@ test('a PR red only on a known flake is rerun once, noted, logged, and a second 
   });
 
   await t.test('red only on the known flake is rerun once, noted on the flaky ticket, and logged as a jam', async () => {
-    logs['1'] = LOG('relay/test/browser/pingpong.test.js');
+    logs['1'] = LOG('relay/test/browser/pingpong.test.ts');
     answers(pr(1, [failed('browser', 1)], 'b'.repeat(40)));
     await until(() => reruns().length === 1, 'the rerun');
     assert.strictEqual(reruns()[0], '1 --failed -R acme/widgets');
@@ -157,7 +157,7 @@ test('a PR red only on a known flake is rerun once, noted, logged, and a second 
     assert.strictEqual(reruns().length, 2, 'the guard cannot be checked, so no rerun');
     await started('A rerun gh refuses', url(4));
     files['repos/acme/widgets/pulls/4/files'] = [{ filename: 'docs/openapi.json' }];
-    logs['4'] = LOG('relay/test/browser/pingpong.test.js');
+    logs['4'] = LOG('relay/test/browser/pingpong.test.ts');
     answers(Object.assign(pr(1, [RUNNING], 'c'.repeat(40)), pr(4, [failed('browser', 4)])));
     await until(() => fs.existsSync(path.join(gh, 'calls.log')) && /run rerun 4 /.test(fs.readFileSync(path.join(gh, 'calls.log'), 'utf8')), 'the attempt');
     const tries = () => fs.readFileSync(path.join(gh, 'calls.log'), 'utf8').split('\n').filter((l) => /^run rerun 4 /.test(l)).length;
@@ -168,8 +168,8 @@ test('a PR red only on a known flake is rerun once, noted, logged, and a second 
 
   await t.test('a PR that changes the flaky test\'s file is not rerun: the failure is its own', async () => {
     await started('Changes the ping pong test', url(2));
-    files['repos/acme/widgets/pulls/2/files'] = [{ filename: 'relay/test/browser/pingpong.test.js' }];
-    logs['2'] = LOG('relay/test/browser/pingpong.test.js');
+    files['repos/acme/widgets/pulls/2/files'] = [{ filename: 'relay/test/browser/pingpong.test.ts' }];
+    logs['2'] = LOG('relay/test/browser/pingpong.test.ts');
     answers(Object.assign(pr(1, [RUNNING], 'c'.repeat(40)), pr(2, [failed('browser', 2)])));
     await sleep(3500);
     assert.strictEqual(reruns().length, 2);
