@@ -105,7 +105,7 @@
   "relay/test/test-cleanup.test.js": 2,
   "relay/test/test-slots.test.js": 19,
   "relay/test/ticket-approved-text.test.ts": 1,
-  "relay/test/ticket-stores.test.js": 4,
+  "relay/test/ticket-stores.test.js": 2,
   "relay/test/tickets.test.js": 3,
   "relay/test/transcript.fixture.js": 9,
   "relay/test/two-offices.test.js": 3,
@@ -114,7 +114,6 @@
   "relay/test/websocket.test.ts": 1,
   "relay/test/words-match-code.test.js": 1,
   "relay/test/workflow-push.test.js": 1,
-  "relay/ticket-stores/github.js": 3,
   "relay/tickets.ts": 3,
   "shared/theme.js": 2
 }

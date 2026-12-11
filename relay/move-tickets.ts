@@ -1,5 +1,5 @@
 // Moves a room's open tickets from the local store (tickets.json in its state folder) to GitHub issues,
-// through the GitHub ticket store (relay/ticket-stores/github.js), so each issue is the same as one the
+// through the GitHub ticket store (relay/ticket-stores/github.ts), so each issue is the same as one the
 // room files itself. It runs gh, and no model. The closed tickets stay behind, saved to a file for history.
 //
 //
@@ -98,7 +98,7 @@ function cli(argv) {
   const to = opt('--to'), stateDir = path.resolve(opt('--state', path.join(os.homedir(), '.office-world'))), channel = opt('--channel', 'office');
   const folder = opt('--folder') ? path.resolve(opt('--folder')) : null;
   if (!to || !/^[\w.-]+\/[\w.-]+$/.test(to)) { console.error('Usage: bun relay/move-tickets.ts --to owner/repo [--state <folder>] [--channel office] [--folder <repo folder>] [--dry-run]'); process.exit(2); }
-  const store = require('./ticket-stores/github.js').open({ repo: channel + '=' + to, keyFile: path.join(stateDir, 'github-store.key'), folder: folder || undefined, cacheMs: 0 });
+  const store = require('./ticket-stores/github.ts').open({ repo: channel + '=' + to, keyFile: path.join(stateDir, 'github-store.key'), folder: folder || undefined, cacheMs: 0 });
   if (opt('--refolder')) {
     if (!folder) { console.error('Say the new folder with --folder.'); process.exit(2); }
     const from = opt('--refolder'), dryRun = argv.includes('--dry-run');

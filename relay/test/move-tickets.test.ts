@@ -7,7 +7,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const github = require('../ticket-stores/github.js');
+const github = require('../ticket-stores/github.ts');
 const { move, refolder, fieldsOf } = require('../move-tickets.ts');
 
 const fakeGh = path.join(import.meta.dirname, 'fake-github.js');
