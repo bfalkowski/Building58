@@ -170,3 +170,44 @@ test('a tsc that prints a lot and exits 2 at once loses none of its output', asy
   const { dir, bin } = fakeTsc(t, 'big', "process.stdout.write('relay/a.js(1,2): error TS2339: Property x.\\n'.repeat(50000));\nprocess.exit(2);\n");
   assert.strictEqual((await typecheck.run(dir, bin)).total, 50000);
 });
+
+const lowerTree = (t, name, files, baseline) => {
+  const dir = project(t, name, files);
+  write(dir, 'tsconfig.json', JSON.stringify({ extends: path.join(ROOT, 'tsconfig.json'), compilerOptions: { types: ['node'] }, include: ['src'] }));
+  for (const file of ['typecheck.ts', 'ref-mend.ts']) write(dir, 'relay/' + file, fs.readFileSync(path.join(ROOT, 'relay', file)));
+  write(dir, typecheck.BASELINE, JSON.stringify(baseline, null, 2) + '\n');
+  const lower = () => spawnSync(process.execPath, [path.join(dir, 'relay', 'typecheck.ts'), '--lower'], { cwd: dir, encoding: 'utf8' });
+  return { dir, lower, baseline: () => fs.readFileSync(path.join(dir, typecheck.BASELINE), 'utf8') };
+};
+const BAD = "'use strict';\nconst n = 1;\nn.foo();\n";
+const GOOD = "'use strict';\nmodule.exports = { n: 1 };\n";
+
+test('--lower refuses while a count is above its baseline, and leaves the baseline file as it was', (t) => {
+  const tree = lowerTree(t, 'lower-over', { 'src/a.js': BAD + 'n.bar();\n', 'src/b.js': BAD }, { 'src/a.js': 1, 'src/b.js': 3 });
+  const before = tree.baseline();
+  const run = tree.lower();
+  assert.strictEqual(run.status, 1);
+  assert.match(run.stdout, /src\/a\.js has 3 type errors, and tsc-baseline\.json allows 1/);
+  assert.match(run.stdout, /Fix these first: --lower writes only when the check passes\./);
+  assert.doesNotMatch(run.stdout, /Wrote/);
+  assert.strictEqual(tree.baseline(), before, 'src/b.js could have been lowered, and nothing was written');
+});
+
+test('--lower refuses while tsc reports an error with no file, and leaves the baseline file as it was', (t) => {
+  const tree = lowerTree(t, 'lower-loose', { 'src/a.js': BAD }, { 'src/a.js': 3 });
+  write(tree.dir, 'tsconfig.json', JSON.stringify({ extends: path.join(ROOT, 'tsconfig.json'), compilerOptions: { types: ['node'] }, include: ['nowhere'] }));
+  const before = tree.baseline();
+  const run = tree.lower();
+  assert.strictEqual(run.status, 1);
+  assert.match(run.stdout, /tsc: TS18003 /);
+  assert.match(run.stdout, /Fix these first/);
+  assert.strictEqual(tree.baseline(), before);
+});
+
+test('--lower with only lower counts exits 0 and writes them', (t) => {
+  const tree = lowerTree(t, 'lower-ok', { 'src/a.js': BAD, 'src/b.js': GOOD }, { 'src/a.js': 3, 'src/b.js': 2 });
+  const run = tree.lower();
+  assert.strictEqual(run.status, 0, run.stdout + run.stderr);
+  assert.match(run.stdout, /Wrote tsc-baseline\.json: 1 errors in 1 files\./);
+  assert.deepStrictEqual(JSON.parse(tree.baseline()), { 'src/a.js': 1 });
+});

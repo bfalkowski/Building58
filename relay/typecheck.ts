@@ -15,7 +15,8 @@
 // relay/test/typecheck.test.js fails when a count in tsc-baseline.json is higher than at the merge base with main.
 //
 //   bun relay/typecheck.ts           checks this checkout, as CI's pipeline job does (bun run typecheck)
-//   bun relay/typecheck.ts --lower   lowers each count to what tsc finds now
+//   bun relay/typecheck.ts --lower   lowers each count to what tsc finds now, and writes nothing (exit 1) while the
+//                                    check has any problem, so a baseline never takes in errors that CI would fail
 //
 // A file renamed with git mv since the merge base with origin/main keeps its old file's count (renames,
 // carry), so a relay file renamed to .ts with some errors fixed passes, and --lower moves its count to
@@ -181,6 +182,12 @@ async function main(args) {
   const base = await mergeBase(dir);
   const baseline = carry(readBaseline(dir), base ? await renames(dir, base) : {});
   if (args.includes('--lower')) {
+    const refused = problems(found, baseline);
+    if (refused.length) {
+      for (const p of refused) console.log('  ' + p);
+      console.log('Fix these first: --lower writes only when the check passes.');
+      return 1;
+    }
     const next = lowered(baseline, found.counts);
     fs.writeFileSync(path.join(dir, BASELINE), JSON.stringify(next, null, 2) + '\n');
     console.log('Wrote ' + BASELINE + ': ' + Object.values<any>(next).reduce((a, b) => a + b, 0) + ' errors in ' + Object.keys(next).length + ' files.');
