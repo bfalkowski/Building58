@@ -11,7 +11,7 @@ import path from 'path';
 import * as plan from '../health-plan.ts';
 import { sampleOf } from '../room-health.ts';
 import * as needs from '../needs-you-plan.ts';
-const { relay } = require('./helpers.js');
+const { relay } = require('./helpers.ts');
 
 const MB = 1048576, GB = 1024 * MB, SEC = 1000, MIN = 60 * SEC;
 const T0 = Date.parse('2026-12-06T10:00:00Z');

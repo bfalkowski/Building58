@@ -9,7 +9,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';
@@ -18,7 +18,7 @@ const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }]
 test('a prompt that clears the posted mark while the relay reads the comment does not end the relay', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const gate = path.join(ghDir, 'open');
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '3600' }, null, { autoReview: true });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '3600' }, null, { autoReview: true });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);

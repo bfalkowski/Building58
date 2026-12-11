@@ -17,7 +17,7 @@ test('a review whose checkout is being made is listed as starting until it ends'
   fs.writeFileSync(process.env.RELAY_REVIEWS_FILE, JSON.stringify({ c: { prs: { [pr]: { count: 0, head: null, pending: null, waits: false, first: { at: 1, from: dir } } } } }));
   const reviews = require('../reviews.ts');
   let finish;
-  require('./fake-module.js').fake('checkouts.ts', { create: () => new Promise<any>((resolve) => { finish = resolve; }) });
+  require('./fake-module.ts').fake('checkouts.ts', { create: () => new Promise<any>((resolve) => { finish = resolve; }) });
   assert.deepStrictEqual(reviews.startingOf('c'), []);
   reviews.firstReviews('c', reviews.chOf('c'));
   assert.deepStrictEqual(reviews.waiting('c'), [], 'a review that is starting no longer waits to start');

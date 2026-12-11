@@ -8,7 +8,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep, until } = require('./helpers.js');
+const { relay, makeRepo, sleep, until } = require('./helpers.ts');
 
 const FAST = { RELAY_AWAKE_EVERY_MS: '100', RELAY_WAKE_GAP_MS: '800' };
 const logOf = (home) => path.join(home, 'caffeinate.log');

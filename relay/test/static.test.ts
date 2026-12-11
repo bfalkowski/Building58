@@ -8,7 +8,7 @@ import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-const { relay } = require('./helpers.js');
+const { relay } = require('./helpers.ts');
 
 test('The static server', async (t) => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-root-')));

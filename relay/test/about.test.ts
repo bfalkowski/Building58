@@ -9,7 +9,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { collect, startOf } from '../about.ts';
-const { relay, makeRepo, sessionToken, until } = require('./helpers.js');
+const { relay, makeRepo, sessionToken, until } = require('./helpers.ts');
 
 const FAKE_ANTHROPIC = ['sk', 'ant', 'api03', 'secret'.repeat(4)].join('-');
 const FAKE_GITHUB = 'ghs' + '_' + 'abcdefghijklmnopqrstuvwxyz0123';

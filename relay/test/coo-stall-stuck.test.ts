@@ -9,7 +9,7 @@ import path from 'path';
 
 process.env.RELAY_STUCK_FILE = path.join(os.tmpdir(), 'coo-stall-stuck-' + process.pid + '.json');
 process.env.RELAY_COO_FILE = path.join(os.tmpdir(), 'coo-stall-coo-' + process.pid + '.json');
-const { plant } = require('./fake-module.js');
+const { plant } = require('./fake-module.ts');
 const fake = (name, exports) => plant(name.replace(/^\.\.\//, ''), exports);
 let live = [];
 fake('../terminal.js', { all: () => live, everyone: () => [], onEnd() {}, leadOf: () => null });

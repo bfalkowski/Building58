@@ -8,7 +8,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { spawn, spawnSync } from 'child_process';
-const { until, withoutRoom } = require('./helpers.js');
+const { until, withoutRoom } = require('./helpers.ts');
 const leftovers = require('../leftovers.ts');
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return false; } };

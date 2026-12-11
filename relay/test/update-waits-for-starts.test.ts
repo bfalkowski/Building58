@@ -10,7 +10,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until } = require('./helpers.js');
+const { relay, makeRepo, until } = require('./helpers.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const commit = (cwd, file, text, message) => {
@@ -62,7 +62,7 @@ test('a restart called off by a start waits again by itself, counting from its f
   commit(src, 'relay/x.js', '1\n', 'relay file');
   sh(home, 'clone', '-q', '--bare', src, relayOrigin); sh(home, 'clone', '-q', relayOrigin, dir); sh(src, 'remote', 'add', 'origin', relayOrigin);
   Object.assign(process.env, { HOME: home, RELAY_STATE_DIR: path.join(home, 'state'), RELAY_TERMINAL: '1', RELAY_SUPERVISED: '1', RELAY_UPDATE_DIR: dir, RELAY_UPDATE_WAIT_MS: '3600000' });
-  const tasks = require('./fake-module.js').swappable('tasks.ts');
+  const tasks = require('./fake-module.ts').swappable('tasks.ts');
   const update = require('../update.ts');
   const { RESTART } = require('../supervisor.ts');
   commit(src, 'relay/x.js', '2\n', 'relay change'); sh(src, 'push', '-q', 'origin', 'main');

@@ -7,13 +7,13 @@ import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-const { relay, makeRepo, until, removeDir, writeAnswers } = require('./helpers.js');
+const { relay, makeRepo, until, removeDir, writeAnswers } = require('./helpers.ts');
 
 const PR = 'https://github.com/acme/widgets/pull/7';
 
 async function room(extra) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay(Object.assign({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_GH_FRESH_MS: '0', RELAY_MANAGER_WATCH_SECONDS: '1', RELAY_MANAGER_BUILDING_MS: '3600000000', RELAY_MANAGER_SLOT_MS: '3600000000', RELAY_MANAGER_CHECK_FAILS: '3' }, extra));
+  const R = await relay(Object.assign({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_GH_FRESH_MS: '0', RELAY_MANAGER_WATCH_SECONDS: '1', RELAY_MANAGER_BUILDING_MS: '3600000000', RELAY_MANAGER_SLOT_MS: '3600000000', RELAY_MANAGER_CHECK_FAILS: '3' }, extra));
   const repo = makeRepo(R.home), { call } = R;
   const ticket = (await call('POST', '/tickets', { title: 'Make a.txt say hello', body: 'Change a.txt.', repo })).body.ticket;
   const task = (await call('POST', '/tickets/' + ticket.id + '/start', {})).body.task;

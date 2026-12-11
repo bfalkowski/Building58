@@ -3,7 +3,7 @@
 # With FAKE_CLAUDE_FAIL_RESUME set, --resume fails at once, as a real one with no transcript would.
 if [ -n "$FAKE_CLAUDE_FAIL_RESUME" ] && [ "$1" = "--resume" ]; then echo "No conversation found with session ID: $2"; exit 1; fi
 # Its id ($2 after --session-id or --resume), pid and ticket token go to a file in the relay's home, so a
-# test finds the token without looking at other processes (sessionTokens in relay/test/helpers.js).
+# test finds the token without looking at other processes (sessionTokens in relay/test/helpers.ts).
 echo "$2 $$ $OFFICE_TICKET_TOKEN" >> "$HOME/.fake-claude-tokens"
 echo "fake claude $*"
 echo "start folder: $PWD"

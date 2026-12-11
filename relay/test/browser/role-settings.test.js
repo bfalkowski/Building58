@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const { office, pageTest } = require('./page.js');
-const { makeRepo, until } = require('../helpers.js');
+const { makeRepo, until } = require('../helpers.ts');
 
 let o;
 test.before(async () => { o = await office({ env: { CLAUDE_CONFIG_DIR: path.join(os.tmpdir(), 'no-claude-' + process.pid) } }); });

@@ -10,7 +10,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, until, sleep } = require('./helpers.js');
+const { relay, makeRepo, removeDir, until, sleep } = require('./helpers.ts');
 
 // Without relay/jobs.ts nothing here can pass, so each test fails at once and says why, rather than
 // waiting out its limits.
@@ -121,7 +121,7 @@ test('an update stops waiting for a job that has run past the stall time, and th
 async function autopilotRig(t) {
   need();
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: String(STALL), RELAY_JOB_SCAN_MS: SCAN });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: String(STALL), RELAY_JOB_SCAN_MS: SCAN });
   t.after(async () => { try { await R.stop(); } finally { removeDir(gh); } });
   const repo = makeRepo(R.home);
   const ticket = (await R.call('POST', '/tickets', { title: 'Run the tests', repo })).body.ticket;

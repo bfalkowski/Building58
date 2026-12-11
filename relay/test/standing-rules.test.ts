@@ -8,7 +8,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, sessionToken } = require('./helpers.js');
+const { relay, makeRepo, until, sessionToken } = require('./helpers.ts');
 
 const RULE = { text: 'Do not touch the payments folder.', reason: 'A release is frozen.', until: null };
 const HEAD = 'Standing rules from the person, in force now.';

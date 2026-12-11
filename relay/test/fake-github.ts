@@ -4,14 +4,15 @@
 // Write { "fail": "message" } to fail.json to make every call fail, and add "match": "text" to fail
 // only the calls whose arguments hold that text. Write { "number": 1, "when": "before" or "after", "edit": {...}
 // fields to set, "text": new body text above the note } to race.json to edit that issue once around its next PATCH.
-'use strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const fs = require('fs');
 const path = require('path');
 
 const dir = process.env.FAKE_GITHUB_DIR;
 const args = process.argv.slice(2);
 fs.appendFileSync(path.join(dir, 'calls.log'), args.join(' ') + '\n');
-const stop = (status, message, errors) => { console.log(JSON.stringify({ message, ...(errors ? { errors } : {}) })); console.error('gh: ' + message + ' (HTTP ' + status + ')'); process.exit(1); };
+const stop = (status, message, errors?) => { console.log(JSON.stringify({ message, ...(errors ? { errors } : {}) })); console.error('gh: ' + message + ' (HTTP ' + status + ')'); process.exit(1); };
 let failing = null;
 try { failing = JSON.parse(fs.readFileSync(path.join(dir, 'fail.json'), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
 if (failing && (!failing.match || args.join(' ').includes(failing.match))) stop(failing.status || 500, failing.fail, failing.errors);
@@ -28,7 +29,7 @@ for (let i = 0; ; i++) {
   try { fs.mkdirSync(lock); break; } catch (e) { if (i > 500) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10); }
 }
 const file = path.join(dir, 'state.json');
-let state = {};
+let state: Record<string, any> = {};
 try { state = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { /* first call */ }
 let out, status = 200;
 try { out = handle(); } finally {

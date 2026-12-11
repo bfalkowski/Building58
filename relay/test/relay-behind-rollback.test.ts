@@ -2,7 +2,7 @@
 // main, and does start one for a main that moved past it (relay/relay-behind.ts).
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const { fake } = require('./fake-module.js');
+const { fake } = require('./fake-module.ts');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

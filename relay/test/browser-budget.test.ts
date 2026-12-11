@@ -11,7 +11,7 @@ import assert from 'node:assert';
 import { spawn, spawnSync } from 'child_process';
 const { slots } = require('./slots.js');
 const budget = require('./browser/budget.js');
-const { until, removeDir } = require('./helpers.js');
+const { until, removeDir } = require('./helpers.ts');
 
 const tempDir = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'office-budget-')); t.after(() => removeDir(d)); return d; };
 const runEnv = (extra) => { const env = { ...process.env, ...extra }; delete env.NODE_TEST_CONTEXT; return env; };
@@ -95,7 +95,7 @@ test('in the room a run of only browser files uses 3 at a time, unless TEST_JOBS
 test('a file that ends leaving a process in its group leaves nothing running, and passes', async (t) => {
   const dir = tempDir(t);
   const pidFile = path.join(dir, 'pid');
-  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'run.js'), path.join(import.meta.dirname, 'left.fixture.js')],
+  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'run.js'), path.join(import.meta.dirname, 'left.fixture.ts')],
     { env: runEnv({ TEST_SLOTS: '0', HANG_PID_FILE: pidFile }), encoding: 'utf8', timeout: 60000 });
   t.after(() => { try { process.kill(Number(fs.readFileSync(pidFile, 'utf8')), 'SIGKILL'); } catch (e) { /* gone */ } });
   assert.strictEqual(r.status, 0, 'the run passes: ' + r.stdout + r.stderr);
@@ -107,7 +107,7 @@ test('a file that ends leaving a process in its group leaves nothing running, an
 test('a run that is stopped partway leaves no process of its files running', async (t) => {
   const dir = tempDir(t);
   const pidFile = path.join(dir, 'pid');
-  const run = spawn(process.execPath, [path.join(import.meta.dirname, 'run.js'), path.join(import.meta.dirname, 'hang.fixture.js')],
+  const run = spawn(process.execPath, [path.join(import.meta.dirname, 'run.js'), path.join(import.meta.dirname, 'hang.fixture.ts')],
     { env: runEnv({ TEST_SLOTS: '0', HANG_PID_FILE: pidFile, TEST_FILE_SECONDS: '300' }), stdio: 'ignore' });
   t.after(() => { run.kill('SIGKILL'); try { process.kill(Number(fs.readFileSync(pidFile, 'utf8')), 'SIGKILL'); } catch (e) { /* gone */ } });
   await until(() => fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf8') !== '', 'the file to start its child');
@@ -132,7 +132,7 @@ test('a file that waits for a slot is not stopped by its time limit while it wai
   const holders = [slots({ dir, size: 1 })];
   t.after(() => holders.forEach((h) => h.close()));
   const give = await holders[0].take();
-  const run = spawn(process.execPath, [path.join(import.meta.dirname, 'run.js'), path.join(import.meta.dirname, 'slow-slot.fixture.js')],
+  const run = spawn(process.execPath, [path.join(import.meta.dirname, 'run.js'), path.join(import.meta.dirname, 'slow-slot.fixture.ts')],
     { env: runEnv({ TEST_SLOTS: '0', BROWSER_SLOTS: '1', BROWSER_SLOTS_DIR: dir, TEST_FILE_SECONDS: '1' }), stdio: ['ignore', 'pipe', 'pipe'] });
   t.after(() => run.kill('SIGKILL'));
   let out = '';

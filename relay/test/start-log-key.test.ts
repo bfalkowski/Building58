@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import path from 'path';
-const { relay, until } = require('./helpers.js');
+const { relay, until } = require('./helpers.ts');
 
 test('the start log keeps the relay key out when it is not a terminal', async (t) => {
   const R = await relay({ RELAY_KEY: '' });

@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import path from 'path';
-const { relay, makeRepo, until } = require('./helpers.js');
+const { relay, makeRepo, until } = require('./helpers.ts');
 const { summarize, hookSettings } = require('../office-hook.ts');
 const { listOf, KINDS } = require('../needs-you-plan.ts');
 const { reviewerIdle } = require('../autopilot-plan.ts');

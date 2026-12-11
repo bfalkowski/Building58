@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo } = require('./helpers.js');
+const { relay, makeRepo } = require('./helpers.ts');
 
 test('hidden characters are taken out of a filed or edited ticket', async (t) => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-test-')));

@@ -6,14 +6,14 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, writeAnswers } = require('./helpers.js');
+const { relay, makeRepo, until, writeAnswers } = require('./helpers.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const commit = (cwd, file, text) => { fs.writeFileSync(path.join(cwd, file), text); sh(cwd, 'add', file); sh(cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'change ' + file); return sh(cwd, 'rev-parse', 'HEAD'); };
 
 test('a review of a PR with no refs/pull ref fetches its branch by name', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'fake-gh-'));
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir });
   t.after(R.stop);
   const repo = makeRepo(R.home), PR = 'https://github.com/acme/widgets/pull/7';
   const upstream = path.join(R.home, 'upstream.git'), fork = path.join(R.home, 'fork.git');

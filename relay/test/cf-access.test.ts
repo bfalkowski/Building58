@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import crypto from 'crypto';
 import http from 'http';
-const { relay } = require('./helpers.js');
+const { relay } = require('./helpers.ts');
 const cf = require('../cf-access.ts');
 
 const HOST = 'room.example.com', TEAM = 'myteam.cloudflareaccess.com', AUD = 'aud-123', EMAIL = 'owner@example.com';

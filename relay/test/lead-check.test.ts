@@ -1,9 +1,9 @@
-// The Lead's heartbeat setting (relay/lead-check.ts). The event prompts are in stuck.test.js.
+// The Lead's heartbeat setting (relay/lead-check.ts). The event prompts are in stuck.test.ts.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay } = require('./helpers.js');
+const { relay } = require('./helpers.ts');
 
 test('Settings shows the Lead check, in the Work group, 60 minutes unless set, and 0 turns it off', async (t) => {
   const R = await relay();

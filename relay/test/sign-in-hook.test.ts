@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import path from 'path';
-const { relay, until } = require('./helpers.js');
+const { relay, until } = require('./helpers.ts');
 
 const CHANNEL = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'office', 'world.json'), 'utf8')).channel;
 const call = async (R, method, p, body?) => {

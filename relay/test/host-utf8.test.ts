@@ -9,7 +9,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import { launch } from '../session-host.ts';
-const { until } = require('./helpers.js');
+const { until } = require('./helpers.ts');
 
 const TITLE = 'Café 日本語 🎉';
 const cut = (line, at) => { const b = Buffer.from(line); const i = b.indexOf(Buffer.from(at)) + 1; return [b.subarray(0, i), b.subarray(i)]; };

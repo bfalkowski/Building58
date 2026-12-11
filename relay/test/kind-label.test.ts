@@ -7,7 +7,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, removeDir, ROOT, writeAnswers } = require('./helpers.js');
+const { relay, makeRepo, until, removeDir, ROOT, writeAnswers } = require('./helpers.ts');
 
 const PR = 'https://github.com/acme/widgets/pull/7';
 
@@ -15,7 +15,7 @@ test('a task\'s PR gets its ticket\'s kind label once the task links the PR, and
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-test-')));
   const repo = makeRepo(home);
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-')), issuesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-github-'));
-  const R = await relay({ RELAY_WIP_LIMIT: '3', RELAY_TICKET_STORE: path.join(ROOT, 'relay', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', RELAY_TICKET_FOLDER: repo, RELAY_TICKET_CACHE_MS: '0', GH_CMD: path.join(import.meta.dirname, 'fake-gh-both.js'), FAKE_GH_DIR: ghDir, FAKE_GITHUB_DIR: issuesDir }, home);
+  const R = await relay({ RELAY_WIP_LIMIT: '3', RELAY_TICKET_STORE: path.join(ROOT, 'relay', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', RELAY_TICKET_FOLDER: repo, RELAY_TICKET_CACHE_MS: '0', GH_CMD: path.join(import.meta.dirname, 'fake-gh-both.ts'), FAKE_GH_DIR: ghDir, FAKE_GITHUB_DIR: issuesDir }, home);
   t.after(async () => { try { await R.kill(); await R.remove(); } finally { removeDir(ghDir); removeDir(issuesDir); } });
   const edited = () => { try { return fs.readFileSync(path.join(ghDir, 'edited.log'), 'utf8'); } catch (e) { return ''; } };
   const open = async (body, pr) => {
@@ -46,7 +46,7 @@ function runOnPr(ghDir) {
     const tickets = { storeName: 'github', listAll: async () => [{ id: 'T-1', kind: 'bug' }] };
     kind.onPr('t', { ticket: 'T-1', pr: ${JSON.stringify(PR)} }, tickets).then(() => process.exit(0));
   `;
-  return spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', env: Object.assign({}, process.env, { HOME: ghDir, GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir }) });
+  return spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', env: Object.assign({}, process.env, { HOME: ghDir, GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir }) });
 }
 
 test('a missing kind label is created in the PR\'s repo, then the PR is labeled', (t) => {

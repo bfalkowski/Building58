@@ -7,14 +7,14 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, until, makeRepo, removeDir, writeAnswers } = require('./helpers.js');
+const { relay, until, makeRepo, removeDir, writeAnswers } = require('./helpers.ts');
 
 const PR = 'https://github.com/o/r/pull/7';
 
 async function merged(t, title) {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   writeAnswers(gh, JSON.stringify({ prs: { [PR]: { state: 'MERGED', title, body: 'Does the first part.' } } }));
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh });
   t.after(async () => { try { await R.stop(); } finally { removeDir(gh); } });
   const repo = makeRepo(R.home);
   const ticket = (await R.call('POST', '/tickets', { title: 'Big work', repo })).body.ticket;

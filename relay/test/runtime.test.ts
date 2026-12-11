@@ -12,7 +12,7 @@ import { execFileSync, spawn } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
 import * as proxy from '../egress-proxy.ts';
-const { relay, withoutRoom, bun, node, ROOT } = require('./helpers.js');
+const { relay, withoutRoom, bun, node, ROOT } = require('./helpers.ts');
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-test-')));
 const BUN = bun();

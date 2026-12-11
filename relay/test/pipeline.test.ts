@@ -9,7 +9,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, until, sleep, writeAnswers } = require('./helpers.js');
+const { relay, makeRepo, removeDir, until, sleep, writeAnswers } = require('./helpers.ts');
 const { stateOf, gate, failedOf, failingOf, hasAggregate } = require('../pipeline.ts');
 
 const PASSED = { __typename: 'CheckRun', name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' };
@@ -100,7 +100,7 @@ test('automatic reviews wait for a green pipeline', async (t) => {
   t.after(() => removeDir(ghDir));
   const prs = {};
   const answer = (pr, head?, checks?, state?) => { prs[pr] = { state: state || 'OPEN', headRefOid: head, statusCheckRollup: checks }; writeAnswers(ghDir, JSON.stringify({ prs })); };
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_PIPELINE_POLL_SECONDS: '1', RELAY_PIPELINE_NO_CHECKS_MS: '2000' }, null, { autoReview: true });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_PIPELINE_POLL_SECONDS: '1', RELAY_PIPELINE_NO_CHECKS_MS: '2000' }, null, { autoReview: true });
   t.after(R.stop);
   const repo = makeRepo(R.home);
   const origin = path.join(R.home, 'origin.git');
@@ -299,7 +299,7 @@ test('the Board shows a task in review with a running or failed pipeline as wait
   t.after(() => removeDir(ghDir));
   const answer = (checks, state?) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR(9)]: { state: state || 'OPEN', headRefOid: 'a'.repeat(40), statusCheckRollup: checks } } }));
   answer([RUNNING]);
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_PIPELINE_POLL_SECONDS: '1' });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_PIPELINE_POLL_SECONDS: '1' });
   t.after(R.stop);
   const repo = makeRepo(R.home);
   const made = await R.call('POST', '/tasks', { title: 'Pipeline task', repo });

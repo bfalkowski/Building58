@@ -5,7 +5,7 @@ const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import http from 'http';
-const { relay, until } = require('./helpers.js');
+const { relay, until } = require('./helpers.ts');
 
 function openPage(R, headers) {
   return new Promise<any>((ok, no) => {

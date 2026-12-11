@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, until, sessionToken, makeRepo } = require('./helpers.js');
+const { relay, until, sessionToken, makeRepo } = require('./helpers.ts');
 
 const value = (body, name) => body.settings.find((s) => s.name === name);
 

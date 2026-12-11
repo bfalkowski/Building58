@@ -6,7 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo } = require('./helpers.js');
+const { relay, makeRepo } = require('./helpers.ts');
 
 const LINE = 'Deleted 2 chat channels of closed tickets that an older relay had archived.';
 

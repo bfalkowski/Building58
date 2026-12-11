@@ -7,7 +7,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, withoutRoom, makeRepo, sleep, until, ROOT, writeAnswers } = require('./helpers.js');
+const { relay, withoutRoom, makeRepo, sleep, until, ROOT, writeAnswers } = require('./helpers.ts');
 
 const PR = 'https://github.com/o/r/pull/7';
 const green = { number: 7, url: PR, title: 't', state: 'OPEN', isDraft: false, reviewDecision: '', statusCheckRollup: [{ conclusion: 'SUCCESS' }], comments: [] };
@@ -17,7 +17,7 @@ async function office(t, env?, existingHome?) {
   const home = existingHome || fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-huddle-')));
   const gh = path.join(home, 'gh');
   fs.mkdirSync(gh, { recursive: true });
-  const S = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_HUDDLE_ANSWER_SECONDS: '4', ...(env || {}) }, home);
+  const S = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh, RELAY_HUDDLE_ANSWER_SECONDS: '4', ...(env || {}) }, home);
   t.after(async () => { await S.kill().catch(() => {}); await S.remove(); });
   const answers = (a) => writeAnswers(gh, JSON.stringify(a));
   const calls = () => { try { return fs.readFileSync(path.join(gh, 'calls.log'), 'utf8').split('\n').filter(Boolean); } catch (e) { return []; } };

@@ -44,7 +44,7 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const { slots, sizeOf } = require('./slots.js');
-const { withoutRoom, bun } = require('./helpers.js');
+const { withoutRoom, bun } = require('./helpers.ts');
 const browserSlots = require('./browser/budget.js');
 
 const RUNNER = process.versions.bun ? process.execPath : bun();

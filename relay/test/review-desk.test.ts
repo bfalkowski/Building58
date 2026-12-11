@@ -12,7 +12,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import os from 'os';
-const { relay, makeRepo, removeDir, until, sleep, writeAnswers } = require('./helpers.js');
+const { relay, makeRepo, removeDir, until, sleep, writeAnswers } = require('./helpers.ts');
 const { forReview } = require('../stop-verdict.ts');
 
 const DESKS = 6;
@@ -109,7 +109,7 @@ test('reviews wait in the order the PRs opened, even when the branch check of th
   t.after(() => removeDir(ghDir));
   const gate = path.join(ghDir, 'open');
   writeAnswers(ghDir, JSON.stringify({ gatePrViewOf: { [PR(2)]: gate } }));
-  const o = await office(t, { GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir });
+  const o = await office(t, { GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir });
   const typed = await o.dev(), busy = await o.dev();
   while ((await o.terminals()).length < DESKS) await o.plain();
   await o.R.call('POST', '/terminals/' + typed.id + '/input', { data: 'a draft' });

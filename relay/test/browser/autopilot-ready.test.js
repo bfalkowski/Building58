@@ -3,7 +3,7 @@
 // sets ready, is in relay/test/autopilot.test.ts. Here the page reads an Autopilot view with a ready PR in it.
 'use strict';
 const assert = require('node:assert');
-const { sleep } = require('../helpers.js');
+const { sleep } = require('../helpers.ts');
 const { office, pageTest } = require('./page.js');
 const test = require('node:test');
 

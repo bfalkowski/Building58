@@ -4,14 +4,15 @@
 // and one whose title has "no-prs" cannot have its taskPrs written.
 // One whose title has "held" is read slowly, as a tracker across a network is: once the folder
 // FAKE_STORE_HOLD holds a file "armed", the next read of it renames that file to "reading" and waits for a file "go".
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const memory = require('./memory-store.js');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import path from 'path';
+const memory = require('./memory-store.ts');
 async function hold() {
   const dir = process.env.FAKE_STORE_HOLD;
   try { fs.renameSync(path.join(dir, 'armed'), path.join(dir, 'reading')); } catch (e) { return; }
-  while (!fs.existsSync(path.join(dir, 'go'))) await new Promise((done) => setTimeout(done, 10));
+  while (!fs.existsSync(path.join(dir, 'go'))) await new Promise<any>((done) => setTimeout(done, 10));
 }
 function open() {
   const s = memory.open();
@@ -26,4 +27,4 @@ function open() {
     return s.update(p, id, changes);
   } };
 }
-module.exports = { open };
+export { open };

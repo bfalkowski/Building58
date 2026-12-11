@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 
 const GET = 'GET', POST = 'POST';
 test('a manager note leaves when its ticket closes, is refused with no key or ids, and a dismissed one returns only on a new cause', async (t) => {

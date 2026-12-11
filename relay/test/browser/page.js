@@ -1,5 +1,5 @@
 // The room page in a real browser, against a real relay with the fake claude and a throwaway home
-// (relay/test/helpers.js). Run with bun run test:browser, after bun x playwright-core install chromium.
+// (relay/test/helpers.ts). Run with bun run test:browser, after bun x playwright-core install chromium.
 //
 // Nothing leaves this computer. three.js and xterm come from node_modules, at the same versions as the
 // page's CDN links. The Google Fonts stylesheet is answered empty, so the page uses its fallback fonts.
@@ -20,7 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const test = require('node:test');
 const { chromium } = require('playwright-core');
-const { relay, ROOT } = require('../helpers.js');
+const { relay, ROOT } = require('../helpers.ts');
 require('./budget.js').hold();
 
 const MODULES = path.join(ROOT, 'node_modules');

@@ -7,13 +7,13 @@ const assert = require('node:assert');
 const path = require('path');
 const fs = require('fs');
 const { execFileSync } = require('child_process');
-const { makeRepo, until, sleep, writeAnswers } = require('../helpers.js');
+const { makeRepo, until, sleep, writeAnswers } = require('../helpers.ts');
 const { office, pageTest } = require('./page.js');
 
 let o, ghDir;
 test.before(async () => {
   ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'desks-gh-'));
-  o = await office({ env: { RELAY_WIP_LIMIT: '5', GH_CMD: path.join(__dirname, '..', 'fake-gh.js'), FAKE_GH_DIR: ghDir } });
+  o = await office({ env: { RELAY_WIP_LIMIT: '5', GH_CMD: path.join(__dirname, '..', 'fake-gh.ts'), FAKE_GH_DIR: ghDir } });
 });
 test.after(() => { if (ghDir) fs.rmSync(ghDir, { recursive: true, force: true }); return o && o.stop(); });
 const get = () => o;

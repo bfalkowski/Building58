@@ -12,7 +12,7 @@
 // - tsc did not finish (its output goes to files, not pipes: a pipe lost the end of the output when tsc exited on CI): run() refuses any result unless tsc exited 0 or 2 with no signal (a crash, a kill or the
 //   600 second limit), with tsc's stderr and the exit code or signal in the message, so a tsc that died
 //   halfway never counts as a full result with lower counts.
-// relay/test/typecheck.test.js fails when a count in tsc-baseline.json is higher than at the merge base with main.
+// relay/test/typecheck.test.ts fails when a count in tsc-baseline.json is higher than at the merge base with main.
 //
 //   bun relay/typecheck.ts           checks this checkout, as CI's pipeline job does (bun run typecheck)
 //   bun relay/typecheck.ts --lower   lowers each count to what tsc finds now

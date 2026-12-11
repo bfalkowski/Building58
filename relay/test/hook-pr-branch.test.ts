@@ -14,7 +14,7 @@ const ghDir = path.join(home, 'gh');
 fs.mkdirSync(ghDir);
 Object.assign(process.env, {
   RELAY_TASKS_FILE: path.join(home, 'tasks.json'), RELAY_TICKET_HISTORY_FILE: path.join(home, 'ticket-history.json'), RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'),
-  RELAY_SETTINGS_FILE: path.join(home, 'settings.json'), RELAY_REVIEW_POLL_SECONDS: '0', GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_GH_BUDGET: 'off',
+  RELAY_SETTINGS_FILE: path.join(home, 'settings.json'), RELAY_REVIEW_POLL_SECONDS: '0', GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_GH_BUDGET: 'off',
 });
 const repo = path.join(home, 'repo');
 fs.mkdirSync(repo);
@@ -22,7 +22,7 @@ execFileSync('git', ['init', '-q'], { cwd: repo });
 const task = (id) => ({ id, title: 'Work', state: 'building', pr: null, repo, branch: 'task/mine', owner: { terminal: 't-' + id, sessionId: 'session-' + id }, history: [] });
 fs.writeFileSync(process.env.RELAY_TASKS_FILE, JSON.stringify({ test: [task('aaaaaa'), task('bbbbbb'), task('cccccc'), task('dddddd'), task('eeeeee'), task('ffffff')] }));
 const tasks = require('../tasks.ts');
-const { writeAnswers } = require('./helpers.js');
+const { writeAnswers } = require('./helpers.ts');
 const link = (n) => 'https://github.com/o/r/pull/' + n;
 writeAnswers(ghDir, JSON.stringify({ prs: {
   [link(1)]: { headRefName: 'task/mine', isCrossRepository: false },

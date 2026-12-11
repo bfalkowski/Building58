@@ -7,7 +7,7 @@ import { spawnSync } from 'child_process';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 
 test('a Dev files with a priority and a kind, and one follow-ups ticket for each PR', async (t) => {
   const R = await H.relay({});

@@ -3,7 +3,7 @@
 //
 // A store exports open(), which returns an object with these methods. All return promises, since
 // a real tracker is across a network. `project` is the relay's channel: map it to whatever the
-// tracker calls a project. relay/test/ticket-store-contract.js is the test a store has to pass.
+// tracker calls a project. relay/test/ticket-store-contract.ts is the test a store has to pass.
 //
 //   name                          a short name, shown on the board
 //   local                         true if it keeps tickets on this computer. Only then does a deleted chat

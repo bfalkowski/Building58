@@ -7,7 +7,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, writeAnswers } = require('./helpers.js');
+const { relay, makeRepo, until, writeAnswers } = require('./helpers.ts');
 
 const NEWS = /GOT\[[^\]a-z]{0,8}There is news on your pull request/g;
 const pr = (n) => 'https://github.com/o/r/pull/' + n;
@@ -17,7 +17,7 @@ test('review news reaches a session with no task', async (t) => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-session-prs-')));
   const ghDir = path.join(home, 'gh');
   fs.mkdirSync(ghDir);
-  const env = { GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_REVIEW_POLL_SECONDS: '1' };
+  const env = { GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_REVIEW_POLL_SECONDS: '1' };
   let R = await relay(env, home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const api = {}, prs = {};

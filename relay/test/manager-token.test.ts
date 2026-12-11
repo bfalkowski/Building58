@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 
 const GET = 'GET', POST = 'POST';
 test('the manager\'s token reaches the watch and the brake, and gets 403 for the rest', async (t) => {

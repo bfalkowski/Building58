@@ -9,7 +9,7 @@ import assert from 'node:assert';
 import fs from 'fs';
 import path from 'path';
 import { build, render, VERSION, OUT, PAGE } from '../openapi.ts';
-const { relay, makeRepo, until, sessionToken } = require('./helpers.js');
+const { relay, makeRepo, until, sessionToken } = require('./helpers.ts');
 const agentHeaders = (token) => ({ 'X-Office-Token': token });
 const api = require('../api-schemas.ts');
 

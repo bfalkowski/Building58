@@ -10,7 +10,7 @@ import path from 'path';
 import { execFileSync, spawnSync } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
-const { ROOT, bun, node } = require('./helpers.js');
+const { ROOT, bun, node } = require('./helpers.ts');
 
 const HOOK = path.join(ROOT, 'relay', 'office-hook.ts');
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'hooks-on-bun-')));

@@ -9,7 +9,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { sleep, until } = require('./helpers.js');
+const { sleep, until } = require('./helpers.ts');
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-review-typing-')));
 const ghDir = path.join(home, 'gh');
@@ -17,7 +17,7 @@ fs.mkdirSync(ghDir);
 Object.assign(process.env, {
   RELAY_TASKS_FILE: path.join(home, 'tasks.json'), RELAY_TICKET_HISTORY_FILE: path.join(home, 'ticket-history.json'), RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'),
   RELAY_SETTINGS_FILE: path.join(home, 'settings.json'),  // not the person's: a value set on their page would win over these
-  GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_REVIEW_POLL_SECONDS: '0',
+  GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_REVIEW_POLL_SECONDS: '0',
 });
 const PR = 'https://github.com/o/r/pull/7';
 const link = (n) => PR + '#issuecomment-' + n;
@@ -32,7 +32,7 @@ const fake = {
   all: () => sessions, leadOf: () => null, notSafeToType: (t) => (t ? null : 'ended'), onWork: () => {}, onEnd: () => {}, find: () => null,
   typeIfSafe: (t, text, wanted, done) => typing.push({ t, text, finish: () => { if (!wanted()) { done('dropped'); return; } entered.push({ t, text }); done(null); } }),
 };
-require('./fake-module.js').plant('terminal.ts', fake);
+require('./fake-module.ts').plant('terminal.ts', fake);
 const tasks = require('../tasks.ts');
 const prComments = require('../pr-comments.ts');
 // A gh call still running when the tests end can write calls.log as the folder goes, so removing it tries again.
