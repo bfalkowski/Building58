@@ -19,7 +19,7 @@
 //     RELAY_TOLD_HOLD_MS, the time delivery itself gives a note to start a turn before it types another.
 //   - Does its checkout hold uncommitted changes, or commits that are on no remote? Then the PR does
 //     not hold them. An untracked copy that iCloud made of a tracked file, named like it plus " 2"
-//     (relay/icloud-copies.js), is no change: it holds nothing, and Needs you names it. Commits the PR's head on GitHub already has count as pushed, whatever the checkout's
+//     (relay/icloud-copies.ts), is no change: it holds nothing, and Needs you names it. Commits the PR's head on GitHub already has count as pushed, whatever the checkout's
 //     copies of the remote branches say: a push from outside the room leaves those stale.
 //     Autopilot (relay/autopilot.ts) does not hand a task over for commits that are not pushed until they
 //     have been there GRACE_MS, 5 minutes, since it first saw them (leftOutStep in relay/autopilot-plan.ts),
@@ -28,8 +28,6 @@
 // holdOf(task, dev, now) -> null, or { act, why }, with a reason word when act is 'person'. act is 'wait'
 // while the Dev may still push, and 'person' when nothing will: the Dev is idle or gone with work its PR
 // does not hold.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
 import { execFile, execFileSync } from 'child_process';
@@ -37,7 +35,7 @@ import { livenessOf, jobWords } from './liveness.ts';
 import * as config from './config.ts';
 import { TOLD_HOLD } from './stop-verdict.ts';
 import * as pushHold from './push-hold.ts';
-const icloudCopies = require('./icloud-copies.js');
+import * as icloudCopies from './icloud-copies.ts';
 
 function onPrHead(git, head) {
   try {

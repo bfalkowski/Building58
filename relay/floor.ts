@@ -3,7 +3,7 @@
 // bun relay/ticket.ts floor. It reads only what the relay already knows, so it interrupts nobody.
 // Whether each can be stopped comes from relay/stop-verdict.ts. Above the sessions it shows each base branch
 // whose latest CI run failed (relay/main-ci.ts), with the run's link.
-// POST /floor/move-copies moves the iCloud copies out of a task's checkout, for the person (relay/icloud-copies.js).
+// POST /floor/move-copies moves the iCloud copies out of a task's checkout, for the person (relay/icloud-copies.ts).
 //
 // A Lead the person let move the board can also stop one session, with bun relay/ticket.ts stop,
 // while the relay runs with RELAY_LEAD_STOPS=1 (article 3, a rung in article 5). The relay asks the
@@ -203,7 +203,7 @@ function endJob(channel, body, ctx, now, viaRung?) {
 function moveCopies(channel, body, ctx) {
   const task = tasks.list(channel).find((t) => t.id === String((body && body.task) || ''));
   if (!task || !task.worktree || !fs.existsSync(task.worktree)) return [404, { ok: false, error: 'no_task', message: 'That task has no checkout here.' }];
-  const icloudCopies = require('./icloud-copies.js');
+  const icloudCopies = require('./icloud-copies.ts');
   try {
     const out = icloudCopies.moveAway(task.worktree);
     ctx.log('The person moved ' + out.moved.length + ' iCloud copies out of the checkout of task ' + task.id + ' on ' + channel + ' to ' + out.to + '.');
