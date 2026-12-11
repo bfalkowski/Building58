@@ -11,7 +11,7 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), 'main-merge-wiring-'));
 process.env.RELAY_STATE_DIR = home;
 const PR = 'https://github.com/acme/app/pull/618';
 fs.writeFileSync(path.join(home, 'reviews.json'), JSON.stringify({ c: { prs: {} } }));
-const reviews = require('../reviews.js');
+const reviews = require('../reviews.ts');
 
 function repo() {
   const dir = fs.mkdtempSync(path.join(home, 'repo-'));

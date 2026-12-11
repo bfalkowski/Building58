@@ -1,4 +1,4 @@
-// Autopilot's nudge (relay/autopilot.js, stalled). Before it hands you a task whose Dev stopped with no
+// Autopilot's nudge (relay/autopilot.ts, stalled). Before it hands you a task whose Dev stopped with no
 // PR, it tells the Dev once, through the saved delivery queue (relay/delivery.ts). On 2026-11-08 three
 // Devs ended their turn to wait for npm test in the background. A relay restart ended two of those runs,
 // those Devs never acted again, and Autopilot parked all three. One message would have started them.

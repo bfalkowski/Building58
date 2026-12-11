@@ -246,14 +246,14 @@ async function forWorker(c, top) {
 }
 let reviewSeen = null;
 const onReview = (fn) => { reviewSeen = fn; };
-let askOf = () => '';
+let askOf: Function = () => '';
 const useAsk = (fn) => { askOf = fn; };
 let making = 0;
-async function create(channel, body, ctx, ask) {
+async function create(channel, body, ctx, ask?) {
   making++;
   try { return await make(channel, body, ctx, ask); } finally { making--; }
 }
-async function make(channel, body, ctx, ask) {
+async function make(channel, body, ctx, ask?) {
   const from = terminal.expand(body.from), pr = body.pr ? String(body.pr) : null;
   const prompt = body.prompt ? String(body.prompt) : '';
   const unlessAt = /^[0-9a-f]{40}$/.test(String(body.unlessAt || '')) ? String(body.unlessAt) : null;

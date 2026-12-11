@@ -201,7 +201,7 @@ const building = (channel, except?) => tasksOf(channel).filter((t) => t !== exce
 const atLimit = () => [409, { ok: false, error: 'wip_limit', message: wipLimit() + ' tasks are already being built. Finish one first, or raise the WIP limit in Settings.' }];
 const leadRefusal = (channel, lead) => (!lead.lead || lead.exited || !(lead.starts > 0)
   ? [403, { ok: false, error: 'not_allowed', message: 'The person has not let you start tickets, or has taken it back.' }]
-  : require('./autopilot.js').leadRefusal(channel, 'start', false) || (building(channel) >= lead.starts ? [409, { ok: false, error: 'lead_limit', message: building(channel) + ' tasks are building, and the person lets you start one only while fewer than ' + lead.starts + ' are. Wait for one to finish.' }] : null));
+  : require('./autopilot.ts').leadRefusal(channel, 'start', false) || (building(channel) >= lead.starts ? [409, { ok: false, error: 'lead_limit', message: building(channel) + ' tasks are building, and the person lets you start one only while fewer than ' + lead.starts + ' are. Wait for one to finish.' }] : null));
 async function create(channel, body, ctx) {
   if (building(channel) >= wipLimit()) return atLimit();
   const refused = body.lead && leadRefusal(channel, body.lead);
@@ -332,7 +332,7 @@ function moveBack(channel, task, note) {
   setState(channel, task, 'changes_requested', 'relay', note);
   if (added) { task.movedBackByRelay = true; save(); }
 }
-function noteMerged(task, at) {
+function noteMerged(task, at?) {
   if (mergedFor(task)) return;
   const when = at && !isNaN(Date.parse(at)) ? new Date(at).toISOString() : now();
   record(task, { type: 'merged', at: when, pr: task.pr }); save();
@@ -510,7 +510,7 @@ async function handle(req, res, channel, rest, ctx) {
     else if (req.method === 'POST' && verb === 'move') {
       if (ctx.agent) {
         const body = await ctx.readJson(req);
-        out = require('./autopilot.js').leadRefusal(channel, String(body.to || ''), prMerged(channel, task)) || move(channel, task, Object.assign(body, { by: 'Lead' }), ctx.agent);
+        out = require('./autopilot.ts').leadRefusal(channel, String(body.to || ''), prMerged(channel, task)) || move(channel, task, Object.assign(body, { by: 'Lead' }), ctx.agent);
         if (out[1].ok) { out = [out[0], { ok: true, task: { id: task.id, state: task.state, branch: task.branch, pr: task.pr } }]; ctx.log('The Lead moved task ' + task.id + ' to ' + task.state); }
       } else out = move(channel, task, await ctx.readJson(req));
     }

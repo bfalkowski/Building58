@@ -16,7 +16,7 @@ test('deskQueue leaves out a follow-up that has to wait for its Dev or for notBe
     [n(1)]: rec({ desk: true, at: 1, from: dir }),
     [n(2)]: rec({ desk: true, at: 2, from: dir, notBefore: Date.now() + 600000 }),
   } } }));
-  const reviews = require('../reviews.js');
+  const reviews = require('../reviews.ts');
   assert.deepStrictEqual(reviews.deskQueue('c'), [n(1)]);
   fs.rmSync(dir, { recursive: true, force: true });
 });

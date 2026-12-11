@@ -123,7 +123,7 @@ function waitingOn(row, prs): any {
   return { on: 'a prompt' };
 }
 function mergeVerdictOn(channel, pr) {
-  const v = pr.head ? require('./autopilot.js').verdictOf(channel, pr.url) : null;
+  const v = pr.head ? require('./autopilot.ts').verdictOf(channel, pr.url) : null;
   return !!(v && v.posted && v.kind === 'merge' && v.commit === pr.head);
 }
 function lineOf(row) {

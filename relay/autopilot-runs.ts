@@ -1,4 +1,4 @@
-// Autopilot's run records (relay/autopilot.js keeps them in RELAY_AUTOPILOT_FILE). One record for each
+// Autopilot's run records (relay/autopilot.ts keeps them in RELAY_AUTOPILOT_FILE). One record for each
 // ticket Autopilot starts: when it started, when its Dev got the brief, when its PR opened, each posted
 // verdict, when it merged or went to the person, and its outcome. A record holds only ids, times,
 // verdicts and reason words from REASONS, never a key, a prompt or a ticket's words. Plain functions with

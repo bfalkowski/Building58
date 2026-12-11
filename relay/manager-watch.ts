@@ -3,7 +3,7 @@
 //
 // What it reads: each task (relay/tasks.ts), its Dev's session and the reviewers' sessions (relay/terminal.ts,
 // relay/liveness.ts), each open task PR's checks from the shared lookup (relay/gh.ts), Autopilot's finished runs
-// (relay/autopilot.js) and the tickets in Ready (relay/tickets.ts). It changes no status, session or PR. Its only
+// (relay/autopilot.ts) and the tickets in Ready (relay/tickets.ts). It changes no status, session or PR. Its only
 // writes are its own file, RELAY_MANAGER_WATCH_FILE, and these:
 //   - One ticket in Triage for each new problem, labelled manager, filed with relay/tickets.ts, at most
 //     FILE_PER_LOOK in one look. A problem over the cap gets no ticket, and the look adds one summary note naming them.
@@ -25,7 +25,7 @@ const files = require('./store.ts');
 const terminal = require('./terminal.ts');
 const pause = require('./pause.ts');
 const tasks = require('./tasks.ts');
-const autopilot = require('./autopilot.js');
+const autopilot = require('./autopilot.ts');
 const tickets = require('./tickets.ts');
 const pipeline = require('./pipeline.ts');
 const config = require('./config.ts');

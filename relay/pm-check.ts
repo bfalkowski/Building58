@@ -115,7 +115,7 @@ function answered(channel, id, answer, did) {
 const takeHeld = (channel) => { const said = held.get(channel) || []; held.delete(channel); return said; };
 const prefer = (channel) => preferred.get(channel) || null;
 const clearPrefer = (channel) => { preferred.delete(channel); };
-const waiting = (channel) => [...asked].some(([k, p]) => k.startsWith(channel + '/') && (p.answer ? require('./autopilot.js').isOn(channel) && Date.now() - Date.parse(p.answeredAt) < limitMs() : Date.now() - p.askedAt < limitMs()));
+const waiting = (channel) => [...asked].some(([k, p]) => k.startsWith(channel + '/') && (p.answer ? require('./autopilot.ts').isOn(channel) && Date.now() - Date.parse(p.answeredAt) < limitMs() : Date.now() - p.askedAt < limitMs()));
 const forget = () => { asked.clear(); chains.clear(); preferred.clear(); held.clear(); redirected.clear(); };
 
 export { consult, answered, takeHeld, prefer, clearPrefer, waiting, seat, forget };

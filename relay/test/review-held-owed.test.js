@@ -16,7 +16,7 @@ test('a follow-up review held for CI is owed; a held first review is not (PR 445
     'https://github.com/a/b/pull/2': rec({ pending: { from: '/w', at: 1 }, why: 'Waiting for CI.', failed: 'gh said no' }),
     'https://github.com/a/b/pull/3': rec({ pending: { from: '/w', at: 1 }, why: 'Waiting for CI.', waits: true }),
   } } }));
-  const reviews = require('../reviews.js');
+  const reviews = require('../reviews.ts');
   const n = (x) => 'https://github.com/a/b/pull/' + x;
   assert.deepStrictEqual([1, 2, 3].map((x) => reviews.owes('c', n(x))), [true, false, false]);
   assert.deepStrictEqual(reviews.waiting('c'), []);

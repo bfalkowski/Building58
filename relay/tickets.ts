@@ -945,7 +945,7 @@ async function handle(req, res, channel, rest, ctx) {
       if (!ticket) { ctx.problem(res, 404, 'no_ticket', 'No such ticket on this channel.'); return true; }
       if (id && req.method === 'GET') { const all = await listAll(channel); out = [200, { ok: true, ticket: await view(channel, all.find((t) => t.id === id), all) }]; }
       else if (req.method === 'POST' && verb === 'move') {
-        const to = String((body && body.to) || ''), refused = ctx.agent && require('./autopilot.js').leadRefusal(channel, to, to === 'done' && require('./floor.ts').merged(channel, clean(body.pr)));
+        const to = String((body && body.to) || ''), refused = ctx.agent && require('./autopilot.ts').leadRefusal(channel, to, to === 'done' && require('./floor.ts').merged(channel, clean(body.pr)));
         out = refused || await move(channel, ticket, body || {}, ctx.agent);
         if (ctx.agent && out[1].ok) ctx.log('The Lead moved ' + ticket.id + ' to ' + out[1].ticket.status + (out[1].ticket.status === 'done' && out[1].ticket.pr ? ' with ' + out[1].ticket.pr : ''));
       }

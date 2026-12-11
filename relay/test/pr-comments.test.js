@@ -284,7 +284,7 @@ test('comments already on the PR when the relay first watches it tell the Dev on
 });
 
 test('a review whose verdict says merge reaches the Dev but leaves the card, and fix moves it', async (t) => {
-  // The verdicts a reviewer gave with ticket.ts verdict (relay/autopilot.js keeps them), seeded before the relay starts.
+  // The verdicts a reviewer gave with ticket.ts verdict (relay/autopilot.ts keeps them), seeded before the relay starts.
   // Each counts only for the review it was posted with. On PR 10 the merge verdict is an older review's, so the
   // new comment with no verdict of its own (a person, or a review that gave none) moves the card.
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-verdicts-')));

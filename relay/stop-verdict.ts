@@ -1,7 +1,7 @@
 // Whether the Lead may stop a session, and why. The one place that decides it: relay/floor.ts shows
 // it to the Lead, and asks it again before the Lead stops one. Plain, so the tests can run it on its own.
 // Anything unknown counts as not safe: stopping a session that someone needs is worse than leaving
-// an idle one open. forReview picks the one session a review that waits for a desk stops (relay/reviews.js).
+// an idle one open. forReview picks the one session a review that waits for a desk stops (relay/reviews.ts).
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const config = require('./config.ts');

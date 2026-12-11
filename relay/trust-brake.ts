@@ -7,8 +7,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const config = require('./config.ts');
 const terminal = require('./terminal.ts');
-const reviews = require('./reviews.js');
-const autopilot = require('./autopilot.js');
+const reviews = require('./reviews.ts');
+const autopilot = require('./autopilot.ts');
 import { oneLine } from './clean.ts';
 import * as plan from './trust-brake-plan.ts';
 

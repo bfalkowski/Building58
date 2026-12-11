@@ -7,8 +7,8 @@
 //   checkout (that worktree's folder under .git/worktrees, so git never shows or commits it). It writes
 //   the mark while the latest posted verdict on the task's PR says merge, and removes it when a newer
 //   verdict says fix, the PR merges or closes, or the task is Done. A newer fix verdict is a review's, or the
-//   person's Fix it (the Lead's under its merge rung), which relay/autopilot.js keeps on the reviewed commit.
-//   relay/autopilot.js, which keeps the verdicts, calls it when a verdict is posted or decided, when a task
+//   person's Fix it (the Lead's under its merge rung), which relay/autopilot.ts keeps on the reviewed commit.
+//   relay/autopilot.ts, which keeps the verdicts, calls it when a verdict is posted or decided, when a task
 //   changes state, and on each of its looks.
 //   The git side. .githooks/pre-push runs this file with --pre-push when the mark is there. In a repo
 //   that does not use .githooks, relay/push-hold-hooks.ts gives the task's worktree a hooks folder that
@@ -20,9 +20,9 @@
 //   While the PR's latest pipeline run is red with a check that failed (not only cancelled), there is no mark: a merge verdict on a red PR cannot merge, and
 //   the hold would block the push that fixes it. sync() keeps office-push-hold-lifted.json for the verdict's
 //   commit, so the hold stays off until a newer verdict (the follow-up review's) says merge. A run that is
-//   only pending or cancelled lifts nothing. relay/autopilot.js tells the Dev and logs the jam once.
+//   only pending or cancelled lifts nothing. relay/autopilot.ts tells the Dev and logs the jam once.
 //   A refused push is written to office-refused-pushes.jsonl beside the mark, and a later push that goes
-//   through is noted after it: the relay reads it for the jam log and for Needs you (relay/autopilot.js,
+//   through is noted after it: the relay reads it for the jam log and for Needs you (relay/autopilot.ts,
 //   relay/needs-you.ts), and clears it with the mark.
 //   It also goes through when the remote branch has commits the verdict did not read (a push after
 //   the review began), since then a follow-up review is owed anyway. That holds only for commits this

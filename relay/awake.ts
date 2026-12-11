@@ -22,7 +22,7 @@ const require = createRequire(import.meta.url);
 import { spawn } from 'child_process';
 const config = require('./config.ts');
 const tasks = require('./tasks.ts');
-const autopilot = require('./autopilot.js');
+const autopilot = require('./autopilot.ts');
 const terminal = require('./terminal.ts');
 const delivery = require('./delivery.ts');
 

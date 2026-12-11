@@ -45,7 +45,7 @@ function load() {
 const of = (channel) => open.get(channel) || open.set(channel, new Map()).get(channel);
 load();
 
-function raise(channel, { kind, id, text, since }) {
+function raise(channel, { kind, id, text, since }: { kind: string, id: string, text: string, since?: number }) {
   const items = of(channel), have = items.get(id);
   if (have) return { item: have, fresh: false };
   const k = Object.hasOwn(JAM_KINDS, kind) ? kind : 'other';

@@ -15,7 +15,7 @@
 //   none     there is no such run yet
 //   unknown  gh did not answer, or sent something unreadable
 // Only red holds anything back: Needs you shows it with the failed run's link (relay/needs-you-plan.ts), the
-// Lead's Floor shows it (relay/floor.ts), and Autopilot starts no new ticket on that base branch (relay/autopilot.js), except the one that fixes the red (relay/main-red.ts).
+// Lead's Floor shows it (relay/floor.ts), and Autopilot starts no new ticket on that base branch (relay/autopilot.ts), except the one that fixes the red (relay/main-red.ts).
 // Below half the hour's calls it asks spacing() times less often, and under 100 calls it does not ask, and keeps the
 // last answer (relay/gh.ts). A run that is still going changes nothing, so main stays red until a run passes.
 import { createRequire } from 'node:module';

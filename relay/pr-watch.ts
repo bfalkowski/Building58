@@ -4,10 +4,10 @@
 //
 // While the person's switch Watch each open PR is on (Settings, off by default), every prWatchSeconds (120):
 //   1. Each task with an open PR is read: the PR from GitHub (gh pr view: head, checks, mergeable), what the
-//      relay keeps about its reviews (relay/reviews.js) and verdicts (relay/autopilot.js), its Dev's session
+//      relay keeps about its reviews (relay/reviews.ts) and verdicts (relay/autopilot.ts), its Dev's session
 //      (relay/liveness.ts), and the commits in its Dev's checkout that the PR does not have.
 //   2. relay/pr-watch-plan.ts says who owes the next move, and what to do about it:
-//      - no review read the head: ask relay/reviews.js for one, within its limit on automatic reviews;
+//      - no review read the head: ask relay/reviews.ts for one, within its limit on automatic reviews;
 //      - blocking findings, a conflict with main, a failed check, or commits the idle Dev has not pushed: tell the
 //        Dev, as a saved message (relay/delivery.ts), which checks that a turn began after it and else marks the
 //        Dev stuck (T-100);
@@ -24,8 +24,8 @@ import * as state from './state.ts';
 const files = require('./store.ts');
 const terminal = require('./terminal.ts');
 const tasks = require('./tasks.ts');
-const reviews = require('./reviews.js');
-const autopilot = require('./autopilot.js');
+const reviews = require('./reviews.ts');
+const autopilot = require('./autopilot.ts');
 const { unpushedIn } = require('./merge-hold.ts');
 import { ciOf } from './autopilot-plan.ts';
 const delivery = require('./delivery.ts');

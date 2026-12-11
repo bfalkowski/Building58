@@ -2,7 +2,7 @@
 // (t.state, t.lastActAt), when it last printed (t.lastOutAt, which comes from the session host through
 // relay/host-link.ts), whether its process ended (t.exited, t.stopped), and whether relay/delivery.ts
 // found that it did not start on what it was told (t.stuck). The Floor (relay/floor.ts, relay/desk.ts),
-// Autopilot's stall check (relay/autopilot.js), the COO's stall count (relay/coo.ts) and huddles
+// Autopilot's stall check (relay/autopilot.ts), the COO's stall count (relay/coo.ts) and huddles
 // (relay/huddles.ts) ask this, and none of them reads hooks for it. Plain, so the tests can run it on its own.
 //
 //   livenessOf(t, now, stallMs) -> { state, since, cause }

@@ -77,7 +77,7 @@ test('after an empty review a new one starts once, and a second empty one fails 
   process.env.RELAY_REVIEWS_FILE = path.join(dir, 'reviews.json');
   const pr = 'https://github.com/a/b/pull/9', queued = 'https://github.com/a/b/pull/10';
   fs.writeFileSync(process.env.RELAY_REVIEWS_FILE, JSON.stringify({ c: { prs: { [pr]: { count: 1, head: 'abc', pending: null, waits: false, from: '/work/b' }, [queued]: { count: 1, head: 'abc', pending: { from: '/work/b', tries: 2, notBefore: 5 }, waits: false } } } }));
-  const reviews = require('../reviews.js');
+  const reviews = require('../reviews.ts');
   assert.strictEqual(reviews.reviewEmpty('c', pr), true);
   const rec = JSON.parse(fs.readFileSync(process.env.RELAY_REVIEWS_FILE, 'utf8')).c.prs[pr];
   assert.ok(rec.pending && rec.pending.again && rec.pending.watch, 'a review is queued');
