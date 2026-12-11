@@ -1,10 +1,9 @@
-'use strict';
 // Other relays on the room's state folder (relay/old-relays-plan.ts), from a fake process list shaped like
 // the one ps gave on 2026-11-19: a paused old copy of the main checkout with no worker left, a second room
 // on its own folder, a test relay in another checkout, and the relay that runs now.
-const test = require('node:test');
-const assert = require('node:assert');
-const { psOf, planOf } = require('../old-relays-plan.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import { psOf, planOf } from '../old-relays-plan.ts';
 
 const MAIN = '/u/repo/Building58/relay/server.ts';
 const NODE = '/opt/homebrew/bin/node';

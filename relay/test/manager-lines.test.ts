@@ -1,7 +1,8 @@
 // The manager's lines, from office/manager-lines.js. Nothing here runs a browser.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
 const { LINES } = require('../../office/manager-lines.js');
 
 test('the manager has 100 different lines', () => {

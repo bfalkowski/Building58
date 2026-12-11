@@ -1,16 +1,17 @@
-'use strict';
 // T-374: on 2026-11-19 all 9 desks were taken by idle sessions: the Lead, Devs whose PRs waited on a review,
 // and a reviewer whose review was posted the day before. The reviews waited for a desk, and the Devs waited
 // for the reviews. Now a review that waits for a desk frees one by itself: a posted reviewer first, then an
 // idle Dev whose PR waits on a review, the longest idle first. It never stops the Lead, a session in a turn, or
 // one with text typed in its prompt. When it can stop none, Needs you names the wait.
-// Through a real relay with a fake claude, as relay/test/auto-review.test.js.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
-const os = require('os');
+// Through a real relay with a fake claude, as relay/test/auto-review.test.ts.
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
+import os from 'os';
 const { relay, makeRepo, removeDir, until, sleep, writeAnswers } = require('./helpers.js');
 const { forReview } = require('../stop-verdict.ts');
 
@@ -18,7 +19,7 @@ const DESKS = 6;
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = (n) => 'https://github.com/acme/widgets/pull/' + n;
 
-async function office(t, env) {
+async function office(t, env?) {
   const R = await relay(Object.assign({ RELAY_REVIEW_GRACE_MS: '600000', RELAY_WIP_LIMIT: '8' }, env), null, { autoReview: true });
   t.after(R.stop);
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
@@ -28,7 +29,7 @@ async function office(t, env) {
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
   sh(repo, 'push', '-q', origin, 'HEAD:refs/pull/1/head');
   sh(repo, 'push', '-q', origin, 'HEAD:refs/pull/2/head');
-  const say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  const say = (s, event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
   const plain = async () => (await R.call('POST', '/terminals', { cwd: repo })).body;
   // A task's Dev, briefed, and idle after its first turn.
@@ -108,7 +109,7 @@ test('reviews wait in the order the PRs opened, even when the branch check of th
   t.after(() => removeDir(ghDir));
   const gate = path.join(ghDir, 'open');
   writeAnswers(ghDir, JSON.stringify({ gatePrViewOf: { [PR(2)]: gate } }));
-  const o = await office(t, { GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir });
+  const o = await office(t, { GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir });
   const typed = await o.dev(), busy = await o.dev();
   while ((await o.terminals()).length < DESKS) await o.plain();
   await o.R.call('POST', '/terminals/' + typed.id + '/input', { data: 'a draft' });
@@ -143,7 +144,7 @@ test('a reviewer whose review is posted goes before a Dev', async (t) => {
 
 test('which session a review may stop, and in what order', () => {
   const ok = { safe: true, reason: 'idle 9 min' }, no = { safe: false, reason: 'it is working' };
-  const row = (id, t, extra) => Object.assign({ t: Object.assign({ id, lastActAt: 0 }, t), task: null, verdict: ok, merged: false, unsaved: null, waits: false }, extra);
+  const row = (id, t, extra?) => Object.assign({ t: Object.assign({ id, lastActAt: 0 }, t), task: null, verdict: ok, merged: false, unsaved: null, waits: false }, extra);
   const reviewer = row('r', { reviewOf: PR(1), posted: { kind: 'comment' }, lastActAt: 50 }, { verdict: { safe: true, reason: 'its review is posted, idle 9 min' } });
   const notPosted = row('n', { reviewOf: PR(1), lastActAt: 1 });
   const doneDev = row('d', { task: 'a', lastActAt: 40 }, { task: { id: 'a', state: 'done' } });

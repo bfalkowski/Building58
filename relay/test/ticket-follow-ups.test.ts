@@ -1,22 +1,23 @@
 // A Dev files a ticket with a priority and a kind. All the follow-ups of one PR go in one ticket
 // titled "Follow-ups of PR <n>", priority low. A second one is refused with the first one's id.
 // The person, the PM and other sessions keep the defaults.
-'use strict';
-const { spawnSync } = require('child_process');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { spawnSync } from 'child_process';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const H = require('./helpers.js');
 
 test('a Dev files with a priority and a kind, and one follow-ups ticket for each PR', async (t) => {
   const R = await H.relay({});
   t.after(R.stop);
   const repo = H.makeRepo(R.home);
-  const start = async (extra) => (await R.call('POST', '/terminals', { cwd: repo, ...extra })).body;
+  const start = async (extra?) => (await R.call('POST', '/terminals', { cwd: repo, ...extra })).body;
   const tokenOf = (s) => H.until(() => { try { return { 'X-Office-Token': H.sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the token');
   const dev = await tokenOf(await start()), pm = await tokenOf(await start({ role: 'pm', title: 'PM: an idea' }));
   const reviewer = await tokenOf(await start({ role: 'reviewer', pr: 'https://github.com/o/r/pull/9', title: 'Review' }));
-  const file = (body, token) => R.call('POST', '/tickets', { repo, body: 'Do it.', ...body }, token);
+  const file = (body, token?) => R.call('POST', '/tickets', { repo, body: 'Do it.', ...body }, token);
 
   await t.test('a Dev ticket with no priority or no kind is refused with the allowed values', async () => {
     const noPriority = await file({ title: 'No priority', kind: 'bug' }, dev);

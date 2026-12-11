@@ -2,16 +2,15 @@
 // (what it measures, how it is counted, a good value, what to do), none is empty, all use plain words, every dial
 // has one, and every key names a dial of office/metrics-dials.js, a card of its floors or a tile. The page's own
 // check, that each card, dial and tile on it has a text or is on the pending list, is in relay/test/browser/metrics-info.test.js.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import path from 'path';
+import vm from 'vm';
 
-const OFFICE = path.join(__dirname, '..', '..', 'office');
+const OFFICE = path.join(import.meta.dirname, '..', '..', 'office');
 const load = (file, win) => vm.runInThisContext('(function (window) {' + fs.readFileSync(path.join(OFFICE, file), 'utf8') + '\n})')(win);
-const win = {};
+const win: Record<string, any> = {};
 load('metrics-dials.js', win);
 load('metrics-info.js', win);
 const I = win.MetricsInfo, D = win.MetricsDials;

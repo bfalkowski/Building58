@@ -1,13 +1,14 @@
 // T-465: one failing check on two PRs gets one shared chat channel, each blocked Dev is told its name, the first fix
 // to merge tells the others and closes the failure's ticket, and the channel is archived once nobody waits on
 // it. Through a real relay with a fake `claude` and a fake `gh` (relay/failures.ts, relay/failures-plan.ts).
-'use strict';
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, removeDir, sleep, until, sessionToken, writeAnswers } = require('./helpers.js');
 
 const url = (n) => 'https://github.com/acme/widgets/pull/' + n;
@@ -18,7 +19,7 @@ const tokenOf = (s) => until(() => { try { return { 'X-Office-Token': sessionTok
 
 test('a failure on two PRs: one channel, both Devs told, the fix tells the other and closes the ticket, then it is archived', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_REVIEW_GRACE_MS: '600000', RELAY_CHAT_POLL_SECONDS: '1', RELAY_PIPELINE_POLL_SECONDS: '1', RELAY_LEAD_CHECK_MS: '3000', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
+  const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_REVIEW_GRACE_MS: '600000', RELAY_CHAT_POLL_SECONDS: '1', RELAY_PIPELINE_POLL_SECONDS: '1', RELAY_LEAD_CHECK_MS: '3000', GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
   t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
@@ -28,7 +29,7 @@ test('a failure on two PRs: one channel, both Devs told, the fix tells the other
   git(repo, 'push', '-q', 'origin', 'main');
   await R.call('POST', '/reviews', { auto: false });
   const answers = (prs) => writeAnswers(gh, JSON.stringify({ prs }));
-  const rollup = (n, checks, state, extra) => ({ [url(n)]: Object.assign({ state: state || 'OPEN', headRefOid: String(n).repeat(40).slice(0, 40), statusCheckRollup: checks }, extra || {}) });
+  const rollup = (n, checks, state?, extra?) => ({ [url(n)]: Object.assign({ state: state || 'OPEN', headRefOid: String(n).repeat(40).slice(0, 40), statusCheckRollup: checks }, extra || {}) });
   const hook = async (s, event) => { await R.hook({ session_id: s.sessionId.slice(0, 12), ...event }); await sleep(150); };
   const taskOf = async (id) => (await R.call('GET', '/tasks/' + id)).body.task;
   const chats = async () => (await R.call('GET', '/chat')).body.rooms;

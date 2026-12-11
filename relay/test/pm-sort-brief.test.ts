@@ -1,10 +1,9 @@
 // T-892: at rung 4 the PM sort brief tells the PM to close done, cleared-alert and duplicate tickets with a note,
 // and to list them in its summary. Below rung 4 it does not.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const { sortBrief } = require('../pm-check-brief.ts');
-const trust = require('../pm-trust.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import { sortBrief } from '../pm-check-brief.ts';
+import * as trust from '../pm-trust.ts';
 
 const board = [
   { id: '1', status: 'ready', title: 'Done on main', body: 'x' },

@@ -1,22 +1,23 @@
-'use strict';
 // Autopilot frees a desk before it gives up on a start, through a real relay with a fake claude.
 // When every desk is taken, it waits for a session that is already ending. With none, it stops the
 // longest idle of its own sessions that the Lead may stop, only one, and starts the ticket. It never
 // stops a session on a task it did not start (article 5). With nothing it may stop, it waits for a desk.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, removeDir, sleep, until } = require('./helpers.js');
 
 const DESKS = 6;
 const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 
-async function office(t, env) {
+async function office(t, env?) {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_AUTOPILOT_TICK_MS: '300', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, ...env });
+  const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_AUTOPILOT_TICK_MS: '300', GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, ...env });
   t.after(async () => { try { await R.stop(); } finally { removeDir(gh); } });
   // An origin that main is pushed to, so a Dev's checkout has nothing unpushed.
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');

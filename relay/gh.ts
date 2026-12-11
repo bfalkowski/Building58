@@ -1,6 +1,6 @@
 // The one door to GitHub for the relay (T-264). GitHub gives an account 5000 core API calls an hour, shared by
 // every room on it, and the relay's timers used it up. Everything that runs gh goes through here (exec or run),
-// except relay/container-setup.ts, which signs gh in once at start (relay/test/gh-one-door.test.js), so that:
+// except relay/container-setup.ts, which signs gh in once at start (relay/test/gh-one-door.test.ts), so that:
 //   - each call is counted by kind and by PR, and a line saying so is logged every few minutes;
 //   - one PR lookup is shared: the checks that want a PR's state ask pr(), which asks gh once for every field
 //     any of them wants, and keeps the answer for a few seconds, or for minutes while the PR waits on the person;

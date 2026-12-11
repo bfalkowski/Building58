@@ -1,13 +1,12 @@
 // The page's Light or Dark switch (shared/theme.js), run in a small fake page: each load is a reload
 // with the same browser storage. Until T-23's browser tests land, this is where the switch is checked.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import path from 'path';
+import vm from 'vm';
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const SRC = fs.readFileSync(path.join(ROOT, 'shared', 'theme.js'), 'utf8');
 
 function storage() {
@@ -22,14 +21,14 @@ function load({ store, systemDark = false, own }) {
   const root = { getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null), setAttribute: (k, v) => attrs.set(k, String(v)), removeAttribute: (k) => attrs.delete(k) };
   const button = (v) => {
     const a = new Map([['data-page-theme', v]]);
-    const b = { getAttribute: (k) => (a.has(k) ? a.get(k) : null), setAttribute: (k, x) => a.set(k, String(x)) };
+    const b: Record<string, any> = { getAttribute: (k) => (a.has(k) ? a.get(k) : null), setAttribute: (k, x) => a.set(k, String(x)) };
     b.closest = () => b;
     return b;
   };
   const buttons = [button('light'), button('dark'), button('')];
-  const on = {};
+  const on: Record<string, any> = {};
   const document = { documentElement: root, querySelectorAll: () => buttons, addEventListener: (t, f) => { on[t] = f; } };
-  const window = {
+  const window: Record<string, any> = {
     localStorage: { getItem: (k) => store.getItem(k), setItem: (k, v) => store.setItem(k, v), removeItem: (k) => store.removeItem(k) },
     matchMedia: () => ({ matches: systemDark, addEventListener() {} }),
     addEventListener: (t, f) => { on['window.' + t] = f; }

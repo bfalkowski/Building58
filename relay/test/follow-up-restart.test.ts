@@ -1,12 +1,13 @@
-'use strict';
 // A push waiting for its follow-up review still gets it after the relay restarts and brings its Dev back
 // at a new desk (T-61). The relay keeps the push in RELAY_REVIEWS_FILE with the Dev's session id, so the
 // review still waits for that Dev's turn to end, and starts once.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, until, sleep } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -29,7 +30,7 @@ test('a push waiting for its follow-up keeps it through a restart that moves its
     sh(repo, 'push', '-qf', origin, 'HEAD:refs/pull/12/head');
     return sh(repo, 'rev-parse', 'HEAD');
   };
-  const say = (sid, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: sid.slice(0, 12) }, extra));
+  const say = (sid, event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: sid.slice(0, 12) }, extra));
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
   const reviewers = async () => (await terminals()).filter((x) => x.role === 'reviewer' && x.pr === PR);
   const count = async () => (await R.call('GET', '/reviews')).body.prs.find((p) => p.pr === PR).count;

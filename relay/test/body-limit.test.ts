@@ -1,9 +1,10 @@
 // A body over the limit gets the 413 answer, not a reset connection, and the connection closes after it
 // so a client that keeps sending is not read forever (readJson in relay/server.ts).
-'use strict';
-const net = require('net');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import net from 'net';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, until } = require('./helpers.js');
 
 test('a body over the limit is answered with 413 and the connection closes', async (t) => {
@@ -25,7 +26,7 @@ test('a body that never ends is answered with 413, and the relay then closes the
   c.on('data', (d) => { said += d; });
   c.on('error', () => {});
   c.on('close', () => { closed = true; });
-  await new Promise((r) => c.once('connect', r));
+  await new Promise<any>((r) => c.once('connect', r));
   c.write('POST /channels/t/commands HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer test-key\r\nContent-Type: application/json\r\nContent-Length: 999999999\r\n\r\n');
   const chunk = Buffer.alloc(64 * 1024, 'x');
   const feed = setInterval(() => { if (!c.destroyed) c.write(chunk); }, 1);

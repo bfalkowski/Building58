@@ -1,20 +1,21 @@
-'use strict';
 // 622: On 2026-11-28 nine tasks sat in Building with no Dev for 10 to 43 minutes. A Dev that ended before it
 // opened a PR kept its task in a slot until the stall time, and then Autopilot handed the task to the
 // person without trying to bring the Dev back. Now Autopilot brings the Dev back at once, and when it
 // cannot or the Dev keeps ending, the task goes to the person at once, which frees the slot.
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, removeDir, until } = require('./helpers.js');
 
 const NEVER_STALLS_MS = 600000;
 
 async function office(t) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: String(NEVER_STALLS_MS), RELAY_WIP_LIMIT: '2' });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: String(NEVER_STALLS_MS), RELAY_WIP_LIMIT: '2' });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home);
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
@@ -81,7 +82,7 @@ test('a Dev the person stopped is not brought back, and Bring back by the person
   const o = await office(t);
   const first = await o.personStops();
   assert.strictEqual((await o.tasks())[0].devStopped, true);
-  await new Promise((r) => setTimeout(r, 1500));
+  await new Promise<any>((r) => setTimeout(r, 1500));
   const still = (await o.tasks())[0];
   assert.strictEqual(still.state, 'building');
   assert.ok(!still.history.some((h) => h.type === 'resumed'), JSON.stringify(still.history));
@@ -96,7 +97,7 @@ test('after a relay restart the Dev is back before Autopilot looks, so no second
   const dev = await o.workerOf();
   await o.R.kill();
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '50', RELAY_AUTOPILOT_STALL_MS: String(NEVER_STALLS_MS), RELAY_WIP_LIMIT: '2', RELAY_RESUME: '1' }, o.R.home);
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '50', RELAY_AUTOPILOT_STALL_MS: String(NEVER_STALLS_MS), RELAY_WIP_LIMIT: '2', RELAY_RESUME: '1' }, o.R.home);
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   await until(async () => (await R.call('GET', '/terminals')).body.terminals.find((y) => y.sessionId === dev.sessionId), 'the Dev to come back');
   const task = (await R.call('GET', '/tasks')).body.tasks[0];
@@ -110,7 +111,7 @@ test('the mark that a person stopped the Dev survives a relay restart', async (t
   await until(async () => (await o.tasks())[0].devStopped, 'the mark');
   await o.R.kill();
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '50', RELAY_AUTOPILOT_STALL_MS: String(NEVER_STALLS_MS), RELAY_WIP_LIMIT: '2' }, o.R.home);
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '50', RELAY_AUTOPILOT_STALL_MS: String(NEVER_STALLS_MS), RELAY_WIP_LIMIT: '2' }, o.R.home);
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   assert.strictEqual((await R.call('GET', '/tasks')).body.tasks[0].devStopped, true);
 });

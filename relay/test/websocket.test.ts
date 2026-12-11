@@ -1,13 +1,12 @@
 // relay/websocket.ts on its own: the handshake key from RFC 6455, and each way a frame from the page can be
 // right or wrong. A page's frames are masked, so the tests build them the way a browser does.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const { EventEmitter } = require('node:events');
-const { reader, acceptKey, frame, accept, MAX_MESSAGE } = require('../websocket.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import { EventEmitter } from 'node:events';
+import { reader, acceptKey, frame, accept, MAX_MESSAGE } from '../websocket.ts';
 
 const mask = Buffer.from([1, 2, 3, 4]);
-function fromPage(opcode, payload, options) {
+function fromPage(opcode, payload, options?) {
   const o = options || {}, data = Buffer.from(payload), n = data.length;
   const head = n < 126 ? [(o.fin === false ? 0 : 0x80) | (o.rsv || 0) | opcode, (o.unmasked ? 0 : 0x80) | n]
     : n < 65536 ? [(o.fin === false ? 0 : 0x80) | opcode, (o.unmasked ? 0 : 0x80) | 126, n >> 8, n & 255] : null;

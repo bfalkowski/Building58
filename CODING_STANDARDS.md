@@ -85,7 +85,7 @@ These are checked by a machine, so a reviewer does not raise them by hand. If on
 the fix is a better check.
 
 - Comments in product code, em dashes, long lines, fixed waits and unused code: lint and
-  `relay/test/plain-words.test.js`.
+  `relay/test/plain-words.test.ts`.
 - Lint counts going up: `relay/test/lint-ratchet.test.js`.
 - The route rows and the code agreeing on a route: `relay/test/openapi.test.js`.
 - Keys in a commit: the secret check.

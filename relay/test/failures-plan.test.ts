@@ -1,14 +1,13 @@
 // When one failing check shows on two PRs, the room opens one channel; when one fix merges the others are told
 // and the channel closes once nobody waits on it, or after a day with no post (relay/failures-plan.ts).
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const { plan, failing, keyOf, roomNameOf, QUIET_MS } = require('../failures-plan.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import { plan, failing, keyOf, roomNameOf, QUIET_MS } from '../failures-plan.ts';
 
 const PR = (n) => 'https://github.com/o/r/pull/' + n;
 const pr = (n, extra) => Object.assign({ pr: PR(n), open: true, merged: false, closed: false, failed: [], green: false }, extra);
 const NOW = Date.parse('2026-11-25T12:00:00.000Z');
-const room = (extra) => Object.assign({ key: 'browser', prs: [PR(1), PR(2)], fixedBy: null, lastAt: NOW - 1000 }, extra);
+const room = (extra?) => Object.assign({ key: 'browser', prs: [PR(1), PR(2)], fixedBy: null, lastAt: NOW - 1000 }, extra);
 
 test('a check name becomes a channel name', () => {
   assert.strictEqual(keyOf('Browser tests (chrome)'), 'browser-tests-chrome');

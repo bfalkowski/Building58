@@ -3,13 +3,12 @@
 // baked look. This test finds each group the room code turns or moves after it is built, and checks
 // that the movers list names it. A part is a Group or a Mesh. A move is a write to an axis (=, +=, -=,
 // *=, /=) or a set( or copy( call on its rotation, position or scale, or a call on its quaternion.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const path = require('path');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import path from 'path';
 
-const source = fs.readFileSync(path.join(__dirname, '..', '..', 'office', 'office.js'), 'utf8');
+const source = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'office', 'office.js'), 'utf8');
 const lines = source.split('\n');
 
 function movedParts(code) {

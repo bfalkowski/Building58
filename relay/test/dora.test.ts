@@ -1,16 +1,15 @@
 // The four DORA measures (relay/dora.ts), from made-up Update records and main's red and green times.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const dora = require('../dora.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import * as dora from '../dora.ts';
 
 const NOW = Date.parse('2026-12-02T12:00:00.000Z');
 const DAY = 24 * 3600000;
 const at = (text) => Date.parse(text);
 const iso = (ms) => new Date(ms).toISOString();
-const pr = (n, sha, mergedAt, firstCommitAt, extra) => Object.assign({ pr: n, sha, mergedAt, firstCommitAt, revert: null }, extra || {});
-const update = (endedAt, prs, extra) => Object.assign({ startedAt: iso(at(endedAt) - 60000), endedAt, from: 'a', to: 'b', waitedMs: 60000, result: 'done', commits: prs.map((p) => p.sha), prs }, extra || {});
-const input = (updates, reds, tickets) => ({ now: NOW, from: NOW - 7 * DAY, days: 7, updates, reds: reds || [], tickets: tickets || [] });
+const pr = (n, sha, mergedAt, firstCommitAt, extra?) => Object.assign({ pr: n, sha, mergedAt, firstCommitAt, revert: null }, extra || {});
+const update = (endedAt, prs, extra?) => Object.assign({ startedAt: iso(at(endedAt) - 60000), endedAt, from: 'a', to: 'b', waitedMs: 60000, result: 'done', commits: prs.map((p) => p.sha), prs }, extra || {});
+const input = (updates, reds?, tickets?) => ({ now: NOW, from: NOW - 7 * DAY, days: 7, updates, reds: reds || [], tickets: tickets || [] });
 
 const P696 = pr(696, 'sha696', '2026-11-29T14:20:40.000Z', '2026-11-29T09:00:00.000Z');
 const P710 = pr(710, 'sha710', '2026-11-29T15:04:48.000Z', '2026-11-29T14:30:00.000Z');

@@ -1,15 +1,14 @@
-'use strict';
 // A hand-over clears itself when its reason no longer holds (569). On 2026-11-27 and 28 PRs handed over for
 // red CI or a conflict stayed in Needs you after the cause cleared, until a person moved each card.
-const test = require('node:test');
-const assert = require('node:assert');
-const { handedStillHolds } = require('../autopilot-plan.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import { handedStillHolds } from '../autopilot-plan.ts';
 
 const OLD = 'a'.repeat(40), NEW = 'b'.repeat(40);
 const green = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
 const red = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' }];
-const pr = (extra) => Object.assign({ state: 'OPEN', url: 'https://github.com/a/b/pull/7', headRefOid: OLD, mergeStateStatus: 'CLEAN', statusCheckRollup: green }, extra);
-const check = (reason, p, extra) => handedStillHolds({ reason, head: OLD, pr: p, devRunning: false, ...extra });
+const pr = (extra?) => Object.assign({ state: 'OPEN', url: 'https://github.com/a/b/pull/7', headRefOid: OLD, mergeStateStatus: 'CLEAN', statusCheckRollup: green }, extra);
+const check = (reason, p, extra?) => handedStillHolds({ reason, head: OLD, pr: p, devRunning: false, ...extra });
 
 test('stalled clears after a push, not before', () => {
   assert.match(check('stalled', pr({ headRefOid: NEW })), /^its Dev pushed bbbbbbb$/);

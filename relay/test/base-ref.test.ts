@@ -1,12 +1,11 @@
 // The shared base ref helper (relay/base-ref.ts), used by relay/push-hold.ts and relay/autopilot.ts.
-'use strict';
-const { test } = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { execFileSync } = require('child_process');
-const { refsOf, baseRef, newWorkSince } = require('../base-ref.ts');
+import { test } from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { execFileSync } from 'child_process';
+import { refsOf, baseRef, newWorkSince } from '../base-ref.ts';
 
 function repo() {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-base-ref-')));

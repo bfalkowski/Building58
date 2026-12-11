@@ -1,4 +1,3 @@
-'use strict';
 // Why a worker's session ended before its brief landed (T-173). On 2026-11-07 Autopilot merged PR 127 at
 // 19:18 UTC and an update began to wait for a quiet moment. One session had text typed in its prompt, so
 // the wait lasted until 20:35. The relay held every new session's first message for that whole wait, so
@@ -6,11 +5,13 @@
 // them as stuck at 19:28 and 20:20, and each task noted "the session ended first". T-299 now types a
 // task's brief while an update waits. This test stops the Dev at that point and checks that its brief
 // had gone in. Through a real relay, with a fake claude.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, until } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();

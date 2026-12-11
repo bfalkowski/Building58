@@ -1,15 +1,16 @@
-'use strict';
 // A reviewer's first prompt goes in while an update waits for a quiet moment (T-147). On 2026-11-07
 // follow-up reviewers of PR 96 and PR 108 sat for hours with talked: false and their prompt still
 // owed: Autopilot pulls main after each merge, so an update was nearly always waiting, the room was
 // never quiet, and the relay typed no first prompt until the restart. Now only the restart itself
 // holds a first prompt. The update then waits for the review's turn, and the prompt is not typed again
 // after the restart. Through a real relay, with a fake claude.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, until, sleep } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();

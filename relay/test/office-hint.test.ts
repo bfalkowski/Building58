@@ -1,15 +1,16 @@
-'use strict';
 // What bun run office prints about the hooks (T-191). It runs the real relay/office.ts against a
 // stand-in relay that says a room page is on screen, so the script prints its hint and exits.
 // The default room is told how to add the hooks, without the key. A second room is told not to.
 // When no page is on screen, the link it prints has a placeholder, and only the browser gets the key.
-const fs = require('fs');
-const http = require('http');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
-const { execFile } = require('child_process');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import http from 'http';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
+import { execFile } from 'child_process';
 const { ROOT } = require('./helpers.js');
 const { hookHint, isDefaultOffice } = require('../office-hint.ts');
 
@@ -22,10 +23,10 @@ function standIn() {
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify(req.url === '/health' ? { ok: true } : { ok: true, pagesVisible: 1 }));
   });
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
+  return new Promise<any>((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 function runOffice(env) {
-  return new Promise((resolve) => {
+  return new Promise<any>((resolve) => {
     const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(RELAY_|OFFICE_|CHANNEL$)/.test(k)));
     execFile(process.execPath, [path.join(ROOT, 'relay', 'office.ts')], { env: Object.assign(clean, { RELAY_KEY: KEY, OPEN_CMD: 'true' }, env), timeout: 20000 }, (err, stdout, stderr) => resolve({ code: err ? err.code : 0, out: stdout + stderr }));
   });
@@ -34,7 +35,7 @@ function runOffice(env) {
 test('a second room on another port is told not to add the hooks, and its key is not printed', async (t) => {
   const server = await standIn();
   t.after(() => server.close());
-  const r = await runOffice({ RELAY_URL: 'http://127.0.0.1:' + server.address().port });
+  const r = await runOffice({ RELAY_URL: 'http://127.0.0.1:' + (server.address() as any).port });
   assert.strictEqual(r.code, 0, r.out);
   assert.match(r.out, /This is a second room/);
   assert.match(r.out, /Do not install/);
@@ -68,9 +69,9 @@ test('with no room page on screen, the printed link has a placeholder, and only 
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify(req.url === '/health' ? { ok: true } : { ok: true, pagesVisible: fs.existsSync(opened) ? 1 : 0 }));
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<any>((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
-  const r = await runOffice({ RELAY_URL: 'http://127.0.0.1:' + server.address().port, OPEN_CMD: opener });
+  const r = await runOffice({ RELAY_URL: 'http://127.0.0.1:' + (server.address() as any).port, OPEN_CMD: opener });
   assert.strictEqual(r.code, 0, r.out);
   assert.match(r.out, /Opening the office: http:\/\/127\.0\.0\.1:\d+\/office\/\?channel=office&key=<your relay key>/);
   assert.ok(!r.out.includes(KEY), 'the key was printed:\n' + r.out);
@@ -80,7 +81,7 @@ test('with no room page on screen, the printed link has a placeholder, and only 
 // The room's name on the link bun run office opens and prints (T-304). OPEN_CMD is a fake opener
 // that writes the link it was given to a file.
 function openedLink(env) {
-  return new Promise((resolve) => {
+  return new Promise<any>((resolve) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-name-'));
     const opener = path.join(dir, 'open.js');
     const out = path.join(dir, 'link.txt');
@@ -90,7 +91,7 @@ function openedLink(env) {
       res.end(JSON.stringify(req.url === '/health' ? { ok: true } : { ok: true, pagesVisible: /\/channels\/(.*)/.test(req.url) && fs.existsSync(out) ? 1 : 0 }));
     });
     server.listen(0, '127.0.0.1', () => {
-      runOffice(Object.assign({ RELAY_URL: 'http://127.0.0.1:' + server.address().port, OPEN_CMD: opener }, env)).then((r) => {
+      runOffice(Object.assign({ RELAY_URL: 'http://127.0.0.1:' + (server.address() as any).port, OPEN_CMD: opener }, env)).then((r) => {
         server.close();
         resolve({ r, link: fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : null });
       });

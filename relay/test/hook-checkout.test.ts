@@ -1,11 +1,12 @@
 // GET /terminals says when the hooks in ~/.claude/settings.json run office-hook.ts from another
 // checkout than the relay's own (T-57). Those sessions run old hook code, so new hook fields never arrive.
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const { execFileSync } = require('child_process');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import path from 'path';
+import { execFileSync } from 'child_process';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, ROOT, bun } = require('./helpers.js');
 
 const install = (home, script) => execFileSync(bun(), [script, '--install'], { env: { ...process.env, HOME: home, OFFICE_RELAY_KEY: 'secret-hook-key' }, stdio: 'ignore' });

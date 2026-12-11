@@ -2,20 +2,21 @@
 // a fake `gh`, with Watch each open PR off: the card says so, Needs you lists it once with a Done button, the
 // person's Done moves the task and its ticket, the Lead may move the task to Done under Autopilot, and a PR closed
 // with no merge gets its own line and no Done.
-'use strict';
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, removeDir, sleep, until, sessionToken, writeAnswers } = require('./helpers.js');
 
 const url = (n) => 'https://github.com/acme/widgets/pull/' + n;
 
 test('a PR merged or closed on GitHub shows in Needs you and on the card', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_REVIEW_GRACE_MS: '600000', RELAY_CHAT_POLL_SECONDS: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
+  const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_REVIEW_GRACE_MS: '600000', RELAY_CHAT_POLL_SECONDS: '1', GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
   t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();

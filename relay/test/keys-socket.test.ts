@@ -1,22 +1,23 @@
 // The stream for keys, GET /terminals/{id}/keys (T-648): keys sent over a WebSocket reach the session, and the
 // route keeps the checks of the others: the relay key, this computer, the room page's own origin.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const http = require('http');
-const crypto = require('crypto');
-const net = require('net');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import http from 'http';
+import crypto from 'crypto';
+import net from 'net';
 const { relay, until } = require('./helpers.js');
 
-const OPEN = (port, path, headers) => new Promise((resolve) => {
+const OPEN = (port, path, headers) => new Promise<any>((resolve) => {
   const req = http.request({ host: '127.0.0.1', port, path, headers: { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': crypto.randomBytes(16).toString('base64'), ...headers } });
   req.on('upgrade', (res, socket) => resolve({ status: res.statusCode, socket }));
   req.on('response', (res) => { let body = ''; res.on('data', (c) => { body += c; }); res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(body) })); });
   req.end();
 });
-const keyed = (id, key) => '/channels/t/terminals/' + id + '/keys' + (key === undefined ? '?key=test-key' : key ? '?key=' + key : '');
-const closed = (ws) => new Promise((resolve) => ws.addEventListener('close', (ev) => resolve({ code: ev.code, reason: ev.reason }), { once: true }));
-const opened = (ws) => new Promise((resolve, reject) => { ws.addEventListener('open', resolve, { once: true }); ws.addEventListener('error', () => reject(new Error('refused')), { once: true }); });
+const keyed = (id, key?) => '/channels/t/terminals/' + id + '/keys' + (key === undefined ? '?key=test-key' : key ? '?key=' + key : '');
+const closed = (ws) => new Promise<any>((resolve) => ws.addEventListener('close', (ev) => resolve({ code: ev.code, reason: ev.reason }), { once: true }));
+const opened = (ws) => new Promise<any>((resolve, reject) => { ws.addEventListener('open', resolve, { once: true }); ws.addEventListener('error', () => reject(new Error('refused')), { once: true }); });
 
 async function room(t) {
   const R = await relay();
@@ -67,7 +68,7 @@ const handshake = (id) => Buffer.from('GET ' + keyed(id) + ' HTTP/1.1\r\nHost: 1
 
 test('a frame sent in the same packet as the handshake is read: keys reach the session, and a bad one closes the connection and leaves the relay up', async (t) => {
   const { R, a } = await room(t);
-  const send = (frames) => new Promise((resolve) => {
+  const send = (frames) => new Promise<any>((resolve) => {
     const s = net.connect(R.port, '127.0.0.1', () => s.write(Buffer.concat([handshake(a.id), ...frames])));
     let seen = Buffer.alloc(0);
     s.on('data', (c) => { seen = Buffer.concat([seen, c]); });

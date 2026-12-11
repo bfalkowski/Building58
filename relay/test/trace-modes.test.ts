@@ -1,15 +1,16 @@
 // Failure modes counted from a Dev's transcript (relay/trace-modes.ts, read through relay/seat-steps.ts), kept per
 // Dev session (relay/metrics-plan.ts noteTrace and tracesOf), and read back from the transcripts of past sessions
 // through the ticket history (relay/metrics.ts backfillTraces), on a real relay.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const seatSteps = require('../seat-steps.ts');
-const plan = require('../metrics-plan.ts');
-const traceModes = require('../trace-modes.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import * as seatSteps from '../seat-steps.ts';
+import * as plan from '../metrics-plan.ts';
+import * as traceModes from '../trace-modes.ts';
 const { relay, until } = require('./helpers.js');
 const { writeTranscript } = require('./transcript.fixture.js');
 
@@ -18,7 +19,7 @@ const user = (content) => ({ type: 'user', message: { role: 'user', content } })
 const say = (content) => ({ type: 'assistant', message: { id: 'm' + Math.random(), role: 'assistant', model: 'claude-sonnet-5-5', content } });
 const bash = (id, command) => say([{ type: 'tool_use', id, name: 'Bash', input: { command } }]);
 const tool = (id, name) => say([{ type: 'tool_use', id, name, input: {} }]);
-const back = (id, content, isError) => user([{ type: 'tool_result', tool_use_id: id, content, is_error: !!isError }]);
+const back = (id, content, isError?) => user([{ type: 'tool_result', tool_use_id: id, content, is_error: !!isError }]);
 const failed = (id, message) => back(id, '<tool_use_error>' + message + '</tool_use_error>', true);
 const REVIEW = (n) => 'A review of your PR https://github.com/o/r/pull/' + n + ' started. Janice is reviewing commit abc. You need not do anything now. Its findings come as a comment on the PR.';
 

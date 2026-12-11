@@ -1,11 +1,10 @@
 // The lint rules in eslint.config.js, run on a small example of each kind. An example that stops failing means a rule was loosened.
-'use strict';
-const { test } = require('node:test');
-const assert = require('node:assert');
-const path = require('path');
-const { ESLint } = require('eslint');
+import { test } from 'node:test';
+import assert from 'node:assert';
+import path from 'path';
+import { ESLint } from 'eslint';
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(import.meta.dirname, '..', '..');
 
 async function ruleIds(file, text) {
   const eslint = new ESLint({ cwd: ROOT });

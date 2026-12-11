@@ -2,12 +2,13 @@
 // The task ends at once (slot and desk free, session ended) and a not-needed jam is logged. The ticket stays started
 // with a close proposal until the person, or the PM at PM trust Close and merge, approves it. Anyone else, and a commit
 // that is not on main, get a refusal. A decline puts the task back.
-'use strict';
-const { execFileSync, spawnSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync, spawnSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const H = require('./helpers.js');
 
 const git = (repo, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: repo, encoding: 'utf8' }).trim();
@@ -133,7 +134,7 @@ test('the task\'s own Dev proposes to close its ticket as not needed', async (t)
     const seen = await H.until(async () => { const text = (await R.screen(got.task.owner.terminal)).replace(/\s+/g, ' '); return /GOT\[Your task is to build/.test(text) && text; }, 'the brief typed');
     assert.match(seen, /ticket\.ts not-needed \S+ --commit <sha> --why/);
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: got.token['X-Office-Token'] };
-    const run = (args) => spawnSync(process.execPath, [path.join(__dirname, '..', 'ticket.ts'), ...args], { env, encoding: 'utf8' });
+    const run = (args) => spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'ticket.ts'), ...args], { env, encoding: 'utf8' });
     for (const args of [['not-needed', sixth.id, '--why', 'x'], ['not-needed', sixth.id, '--commit', onMain]]) {
       const out = run(args);
       assert.strictEqual(out.status, 1);

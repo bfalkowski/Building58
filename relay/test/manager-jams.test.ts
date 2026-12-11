@@ -1,14 +1,15 @@
 // The manager's jam review (relay/manager-jams.ts, relay/manager-jams-plan.ts): a kind of jam logged three times in a day
 // becomes one ticket labelled manager with the jams as evidence, and the next jams of that kind go on that ticket as a note.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
 const H = require('./helpers.js');
 const plan = require('../manager-jams-plan.ts');
 const jamsMod = require('../manager-jams.ts');
 
 const NOW = Date.parse('2026-11-25T12:00:00.000Z');
-const jam = (kind, minutesAgo, by) => ({ at: new Date(NOW - minutesAgo * 60000).toISOString(), kind, ticket: null, pr: null, since: null, fix: 'Fixed by hand.', by: by || 'you' });
+const jam = (kind, minutesAgo, by?) => ({ at: new Date(NOW - minutesAgo * 60000).toISOString(), kind, ticket: null, pr: null, since: null, fix: 'Fixed by hand.', by: by || 'you' });
 
 test('a cause is a kind of jam logged three times in a day, by anyone but Autopilot, the relay, Lead or room', () => {
   const list = [jam('flake-blocks', 10), jam('flake-blocks', 600), jam('flake-blocks', 1500), jam('dev-idle', 5), jam('dev-idle', 6), jam('main-red', 1, 'autopilot'), jam('main-red', 2, 'autopilot'), jam('main-red', 3, 'autopilot')];

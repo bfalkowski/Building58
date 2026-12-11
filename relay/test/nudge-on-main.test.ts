@@ -1,12 +1,11 @@
-'use strict';
 // 2026-11-25, ticket 225: Autopilot nudged a Dev to open a PR, the Dev answered there was nothing to open,
 // and the task went to the person as stalled. The nudge now points the Dev at ticket.ts not-needed, and a
 // Dev that says the work is on main with a commit is not counted as stalled.
-const test = require('node:test');
-const assert = require('node:assert');
-const { nudgeText, noPrWhy, claimsMain } = require('../nudge.ts');
-const { heldCommit } = require('../on-main.ts');
-const { summarize, onMainCommit } = require('../office-hook.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import { nudgeText, noPrWhy, claimsMain } from '../nudge.ts';
+import { heldCommit } from '../on-main.ts';
+import { summarize, onMainCommit } from '../office-hook.ts';
 
 const now = Date.parse('2026-11-25T12:00:00Z');
 const task = { id: 'task-1', ticket: 'T-225' };

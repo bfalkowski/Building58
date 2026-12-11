@@ -1,8 +1,9 @@
 // The relay pushes the Board on the room page's stream (relay/board-push.ts): at once when the page
 // opens it, again only when the Board changed, and only to a page that asks for it with board=1.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, sleep } = require('./helpers.js');
 
 // Opens the channel's stream and keeps every event it sends, as { type, data }.

@@ -1,19 +1,20 @@
-'use strict';
 // A session running a job is busy, not idle. On 2026-11-08 three Devs started npm test in the background,
 // ended their turn to wait for it, and looked idle. Update restarted under two of them and their test runs
 // were lost, and Autopilot parked all three as "its Dev is gone and there is no PR" while they were alive.
 // Through a real relay, with a fake claude (relay/test/fake-claude.sh: /job, /nojob, /helper) and a fake gh.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, removeDir, until, sleep } = require('./helpers.js');
 
 // Without relay/jobs.ts nothing here can pass, so each test fails at once and says why, rather than
 // waiting out its limits.
-const HAS_JOBS = fs.existsSync(path.join(__dirname, '..', 'jobs.ts'));
+const HAS_JOBS = fs.existsSync(path.join(import.meta.dirname, '..', 'jobs.ts'));
 const need = () => assert.ok(HAS_JOBS, 'relay/jobs.ts is missing, so no session host looks for jobs');
 const SCAN = '200';  // RELAY_JOB_SCAN_MS: how often the session host looks for jobs
 // RELAY_AUTOPILOT_STALL_MS for Autopilot. On a busy machine the session host can take seconds to find a job, and
@@ -30,7 +31,7 @@ const commit = (cwd, file, text, message) => {
 };
 
 function helpers(R) {
-  const say = (sessionId, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: sessionId.slice(0, 12) }, extra));
+  const say = (sessionId, event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: sessionId.slice(0, 12) }, extra));
   const keys = (id, data) => R.call('POST', '/terminals/' + id + '/input', { data });
   const rowOf = async (id) => (await R.call('GET', '/floor')).body.sessions.find((r) => r.terminal === id);
   const prompt = (id) => until(async () => (await R.screen(id)).includes('❯'), 'its prompt');
@@ -120,7 +121,7 @@ test('an update stops waiting for a job that has run past the stall time, and th
 async function autopilotRig(t) {
   need();
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: String(STALL), RELAY_JOB_SCAN_MS: SCAN });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: String(STALL), RELAY_JOB_SCAN_MS: SCAN });
   t.after(async () => { try { await R.stop(); } finally { removeDir(gh); } });
   const repo = makeRepo(R.home);
   const ticket = (await R.call('POST', '/tickets', { title: 'Run the tests', repo })).body.ticket;

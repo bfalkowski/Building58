@@ -1,10 +1,11 @@
 // POST /floor/move-copies (relay/floor.ts) through a real relay: Move them away on a Needs you line moves the
 // iCloud copies out of a task's checkout, and only for the person.
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, until, sessionToken } = require('./helpers.js');
 
 test('the person moves the copies out of a task checkout, a session token is refused, and a bad task is 404', async (t) => {

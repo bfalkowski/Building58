@@ -2,22 +2,23 @@
 // brief asks for: What to build, Acceptance criteria, Blocked by and Out of scope. Other sessions and the
 // person file any body. A --blocked-by id that no ticket has is refused, and so is a blocker list written
 // with spaces, where the second id would join the title. Each refusal says what to fix, and files nothing.
-'use strict';
-const { execFileSync } = require('child_process');
-const path = require('path');
-const fs = require('fs');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import path from 'path';
+import fs from 'fs';
+import test from 'node:test';
+import assert from 'node:assert';
 const H = require('./helpers.js');
 
-const CLI = path.join(__dirname, '..', 'ticket.ts');
+const CLI = path.join(import.meta.dirname, '..', 'ticket.ts');
 const FOUR = 'What to build: a thing.\n\nAcceptance criteria:\n- it works\n\nBlocked by: none\n\nOut of scope: the rest.';
 
 test('a ticket is checked when it is filed', async (t) => {
   const R = await H.relay({});
   t.after(R.stop);
   const repo = H.makeRepo(R.home);
-  const start = async (extra) => (await R.call('POST', '/terminals', { cwd: repo, ...extra })).body;
+  const start = async (extra?) => (await R.call('POST', '/terminals', { cwd: repo, ...extra })).body;
   const tokenOf = (s) => H.until(() => { try { return { 'X-Office-Token': H.sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the token');
   const worker = await start(), pm = await start({ role: 'pm', title: 'PM: an idea' });
   const workerT = await tokenOf(worker), pmT = await tokenOf(pm);
@@ -25,7 +26,7 @@ test('a ticket is checked when it is filed', async (t) => {
   const first = (await R.call('POST', '/tickets', { title: 'First', repo, body: 'Do it.' })).body.ticket.id;
   const second = (await R.call('POST', '/tickets', { title: 'Second', repo, body: 'Do it.' })).body.ticket.id;
   const cli = (token) => ({ ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token['X-Office-Token'] });
-  const fails = (token, args, input) => { try { execFileSync(process.execPath, [CLI, 'create', ...args], { env: cli(token), input, encoding: 'utf8', stdio: 'pipe' }); } catch (e) { return e.stderr; } assert.fail('it filed: ' + args.join(' ')); };
+  const fails = (token, args, input?) => { try { execFileSync(process.execPath, [CLI, 'create', ...args], { env: cli(token), input, encoding: 'utf8', stdio: 'pipe' }); } catch (e) { return e.stderr; } assert.fail('it filed: ' + args.join(' ')); };
 
   await t.test('a PM body without the four parts is refused, naming the parts it lacks', async () => {
     const r = await R.call('POST', '/tickets', { title: 'Half a body', body: 'What to build: a thing.\n\nOut of scope: the rest.' }, pmT);

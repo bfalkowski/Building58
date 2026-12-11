@@ -1,11 +1,12 @@
-'use strict';
 // Other relays on one state folder (relay/old-relays.ts), with real relays. On 2026-11-19 ps showed a relay
 // from 2026-11-12 that was paused with Ctrl+Z after its worker was killed: its supervisor and session host
 // still ran, with a Claude Code session in it. A new relay on the same port and folder stops such a copy,
 // and names one on another port in Needs you, with a Stop button that stops it.
-const test = require('node:test');
-const assert = require('node:assert');
-const { execFileSync } = require('child_process');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import { execFileSync } from 'child_process';
 const { relay, until } = require('./helpers.js');
 
 const alive = (pid) => { try { process.kill(pid, 0); } catch (e) { return e.code === 'EPERM'; } try { return !execFileSync('ps', ['-o', 'stat=', '-p', String(pid)]).toString().trim().startsWith('Z'); } catch (e) { return false; } };

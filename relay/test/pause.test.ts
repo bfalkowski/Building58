@@ -1,11 +1,12 @@
 // The room's Pause through a real relay (relay/pause.ts): the routes are the person's only, the state
 // survives a restart, Autopilot says so, and Pause now sends Esc to a session in a turn.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 const { relay, makeRepo, sessionToken, until, sleep } = require('./helpers.js');
 
 test('pause and resume: the person only, kept in the state folder, shown in GET /autopilot, and a restart keeps it', async (t) => {

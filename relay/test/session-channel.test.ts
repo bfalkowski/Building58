@@ -1,9 +1,10 @@
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
-const { spawnSync } = require('child_process');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
+import { spawnSync } from 'child_process';
 const { relay, until, ROOT, bun } = require('./helpers.js');
 
 // With the room hooks in ~/.claude/settings.json, the panel adds no hooks of its own, so the hook
@@ -61,7 +62,7 @@ test('office:hooks run inside a panel session does not pin that session channel'
 
   const home = fs.mkdtempSync(path.join(R.home, 'install-'));
   const settings = path.join(home, '.claude', 'settings.json');
-  const install = (env, args) => {
+  const install = (env, args?) => {
     const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^OFFICE_|^RELAY_/.test(k)));
     const p = spawnSync(bun(), [path.join(ROOT, 'relay', 'office-hook.ts'), '--install'].concat(args || []), { env: Object.assign(clean, { HOME: home, OFFICE_RELAY_KEY: 'k' }, env), encoding: 'utf8' });
     assert.strictEqual(p.status, 0, p.stderr);

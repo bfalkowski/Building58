@@ -1,18 +1,19 @@
-'use strict';
 // The manager's brake through a real relay (relay/trust-brake.ts): a stall that work cannot get past lowers the trust
 // level by one while the switch is on, never raises it, stops after two a day, and does nothing while it is off.
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 const { relay, makeRepo, until, removeDir, writeAnswers } = require('./helpers.js');
 
 const PR = 'https://github.com/acme/widgets/pull/7';
 
 async function room(extra) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay(Object.assign({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_GH_FRESH_MS: '0', RELAY_MANAGER_WATCH_SECONDS: '1', RELAY_MANAGER_BUILDING_MS: '3600000000', RELAY_MANAGER_SLOT_MS: '3600000000', RELAY_MANAGER_CHECK_FAILS: '3' }, extra));
+  const R = await relay(Object.assign({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_GH_FRESH_MS: '0', RELAY_MANAGER_WATCH_SECONDS: '1', RELAY_MANAGER_BUILDING_MS: '3600000000', RELAY_MANAGER_SLOT_MS: '3600000000', RELAY_MANAGER_CHECK_FAILS: '3' }, extra));
   const repo = makeRepo(R.home), { call } = R;
   const ticket = (await call('POST', '/tickets', { title: 'Make a.txt say hello', body: 'Change a.txt.', repo })).body.ticket;
   const task = (await call('POST', '/tickets/' + ticket.id + '/start', {})).body.task;

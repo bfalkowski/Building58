@@ -3,13 +3,14 @@
 // hook took the shell's OFFICE_HOOK_URL and OFFICE_TICKET_TOKEN and sent its events to the real room, not
 // the test relay. So the test helpers start each relay, the runner each file, and a test the real hook,
 // without RELAY_*, OFFICE_*, CLAUDE_CODE_* and CLAUDE_CONFIG_DIR from the shell.
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
-const { spawnSync } = require('child_process');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
+import { spawnSync } from 'child_process';
 const { relay, until } = require('./helpers.js');
 
 const ROOM = { RELAY_ROLLBACK: '1', RELAY_WORLD: 'office', OFFICE_ROOM_TEST: 'from the room', CLAUDE_CODE_ROOM_TEST: 'from the room' };
@@ -25,7 +26,7 @@ test('a test relay ignores RELAY_ROLLBACK, RELAY_WORLD and the other room variab
   inRoom(t);
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-room-env-')));
   const seen = path.join(tmp, 'env.txt'), cmd = path.join(tmp, 'claude');
-  fs.writeFileSync(cmd, '#!/bin/sh\nenv > "' + seen + '"\nexec "' + path.join(__dirname, 'fake-claude.sh') + '" "$@"\n', { mode: 0o755 });
+  fs.writeFileSync(cmd, '#!/bin/sh\nenv > "' + seen + '"\nexec "' + path.join(import.meta.dirname, 'fake-claude.sh') + '" "$@"\n', { mode: 0o755 });
   const R = await relay({ CLAUDE_CMD: cmd, OFFICE_ROOM_SET: 'by the test' });
   t.after(async () => { await R.stop(); fs.rmSync(tmp, { recursive: true, force: true }); });
   await R.start({ cwd: tmp });
@@ -37,9 +38,9 @@ test('a test relay ignores RELAY_ROLLBACK, RELAY_WORLD and the other room variab
 
 test('the test runner gives each file none of the room variables of the shell that runs it', (t) => {
   inRoom(t);
-  const env = { ...process.env, TEST_SLOTS: '0' };
+  const env: Record<string, any> = { ...process.env, TEST_SLOTS: '0' };
   delete env.NODE_TEST_CONTEXT;  // or node --test inside this test skips the file
-  const r = spawnSync(process.execPath, [path.join(__dirname, 'run.js'), path.join(__dirname, 'room-env.fixture.js')], { env, encoding: 'utf8', timeout: 60000 });
+  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'run.js'), path.join(import.meta.dirname, 'room-env.fixture.js')], { env, encoding: 'utf8', timeout: 60000 });
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /room variables: \[\]/);
 });
@@ -49,7 +50,7 @@ test('a test relay reads no plugins from the CLAUDE_CONFIG_DIR of the shell, but
   const seen = path.join(tmp, 'env.txt'), cmd = path.join(tmp, 'claude'), plugins = path.join(tmp, 'plugins');
   fs.mkdirSync(plugins);
   fs.writeFileSync(path.join(plugins, 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: { 'mattpocock-skills@x': [{ scope: 'user', installPath: plugins, version: '1' }] } }));
-  fs.writeFileSync(cmd, '#!/bin/sh\nenv > "' + seen + '"\nexec "' + path.join(__dirname, 'fake-claude.sh') + '" "$@"\n', { mode: 0o755 });
+  fs.writeFileSync(cmd, '#!/bin/sh\nenv > "' + seen + '"\nexec "' + path.join(import.meta.dirname, 'fake-claude.sh') + '" "$@"\n', { mode: 0o755 });
   const was = process.env.CLAUDE_CONFIG_DIR;
   process.env.CLAUDE_CONFIG_DIR = tmp;
   t.after(() => { if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was; fs.rmSync(tmp, { recursive: true, force: true }); });

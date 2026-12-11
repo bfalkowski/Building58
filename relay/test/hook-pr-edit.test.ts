@@ -1,10 +1,9 @@
 // Jams 394, 610 and 632 (ticket 711): a Dev answered a review by fixing only the PR body with gh pr edit, pushed no
 // commit and posted no comment, so the room saw no answer and started no follow-up review. The hook now says a
 // gh pr edit that set the body worked, the way it says a gh pr comment did.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const { editedTo, summarize } = require('../office-hook.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import { editedTo, summarize } from '../office-hook.ts';
 
 const PR = 'https://github.com/acme/widgets/pull/7';
 

@@ -1,16 +1,17 @@
 // T-293: Any session adds a note to a ticket with ticket.ts note. A note never changes the title, body,
 // status, priority or approval. The brief of a ticket that starts carries its notes under a heading, and a
 // ticket with none has the brief it always had. With the GitHub store a note is an issue comment.
-'use strict';
-const path = require('path');
-const { spawnSync } = require('child_process');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import path from 'path';
+import { spawnSync } from 'child_process';
+import test from 'node:test';
+import assert from 'node:assert';
 const H = require('./helpers.js');
 const notes = require('../ticket-notes.ts');
 
 const PR = 'https://github.com/o/r/pull/7';
-const CLI = path.join(__dirname, '..', 'ticket.ts');
+const CLI = path.join(import.meta.dirname, '..', 'ticket.ts');
 
 test('the brief text: none for no notes, newest kept when they do not fit', () => {
   assert.strictEqual(notes.briefOf([]), '');
@@ -35,7 +36,7 @@ test('any session adds a note, and the ticket and its approval do not change', a
   const a = await filed('Has notes'), b = await filed('Has none');
   const worker = await start({ title: 'Fix it' }), reviewer = await start({ role: 'reviewer', pr: PR, title: 'Review' }), coo = await start({ role: 'coo', title: 'COO' });
   const workerT = await tokenOf(worker), reviewerT = await tokenOf(reviewer), cooT = await tokenOf(coo);
-  const note = (id, text, who) => R.call('POST', '/tickets/' + id + '/note', { text }, who);
+  const note = (id, text, who?) => R.call('POST', '/tickets/' + id + '/note', { text }, who);
   const same = (x) => [x.title, x.body, x.status, x.priority, x.approved, x.approvedBy];
   const before = same(await ticket(a.id));
   assert.deepStrictEqual(before, ['Has notes', 'The first words.', 'ready', 'high', true, 'you']);
@@ -91,7 +92,7 @@ test('any session adds a note, and the ticket and its approval do not change', a
     assert.strictEqual((await note(a.id, 'After the start.', workerT)).status, 409, 'full already');
     const c = await filed('Via the CLI');
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: workerT['X-Office-Token'] };
-    const run = (args, input) => spawnSync(H.bun(), [CLI, ...args], { env, input, encoding: 'utf8' });
+    const run = (args, input?) => spawnSync(H.bun(), [CLI, ...args], { env, input, encoding: 'utf8' });
     const out = run(['note', c.id, '--body', '-'], 'Seen with `backticks` and $(date).\n');
     assert.strictEqual(out.status, 0, out.stderr);
     assert.match(out.stdout, /^Noted: .*\(1 note\)/);

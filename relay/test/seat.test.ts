@@ -4,9 +4,10 @@
 // the thigh 0.43 long and 0.07 thick, and the shoe's sole 0.49 from the knee. The couch's cushions
 // are 0.47 high and end 0.29 in front of a sitter's hips; the armchair's seat is 0.39 high and ends
 // 0.33 in front.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
 const { POSE, seatOn } = require('../../office/poses.js');
 
 const PELVIS = 0.16 * 0.55, HIP = 0.02, THIGH = 0.43, THIGH_R = 0.07, SHIN = 0.49;

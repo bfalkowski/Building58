@@ -1,14 +1,15 @@
 // Likely duplicates (T-202): when a ticket is filed, the open tickets of its repo that look like the
 // same work, by the words of the title and the body. Filing still goes ahead.
-'use strict';
-const { execFileSync } = require('child_process');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const H = require('./helpers.js');
 const { likelyTwins } = require('../ticket-twins.ts');
 
-const t = (id, title, body, extra) => Object.assign({ id, title, body: body || '', status: 'triage', repo: '/r' }, extra);
+const t = (id, title, body, extra?) => Object.assign({ id, title, body: body || '', status: 'triage', repo: '/r' }, extra);
 
 test('the same hang filed in other words is a likely duplicate', () => {
   const open = [

@@ -1,18 +1,19 @@
-'use strict';
 // One state of the room, read three ways: the Needs you list (GET /needs-you), the huddle headline
 // (POST /huddle) and the Board's Waiting on you column (GET /tickets with office/board-model.js) must count
 // the same things. relay/needs-you-plan.ts is the one rule for all three.
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, sleep, until } = require('./helpers.js');
 const M = require('../../office/board-model.js');
 
 test('Needs you, the huddle and the Board agree', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-agree-gh-'));
-  const R = await relay({ RELAY_WIP_LIMIT: '5', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_HUDDLE_ANSWER_SECONDS: '4' });
+  const R = await relay({ RELAY_WIP_LIMIT: '5', GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_HUDDLE_ANSWER_SECONDS: '4' });
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); fs.rmSync(gh, { recursive: true, force: true }); });
   const repo = makeRepo(R.home);
   const hook = async (s, event) => { await R.hook({ session_id: s.sessionId.slice(0, 12), ...event }); await sleep(150); };

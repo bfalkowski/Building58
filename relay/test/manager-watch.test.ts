@@ -1,11 +1,12 @@
-'use strict';
 // The manager's watch through a real relay (relay/manager-watch.ts): a sign of stuck work becomes one note and one
 // ticket in Triage labelled manager, never a second while the problem lasts, and the watch changes nothing it reads.
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 const { relay, makeRepo, until, removeDir, writeAnswers } = require('./helpers.js');
 
 const ENV = { RELAY_MANAGER_WATCH_SECONDS: '1', RELAY_MANAGER_BUILDING_MS: '100', RELAY_MANAGER_SLOT_MS: '100', RELAY_MANAGER_BRIEF_MS: '3600000' };
@@ -61,7 +62,7 @@ test('the watch is off at 0, and its limits are on the route', async (t) => {
 
 test('a check that fails on three commits in a row is a note, and a pass starts the count again', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_GH_FRESH_MS: '0', RELAY_MANAGER_WATCH_SECONDS: '1', RELAY_MANAGER_BUILDING_MS: '3600000000', RELAY_MANAGER_SLOT_MS: '3600000000', RELAY_MANAGER_CHECK_FAILS: '3' }), { call } = R;
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_GH_FRESH_MS: '0', RELAY_MANAGER_WATCH_SECONDS: '1', RELAY_MANAGER_BUILDING_MS: '3600000000', RELAY_MANAGER_SLOT_MS: '3600000000', RELAY_MANAGER_CHECK_FAILS: '3' }), { call } = R;
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), PR = 'https://github.com/acme/widgets/pull/7';
   const answer = (head, conclusion) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', statusCheckRollup: conclusion === 'EMPTY' ? [] : conclusion === 'ABSENT' ? [{ name: 'lint', status: 'COMPLETED', conclusion: 'SUCCESS' }] : [{ name: 'pipeline', status: 'COMPLETED', conclusion }] } } }));
@@ -72,7 +73,7 @@ test('a check that fails on three commits in a row is a note, and a pass starts 
   answer('a'.repeat(40), 'FAILURE');
   await R.hook({ hook_event_name: 'PostToolUse', session_id: sid.slice(0, 12), pr_url: PR });
   const commits = async () => ((await call('GET', '/manager')).body.checks.find((c) => c.pr === PR) || { commits: 0 }).commits;
-  const seen = async (head, commitsNow, conclusion) => { answer(head, conclusion || 'FAILURE'); await until(async () => (await commits()) === commitsNow, 'the look at ' + head.slice(0, 1)); };
+  const seen = async (head, commitsNow, conclusion?) => { answer(head, conclusion || 'FAILURE'); await until(async () => (await commits()) === commitsNow, 'the look at ' + head.slice(0, 1)); };
   await seen('b'.repeat(40), 1);
   await seen('c'.repeat(40), 2);
   assert.deepStrictEqual(await notes(), [], 'two failed commits are not enough');

@@ -1,10 +1,9 @@
 // A ticket whose merged PR says "part N of M" does not close until the later parts are tickets.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const { partOf, laterOf, owed, prText } = require('../parts.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import { partOf, laterOf, owed, prText } from '../parts.ts';
 
-const t = (id, status, blockedBy) => ({ id, status, blockedBy: blockedBy || [] });
+const t = (id, status, blockedBy?) => ({ id, status, blockedBy: blockedBy || [] });
 
 test('partOf reads "part N of M" from a title or a body', () => {
   assert.deepStrictEqual(partOf('899: Do it, part 1 of 3'), { n: 1, of: 3 });

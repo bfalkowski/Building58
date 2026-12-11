@@ -1,19 +1,20 @@
 // The security officer (relay/security.ts): what access the room's sessions run with, by name only,
 // the session that reports on it, and the report that stays. Its measures come from relay/access.ts
 // and the environment relay/session-env.ts gives each session.
-'use strict';
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, until, sessionToken } = require('./helpers.js');
 const sessionEnv = require('../session-env.ts');
 const access = require('../access.ts');
 const { checkLine } = require('../../.githooks/check-secrets.js');
 
-const CLI = path.join(__dirname, '..', 'ticket.ts');
+const CLI = path.join(import.meta.dirname, '..', 'ticket.ts');
 const tokenFor = (s) => until(() => { try { return { 'X-Office-Token': sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the session');
 
 // Made-up values that look like real keys, built here so this file holds none whole.
@@ -136,7 +137,7 @@ for (const end of ['Stop', 'StopFailure']) test('Ask security: a session with it
   for (const words of ['do not decide', 'propose only', 'docs/constitution.md', 'article 7', 'rungs 3 and 4', 'names only', 'egress limit', 'never print', 'at most 3 recommendations', 'bun "' + CLI + '" access', 'access-report in place of access']) {
     assert.ok(brief.includes(words), 'The brief says: ' + words);
   }
-  assert.ok(Buffer.byteLength(brief.split(CLI).join('').split(path.join(__dirname, '..', '..')).join('')) < 850, 'the brief fits one typed line');
+  assert.ok(Buffer.byteLength(brief.split(CLI).join('').split(path.join(import.meta.dirname, '..', '..')).join('')) < 850, 'the brief fits one typed line');
   noLeak('the brief', brief);
 
   // Its token reads the measures and saves a report. It files no ticket and reads no chat.

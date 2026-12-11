@@ -1,7 +1,8 @@
 // A session's tickets are refused at 100 in Triage and at 3 for one PR. Each refusal is logged and counted on Metrics.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
 const H = require('./helpers.js');
 
 test('Triage takes 100 tickets from sessions, then refuses with a note hint, and Metrics counts it', async (t) => {

@@ -1,18 +1,17 @@
-'use strict';
 // The screen of a session (relay/screen.ts) read with real terminal output, and a known prompt found from the
 // rows in view (relay/known-prompts.ts). The raw bytes of each case contain the prompt's text, and only the
 // rows in view say whether it is on the screen now.
-const test = require('node:test');
-const assert = require('node:assert');
-const screens = require('../screen.ts');
-const known = require('../known-prompts.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import * as screens from '../screen.ts';
+import * as known from '../known-prompts.ts';
 
 const MENU = 'Teach auto mode about your environment?\r\n❯ 1. Yes\r\n  2. Not now\r\n  3. Don\'t show again\r\nEnter to confirm · Esc to cancel';
 
-function look(bytes, size) {
+function look(bytes, size?) {
   const s = screens.open(size ? size[0] : 80, size ? size[1] : 12);
   for (const b of [].concat(bytes)) screens.feed(s, b);
-  return new Promise((resolve) => screens.rows(s, (text) => { screens.close(s); resolve(text); }));
+  return new Promise<any>((resolve) => screens.rows(s, (text) => { screens.close(s); resolve(text); }));
 }
 
 test('a menu on the screen is a known prompt, with its choices in the rows', async () => {
@@ -61,7 +60,7 @@ test('resizing keeps the screen, and a letter split between two writes is whole'
   screens.feed(s, bytes.subarray(0, bytes.length - 3));
   screens.resize(s, 100, 14);
   screens.feed(s, bytes.subarray(bytes.length - 3));
-  const rows = await new Promise((resolve) => screens.rows(s, resolve));
+  const rows = await new Promise<any>((resolve) => screens.rows(s, resolve));
   screens.close(s);
   assert.match(rows, /environment\? ❯/);
 });

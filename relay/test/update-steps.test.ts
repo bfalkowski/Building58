@@ -1,13 +1,14 @@
-'use strict';
 // Update goes through merges one at a time while RELAY_ROLLBACK=1 (relay/update.ts, relay/update-steps.ts).
 // As in relay/test/rollback.test.js, the relay here is a copy of this one in a git folder of its own, so
 // each step really changes the code it runs, and a broken merge really breaks it.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, sleep, ROOT } = require('./helpers.js');
 const steps = require('../update-steps.ts');
 
@@ -15,7 +16,7 @@ const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', 
 const git = (cwd, ...args) => sh(cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args);
 const commitAll = (cwd, message) => { sh(cwd, 'add', '-A'); git(cwd, 'commit', '-qm', message); return sh(cwd, 'rev-parse', 'HEAD'); };
 // A PR merged as GitHub merges one: a branch with one commit, merged into main with a merge commit.
-function merge(src, pr, file, text, more) {
+function merge(src, pr, file, text, more?) {
   sh(src, 'checkout', '-qb', 'pr-' + pr);
   for (const [f, t] of [[file, text]].concat(more || [])) {
     fs.mkdirSync(path.dirname(path.join(src, f)), { recursive: true });
@@ -26,7 +27,7 @@ function merge(src, pr, file, text, more) {
   git(src, 'merge', '-q', '--no-ff', '-m', 'Merge pull request #' + pr + ' from someone/pr-' + pr, 'pr-' + pr);
   return sh(src, 'rev-parse', 'HEAD');
 }
-const waitFor = async (fn, what, ms) => {
+const waitFor = async (fn, what, ms?) => {
   const end = Date.now() + (ms || 30000);
   while (Date.now() < end) { let v = null; try { v = await fn(); } catch (e) { /* between two relays */ } if (v) return v; await sleep(200); }
   throw new Error('Timed out waiting for ' + what);
@@ -82,7 +83,7 @@ test('Update goes through merges one at a time, by itself', async (t) => {
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const get = async () => (await R.call('GET', '/update')).body;
   // The loop has ended once no update is under way and the note says how it ended.
-  const ended = (re, ms) => waitFor(async () => { const g = await get(); return !g.update && re.test(g.note || '') && g; }, 'the loop to end', ms || 90000);
+  const ended = (re, ms?) => waitFor(async () => { const g = await get(); return !g.update && re.test(g.note || '') && g; }, 'the loop to end', ms || 90000);
   await waitFor(() => good().commit === first, 'the first commit to pass its check');
 
   await t.test('three merges are three steps, oldest first, and a page-only merge needs no restart', async () => {

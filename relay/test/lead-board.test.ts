@@ -1,13 +1,14 @@
 // The Lead's own permission to move the board, through a real relay with a fake `claude`.
-'use strict';
-const { execFile, execFileSync } = require('child_process');
-const { promisify } = require('util');
-const crypto = require('crypto');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFile, execFileSync } from 'child_process';
+import { promisify } from 'util';
+import crypto from 'crypto';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, ROOT, writeAnswers } = require('./helpers.js');
 
 const tokenFor = (s) => until(() => { try { return { 'X-Office-Token': sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the session');
@@ -19,23 +20,23 @@ test('moving the board', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   let R;
   t.after(async () => { try { if (R) { await R.kill().catch(() => {}); await R.remove(); } } finally { removeDir(gh); } });
-  const pull = (n, repoName) => 'https://github.com/' + (repoName || 'o/r') + '/pull/' + n;
+  const pull = (n, repoName?) => 'https://github.com/' + (repoName || 'o/r') + '/pull/' + n;
   const prs = {};
   for (const n of [32, 33, 34, 40, 41, 42, 43]) prs[pull(n)] = { state: 'MERGED', url: pull(n) };
   Object.assign(prs, { [pull(50)]: { state: 'OPEN', url: pull(50) }, [pull(51)]: { state: 'CLOSED', url: pull(51) },
     [pull(5, 'x/y')]: { state: 'MERGED', url: pull(5, 'x/y') }, [pull(52, 'O/R')]: { state: 'MERGED', url: pull(52) }, [pull(40, 'O/R')]: { state: 'MERGED', url: pull(40) },
     [pull(6, 'p/q')]: { state: 'MERGED', url: pull(6, 'p/q') }, [pull(8, 'm/r')]: { state: 'MERGED', url: pull(8, 'm/r') }, [pull(54)]: { state: 'MERGED', url: pull(54, 'o/r-renamed') } });
   writeAnswers(gh, JSON.stringify({ prs }));
-  const ghEnv = { GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh };
+  const ghEnv = { GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh };
   R = await relay({ RELAY_WIP_LIMIT: '5', ...ghEnv });
   const home = R.home, repo = makeRepo(home), file = path.join(home, '.office-world', 'lead.json');
   execFileSync('git', ['remote', 'add', 'origin', 'git@github.com:o/r.git'], { cwd: repo });
   const saved = () => JSON.parse(fs.readFileSync(file, 'utf8')).t;
-  const start = async (extra) => (await R.call('POST', '/terminals', { cwd: repo, ...extra })).body;
+  const start = async (extra?) => (await R.call('POST', '/terminals', { cwd: repo, ...extra })).body;
   const talk = async (s) => { await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: s.sessionId.slice(0, 12), title: '' }); await sleep(200); };
   const fileAs = async (headers, title) => (await R.call('POST', '/tickets', { title, repo, priority: 'normal', kind: 'feature' }, headers)).body.ticket;
   const moveTicket = (id, to, headers) => R.call('POST', '/tickets/' + id + '/move', { to }, headers);
-  const moveTask = (id, to, headers, extra) => R.call('POST', '/tasks/' + id + '/move', { to, ...extra }, headers);
+  const moveTask = (id, to, headers, extra?) => R.call('POST', '/tasks/' + id + '/move', { to, ...extra }, headers);
 
   const lead = await start(), other = await start();
   await talk(lead); await talk(other);
@@ -116,7 +117,7 @@ test('moving the board', async (t) => {
   });
   await t.test('the Lead uses it from the command line', async () => {
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: leadToken['X-Office-Token'] };
-    const cli = async (args, e) => (await run(process.execPath, [CLI, ...args], { env: e || env, encoding: 'utf8' })).stdout;
+    const cli = async (args, e?) => (await run(process.execPath, [CLI, ...args], { env: e || env, encoding: 'utf8' })).stdout;
     const filed = await fileAs(otherToken, 'By the tool');
     assert.match(await cli(['move', filed.id, 'ready']), new RegExp('Moved: ' + filed.id + ' {2}ready'));
     assert.match(await cli(['tasks']), new RegExp(task.id + ' {2}\\w+ {2}A task {2}' + task.branch));
@@ -328,7 +329,7 @@ test('a ticket that changes while the Lead\'s move to Done waits is not marked D
   writeAnswers(gh, JSON.stringify({ prs: {} }));
   // Each write takes a second, so the Lead's move, sent 200 ms after the person's, lands inside that write
   // even on a loaded machine.
-  const R = await relay({ RELAY_WIP_LIMIT: '5', RELAY_TICKET_STORE: path.join(__dirname, 'slow-store.js'), SLOW_STORE_UPDATE_MS: '1000', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
+  const R = await relay({ RELAY_WIP_LIMIT: '5', RELAY_TICKET_STORE: path.join(import.meta.dirname, 'slow-store.js'), SLOW_STORE_UPDATE_MS: '1000', GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const repo = makeRepo(R.home);
   const lead = (await R.call('POST', '/terminals', { cwd: repo })).body;

@@ -1,13 +1,14 @@
-'use strict';
 // 574: Autopilot's API turn through lookAt with a real room (finding 4 of the review of PR 558, ticket 528).
 // Three PRs change the API files. The first merges. The second's head lacks that merge, so its Dev is asked to
 // merge main and it does not merge. The third's head holds it, so it merges with no ask.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
 const { prBrief } = require('../../office/reviews.js');
 
@@ -17,7 +18,7 @@ const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }]
 
 test('a PR whose head holds the API merge before it merges is not asked to merge main, and one that lacks it is', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_WIP_LIMIT: '4' });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_WIP_LIMIT: '4' });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
@@ -26,7 +27,7 @@ test('a PR whose head holds the API merge before it merges is not asked to merge
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
   const merged = () => { try { return fs.readFileSync(path.join(ghDir, 'merged.log'), 'utf8'); } catch (e) { return ''; } };
   const calls = () => { try { return fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8'); } catch (e) { return ''; } };
-  const say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  const say = (s, event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
   const ap = async () => (await R.call('GET', '/autopilot')).body;
   const prs = {}, api = {};

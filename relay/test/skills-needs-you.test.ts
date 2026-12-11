@@ -1,12 +1,13 @@
 // Needs you says when the skills a role's settings name are not installed, with the commands that install
 // them (docker compose exec in a container), and when a pinned plugin is installed at another version. The line
 // goes away once the skills are installed as the list pins them (relay/skills.ts lacking, relay/needs-you-plan.ts).
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, skillsHome } = require('./helpers.js');
 const { listOf } = require('../needs-you-plan.ts');
 

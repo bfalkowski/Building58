@@ -1,12 +1,11 @@
 // The room page sends no key. The relay's cookie carries it, so
 // the page scripts in office/ and shared/ neither read key from the address nor send key=.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const path = require('path');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import path from 'path';
 
-const REPO = path.join(__dirname, '..', '..');
+const REPO = path.join(import.meta.dirname, '..', '..');
 const scripts = ['office', 'shared'].flatMap((d) => fs.readdirSync(path.join(REPO, d)).filter((f) => f.endsWith('.js')).map((f) => path.join(d, f)));
 
 test('no page script reads key from the address or sends key=', () => {

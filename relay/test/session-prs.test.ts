@@ -1,11 +1,12 @@
 // Review news for the PR of a session with no task, such as one from Add worker (relay/session-prs.ts,
 // relay/pr-comments.ts, T-293): a real relay, a fake claude, and a fake gh.
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, until, writeAnswers } = require('./helpers.js');
 
 const NEWS = /GOT\[[^\]a-z]{0,8}There is news on your pull request/g;
@@ -16,7 +17,7 @@ test('review news reaches a session with no task', async (t) => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-session-prs-')));
   const ghDir = path.join(home, 'gh');
   fs.mkdirSync(ghDir);
-  const env = { GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_REVIEW_POLL_SECONDS: '1' };
+  const env = { GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_REVIEW_POLL_SECONDS: '1' };
   let R = await relay(env, home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const api = {}, prs = {};
@@ -30,7 +31,7 @@ test('review news reaches a session with no task', async (t) => {
   assert.strictEqual((await R.call('POST', '/reviews', { auto: false })).status, 200, 'no reviewer starts for the PRs below');
   const repo = makeRepo(home);
   const worker = async () => { const r = await R.call('POST', '/terminals', { cwd: repo }); assert.strictEqual(r.status, 201, JSON.stringify(r.body)); return r.body; };
-  const hook = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  const hook = (s, event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
   const idle = async (s) => { await hook(s, 'UserPromptSubmit'); await hook(s, 'Stop'); };
   const told = async (s) => ((await R.screen(s.id)).match(NEWS) || []).length;
 

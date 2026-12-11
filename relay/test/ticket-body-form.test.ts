@@ -1,13 +1,12 @@
 // A ticket body in the shell's double quotes runs its backticks and $( ) as commands and ends at a
 // quote, so ticket.ts reads a body from stdin or a file (T-49). This checks that CLAUDE.md, the
 // manual and the code in relay/, where the briefs live, show only those forms (T-152).
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const path = require('path');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import path from 'path';
 
-const REPO = path.join(__dirname, '..', '..');
+const REPO = path.join(import.meta.dirname, '..', '..');
 const QUOTED = /--body\s+(?:\\?"|&quot;)/;
 
 function filesIn(dir, ext) {

@@ -1,15 +1,16 @@
-'use strict';
 // The Needs you route (relay/needs-you.ts) on a real relay with the fake claude: what it lists from the
-// sessions and tasks the relay keeps, and who may read it. The rules for each kind are in needs-you-plan.test.js.
-const test = require('node:test');
-const assert = require('node:assert');
+// sessions and tasks the relay keeps, and who may read it. The rules for each kind are in needs-you-plan.test.ts.
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, sleep, until, sessionToken } = require('./helpers.js');
 
 test('the Needs you route', async (t) => {
   const R = await relay({ RELAY_WIP_LIMIT: '5' });
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const repo = makeRepo(R.home);
-  const start = async (extra) => (await R.call('POST', '/terminals', { cwd: repo, ...extra })).body;
+  const start = async (extra?) => (await R.call('POST', '/terminals', { cwd: repo, ...extra })).body;
   const hook = async (s, event) => { await R.hook({ session_id: s.sessionId.slice(0, 12), ...event }); await sleep(150); };
   const finish = async (s) => { await hook(s, { hook_event_name: 'UserPromptSubmit', title: '' }); await hook(s, { hook_event_name: 'Stop' }); };
   const needs = async () => (await R.call('GET', '/needs-you')).body;

@@ -1,12 +1,11 @@
-'use strict';
 // What needs the person (relay/needs-you-plan.ts), one kind of item at a time, from plain state.
-const test = require('node:test');
-const assert = require('node:assert');
-const { listOf, KINDS, writeLine } = require('../needs-you-plan.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import { listOf, KINDS, writeLine } from '../needs-you-plan.ts';
 
 const PR = 'https://github.com/o/r/pull/12';
-const seat = (o) => Object.assign({ terminal: 'aaaaaaaaaaaa', who: 'Ada', role: 'Dev', live: 'idle', cause: null, message: null, screen: null, task: null, stuckWhy: null }, o);
-const task = (o) => Object.assign({ id: 'k1', ticket: 'T-5', title: 'Fix it', state: 'building', pr: null, prOpen: null, owner: null, note: null, reviewRuns: false, handedOver: null, onlyYouMerge: null }, o);
+const seat = (o?) => Object.assign({ terminal: 'aaaaaaaaaaaa', who: 'Ada', role: 'Dev', live: 'idle', cause: null, message: null, screen: null, task: null, stuckWhy: null }, o);
+const task = (o?) => Object.assign({ id: 'k1', ticket: 'T-5', title: 'Fix it', state: 'building', pr: null, prOpen: null, owner: null, note: null, reviewRuns: false, handedOver: null, onlyYouMerge: null }, o);
 const kinds = (items) => items.map((i) => i.kind);
 
 test('a task whose checkout holds iCloud copies: name them, with a Move them away button', () => {
@@ -59,7 +58,7 @@ test('a session the relay told something that did not start: open it', () => {
 });
 
 test('a saved message that has waited long for a running session: open that session, with why', () => {
-  const wait = (o) => Object.assign({ terminal: 'aaaaaaaaaaaa', who: 'Ada', minutes: 17, why: 'its screen shows no prompt' }, o);
+  const wait = (o?) => Object.assign({ terminal: 'aaaaaaaaaaaa', who: 'Ada', minutes: 17, why: 'its screen shows no prompt' }, o);
   const [item] = listOf({ seats: [seat({ role: 'Lead' })], waits: [wait()] });
   assert.strictEqual(item.kind, 'undelivered');
   assert.strictEqual(item.who, 'Ada');
@@ -146,7 +145,7 @@ test('a PR whose automatic review could not start: get a review, with the reason
 // though each review was posted with its verdict at 03:28 to 03:34 UTC. The line kept the reason of an old
 // stall hand-over. A review posted after the hand-over now gives the line its next step.
 const STALL = 'Nothing moved it for 30 minutes (Waiting for the review.).';
-const posted = (o) => Object.assign({ kind: 'fix', commit: '0fdd14b24cbd4e868a18fba5b3433b821399a5c7', url: PR + '#issuecomment-9', current: true }, o);
+const posted = (o?) => Object.assign({ kind: 'fix', commit: '0fdd14b24cbd4e868a18fba5b3433b821399a5c7', url: PR + '#issuecomment-9', current: true }, o);
 
 test('a posted fix verdict after the hand-over, with its Dev stopped: bring the Dev back to fix it', () => {
   const [item, ...rest] = listOf({ tasks: [task({ state: 'waiting_on_you', pr: PR, handedOver: STALL, reviewedSince: posted() })] });

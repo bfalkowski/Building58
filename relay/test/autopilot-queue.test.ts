@@ -1,14 +1,15 @@
-'use strict';
 // 1334: Autopilot's merge through a GitHub merge queue (relay/merge-queue.ts), through a real room with a fake
 // gh. gh pr merge adds the PR to the queue, so its task waits in "queued" and counts as merged only once GitHub says
 // MERGED. When the queue removes the PR, the task goes back to in_review with the reason, and its Dev is told which
 // check failed in the group.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
 const { prBrief } = require('../../office/reviews.js');
 
@@ -19,7 +20,7 @@ const queue = (isInMergeQueue) => ({ data: { repository: { pullRequest: { isInMe
 
 async function rig(t, asked = queue(true)) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
@@ -27,7 +28,7 @@ async function rig(t, asked = queue(true)) {
   sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
   const merged = () => { try { return fs.readFileSync(path.join(ghDir, 'merged.log'), 'utf8'); } catch (e) { return ''; } };
-  const say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  const say = (s, event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
   const ap = async () => (await R.call('GET', '/autopilot')).body;
   const taskOf = async () => (await R.call('GET', '/tasks')).body.tasks[0];
   let answers = { prs: {}, api: {} };

@@ -1,15 +1,14 @@
 // The Metrics page's Lead section (relay/metrics-plan.ts): time to act, what the Lead fixed, what it passed to
 // the person, what it saw and never acted on, and the shared failure channels, all from the jam log.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const plan = require('../metrics-plan.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import * as plan from '../metrics-plan.ts';
 
 const NOW = Date.parse('2026-11-25T12:00:00.000Z');
 const MIN = 60000, HOUR = 60 * MIN;
 const iso = (at) => new Date(at).toISOString();
 const jam = (extra) => Object.assign({ at: iso(NOW - HOUR), kind: 'no-first-review', ticket: null, pr: null, since: null, fix: 'x', by: 'Lead' }, extra);
-const build = (jams, range) => plan.build({ now: NOW, range: range || '7d', jams });
+const build = (jams, range?) => plan.build({ now: NOW, range: range || '7d', jams });
 
 test('time to act is the median and the slowest few, from when the Lead first saw each jam', () => {
   const jams = [

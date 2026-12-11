@@ -1,19 +1,20 @@
 // The relay starts with a running Lead on the room's channel (relay/sessions.ts, startLead): the saved
 // Lead comes back if it can, and otherwise a new plain session in RELAY_REPO, or else in the relay's folder, is made the Lead.
 // Never a second one. RELAY_LEAD=0 turns it off, and RELAY_RESUME=0 starts with nobody.
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, until, ROOT } = require('./helpers.js');
 const roster = require('../../office/roster.js');
 
 // The room's channel comes from office/world.json, not the tests' channel t.
 const CHANNEL = JSON.parse(fs.readFileSync(path.join(ROOT, 'office', 'world.json'), 'utf8')).channel;
 const ON = { RELAY_RESUME: '1', RELAY_LEAD: '1' };
-const roomCall = async (R, method, p, body) => {
+const roomCall = async (R, method, p, body?) => {
   const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + p, { method, headers: { Authorization: 'Bearer test-key', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30000) });
   return { status: r.status, body: await r.json() };
 };
@@ -95,7 +96,7 @@ test('RELAY_LEAD=0 and RELAY_RESUME=0 start no Lead', async (t) => {
   for (const env of [{ RELAY_RESUME: '1', RELAY_LEAD: '0' }, { RELAY_RESUME: '0', RELAY_LEAD: '1' }]) {
     const R = await relay(env);
     t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
-    await new Promise((r) => setTimeout(r, 500));
+    await new Promise<any>((r) => setTimeout(r, 500));
     assert.deepStrictEqual((await room(R)).terminals, [], JSON.stringify(env));
   }
 });

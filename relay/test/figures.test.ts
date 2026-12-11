@@ -1,10 +1,11 @@
 // The figures (office/figures.js): every robot design keeps the skeleton the poses turn, with each
 // joint where buildPerson in office/office.js always put it, and ?edition= or the roster picks the
 // edition. Each design is built here with three.js from node_modules. Nothing here runs a browser.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const THREE = require('three');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import THREE from 'three';
 const figures = require('../../office/figures.js');
 const roster = require('../../office/roster.js');
 const { RIG } = require('../../office/poses.js');

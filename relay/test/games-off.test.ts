@@ -1,11 +1,12 @@
-'use strict';
 // Games are off by default (ticket 623): the relay says so on GET /games, starts no round while it is off,
 // and takes a round once the person turns Games on.
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 const { relay } = require('./helpers.js');
 
 test('with Games off, no round starts; with it on, the relay takes the ask', async (t) => {

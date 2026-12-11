@@ -1,12 +1,11 @@
 // docs/agents/ (issue-tracker.md, triage-labels.md, domain.md) tells the mattpocock skills to use ticket.ts and never gh. Every
 // ticket.ts command the doc names must be one ticket.ts's own usage lists, so the doc cannot drift from it.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const path = require('path');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import path from 'path';
 
-const REPO = path.join(__dirname, '..', '..');
+const REPO = path.join(import.meta.dirname, '..', '..');
 const DIR = path.join(REPO, 'docs', 'agents');
 const DOC = fs.readdirSync(DIR).filter((f) => f.endsWith('.md')).map((f) => fs.readFileSync(path.join(DIR, f), 'utf8')).join('\n');
 const SOURCE = fs.readFileSync(path.join(REPO, 'relay', 'ticket.ts'), 'utf8');

@@ -1,4 +1,3 @@
-'use strict';
 // T-229, through a real relay with a fake claude and a fake gh. Office B's PR 48 merged 52 seconds after
 // its merge verdict was posted, before the comment check (every 60 seconds) had told the Dev of the
 // review, so the Dev's fixes landed on a branch that had already merged. Here the poll runs once an
@@ -8,12 +7,14 @@
 // The comment check reads the PR's reviews, and Autopilot's look for a post the hook never reported does
 // not, so failing that one list stops every check while that look still works. GitHub may also list a
 // new comment late: then the checks work but do not list the review, and the hold must stay until one does.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { pushHead, relay, makeRepo, until, sleep, sessionToken, removeDir, writeAnswers } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -22,16 +23,16 @@ const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }]
 const HOLD = 'No comment check has listed the latest posted review on the PR yet, so its Dev was not told of it.';
 const REVIEWS = 'repos/acme/widgets/pulls/7/reviews';
 
-async function ready(t, env) {
+async function ready(t, env?) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '60000', RELAY_REVIEW_POLL_SECONDS: '3600', ...env }, null, { autoReview: true });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '60000', RELAY_REVIEW_POLL_SECONDS: '3600', ...env }, null, { autoReview: true });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
   sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
-  const c = { R, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], user: { login: 'office-bot' } }, head: null, failApi: null };
+  const c: Record<string, any> = { R, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], user: { login: 'office-bot' } }, head: null, failApi: null };
   c.answer = () => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: c.head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: c.api, failApi: c.failApi }));
   c.checks = () => { try { return fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((l) => l.includes(REVIEWS)).length; } catch (e) { return 0; } };
   c.merged = () => { try { return fs.readFileSync(path.join(ghDir, 'merged.log'), 'utf8'); } catch (e) { return ''; } };

@@ -1,5 +1,5 @@
 // The Lobby look of the Metrics page (office/metrics.html): the dial maths, the zone limits and the floors.
-// The tests (relay/test/metrics-dials.test.js) run this file with a stand-in window, so the
+// The tests (relay/test/metrics-dials.test.ts) run this file with a stand-in window, so the
 // maths is checked without a browser.
 //
 // ZONES is the one table of dial limits. Each dial reads one number from GET /metrics and has a green,

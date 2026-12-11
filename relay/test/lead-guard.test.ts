@@ -1,9 +1,10 @@
 // The Lead's session is hard to stop by accident (T-225). POST /terminals/<id>/stop refuses the Lead
 // unless the request says it is meant, with lead: true. Other sessions stop with no flag. When the
 // Lead's session ends, by a stop or by itself, the page and the Floor say so and offer Bring back.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, sleep, until } = require('./helpers.js');
 
 async function withLead(t) {

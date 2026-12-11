@@ -1,15 +1,16 @@
 // A room page that came through a tunnel never takes the commands from a page on the room's own
 // computer. It gets them only when no local page is open (T-373).
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const http = require('http');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import http from 'http';
 const { relay, until } = require('./helpers.js');
 
 function openPage(R, headers) {
-  return new Promise((ok, no) => {
+  return new Promise<any>((ok, no) => {
     const req = http.get({ host: '127.0.0.1', port: R.port, path: '/channels/t/stream', headers: Object.assign({ Authorization: 'Bearer test-key' }, headers) }, (res) => {
-      const page = { text: '', close: () => req.destroy() };
+      const page: Record<string, any> = { text: '', close: () => req.destroy() };
       res.setEncoding('utf8');
       res.on('data', (c) => {
         page.text += c;
@@ -17,7 +18,7 @@ function openPage(R, headers) {
         if (m && !page.id) { page.id = JSON.parse(m[1]).page; ok(page); }
       });
     });
-    req.on('error', (e) => { if (e.code !== 'ECONNRESET') no(e); });
+    req.on('error', (e: any) => { if (e.code !== 'ECONNRESET') no(e); });
   });
 }
 const sent = async (R) => (await R.call('POST', '/commands', { action: 'state', wait: false })).body.id;

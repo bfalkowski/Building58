@@ -1,14 +1,13 @@
 // Autopilot's run records (relay/autopilot-runs.ts): each step adds its time once, the outcome follows
 // the four rules article 5 names for rung evidence, and the day's counts. The relay's own use of them is
 // in relay/test/autopilot.test.js.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const runs = require('../autopilot-runs.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import * as runs from '../autopilot-runs.ts';
 
 const T0 = '2026-11-08T10:00:00.000Z';
 const at = (min) => new Date(Date.parse(T0) + min * 60000).toISOString();
-const fresh = (extra) => runs.start(Object.assign({ task: 'a1b2c3', ticket: 'T-12', kind: 'feature', at: T0 }, extra));
+const fresh = (extra?) => runs.start(Object.assign({ task: 'a1b2c3', ticket: 'T-12', kind: 'feature', at: T0 }, extra));
 const PR = 'https://github.com/acme/widgets/pull/7';
 
 test('fromTask throws when the caller does not say who merged', () => {
@@ -87,7 +86,7 @@ test('manual: handed to the person by rule, such as a constitution change, or me
 
 test('the day: counts by outcome and by kind, and the median minutes from start to merge', () => {
   const day = '2026-11-08';
-  const make = (kind, mins, how) => {
+  const make = (kind, mins, how?) => {
     const r = fresh({ kind, task: 't' + mins });
     if (how === 'fix') runs.verdict(r, { kind: 'fix', commit: 'a'.repeat(40), at: at(5) });
     if (how === 'hand') runs.hand(r, 'protected-file', at(mins));

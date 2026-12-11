@@ -1,8 +1,9 @@
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const f = require('../findings-plan.ts');
-const plan = require('../metrics-plan.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import * as f from '../findings-plan.ts';
+import * as plan from '../metrics-plan.ts';
 const { LABELS, prBrief } = require('../../office/reviews.js');
 
 const REVIEW = [
@@ -30,7 +31,7 @@ test('the brief lists every label', () => {
   for (const [name] of LABELS) assert.ok(prBrief('https://github.com/a/b/pull/1').includes(name));
 });
 
-const mk = (label, file, text, o) => Object.assign({ label, weight: 'fix-now', side: 'technical', file, line: null, text, state: 'open' }, o);
+const mk = (label, file, text, o?) => Object.assign({ label, weight: 'fix-now', side: 'technical', file, line: null, text, state: 'open' }, o);
 test('a finding the next review drops after a Dev answer is a false alarm; one for a changed file is fixed', () => {
   const early = [mk('logic', 'a.js', 'wrong result here'), mk('logic', 'b.js', 'bad thing there'), mk('scope', 'c.js', 'off ticket')];
   f.resolve(early, [mk('scope', 'c.js', 'off ticket')], { answered: true, touched: ['b.js'] });
@@ -47,7 +48,7 @@ test('with no Dev answer a dropped finding is fixed', () => {
   assert.strictEqual(early[0].state, 'fixed');
 });
 
-const round = (commit, body, at, answers) => ({ commit, body, at, answers: answers || [] });
+const round = (commit, body, at, answers?) => ({ commit, body, at, answers: answers || [] });
 test('rounds are kept once, resolved across rounds, with a Jira-style ticket id kept as text', () => {
   const store = plan.blank(), now = Date.parse('2026-12-03T12:00:00Z');
   const input = { pr: 'https://github.com/o/r/pull/9', ticket: 'B58-123', rounds: [round('aaaaaaa', '- [logic] fix now, technical: a.js:3 wrong\n- [test-weak] follow-up, technical: t.js cannot fail', now - 1000, ['no, it is right']), round('bbbbbbb', '- [test-weak] follow-up, technical: t.js cannot fail', now)], touchedOf: () => ['t.js'], reviewerOf: () => 'abcd1234' };

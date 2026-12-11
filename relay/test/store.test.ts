@@ -1,10 +1,11 @@
 // relay/store.ts is the one place a state file is read and written (CLAUDE.md).
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 const { relay, removeDir } = require('./helpers.js');
 const store = require('../store.ts');
 
@@ -38,7 +39,7 @@ test('save keeps the old file when the write fails', () => {
   const root = dirOf();
   const file = path.join(root, 'c.json');
   store.save(file, { keep: true });
-  const circular = {}; circular.me = circular;
+  const circular: Record<string, any> = {}; circular.me = circular;
   assert.throws(() => store.save(file, circular));
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { keep: true });
   assert.deepStrictEqual(fs.readdirSync(root), ['c.json']);
@@ -144,7 +145,7 @@ test('a relay makes its state folder 0700 and every state file it writes 0600', 
 });
 
 test('no module but relay/store.ts writes a temporary file and renames it', () => {
-  const root = path.join(__dirname, '..');
+  const root = path.join(import.meta.dirname, '..');
   const found = [];
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).forEach((d) => {
     const p = path.join(dir, d.name);
@@ -179,7 +180,7 @@ test('load sets aside a file with a null entry when asked for records of records
 
 test('every state file read in relay/ passes a shape check, except the files that check their own', () => {
   const own = ['metrics.ts', 'pause.ts', 'rollback.ts', 'update-steps.ts'];
-  const dir = path.join(__dirname, '..');
+  const dir = path.join(import.meta.dirname, '..');
   const files = [dir, path.join(dir, 'ticket-stores')].flatMap((d) => fs.readdirSync(d).filter((f) => /\.(c|m)?[jt]s$/.test(f)).map((f) => path.join(d, f)));
   const bare = new Set();
   for (const f of files) {

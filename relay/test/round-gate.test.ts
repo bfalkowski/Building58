@@ -1,13 +1,12 @@
 // The round-3 gate and the merge-of-main rule (T-610): pure plans, and a real git repo for the diff compare.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { execFileSync, execFile } = require('child_process');
-const { gateOf, GATE_MINUTES } = require('../round-gate.ts');
-const { sameOwnChanges, noteMerge, roundsLine } = require('../main-merge.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { execFileSync, execFile } from 'child_process';
+import { gateOf, GATE_MINUTES } from '../round-gate.ts';
+import { sameOwnChanges, noteMerge, roundsLine } from '../main-merge.ts';
 
 const F = [{ id: 'a', tag: 'technical' }, { id: 'b', tag: 'functional' }];
 const base = { findings: F, answers: {}, askedAt: 0, now: 1000 };
@@ -35,7 +34,7 @@ test('after 10 minutes with no answer, a finding that is not blocking becomes a 
 });
 
 test('a merge of main adds no round and is counted apart', () => {
-  const rec = { count: 3, mainMerges: 0 };
+  const rec: Record<string, any> = { count: 3, mainMerges: 0 };
   noteMerge(rec, 'abc');
   assert.deepStrictEqual([rec.mainMerges, rec.head, rec.count], [1, 'abc', 3]);
   assert.strictEqual(roundsLine(2, 3), '2 rounds, plus 3 merges of main');
@@ -45,10 +44,10 @@ test('a merge of main adds no round and is counted apart', () => {
 test('own changes are the same after a merge of main, and differ after a real change', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'main-merge-'));
   const sh = (...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t'].concat(a), { encoding: 'utf8' }).trim();
-  const git = (args) => new Promise((resolve, reject) => execFile('git', ['-C', dir].concat(args), (e, out) => (e ? reject(e) : resolve(out))));
+  const git = (args) => new Promise<any>((resolve, reject) => execFile('git', ['-C', dir].concat(args), (e, out) => (e ? reject(e) : resolve(out))));
   try {
     sh('init', '-q', '-b', 'main');
-    const commit = (f, text) => { fs.writeFileSync(path.join(dir, f), text || f); sh('add', f); sh('commit', '-qm', f + (text || '')); };
+    const commit = (f, text?) => { fs.writeFileSync(path.join(dir, f), text || f); sh('add', f); sh('commit', '-qm', f + (text || '')); };
     commit('base');
     sh('checkout', '-q', '-b', 'task'); commit('work');
     const reviewed = sh('rev-parse', 'HEAD');

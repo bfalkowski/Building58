@@ -1,20 +1,21 @@
 // About this room (relay/about.ts): GET /about answers each group, from made-up git, image, cgroup and
 // /proc data in collect(), and from a real relay for the person. A session's token gets 401, a page from
 // another site gets 403, and the answer holds no key.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { collect, startOf } = require('../about.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { collect, startOf } from '../about.ts';
 const { relay, makeRepo, sessionToken, until } = require('./helpers.js');
 
 const FAKE_ANTHROPIC = ['sk', 'ant', 'api03', 'secret'.repeat(4)].join('-');
 const FAKE_GITHUB = 'ghs' + '_' + 'abcdefghijklmnopqrstuvwxyz0123';
 const SECRET = /(gh[opsu]_[A-Za-z0-9]{20,}|sk-ant-[A-Za-z0-9_-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)/;
 
-function fakeIo(over) {
+function fakeIo(over?) {
   const files = Object.assign({
     '/sys/fs/cgroup/memory.max': '12884901888\n',
     '/sys/fs/cgroup/cpu.max': '600000 100000\n',
@@ -51,7 +52,7 @@ function fakeIo(over) {
     now: () => Date.parse('2026-12-09T04:00:00Z'), uptime: () => 3600
   };
 }
-const live = (over) => Object.assign({
+const live = (over?) => Object.assign({
   relayDir: '/relay', claude: { version: '2.1.330', oldest: '2.1.330', newest: '2.1.330', ok: true }, update: null,
   repos: [{ full: 'bfalkowski/Building58', name: 'Building58' }], rollback: true, goodCommit: 'aaaaaaaaaaaa1111ffff',
   safety: { trustLevel: 5, trustName: 'Autopilot', paused: true, ticketsAtOnce: 1, wipLimit: 1, mergesADay: 30 }

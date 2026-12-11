@@ -1,9 +1,10 @@
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
-const { execFileSync } = require('child_process');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
+import { execFileSync } from 'child_process';
 const { relay, makeRepo, sleep, until, ROOT } = require('./helpers.js');
 
 test('tasks', async (t) => {

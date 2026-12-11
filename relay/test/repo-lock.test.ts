@@ -1,12 +1,11 @@
 // relay/repo-lock.ts: git commands that add, remove or read the worktrees of one repo run one at a time (1034).
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
-const { serial, held } = require('../repo-lock.ts');
-const { git } = require('../ref-mend.ts');
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
+import { serial, held } from '../repo-lock.ts';
+import { git } from '../ref-mend.ts';
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-lock-')));
 const repoIn = async (dir) => {
@@ -14,7 +13,7 @@ const repoIn = async (dir) => {
   await git(dir, ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'a']);
   return dir;
 };
-const gate = () => { let open; const wait = new Promise((r) => { open = r; }); return { wait, open }; };
+const gate = () => { let open; const wait = new Promise<any>((r) => { open = r; }); return { wait, open }; };
 
 test('two jobs on one repo never overlap, and a worktree of it counts as the same repo', async (t) => {
   const a = await repoIn(tmp());
@@ -27,7 +26,7 @@ test('two jobs on one repo never overlap, and a worktree of it counts as the sam
   const two = serial(linked, async () => { log.push('two in'); });
   await git(linked, ['rev-parse', 'HEAD']);
   await git(linked, ['rev-parse', 'HEAD']);
-  const early = await Promise.race([two.then(() => 'two ran'), new Promise((r) => setImmediate(() => r('held')))]);
+  const early = await Promise.race([two.then(() => 'two ran'), new Promise<any>((r) => setImmediate(() => r('held')))]);
   assert.strictEqual(early, 'held', 'the second waits for the first');
   assert.deepStrictEqual(log, ['one in']);
   first.open();
@@ -43,7 +42,7 @@ test('a job that fails does not stop the next, and its error comes back to its c
   await assert.rejects(bad, /boom/);
   assert.strictEqual(await good, 'fine');
   await good;
-  await new Promise((r) => setImmediate(r));
+  await new Promise<any>((r) => setImmediate(r));
   assert.strictEqual(held(), 0, 'nothing is kept once the jobs end');
 });
 

@@ -1,14 +1,13 @@
 // The Metrics page's token numbers (relay/metrics-plan.ts noteSpend and spendOf): the kinds of token per role, per day and per
 // session, turns per session, and no dollar amount in the answer or the CSV.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const plan = require('../metrics-plan.ts');
-const seatSteps = require('../seat-steps.ts');
-const runs = require('../autopilot-runs.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import * as plan from '../metrics-plan.ts';
+import * as seatSteps from '../seat-steps.ts';
+import * as runs from '../autopilot-runs.ts';
 
 const NOW = Date.parse('2026-11-24T12:00:00.000Z');
 const HOUR = 3600000, DAY = 24 * HOUR;
@@ -19,7 +18,7 @@ const tok = (input, output) => kinds(input, 0, 0, output);
 const merged = (task, ticket, hours) => runs.start({ task, ticket, kind: 'bug', at: ago(hours + 5) });
 const shippedRun = (task, ticket, hoursAgo) => Object.assign(merged(task, ticket, hoursAgo), { mergedAt: iso(ago(hoursAgo)), mergedBy: 'Autopilot' });
 const note = (store, id, role, ticket, hoursAgo, tokens, turns) => plan.noteSpend(store, id, role, ticket, ago(hoursAgo), tokens, turns);
-const spendOf = (store, extra) => plan.build({ now: NOW, range: '7d', ...(extra || {}), spend: store.spend }).spend;
+const spendOf = (store, extra?) => plan.build({ now: NOW, range: '7d', ...(extra || {}), spend: store.spend }).spend;
 const pick = (o, list) => Object.fromEntries(list.map((k) => [k, o[k]]));
 const ALL = ['tokens', 'input', 'cacheWrite', 'cacheRead', 'output'];
 

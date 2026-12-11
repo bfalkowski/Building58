@@ -1,13 +1,14 @@
-'use strict';
 // A PR of another project gets no automatic review (T-192). The person's global hooks send every
 // session's events to the relay, so a session outside the room that opens a PR in another repo reaches
 // it too. That PR is ignored quietly. A review the checkout refuses as unrelated is dropped, not tried
 // again and not handed to the person.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, until, sleep } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();

@@ -3,13 +3,12 @@
 // tells a Dev about every new comment. These checks keep the workflow nightly and quiet, keep the job that
 // runs a PR's code away from any write token, and keep the Exhibit code pinned by commit, so a change to
 // any of these shows here and goes to a person.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const path = require('path');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import path from 'path';
 
-const REPO = path.join(__dirname, '..', '..');
+const REPO = path.join(import.meta.dirname, '..', '..');
 const workflow = fs.readFileSync(path.join(REPO, '.github', 'workflows', 'exhibit.yml'), 'utf8');
 const code = workflow.split('\n').filter((line) => !/^\s*#/.test(line)).join('\n');
 

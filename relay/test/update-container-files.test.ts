@@ -1,12 +1,11 @@
-'use strict';
 // Update says a container restart is needed when a file docker/start.sh runs changes (relay/update.ts).
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
-const update = require('../loaded-once.ts');
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
+import * as update from '../loaded-once.ts';
 
-const ROOT = path.join(__dirname, '..', '..');
+const ROOT = path.join(import.meta.dirname, '..', '..');
 const RUNS_FRESH_EACH_TIME = ['relay/office-hook.ts'];
 const startFiles = () => [...new Set([...fs.readFileSync(path.join(ROOT, 'docker', 'start.sh'), 'utf8').matchAll(/\b(?:node|bun) (relay\/[\w.-]+\.[jt]s)/g)].map((m) => m[1]))];
 

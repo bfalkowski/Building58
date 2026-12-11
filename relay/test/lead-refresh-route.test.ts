@@ -1,8 +1,9 @@
 // Refresh the Lead, run by the relay: POST /terminals/lead { refresh: true }. Each step is typed with the
 // relay's safe typing, and only once the Lead's turn has ended, as its hooks say.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, sleep, until } = require('./helpers.js');
 
 const BRIEF = 'GOT[You are the Lead of this room.', NOTES = 'GOT[Your conversation is about to be cleared', CLEAR = 'GOT[/clear]', READ = 'GOT[You were just cleared';

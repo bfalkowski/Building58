@@ -1,17 +1,18 @@
 // T-479: Autopilot unsticks the board on its own pass. With no Lead and no person, it starts a review that is missing,
 // and brings back a Dev with review news it was never told. A task handed to the person whose newer review says merge
 // is taken back by Autopilot alone too (relay/test/autopilot.test.js, a merge review of a newer commit clears a hand-over).
-'use strict';
 // T-361: a PR with review news its Dev was never told, and an ended Dev, did not go to Autopilot's Dev
 // again: it went to the person ("There is review news its Dev was never told, and its session has
 // ended."). Now Autopilot brings the Dev back, and the saved news is told on resume. With no free desk it
 // waits for one, as it does for a start, and hands the PR over only if the resume fails.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
@@ -21,7 +22,7 @@ const NEWS = PR + '#issuecomment-102';
 
 async function office(t) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '3600' }, null, { autoReview: true });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '3600' }, null, { autoReview: true });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
@@ -29,7 +30,7 @@ async function office(t) {
   sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
-  const say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  const say = (s, event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
   const task = async () => (await R.call('GET', '/tasks')).body.tasks[0];
   const ap = async () => (await R.call('GET', '/autopilot')).body;
   const ticket = (await R.call('POST', '/tickets', { title: 'Untold news', repo })).body.ticket;

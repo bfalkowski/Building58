@@ -1,13 +1,12 @@
 // The weekly update check (relay/plugin-updates.ts): given a marketplace with a newer version it moves one
 // plugin's pin and nothing else, and given a marketplace at the pinned version it changes nothing.
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { execFileSync } = require('child_process');
-const test = require('node:test');
-const assert = require('node:assert');
-const updates = require('../plugin-updates.ts');
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { execFileSync } from 'child_process';
+import test from 'node:test';
+import assert from 'node:assert';
+import * as updates from '../plugin-updates.ts';
 
 const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'plugin-updates-'));
@@ -57,7 +56,7 @@ test('a marketplace at the pinned version, or older, gives nothing and writes no
   t.after(() => [dir, ...m.dirs].forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
   const file = pins(dir), before = fs.readFileSync(file, 'utf8');
   assert.deepStrictEqual(updates.check(JSON.parse(before), { m: m.market }), []);
-  const out = execFileSync(process.execPath, [path.join(__dirname, '..', 'plugin-updates.ts'), '--file', file, '--market', 'm=' + m.market, '--write', 'inner'], { encoding: 'utf8' });
+  const out = execFileSync(process.execPath, [path.join(import.meta.dirname, '..', 'plugin-updates.ts'), '--file', file, '--market', 'm=' + m.market, '--write', 'inner'], { encoding: 'utf8' });
   assert.deepStrictEqual(JSON.parse(out), []);
   assert.strictEqual(fs.readFileSync(file, 'utf8'), before);
 });
@@ -66,7 +65,7 @@ test('--write moves the one plugin it names', (t) => {
   const m = marketplace('1.2.0', '2.5.0'), dir = tmp();
   t.after(() => [dir, ...m.dirs].forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
   const file = pins(dir);
-  execFileSync(process.execPath, [path.join(__dirname, '..', 'plugin-updates.ts'), '--file', file, '--market', 'm=' + m.market, '--write', 'outer'], { encoding: 'utf8' });
+  execFileSync(process.execPath, [path.join(import.meta.dirname, '..', 'plugin-updates.ts'), '--file', file, '--market', 'm=' + m.market, '--write', 'outer'], { encoding: 'utf8' });
   const after = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.deepStrictEqual(after.plugins.map((p) => p.version), ['1.0.0', '2.5.0'], 'inner has a newer version too, and waits for its own pull request');
 });

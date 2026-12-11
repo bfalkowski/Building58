@@ -1,8 +1,7 @@
 // localOnly and the Origin header: the relay serves plain http, so only an http Origin on its own port passes.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const { localOnly } = require('../terminal.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import { localOnly } from '../terminal.ts';
 
 const PORT = 41999;
 const ask = (origin) => localOnly({ headers: Object.assign({ host: 'localhost:' + PORT }, origin === undefined ? {} : { origin }), socket: { remoteAddress: '127.0.0.1' } }, PORT);

@@ -1,8 +1,7 @@
 // What a page gets when it opens a session: output from the last full-screen clear, at most REPLAY bytes.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const { replayOf, REPLAY, LINE_REACH } = require('../replay.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import { replayOf, REPLAY, LINE_REACH } from '../replay.ts';
 
 const buf = (s) => Buffer.from(s);
 

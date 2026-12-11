@@ -2,13 +2,12 @@
 // text in relay/, office/ and shared/, which is where
 // interface text lives. Binary files, like the baked .png and .glb, are not read. A test that needs an
 // em dash writes it as \u2014, and an entity as &(mdash);.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const path = require('path');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import path from 'path';
 
-const REPO = path.join(__dirname, '..', '..');
+const REPO = path.join(import.meta.dirname, '..', '..');
 const DASH = /\u2014|&(?:mdash|#8212|#x2014);/i;
 
 function filesIn(dir) {

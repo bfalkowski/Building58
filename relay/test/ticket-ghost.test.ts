@@ -1,10 +1,11 @@
-'use strict';
 // The person moves a started ticket with no task, a ghost, back to Ready.
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const H = require('./helpers.js');
 
 const PR = 'https://github.com/o/r/pull/9';
@@ -15,7 +16,7 @@ const makeGhost = {
     saved.t.tickets.find((x) => x.id === id).status = 'started';
     fs.writeFileSync(file, JSON.stringify(saved));
   } },
-  github: { env: () => ({ RELAY_TICKET_STORE: path.join(__dirname, '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: path.join(__dirname, 'fake-github.js'), FAKE_GITHUB_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'office-github-')) }), make: (R, id, env) => {
+  github: { env: () => ({ RELAY_TICKET_STORE: path.join(import.meta.dirname, '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: path.join(import.meta.dirname, 'fake-github.js'), FAKE_GITHUB_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'office-github-')) }), make: (R, id, env) => {
     const file = path.join(env.FAKE_GITHUB_DIR, 'state.json');
     const state = JSON.parse(fs.readFileSync(file, 'utf8'));
     const issue = state['o/r'].issues.find((i) => '#' + i.number === id || String(i.number) === String(id).replace(/\D/g, ''));

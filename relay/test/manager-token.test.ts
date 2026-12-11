@@ -1,9 +1,10 @@
 // The manager session's token (relay/token-routes.ts, relay/manager-watch.ts): it reaches the watch, the brake, the jam log,
 // the metrics, filing and noting tickets and the chat board, and gets 403 for anything else. It lowers the trust level one
 // step while the person allows it, and has no way to raise it.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
 const H = require('./helpers.js');
 
 const GET = 'GET', POST = 'POST';
@@ -14,7 +15,7 @@ test('the manager\'s token reaches the watch and the brake, and gets 403 for the
   const ticket = (await R.call(POST, '/tickets', { title: 'A', repo })).body.ticket;
   const s = (await R.call(POST, '/terminals', { cwd: repo, role: 'manager', title: 'Manager' })).body;
   const token = { 'X-Office-Token': await H.until(() => { try { return H.sessionToken(s.sessionId); } catch (e) { return null; } }, 'the token') };
-  const as = (method, p, body) => R.call(method, p, body, token);
+  const as = (method, p, body?) => R.call(method, p, body, token);
 
   await t.test('it reads its notes, the jam log and the metrics, and files and notes a ticket', async () => {
     const seen = (await as(GET, '/manager')).body;

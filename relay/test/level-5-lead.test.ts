@@ -1,14 +1,15 @@
 // At level 5 (Autopilot) the Lead keeps three rights (T-161, T-333, article 5): stop a session the Floor
 // calls safe to stop, move a task to Done once its PR has merged, and ask the relay to review a task's PR. Only the relay starts and merges work.
 // Through a real relay with a fake `claude` and a fake `gh`.
-'use strict';
-const { execFile, execFileSync } = require('child_process');
-const { promisify } = require('util');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFile, execFileSync } from 'child_process';
+import { promisify } from 'util';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers } = require('./helpers.js');
 const { leadBrief, AUTOPILOT } = require('../lead-brief.ts');
 
@@ -32,7 +33,7 @@ test('the brief under Autopilot names the three rights and never merging, whatev
 
 test('at level 5 the Lead keeps stops and moving merged tasks to Done, and nothing else', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_LEAD_STOPS: '1', RELAY_REVIEW_GRACE_MS: '600000', RELAY_CHAT_POLL_SECONDS: '1', GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
+  const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_LEAD_STOPS: '1', RELAY_REVIEW_GRACE_MS: '600000', RELAY_CHAT_POLL_SECONDS: '1', GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
   t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();

@@ -1,18 +1,19 @@
 // T-257: when the person approves a replace or merge, or rejects a ticket as replaced, they may move the
 // tickets that wait on it to the replacing tickets. Without that, they keep waiting on a rejected ticket.
 // "Replaced" is one thing: a ticket rejected with closedAs "replaced" and closedFor. There is no mark.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
 const H = require('./helpers.js');
 
 test('the person may move the blockers of a replaced or merged ticket', async (t) => {
   const R = await H.relay({});
   t.after(R.stop);
   const repo = H.makeRepo(R.home);
-  const file = async (title, blockedBy) => (await R.call('POST', '/tickets', { title, repo, body: 'Words of ' + title + '.', priority: 'normal', ...(blockedBy ? { blockedBy } : {}) })).body.ticket.id;
+  const file = async (title, blockedBy?) => (await R.call('POST', '/tickets', { title, repo, body: 'Words of ' + title + '.', priority: 'normal', ...(blockedBy ? { blockedBy } : {}) })).body.ticket.id;
   const ticket = async (id) => (await R.call('GET', '/tickets/' + id)).body.ticket;
-  const ids = {};
+  const ids: Record<string, any> = {};
   for (const title of ['Old', 'New1', 'New2', 'Waits', 'Dup', 'Keeper', 'Replaced', 'Other']) { ids[title] = await file(title); await H.sleep(5); }
   ids.WaitsOld = await file('WaitsOld', [ids.Old, ids.Other]);
   ids.WaitsDup = await file('WaitsDup', [ids.Dup]);

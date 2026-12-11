@@ -1,13 +1,14 @@
 // The Board in its own tab (T-13): the rules both pages draw with (office/board-model.js), and the
 // page itself, which must poll and never hold a stream, since the room page already holds them.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const path = require('path');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import path from 'path';
 const { relay } = require('./helpers.js');
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const model = () => require(path.join(ROOT, 'office', 'board-model.js'));
 const ticket = (o) => Object.assign({ id: 'T-1', title: 'A', body: '', status: 'ready', priority: 'normal', repo: '/r/one', task: null, updatedAt: '2026-01-01T00:00:00.000Z' }, o);

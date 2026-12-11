@@ -1,17 +1,16 @@
 // A relay's claim on a state file (relay/lockfile.ts) counts only while its pid is still a relay. A relay
 // that was killed leaves its .lock, and its pid can belong to another process by the next start: after a
 // reboot, or in a new container (issue #181). Then the next relay must take the file, not refuse to save.
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { spawn } = require('child_process');
-const test = require('node:test');
-const assert = require('node:assert');
-const { claim, isRelay } = require('../lockfile.ts');
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { spawn } from 'child_process';
+import test from 'node:test';
+import assert from 'node:assert';
+import { claim, isRelay } from '../lockfile.ts';
 
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'lockfile-'));
-const running = (args) => new Promise((resolve) => { const c = spawn(process.execPath, args, { stdio: 'ignore' }); setTimeout(() => resolve(c), 300); });
+const running = (args) => new Promise<any>((resolve) => { const c = spawn(process.execPath, args, { stdio: 'ignore' }); setTimeout(() => resolve(c), 300); });
 
 test('a claim whose pid is now some other process is stale, so the file is taken', async () => {
   const d = dir(), file = path.join(d, 'tasks.json');

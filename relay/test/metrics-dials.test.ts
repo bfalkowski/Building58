@@ -1,16 +1,15 @@
 // The Lobby look of the Metrics page (office/metrics-dials.js): the zone limits, where the needle points
 // at the minimum, the maximum and inside each zone, the arcs that draw the zones, the 8 readings made from
 // a GET /metrics answer, and that the floors hold every card of the Plain page and no dollar amount is shown.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import path from 'path';
+import vm from 'vm';
 
-const OFFICE = path.join(__dirname, '..', '..', 'office');
+const OFFICE = path.join(import.meta.dirname, '..', '..', 'office');
 const read = (f) => fs.readFileSync(path.join(OFFICE, f), 'utf8');
-const win = {};
+const win: Record<string, any> = {};
 vm.runInThisContext('(function (window) {' + read('metrics-dials.js') + '\n})')(win);
 const D = win.MetricsDials;
 

@@ -1,15 +1,16 @@
 // Which PRs the nightly Exhibit run checks (relay/exhibit-nightly-plan.ts).
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const { spawnSync } = require('child_process');
-const path = require('path');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import { spawnSync } from 'child_process';
+import path from 'path';
 const { plan } = require('../exhibit-nightly-plan');
 
 const NOW = Date.parse('2026-11-26T03:00:00Z');
 const sha = (c) => c.repeat(40);
-const pr = (number, over) => ({ number, headRefOid: sha('a'), state: 'MERGED', isCrossRepository: false, updatedAt: '2026-11-26T01:00:00Z', ...over });
-const run = (prs, extra) => plan({ prs, stored: [], now: NOW, hours: 48, max: 30, minPr: 1, ...extra }).picked;
+const pr = (number, over?) => ({ number, headRefOid: sha('a'), state: 'MERGED', isCrossRepository: false, updatedAt: '2026-11-26T01:00:00Z', ...over });
+const run = (prs, extra?) => plan({ prs, stored: [], now: NOW, hours: 48, max: 30, minPr: 1, ...extra }).picked;
 
 test('a merged or open PR of this repo is picked, the newest first', () => {
   const got = run([pr(1, { updatedAt: '2026-11-25T10:00:00Z' }), pr(2, { state: 'OPEN', headRefOid: sha('b') }), pr(3, { updatedAt: '2026-11-26T02:00:00Z', headRefOid: sha('c') })]);
@@ -54,7 +55,7 @@ test('a row with a number or a head that is not what GitHub gives is dropped, so
 });
 
 test('as a command it reads the list on stdin and prints JSON, and refuses a bad number', () => {
-  const file = path.join(__dirname, '..', 'exhibit-nightly-plan.ts');
+  const file = path.join(import.meta.dirname, '..', 'exhibit-nightly-plan.ts');
   const recent = pr(9, { updatedAt: new Date().toISOString() });
   const ok = spawnSync(process.execPath, [file, '--hours', '2', '--max', '5'], { input: JSON.stringify([recent]), encoding: 'utf8' });
   assert.strictEqual(ok.status, 0);

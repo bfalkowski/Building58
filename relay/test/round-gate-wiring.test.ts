@@ -1,13 +1,14 @@
-'use strict';
 // Ticket 615: the round-3 gate through a real relay with a fake claude and a fake gh. A review that is the PR's
 // third and says fix goes to the Lead (technical) and the PM (functional), one saved message for each finding. An
 // answer is kept, and a session that does not own the finding is refused.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
 const { findingsOf, askText, fixText, gatedVerdict } = require('../round-gate.ts');
 const { forReviewed } = require('../autopilot-plan.ts');
@@ -61,7 +62,7 @@ test('the Lead and the PM can reach the gate route, a reviewer and the manager c
 
 test('the third review gates its findings; answers settle it; nothing merges through it', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const env = { GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '3600' };
+  const env = { GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '3600' };
   const first = await relay(env, null, { autoReview: true });
   let R = first;
   t.after(async () => { try { await R.stop(); await first.stop(); } finally { removeDir(ghDir); } });
@@ -77,7 +78,7 @@ test('the third review gates its findings; answers settle it; nothing merges thr
   fs.writeFileSync(path.join(dir, 'autopilot.json'), JSON.stringify({ t: { on: true, only: ticket.id, day: new Date().toISOString().slice(0, 10), merged: 0, notes: [], prs: { [PR]: { verdicts: [], conflictAt: null, handedOver: null, roundsFrom: -2 } } } }));
   R = await relay(env, first.home, { autoReview: true });
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
-  const say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  const say = (s, event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
   const x = await until(async () => (await R.call('GET', '/tasks')).body.tasks[0], 'the task'), wt = x.worktree;
   const dev = (await terminals()).find((y) => y.id === x.worker.terminal);
   fs.writeFileSync(path.join(wt, 'a.txt'), 'change\n');

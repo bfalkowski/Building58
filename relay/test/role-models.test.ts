@@ -1,12 +1,13 @@
 // Each role's model, set in Settings (relay/config.ts, relay/skills.ts): a new session for that role
 // starts with --model, a plain session and a resumed one never do. The fake claude prints the command
 // it was given, so the test reads it off the screen.
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, until } = require('./helpers.js');
 
 // The line after the command is printed, so the command is whole.

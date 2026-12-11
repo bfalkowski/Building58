@@ -1,10 +1,11 @@
-'use strict';
 // At its daily merge limit Autopilot starts nothing, and says why: one idle line beside the switch and one
 // note. Raising Merges a day clears the line and it starts the ticket.
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, until, sleep } = require('./helpers.js');
 
 test('at the daily merge limit Autopilot says why, once, and clears it when the limit is raised', async (t) => {

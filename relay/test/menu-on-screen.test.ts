@@ -1,20 +1,20 @@
 // The checks that decide whether it is safe to type (an open menu, the trust question, the prompt sign) read the
 // rows in view of the session's screen (relay/screen.ts), not the bytes it wrote. Stand-in sessions, fed real
 // terminal output: no relay, no fake claude.
-const test = require('node:test');
-const assert = require('node:assert');
-const terminal = require('../terminal.ts');
-const screens = require('../screen.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import * as terminal from '../terminal.ts';
+import * as screens from '../screen.ts';
 
 const MENU = 'Do you want to proceed?\r\n❯ 1. Yes\r\n  2. No\r\nEnter to confirm · Esc to cancel';
 const TRUST = 'Do you trust the files in this folder?\r\n❯ 1. Yes, I trust this folder\r\n  2. No, exit\r\n';
 
 function session() {
-  const t = { id: 'x', io: { write() {} }, tail: '', state: 'idle', lastOutAt: 1, lastEnterAt: 0, sinceKey: null, heard: false, hooked: true, trustAnswered: false, screen: screens.open(80, 12), shown: '', shownAt: 0, fed: 0, hiddenAt: 0 };
+  const t: Record<string, any> = { id: 'x', io: { write() {} }, tail: '', state: 'idle', lastOutAt: 1, lastEnterAt: 0, sinceKey: null, heard: false, hooked: true, trustAnswered: false, screen: screens.open(80, 12), shown: '', shownAt: 0, fed: 0, hiddenAt: 0 };
   t.out = async (bytes) => {
     screens.feed(t.screen, bytes);
     terminal.readRows(t);
-    await new Promise((resolve) => screens.rows(t.screen, resolve));
+    await new Promise<any>((resolve) => screens.rows(t.screen, resolve));
   };
   return t;
 }

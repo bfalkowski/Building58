@@ -1,13 +1,14 @@
-'use strict';
 // One answer to "is this session alive" (relay/liveness.ts), through a real relay with a fake claude
 // (relay/test/fake-claude.sh). A session whose hooks stop while its output goes on is quiet, not stuck.
 // One with neither is stuck after the stall time. One whose process exits is gone. The Floor, the COO's
 // stall count and Autopilot's stall check all ask the same module.
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, removeDir, until, sleep } = require('./helpers.js');
 
 const STALL = 2000;
@@ -77,7 +78,7 @@ test('quiet, stuck and gone, on the Floor and in the COO\'s measures', async (t)
 
 test('Autopilot: a quiet Dev keeps its task, a stuck one hands it to you, and it comes back when it moves', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: '3000', RELAY_STALL_MS: String(STALL) });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: '3000', RELAY_STALL_MS: String(STALL) });
   t.after(async () => { try { await R.stop(); } finally { removeDir(gh); } });
   const repo = makeRepo(R.home);
   const ticket = (await R.call('POST', '/tickets', { title: 'Think for a long time', repo })).body.ticket;
@@ -85,7 +86,7 @@ test('Autopilot: a quiet Dev keeps its task, a stuck one hands it to you, and it
   await R.call('POST', '/autopilot', { on: true, only: [ticket.id] });
   const task = await until(taskOf, 'the ticket to start');
   const dev = task.owner;
-  const say = (event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: dev.sessionId.slice(0, 12) }, extra));
+  const say = (event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: dev.sessionId.slice(0, 12) }, extra));
   await until(async () => (await R.screen(dev.terminal)).includes('GOT['), 'the brief');
   await say('UserPromptSubmit');
   await R.call('POST', '/terminals/' + dev.terminal + '/input', { data: '/spin\r' });

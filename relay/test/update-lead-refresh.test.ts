@@ -1,12 +1,13 @@
-'use strict';
 // Update waits for a refresh of the Lead to finish. The refresh lives only in the relay's memory, and
 // the Lead is idle between its steps, so a restart there, say after the notes and before /clear,
 // would lose it. Through a real relay, with a fake claude.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, until, sleep } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -28,7 +29,7 @@ test('an update waits for a refresh of the Lead, and the refresh still finishes'
   sh(home, 'clone', '-q', '--bare', src, relayOrigin); sh(home, 'clone', '-q', relayOrigin, dir); sh(src, 'remote', 'add', 'origin', relayOrigin);
   const R = await relay({ RELAY_UPDATE_DIR: dir, RELAY_RESUME: '1' }, home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
-  const hook = (event, sid, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: sid.slice(0, 12) }, extra));
+  const hook = (event, sid, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: sid.slice(0, 12) }, extra));
   const update = async () => (await R.call('GET', '/update')).body;
   const a = (await R.call('POST', '/terminals', { cwd: dir })).body;
   let sid = a.sessionId;

@@ -1,14 +1,13 @@
 // iCloud copies of tracked files, named like them plus " 2" (relay/icloud-copies.ts), with real git checkouts:
 // which untracked files count, that lint ignores them (eslint.config.js), and that moving them away keeps them.
-'use strict';
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
-const { ESLint } = require('eslint');
-const { copiesIn, isCopy, seen, note, moveAway } = require('../icloud-copies.ts');
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
+import { ESLint } from 'eslint';
+import { copiesIn, isCopy, seen, note, moveAway } from '../icloud-copies.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 const put = (dir, file, text = 'x\n') => { fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }); fs.writeFileSync(path.join(dir, file), text); };
@@ -55,7 +54,7 @@ test('moving copies away keeps their folders and content, leaves other files, an
 });
 
 test('lint ignores an untracked copy of a tracked file, and not another new file', async (t) => {
-  const root = path.join(__dirname, '..', '..');
+  const root = path.join(import.meta.dirname, '..', '..');
   const copy = path.join(root, 'relay', 'terminal 2.ts'), other = path.join(root, 'relay', 'zz-icloud-new.js');
   t.after(() => { fs.rmSync(copy, { force: true }); fs.rmSync(other, { force: true }); });
   fs.writeFileSync(copy, 'let a = ;\n'); fs.writeFileSync(other, 'let a = ;\n');

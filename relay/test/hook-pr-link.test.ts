@@ -3,10 +3,9 @@
 // which mention gh pr create, or hold a sample link, opens no pull request. In the container trial a Dev
 // ran grep "gh pr create" with sed of a test file, and the room took https://github.com/acme/widgets/pull/7,
 // a link from the tests, as its task's pull request.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const { prMade, summarize } = require('../office-hook.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import { prMade, summarize } from '../office-hook.ts';
 
 const REAL = 'https://github.com/bfalkowski/Building58/pull/320';
 const FAKE = 'https://github.com/acme/widgets/pull/7';

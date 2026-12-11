@@ -1,10 +1,11 @@
 // A session told something that never starts a turn, through a real relay with a fake `claude`: the
 // relay tries once more, then the Floor, ticket.ts floor and #office say it is stuck, with why.
-'use strict';
-const { execFileSync } = require('child_process');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, sleep, until, sessionToken, ROOT } = require('./helpers.js');
 
 const CLI = path.join(ROOT, 'relay', 'ticket.ts');

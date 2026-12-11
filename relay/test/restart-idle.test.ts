@@ -1,13 +1,14 @@
-'use strict';
 // A session the relay takes back from the session host after a restart keeps the time of its last
 // hook (T-236). Before, the new relay set it to the moment of the restart, so an idle Dev looked as if
 // it had just acted: the Floor's minutes since its hook, the liveness time that Autopilot's stall check
 // reads, and the no-PR park reason ("idle for N minutes") all counted from the restart.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, sleep, until } = require('./helpers.js');
 const { livenessOf } = require('../liveness.ts');
 const { noPrWhy } = require('../nudge.ts');

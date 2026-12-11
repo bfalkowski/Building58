@@ -1,30 +1,29 @@
 // A test must not run relay/ticket.ts with execFileSync. The call blocks the test's event loop, and a run of them
 // outlasts the relay's 5 second keep-alive, so the next R.call goes out on a closed connection (ECONNRESET).
 // Use async execFile. OFFENDERS names the files that still do it. The list may only shrink.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const path = require('path');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import path from 'path';
 
 const OFFENDERS = [
-  'chat.test.js',
+  'chat.test.ts',
   'coo.test.js',
   'floor.test.js',
   'lead-order.test.js',
   'lead-start.test.js',
   'lead-stop.test.js',
-  'lead-tired.test.js',
-  'pm-order.test.js',
+  'lead-tired.test.ts',
+  'pm-order.test.ts',
   'pr-watch.test.js',
-  'security.test.js',
-  'ticket-edit.test.js',
-  'ticket-filing-checks.test.js',
+  'security.test.ts',
+  'ticket-edit.test.ts',
+  'ticket-filing-checks.test.ts',
   'ticket-order.test.js',
   'ticket-proposals.test.js',
-  'ticket-twins.test.js',
+  'ticket-twins.test.ts',
   'tickets.test.js',
-  'told-stuck-relay.test.js',
+  'told-stuck-relay.test.ts',
 ];
 
 const RUNS_NODE = /execFileSync\(\s*('node'|"node"|'bun'|"bun"|bun\(\)|process\.execPath|'\/bin\/sh')/;
@@ -44,8 +43,8 @@ test('the scan finds a sync run of ticket.ts and leaves other calls alone', () =
   assert.strictEqual(syncTicketCalls("execFileSync('node', [hook, '--install'])").length, 0);
 });
 
-const found = fs.readdirSync(__dirname).filter((f) => /\.(c|m)?[jt]s$/.test(f) && f !== path.basename(__filename))
-  .filter((f) => syncTicketCalls(fs.readFileSync(path.join(__dirname, f), 'utf8')).length > 0).sort();
+const found = fs.readdirSync(import.meta.dirname).filter((f) => /\.(c|m)?[jt]s$/.test(f) && f !== path.basename(import.meta.filename))
+  .filter((f) => syncTicketCalls(fs.readFileSync(path.join(import.meta.dirname, f), 'utf8')).length > 0).sort();
 
 test('no test file outside OFFENDERS runs ticket.ts with execFileSync', () => {
   const fresh = found.filter((f) => !OFFENDERS.includes(f));

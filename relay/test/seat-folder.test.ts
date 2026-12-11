@@ -1,14 +1,15 @@
 // The manager and the security officer start outside the relay's own folder (relay/seat-folder.ts), and
 // their settings deny Edit and Write under it. The briefs name the commands by full path, so they run from there.
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, until } = require('./helpers.js');
 const seat = require('../seat-folder.ts');
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const CHANNEL = JSON.parse(fs.readFileSync(path.join(ROOT, 'office', 'world.json'), 'utf8')).channel;
 
 function walls(out) {

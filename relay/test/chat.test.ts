@@ -1,11 +1,12 @@
 // The chat board (relay/chat.ts): a real relay, a fake claude and a fake gh.
-'use strict';
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, sleep, until, sessionToken, sessionTokens, ROOT, writeAnswers, bun } = require('./helpers.js');
 
 const PR = 'https://github.com/o/r/pull/7';
@@ -18,7 +19,7 @@ test('the chat board', async (t) => {
   const answers = (a) => writeAnswers(ghDir, JSON.stringify(a));
   const views = () => { try { return fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((c) => c.startsWith('pr view ' + PR)).length; } catch (e) { return 0; } };
   answers({});
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_CHAT_POLL_SECONDS: '1', RELAY_CHAT_KEEP: '5' }, home);
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_CHAT_POLL_SECONDS: '1', RELAY_CHAT_KEEP: '5' }, home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const { call } = R;
   const repo = makeRepo(home);
@@ -132,7 +133,7 @@ test('the chat board', async (t) => {
   await t.test('a role word mentions the session that holds the role, in any of its spellings, and a word of nobody answers with the list', async () => {
     assert.strictEqual((await call('POST', '/chat', { name: 'roles' })).status, 201);
     const list = async () => (await call('GET', '/terminals')).body.terminals;
-    const seat = {};
+    const seat: Record<string, any> = {};
     for (const role of ['pm', 'manager', 'coo', 'security']) seat[role] = (await call('POST', '/terminals', { cwd: repo, role })).body;
     const nameOfId = async (id) => (await list()).find((x) => x.id === id).who;
     const words = {
@@ -274,7 +275,7 @@ test('a closed PR is asked about less often', async (t) => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-chat-')));
   const ghDir = path.join(home, 'gh');
   fs.mkdirSync(ghDir);
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_CHAT_POLL_SECONDS: '1' }, home);
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_CHAT_POLL_SECONDS: '1' }, home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'CLOSED', statusCheckRollup: [] } } }));
   const views = () => { try { return fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((c) => c.startsWith('pr view ' + PR + ' --json state')).length; } catch (e) { return 0; } };

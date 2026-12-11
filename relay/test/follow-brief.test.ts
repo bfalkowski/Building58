@@ -1,7 +1,8 @@
-'use strict';
 // The follow-up reviewer's brief says not to reverse an earlier round's finding without saying why (T-297).
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
 const { followBrief, prBrief } = require('../../office/reviews.js');
 
 const PR = 'https://github.com/acme/widgets/pull/51';

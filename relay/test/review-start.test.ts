@@ -1,11 +1,12 @@
-'use strict';
 // The Dev is not told when a review of its PR starts (T-1092): the message needed nothing from it, and
 // each one cost the Dev a model turn. A follow-up review counts as a start too. The Dev's card shows it.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, until } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -25,7 +26,7 @@ test('the Dev is typed nothing when a review starts, at the first review or at a
     sh(repo, 'push', '-qf', origin, 'HEAD:refs/pull/' + pr.split('/').pop() + '/head');
     return sh(repo, 'rev-parse', 'HEAD');
   };
-  const say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  const say = (s, event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
   const seen = new Set();
   const newReviewer = (pr) => until(async () => (await terminals()).find((x) => x.role === 'reviewer' && x.pr === pr && !seen.has(x.id) && seen.add(x.id)), 'a review of ' + pr);

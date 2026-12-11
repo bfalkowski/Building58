@@ -1,7 +1,8 @@
 // The room's choice of holiday, from office/holidays.js. Nothing here runs a browser.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
 const { easter, thanksgiving, holidayOn, shown, KEYS } = require('../../office/holidays.js');
 
 const on = (s) => { const [y, m, d] = s.split('-').map(Number); return { y, m, d }; };

@@ -3,13 +3,12 @@
 // text after //, /*, # or a leading *, each followed by a space, so a URL's :// is not one. In it, a
 // path is a word that starts with relay/, office/, shared/, docs/, .github/ or .githooks/ and ends
 // in .js, .html, .css, .md, .json, .sh, .py or .yml. Each one must be a file or folder in the repo.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const path = require('path');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import path from 'path';
 
-const REPO = path.join(__dirname, '..', '..');
+const REPO = path.join(import.meta.dirname, '..', '..');
 const COMMENT = /(?:^|\s)(?:\/\/|\/\*|\*|#)\s(.*)$/;
 const PATH = /(?<![\w./-])((?:relay|office|shared|docs|\.github|\.githooks)\/[\w./-]*\w\.(?:js|html|css|md|json|sh|py|yml))\b/g;
 

@@ -1,15 +1,16 @@
 // Moving a room's open tickets from the local store to GitHub issues (relay/move-tickets.ts), against the
 // fake GitHub the store tests use, so no test talks to GitHub.
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const github = require('../ticket-stores/github.js');
 const { move, refolder, fieldsOf } = require('../move-tickets.ts');
 
-const fakeGh = path.join(__dirname, 'fake-github.js');
+const fakeGh = path.join(import.meta.dirname, 'fake-github.js');
 function setup() {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'move-tickets-'));
   process.env.FAKE_GITHUB_DIR = d;
@@ -18,7 +19,7 @@ function setup() {
   const base = { channel: 'office', to: 'o/r', folder: '/new/repo', closedFile: path.join(d, 'closed.json'), movedFile: path.join(d, 'moved.json') };
   return { d, store, issues, base };
 }
-const t = (id, status, more) => Object.assign({ id, title: 'Ticket ' + id, body: 'Do ' + id + '.', status, priority: 'normal', repo: '/Users/me/repo', base: 'main', createdBy: 'you', blockedBy: [], createdAt: '2026-11-01T00:00:00Z' }, more);
+const t = (id, status, more?) => Object.assign({ id, title: 'Ticket ' + id, body: 'Do ' + id + '.', status, priority: 'normal', repo: '/Users/me/repo', base: 'main', createdBy: 'you', blockedBy: [], createdAt: '2026-11-01T00:00:00Z' }, more);
 
 test('open tickets become issues in order, closed ones are saved, and blockers use the new numbers', async () => {
   const { d, store, issues, base } = setup();

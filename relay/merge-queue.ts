@@ -7,7 +7,7 @@
 //   null   gh did not answer, or sent something unreadable, so nothing is known
 // A PR that is OPEN after its merge call and in the queue is queued: its task waits in the "queued"
 // state, and it counts as merged, for the day's limit and for done, only once GitHub says MERGED. One
-// that is OPEN and no longer in the queue was removed by it. relay/test/autopilot-queue.test.js checks it.
+// that is OPEN and no longer in the queue was removed by it. relay/test/autopilot-queue.test.ts checks it.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const door = require('./gh.ts');

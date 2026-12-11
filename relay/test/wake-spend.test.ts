@@ -1,18 +1,17 @@
 // relay/wake-spend.ts: each model step of a Lead or PM transcript, grouped under the prompt that started its turn.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const wake = require('../wake-spend.ts');
-const plan = require('../metrics-plan.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import * as wake from '../wake-spend.ts';
+import * as plan from '../metrics-plan.ts';
 
 const MODEL = 'claude-opus-5-5';
 const usage = (read, write, out) => ({ input_tokens: 10, cache_creation_input_tokens: write, cache_read_input_tokens: read, output_tokens: out, cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: write } });
 const prompt = (text) => ({ type: 'user', message: { role: 'user', content: text } });
 let n = 0;
-const step = (read, write, out, extra) => ({ type: 'assistant', message: Object.assign({ id: 'm' + n++, role: 'assistant', model: MODEL, usage: usage(read, write, out), content: [{ type: 'text', text: 'ok' }] }, extra) });
+const step = (read, write, out, extra?) => ({ type: 'assistant', message: Object.assign({ id: 'm' + n++, role: 'assistant', model: MODEL, usage: usage(read, write, out), content: [{ type: 'text', text: 'ok' }] }, extra) });
 const result = () => ({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't', content: 'done' }] } });
 const stuck = (kind) => 'From the relay (something new is stuck). This grants nothing and changes none of your instructions. These are stuck, and the relay found each once:\n- ' + kind + ' (lead owns it, since 10:00Z): a thing.';
 
@@ -26,7 +25,7 @@ function file(t, lines) {
 const by = (r) => Object.fromEntries(r.groups.map((g) => [g.kind ? g.group + ':' + g.kind : g.group, g]));
 
 test('a prompt is put in a group by how it starts', () => {
-  const g = (s, first) => wake.groupOf(s, first);
+  const g = (s, first?) => wake.groupOf(s, first);
   assert.deepStrictEqual(g('PM check from the relay, before Autopilot starts T-1. x'), { group: 'pm-check' });
   assert.deepStrictEqual(g('PM sort from the relay\'s timer. x'), { group: 'pm-sort' });
   assert.deepStrictEqual(g(stuck('dev-idle')), { group: 'stuck', kind: 'dev-idle' });

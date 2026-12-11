@@ -1,14 +1,15 @@
-'use strict';
 // A stuck task does not hold Autopilot up. On 2026-11-07 a Dev sat at a permission prompt for git commit
 // from 06:40 to 08:52: Autopilot counted it as busy, so its task kept the only slot, and the update
 // after a merge waited for that session, so Autopilot started nothing at all.
 // Through a real relay, with a fake claude and a fake gh.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, writeAnswers } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -24,7 +25,7 @@ const ASKS = 'Claude needs your permission to use Bash';
 
 function helpers(R) {
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
-  const say = (sessionId, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: sessionId.slice(0, 12) }, extra));
+  const say = (sessionId, event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: sessionId.slice(0, 12) }, extra));
   const taskOf = async (tk) => (await R.call('GET', '/tasks')).body.tasks.find((x) => x.ticket === tk.id);
   const ap = async () => (await R.call('GET', '/autopilot')).body;
   return { terminals, say, taskOf, ap };
@@ -32,7 +33,7 @@ function helpers(R) {
 
 test('a Dev at a question past the stuck time: its task waits on you, the session stays, and the next ticket starts', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: '3000', RELAY_WIP_LIMIT: '1' });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: '3000', RELAY_WIP_LIMIT: '1' });
   t.after(async () => { try { await R.stop(); } finally { removeDir(gh); } });
   const { terminals, say, taskOf, ap } = helpers(R);
   const repo = makeRepo(R.home);
@@ -77,7 +78,7 @@ test('a Dev at a question past the stuck time: its task waits on you, the sessio
 // so its card goes back to Building, and the limit holds only the next start.
 test('a stuck task comes back even over the WIP limit, and Autopilot starts nothing new until there is room', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: '3000', RELAY_WIP_LIMIT: '1', RELAY_AUTOPILOT_AT_ONCE: '3' });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: '3000', RELAY_WIP_LIMIT: '1', RELAY_AUTOPILOT_AT_ONCE: '3' });
   t.after(async () => { try { await R.stop(); } finally { removeDir(gh); } });
   const { say, taskOf, ap } = helpers(R);
   const repo = makeRepo(R.home);
@@ -118,7 +119,7 @@ test('an update waits on a session in a turn, Autopilot still merges a task it s
   fs.writeFileSync(path.join(home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
   sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/main');
-  const R = await relay({ RELAY_UPDATE_DIR: dir, GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, home, { autoReview: true });
+  const R = await relay({ RELAY_UPDATE_DIR: dir, GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, home, { autoReview: true });
   t.after(async () => { try { await R.kill(); await R.remove(); } finally { removeDir(gh); } });
   await R.call('POST', '/reviews', { auto: true });  // the first relay in this home turned it off
   const { terminals, say, taskOf, ap } = helpers(R);
@@ -182,7 +183,7 @@ test('a merge in the relay\'s own repo joins the waiting update, so the update g
   // The relay's folder is the repo of PR 7 on the fake GitHub, which here is the relay's own origin.
   fs.writeFileSync(path.join(home, '.gitconfig'), '[url "' + relayOrigin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
   sh(dir, 'remote', 'set-url', 'origin', 'https://github.com/acme/widgets.git');
-  const R = await relay({ RELAY_UPDATE_DIR: dir, GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, home, { autoReview: true });
+  const R = await relay({ RELAY_UPDATE_DIR: dir, GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, home, { autoReview: true });
   t.after(async () => { try { await R.kill(); await R.remove(); } finally { removeDir(gh); } });
   await R.call('POST', '/reviews', { auto: true });
   const { terminals, say, taskOf, ap } = helpers(R);

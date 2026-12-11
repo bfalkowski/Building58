@@ -1,13 +1,12 @@
 // Every setting has a tab, and the Settings window has the tabs relay/config.ts names, each with a panel
 // and a place for its settings (office/index.html, office/settings-tabs.js).
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
-const config = require('../config.ts');
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
+import * as config from '../config.ts';
 
-const html = fs.readFileSync(path.join(__dirname, '..', '..', 'office', 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'office', 'index.html'), 'utf8');
 const ids = (re) => [...html.matchAll(re)].map((m) => m[1]);
 
 test('every entry in config.js has a tab that exists', () => {

@@ -1,12 +1,11 @@
 // Whether a session is alive: one answer from its hooks, its output and its exit together (relay/liveness.ts).
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const { livenessOf } = require('../liveness.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import { livenessOf } from '../liveness.ts';
 
 const now = Date.parse('2026-11-07T12:00:00.000Z'), min = 60 * 1000, STALL = 30 * min;
 // A session in a turn: a hook said a turn began, and it printed a second ago.
-const turn = (over) => Object.assign({ exited: false, stopped: false, state: 'working', lastActAt: now - min, lastOutAt: now - 1000, stuck: null }, over);
+const turn = (over?) => Object.assign({ exited: false, stopped: false, state: 'working', lastActAt: now - min, lastOutAt: now - 1000, stuck: null }, over);
 const of = (t) => livenessOf(t, now, STALL);
 
 test('in a turn, a hook within the stall time: working', () => {

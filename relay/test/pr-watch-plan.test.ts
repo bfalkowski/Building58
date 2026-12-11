@@ -1,15 +1,14 @@
-'use strict';
 // Who owes the next move on an open task PR (relay/pr-watch-plan.ts), one row at a time.
-const test = require('node:test');
-const assert = require('node:assert');
-const { nextMove, lateness, lineOf } = require('../pr-watch-plan.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import { nextMove, lateness, lineOf } from '../pr-watch-plan.ts';
 
 const H = 'a'.repeat(40), OLD = 'b'.repeat(40);
 const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
 const RED = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' }];
 const RUNNING = [{ name: 'pipeline', status: 'IN_PROGRESS', conclusion: '' }];
 // An open PR at H, green and clean, its Dev idle, reviewed at H with a posted merge verdict.
-const base = (o) => Object.assign({
+const base = (o?) => Object.assign({
   pr: { state: 'OPEN', headRefOid: H, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN },
   task: { state: 'in_review', autopilot: false }, dev: { state: 'idle' }, unpushed: null,
   review: { head: H, running: false }, verdict: { kind: 'merge', commit: H, posted: 'https://x' }, files: ['a.txt'], leadMerges: true,

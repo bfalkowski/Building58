@@ -2,11 +2,12 @@
 // line, relay/status-line.ts sends it to the relay with the session's token, and the relay keeps it
 // with the session for the Floor, ticket.ts floor and ticket.ts tired. The levels on their own, then
 // through a real relay with a fake `claude`.
-'use strict';
-const { execFileSync, spawnSync } = require('child_process');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync, spawnSync } from 'child_process';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, until, sessionToken, ROOT } = require('./helpers.js');
 const tired = require('../lead-tired.ts');
 const { line } = require('../status-line.ts');

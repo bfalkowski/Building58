@@ -1,8 +1,8 @@
 // terminal.typeIfSafe with a stand-in session: when the typed text stops being wanted before the settle
 // ends, it writes the clear and no Enter. No relay, no fake claude, so no race with a real Enter.
-const test = require('node:test');
-const assert = require('node:assert');
-const terminal = require('../terminal.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import * as terminal from '../terminal.ts';
 
 const session = () => {
   const writes = [];
@@ -11,7 +11,7 @@ const session = () => {
     t: { id: 'x', io: { write: (s) => writes.push(s) }, shown: '❯ ', shownAt: 1, fed: 1, hiddenAt: 0, tail: '', state: 'idle', lastOutAt: 1, lastEnterAt: 0, sinceKey: '', heard: true, hooked: true },
   };
 };
-const typed = (t, text, wanted) => new Promise((resolve) => terminal.typeIfSafe(t, text, wanted, resolve));
+const typed = (t, text, wanted) => new Promise<any>((resolve) => terminal.typeIfSafe(t, text, wanted, resolve));
 
 test('a brief no longer wanted when the settle ends is cleared and no Enter is pressed', async () => {
   const { t, writes } = session();

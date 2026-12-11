@@ -1,5 +1,5 @@
 // Which review starts, from office/reviews.js: Get a review on the page, and the relay's automatic
-// reviews. Nothing here runs a browser. relay/test/auto-review.test.js runs the relay's side.
+// reviews. Nothing here runs a browser. relay/test/auto-review.test.ts runs the relay's side.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');

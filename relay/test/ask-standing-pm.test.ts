@@ -1,14 +1,15 @@
 // Ask the PM (relay/tickets.ts, askPm): with a standing PM seated, the idea goes to that PM and no
 // second PM starts. With none seated, a PM starts for the idea.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const path = require('path');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import path from 'path';
 const { relay, makeRepo, until } = require('./helpers.js');
 
-const CHANNEL = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'office', 'world.json'), 'utf8')).channel;
-const roomCall = async (R, method, p, body) => {
+const CHANNEL = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'office', 'world.json'), 'utf8')).channel;
+const roomCall = async (R, method, p, body?) => {
   const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + p, { method, headers: { Authorization: 'Bearer test-key', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30000) });
   return { status: r.status, body: await r.json() };
 };

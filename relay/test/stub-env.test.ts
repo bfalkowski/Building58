@@ -1,14 +1,15 @@
-'use strict';
 // Each task checkout gets a stub .env with no keys and its own ports (T-205). On edd-platform (its
 // T-34), browser tests run in a task checkout used the main checkout's real keys, and two checkouts
 // could start servers on the same port. Through a real relay, with a fake claude.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const net = require('net');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import net from 'net';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, until } = require('./helpers.js');
 const stubEnv = require('../stub-env.ts');
 
@@ -104,7 +105,7 @@ test('a port something listens on is passed over', async (t) => {
   assert.strictEqual(await stubEnv.write(top, folder, '.worktrees'), null, 'an existing .env is never replaced');
   fs.unlinkSync(path.join(folder, '.env'));
   const server = net.createServer();
-  await new Promise((resolve) => server.listen(first.ports[0], '127.0.0.1', resolve));
+  await new Promise<any>((resolve) => server.listen(first.ports[0], '127.0.0.1', resolve));
   t.after(() => server.close());
   const second = await stubEnv.write(top, folder, '.worktrees');
   assert.ok(!second.ports.includes(first.ports[0]), JSON.stringify(second));
@@ -148,7 +149,7 @@ test('a port something listens on only on ::1 is passed over', async (t) => {
   const first = await stubEnv.write(a.top, a.folder, '.worktrees');
   fs.unlinkSync(path.join(a.folder, '.env'));
   const server = net.createServer();
-  const bound = await new Promise((resolve) => { server.once('error', (e) => resolve(e.code === 'EADDRNOTAVAIL' ? false : Promise.reject(e))); server.listen(first.ports[0], '::1', () => resolve(true)); });
+  const bound = await new Promise<any>((resolve) => { server.once('error', (e: any) => resolve(e.code === 'EADDRNOTAVAIL' ? false : Promise.reject(e))); server.listen(first.ports[0], '::1', () => resolve(true)); });
   if (!bound) return;
   t.after(() => server.close());
   const second = await stubEnv.write(a.top, a.folder, '.worktrees');

@@ -1,17 +1,16 @@
 // Whether a push added a merge of origin/main (relay/merged-main.ts), in a real git repo.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { execFileSync, execFile } = require('child_process');
-const { mergedMain, holdsAll, withHead, headsSince } = require('../merged-main.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { execFileSync, execFile } from 'child_process';
+import { mergedMain, holdsAll, withHead, headsSince } from '../merged-main.ts';
 
 test('a merge of origin/main counts, a merge of another branch or a missing commit does not (T-419)', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'merged-main-'));
   const sh = (...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t'].concat(a), { encoding: 'utf8' }).trim();
-  const git = (args) => new Promise((resolve, reject) => execFile('git', ['-C', dir].concat(args), (e, out) => (e ? reject(e) : resolve(out.trim()))));
+  const git = (args) => new Promise<any>((resolve, reject) => execFile('git', ['-C', dir].concat(args), (e, out) => (e ? reject(e) : resolve(out.trim()))));
   try {
     sh('init', '-q', '-b', 'main');
     const commit = (f) => { fs.writeFileSync(path.join(dir, f), f); sh('add', f); sh('commit', '-qm', f); };
@@ -36,7 +35,7 @@ test('a merge of origin/main counts, a merge of another branch or a missing comm
 test('a head holds every listed API merge only when each is an ancestor of it', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'holds-all-'));
   const sh = (...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t'].concat(a), { encoding: 'utf8' }).trim();
-  const git = (args) => new Promise((resolve, reject) => execFile('git', ['-C', dir].concat(args), (e, out) => (e ? reject(e) : resolve(out.trim()))));
+  const git = (args) => new Promise<any>((resolve, reject) => execFile('git', ['-C', dir].concat(args), (e, out) => (e ? reject(e) : resolve(out.trim()))));
   try {
     sh('init', '-q', '-b', 'main');
     const commit = (f) => { fs.writeFileSync(path.join(dir, f), f); sh('add', f); sh('commit', '-qm', f); };

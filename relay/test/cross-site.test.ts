@@ -2,12 +2,13 @@
 // from each module that calls it gets the same five refused requests. A module that calls localOnly
 // and is not in ROUTES fails the last test here. The one exception is server.js: POST /sign-out is
 // outside /channels, and relay/test/key-cookie.test.js sends it the same refused requests.
-'use strict';
-const fs = require('fs');
-const http = require('http');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import http from 'http';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo } = require('./helpers.js');
 const openapi = require('../../docs/openapi.json');
 
@@ -44,7 +45,7 @@ const ROUTES = {
 test('a route that calls localOnly answers only the room page on this computer', async (t) => {
   const R = await relay();
   t.after(() => R.stop());
-  const send = (method, route, payload, headers) => new Promise((resolve, reject) => {
+  const send = (method, route, payload, headers) => new Promise<any>((resolve, reject) => {
     const body = payload === undefined ? '' : JSON.stringify(payload);
     const req = http.request({ host: '127.0.0.1', port: R.port, method, path: '/channels/t' + route,
       headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), ...headers } }, (res) => {
@@ -83,7 +84,7 @@ test('a route that runs commands starts nothing for another site, and the room p
   const R = await relay();
   t.after(() => R.stop());
   const repo = makeRepo(R.home);
-  const post = (headers) => new Promise((resolve, reject) => {
+  const post = (headers) => new Promise<any>((resolve, reject) => {
     const body = JSON.stringify({ cwd: repo });
     const req = http.request({ host: '127.0.0.1', port: R.port, method: 'POST', path: '/channels/t/terminals',
       headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), ...headers } }, (res) => {
@@ -107,7 +108,7 @@ test('a route that runs commands starts nothing for another site, and the room p
 });
 
 test('every module that answers 403 local_only has a route in ROUTES', () => {
-  const dir = path.join(__dirname, '..');
+  const dir = path.join(import.meta.dirname, '..');
   const modules = fs.readdirSync(dir).filter((f) => !['server.js', 'server.ts', 'worker.ts'].includes(f) && /\.(c|m)?[jt]s$/.test(f) && fs.readFileSync(path.join(dir, f), 'utf8').includes("'local_only'")).map((f) => f.replace(/\.(c|m)?[jt]s$/, ''));
   assert.deepStrictEqual(modules.filter((m) => !ROUTES[m]), [], 'add a route to ROUTES');
   assert.deepStrictEqual(Object.keys(ROUTES).filter((m) => !modules.includes(m)), [], 'remove a module that is gone');

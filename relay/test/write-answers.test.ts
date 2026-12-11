@@ -1,10 +1,11 @@
-'use strict';
 // writeAnswers (helpers.js) replaces the fake gh's answers.json by rename, so a fake gh call never reads a truncated file.
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { writeAnswers, removeDir } = require('./helpers.js');
 
 test('writeAnswers swaps in a new file and leaves nothing else in the folder', (t) => {

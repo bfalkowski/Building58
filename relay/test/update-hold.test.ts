@@ -1,15 +1,16 @@
-'use strict';
 // What an update holds while it waits for a quiet moment (T-198). Autopilot pulls main after each
 // merge, so in a busy office an update can wait for hours. The relay held every saved message and the
 // Lead's brief for that whole wait. Now the Lead's brief goes in during the wait, like a task's brief
 // (T-299) and a first prompt (T-147). Other saved messages are held only for RELAY_UPDATE_HOLD_MS from
 // when the wait began, which gives the update a chance at a quiet moment, and then go in. The update
 // then waits for their turns. Through a real relay, with a fake claude.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, until, sleep } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();

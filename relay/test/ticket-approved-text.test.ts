@@ -2,16 +2,17 @@
 // a hash of the title and the body. An edit made on GitHub, with the note kept, takes the approval away.
 // Each test stops its relay before it removes the folder the fake GitHub keeps its issues in, so a relay never
 // reads a folder that is gone while a failed assertion ends the test.
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const crypto = require('crypto');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import crypto from 'crypto';
+import test from 'node:test';
+import assert from 'node:assert';
 const H = require('./helpers.js');
 
-const env = (dir, extra) => ({ RELAY_TICKET_STORE: path.join(__dirname, '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: path.join(__dirname, 'fake-github.js'), FAKE_GITHUB_DIR: dir, RELAY_TICKET_CACHE_MS: '0', RELAY_TICKET_FULL_READ_MS: '0', RELAY_TICKET_KEY: 'key A', ...extra });
+const env = (dir, extra) => ({ RELAY_TICKET_STORE: path.join(import.meta.dirname, '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: path.join(import.meta.dirname, 'fake-github.js'), FAKE_GITHUB_DIR: dir, RELAY_TICKET_CACHE_MS: '0', RELAY_TICKET_FULL_READ_MS: '0', RELAY_TICKET_KEY: 'key A', ...extra });
 const stateFile = (dir) => path.join(dir, 'state.json');
 function editOnGitHub(dir, id, fields) {
   H.editFakeGitHub(dir, (state) => Object.assign(state['o/r'].issues.find((i) => String(i.number) === String(id)), fields));
@@ -20,7 +21,7 @@ const issueOf = (dir, id) => JSON.parse(fs.readFileSync(stateFile(dir), 'utf8'))
 const bodyEdit = (dir, id, text) => { const body = issueOf(dir, id).body; editOnGitHub(dir, id, { body: text + body.slice(body.indexOf('\n\n<!-- office ')) }); };
 
 const remove = (dir) => fs.rmSync(dir, { recursive: true, force: true });
-async function relayOn(t, dir, extra) {
+async function relayOn(t, dir, extra?) {
   let R;
   try { R = await H.relay(env(dir, extra)); } catch (e) { remove(dir); throw e; }
   t.after(R.stop);
@@ -28,7 +29,7 @@ async function relayOn(t, dir, extra) {
   return R;
 }
 
-async function room(t, extra) {
+async function room(t, extra?) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-github-'));
   const R = await relayOn(t, dir, extra);
   const repo = H.makeRepo(R.home);

@@ -1,9 +1,8 @@
-'use strict';
 // Which processes a done task left running (relay/leftovers-plan.ts), from a fake process list shaped like the one
 // found on 2026-12-06: relays and test children with their folder in done tasks' checkouts, and one in an open task's.
-const test = require('node:test');
-const assert = require('node:assert');
-const { planOf, cwdOf } = require('../leftovers-plan.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import { planOf, cwdOf } from '../leftovers-plan.ts';
 
 const W = '/home/node/.office-world/worktrees/Building58/';
 const DONE = W + 'github-store-check-an-issue-first-read-t-b7e7a0', OPEN = W + 'a-done-task-s-test-relays-keep-running-a-bf7349';

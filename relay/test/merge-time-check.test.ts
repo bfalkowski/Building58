@@ -1,16 +1,17 @@
-'use strict';
 // T-297, through a real relay with a fake claude and a fake gh. Just before it merges, Autopilot reads the
 // PR's comments once more (checkNow in relay/pr-comments.ts), so a Dev's reply with the hold mark stops the
 // merge. Under load a poll had read the issue comments, still empty, and was still reading the reviews when
 // the Dev posted its hold reply and stopped. The check before the merge joined that poll, used its old read,
 // and Autopilot merged PR 7. Here the fake gh keeps that poll on the reviews until the test lets it go, so the
 // check before the merge must wait for it and then read the comments again.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, writeAnswers } = require('./helpers.js');
 const { prBrief } = require('../../office/reviews.js');
 
@@ -22,7 +23,7 @@ const COMMENTS = 'repos/acme/widgets/issues/7/comments', REVIEWS = 'repos/acme/w
 test('a hold reply posted while a poll is reading the PR stops the merge', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const gate = path.join(ghDir, 'let-reviews-go');
-  const R = await relay({ GH_CMD: path.join(__dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '0' });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '0' });
   t.after(async () => { try { fs.writeFileSync(gate, ''); await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
@@ -32,7 +33,7 @@ test('a hold reply posted while a poll is reading the PR stops the merge', async
   const merged = () => { try { return fs.readFileSync(path.join(ghDir, 'merged.log'), 'utf8'); } catch (e) { return ''; } };
   const asked = (where) => { try { return fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((c) => c.includes(where)).length; } catch (e) { return 0; } };
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
-  const say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  const say = (s, event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
   const ap = async () => (await R.call('GET', '/autopilot')).body;
   const task = async () => (await R.call('GET', '/tasks')).body.tasks[0];
   const ticket = (await R.call('POST', '/tickets', { title: 'Make a.txt say hello', repo })).body.ticket;

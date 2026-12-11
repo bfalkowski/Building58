@@ -1,13 +1,14 @@
-'use strict';
 // An update that waits for a quiet moment restarts the relay anyway after a limit, at most once in a
 // batch window, and still goes back to the last good commit when the new code fails (relay/update.ts).
 // Through a real relay, with a fake claude, so the session process is a real one.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, sleep, ROOT } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -18,7 +19,7 @@ const commit = (cwd, file, text, message) => {
   sh(cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', message);
   return sh(cwd, 'rev-parse', 'HEAD');
 };
-const waitFor = async (fn, what, ms) => {
+const waitFor = async (fn, what, ms?) => {
   const end = Date.now() + (ms || 30000);
   while (Date.now() < end) { let v = null; try { v = await fn(); } catch (e) { /* between two relays */ } if (v) return v; await sleep(100); }
   throw new Error('Timed out waiting for ' + what);

@@ -1,20 +1,19 @@
-'use strict';
 // The limit as the room's tools meet it: a client that reads HTTPS_PROXY, as Node does in the room with NODE_USE_ENV_PROXY,
 // reaches a host on the list through the enforcing proxy (relay/egress-proxy.ts) and cannot reach one off it, and the
 // refusal is logged by host. And compose.yaml puts the room on a network with no other route out, keeps its page
 // reachable through the front on 127.0.0.1 only, and leaves the host list in the one file.
-const fs = require('fs');
-const https = require('https');
-const net = require('net');
-const os = require('os');
-const path = require('path');
-const { execFileSync, spawn } = require('child_process');
-const test = require('node:test');
-const assert = require('node:assert');
-const proxy = require('../egress-proxy.ts');
-const front = require('../front-forward.ts');
+import fs from 'fs';
+import https from 'https';
+import net from 'net';
+import os from 'os';
+import path from 'path';
+import { execFileSync, spawn } from 'child_process';
+import test from 'node:test';
+import assert from 'node:assert';
+import * as proxy from '../egress-proxy.ts';
+import * as front from '../front-forward.ts';
 
-const ROOT = path.join(__dirname, '..', '..');
+const ROOT = path.join(import.meta.dirname, '..', '..');
 const compose = fs.readFileSync(path.join(ROOT, 'compose.yaml'), 'utf8');
 
 function certificate(hosts) {
@@ -26,7 +25,7 @@ function certificate(hosts) {
 
 function inside(env, url) {
   const code = 'fetch(process.argv[1], { signal: AbortSignal.timeout(10000) }).then((r) => r.text()).then((t) => console.log("ANSWER " + t), (e) => console.log("FAILED " + (e.cause ? e.cause.message : e.message)))';
-  return new Promise((resolve) => {
+  return new Promise<any>((resolve) => {
     const child = spawn(process.execPath, ['-e', code, url], { env: Object.assign({ PATH: process.env.PATH, NODE_USE_ENV_PROXY: '1' }, env) });
     let out = '';
     child.stdout.on('data', (d) => { out += d; });
@@ -37,12 +36,12 @@ function inside(env, url) {
 test('a client on HTTPS_PROXY reaches a listed host, cannot reach one off the list, and each refusal is logged by host', async (t) => {
   const c = certificate(['api.anthropic.com', 'evil.example']);
   const upstream = https.createServer({ key: c.key, cert: c.cert }, (req, res) => res.end('listed host answered'));
-  await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
+  await new Promise<any>((r) => upstream.listen(0, '127.0.0.1', r));
   const dialed = [], lines = [];
   const server = proxy.createProxy({ hosts: new Set(['api.anthropic.com']), enforce: true, write: (l) => lines.push(l), connect: (port, host) => { dialed.push(host + ':' + port); return net.connect(upstream.address().port, '127.0.0.1'); } });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  await new Promise<any>((r) => server.listen(0, '127.0.0.1', r));
   t.after(() => { server.close(); server.closeAllConnections(); upstream.close(); upstream.closeAllConnections(); fs.rmSync(c.dir, { recursive: true, force: true }); });
-  const env = { HTTPS_PROXY: 'http://127.0.0.1:' + server.address().port, NODE_EXTRA_CA_CERTS: c.certFile };
+  const env = { HTTPS_PROXY: 'http://127.0.0.1:' + (server.address() as any).port, NODE_EXTRA_CA_CERTS: c.certFile };
 
   assert.strictEqual(await inside(env, 'https://api.anthropic.com/'), 'ANSWER listed host answered');
   assert.deepStrictEqual(dialed, ['api.anthropic.com:443']);
@@ -56,12 +55,12 @@ test('a client on HTTPS_PROXY reaches a listed host, cannot reach one off the li
 
 test('the front passes each connection to the room\'s forwarder and nothing else', async (t) => {
   const room = net.createServer((s) => s.pipe(s));
-  await new Promise((r) => room.listen(0, '127.0.0.1', r));
+  await new Promise<any>((r) => room.listen(0, '127.0.0.1', r));
   const server = front.createFront({ host: '127.0.0.1', port: room.address().port });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const s = net.connect(server.address().port, '127.0.0.1');
+  await new Promise<any>((r) => server.listen(0, '127.0.0.1', r));
+  const s = net.connect((server.address() as any).port, '127.0.0.1');
   t.after(() => { s.destroy(); server.close(); room.close(); });
-  const echoed = await new Promise((resolve) => { s.once('data', (d) => resolve(String(d))); s.write('page'); });
+  const echoed = await new Promise<any>((resolve) => { s.once('data', (d) => resolve(String(d))); s.write('page'); });
   assert.strictEqual(echoed, 'page');
 });
 

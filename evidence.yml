@@ -115,7 +115,7 @@ kinds:
             bun install --frozen-lockfile --ignore-scripts > /dev/null &&
             HOME="$(mktemp -d)" RELAY_ROLLBACK=1 RELAY_WORLD=office OFFICE_HOOK_URL=http://127.0.0.1:9/hook
             OFFICE_TICKET_TOKEN=probe OFFICE_ROOM_PROBE=1 CLAUDE_CODE_ROOM_PROBE=1
-            bun test --timeout=120000 relay/test/room-env.test.js relay/test/rollback.test.js
+            bun test --timeout=120000 relay/test/room-env.test.ts relay/test/rollback.test.js
             relay/test/restart.test.js relay/test/review-link.test.js
     source: [D-135, D-092]
 

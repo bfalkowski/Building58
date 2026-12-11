@@ -1,15 +1,16 @@
-'use strict';
 // A task's brief goes in while an update waits for a quiet moment (T-299). On 2026-11-15 Autopilot
 // merged T-244 at 15:22 and pulled main, so an update waited for every session to be quiet. It went on
 // and started T-250 at 15:26 while other Devs were in a turn. The relay held the new Dev's brief for
 // the whole wait, and the Dev sat idle until the restart at 16:28. T-266 waited 54 minutes the same
 // way. Now only the restart itself holds a task's brief, as it does a reviewer's first prompt (T-147).
 // Through a real relay, with a fake claude.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, until, sleep } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();

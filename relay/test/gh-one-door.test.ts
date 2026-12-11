@@ -1,13 +1,12 @@
-'use strict';
 // Every gh call the relay makes goes through relay/gh.ts, so it is counted and obeys the budget (T-264).
 // The named exceptions run once, at start, before the door is open.
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 
 const EXCEPTIONS = ['container-setup.ts'];
-const root = path.join(__dirname, '..');
+const root = path.join(import.meta.dirname, '..');
 function files(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = path.join(dir, e.name);

@@ -1,12 +1,13 @@
 // T-45, T-386: the PM sets the order from PM trust rung 3 (Order). From there, the PM's token sets the priority and
 // place of Triage and Ready tickets, and nothing else. Every other session's token gets 403 either way.
-'use strict';
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const H = require('./helpers.js');
 
 const PR = 'https://github.com/o/r/pull/7';
@@ -17,10 +18,10 @@ test('the PM sets priority and order only with the switch on, only in Triage or 
   const R = await H.relay({});
   t.after(R.stop);
   const repo = H.makeRepo(R.home);
-  const start = async (extra) => (await R.call('POST', '/terminals', { cwd: repo, ...extra })).body;
+  const start = async (extra?) => (await R.call('POST', '/terminals', { cwd: repo, ...extra })).body;
   const tokenOf = (s) => H.until(() => { try { return { 'X-Office-Token': H.sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the token');
   const file = async (title, priority) => (await R.call('POST', '/tickets', { title, repo, priority })).body.ticket.id;
-  const ids = {};
+  const ids: Record<string, any> = {};
   for (const title of ['A', 'B', 'C', 'Started', 'Done', 'Rejected']) { ids[title] = await file(title, 'normal'); await H.sleep(5); }
   assert.strictEqual((await R.call('POST', '/tickets/' + ids.Done + '/move', { to: 'done', pr: PR })).status, 200);
   assert.strictEqual((await R.call('POST', '/tickets/' + ids.Rejected + '/move', { to: 'rejected' })).status, 200);
@@ -32,8 +33,8 @@ test('the PM sets priority and order only with the switch on, only in Triage or 
   const pm = await start({ role: 'pm', title: 'PM: an idea' });
   const pmT = await tokenOf(pm);
   const ticket = async (id) => (await R.call('GET', '/tickets/' + id)).body.ticket;
-  const prio = (id, priority, who) => R.call('POST', '/tickets/' + id + '/edit', { priority }, who);
-  const order = (id, where, who) => R.call('POST', '/tickets/' + id + '/order', where, who);
+  const prio = (id, priority, who?) => R.call('POST', '/tickets/' + id + '/edit', { priority }, who);
+  const order = (id, where, who?) => R.call('POST', '/tickets/' + id + '/order', where, who);
   const titles = async () => (await R.call('GET', '/tickets')).body.tickets.map((x) => x.title);
 
   await t.test('off by default: the PM gets 403 and nothing changes', async () => {
@@ -152,7 +153,7 @@ test('the standing PM sets the order even when a newer PM is running', async (t)
   t.after(R.stop);
   const repo = H.makeRepo(R.home);
   const channel = JSON.parse(fs.readFileSync(path.join(H.ROOT, 'office', 'world.json'), 'utf8')).channel;
-  const call = async (method, p, body, token) => {
+  const call = async (method, p, body?, token?) => {
     const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + channel + p, { method, headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Office-Token': token } : { Authorization: 'Bearer test-key' }) }, body: body ? JSON.stringify(body) : undefined });
     return { status: r.status, body: await r.json() };
   };

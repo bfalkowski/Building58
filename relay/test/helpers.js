@@ -67,7 +67,7 @@ function makeRepo(home, name) {
 }
 // A session in a room runs the tests with the room's settings in its shell: RELAY_ROLLBACK, RELAY_WORLD,
 // OFFICE_* and CLAUDE_CODE_*. CI has none of them, so a test relay starts without them, and a test that
-// wants one sets it in extraEnv (T-222, relay/test/room-env.test.js). CLAUDE_CONFIG_DIR goes too, so a test reads the
+// wants one sets it in extraEnv (T-222, relay/test/room-env.test.ts). CLAUDE_CONFIG_DIR goes too, so a test reads the
 // empty .claude under its own HOME, and one that wants plugins sets it itself. relay/test/run.js uses the same list,
 // and so does a test that runs the real hook, or the hook would send its event to the shell's own room.
 const ROOM_VARS = /^(RELAY_|OFFICE_|CLAUDE_CODE_|CLAUDE_CONFIG_DIR$)/;
@@ -108,14 +108,14 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   const base = 'http://127.0.0.1:' + port + '/channels/t';  // not localhost: fetch can try ::1 and stop there
   // Tests that restart a relay check what Bring back does, so the next relay brings nothing back by
   // itself unless a test asks with RELAY_RESUME: '1' (relay/test/restart.test.js). Nor does it start its own
-  // Lead on the room's channel unless a test asks with RELAY_LEAD: '1' (relay/test/lead-at-start.test.js), nor its PM unless a test asks with RELAY_PM_SEAT: '1' (relay/test/pm-seat.test.js). Nothing asks gh about
+  // Lead on the room's channel unless a test asks with RELAY_LEAD: '1' (relay/test/lead-at-start.test.ts), nor its PM unless a test asks with RELAY_PM_SEAT: '1' (relay/test/pm-seat.test.ts). Nothing asks gh about
   // PR comments unless a test sets RELAY_REVIEW_POLL_SECONDS (relay/test/pr-comments.test.js), nor about
-  // PR states for the chat board unless a test sets RELAY_CHAT_POLL_SECONDS (relay/test/chat.test.js), nor git
-  // about origin's main unless a test sets RELAY_MAIN_POLL_SECONDS (relay/test/main-moves.test.js), nor about
+  // PR states for the chat board unless a test sets RELAY_CHAT_POLL_SECONDS (relay/test/chat.test.ts), nor git
+  // about origin's main unless a test sets RELAY_MAIN_POLL_SECONDS (relay/test/main-moves.test.ts), nor about
   // PR checks, so reviews do not wait for a pipeline, unless a test sets RELAY_PIPELINE_POLL_SECONDS (relay/test/pipeline.test.js).
-  // Nothing types the Lead's regular check unless a test sets RELAY_LEAD_CHECK_MS (relay/test/lead-check.test.js).
+  // Nothing types the Lead's regular check unless a test sets RELAY_LEAD_CHECK_MS (relay/test/lead-check.test.ts).
   // The fake claude sends no hooks, so the check that a told session started waits an hour unless a test
-  // sets RELAY_TOLD_CHECK_MS (relay/test/told-stuck-relay.test.js). For the same reason, a second note does not
+  // sets RELAY_TOLD_CHECK_MS (relay/test/told-stuck-relay.test.ts). For the same reason, a second note does not
   // wait for a turn after the first unless a test sets RELAY_TOLD_HOLD_MS (relay/test/told-stuck.test.js).
   // The supervisor runs no rollback check, and so no git of its own, unless a test sets RELAY_ROLLBACK: '1'
   // (relay/test/rollback.test.js), as an office session's shell does.
@@ -161,7 +161,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
       .catch((e) => { stopping = true; child.kill(); throw e; });
   }
   // The relay starts a PR's first review by itself (relay/reviews.ts). Before T-54 only the page did, and
-  // no test opens a page, so a test gets that only when it asks with autoReview (relay/test/auto-review.test.js).
+  // no test opens a page, so a test gets that only when it asks with autoReview (relay/test/auto-review.test.ts).
   if (env.RELAY_TERMINAL === '1' && !(options && options.autoReview)) await call('POST', '/reviews', { auto: false });
   const screen = async (id, ms) => {  // what a page that opens this session now sees in ms (300) of reading
     const ctl = new AbortController();

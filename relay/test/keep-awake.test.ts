@@ -1,17 +1,18 @@
-'use strict';
 // The room keeps the Mac awake while it has work (relay/awake.ts). Here the relay runs a fake caffeinate
 // (relay/test/fake-caffeinate.sh) that logs when it starts and ends. After a wake, a session whose turn the
 // sleep cut off gets one carry-on note, and one waiting on the person gets none.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, sleep, until } = require('./helpers.js');
 
 const FAST = { RELAY_AWAKE_EVERY_MS: '100', RELAY_WAKE_GAP_MS: '800' };
 const logOf = (home) => path.join(home, 'caffeinate.log');
-const env = (home, more) => ({ ...FAST, RELAY_CAFFEINATE: path.join(__dirname, 'fake-caffeinate.sh'), FAKE_CAFFEINATE_LOG: logOf(home), ...(more || {}) });
+const env = (home, more?) => ({ ...FAST, RELAY_CAFFEINATE: path.join(import.meta.dirname, 'fake-caffeinate.sh'), FAKE_CAFFEINATE_LOG: logOf(home), ...(more || {}) });
 const lines = (home) => { try { return fs.readFileSync(logOf(home), 'utf8').split('\n').filter(Boolean); } catch (e) { return []; } };
 const starts = (home) => lines(home).filter((l) => l.startsWith('start'));
 const live = (home) => { const l = lines(home); return starts(home).length - l.filter((x) => x.startsWith('end')).length; };

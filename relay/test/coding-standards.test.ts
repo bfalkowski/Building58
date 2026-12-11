@@ -1,13 +1,14 @@
-'use strict';
 // CODING_STANDARDS.md is the reviewer's, short, and named in the brief of every review (T-999).
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('node:fs');
-const path = require('node:path');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
 const { prBrief, followBrief } = require('../../office/reviews.js');
 
 const PR = 'https://github.com/acme/widgets/pull/51';
-const FILE = path.join(__dirname, '..', '..', 'CODING_STANDARDS.md');
+const FILE = path.join(import.meta.dirname, '..', '..', 'CODING_STANDARDS.md');
 
 test('the file exists and is under 150 lines', () => {
   const lines = fs.readFileSync(FILE, 'utf8').split('\n').length;

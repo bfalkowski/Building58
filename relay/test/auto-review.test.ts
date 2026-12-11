@@ -1,12 +1,13 @@
-'use strict';
 // The relay starts the automatic reviews itself (T-54): the first review of a new PR, and a follow-up
 // review after a push to a reviewed PR. No room page is connected in any of these tests, so the
 // relay alone has to do it.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, makeRepo, until, sleep } = require('./helpers.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -32,7 +33,7 @@ test('the relay starts the first review and the follow-ups, with no page open', 
     sh(repo, 'push', '-qf', origin, 'HEAD:refs/pull/' + pr.split('/').pop() + '/head');
     return sh(repo, 'rev-parse', 'HEAD');
   };
-  const say = (s, event, extra) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  const say = (s, event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
   const opens = (s, pr) => say(s, 'PostToolUse', { pr_url: pr, cwd: repo });
   const pushes = (s) => say(s, 'PostToolUse', { pushed: true });
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;

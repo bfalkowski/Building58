@@ -1,9 +1,10 @@
 // Settings the person changes on the page while the relay runs (relay/config.ts): GET and POST /settings.
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, until, sessionToken, makeRepo } = require('./helpers.js');
 
 const value = (body, name) => body.settings.find((s) => s.name === name);

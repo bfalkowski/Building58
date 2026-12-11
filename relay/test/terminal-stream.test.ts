@@ -1,8 +1,9 @@
 // A page that opens a session's stream gets each piece of output once, even when it opens while the
 // relay is still holding the newest output for its next batch.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
 const { relay, sleep, until } = require('./helpers.js');
 const { REPLAY } = require('../replay.ts');
 

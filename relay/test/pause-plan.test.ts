@@ -1,9 +1,8 @@
 // The Pause's pure parts (relay/pause-plan.ts): a time a person types, and the reset time in Claude Code's
 // usage-limit message.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const plan = require('../pause-plan.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import * as plan from '../pause-plan.ts';
 
 const at = (y, mo, d, h, mi) => new Date(y, mo - 1, d, h, mi).getTime();
 const now = at(2026, 12, 1, 14, 30);

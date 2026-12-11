@@ -1,6 +1,6 @@
 // Trust level 5 on the room page (T-161, relay/test/browser/page.js, WebGL off). At level 5 a Lead keeps
 // two switches on, Let the Lead move the board and Let the Lead stop sessions, and the relay narrows them
-// while Autopilot is on (relay/test/level-5-lead.test.js). Level 5 needs no Lead, so with none it is still
+// while Autopilot is on (relay/test/level-5-lead.test.ts). Level 5 needs no Lead, so with none it is still
 // level 5, not custom.
 'use strict';
 const assert = require('node:assert');

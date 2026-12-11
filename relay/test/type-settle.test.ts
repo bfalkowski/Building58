@@ -1,7 +1,7 @@
 // RELAY_TYPE_SETTLE_MS: a value from 1 to 60000 is kept; anything else means 300.
-const test = require('node:test');
-const assert = require('node:assert');
-const { typeSettle } = require('../terminal.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import { typeSettle } from '../terminal.ts';
 
 test('the settle time keeps 1 to 60000 and falls back to 300', () => {
   assert.strictEqual(typeSettle('1500'), 1500);

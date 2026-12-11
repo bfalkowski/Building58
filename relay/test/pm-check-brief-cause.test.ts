@@ -1,8 +1,7 @@
 // T-519: the PM check brief tells the PM to check the cause a ticket names and to doubt a moved ticket's date.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const { checkBrief } = require('../pm-check-brief.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import { checkBrief } from '../pm-check-brief.ts';
 
 test('the check brief names the cause check and the moved ticket date', () => {
   const t = { id: '225', status: 'ready', title: 'A ticket', body: 'Do it.' };

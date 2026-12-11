@@ -1,11 +1,12 @@
-'use strict';
 // Auto mode refused a room session's tool call (1261). On 2026-12-06 a reviewer's node relay/ticket.ts verdict merge
 // was denied twice, it stopped as told, and the review never posted. Sessions now carry an allow rule for the room's
 // own tool, the PermissionDenied hook event puts a refusal on Needs you with the session and the command, and
 // Autopilot stops waiting on a reviewer that is idle with no review.
-const test = require('node:test');
-const assert = require('node:assert');
-const path = require('path');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import path from 'path';
 const { relay, makeRepo, until } = require('./helpers.js');
 const { summarize, hookSettings } = require('../office-hook.ts');
 const { listOf, KINDS } = require('../needs-you-plan.ts');
@@ -50,7 +51,7 @@ test('through a real relay: a refusal shows on Needs you with the command, a new
   const hook = async (event) => { await R.hook({ session_id: s.sessionId.slice(0, 12), ...event }); };
   const needs = async () => (await R.call('GET', '/needs-you')).body.items;
   const screen = await until(async () => { const o = await R.screen(s.id); return o.includes('--settings') && o; }, 'the session command line');
-  const relayDir = path.resolve(__dirname, '..');
+  const relayDir = path.resolve(import.meta.dirname, '..');
   assert.ok(screen.includes('Bash(node relay/ticket.ts:*)'), 'the relative rule');
   assert.ok(screen.replace(/\s+/g, '').includes(('Bash(node ' + path.join(relayDir, 'ticket.ts') + ':*)').replace(/\s+/g, '')), 'the rule with this relay\'s own path');
 

@@ -1,18 +1,17 @@
-'use strict';
 // The egress proxy (relay/egress-proxy.ts): CONNECT to a listed host on 443 is tunneled; any other host is
 // tunneled and logged "would refuse" in log mode, and answered 403 and logged in enforce mode. Its lines reach
 // the relay's log (relay/egress-tail.ts), and compose.yaml sends the room's HTTPS through it.
-const fs = require('fs');
-const net = require('net');
-const { spawn } = require('child_process');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
-const proxy = require('../egress-proxy.ts');
-const tail = require('../egress-tail.ts');
+import fs from 'fs';
+import net from 'net';
+import { spawn } from 'child_process';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
+import * as proxy from '../egress-proxy.ts';
+import * as tail from '../egress-tail.ts';
 
-const ROOT = path.join(__dirname, '..', '..');
+const ROOT = path.join(import.meta.dirname, '..', '..');
 const HOSTS = new Set(['api.anthropic.com', 'github.com']);
 const open = new Set();
 const track = (s) => { open.add(s); s.on('close', () => open.delete(s)); return s; };
@@ -21,16 +20,16 @@ const closeAll = (...servers) => { for (const s of open) s.destroy(); for (const
 async function start(opts) {
   const lines = [], dialed = [];
   const echo = net.createServer((s) => { track(s); s.pipe(s); });
-  await new Promise((r) => echo.listen(0, '127.0.0.1', r));
+  await new Promise<any>((r) => echo.listen(0, '127.0.0.1', r));
   const connect = (port, host) => { dialed.push(host + ':' + port); return net.connect(echo.address().port, '127.0.0.1'); };
   const server = proxy.createProxy(Object.assign({ hosts: HOSTS, connect, write: (l) => lines.push(l) }, opts));
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  await new Promise<any>((r) => server.listen(0, '127.0.0.1', r));
   const close = () => closeAll(server, echo);
-  return { port: server.address().port, lines, dialed, close };
+  return { port: (server.address() as any).port, lines, dialed, close };
 }
 
 function connectVia(port, authority) {
-  return new Promise((resolve) => {
+  return new Promise<any>((resolve) => {
     const s = track(net.connect(port, '127.0.0.1', () => s.write('CONNECT ' + authority + ' HTTP/1.1\r\nHost: ' + authority + '\r\n\r\n')));
     let got = '';
     s.on('data', (d) => {
@@ -97,8 +96,8 @@ test('a plain request gets 405', async () => {
 
 test('an upstream that cannot be reached gives 502, not a hang', async () => {
   const server = proxy.createProxy({ hosts: HOSTS, enforce: true, connect: () => net.connect(1, '127.0.0.1') });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  assert.strictEqual((await connectVia(server.address().port, 'github.com:443')).status, 502);
+  await new Promise<any>((r) => server.listen(0, '127.0.0.1', r));
+  assert.strictEqual((await connectVia((server.address() as any).port, 'github.com:443')).status, 502);
   closeAll(server);
 });
 
@@ -122,7 +121,7 @@ test('a refusal written to the log file reaches the follower, once, and the file
   fs.writeFileSync(file, 'old line\n');
   const got = [];
   let wake;
-  const next = () => new Promise((r) => { wake = r; });
+  const next = () => new Promise<any>((r) => { wake = r; });
   const f = tail.follow(file, (l) => { got.push(l); wake && wake(); });
   const write = proxy.fileLog(file, 60);
   let pending = next();
@@ -146,7 +145,7 @@ test('a line that no file system event announces still reaches the follower', as
   fs.writeFileSync(real, '');
   fs.symlinkSync(real, path.join(dir, 'refused.log'));
   let heard;
-  const line = new Promise((resolve) => { heard = resolve; });
+  const line = new Promise<any>((resolve) => { heard = resolve; });
   const f = tail.follow(path.join(dir, 'refused.log'), (l) => heard(l));
   fs.appendFileSync(real, 'a refusal the folder never hears of\n');
   await line;
@@ -169,7 +168,7 @@ test('compose.yaml sends the room through the egress service, which holds no tok
   assert.match(fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8'), /install -d -o node -g node [^\n]*\/home\/node\/egress/);
 });
 
-const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+const freePort = () => new Promise<any>((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 
 test('the room forwarder prints a line the proxy appends to EGRESS_LOG in its own output', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'egress-'));
@@ -179,7 +178,7 @@ test('the room forwarder prints a line the proxy appends to EGRESS_LOG in its ow
   let out = '';
   const waiting = [];
   const check = () => { for (const w of waiting.slice()) if (out.includes(w.text)) { waiting.splice(waiting.indexOf(w), 1); w.resolve(); } };
-  const saw = (text) => new Promise((resolve) => { waiting.push({ text, resolve }); check(); });
+  const saw = (text) => new Promise<any>((resolve) => { waiting.push({ text, resolve }); check(); });
   child.stdout.on('data', (d) => { out += d; check(); });
   try {
     await saw('Forwarding port');
@@ -187,6 +186,6 @@ test('the room forwarder prints a line the proxy appends to EGRESS_LOG in its ow
     await saw('Egress: would refuse wiring.example:443');
   } finally {
     child.kill('SIGTERM');
-    await new Promise((r) => child.once('exit', r));
+    await new Promise<any>((r) => child.once('exit', r));
   }
 });

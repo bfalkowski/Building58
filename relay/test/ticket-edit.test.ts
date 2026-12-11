@@ -2,25 +2,26 @@
 // or Ready, with the limits of filing one. A worker's or reviewer's token gets 403, and nobody edits a
 // ticket once it has started. Priority still needs the PM's or the Lead's switch. Each edit is in the
 // ticket's history.
-'use strict';
-const { execFileSync, spawnSync } = require('child_process');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync, spawnSync } from 'child_process';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 const H = require('./helpers.js');
 
 const PR = 'https://github.com/o/r/pull/7';
-const CLI = path.join(__dirname, '..', 'ticket.ts');
+const CLI = path.join(import.meta.dirname, '..', 'ticket.ts');
 
 test('who can edit a ticket, and in which state', async (t) => {
   const R = await H.relay({});
   t.after(R.stop);
   const repo = H.makeRepo(R.home);
-  const start = async (extra) => (await R.call('POST', '/terminals', { cwd: repo, ...extra })).body;
+  const start = async (extra?) => (await R.call('POST', '/terminals', { cwd: repo, ...extra })).body;
   const talk = async (s) => { await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: s.sessionId.slice(0, 12), title: '' }); await H.sleep(200); };
   const tokenOf = (s) => H.until(() => { try { return { 'X-Office-Token': H.sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the token');
   const file = async (title) => (await R.call('POST', '/tickets', { title, repo, body: 'The first words.', priority: 'normal' })).body.ticket.id;
-  const ids = {};
+  const ids: Record<string, any> = {};
   for (const title of ['A', 'B', 'Started', 'Done', 'Rejected']) { ids[title] = await file(title); await H.sleep(5); }
   assert.strictEqual((await R.call('POST', '/tickets/' + ids.Done + '/move', { to: 'done', pr: PR })).status, 200);
   assert.strictEqual((await R.call('POST', '/tickets/' + ids.Rejected + '/move', { to: 'rejected' })).status, 200);
@@ -32,7 +33,7 @@ test('who can edit a ticket, and in which state', async (t) => {
   const leadT = await tokenOf(lead), workerT = await tokenOf(worker), reviewerT = await tokenOf(reviewer), pmT = await tokenOf(pm);
   ids.T = (await R.call('POST', '/tickets', { title: 'In triage', body: 'From a worker.', priority: 'normal', kind: 'feature' }, workerT)).body.ticket.id;
   const ticket = async (id) => (await R.call('GET', '/tickets/' + id)).body.ticket;
-  const edit = (id, changes, who) => R.call('POST', '/tickets/' + id + '/edit', changes, who);
+  const edit = (id, changes, who?) => R.call('POST', '/tickets/' + id + '/edit', changes, who);
   const edits = async (id) => (await ticket(id)).history.filter((h) => h.stage === 'edited');
   const words = (x) => [x.title, x.body, x.priority];
 
