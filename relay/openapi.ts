@@ -1,7 +1,7 @@
 // Builds docs/openapi.json, the relay's API as an OpenAPI 3.1 document, from the route tables in
 // relay/api-routes.json, the one place the routes are described. The document
 // carries a fixed version, since no pull request counts a version. bun run openapi writes the file, and
-// relay/test/openapi.test.js checks that the file is what this builds, that each route in it answers,
+// relay/test/openapi.test.ts checks that the file is what this builds, that each route in it answers,
 // and that real answers fit their schemas (docs/constitution.md, article 15).
 // Each operation's tag comes from the first part of its path, and TAGS gives each one the name and
 // line the docs show, so a new group of routes needs its own entry there.

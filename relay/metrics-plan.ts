@@ -99,7 +99,7 @@ function take(store, now, desks, room) {
 const SKILL_ROLES = ['lead', 'dev', 'reviewer', 'pm', 'manager', 'coo', 'security'];
 const stepsOf = (x) => (x && Array.isArray(x.asked) && Array.isArray(x.ran) ? { asked: x.asked.filter((n) => typeof n === 'string').slice(0, 20), ran: x.ran.filter((n) => typeof n === 'string').slice(0, 20), pr: !!x.pr, review: !!x.review, owes: !!x.owes, verify: !!x.owes && !!x.verify } : null);
 const namesOf = (x) => { const out: Record<string, any> = {}; if (x && typeof x === 'object') for (const k of Object.keys(x).slice(0, 30)) { const v = Math.floor(Number(x[k])); if (v > 0 && /^[\w.:-]{1,100}$/.test(k)) skillSteps.put(out, k, v); } return out; };
-function noteSkills(store, session, role, at, calls, steps, ticket, names) {
+function noteSkills(store, session, role, at, calls, steps?, ticket?, names?) {
   const id = idOf(session);
   if (!id || !SKILL_ROLES.includes(role) || !Number.isFinite(at)) return false;
   const n = Math.max(0, Math.floor(Number(calls) || 0));

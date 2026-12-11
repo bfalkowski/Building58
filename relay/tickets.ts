@@ -3,7 +3,7 @@
 // (relay/tasks.ts), which brings the checkout and the worker. One exception to Triage, the red-main rule (relay/main-red-plan.ts
 // namedBy): while main is red, a session's ticket of kind jam or flaky that names a test, or the file of a test, that the newest
 // red run on the ticket's repo and base failed is Ready and approved, with a note that says so, and Autopilot starts it first.
-// See relay/test/main-red-rule.test.js.
+// See relay/test/main-red-rule.test.ts.
 //
 // In the GitHub store a started ticket has builtFrom: { at, changed }, the time of the text its Dev was briefed
 // with and which of title and body the issue has changed since. POST /tickets/{id}/send-change (the person only)

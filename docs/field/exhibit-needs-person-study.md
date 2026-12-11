@@ -46,8 +46,8 @@ well. Call: real, false alarm, or cannot tell.
 | 552 | tests-before-after failed. handover-clears-relay.test.js, "a PR handed over for red CI comes back when CI is green on a newer head", failed, flaky 1 on the head. | PR 589 (2.4 hours later) deleted the test because it times out under load. | False alarm. |
 | 614 | failing-before missing. Only a browser test changed (sessions.test.js). | None found. PR 949 measured typing again and found nothing left to fix in the batching. | False alarm. The check cannot run browser tests. The PR body shows the batching test failing on main. |
 | 637 | failing-before missing. Only a browser test changed (manager-office.test.js). | None. Ticket 1031 (5 days later) names the same test as flaky on main, but no PR fixed it in 7 days. | False alarm. The check cannot run browser tests. |
-| 712 | tests-before-after failed. autopilot.test.js, "a Dev whose turn ends without merging main is asked once more, then the person decides". The base passed. | No fix for 712. Ticket 1030 (the next day) names this test as flaky on a loaded CI machine. | False alarm. This is the least sure call: 712 touches relay/main-moves.ts, and I did not run the test myself. Its earlier head passed all tests, which fits a flake. |
-| 754 | tests-before-after failed. floor.test.js, "while the Dev works on its open PR, a merge waits for it". Base passed. | PR 776 fixed the test (see below). | False alarm. |
+| 712 | tests-before-after failed. autopilot.test.ts, "a Dev whose turn ends without merging main is asked once more, then the person decides". The base passed. | No fix for 712. Ticket 1030 (the next day) names this test as flaky on a loaded CI machine. | False alarm. This is the least sure call: 712 touches relay/main-moves.ts, and I did not run the test myself. Its earlier head passed all tests, which fits a flake. |
+| 754 | tests-before-after failed. floor.test.ts, "while the Dev works on its open PR, a merge waits for it". Base passed. | PR 776 fixed the test (see below). | False alarm. |
 | 759 | Same floor test. Base also red. | PR 776. | False alarm. |
 | 760 | Same floor test. Base also red. | PR 776. | False alarm. |
 | 761 | Same floor test, and one more floor test. Base also red on both. | PR 776. | False alarm. |
@@ -62,7 +62,7 @@ well. Call: real, false alarm, or cannot tell.
 | 775 | Same floor test. Base also red. | PR 776. | False alarm. |
 | 777 | Same floor test. Base also red. | PR 776. | False alarm. |
 | 780 | Same floor test. Base also red. | PR 776 merged 43 minutes before 780, but 780's head did not hold it. | False alarm. |
-| 914 | tests-before-after failed. The same autopilot.test.js test as 712. Base also red. | Ticket 1030 names the test as flaky. | False alarm. |
+| 914 | tests-before-after failed. The same autopilot.test.ts test as 712. Base also red. | Ticket 1030 names the test as flaky. | False alarm. |
 
 The 15 floor PRs (754 to 780) merged on 30 November. The floor test waited a fixed 150 ms for a state
 change. Commit cf962de, in PR 776, changed it to wait for the state. Each of the 15 passed the pipeline

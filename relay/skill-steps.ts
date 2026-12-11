@@ -39,7 +39,7 @@ const OWES_VERIFY = /^(office|relay)\/(?!test\/|baked\/).+/;
 const put = (obj, key, value) => Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true });
 const bump = (obj, key, by) => put(obj, key, (Object.hasOwn(obj, key) ? obj[key] : 0) + by);
 
-function owesVerify(file, root) {
+function owesVerify(file, root?) {
   let rel = String(file);
   if (path.isAbsolute(rel)) {
     if (!root) return false;

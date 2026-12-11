@@ -33,7 +33,7 @@ function lookOrder(list, tickets, owedAt) {
 
 const baseOf = (task) => (task && task.base) || 'main';
 type Step = { act: string; why?: string; for?: string; reason?: string; [more: string]: any };
-function forPr(pr, files, verdict, rounds, maxRounds, devGone, exhibit?, noReview?, base?): Step {
+function forPr(pr, files, verdict, rounds, maxRounds, devGone?, exhibit?, noReview?, base?): Step {
   if (!pr) return { act: 'wait', why: 'GitHub has not answered about the PR yet.' };
   if (pr.state === 'MERGED') return { act: 'done', why: 'The PR merged.' };
   if (pr.state === 'CLOSED') return { act: 'person', reason: 'pr-closed', why: 'The PR was closed without merging.' };
@@ -186,7 +186,7 @@ const allowed = (t, only) => !only || only.includes(t.id) || (Array.isArray(t.la
 const approved = (t) => ('approvedBy' in t ? t.approvedBy === 'you' : t.createdBy === 'you');
 const unsettled = (t, all) => (t.blockedBy || []).filter((id) => { const b = all.find((x) => x.id === id); return !b || b.status !== 'done'; });
 const startableOf = (all, hasTask, only) => boardOrder(all.filter((t) => t.status === 'ready' && t.repo && approved(t) && !unsettled(t, all).length && !heldBack(t, all) && !hasTask(t) && allowed(t, only)));
-function nextTicket(all, hasTask, only, prefer) {
+function nextTicket(all, hasTask, only, prefer?) {
   const startable = startableOf(all, hasTask, only);
   return (prefer && startable.find((t) => t.id === prefer)) || startable[0] || null;
 }
@@ -227,7 +227,7 @@ function verdictOf(text) {
   const all = [...text.matchAll(new RegExp(VERDICT.source, 'gi'))];
   return all.length ? all[all.length - 1][1].toLowerCase() : null;
 }
-function whyNotReview(body, kind) {
+function whyNotReview(body, kind?) {
   const text = String(body || '');
   const said = verdictOf(text);
   if (!said) return 'it has no verdict line';
@@ -236,7 +236,7 @@ function whyNotReview(body, kind) {
   return checked.length >= MIN_CHECKED ? null : 'it has too few words on what was checked';
 }
 const emptyNote = (number, fault, again) => 'The review of PR ' + number + ' came back empty: ' + (fault || 'it has no verdict line, a verdict that differs from the one recorded, or too few words on what was checked') + ', so it does not count. ' + (again ? 'A new review starts.' : 'The person decides.');
-const countsAsReview = (body, kind) => whyNotReview(body, kind) === null;
+const countsAsReview = (body, kind?) => whyNotReview(body, kind) === null;
 
 function reviewPostFor(comments, { login, since, commit, kind }) {
   let found = null, foundAt = -Infinity;

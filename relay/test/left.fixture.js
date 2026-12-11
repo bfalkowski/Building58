@@ -1,4 +1,4 @@
-// Not a test file of the suite (relay/test/run.js runs only *.test.js). relay/test/browser-budget.test.js
+// Not a test file of the suite (relay/test/run.js runs only *.test.js). relay/test/browser-budget.test.ts
 // runs it to show a file that ends while a process of its own group runs on, as a Chromium does after
 // a file that never closed its browser, leaves nothing running.
 'use strict';

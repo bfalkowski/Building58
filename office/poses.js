@@ -1,6 +1,6 @@
 // The people's poses, and the route an arm takes at a desk. Plain data and functions, so the
 // tests can run them. Loaded by office/index.html before office.js, and by
-// relay/test/poses.test.js with require.
+// relay/test/poses.test.ts with require.
 (function () {
   'use strict';
   const POSE = {

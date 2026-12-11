@@ -72,7 +72,7 @@ kinds:
     match: ["docs/**", "**/*.md"]
     risk: low
     needs:
-      - probe: { name: openapi, run: "bun install --frozen-lockfile --ignore-scripts && bun relay/test/run.js relay/test/openapi.test.js" }
+      - probe: { name: openapi, run: "bun install --frozen-lockfile --ignore-scripts && bun relay/test/run.js relay/test/openapi.test.ts" }
 
   # Flaky tests: 5 labeled defects (category "flaky test"). A sixth, D-066, review saw and left
   # for later, so it is a deferral and not in source. Each was a test that raced a timer or a
@@ -115,8 +115,8 @@ kinds:
             bun install --frozen-lockfile --ignore-scripts > /dev/null &&
             HOME="$(mktemp -d)" RELAY_ROLLBACK=1 RELAY_WORLD=office OFFICE_HOOK_URL=http://127.0.0.1:9/hook
             OFFICE_TICKET_TOKEN=probe OFFICE_ROOM_PROBE=1 CLAUDE_CODE_ROOM_PROBE=1
-            bun test --timeout=120000 relay/test/room-env.test.ts relay/test/rollback.test.js
-            relay/test/restart.test.js relay/test/review-link.test.js
+            bun test --timeout=120000 relay/test/room-env.test.ts relay/test/rollback.test.ts
+            relay/test/restart.test.ts relay/test/review-link.test.ts
     source: [D-135, D-092]
 
   # Needs you: 2 labeled defects (category "Stale state"), both from PR 48, which made the Needs

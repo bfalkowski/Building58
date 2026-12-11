@@ -34,7 +34,7 @@ const files = require('./store.ts');
 const run = (cmd, args, ms?) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: ms || 20000 }).trim();
 const said = (e) => oneLine((e && (e.stderr || e.message)) || e, 200);
 
-function claudeConfig(env, trusted) {
+function claudeConfig(env, trusted?) {
   const dir = env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
   const file = path.join(dir, '.claude.json');
   const config = files.load(file, {}, files.isRecord);
