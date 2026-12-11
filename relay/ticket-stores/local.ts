@@ -1,5 +1,5 @@
 // The ticket store: a JSON file on this computer. To use a real tracker instead, write a module
-// with the same shape and start the relay with RELAY_TICKET_STORE=/path/to/it.js.
+// with the same shape and start the relay with RELAY_TICKET_STORE=/path/to/it.ts.
 //
 // A store exports open(), which returns an object with these methods. All return promises, since
 // a real tracker is across a network. `project` is the relay's channel: map it to whatever the
@@ -17,15 +17,14 @@
 // A ticket: { id, title, body, status, priority, repo, base, createdBy, blockedBy: [id], createdAt, updatedAt }
 // A store only keeps tickets. The rules about them are in relay/tickets.ts, and the checkout and
 // worker doing one are in relay/tasks.ts, so none of that has to move when the store does.
-'use strict';
-const state = require('../state.ts');
-const files = require('../store.ts');
-const { claim } = require('../lockfile.ts');
+import * as state from '../state.ts';
+import * as files from '../store.ts';
+import { claim } from '../lockfile.ts';
 
 function open(options) {
   const file = (options && options.file) || state.file('tickets.json', 'RELAY_TICKETS_FILE');
   const owns = claim(file);
-  const data = new Map(Object.entries(files.load(file, {}, files.isRecord)));
+  const data = new Map<string, { next: number, tickets: any[] }>(Object.entries(files.load(file, {}, files.isRecord) as Record<string, any>));
   const projectOf = (p) => { if (!data.has(p)) data.set(p, { next: 1, tickets: [] }); return data.get(p); };
   function save() {
     if (!owns) return;
@@ -53,4 +52,4 @@ function open(options) {
     }
   };
 }
-module.exports = { open };
+export { open };

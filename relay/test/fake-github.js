@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// Stands in for `gh api` with the few GitHub issue routes relay/ticket-stores/github.js calls, so its
+// Stands in for `gh api` with the few GitHub issue routes relay/ticket-stores/github.ts calls, so its
 // tests need no network. FAKE_GITHUB_DIR holds state.json (the repos' issues and labels) and calls.log.
 // Write { "fail": "message" } to fail.json to make every call fail, and add "match": "text" to fail
 // only the calls whose arguments hold that text. Write { "number": 1, "when": "before" or "after", "edit": {...}

@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const github = require('../ticket-stores/github.js');
+const github = require('../ticket-stores/github.ts');
 const { move, refolder, fieldsOf } = require('../move-tickets.ts');
 
 const fakeGh = path.join(__dirname, 'fake-github.js');

@@ -31,7 +31,7 @@
 // roles are the roles whose skills are not installed, commands install them (with docker compose exec in a container), and differs
 // are plugins installed at another version or commit than plugins.json pins, each side as { version, commit }.
 // A main is one base branch whose latest CI run failed (relay/main-ci.ts): { name, branch, run: { workflow, sha, url, conclusion } }.
-// A write is one ticket whose last write to the GitHub ticket store failed (relay/ticket-stores/github.js):
+// A write is one ticket whose last write to the GitHub ticket store failed (relay/ticket-stores/github.ts):
 // { id, what, message, inMs }, where message is what GitHub said and inMs is the time to the next try.
 // leadStuck is the items the Lead named on three passes in a row without acting: { item, why, passes }.
 // triage is the tickets in Triage: [{ id, title }] (relay/tickets.ts triagedOf).

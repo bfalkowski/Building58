@@ -1,5 +1,5 @@
 // A ticket store on GitHub issues, through `gh api`, so it uses your gh login and needs no new key.
-// It is off unless the relay starts with RELAY_TICKET_STORE=relay/ticket-stores/github.js.
+// It is off unless the relay starts with RELAY_TICKET_STORE=relay/ticket-stores/github.ts.
 //
 // RELAY_TICKET_REPO says which repo keeps a channel's tickets:
 //   RELAY_TICKET_REPO=owner/repo                       the room channel
@@ -74,15 +74,14 @@
 // { id, what, message, tries, at, nextAt }, where message is what GitHub said. A write that goes through clears it,
 // and so does a read of the issue that shows what the write wanted, such as an issue closed by hand, or that comes
 // after the wait. The tries are kept until a write goes through, so the next failure waits longer still.
-'use strict';
-const { keepLines, oneLine, noHidden } = require('../clean.ts');
-const { execFileSync } = require('child_process');
-const door = require('../gh.ts');
-const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
-const state = require('../state.ts');
-const { likelyTwins } = require('../ticket-twins.ts');
+import { keepLines, oneLine, noHidden } from '../clean.ts';
+import { execFileSync } from 'child_process';
+import * as door from '../gh.ts';
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import * as state from '../state.ts';
+import { likelyTwins } from '../ticket-twins.ts';
 
 const STATUS_LABELS = { triage: 'office:triage', ready: 'office:ready', started: 'office:started' };
 const PRIORITIES = ['high', 'normal', 'low'];
@@ -123,7 +122,7 @@ function open(options) {
   const repoOf = (project) => map.get(project) || null;
   const RETRY = msOf(o.retryMs, 'RELAY_TICKET_RETRY_MS', 15000), CAP = msOf(o.retryCapMs, 'RELAY_TICKET_RETRY_CAP_MS', 300000);
   const clock = o.now || Date.now;
-  const FOLDER = o.folder || process.env.RELAY_TICKET_FOLDER || path.resolve(__dirname, '..', '..');
+  const FOLDER = o.folder || process.env.RELAY_TICKET_FOLDER || path.resolve(import.meta.dirname, '..', '..');
   const DIRS = String(o.reposDir || process.env.RELAY_REPOS_DIR || path.dirname(FOLDER)).split(/[,:]/).filter(Boolean).map((d) => path.resolve(d));
   const origins = new Map();
   function originOf(folder) {
@@ -184,14 +183,14 @@ function open(options) {
     return said ? ' (' + said + ')' : '';
   }
 
-  async function api(method, route, input, paginate, signal) {
+  async function api(method, route, input?, paginate?, signal?) {
     const args = ['api', '--method', method, route, ...(input ? ['--input', '-'] : []), ...(paginate ? ['--paginate', '--slurp'] : [])];
     const r = await door.exec(args, { cmd: o.gh, input: input ? JSON.stringify(input) : '', signal });
     if (r.err) {
       if (r.err.code === 'ENOENT') throw new Error('Could not run gh: ' + r.err.message);
       const err = r.stderr, m = /HTTP (\d{3})/.exec(err);
       const said = problemsOf(r.stdout);
-      const e = new Error('gh api ' + method + ' ' + route + ': ' + (err.trim() || 'exit ' + (r.err.code || r.err.signal)) + said);
+      const e: any = new Error('gh api ' + method + ' ' + route + ': ' + (err.trim() || 'exit ' + (r.err.code || r.err.signal)) + said);
       e.status = m ? Number(m[1]) : 0;
       e.github = err.trim().replace(/^gh: /, '') + said;
       throw e;
@@ -247,7 +246,7 @@ function open(options) {
     return notes.map(copy);
   }
 
-  function ticketOf(issue, blockers, notes) {
+  function ticketOf(issue, blockers, notes?) {
     let mine = null;
     try { mine = trusted(noteOf(issue.body), issue.number); } catch (e) { /* a note that cannot be checked is not read */ }
     const note = mine || { repo: FOLDER, createdBy: issue.user && issue.user.login ? clean(issue.user.login).slice(0, 39) + ' on GitHub' : 'GitHub' };
@@ -278,7 +277,7 @@ function open(options) {
   const blockerReads = new Map();
   const stampOf = (issue) => { const s = issue.issue_dependencies_summary || {}; return [issue.updated_at, s.total_blocked_by, s.blocked_by].join(' '); };
   const remember = (repo, issue, blockers) => { blockerReads.set(repo + ' #' + issue.number, { stamp: stampOf(issue), blockers: blockers.slice() }); return blockers; };
-  async function blockersOf(repo, issue, fresh) {
+  async function blockersOf(repo, issue, fresh?) {
     const s = issue.issue_dependencies_summary;
     if (s && !s.total_blocked_by && !s.blocked_by) return remember(repo, issue, []);
     const read = blockerReads.get(repo + ' #' + issue.number);
@@ -312,7 +311,7 @@ function open(options) {
   const keep = (project, t) => { const c = cacheOf(project); c.seen.add(t.id); c.tickets.set(t.id, t); c.wrote.set(t.id, ++c.writes); c.wroteAt.set(t.id, Date.now()); return shown(c, t); };
   const sorted = (c) => [...c.tickets.values()].sort((a, b) => Number(a.id) - Number(b.id)).map((t) => shown(c, t));
 
-  function refresh(project, repo, signal) {
+  function refresh(project, repo, signal?) {
     const c = cacheOf(project);
     const running = c.refreshing || begin(project, repo);
     c.readers++;
@@ -422,7 +421,7 @@ function open(options) {
     if (STATUS_LABELS[ticket.status]) next.push(STATUS_LABELS[ticket.status]);
     next.push('office:priority-' + (PRIORITIES.includes(ticket.priority) ? ticket.priority : 'normal'));
     if (kind) next.push(KIND_PREFIX + kind);
-    const note = {};
+    const note: Record<string, any> = {};
     for (const [k, v] of Object.entries(ticket)) if (!NATIVE.includes(k)) note[k] = k === 'repo' ? nameOf(v) : v;
     if (extra.length) note.blockedBy = extra;
     const closed = ticket.status === 'done' || ticket.status === 'rejected';
@@ -437,7 +436,7 @@ function open(options) {
   const whatOf = (changes, n) => (changes.status === 'done' || changes.status === 'rejected' ? 'close' : changes.status ? 'move' : 'update') + ' issue #' + n;
   const secondsTo = (at) => { const s = Math.max(1, Math.ceil((at - clock()) / 1000)); return s < 120 ? s + (s === 1 ? ' second' : ' seconds') : Math.round(s / 60) + ' minutes'; };
   function waiting(f) {
-    const e = new Error('The relay could not ' + f.what + ' on GitHub: ' + f.message + ' Its next try is in ' + secondsTo(f.nextAt) + '.');
+    const e: any = new Error('The relay could not ' + f.what + ' on GitHub: ' + f.message + ' Its next try is in ' + secondsTo(f.nextAt) + '.');
     e.waits = true;
     return e;
   }
@@ -581,4 +580,4 @@ function open(options) {
     return keep(project, ticketOf(after, remember(repo, after, want.filter((b) => !extra.includes(b)).map(Number)), held));
   }
 }
-module.exports = { open, repos };
+export { open, repos };

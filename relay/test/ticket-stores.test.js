@@ -5,7 +5,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 const contract = require('./ticket-store-contract.js');
-const local = require('../ticket-stores/local.js');
+const local = require('../ticket-stores/local.ts');
 const memory = require('./memory-store.js');
 const { until } = require('./helpers.js');
 
@@ -33,12 +33,12 @@ test('local: an unreadable file is kept aside, not written over', async () => {
 });
 
 // The GitHub store, on a fake gh that keeps issues in a folder.
-const github = require('../ticket-stores/github.js');
+const github = require('../ticket-stores/github.ts');
 const fakeGh = path.join(__dirname, 'fake-github.js');
 function onGithub() {
   const d = fs.mkdtempSync(path.join(dir, 'github-'));
   process.env.FAKE_GITHUB_DIR = d;
-  const s = github.open({ repo: 'p=o/r', gh: fakeGh, folder: '/home/repo', keyFile: path.join(d, 'key') });
+  const s = /** @type {any} */ (github.open({ repo: 'p=o/r', gh: fakeGh, folder: '/home/repo', keyFile: path.join(d, 'key') }));
   s.state = () => JSON.parse(fs.readFileSync(path.join(d, 'state.json'), 'utf8'))['o/r'];
   s.dir = d;
   return s;
@@ -256,7 +256,7 @@ test('github: a 422 names the field and code GitHub refused, and no secret', asy
   const s = onGithub();
   const t = await s.create('p', { title: 'A', body: 'B', status: 'ready', priority: 'normal', repo: '/r', createdBy: 'you', blockedBy: [] });
   fs.writeFileSync(path.join(s.dir, 'fail.json'), JSON.stringify({ status: 422, fail: 'Validation Failed', match: 'PATCH', errors: [{ resource: 'Issue', field: 'state_reason', code: 'inv\nalid', token: 'ghp_secret' }] }));
-  await assert.rejects(s.update('p', t.id, { status: 'done' }), (e) => /Validation Failed \(HTTP 422\)/.test(e.message) && /field state_reason code inv alid/.test(e.message.split('\n').slice(-1)[0]) && e.message.split('\n').length === 1 && !/ghp_secret/.test(e.message));
+  await assert.rejects(s.update('p', t.id, { status: 'done' }), (/** @type {any} */ e) => /Validation Failed \(HTTP 422\)/.test(e.message) && /field state_reason code inv alid/.test(e.message.split('\n').slice(-1)[0]) && e.message.split('\n').length === 1 && !/ghp_secret/.test(e.message));
 });
 
 test('github: a note another key signed is kept as it is, so a lost key cannot rewrite the repo and base', async () => {
@@ -290,7 +290,7 @@ test('github: a create that fails part way leaves no ticket and no open issue', 
 function failingPatches(clock) {
   const d = fs.mkdtempSync(path.join(dir, 'github-'));
   process.env.FAKE_GITHUB_DIR = d;
-  const s = github.open({ repo: 'p=o/r', gh: fakeGh, folder: '/home/repo', keyFile: path.join(d, 'key'), now: () => clock.at, retryMs: 15000, retryCapMs: 300000, cacheMs: 0 });
+  const s = /** @type {any} */ (github.open({ repo: 'p=o/r', gh: fakeGh, folder: '/home/repo', keyFile: path.join(d, 'key'), now: () => clock.at, retryMs: 15000, retryCapMs: 300000, cacheMs: 0 }));
   s.onGithub = (fn) => { const f = path.join(d, 'state.json'), all = JSON.parse(fs.readFileSync(f, 'utf8')); fn(all['o/r']); fs.writeFileSync(f, JSON.stringify(all)); };
   s.calls = () => fs.readFileSync(path.join(d, 'calls.log'), 'utf8').trim().split('\n');
   s.fail = (message) => fs.writeFileSync(path.join(d, 'fail.json'), JSON.stringify({ fail: message, match: '--method PATCH' }));
@@ -665,4 +665,14 @@ test('github: a read that finishes before its signal aborts is not cut off', asy
   assert.deepStrictEqual(await read, []);
   stop.abort();
   assert.ok(!has('killed'));
+});
+
+test('RELAY_TICKET_STORE naming a store by its old .js name loads the .ts file; any other path stays as it is', () => {
+  const { storeFile } = require('../tickets.ts');
+  const root = path.join(__dirname, '..', '..');
+  assert.strictEqual(storeFile(path.join(root, 'relay/ticket-stores/github.ts')), path.join(root, 'relay/ticket-stores/github.ts'), 'a room set up before the move');
+  const own = path.join(dir, 'own-store.js');
+  fs.writeFileSync(own, 'module.exports = {};');
+  assert.strictEqual(storeFile(own), own, 'a store of your own, as .js, is loaded as it is');
+  assert.strictEqual(storeFile(path.join(dir, 'none.js')), path.join(dir, 'none.js'), 'a path that is not there stays, so the error names it');
 });
