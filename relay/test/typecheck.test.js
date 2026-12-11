@@ -165,3 +165,8 @@ test('a tsc that printed errors and exited 2 is a full result, and so is one tha
   const zero = fakeTsc(t, 'exit0', 'process.exit(0);\n');
   assert.strictEqual((await typecheck.run(zero.dir, zero.bin)).total, 0);
 });
+
+test('a tsc that prints a lot and exits 2 at once loses none of its output', async (t) => {
+  const { dir, bin } = fakeTsc(t, 'big', "process.stdout.write('relay/a.js(1,2): error TS2339: Property x.\\n'.repeat(50000));\nprocess.exit(2);\n");
+  assert.strictEqual((await typecheck.run(dir, bin)).total, 50000);
+});
