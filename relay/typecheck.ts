@@ -8,7 +8,10 @@
 //   (bun relay/typecheck.ts --lower writes the lower counts, and nothing here ever raises one);
 // - any file uses syntax Node cannot strip or a module form tsconfig.json does not allow, whatever its
 //   count (ALWAYS: erasableSyntaxOnly and verbatimModuleSyntax), so a relay .ts file runs with no build step;
-// - tsc reports an error with no file, such as a bad setting in tsconfig.json.
+// - tsc reports an error with no file, such as a bad setting in tsconfig.json;
+// - tsc did not finish (its output goes to files, not pipes: a pipe lost the end of the output when tsc exited on CI): run() refuses any result unless tsc exited 0 or 2 with no signal (a crash, a kill or the
+//   600 second limit), with tsc's stderr and the exit code or signal in the message, so a tsc that died
+//   halfway never counts as a full result with lower counts.
 // relay/test/typecheck.test.js fails when a count in tsc-baseline.json is higher than at the merge base with main.
 //
 //   bun relay/typecheck.ts           checks this checkout, as CI's pipeline job does (bun run typecheck)
@@ -31,7 +34,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { execFile } from 'child_process';
+import { spawn } from 'child_process';
 import { git } from './ref-mend.ts';
 
 const BASELINE = 'tsc-baseline.json';
@@ -65,11 +68,23 @@ function run(dir, tsc?): Promise<any> {
   const bin = tsc || tscIn(dir);
   if (!bin) return Promise.reject(new Error('TypeScript is not installed in ' + dir + '. Run bun install.'));
   return new Promise((resolve, reject) => {
-    execFile(process.execPath, [bin, '-p', dir, '--noEmit', '--pretty', 'false'], { cwd: dir, maxBuffer: 64 * 1024 * 1024, timeout: 600000 }, (err, stdout, stderr) => {
-      const found = parse(stdout);
-      if (err && !found.total && !found.loose.length) return reject(new Error('tsc failed in ' + dir + ': ' + String(stderr || err.message).trim()));
-      resolve(found);
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'b58-tsc-out-'));
+    const outFile = path.join(tmp, 'stdout'), errFile = path.join(tmp, 'stderr');
+    const out = fs.openSync(outFile, 'w'), err = fs.openSync(errFile, 'w');
+    let ended = false;
+    const done = (fn) => { if (ended) return; ended = true; fs.closeSync(out); fs.closeSync(err); fn(); };
+    const child = spawn(process.execPath, [bin, '-p', dir, '--noEmit', '--pretty', 'false'], { cwd: dir, stdio: ['ignore', out, err], timeout: 600000 });
+    const finish = (code, signal, spawnError?) => done(() => {
+      const stdout = fs.readFileSync(outFile, 'utf8'), stderr = fs.readFileSync(errFile, 'utf8');
+      fs.rmSync(tmp, { recursive: true, force: true });
+      if (spawnError || signal || (code !== 0 && code !== 2)) {
+        const how = spawnError ? 'did not start: ' + spawnError.message : signal ? 'was stopped by ' + signal : 'exited with exit code ' + code;
+        return reject(new Error('tsc failed in ' + dir + ': it ' + how + '. ' + stderr.trim()));
+      }
+      resolve(parse(stdout));
     });
+    child.on('error', (e) => finish(null, null, e));
+    child.on('close', (code, signal) => finish(code, signal));
   });
 }
 
