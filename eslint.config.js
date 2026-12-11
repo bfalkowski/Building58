@@ -39,7 +39,7 @@ module.exports = [
   },
   {
     // The browser tests run in Node, and the functions they pass to the page run there.
-    files: ['relay/test/browser/**/*.js'],
+    files: ['relay/test/browser/**/*.js', 'relay/test/browser/**/*.ts'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } }
   },
   {
