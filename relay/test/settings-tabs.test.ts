@@ -1,0 +1,29 @@
+// Every setting has a tab, and the Settings window has the tabs relay/config.ts names, each with a panel
+// and a place for its settings (office/index.html, office/settings-tabs.js).
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
+import * as config from '../config.ts';
+
+const html = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'office', 'index.html'), 'utf8');
+const ids = (re) => [...html.matchAll(re)].map((m) => m[1]);
+
+test('every entry in config.js has a tab that exists', () => {
+  const known = new Set(config.TABS.map((t) => t.id));
+  for (const s of config.SETTINGS) assert.ok(known.has(s.tab), s.name + ' has no tab, or one that is not in TABS: ' + s.tab);
+  for (const t of config.TABS) assert.ok(config.SETTINGS.some((s) => s.tab === t.id) || ['trust', 'about'].includes(t.id), 'the tab ' + t.id + ' holds no setting');
+});
+
+test('the window has one tab button, one panel and one place for settings for each tab, in order', () => {
+  const order = config.TABS.map((t) => t.id);
+  assert.deepStrictEqual(ids(/<button type="button" role="tab" id="set-tab-([a-z]+)"/g), order);
+  assert.deepStrictEqual(ids(/<option value="([a-z]+)">/g).filter((id) => order.includes(id)), order);
+  assert.deepStrictEqual(ids(/<div class="set-panel" role="tabpanel" id="set-panel-([a-z]+)"/g), order);
+  for (const id of order) assert.ok(html.includes('<div id="set-cfg-' + id + '"></div>'), 'no place for the settings of ' + id);
+  for (const t of config.TABS) assert.ok(html.includes('<span class="set-tab-name">' + t.label + '</span>'), 'the tab label ' + t.label);
+});
+
+test('the relay tells the page each setting\'s tab', () => {
+  for (const s of config.list()) assert.ok(config.TABS.some((t) => t.id === s.tab), s.name);
+});

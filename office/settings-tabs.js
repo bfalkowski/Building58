@@ -3,7 +3,7 @@
 // data-changed="true" shows the mark, and its tab shows the count. Search matches the label and help
 // text of every row on every tab, and opens the first tab with a match when the current one has none.
 // The rows and their marks come from office/terminal.js and office/rules.js. The tabs are in
-// office/index.html, and relay/test/settings-tabs.test.js checks they match TABS in relay/config.ts.
+// office/index.html, and relay/test/settings-tabs.test.ts checks they match TABS in relay/config.ts.
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);

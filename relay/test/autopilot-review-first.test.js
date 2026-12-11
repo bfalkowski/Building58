@@ -1,7 +1,7 @@
 'use strict';
 // On 2026-11-23 every desk held an idle Dev whose PR waited on its first review, and Autopilot spent the
 // desks that came free on new tickets. Now a review goes before a new ticket, and frees the desk it needs.
-// Through a real relay with a fake claude, as relay/test/review-desk.test.js, with Autopilot on.
+// Through a real relay with a fake claude, as relay/test/review-desk.test.ts, with Autopilot on.
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');

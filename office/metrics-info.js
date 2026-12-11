@@ -8,7 +8,7 @@
 //   bad       what to do when it is bad: the setting, the action or the ticket
 // A text is checked against the code that makes the number, named in "counted". When the code changes
 // what a number counts, change its text in the same pull request. A card or tile with no entry shows no icon,
-// and the tests (relay/test/metrics-info.test.js, relay/test/browser/metrics-info.test.js) hold a named
+// and the tests (relay/test/metrics-info.test.ts, relay/test/browser/metrics-info.test.js) hold a named
 // list of those, which only gets shorter: a new card ships with its text.
 // panel(key, title) makes the panel's inner HTML for the page; esc() is the page's own, passed in.
 (function (root) {

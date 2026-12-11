@@ -378,7 +378,7 @@ const restarted = (R, run) => until(async () => {
 }, 'the relay to restart');
 
 test('a first prompt still waiting when the relay restarts goes in after it', async (t) => {
-  // A first prompt goes in while an update waits (relay/test/update-first-prompt.test.js), so this
+  // A first prompt goes in while an update waits (relay/test/update-first-prompt.test.ts), so this
   // reviewer is kept from being ready: Claude Code asks whether to trust the folder, and nobody answers
   // until after the restart.
   const { R, home, repo, relayChange } = await updatable({ FAKE_CLAUDE_TRUST: '1' });

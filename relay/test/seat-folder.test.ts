@@ -1,0 +1,68 @@
+// The manager and the security officer start outside the relay's own folder (relay/seat-folder.ts), and
+// their settings deny Edit and Write under it. The briefs name the commands by full path, so they run from there.
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
+const { relay, until } = require('./helpers.js');
+const seat = require('../seat-folder.ts');
+
+const ROOT = path.resolve(import.meta.dirname, '..', '..');
+const CHANNEL = JSON.parse(fs.readFileSync(path.join(ROOT, 'office', 'world.json'), 'utf8')).channel;
+
+function walls(out) {
+  const m = /--settings (\{.*\})\s*$/m.exec(out.replace(/\r/g, ''));
+  assert.ok(m, 'the settings are on the command line: ' + out.slice(0, 300));
+  return JSON.parse(m[1]);
+}
+
+async function seen(R, id) {
+  const ctl = new AbortController();
+  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + '/terminals/' + id + '/stream', { headers: { Authorization: 'Bearer test-key' }, signal: ctl.signal });
+  let text = '';
+  const reader = r.body.getReader(), dec = new TextDecoder();
+  setTimeout(() => ctl.abort(), 300);
+  try { for (;;) { const { value, done } = await reader.read(); if (done) break; text += dec.decode(value); } } catch (e) { /* cut off on purpose */ }
+  return [...text.matchAll(/event: out\ndata: "([^"]+)"/g)].map((m) => Buffer.from(m[1], 'base64').toString()).join('');
+}
+
+test('only the watching roles get a deny rule, for Edit and Write under the relay\'s folder', () => {
+  assert.deepStrictEqual(seat.deny('dev'), []);
+  assert.deepStrictEqual(seat.deny(null), []);
+  for (const role of ['manager', 'security']) {
+    const rules = seat.deny(role);
+    assert.ok(rules.includes('Edit(/' + ROOT + '/**)') && rules.includes('Write(/' + ROOT + '/**)'), rules.join(' '));
+  }
+});
+
+test('the security officer starts outside the relay\'s folder, with the wall, and the briefed commands run from there', async (t) => {
+  const R = await relay({ RELAY_SECURITY_GRACE_MS: '60000' });
+  t.after(() => R.stop());
+  const asked = await R.call('POST', '/officers/security/ask', {});
+  assert.strictEqual(asked.status, 201, JSON.stringify(asked.body));
+  const officer = (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === asked.body.terminal);
+  assert.ok(!officer.cwd.startsWith(ROOT + path.sep) && officer.cwd !== ROOT, officer.cwd);
+  const screen = await until(async () => { const s = await R.screen(officer.id); return /GOT\[You are the security officer[^\]\r\n]*\]/.test(s) && /--settings/.test(s) && s; }, 'the start');
+  assert.match(screen, new RegExp('start folder: ' + officer.cwd.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  const settings = walls(screen);
+  assert.ok(settings.statusLine, 'the status line stays');
+  assert.ok(settings.permissions.deny.includes('Edit(/' + ROOT + '/**)'));
+  assert.ok(settings.permissions.deny.includes('Write(/' + ROOT + '/**)'));
+  const brief = screen.match(/GOT\[(You are the security officer[^\]\r\n]*)\]/)[1];
+  assert.ok(brief.includes('In ' + ROOT + ', read CLAUDE.md and article 7 of docs/constitution.md'), 'the folder of the files it reads');
+  assert.ok(fs.existsSync(path.join(ROOT, 'relay', 'ticket.ts')) && brief.includes(path.join(ROOT, 'relay', 'ticket.ts')), 'the command is a full path');
+});
+
+test('the manager starts outside the relay\'s folder, with the wall, and its commands are full paths', async (t) => {
+  const R = await relay({ RELAY_MANAGER_SEAT: '1' });
+  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
+  const list = async () => (await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + '/terminals', { headers: { Authorization: 'Bearer test-key' } }).then((r) => r.json())).terminals.filter((x) => x.role === 'manager' && x.running);
+  const [manager] = await until(async () => { const l = await list(); return l.length && l; }, 'a manager');
+  assert.ok(!manager.cwd.startsWith(ROOT + path.sep) && manager.cwd !== ROOT, manager.cwd);
+  assert.ok(fs.statSync(manager.cwd).isDirectory(), 'it is a folder that exists');
+  const screen = await until(async () => { const s = await seen(R, manager.id); return /--settings/.test(s) && /GOT\[You are the manager[^\]]*\]/.test(s) && s; }, 'the start');
+  assert.ok(walls(screen).permissions.deny.includes('Edit(/' + ROOT + '/**)'));
+  assert.ok(!/ node relay\//.test(screen), 'no command relative to the relay\'s folder');
+});

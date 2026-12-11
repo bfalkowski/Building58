@@ -1,5 +1,5 @@
 // Which holiday the room decorates for, from a date. Plain functions with no network call, so the
-// tests can run them. Also loaded by relay/test/holidays.test.js with require.
+// tests can run them. Also loaded by relay/test/holidays.test.ts with require.
 //
 // Each holiday's decorations show from 14 days before it until the day after it. New Year's runs
 // from Dec 26 to Jan 1 instead, so it follows Christmas, and Christmas ends on Dec 25. On any other
