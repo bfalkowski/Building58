@@ -60,7 +60,7 @@ jobs:
           if [ "$EVENT" != "pull_request" ]; then exit 0; fi
           files=$(git diff --name-only "$BASE" HEAD 2>/dev/null || echo unknown)
           echo "$files"
-          if [ -z "$files" ] || [ "$files" = unknown ] || echo "$files" | grep -qE '^(office/|shared/|index\.html$|relay/test/browser/|relay/test/helpers\.js$|package\.json$|bun\.lock$|\.github/workflows/ci\.yml$)'; then echo "Touches the page."; echo "page=true" >> "$GITHUB_OUTPUT"; fi
+          if [ -z "$files" ] || [ "$files" = unknown ] || echo "$files" | grep -qE '^(office/|shared/|index\.html$|relay/test/browser/|relay/test/helpers\.ts$|package\.json$|bun\.lock$|\.github/workflows/ci\.yml$)'; then echo "Touches the page."; echo "page=true" >> "$GITHUB_OUTPUT"; fi
 
   # Lint, the type check and the tests, all on Bun. A push to main runs what a pull request runs.
   # The browser tests run beside this job, not after it, so a pull request waits for the slowest
