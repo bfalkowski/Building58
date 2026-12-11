@@ -1,14 +1,14 @@
 // The move off CommonJS (docs/constitution.md article 14, ticket 1402). The relay's own files that are
 // still CommonJS (relay/*.js, not its tests) may only go down. A pull request that converts some to .ts
-// lowers LEFT to the new count, so the move never goes backwards. When LEFT is 0, package.json gets
-// "type": "module" and this test goes.
+// lowers LEFT to the new count, so the move never goes backwards. LEFT is 0: every relay file is .ts, and
+// this test keeps a new relay .js file out. It goes when package.json gets "type": "module".
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 
-const LEFT = 1;
+const LEFT = 0;
 const left = () => fs.readdirSync(path.join(__dirname, '..')).filter((f) => f.endsWith('.js')).length;
 
 test('the relay has no more CommonJS files than LEFT, and LEFT comes down when it has fewer', () => {

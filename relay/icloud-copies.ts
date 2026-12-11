@@ -9,10 +9,9 @@
 //   note(dir, files) and seen(dir) keep what the last look found, so Needs you asks git nothing.
 //   moveAway(dir) -> { moved, to } moves each copy under <git dir>/icloud-copies/<time>/ with its folders kept, so
 //                    nothing is deleted. It looks again first, so a file that is no longer a copy stays.
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const { execFileSync } = require('child_process');
+import fs from 'fs';
+import path from 'path';
+import { execFileSync } from 'child_process';
 
 const COPY = /^(.*?) \d+(\.[^ /]+)?$/;
 const git = (dir, args) => execFileSync('git', ['-C', dir].concat(args), { encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
@@ -51,4 +50,4 @@ function moveAway(dir) {
   return { moved, to };
 }
 
-module.exports = { copiesIn, isCopy, note, seen, moveAway };
+export { copiesIn, isCopy, note, seen, moveAway };

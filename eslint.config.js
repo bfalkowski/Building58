@@ -4,7 +4,7 @@ const globals = require('globals');
 const tsParser = require('@typescript-eslint/parser');
 
 function copiesOfTracked() {
-  try { return require('./relay/icloud-copies.js').copiesIn(__dirname).map((f) => f.replace(/[\\*?[\]{}()!]/g, '\\$&')); } catch (e) { return []; }
+  try { return require('./relay/icloud-copies.ts').copiesIn(__dirname).map((f) => f.replace(/[\\*?[\]{}()!]/g, '\\$&')); } catch (e) { return []; }
 }
 
 module.exports = [

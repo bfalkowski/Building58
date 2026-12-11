@@ -149,7 +149,7 @@ test('an untracked iCloud copy of a tracked file holds nothing, and any other ch
   fs.writeFileSync(path.join(dir, 'a 2.txt'), 'one\n');
   assert.strictEqual(unsavedWork(dir), null);
   assert.strictEqual(holdOf(task(dir), dev('idle'), now), null);
-  assert.deepStrictEqual(require('../icloud-copies.js').seen(dir), ['a 2.txt'], 'Needs you can name it');
+  assert.deepStrictEqual(require('../icloud-copies.ts').seen(dir), ['a 2.txt'], 'Needs you can name it');
   fs.writeFileSync(path.join(dir, 'b.txt'), 'new\n');
   assert.strictEqual(unsavedWork(dir), 'its checkout has uncommitted changes', 'a new file that is no copy');
   fs.rmSync(path.join(dir, 'b.txt'));
@@ -158,5 +158,5 @@ test('an untracked iCloud copy of a tracked file holds nothing, and any other ch
   sh(dir, 'checkout', '--', 'a.txt');
   sh(dir, 'add', '-f', 'a 2.txt');
   assert.strictEqual(unsavedWork(dir), 'its checkout has uncommitted changes', 'a copy that was added is work');
-  assert.deepStrictEqual(require('../icloud-copies.js').seen(dir), []);
+  assert.deepStrictEqual(require('../icloud-copies.ts').seen(dir), []);
 });
