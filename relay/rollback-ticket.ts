@@ -6,7 +6,7 @@
 // a rollback (relay/update.ts, relay/relay-behind.ts), may be called again and again, and does each thing once: the
 // records are kept in RELAY_ROLLBACK_TICKETS_FILE (rollback-tickets.json in the state folder), the newest 50, one per
 // room and failed commit, with the time of each rollback it has seen. A ticket the store refuses is tried again after
-// RETRY_MS. The alert to RELAY_ALERT_URL is its own ticket (1284). Tests: relay/test/rollback-ticket.test.js.
+// RETRY_MS. The alert to RELAY_ALERT_URL is its own ticket (1284). Tests: relay/test/rollback-ticket.test.ts.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import * as state from './state.ts';

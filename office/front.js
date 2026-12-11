@@ -1,6 +1,6 @@
 // The front office and the workers row, as plain functions of what the relay already says: the Floor's rows
 // (GET /floor, relay/floor.ts), Needs you (relay/needs-you.ts), the Board's tickets (office/tickets.js) and the
-// PM's numbers on the Floor's answer. office/front-view.js draws what these return, and relay/test/front.test.js
+// PM's numbers on the Floor's answer. office/front-view.js draws what these return, and relay/test/front.test.ts
 // checks them in a sandbox with a window of its own. A card or a seat waits on you only when Needs you names it, so the two always agree, and is
 // stuck when its desk says stuck.
 (function (root) {

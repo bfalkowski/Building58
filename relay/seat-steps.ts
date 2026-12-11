@@ -53,12 +53,12 @@ const PASTED = /<\/?pasted_content[^>]*>/g;
 const clean = (s) => String(s || '').replace(REMINDER, '').replace(PASTED, '').trim();
 const cut = (s, n) => (s.length > n ? s.slice(0, n) + ' … (' + (s.length - n) + ' more characters)' : s);
 
-function fileOf(cwd, sessionId, configDir) {
+function fileOf(cwd, sessionId, configDir?) {
   if (!cwd || !/^[0-9a-f-]{8,}$/i.test(String(sessionId || ''))) return null;
   return path.join(configDir || path.join(os.homedir(), '.claude'), 'projects', seatBoundary.projectFolder(cwd), sessionId + '.jsonl');
 }
 
-function read(file, opts) {
+function read(file, opts?) {
   const withSteps = !(opts && opts.steps === false), withCalls = !!(opts && opts.calls);
   const out: Record<string, any> = { found: false, steps: [], truncated: false, worked: false, skills: 0, names: {}, events: [], first: '', tokens: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, usd: 0, unpriced: [], turns: 0 };
   let text;

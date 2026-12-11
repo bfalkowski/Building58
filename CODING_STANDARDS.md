@@ -86,7 +86,7 @@ the fix is a better check.
 
 - Comments in product code, em dashes, long lines, fixed waits and unused code: lint and
   `relay/test/plain-words.test.ts`.
-- Lint counts going up: `relay/test/lint-ratchet.test.js`.
-- The route rows and the code agreeing on a route: `relay/test/openapi.test.js`.
+- Lint counts going up: `relay/test/lint-ratchet.test.ts`.
+- The route rows and the code agreeing on a route: `relay/test/openapi.test.ts`.
 - Keys in a commit: the secret check.
-- A package added without article 9: `relay/test/install-free.test.js`.
+- A package added without article 9: `relay/test/install-free.test.ts`.

@@ -46,7 +46,7 @@ function save(now) {
   } catch (e) { console.error('Could not save the health samples to ' + FILE + ': ' + e.message); }
 }
 
-function sampleOf(cgroupDir, procDir, checkouts, list) {
+function sampleOf(cgroupDir, procDir, checkouts, list?) {
   const cg = roomMemory.readCgroup(cgroupDir);
   if (!cg.current) return null;
   const total = (read(procDir + '/meminfo') || '').match(/^MemTotal:\s+(\d+) kB/m);

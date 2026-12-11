@@ -1,6 +1,6 @@
 // T-479: Autopilot unsticks the board on its own pass. With no Lead and no person, it starts a review that is missing,
 // and brings back a Dev with review news it was never told. A task handed to the person whose newer review says merge
-// is taken back by Autopilot alone too (relay/test/autopilot.test.js, a merge review of a newer commit clears a hand-over).
+// is taken back by Autopilot alone too (relay/test/autopilot.test.ts, a merge review of a newer commit clears a hand-over).
 // T-361: a PR with review news its Dev was never told, and an ended Dev, did not go to Autopilot's Dev
 // again: it went to the person ("There is review news its Dev was never told, and its session has
 // ended."). Now Autopilot brings the Dev back, and the saved news is told on resume. With no free desk it

@@ -6,9 +6,9 @@
 //
 // A task keeps its ticket's kind (task.kind, given by the ticket's Start in relay/tickets.ts). The brief of a bug, flaky
 // or jam task starts with tdd typed in and carries implement's lines (keep to the ticket, the full suite at the end, then the
-// code-review the relay waits for); any other kind starts with implement (relay/skills.ts, relay/test/fix-starts-with-tdd.test.js).
+// code-review the relay waits for); any other kind starts with implement (relay/skills.ts, relay/test/fix-starts-with-tdd.test.ts).
 // The brief's lint and test commands are bun run lint and bun run test: the room has no npm, and Bun runs any package.json script
-// (relay/test/brief-repo.test.js).
+// (relay/test/brief-repo.test.ts).
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { EventEmitter } from 'events';

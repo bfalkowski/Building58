@@ -1,0 +1,35 @@
+// delivery.save keeps the old record for the same key, text and target, and takes the new one when beforeTurn changes.
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
+
+const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-before-turn-')));
+Object.assign(process.env, { RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'), RELAY_SETTINGS_FILE: path.join(home, 'settings.json') });
+test.after(() => { fs.rmSync(home, { recursive: true, force: true }); setImmediate(() => process.exit(0)); });
+
+const fake = {
+  all: () => [], leadOf: () => null, find: () => null, onWork: () => {}, onEnd: () => {},
+  notSafeToType: () => 'busy', questionOnScreen: () => null, noteShown: () => false, typeIfSafe: () => {}, nudge: () => {}, redraw: () => {},
+};
+require('./fake-module.js').plant('terminal.ts', fake);
+const delivery = require('../delivery.ts');
+const saved = () => JSON.parse(fs.readFileSync(process.env.RELAY_DELIVERIES_FILE, 'utf8')).test;
+const base = { key: 'k', terminal: 't1', sessionId: 's1', text: 'Continue.' };
+
+test('adding beforeTurn to an existing key replaces the record', () => {
+  delivery.save('test', base);
+  assert.strictEqual(saved()[0].beforeTurn, undefined);
+  delivery.save('test', Object.assign({ beforeTurn: true }, base));
+  assert.strictEqual(saved().length, 1);
+  assert.strictEqual(saved()[0].beforeTurn, true);
+});
+
+test('removing beforeTurn from an existing key replaces the record', () => {
+  delivery.save('test', base);
+  assert.strictEqual(saved().length, 1);
+  assert.strictEqual(saved()[0].beforeTurn, undefined);
+});

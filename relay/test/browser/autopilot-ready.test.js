@@ -1,6 +1,6 @@
 // T-214 on the room page (relay/test/browser/page.js, WebGL off): when a PR that only a person merges is
 // ready for the merge, the page says so once for each head, also after a reload. The relay's side, which
-// sets ready, is in relay/test/autopilot.test.js. Here the page reads an Autopilot view with a ready PR in it.
+// sets ready, is in relay/test/autopilot.test.ts. Here the page reads an Autopilot view with a ready PR in it.
 'use strict';
 const assert = require('node:assert');
 const { sleep } = require('../helpers.js');
