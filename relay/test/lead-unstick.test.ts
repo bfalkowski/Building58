@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, sessionToken } = require('./helpers.js');
+const { relay, makeRepo, until, sessionToken } = require('./helpers.ts');
 
 const PR = (n) => 'https://github.com/acme/widgets/pull/' + n;
 const tokenOf = (s) => until(() => { try { return { 'X-Office-Token': sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the token');

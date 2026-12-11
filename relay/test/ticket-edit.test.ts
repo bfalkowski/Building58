@@ -8,7 +8,7 @@ import { execFileSync, spawnSync } from 'child_process';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 
 const PR = 'https://github.com/o/r/pull/7';
 const CLI = path.join(import.meta.dirname, '..', 'ticket.ts');

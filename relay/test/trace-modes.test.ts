@@ -11,8 +11,8 @@ import path from 'path';
 import * as seatSteps from '../seat-steps.ts';
 import * as plan from '../metrics-plan.ts';
 import * as traceModes from '../trace-modes.ts';
-const { relay, until } = require('./helpers.js');
-const { writeTranscript } = require('./transcript.fixture.js');
+const { relay, until } = require('./helpers.ts');
+const { writeTranscript } = require('./transcript.fixture.ts');
 
 const ID = '3d8cf4d9-6a61-47bc-b672-74f78023adfd';
 const user = (content) => ({ type: 'user', message: { role: 'user', content } });

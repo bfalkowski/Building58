@@ -10,7 +10,7 @@ import path from 'path';
 import { seatAll, nameAll, plainName } from '../seats.ts';
 const roster = require('../../office/roster.js');
 const { noteWork } = require('../../office/seats.js');
-const { relay, makeRepo, until } = require('./helpers.js');
+const { relay, makeRepo, until } = require('./helpers.ts');
 
 // The room's nine desks: the Lead's, then eight others in the roster's order.
 const OTHERS = ['priya', 'marcus', 'june', 'theo', 'ines', 'sam', 'kai', 'noor'];

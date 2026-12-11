@@ -9,7 +9,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { pushHead, relay, makeRepo, removeDir, sleep, until, writeAnswers } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, sleep, until, writeAnswers } = require('./helpers.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';
@@ -18,7 +18,7 @@ const asks = (screen) => (screen.match(/GOT\[[^\]]*conflicts with main/g) || [])
 
 test('a Dev brought back for a conflict after it heard the ask is asked once, and the count and the note stay single', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-')), traceFile = path.join(ghDir, 'trace.log');
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: '600000', RELAY_WIP_LIMIT: '2', GIT_TRACE: traceFile });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: '600000', RELAY_WIP_LIMIT: '2', GIT_TRACE: traceFile });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);

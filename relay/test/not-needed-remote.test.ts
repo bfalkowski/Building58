@@ -6,7 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 
 const git = (repo, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: repo, encoding: 'utf8' }).trim();
 const commit = (repo, name) => {

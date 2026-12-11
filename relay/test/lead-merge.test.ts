@@ -7,7 +7,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, sessionToken } = require('./helpers.js');
+const { relay, makeRepo, until, sessionToken } = require('./helpers.ts');
 
 const NEVER = 'Never merge a pull request: merging stays with the person.';
 // The second condition asks for no merge hold on the floor too (relay/merge-hold.ts, T-203).

@@ -1,9 +1,10 @@
-'use strict';
 // One owner for each kind of stuck (467), and a Lead woken by events: nothing stuck, no prompt; a new item
 // prompts it at once; the same item raised by a second detector is one item.
-const test = require('node:test');
-const assert = require('node:assert');
-const { JAM_KINDS } = require('../metrics-plan.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import { JAM_KINDS } from '../metrics-plan.ts';
 
 const saved = [], pending = [];
 const fake = (name, exports) => { require.cache[require.resolve(name)] = { id: name, filename: require.resolve(name), loaded: true, exports }; };

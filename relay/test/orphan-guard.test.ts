@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import path from 'path';
 import { spawn } from 'child_process';
-const { until } = require('./helpers.js');
+const { until } = require('./helpers.ts');
 
 const GUARD = path.join(import.meta.dirname, 'orphan-guard.js');
 const alive = (pid) => { try { process.kill(pid, 0); return !/^\d+ \(.*\) Z /.test(require('fs').readFileSync('/proc/' + pid + '/stat', 'utf8')); } catch (e) { return false; } };

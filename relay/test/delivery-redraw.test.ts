@@ -7,7 +7,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { sleep, until } = require('./helpers.js');
+const { sleep, until } = require('./helpers.ts');
 
 const AFTER = 600;  // RELAY_REDRAW_AFTER_MS
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-redraw-')));
@@ -25,7 +25,7 @@ const fake = {
   nudge: (t, text, wanted, done) => done(fake.notSafeToType(t)),
   redraw: (t) => redrawn.push(t.id),
 };
-require('./fake-module.js').plant('terminal.ts', fake);
+require('./fake-module.ts').plant('terminal.ts', fake);
 const delivery = require('../delivery.ts');
 const tell = (t, key) => delivery.save('test', { key, terminal: t.id, sessionId: t.sessionId, text: 'News for you.' });
 const count = (id) => redrawn.filter((x) => x === id).length;

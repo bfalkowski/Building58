@@ -3,7 +3,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { makeRepo, sleep } = require('../helpers.js');
+const { makeRepo, sleep } = require('../helpers.ts');
 const { office, pageTest } = require('./page.js');
 
 let o;

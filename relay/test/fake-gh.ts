@@ -19,15 +19,16 @@
 // `gh pr merge <link> --merge` appends `<link> --merge` to merged.log.
 // `gh pr edit <link> ...` appends its arguments to edited.log, and adds or removes the label on that PR in answers.json. With "labels": [...] in answers.json, adding a
 // label not in the list fails as gh does, and `gh label create <name>` adds it to the list, or fails with "failLabel".
-'use strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { writeAnswers } = require('./helpers.js');
+const { writeAnswers } = require('./helpers.ts');
 
 const dir = process.env.FAKE_GH_DIR;
 fs.appendFileSync(path.join(dir, 'calls.log'), process.argv.slice(2).join(' ') + '\n');
-let answers = {};
+let answers: Record<string, any> = {};
 try { answers = JSON.parse(fs.readFileSync(path.join(dir, 'answers.json'), 'utf8')); } catch (e) { /* none yet */ }
 if (answers.fail) { console.error(answers.fail); process.exit(1); }
 const [verb, sub] = process.argv.slice(2);

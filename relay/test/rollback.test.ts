@@ -8,7 +8,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, sleep, removeDir, ROOT } = require('./helpers.js');
+const { relay, sleep, removeDir, ROOT } = require('./helpers.ts');
 const rollback = require('../rollback.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();

@@ -7,7 +7,7 @@ import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-const { relay } = require('./helpers.js');
+const { relay } = require('./helpers.ts');
 
 test('with Games off, no round starts; with it on, the relay takes the ask', async (t) => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-games-off-')));

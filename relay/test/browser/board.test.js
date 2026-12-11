@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { execFileSync } = require('child_process');
 const path = require('path');
-const H = require('../helpers.js');
+const H = require('../helpers.ts');
 const { makeRepo, sessionToken, ROOT } = H;
 const { office, pageTest, until } = require('./page.js');
 

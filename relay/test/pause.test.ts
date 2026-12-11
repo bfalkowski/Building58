@@ -7,7 +7,7 @@ import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-const { relay, makeRepo, sessionToken, until, sleep } = require('./helpers.js');
+const { relay, makeRepo, sessionToken, until, sleep } = require('./helpers.ts');
 
 test('pause and resume: the person only, kept in the state folder, shown in GET /autopilot, and a restart keeps it', async (t) => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-pause-')));

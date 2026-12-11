@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 
 test('the person may move the blockers of a replaced or merged ticket', async (t) => {
   const R = await H.relay({});

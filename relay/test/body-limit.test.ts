@@ -5,7 +5,7 @@ const require = createRequire(import.meta.url);
 import net from 'net';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, until } = require('./helpers.js');
+const { relay, until } = require('./helpers.ts');
 
 test('a body over the limit is answered with 413 and the connection closes', async (t) => {
   const R = await relay();

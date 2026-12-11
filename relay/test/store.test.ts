@@ -6,7 +6,7 @@ import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-const { relay, removeDir } = require('./helpers.js');
+const { relay, removeDir } = require('./helpers.ts');
 const store = require('../store.ts');
 
 const dirOf = () => fs.mkdtempSync(path.join(os.tmpdir(), 'store-test-'));

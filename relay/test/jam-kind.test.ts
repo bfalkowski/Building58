@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 
 test('a jam ticket is high priority and first in High, and no one lowers it', async (t) => {
   const R = await H.relay({});

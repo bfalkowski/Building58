@@ -9,7 +9,7 @@ import path from 'path';
 import fs from 'fs';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 
 const CLI = path.join(import.meta.dirname, '..', 'ticket.ts');
 const FOUR = 'What to build: a thing.\n\nAcceptance criteria:\n- it works\n\nBlocked by: none\n\nOut of scope: the rest.';

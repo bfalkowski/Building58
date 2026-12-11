@@ -17,7 +17,7 @@ const CH = 'room', PR = 'https://github.com/acme/widgets/pull/7';
 const OLD = 'a'.repeat(40), NEW = 'b'.repeat(40);
 const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
 const RED = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' }];
-Object.assign(process.env, { RELAY_STATE_DIR: dir, GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_GH_FRESH_MS: '0' });
+Object.assign(process.env, { RELAY_STATE_DIR: dir, GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_GH_FRESH_MS: '0' });
 const handedAt = '2026-12-04T10:00:00.000Z';
 const handed = (extra?) => ({ verdicts: [], conflictAt: null, handedOver: 'CI failed on the reviewed commit.', handedOverAt: handedAt, handedOverHead: OLD, handedReason: 'ci-red', ...extra });
 const mine = (id) => ({ id, ticket: 'T-' + id, title: 'Task ' + id, state: 'waiting_on_you', by: 'Autopilot', pr: PR, repo: dir, worktree: dir, base: 'main', owner: { terminal: 'gone-' + id }, history: [{ at: handedAt, type: 'moved', from: 'in_review', to: 'waiting_on_you', by: 'Autopilot', note: 'CI failed on the reviewed commit.' }] });
@@ -26,7 +26,7 @@ fs.writeFileSync(path.join(dir, 'tasks.json'), JSON.stringify({ [CH]: [mine('t1'
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const autopilot = require('../autopilot.ts');
 const tasks = require('../tasks.ts');
-const { writeAnswers } = require('./helpers.js');
+const { writeAnswers } = require('./helpers.ts');
 
 const answer = (head, rollup) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: rollup } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
 const task = () => tasks.list(CH)[0];

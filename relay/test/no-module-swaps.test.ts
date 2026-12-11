@@ -1,14 +1,13 @@
-// A test fakes a .ts relay module only through fake-module.js. An ES module refuses a test that assigns to its
+// A test fakes a .ts relay module only through fake-module.ts. An ES module refuses a test that assigns to its
 // exports (x.get = ..., Object.assign(x, ...)), and a module that imports it does not read a fake written into
 // require.cache, so that fake is silently skipped and the test runs the real module. A .js module may still be
 // swapped the old way until it moves to .ts (ticket 1402).
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 
-const RELAY = path.join(__dirname, '..');
+const RELAY = path.join(import.meta.dirname, '..');
 
 function swapsOf(source) {
   const found = [];
@@ -34,7 +33,7 @@ test('the scanner finds each way a test swaps a module, and nothing else', () =>
   ];
   for (const src of caught) assert.strictEqual(swapsOf(src).length, 1, 'caught: ' + src);
   const allowed = [
-    "const { fake } = require('./fake-module.js');\nfake('config.ts', { get: () => 1 });",
+    "const { fake } = require('./fake-module.ts');\nfake('config.ts', { get: () => 1 });",
     "const config = require('../config.ts');\nassert.ok(config.get === config.get);",
     "const runs = require('../autopilot-runs.ts');\nconst r = Object.assign(runs.start({}), { moves: 1 });",
     "const config = require('../config.ts');\nconst copy = Object.assign({}, config);"
@@ -42,12 +41,12 @@ test('the scanner finds each way a test swaps a module, and nothing else', () =>
   for (const src of allowed) assert.deepStrictEqual(swapsOf(src), [], 'allowed: ' + src);
 });
 
-test('no test swaps or plants a .ts relay module except through fake-module.js', () => {
+test('no test swaps or plants a .ts relay module except through fake-module.ts', () => {
   const bad = [];
-  for (const name of fs.readdirSync(__dirname).filter((f) => f.endsWith('.js') && f !== path.basename(__filename))) {
-    for (const s of swapsOf(fs.readFileSync(path.join(__dirname, name), 'utf8'))) {
+  for (const name of fs.readdirSync(import.meta.dirname).filter((f) => f.endsWith('.js') && f !== path.basename(import.meta.filename))) {
+    for (const s of swapsOf(fs.readFileSync(path.join(import.meta.dirname, name), 'utf8'))) {
       if (s.file.endsWith('.ts') || fs.existsSync(path.join(RELAY, s.file.replace(/\.js$/, '.ts')))) bad.push(name + ': ' + s.how + ' of ' + s.file);
     }
   }
-  assert.deepStrictEqual(bad, [], 'Use fake() or plant() from relay/test/fake-module.js for these.');
+  assert.deepStrictEqual(bad, [], 'Use fake() or plant() from relay/test/fake-module.ts for these.');
 });

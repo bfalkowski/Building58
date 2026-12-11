@@ -10,7 +10,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import { execFileSync, spawn } from 'child_process';
-const { relay, makeRepo, until, sessionToken, ROOT } = require('./helpers.js');
+const { relay, makeRepo, until, sessionToken, ROOT } = require('./helpers.ts');
 
 const HOOK = path.join(ROOT, 'relay', 'office-hook.ts');
 const newHome = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-test-')));

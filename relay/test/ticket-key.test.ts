@@ -7,9 +7,9 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 
-const env = (dir, key) => ({ RELAY_TICKET_STORE: path.join(import.meta.dirname, '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: path.join(import.meta.dirname, 'fake-github.js'), FAKE_GITHUB_DIR: dir, RELAY_TICKET_CACHE_MS: '0', RELAY_TICKET_KEY: key });
+const env = (dir, key) => ({ RELAY_TICKET_STORE: path.join(import.meta.dirname, '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: path.join(import.meta.dirname, 'fake-github.ts'), FAKE_GITHUB_DIR: dir, RELAY_TICKET_CACHE_MS: '0', RELAY_TICKET_KEY: key });
 
 test('a ticket written with key A is read by a relay with key B: Needs you names it, and a person\'s move approves it', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-github-'));

@@ -7,7 +7,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, writeAnswers } = require('./helpers.js');
+const { relay, makeRepo, until, writeAnswers } = require('./helpers.ts');
 const history = require('../review-history.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -16,7 +16,7 @@ const note = (id, minute, body) => ({ id, body, created_at: '2026-11-20T10:0' + 
 
 test('the third review of a PR is given rounds 1 and 2, and the first is not', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'gh-'));
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir }, null, { autoReview: true }), repo = makeRepo(R.home);
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir }, null, { autoReview: true }), repo = makeRepo(R.home);
   t.after(R.stop);
   const answers = (items) => writeAnswers(ghDir, JSON.stringify({ api: { 'repos/acme/widgets/issues/51/comments': items } }));
   answers([]);

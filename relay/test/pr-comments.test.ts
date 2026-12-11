@@ -7,7 +7,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import { spawnSync } from 'child_process';
-const { relay, makeRepo, removeDir, sleep, until, ROOT, writeAnswers } = require('./helpers.js');
+const { relay, makeRepo, removeDir, sleep, until, ROOT, writeAnswers } = require('./helpers.ts');
 
 const PR = 'https://github.com/o/r/pull/7';
 const ISSUE = 'repos/o/r/issues/7/comments', REVIEWS = 'repos/o/r/pulls/7/reviews', INLINE = 'repos/o/r/pulls/7/comments';
@@ -18,7 +18,7 @@ test('review comments reach the Dev', async (t) => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-pr-comments-')));
   const ghDir = path.join(home, 'gh');
   fs.mkdirSync(ghDir);
-  const env = { GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_REVIEW_POLL_SECONDS: '1' };
+  const env = { GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_REVIEW_POLL_SECONDS: '1' };
   let R = await relay(env, home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   // Written whole and then renamed, so a gh call never reads half a file and takes it for no answers.
@@ -177,7 +177,7 @@ async function office(t, extra?) {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-pr-comments-')));
   const ghDir = path.join(home, 'gh');
   fs.mkdirSync(ghDir);
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_REVIEW_POLL_SECONDS: '1', ...(extra || {}) }, home);
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_REVIEW_POLL_SECONDS: '1', ...(extra || {}) }, home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const api = {};
   const say = () => writeAnswers(ghDir, JSON.stringify({ api }));

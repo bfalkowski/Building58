@@ -11,7 +11,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import { execFile } from 'child_process';
-const { ROOT } = require('./helpers.js');
+const { ROOT } = require('./helpers.ts');
 const { hookHint, isDefaultOffice } = require('../office-hint.ts');
 
 const KEY = 'hint-test-key-' + process.pid;

@@ -5,14 +5,14 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gh-earlier-'));
-process.env.GH_CMD = path.join(import.meta.dirname, 'fake-gh.js');
+process.env.GH_CMD = path.join(import.meta.dirname, 'fake-gh.ts');
 process.env.FAKE_GH_DIR = dir;
 process.env.RELAY_GH_FRESH_MS = '0';
 const test = require('node:test');
 const assert = require('node:assert');
 const history = require('../review-history.ts');
 const door = require('../gh.ts');
-const { writeAnswers } = require('./helpers.js');
+const { writeAnswers } = require('./helpers.ts');
 
 const NOW = 'https://github.com/acme/widgets/pull/52', OLD = 'https://github.com/acme/widgets/pull/9';
 const task = (notes) => ({ history: [{ type: 'pr', pr: OLD }, { type: 'pr', pr: NOW }].concat(notes) });

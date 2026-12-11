@@ -11,7 +11,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { sleep, until } = require('./helpers.js');
+const { sleep, until } = require('./helpers.ts');
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-lead-brief-typing-')));
 Object.assign(process.env, { RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'), RELAY_SETTINGS_FILE: path.join(home, 'settings.json'), RELAY_TOLD_CHECK_MS: '3600000' });
@@ -26,7 +26,7 @@ const fake = {
   typeIfSafe: (t, text, wanted, done) => typing.push({ text, finish: () => { if (!wanted()) { done('dropped'); return; } entered.push(text); done(null); } }),
   nudge: (t, text, wanted, done) => done('working'),
 };
-require('./fake-module.js').plant('terminal.ts', fake);
+require('./fake-module.ts').plant('terminal.ts', fake);
 const delivery = require('../delivery.ts');
 
 const OFF = 'You are the Lead of this room. Never merge a pull request.';

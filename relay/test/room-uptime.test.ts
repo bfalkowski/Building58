@@ -12,7 +12,7 @@ import * as uptime from '../uptime-plan.ts';
 import * as roomHost from '../room-host.ts';
 import * as procs from '../room-procs.ts';
 import { sampleOf } from '../room-health.ts';
-const { relay } = require('./helpers.js');
+const { relay } = require('./helpers.ts');
 
 const MB = 1048576, GB = 1024 * MB, SEC = 1000, MIN = 60 * SEC;
 const BTIME = Date.parse('2026-12-04T00:00:00Z') / 1000;

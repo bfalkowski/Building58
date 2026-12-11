@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, withoutRoom, makeRepo, removeDir, sleep, until, writeAnswers, bun } = require('./helpers.js');
+const { relay, withoutRoom, makeRepo, removeDir, sleep, until, writeAnswers, bun } = require('./helpers.ts');
 
 const RESUME = { RELAY_RESUME: '1', RELAY_WIP_LIMIT: '5' };
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -251,7 +251,7 @@ test('nothing is typed while an update is under way, so a saved message is never
   commit(src, 'relay/x.js', '1\n', 'relay file');
   sh(home, 'clone', '-q', '--bare', src, origin); sh(home, 'clone', '-q', origin, dir); sh(src, 'remote', 'add', 'origin', origin);
   fs.mkdirSync(gh); writeAnswers(gh, JSON.stringify({ prs: {} }));
-  const R = await relay(Object.assign({ RELAY_UPDATE_DIR: dir, GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh }, RESUME), home);
+  const R = await relay(Object.assign({ RELAY_UPDATE_DIR: dir, GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh }, RESUME), home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const deliveries = () => { try { return JSON.parse(fs.readFileSync(path.join(home, '.office-world', 'deliveries.json'), 'utf8')).t || []; } catch (e) { return []; } };
 
@@ -290,7 +290,7 @@ test('while an update waits for one session, nothing is typed into an idle one',
   commit(src, 'relay/x.js', '1\n', 'relay file');
   sh(home, 'clone', '-q', '--bare', src, origin); sh(home, 'clone', '-q', origin, dir); sh(src, 'remote', 'add', 'origin', origin);
   fs.mkdirSync(gh); writeAnswers(gh, JSON.stringify({ prs: {} }));
-  const R = await relay(Object.assign({ RELAY_UPDATE_DIR: dir, GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh }, RESUME), home);
+  const R = await relay(Object.assign({ RELAY_UPDATE_DIR: dir, GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh }, RESUME), home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const lead = (await R.call('POST', '/terminals', { cwd: dir })).body, other = (await R.call('POST', '/terminals', { cwd: dir })).body;
   await talk(R, lead.sessionId); await idle(R, lead.sessionId); await sleep(200);
@@ -615,7 +615,7 @@ test('Update moves main only to its upstream, even when another fetch rewrote FE
 test('Update waits for an open huddle', async (t) => {
   const gh = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-')));
   writeAnswers(gh, JSON.stringify({ prs: {} }));
-  const { R, repo, relayChange } = await updatable({ RELAY_HUDDLE_ANSWER_SECONDS: '3', GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
+  const { R, repo, relayChange } = await updatable({ RELAY_HUDDLE_ANSWER_SECONDS: '3', GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh });
   t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } });
   const s = (await R.call('POST', '/terminals', { cwd: repo })).body;
   await talk(R, s.sessionId); await idle(R, s.sessionId);
@@ -733,7 +733,7 @@ for (const [name, chosen] of [['a random key', ''], ['a chosen key', 'chosen-key
     const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
     // Each writes down the environment it was given, then does the real work.
     fs.writeFileSync(path.join(bin, 'git'), '#!/bin/sh\nenv >> "$ENV_LOG"\nexec "' + realGit + '" "$@"\n', { mode: 0o755 });
-    fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nenv >> "$ENV_LOG"\nexec "' + process.execPath + '" "' + path.join(import.meta.dirname, 'fake-gh.js') + '" "$@"\n', { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nenv >> "$ENV_LOG"\nexec "' + process.execPath + '" "' + path.join(import.meta.dirname, 'fake-gh.ts') + '" "$@"\n', { mode: 0o755 });
     const { R, repo } = await updatable({ RELAY_KEY: chosen, RELAY_ROLLBACK: '1', PATH: bin + ':' + process.env.PATH, ENV_LOG: log, GH_CMD: path.join(bin, 'gh'), FAKE_GH_DIR: gh });
     t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(tmp); } });
     const key = chosen || (await until(() => { try { return fs.readFileSync(path.join(R.home, '.office-world', 'relay-key'), 'utf8').trim(); } catch (e) { return null; } }, 'the key'));

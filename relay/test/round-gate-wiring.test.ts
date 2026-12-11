@@ -9,7 +9,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.ts');
 const { findingsOf, askText, fixText, gatedVerdict } = require('../round-gate.ts');
 const { forReviewed } = require('../autopilot-plan.ts');
 const { nextMove } = require('../pr-watch-plan.ts');
@@ -62,7 +62,7 @@ test('the Lead and the PM can reach the gate route, a reviewer and the manager c
 
 test('the third review gates its findings; answers settle it; nothing merges through it', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const env = { GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '3600' };
+  const env = { GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '3600' };
   const first = await relay(env, null, { autoReview: true });
   let R = first;
   t.after(async () => { try { await R.stop(); await first.stop(); } finally { removeDir(ghDir); } });

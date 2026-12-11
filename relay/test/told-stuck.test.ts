@@ -8,7 +8,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { sleep, until } = require('./helpers.js');
+const { sleep, until } = require('./helpers.ts');
 
 const CHECK = 400;
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-told-stuck-')));
@@ -34,7 +34,7 @@ const fake: any = {
     nudged.push({ id: t.id, how: 'typed' }); typed.push({ id: t.id, text }); done(null, 'typed');
   },
 };
-require('./fake-module.js').plant('terminal.ts', fake);
+require('./fake-module.ts').plant('terminal.ts', fake);
 const delivery = require('../delivery.ts');
 const stuckSeen = [];
 delivery.onStuck((channel, t) => stuckSeen.push(t.id));

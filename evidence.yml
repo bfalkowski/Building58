@@ -102,11 +102,11 @@ kinds:
     source: [D-144, D-139, D-136, D-131, D-088]
 
   # Room settings that leak into test relays: 2 labeled defects (category "Test environment
-  # leak"). In both, relay/test/helpers.js gave each test relay the shell's settings, so a test
+  # leak"). In both, relay/test/helpers.ts gave each test relay the shell's settings, so a test
   # passed on CI and failed in an office session. The probe runs the tests that start relays with
   # a room's settings set. relay/test/run.js takes them away, so the probe uses bun test.
   test-helpers:
-    match: ["relay/test/helpers.js"]
+    match: ["relay/test/helpers.ts"]
     risk: medium
     needs:
       - probe:

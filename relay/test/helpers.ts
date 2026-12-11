@@ -1,14 +1,15 @@
 // A real relay with a fake `claude` and its own home folder, so your settings, tasks and sessions
 // are not touched. writeWhole swaps a file in whole, so a reader sees the old file or the new one, never half.
 // editFakeGitHub changes the fake GitHub's state.json while holding the fake's lock, so no edit is lost.
-'use strict';
-const { spawn, execFileSync } = require('child_process');
-const fs = require('fs');
-const net = require('net');
-const os = require('os');
-const path = require('path');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { spawn, execFileSync } from 'child_process';
+import fs from 'fs';
+import net from 'net';
+import os from 'os';
+import path from 'path';
 
-const ROOT = path.join(__dirname, '..', '..');
+const ROOT = path.join(import.meta.dirname, '..', '..');
 function writeWhole(file, text) {
   const part = file + '.' + process.pid + '.part';
   fs.writeFileSync(part, text);
@@ -26,7 +27,7 @@ function editFakeGitHub(dir, change) {
     writeWhole(file, JSON.stringify(state));
   } finally { fs.rmdirSync(lock); }
 }
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms) => new Promise<any>((r) => setTimeout(r, ms));
 const onPath = (name) => {
   for (const dir of String(process.env.PATH || '').split(path.delimiter)) {
     const file = dir && path.join(dir, name);
@@ -51,7 +52,7 @@ const send = async (url, options) => {
     try { return await fetch(url, options); } catch (e) { if (!stale(e) || tries >= 3) throw e; }
   }
 };
-const freePort = () => new Promise((res) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+const freePort = () => new Promise<any>((res) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = (s.address() as net.AddressInfo).port; s.close(() => res(p)); }); });
 
 // A fake gh, or another child the relay started, can still be writing into a folder as a test ends,
 // so a plain rmSync of it fails with ENOTEMPTY (T-140). This tries again, waiting a little longer each time.
@@ -123,7 +124,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   // anything else fails the test.
   // HOST is set here, so a HOST of your own (0.0.0.0, say) cannot move it off the address the test checks.
   // Nor does the room of the shell that runs the test reach the relay: see withoutRoom.
-  const env = { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key', RELAY_TERMINAL: '1', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', RELAY_REVIEW_POLL_SECONDS: '0', RELAY_CHAT_POLL_SECONDS: '0', RELAY_MAIN_POLL_SECONDS: '0', RELAY_MAIN_CI_POLL_SECONDS: '0', RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_GH_FRESH_MS: '0', RELAY_LEAD_CHECK_MS: '0', RELAY_TOLD_CHECK_MS: '3600000', RELAY_TOLD_HOLD_MS: '1', CLAUDE_CMD: path.join(__dirname, 'fake-claude.sh'), RELAY_NEEDS_SKILLS: '0', RELAY_EXIT_WITH_STDIN: '1', ...(extraEnv || {}) };
+  const env = { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key', RELAY_TERMINAL: '1', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', RELAY_REVIEW_POLL_SECONDS: '0', RELAY_CHAT_POLL_SECONDS: '0', RELAY_MAIN_POLL_SECONDS: '0', RELAY_MAIN_CI_POLL_SECONDS: '0', RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_GH_FRESH_MS: '0', RELAY_LEAD_CHECK_MS: '0', RELAY_TOLD_CHECK_MS: '3600000', RELAY_TOLD_HOLD_MS: '1', CLAUDE_CMD: path.join(import.meta.dirname, 'fake-claude.sh'), RELAY_NEEDS_SKILLS: '0', RELAY_EXIT_WITH_STDIN: '1', ...(extraEnv || {}) };
   let output = '', stopping = false;
   // options.root runs a copy of the relay from another folder (relay/test/rollback.test.ts).
   if (options && options.root && !fs.existsSync(path.join(options.root, 'node_modules'))) fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(options.root, 'node_modules'), 'dir');
@@ -137,7 +138,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   // A relay that ends when no test stopped it is the first thing to know when a later request fails.
   child.on('exit', (code, signal) => { if (!stopping) process.stderr.write('The test relay on port ' + port + ' ended by itself (' + (signal || 'code ' + code) + '). It said:\n' + output + '\n'); });
   // No request waits forever: a relay that stopped answering fails the test, and does not hang it.
-  const call = async (method, p, body, headers) => {
+  const call = async (method, p, body, headers?) => {
     const r = await send(base + p, { method, headers: { ...(headers || { Authorization: 'Bearer test-key' }), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30000) });
     return { status: r.status, body: await r.json() };
   };
@@ -148,7 +149,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   if (up !== 'gone' && !(on && on[1] === 'Bun')) { stopping = true; child.kill(); throw new Error('The test relay runs on ' + (on ? on[1] : 'something else') + ', not Bun. It said:\n' + output); }
   if (up === 'gone') {
     stopping = true;
-    const e = new Error('The test relay ended before it started. It said:\n' + output);
+    const e: any = new Error('The test relay ended before it started. It said:\n' + output);
     e.portTaken = /already in use/.test(output);
     throw e;
   }
@@ -183,7 +184,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   const kill = async () => {
     stopping = true;
     if (child.exitCode !== null || child.signalCode) return;
-    const ended = new Promise((r) => child.once('exit', r));
+    const ended = new Promise<any>((r) => child.once('exit', r));
     child.kill('SIGTERM');
     const late = setTimeout(() => child.kill('SIGKILL'), 5000);
     await ended; clearTimeout(late);
@@ -206,7 +207,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
 // (relay/test/fake-claude.sh), one line per start: session id, pid, token. Only homes this test file
 // made are read, and only sessions still running count, so parallel runs never see each other's.
 // A session started with another's old id shares that id, so there can be several.
-const homes = new Set();
+const homes = new Set<string>();
 const onHome = new Map();  // home -> the kill of each relay started on it
 function alive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
 function sessionTokens(sessionId) {
@@ -235,4 +236,4 @@ function writeAnswers(dir, json) {
   fs.writeFileSync(next, json);
   fs.renameSync(next, path.join(dir, 'answers.json'));
 }
-module.exports = { writeWhole, editFakeGitHub, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, bun, node, ROOT };
+export { writeWhole, editFakeGitHub, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, bun, node, ROOT };

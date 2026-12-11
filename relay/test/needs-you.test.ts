@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep, until, sessionToken } = require('./helpers.js');
+const { relay, makeRepo, sleep, until, sessionToken } = require('./helpers.ts');
 
 test('the Needs you route', async (t) => {
   const R = await relay({ RELAY_WIP_LIMIT: '5' });

@@ -8,7 +8,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 
 const PR = 'https://github.com/o/r/pull/7';
 const switchTo = (R, on) => R.call('POST', '/settings', { values: { pmTrust: on ? 3 : 1 } });

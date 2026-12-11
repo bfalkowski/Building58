@@ -8,7 +8,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import { spawn, spawnSync } from 'child_process';
-const { relay, removeDir, until } = require('./helpers.js');
+const { relay, removeDir, until } = require('./helpers.ts');
 
 test('removing a home stops every relay still on it first', async (t) => {
   const R = await relay(); t.after(R.stop);
@@ -24,10 +24,10 @@ test('a test file that never ends fails with a clear message, and does not hang 
   try {
     const env: Record<string, any> = { ...process.env, TEST_FILE_SECONDS: '3', HANG_PID_FILE: pidFile, TEST_SLOTS: '0' };
     delete env.NODE_TEST_CONTEXT;  // or node --test inside this test skips the file
-    const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'run.js'), path.join(import.meta.dirname, 'hang.fixture.js')],
+    const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'run.js'), path.join(import.meta.dirname, 'hang.fixture.ts')],
       { env, encoding: 'utf8', timeout: 60000 });
     assert.strictEqual(r.status, 1, 'the run ends, and fails: ' + r.stdout + r.stderr);
-    assert.match(r.stdout, /hang\.fixture\.js did not end within 3 seconds, so it was stopped/);
+    assert.match(r.stdout, /hang\.fixture\.ts did not end within 3 seconds, so it was stopped/);
     const pid = Number(fs.readFileSync(pidFile, 'utf8'));
     const alive = () => { try { process.kill(pid, 0); return true; } catch (e) { return false; } };
     await until(() => !alive(), 'what the file left running to be stopped too');  // a killed process is gone once the system reaps it
@@ -42,12 +42,12 @@ test('a test file that ends while a process it started holds its output fails at
     const env: Record<string, any> = { ...process.env, TEST_FILE_SECONDS: '300', HANG_PID_FILE: pidFile, TEST_SLOTS: '0' };
     delete env.NODE_TEST_CONTEXT;
     const started = Date.now();
-    const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'run.js'), path.join(import.meta.dirname, 'held.fixture.js')],
+    const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'run.js'), path.join(import.meta.dirname, 'held.fixture.ts')],
       { env, encoding: 'utf8', timeout: 90000 });
     assert.strictEqual(r.status, 1, 'the run ends, and fails: ' + r.stdout + r.stderr);
     assert.ok(Date.now() - started < 60000, 'it did not wait for the time limit');
-    assert.match(r.stdout, /held\.fixture\.js ended, but a process it started still held its output/);
-    assert.match(r.stdout, /# held\.fixture\.js \(\d+s, FAIL\)/);
+    assert.match(r.stdout, /held\.fixture\.ts ended, but a process it started still held its output/);
+    assert.match(r.stdout, /# held\.fixture\.ts \(\d+s, FAIL\)/);
   } finally { kill(); removeDir(dir); }
 });
 
@@ -112,7 +112,7 @@ test('every fake gh folder is removed with removeDir, which retries while a writ
 });
 
 test('removeDir waits out a writer that is still adding files', async () => {
-  const { removeDir } = require('./helpers.js');
+  const { removeDir } = require('./helpers.ts');
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   // Another process, as a fake gh is, keeps adding to the folder for 400 ms while the folder is removed.
   const writer = "const fs = require('fs'), p = require('path'), d = process.argv[1], end = Date.now() + 400; console.log('go');" +

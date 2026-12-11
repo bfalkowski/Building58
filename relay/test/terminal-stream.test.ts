@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, sleep, until } = require('./helpers.js');
+const { relay, sleep, until } = require('./helpers.ts');
 const { REPLAY } = require('../replay.ts');
 
 test('output that is waiting for its batch when a page opens the stream is shown once', async (t) => {

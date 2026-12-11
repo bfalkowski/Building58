@@ -41,7 +41,7 @@ jobs:
 
   # What the change touches, so the jobs after it skip what it cannot break. A change
   # touches the page when it changes office/, shared/, index.html, relay/test/browser/,
-  # relay/test/helpers.js, package.json, bun.lock or this workflow. A run with no pull request, on main, weekly or by hand, runs everything.
+  # relay/test/helpers.ts, package.json, bun.lock or this workflow. A run with no pull request, on main, weekly or by hand, runs everything.
   changes:
     name: What changed
     runs-on: ubuntu-24.04-arm

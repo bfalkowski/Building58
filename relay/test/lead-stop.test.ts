@@ -10,7 +10,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers } = require('./helpers.js');
+const { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers } = require('./helpers.ts');
 
 const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 const PR = 'https://github.com/acme/widgets/pull/7';
@@ -21,7 +21,7 @@ const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'u
 // only the sessions a test starts are on the Floor.
 async function office(env) {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_REVIEW_GRACE_MS: '600000', RELAY_CHAT_POLL_SECONDS: '1', GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, ...env });
+  const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_REVIEW_GRACE_MS: '600000', RELAY_CHAT_POLL_SECONDS: '1', GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh, ...env });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   git(R.home, 'init', '-q', '--bare', origin);
   git(repo, 'config', 'url.' + origin + '.insteadOf', 'https://github.com/acme/widgets.git');

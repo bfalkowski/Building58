@@ -1,19 +1,18 @@
-'use strict';
 // The type check (relay/typecheck.ts, ticket 1385): tsc over relay/, office/ and shared/ against the
 // per-file counts in tsc-baseline.json, which may only go down. Also: a relay .ts file with import and export runs
 // on Bun with no build step, syntax Node cannot strip always fails, run.js runs TypeScript test files, and Update's
 // check of a commit (checkCommit) finds a new type error without moving the folder. A file renamed with
 // git mv keeps its old count, Windows line ends parse, and a commit that changes bun.lock is
 // skipped, since its packages are not installed yet.
-const test = require('node:test');
-const assert = require('node:assert');
-const { execFileSync, spawnSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const typecheck = require('../typecheck.ts');
+import test from 'node:test';
+import assert from 'node:assert';
+import { execFileSync, spawnSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import * as typecheck from '../typecheck.ts';
 
-const ROOT = path.join(__dirname, '..', '..');
+const ROOT = path.join(import.meta.dirname, '..', '..');
 const MODULES = path.join(ROOT, 'node_modules');
 const LINK = process.platform === 'win32' ? 'junction' : 'dir';
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
@@ -115,7 +114,7 @@ test('run.js runs .test.ts files, with import or with require, and .test.mts fil
   write(dir, 'one.test.mts', "import test from 'node:test';\nimport assert from 'node:assert';\ntest('typed', () => { const n: number = 1; assert.strictEqual(n, 1); });\n");
   write(dir, 'three.test.ts', "import test from 'node:test';\nimport assert from 'node:assert';\ntest('esm', () => { const b: boolean = true; assert.ok(b); });\n");
   write(dir, 'two.test.ts', "const test = require('node:test');\nconst assert = require('node:assert');\ntest('typed', () => { const s: string = 'a'; assert.strictEqual(s, 'a'); });\n");
-  const run = spawnSync(process.execPath, [path.join(__dirname, 'run.js'), dir], { encoding: 'utf8', env: { ...process.env, TEST_SLOTS: '0' } });
+  const run = spawnSync(process.execPath, [path.join(import.meta.dirname, 'run.js'), dir], { encoding: 'utf8', env: { ...process.env, TEST_SLOTS: '0' } });
   assert.strictEqual(run.status, 0, run.stdout + run.stderr);
   assert.match(run.stdout, /# 3 test files, 3 passed/);
 });

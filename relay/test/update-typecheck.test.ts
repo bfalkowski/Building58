@@ -1,19 +1,20 @@
-'use strict';
 // Update type-checks the commit it would pull (relay/update.ts, relay/typecheck.ts, ticket 1385). A commit
 // with a type error over its tsc-baseline.json is refused with type_check_failed and the reason, and the
 // relay's folder stays where it was. Once main is fixed, Update pulls. A newer commit fetched into an
 // update that waits joins it only when it passes; one that fails leaves the update on the commit it had.
 // One merge at a time checks each merge and stops at the first that fails, with the merges before it in.
 // Through a real relay.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
-const { relay, makeRepo, until, sleep, ROOT } = require('./helpers.js');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
+const { relay, makeRepo, until, sleep, ROOT } = require('./helpers.ts');
 
-const MODULES = path.join(__dirname, '..', '..', 'node_modules');
+const MODULES = path.join(import.meta.dirname, '..', '..', 'node_modules');
 const LINK = process.platform === 'win32' ? 'junction' : 'dir';
 const CONFIG = (include) => JSON.stringify({ compilerOptions: { allowJs: true, checkJs: true, noEmit: true, module: 'nodenext', types: ['node'] }, include: [include] });
 const BROKEN = "'use strict';\nconst n = 1;\nn.foo();\nmodule.exports = { n };\n";

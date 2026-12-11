@@ -1,13 +1,14 @@
 // While the room is paused (relay/pause.ts), nothing starts a session and nothing is typed into one:
 // relay/terminal.ts as it is, relay/delivery.ts with a stand-in for what types. Resume delivers each held
 // message once, in the order saved, and a timed pause and a usage-limit pause end by themselves.
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
-const { sleep, until } = require('./helpers.js');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
+const { sleep, until } = require('./helpers.ts');
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-pause-gate-')));
 Object.assign(process.env, { RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'), RELAY_SETTINGS_FILE: path.join(home, 'settings.json'), RELAY_PAUSE_FILE: path.join(home, 'pause.json'), RELAY_JAMS_FILE: path.join(home, 'jams.json'), RELAY_STATE_DIR: home, RELAY_TOLD_HOLD_MS: '50', RELAY_DELIVERY_EVERY_MS: '50' });
@@ -21,7 +22,7 @@ const stand = Object.assign({}, real, {
   notSafeToType: (t) => (real.notSafeToType(t || { exited: true }) === 'paused' ? 'paused' : !t ? 'ended' : t.state !== 'idle' ? t.state : null),
   typeIfSafe: (t, text, wanted, done) => { typed.push(text); done(null); }
 });
-require('./fake-module.js').plant('terminal.ts', stand);
+require('./fake-module.ts').plant('terminal.ts', stand);
 const delivery = require('../delivery.ts');
 const jams = require('../jams.ts');
 

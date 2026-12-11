@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { launch } from '../session-host.ts';
 import * as queue from '../hook-queue.ts';
-const { relay, makeRepo, sleep, until, sessionToken, ROOT } = require('./helpers.js');
+const { relay, makeRepo, sleep, until, sessionToken, ROOT } = require('./helpers.ts');
 
 const HOOK = path.join(ROOT, 'relay', 'office-hook.ts');
 const terminals = async (R) => (await R.call('GET', '/terminals')).body.terminals;

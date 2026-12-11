@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep } = require('./helpers.js');
+const { relay, makeRepo, sleep } = require('./helpers.ts');
 
 // Opens the channel's stream and keeps every event it sends, as { type, data }.
 function listen(R, query) {

@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('node:assert');
 const test = require('node:test');
-const { ROOT } = require('../helpers.js');
+const { ROOT } = require('../helpers.ts');
 const { office, pageTest, until } = require('./page.js');
 
 let o;

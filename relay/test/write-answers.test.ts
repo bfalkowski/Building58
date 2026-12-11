@@ -1,4 +1,4 @@
-// writeAnswers (helpers.js) replaces the fake gh's answers.json by rename, so a fake gh call never reads a truncated file.
+// writeAnswers (helpers.ts) replaces the fake gh's answers.json by rename, so a fake gh call never reads a truncated file.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import fs from 'fs';
@@ -6,7 +6,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { writeAnswers, removeDir } = require('./helpers.js');
+const { writeAnswers, removeDir } = require('./helpers.ts');
 
 test('writeAnswers swaps in a new file and leaves nothing else in the folder', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-answers-'));

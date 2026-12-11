@@ -8,7 +8,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { sleep, until } = require('./helpers.js');
+const { sleep, until } = require('./helpers.ts');
 
 const HOLD = 1500;
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-told-hold-')));
@@ -24,7 +24,7 @@ const fake = {
   typeIfSafe: (t, text, wanted, done) => { const p = fake.notSafeToType(t); if (p) { done(p); return; } typed.push({ id: t.id, text, at: Date.now() }); done(null); },
   nudge: (t, text, wanted, done) => done('working'),
 };
-require('./fake-module.js').plant('terminal.ts', fake);
+require('./fake-module.ts').plant('terminal.ts', fake);
 const delivery = require('../delivery.ts');
 const typedTo = (id) => typed.filter((x) => x.id === id);
 

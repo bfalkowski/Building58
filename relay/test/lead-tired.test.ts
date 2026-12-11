@@ -8,7 +8,7 @@ import { execFileSync, spawnSync } from 'child_process';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, sessionToken, ROOT } = require('./helpers.js');
+const { relay, makeRepo, until, sessionToken, ROOT } = require('./helpers.ts');
 const tired = require('../lead-tired.ts');
 const { line } = require('../status-line.ts');
 

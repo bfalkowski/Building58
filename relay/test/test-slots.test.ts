@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { spawn, spawnSync } from 'child_process';
 const { slots, STALE_MS } = require('./slots.js');
-const { until, relay, makeRepo, node: NODE } = require('./helpers.js');
+const { until, relay, makeRepo, node: NODE } = require('./helpers.ts');
 
 const tempDir = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'office-slots-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 const runEnv = (extra) => { const env: Record<string, any> = { ...process.env, ...extra }; delete env.NODE_TEST_CONTEXT; return env; };

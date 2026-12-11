@@ -7,7 +7,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import { plan, sweep } from '../replaced-marks.ts';
-const { relay, makeRepo } = require('./helpers.js');
+const { relay, makeRepo } = require('./helpers.ts');
 
 const t = (id, status, extra?) => Object.assign({ id, status }, extra);
 

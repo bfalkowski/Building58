@@ -1,21 +1,22 @@
 // Reading the exhibit that the nightly run stored (relay/exhibit.ts).
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const config = require('../config.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import * as config from '../config.ts';
 
 const HEAD = 'c36bfef' + '0'.repeat(33);
 const PR = 'https://github.com/acme/widgets/pull/7';
-const stored = (over) => Object.assign({ pr: 7, head: HEAD, repo: 'Acme/Widgets', verdict: 'meets_policy' }, over);
+const stored = (over?) => Object.assign({ pr: 7, head: HEAD, repo: 'Acme/Widgets', verdict: 'meets_policy' }, over);
 const want = { repo: 'acme/widgets', pr: '7', head: HEAD };
 
 function withGh(answers) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-exhibit-'));
   writeAnswers(dir, JSON.stringify(answers));
-  process.env.GH_CMD = path.join(__dirname, 'fake-gh.js');
+  process.env.GH_CMD = path.join(import.meta.dirname, 'fake-gh.ts');
   process.env.FAKE_GH_DIR = dir;
   delete require.cache[require.resolve('../gh.ts')];
   delete require.cache[require.resolve('../exhibit.ts')];
@@ -24,7 +25,7 @@ function withGh(answers) {
 const AT = 'repos/acme/widgets/contents/prs/7/' + HEAD + '.json';
 
 const { verdictOf } = require('../exhibit.ts');
-const { writeAnswers } = require('./helpers.js');
+const { writeAnswers } = require('./helpers.ts');
 
 test('it reads the verdict of an exhibit stored for this PR, head and repo', () => {
   assert.deepStrictEqual(verdictOf(stored(), want), { verdict: 'meets_policy', commit: HEAD });
