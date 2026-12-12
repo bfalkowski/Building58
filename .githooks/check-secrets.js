@@ -7,10 +7,9 @@
 // the check existed, is found. CI's Secret scan job runs it.
 // It never prints the value it found, so the secret does not end up in a terminal or a log.
 // A false alarm: put "secret-check: allow" on that line. Skip it once: git commit --no-verify.
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const { execFileSync } = require('child_process');
+import fs from 'fs';
+import path from 'path';
+import { execFileSync } from 'child_process';
 
 const RULES = [
   ['a private key', /-----BEGIN [A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----/],
@@ -111,7 +110,7 @@ function main() {
       console.error('These tracked files look like they hold a secret:\n');
       for (const f of found) console.error('  ' + f);
       console.error('\nTake it out and read it from the environment instead. It is in the history, so replace the key as well.');
-      console.error('A false alarm? Add "secret-check: allow" to that line. (' + path.basename(__filename) + ' --all)');
+      console.error('A false alarm? Add "secret-check: allow" to that line. (' + path.basename(import.meta.filename) + ' --all)');
       process.exit(1);
     }
     console.log('Secret scan: no secrets in the tracked files.');
@@ -136,15 +135,15 @@ function main() {
     console.error('These commits look like they add a secret:\n');
     for (const f of found) console.error('  ' + f);
     console.error('\nTake it out in a new commit and read it from the environment instead. It stays in the branch\'s history,');
-    console.error('so replace the key as well. A false alarm? Add "secret-check: allow" to that line. (' + path.basename(__filename) + ')');
+    console.error('so replace the key as well. A false alarm? Add "secret-check: allow" to that line. (' + path.basename(import.meta.filename) + ')');
     process.exitCode = 1;
   } else if (found.length) {
     console.error('Commit stopped. This looks like it adds a secret:\n');
     for (const f of found) console.error('  ' + f);
     console.error('\nTake it out and read it from the environment instead. If it has ever been pushed, replace the key.');
-    console.error('A false alarm? Add "secret-check: allow" to that line, or use git commit --no-verify. (' + path.basename(__filename) + ')');
+    console.error('A false alarm? Add "secret-check: allow" to that line, or use git commit --no-verify. (' + path.basename(import.meta.filename) + ')');
     process.exitCode = 1;
   }
 }
-if (require.main === module) main();
-module.exports = { checkLine, tracked };
+if (import.meta.main) main();
+export { checkLine, tracked };

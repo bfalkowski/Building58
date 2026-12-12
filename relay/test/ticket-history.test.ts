@@ -1,5 +1,6 @@
 // A ticket's history (relay/ticket-history.ts): who has it now, and who did what on it, through a real
 // relay with a fake `claude`. It stays through a relay restart and through Clean up.
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
@@ -98,7 +99,7 @@ test('a ticket\'s history', async (t) => {
     assert.strictEqual(r.status, 200, JSON.stringify(r.body));
     const now = await ticketOf(ticket.id);
     const m = steps(now, 'moved').at(-1);
-    assert.deepStrictEqual([m.from, m.to, m.by, m.role, m.name, m.session.sessionId], ['in_review', 'waiting_on_you', 'Lead', 'lead', require('../../office/roster.js').lead.name, lead.sessionId]);  // signed by the role, named by the Lead's desk, Paul
+    assert.deepStrictEqual([m.from, m.to, m.by, m.role, m.name, m.session.sessionId], ['in_review', 'waiting_on_you', 'Lead', 'lead', pageScript('roster.js').lead.name, lead.sessionId]);  // signed by the role, named by the Lead's desk, Paul
     assert.deepStrictEqual(now.assignee, { role: 'you', name: 'You', session: null });
   });
 

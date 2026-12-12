@@ -2,6 +2,7 @@
 // (RELAY_LEFT_OUT_MS here) before it hands a task over for commits that are not pushed, hands one over at
 // once when they change a workflow file. That a handed-over task comes back by itself once the PR has them is not
 // checked here: its test timed out on CI and passed alone, and its cause was not found.
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
@@ -11,7 +12,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.ts');
-const { prBrief } = require('../../office/reviews.js');
+const { prBrief } = pageScript('reviews.js');
 const { leftOutStep, LEFT_OUT_MS } = require('../autopilot-plan.ts');
 const { changesWorkflows, unpushedIn } = require('../merge-hold.ts');
 

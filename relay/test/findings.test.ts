@@ -1,10 +1,9 @@
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+import { pageScript } from '../page-script.ts';
 import test from 'node:test';
 import assert from 'node:assert';
 import * as f from '../findings-plan.ts';
 import * as plan from '../metrics-plan.ts';
-const { LABELS, prBrief } = require('../../office/reviews.js');
+const { LABELS, prBrief } = pageScript('reviews.js');
 
 const REVIEW = [
   '### Review of abc1234',

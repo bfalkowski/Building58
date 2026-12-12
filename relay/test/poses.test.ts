@@ -1,11 +1,10 @@
 // A seated person's arms never pass through their desk, from office/poses.js. Each move between
 // the seated poses is played frame by frame the way office/office.js plays it (applyPose), and
 // each frame the forearm and hand are checked against the desk top. Nothing here runs a browser.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+import { pageScript } from '../page-script.ts';
 import test from 'node:test';
 import assert from 'node:assert';
-const { POSE, RIG, typePoseFor, aimArms, chairTurn, towards, ARM_CARRY_SIT, ARM_SIP } = require('../../office/poses.js');
+const { POSE, RIG, typePoseFor, aimArms, chairTurn, towards, ARM_CARRY_SIT, ARM_SIP } = pageScript('poses.js');
 
 // The desk top is 0.70 to 0.75 high. Its front edge is 0.27 in front of the chair's spot at the
 // Lead's desk and 0.29 at the benches (desk() and bench() in office/office.js), so 0.27 holds for

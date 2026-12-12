@@ -1,5 +1,6 @@
 // The Board in its own tab (T-13): the rules both pages draw with (office/board-model.js), and the
 // page itself, which must poll and never hold a stream, since the room page already holds them.
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
@@ -10,7 +11,7 @@ const { relay } = require('./helpers.ts');
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
-const model = () => require(path.join(ROOT, 'office', 'board-model.js'));
+const model = () => pageScript('board-model.js');
 const ticket = (o) => Object.assign({ id: 'T-1', title: 'A', body: '', status: 'ready', priority: 'normal', repo: '/r/one', task: null, updatedAt: '2026-01-01T00:00:00.000Z' }, o);
 
 test('Changes requested has its own column, apart from Building', () => {

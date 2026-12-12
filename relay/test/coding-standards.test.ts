@@ -1,11 +1,10 @@
 // CODING_STANDARDS.md is the reviewer's, short, and named in the brief of every review (T-999).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+import { pageScript } from '../page-script.ts';
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
-const { prBrief, followBrief } = require('../../office/reviews.js');
+const { prBrief, followBrief } = pageScript('reviews.js');
 
 const PR = 'https://github.com/acme/widgets/pull/51';
 const FILE = path.join(import.meta.dirname, '..', '..', 'CODING_STANDARDS.md');

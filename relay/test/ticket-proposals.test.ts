@@ -3,6 +3,7 @@
 // ticket. Approving a replace, merge or close rejects the ticket and says what it went into. A
 // proposal holds the ticket back, so nothing starts it while it waits. No other session proposes,
 // and no session decides.
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { execFileSync, spawnSync } from 'child_process';
@@ -145,7 +146,7 @@ test('proposals to replace, merge, close or re-block a ticket wait for the perso
   });
 
   await t.test('the Board words a proposal and what a closed ticket went into', async () => {
-    const M = require('../../office/board-model.js');
+    const M = pageScript('board-model.js');
     assert.strictEqual((await propose(ids.Keeper, { action: 'replace', ids: [ids.New1, ids.Late], why: 'Split up.' }, pmT)).status, 200);
     const keeper = await ticket(ids.Keeper);
     assert.strictEqual(M.proposalText(keeper), 'The PM proposes to replace ' + ids.Keeper + ' with ' + ids.New1 + ', ' + ids.Late + '. Why: Split up.');

@@ -54,5 +54,5 @@
   }
 
   const api = { LABELS, PR_URL, prBrief, followBrief, manualReview, followUps, followUpOwed, MAX_AUTO_REVIEWS };
-  if (typeof module !== 'undefined') module.exports = api; else window.OfficeReviews = api;
+  window.OfficeReviews = api;
 })();

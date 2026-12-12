@@ -15,8 +15,7 @@
 // Optional: RELAY_URL (default http://localhost:8787), CHANNEL (default room),
 // RELAY_ROOM_NAME (the room's name on the page, up to 40 characters; default none),
 // DEMO_SPEED (default 1; 2 plays it twice as fast), OPEN_CMD (the command that opens a link).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+import { pageScript } from './page-script.ts';
 import { spawn, execFile } from 'child_process';
 import os from 'os';
 import path from 'path';
@@ -85,7 +84,7 @@ process.on('SIGTERM', () => { stopRelay(); process.exit(143); });
     return;
   }
 
-  const steps = require(path.join(import.meta.dirname, '..', 'office', 'demo-session.js'))();
+  const steps = pageScript('demo-session.js')();
   console.log('\nPlaying a pretend session of ' + steps.length + ' hook events' + (SPEED !== 1 ? ' at ' + SPEED + 'x' : '') + '.');
   const t0 = Date.now();
   for (const [at, event] of steps) {

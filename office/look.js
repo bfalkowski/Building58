@@ -11,7 +11,7 @@
 // The bake covers the main floor only: a part at BAKED_BELOW (7 m) or higher, such as the executive
 // floor at 14 m, is never baked, never counted as missing and never drawn from the baked copy, so a
 // change up there cannot make the bake stale.
-// Also loaded with require by the tests, so the rules for what is baked are checked without a browser.
+// Also loaded with pageScript (relay/page-script.ts) by the tests, so the rules for what is baked are checked without a browser.
 (function (root) {
   'use strict';
   const BASE = 'baked/';
@@ -349,6 +349,5 @@
   }
 
   const api = { wanted, wantFx, meshKey, materialName, onMainFloor, bakeable, MIN_SIZE, BAKED_BELOW, settle, FX, ADDONS, INTEGRITY, state, attach, detach, part, render, liveParts: () => liveParts() };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else root.OfficeLook = api;
-})(typeof window !== 'undefined' ? window : this);
+  root.OfficeLook = api;
+})(window);

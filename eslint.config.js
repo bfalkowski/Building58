@@ -34,7 +34,7 @@ module.exports = [
     languageOptions: { globals: globals.node }
   },
   {
-    files: ['relay/**/*.js', '.githooks/**/*.js', 'office/baked/**/*.js', 'office/record-trailer.js', 'office/trailer-music.js', 'eslint.config.js'],
+    files: ['relay/**/*.js', 'eslint.config.js'],
     languageOptions: { sourceType: 'commonjs', globals: globals.node }
   },
   {
@@ -49,9 +49,9 @@ module.exports = [
     languageOptions: { sourceType: 'script', globals: { ...globals.browser, THREE: 'readonly' } }
   },
   {
-    // Also loaded with require: by relay/office.ts, relay/server.ts (the roster), and by the tests.
-    files: ['office/demo-session.js', 'office/look.js', 'office/seats.js', 'office/roster.js', 'office/poses.js', 'office/figures.js', 'office/holidays.js', 'office/reviews.js', 'office/board-model.js', 'office/manager-lines.js'],
-    languageOptions: { globals: { module: 'writable' } }
+    // Tools Bun runs on this computer, written with import and export.
+    files: ['.githooks/**/*.js', 'office/baked/**/*.js', 'office/record-trailer.js', 'office/trailer-music.js'],
+    languageOptions: { sourceType: 'module', globals: globals.node }
   },
   {
     // Relay code cannot switch a rule off for one line, so a copy of clean() fails lint with no way around it.

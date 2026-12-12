@@ -8,10 +8,9 @@
 // resolve(earlier, later, o) says what became of the earlier round's findings, by the rule at DROPPED.
 //
 // A ticket id is the text the ticket store gave and is never read as digits (relay/ticket-stores).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+import { pageScript } from './page-script.ts';
 import { oneLine } from './clean.ts';
-const { LABELS } = require('../office/reviews.js');
+const { LABELS } = pageScript('reviews.js');
 
 const NAMES = LABELS.map((l) => l[0]);
 const MAX_KEPT = 4000, TEXT = 160;

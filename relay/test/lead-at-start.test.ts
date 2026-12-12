@@ -1,6 +1,7 @@
 // The relay starts with a running Lead on the room's channel (relay/sessions.ts, startLead): the saved
 // Lead comes back if it can, and otherwise a new plain session in RELAY_REPO, or else in the relay's folder, is made the Lead.
 // Never a second one. RELAY_LEAD=0 turns it off, and RELAY_RESUME=0 starts with nobody.
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import fs from 'fs';
@@ -9,7 +10,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 const { relay, makeRepo, until, ROOT } = require('./helpers.ts');
-const roster = require('../../office/roster.js');
+const roster = pageScript('roster.js');
 
 // The room's channel comes from office/world.json, not the tests' channel t.
 const CHANNEL = JSON.parse(fs.readFileSync(path.join(ROOT, 'office', 'world.json'), 'utf8')).channel;

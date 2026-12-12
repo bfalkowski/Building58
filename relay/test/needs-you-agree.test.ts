@@ -1,6 +1,7 @@
 // One state of the room, read three ways: the Needs you list (GET /needs-you), the huddle headline
 // (POST /huddle) and the Board's Waiting on you column (GET /tickets with office/board-model.js) must count
 // the same things. relay/needs-you-plan.ts is the one rule for all three.
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import fs from 'fs';
@@ -9,7 +10,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 const { relay, makeRepo, sleep, until } = require('./helpers.ts');
-const M = require('../../office/board-model.js');
+const M = pageScript('board-model.js');
 
 test('Needs you, the huddle and the Board agree', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-agree-gh-'));

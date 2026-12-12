@@ -1,6 +1,7 @@
 // Autopilot through a real relay, with a fake claude and a fake gh: it starts a Ready ticket, the
 // first review says fix, the Dev pushes, the follow-up says merge, the relay merges, and the task is
 // done. Nobody presses anything after turning it on.
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
@@ -9,7 +10,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, writeAnswers } = require('./helpers.ts');
-const { prBrief } = require('../../office/reviews.js');
+const { prBrief } = pageScript('reviews.js');
 const pushHold = require('../push-hold.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();

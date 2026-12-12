@@ -1,9 +1,8 @@
 // The room's choice of holiday, from office/holidays.js. Nothing here runs a browser.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+import { pageScript } from '../page-script.ts';
 import test from 'node:test';
 import assert from 'node:assert';
-const { easter, thanksgiving, holidayOn, shown, KEYS } = require('../../office/holidays.js');
+const { easter, thanksgiving, holidayOn, shown, KEYS } = pageScript('holidays.js');
 
 const on = (s) => { const [y, m, d] = s.split('-').map(Number); return { y, m, d }; };
 const day = (o) => o.y + '-' + String(o.m).padStart(2, '0') + '-' + String(o.d).padStart(2, '0');

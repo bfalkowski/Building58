@@ -1,13 +1,12 @@
 // The baked look (office/look.js): which parts of the room it bakes, how it knows them again on the
 // next load, and that the bake in office/baked/ matches those rules.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+import { pageScript } from '../page-script.ts';
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import path from 'path';
 import THREE from 'three';
-const look = require('../../office/look.js');
+const look = pageScript('look.js');
 
 const BAKED = path.join(import.meta.dirname, '..', '..', 'office', 'baked');
 const std = () => new THREE.MeshStandardMaterial({ color: 0x8a6a4a });
