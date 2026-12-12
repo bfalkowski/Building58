@@ -15,7 +15,7 @@ const DELETED = / \(deleted\)$/;
 const cwdOf = (text) => (text ? String(text).replace(DELETED, '') : null);
 const holds = (folder, cwd) => cwd === folder || cwd.startsWith(folder.endsWith(path.sep) ? folder : folder + path.sep);
 
-function planOf({ procs, checkouts, keep }) {
+function planOf({ procs, checkouts, keep = undefined }) {
   const kept = new Set(keep || []), byId = new Map();
   for (const p of procs || []) {
     const cwd = cwdOf(p.cwd);

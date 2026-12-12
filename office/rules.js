@@ -3,7 +3,7 @@
 // in force at the end of each new brief. A rule past its date shows as ended and leaves briefs by itself.
 (function () {
   'use strict';
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const dialog = $('settings'), list = $('rules-list'), form = $('rules-form'), said = $('rules-said');
   const params = new URLSearchParams(location.search);
   const channel = params.get('channel');

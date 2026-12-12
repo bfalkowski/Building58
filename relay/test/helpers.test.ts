@@ -30,7 +30,7 @@ function slowHost(ms) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-slow-host-'));
   fs.chmodSync(dir, 0o700);
   const socket = path.join(dir, 'host.sock');
-  const timers = new Set();
+  const timers = new Set<any>();
   const server = net.createServer((c) => {
     let pending = '';
     c.on('error', () => {});

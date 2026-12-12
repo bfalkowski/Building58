@@ -138,7 +138,7 @@ test('the Lead sets priority and order only with the switch on, only in Triage o
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: leadT['X-Office-Token'] };
     const before = await ticket(ids.B);
     assert.throws(() => execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.ts'), 'priority', ids.B, 'low'], { env, encoding: 'utf8', stdio: 'pipe' }),
-      (e) => /Only the person, the PM and the Lead edit a ticket\./.test(String(e.stderr) + String(e.stdout)), 'ticket.ts priority from the old Lead');
+      (e: any) => /Only the person, the PM and the Lead edit a ticket\./.test(String(e.stderr) + String(e.stdout)), 'ticket.ts priority from the old Lead');
     const after = await ticket(ids.B);
     assert.deepStrictEqual([after.priority, after.orderedBy], [before.priority, before.orderedBy], 'the old Lead changed nothing');
     assert.strictEqual((await prio(ids.B, 'low', workerT)).status, 200, 'the new Lead');

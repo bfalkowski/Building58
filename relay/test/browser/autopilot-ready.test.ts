@@ -26,15 +26,15 @@ pageTest('a PR ready for your merge is announced once for each head', get, async
     return route.fulfill({ json: real });
   });
   await page.addInitScript(() => {
-    window.said = [];
+    (window as any).said = [];
     let last = null;
-    new MutationObserver(() => { const s = document.getElementById('cc-status'); if (s && s.textContent !== last) window.said.push(last = s.textContent); })
+    new MutationObserver(() => { const s = document.getElementById('cc-status'); if (s && s.textContent !== last) (window as any).said.push(last = s.textContent); })
       .observe(document, { subtree: true, childList: true, characterData: true });
   });
-  const told = (h) => page.evaluate((text) => window.said.filter((x) => x === text).length, 'T-5, PR #7: ' + readyWhy(h));
+  const told = (h) => page.evaluate((text) => (window as any).said.filter((x) => x === text).length, 'T-5, PR #7: ' + readyWhy(h));
 
   await p.open();
-  await page.waitForFunction((text) => window.said.includes(text), 'T-5, PR #7: ' + readyWhy(head));
+  await page.waitForFunction((text) => (window as any).said.includes(text), 'T-5, PR #7: ' + readyWhy(head));
   await sleep(4500);  // two more reads of the view
   assert.strictEqual(await told(head), 1, 'said once');
 
@@ -43,7 +43,7 @@ pageTest('a PR ready for your merge is announced once for each head', get, async
   assert.strictEqual(await told(head), 0, 'not said again after a reload');
 
   head = 'b'.repeat(40);
-  await page.waitForFunction((text) => window.said.includes(text), 'T-5, PR #7: ' + readyWhy(head));
+  await page.waitForFunction((text) => (window as any).said.includes(text), 'T-5, PR #7: ' + readyWhy(head));
   assert.strictEqual(await told(head), 1, 'said for the new head');
   assert.deepStrictEqual(p.errors, []);
 });

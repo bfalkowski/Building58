@@ -3,12 +3,12 @@
 // are office/front-view.js. Uses the public API in window.run.
 (function () {
   'use strict';
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const run = window.run;
   const feed = $('feed'), busyEl = $('busy'), hudBusy = $('hud-busy');
   if (!run) {
     busyEl.textContent = 'unavailable';
-    document.querySelectorAll('.toolbar button:not(#radio-btn, #radio-next), .toolbar select').forEach((b) => { b.disabled = true; });
+    document.querySelectorAll('.toolbar button:not(#radio-btn, #radio-next), .toolbar select').forEach((b) => { b.toggleAttribute('disabled', true); });
     return;
   }
   const R = window.OFFICE_ROSTER || {};
@@ -80,7 +80,7 @@
   const tagsBtn = $('tags-btn');
   tagsBtn.setAttribute('aria-pressed', String(run.tags('state')));
   tagsBtn.addEventListener('click', () => tagsBtn.setAttribute('aria-pressed', String(run.tags())));
-  $('time').addEventListener('change', (ev) => run.time(ev.target.value));
+  $('time').addEventListener('change', () => run.time($('time').value));
   const decorBtn = $('decor-btn'), holidaySel = $('holiday');
   const showDecor = (s) => { decorBtn.setAttribute('aria-pressed', String(s.on)); holidaySel.value = s.preview || ''; };
   if (run.holiday) {

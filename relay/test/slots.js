@@ -39,7 +39,7 @@ const removeIfDead = (file) => {
   if (pidIn(file) === pid) { try { fs.unlinkSync(file); } catch (e) { /* another run removed it */ } }
 };
 
-function slots({ dir = DIR, size, started = Date.now() } = {}) {
+function slots({ dir = DIR, size = undefined, started = Date.now() } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const me = String(process.pid);
   const mark = [me, process.cwd().replace(/[\r\n]/g, ' '), String(started)].join('\n');

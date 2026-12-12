@@ -81,7 +81,7 @@ pageTest('the front office has the Lead and PM seats, and Up next lists Ready ti
   assert.strictEqual(href, 'board.html?channel=t&ticket=360');
   assert.strictEqual(await items.nth(0).locator('a').first().getAttribute('target'), '_blank');
   await page.evaluate((b) => window.dispatchEvent(new CustomEvent('office:tickets', { detail: b })), Object.assign({}, BOARD, { store: 'github' }));
-  await page.waitForFunction(() => /github\.com\/.+\/issues\/360$/.test(document.querySelector('#up-next-list li a').href) || document.querySelector('#up-next-list li a').href.includes('board.html'));
+  await page.waitForFunction(() => /github\.com\/.+\/issues\/360$/.test((document.querySelector('#up-next-list li a') as HTMLAnchorElement).href) || (document.querySelector('#up-next-list li a') as HTMLAnchorElement).href.includes('board.html'));
   assert.deepStrictEqual(p.errors, []);
 });
 
@@ -121,8 +121,8 @@ pageTest('a card that waits on you, or is stuck, has a steady light and one puls
   await page.route(/\/channels\/t\/floor$/, (route) => route.fulfill({ json: { ok: true, sessions, pm: null, leadEnded: null, mainRed: [] } }));
   await page.route(/\/channels\/t\/needs-you$/, (route) => route.fulfill({ json: { ok: true, count: needs.length, items: needs } }));
   await page.addInitScript(() => {
-    window.starts = {};
-    document.addEventListener('animationstart', (e) => { const k = (e.target.closest('[data-card],[data-seat]') || e.target); const id = k.dataset.card || k.dataset.seat || e.target.className; window.starts[id] = (window.starts[id] || 0) + 1; }, true);
+    (window as any).starts = {};
+    document.addEventListener('animationstart', (e) => { const el = e.target as HTMLElement; const k = (el.closest('[data-card],[data-seat]') || el); const id = k.dataset.card || k.dataset.seat || el.className; (window as any).starts[id] = ((window as any).starts[id] || 0) + 1; }, true);
   });
   await p.open();
   const card = page.locator('#cards .pair[data-card="cccccccccccc"]');
@@ -143,7 +143,7 @@ pageTest('a card that waits on you, or is stuck, has a steady light and one puls
   assert.strictEqual(await page.locator('#needs-you-count').innerText(), '1', 'Needs you agrees');
   assert.strictEqual(await card.evaluate((c) => getComputedStyle(c).boxShadow.includes('inset') || getComputedStyle(c).borderLeftColor !== ''), true);
   await sleep(4500);
-  assert.strictEqual(await page.evaluate(() => window.starts.cccccccccccc), 1, 'one pulse when it entered the state, and none after');
+  assert.strictEqual(await page.evaluate(() => (window as any).starts.cccccccccccc), 1, 'one pulse when it entered the state, and none after');
 
   needs = [];
   await card.locator('.lamp').waitFor({ state: 'detached' });
@@ -153,7 +153,7 @@ pageTest('a card that waits on you, or is stuck, has a steady light and one puls
   await card.locator('.lamp[data-lamp="stuck"]').waitFor();
   assert.match(await card.locator('.pair-cap').innerText(), /^Stuck: told 27 min ago, did not start · Ticket 293 · PR not started · building$/);
   await sleep(4500);
-  assert.strictEqual(await page.evaluate(() => window.starts.cccccccccccc), 2, 'one more pulse for the new state, and no more');
+  assert.strictEqual(await page.evaluate(() => (window as any).starts.cccccccccccc), 2, 'one more pulse for the new state, and no more');
   assert.deepStrictEqual(p.errors, []);
 });
 
@@ -163,13 +163,13 @@ pageTest('with reduced motion nothing pulses, and on a narrow screen the page st
   let sessions = [LEAD, PM, dev()];
   await page.route(/\/channels\/t\/floor$/, (route) => route.fulfill({ json: { ok: true, sessions, pm: null, leadEnded: null, mainRed: [] } }));
   await page.route(/\/channels\/t\/needs-you$/, (route) => route.fulfill({ json: { ok: true, count: 1, items: [{ kind: 'question', who: 'Bea', terminal: 'cccccccccccc', ticket: '293', pr: null, line: 'Bea asks a question.', link: {} }] } }));
-  await page.addInitScript(() => { window.started = 0; document.addEventListener('animationstart', (e) => { if (/pulse/.test(e.animationName)) window.started++; }, true); });
+  await page.addInitScript(() => { (window as any).started = 0; document.addEventListener('animationstart', (e) => { if (/pulse/.test(e.animationName)) (window as any).started++; }, true); });
   await p.open();
   const card = page.locator('#cards .pair[data-card="cccccccccccc"]');
   await card.waitFor();
   await card.locator('.lamp[data-lamp="wait"]').waitFor();
   await sleep(1500);
-  assert.strictEqual(await page.evaluate(() => window.started), 0);
+  assert.strictEqual(await page.evaluate(() => (window as any).started), 0);
   sessions = [LEAD, PM, dev({ name: 'Ben' })];
   await page.setViewportSize({ width: 600, height: 900 });
   const xs = await page.evaluate(() => ['stage', 'front-office', 'workers'].map((id) => Math.round(document.getElementById(id).getBoundingClientRect().left)));

@@ -68,7 +68,7 @@ test('a restart called off by a start waits again by itself, counting from its f
   commit(src, 'relay/x.js', '2\n', 'relay change'); sh(src, 'push', '-q', 'origin', 'main');
 
   const realNow = Date.now;
-  const exited = new Promise<any>((resolve) => { process.exit = (code) => resolve(code); });
+  const exited = new Promise<any>((resolve) => { process.exit = ((code) => resolve(code)) as any; });
   const logs = [];
   const ctx = { log: (m) => logs.push(m), problem() {}, send() {} };
   const at = realNow();

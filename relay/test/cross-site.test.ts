@@ -12,7 +12,7 @@ import assert from 'node:assert';
 const { relay, makeRepo } = require('./helpers.ts');
 const openapi = require('../../docs/openapi.json');
 
-const ROUTES = {
+const ROUTES: Record<string, any[]> = {
   about: ['GET', '/about'],
   autopilot: ['POST', '/autopilot', { on: false }],
   chat: ['POST', '/chat', { text: 'hi' }],

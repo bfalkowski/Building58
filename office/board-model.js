@@ -87,7 +87,7 @@
   const closedText = (t) => (t.closedAs === 'closed' ? 'closed' : t.closedAs === 'not-needed' ? 'not needed' : CLOSED[t.closedAs] ? CLOSED[t.closedAs] + (t.closedFor || []).join(', ') : '');
   function noteTime(at) {
     const d = new Date(at);
-    if (!at || isNaN(d)) return 'time not recorded';
+    if (!at || isNaN(d.getTime())) return 'time not recorded';
     return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
   const waitsOnYou = (t) => columnOf(t) === 'waiting_on_you' || !!t.proposal;
@@ -104,7 +104,7 @@
     const b = t.builtFrom;
     if (!b || !b.at) return null;
     const at = new Date(b.at);
-    if (isNaN(at)) return null;
+    if (isNaN(at.getTime())) return null;
     const today = at.toDateString() === new Date().toDateString();
     const when = (today ? '' : at.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ') + at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const changed = Array.isArray(b.changed) ? b.changed : [];

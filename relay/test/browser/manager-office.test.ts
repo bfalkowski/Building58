@@ -75,7 +75,7 @@ pageTest('the Lead can ride up to the manager\'s office and sit, and nobody else
     const ds = ids.map((id) => window.run.debug(id)).filter(Boolean);
     const bad = ds.filter((d) => d.floor !== 'main' || d.pos[1] <= wall).map((d) => d.floor + ' ' + d.pos[1]);
     if (bad.length) return { bad: 'nobody but the manager and the Lead is up in the office, or behind the back wall: ' + bad };
-    const got = window.arrived || (window.arrived = new Set());
+    const got = (window as any).arrived || ((window as any).arrived = new Set());
     for (const id of sentIds) { const d = window.run.debug(id); if (d && d.step && d.step.t === 'act') got.add(id); }
     return { done: sentIds.every((id) => got.has(id)) };
   }, [others, BACK_WALL, sent], 90000);

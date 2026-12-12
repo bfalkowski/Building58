@@ -81,7 +81,7 @@ function fakeRun(dir, log, options?) {
       return '';
     }
     const id = args[2];
-    if (o.fail === id) { const e = new Error('Command failed'); e.stderr = 'network down\n'; throw e; }
+    if (o.fail === id) { const e: any = new Error('Command failed'); e.stderr = 'network down\n'; throw e; }
     const pin = pins.find((p) => p.name + '@' + p.marketplace === id);
     const file = path.join(dir, 'plugins', 'installed_plugins.json');
     fs.mkdirSync(path.dirname(file), { recursive: true });

@@ -93,7 +93,7 @@ test('ticket.ts ready', async (t) => {
     ['a conflict with main', { mergeable: 'CONFLICTING' }, /conflicts with main/],
     ['another base', { baseRefName: 'develop' }, /Its base is develop, not main/],
     ['a merged PR', { state: 'MERGED' }, /It is merged, not open/],
-  ]) {
+  ] as any[]) {
     await t.test('the relay refuses ' + why + ', and posts nothing', () => {
       answers({ prs: { [PR]: pr(extra) }, api: files('relay/x.js') });
       const r = ready([PR, HEAD.slice(0, 7), '--body', '-'], NOTE);

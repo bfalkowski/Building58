@@ -707,7 +707,7 @@ test('only the question kinds of Notification, or a question message with no kin
   const s = (await R.call('POST', '/terminals', { cwd: repo })).body;
   const sid = s.sessionId.slice(0, 12);
   const state = async () => (await terminals(R)).find((x) => x.id === s.id).state;
-  const cases = [
+  const cases: any = [
     [{ message: 'Claude needs your permission to use Bash', notification_type: 'permission_prompt' }, 'waiting'],
     [{ message: 'Claude has a question for you', notification_type: 'elicitation_dialog' }, 'waiting'],
     [{ message: 'Claude needs your permission to use Bash' }, 'waiting'],

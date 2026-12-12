@@ -74,7 +74,7 @@ test('a session started by relay A reports to A, even when the hook command name
   // Relay B only listens, so the test sees anything that reaches it.
   const toB = [];
   const B = http.createServer((req, res) => { toB.push(req.method + ' ' + req.url); res.end('{}'); });
-  await new Promise<any>((r) => B.listen(0, '127.0.0.1', r));
+  await new Promise<void>((r) => B.listen(0, '127.0.0.1', r));
   const A = await relay({ RELAY_STATE_DIR: path.join(home, 'office-a') }, home);
   t.after(async () => { await A.stop(); B.close(); fs.rmSync(home, { recursive: true, force: true }); });
 
@@ -86,13 +86,13 @@ test('a session started by relay A reports to A, even when the hook command name
 
   // The session's environment, with the global hook's inline settings for B on top.
   const env = { PATH: process.env.PATH, HOME: home, OFFICE_TERMINAL_ID: s.id, OFFICE_CHANNEL: 't', OFFICE_TICKET_TOKEN: token, OFFICE_HOOK_URL: url,
-    OFFICE_RELAY_KEY: 'key-b', OFFICE_RELAY_URL: 'http://127.0.0.1:' + B.address().port };
+    OFFICE_RELAY_KEY: 'key-b', OFFICE_RELAY_URL: 'http://127.0.0.1:' + (B.address() as import('net').AddressInfo).port };
   await runHook(env, { hook_event_name: 'UserPromptSubmit', session_id: s.sessionId, cwd: home });
   await until(async () => (await terminal(A, s.id)).state === 'working', 'A to hear the hook');
   assert.deepStrictEqual(toB, [], 'nothing went to B');
 
   // A session started by hand has none of these, and goes where its own settings say.
-  const plain = { PATH: process.env.PATH, HOME: home, OFFICE_RELAY_KEY: 'key-b', OFFICE_RELAY_URL: 'http://127.0.0.1:' + B.address().port, OFFICE_CHANNEL: 'office' };
+  const plain = { PATH: process.env.PATH, HOME: home, OFFICE_RELAY_KEY: 'key-b', OFFICE_RELAY_URL: 'http://127.0.0.1:' + (B.address() as import('net').AddressInfo).port, OFFICE_CHANNEL: 'office' };
   await runHook(plain, { hook_event_name: 'Stop', session_id: 'by-hand', cwd: home });
   assert.deepStrictEqual(toB, ['POST /channels/office/commands']);
 });

@@ -4,7 +4,7 @@
 // the same button, and the page looks again every LOOK_EVERY, so a pause that ends by itself shows too.
 (function () {
   'use strict';
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const btn = $('cc-pause'), nowBtn = $('cc-pause-now'), until = $('cc-pause-until'), set = $('cc-pause-set'), banner = $('cc-paused');
   const channel = new URLSearchParams(location.search).get('channel');
   if (!channel || !btn) return;

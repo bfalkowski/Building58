@@ -560,7 +560,7 @@ test('an approved, green PR waits on the Lead when it may merge', async (t) => {
     ['no file list from gh', { files: undefined }, /gh did not list its files/],
     ['no checks reported yet', { statusCheckRollup: [] }, /its pipeline has not reported/],
     ['a file list gh cut short', { changedFiles: 140, files: Array.from({ length: 100 }, (_, i) => ({ path: 'f' + i })) }, /gh listed only 100 of its 140 files/],
-  ]) {
+  ] as any[]) {
     await t.test('with ' + what + ', it still waits on the person and says why', async () => {
       answers({ prs: { feature: { ...approved, ...over } } });
       const r = rowOf(await huddle({ lead: false }), dev);
@@ -580,7 +580,7 @@ test('a green PR with a merge verdict on its head and no GitHub approval waits o
     [PR]: { verdicts: [{ kind, commit, sessionId: 'reviewer-' + kind + commit, at: new Date().toISOString(), posted: PR + '#issuecomment-1' }] }
   } } }));
   const pr = { ...green, reviewDecision: '', headRefOid: HEAD, baseRefName: 'main', mergeable: 'MERGEABLE', files: [{ path: 'relay/huddles.ts' }], changedFiles: 1, comments: [{ body: 'review' }] };
-  const cases = [
+  const cases: any = [
     ['a merge verdict on its head', 'merge', HEAD, {}, /^the Lead to merge/, null],
     ['a merge verdict on an older commit', 'merge', OLD, {}, /^you to read its review and merge, or a fix/, null],
     ['a fix verdict on its head', 'fix', HEAD, {}, /^you to read its review and merge, or a fix/, null],

@@ -27,7 +27,7 @@ function* offices() {
   for (let seed = 1; seed <= 400; seed++) {
     const rand = seeded(seed);
     const n = Math.floor(rand() * (people.length + 1));
-    const sessions = Array.from({ length: n }, (_, i) => ({ id: 't' + i, at: '2026-11-07T10:0' + Math.floor(rand() * 10) + ':00Z' }));
+    const sessions: any[] = Array.from({ length: n }, (_, i) => ({ id: 't' + i, at: '2026-11-07T10:0' + Math.floor(rand() * 10) + ':00Z' }));
     if (n && rand() < 0.6) sessions[Math.floor(rand() * n)].lead = true;
     const before = {};
     for (const s of sessions) if (rand() < 0.8) before[s.id] = people[Math.floor(rand() * people.length)].id;
@@ -92,7 +92,7 @@ test('a Dev remembered at the Lead\'s desk and the Lead elsewhere trade places i
 });
 
 test('the Lead\'s desk goes to someone else only when every other desk is full', () => {
-  const eight = OTHERS.map((p, i) => ({ id: 'x' + i }));
+  const eight: any[] = OTHERS.map((p, i) => ({ id: 'x' + i }));
   const had = Object.fromEntries(eight.map((s, i) => [s.id, OTHERS[i]]));
   assert.strictEqual(seatAll(people, [{ id: 'new' }], {}).new, 'priya');
   assert.strictEqual(seatAll(people, eight.concat({ id: 'new' }), had).new, 'lead');

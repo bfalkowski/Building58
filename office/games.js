@@ -5,7 +5,7 @@
 // relay every 2 seconds.
 (function () {
   'use strict';
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const section = $('games');
   if (!section) return;
   const params = new URLSearchParams(location.search);
@@ -29,7 +29,7 @@
   const say = (text, bad) => { note.textContent = text || ''; note.dataset.bad = bad ? '1' : ''; };
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
   const button = (text, fn) => { const b = el('button', text, 'btn'); b.type = 'button'; b.addEventListener('click', () => { b.blur(); fn(); }); return b; };
-  const time = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
+  const time = (iso) => { const d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
 
   let games = [], lastGames = '';
   function drawGames() {
@@ -56,7 +56,7 @@
     const g = games.find((x) => x.folder === pick.value);
     aboutBox.textContent = g && g.about ? g.about : '';
     aboutBox.hidden = !(g && g.about);
-    form.querySelector('[type=submit]').disabled = !g || !!round;
+    form.querySelector('[type=submit]').toggleAttribute('disabled', !g || !!round);
     if (!g) return;
     seatsIn.min = g.players.min; seatsIn.max = g.players.max;
     const n = Number(seatsIn.value);
@@ -228,7 +228,7 @@
     if (settingsIn.value.trim()) {
       try { settings = JSON.parse(settingsIn.value); } catch (e) { say('The settings are not valid JSON.', true); return; }
     }
-    const submit = form.querySelector('[type=submit]'); submit.disabled = true;
+    const submit = form.querySelector('[type=submit]'); submit.toggleAttribute('disabled', true);
     say('Starting the seats…');
     const body = { game: pick.value, seats: Number(seatsIn.value), watch: watchIn.value };
     if (seedIn.value.trim()) body.seed = seedIn.value.trim();

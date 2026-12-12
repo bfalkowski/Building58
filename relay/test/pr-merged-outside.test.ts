@@ -50,7 +50,7 @@ test('a PR merged or closed on GitHub shows in Needs you and on the card', async
   });
 
   await t.test('a PR merged on GitHub marks the task whatever column it is in, and Needs you lists it once', async () => {
-    const prs = Object.fromEntries([1, 2, 3].map((n) => [url(n), { state: 'MERGED', mergedAt: '2026-11-03T10:05:00Z', statusCheckRollup: [] }]));
+    const prs: Record<string, any> = Object.fromEntries([1, 2, 3].map((n) => [url(n), { state: 'MERGED', mergedAt: '2026-11-03T10:05:00Z', statusCheckRollup: [] }]));
     prs[url(4)] = { state: 'CLOSED', statusCheckRollup: [] };
     answers({ prs });
     await until(async () => (await lines('merged')).length === 3, 'the merged lines');

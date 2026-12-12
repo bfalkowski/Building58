@@ -210,7 +210,7 @@ test('advice refuses what cannot work, and only the PM gives it', async (t) => {
   assert.strictEqual((await R.call('POST', '/tickets/' + id + '/advice', { answer: 'start', why: 'Go.' }, workerT)).status, 403);
   assert.strictEqual((await R.call('POST', '/tickets/' + id + '/advice', { answer: 'start', why: 'Go.' })).status, 403, 'the person\'s key is not the PM');
   for (const [body, word] of [[{ answer: 'maybe', why: 'x' }, /one of/], [{ answer: 'start' }, /reason/], [{ answer: 'duplicate', why: 'x' }, /--of/], [{ answer: 'start', of: other, why: 'x' }, /names no other/],
-    [{ answer: 'duplicate', of: id, why: 'x' }, /No other ticket/], [{ answer: 'duplicate', of: 'T-99999', why: 'x' }, /No other ticket/]]) {
+    [{ answer: 'duplicate', of: id, why: 'x' }, /No other ticket/], [{ answer: 'duplicate', of: 'T-99999', why: 'x' }, /No other ticket/]] as any[]) {
     const r = await seat.advise(id, body);
     assert.strictEqual(r.status, 400, JSON.stringify(body));
     assert.match(r.body.message, word);

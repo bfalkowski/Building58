@@ -66,7 +66,7 @@ test('the stop verdict', async (t) => {
 });
 
 test('which kinds the Lead may stop', async (t) => {
-  const cases = [
+  const cases: any[] = [
     ['an automatic reviewer that has posted', { reviewOf: 'https://github.com/o/r/pull/31', posted: { kind: 'comment' } }, null, false, true, ''],
     ['an automatic reviewer that has not posted', { reviewOf: 'https://github.com/o/r/pull/31', posted: null }, null, false, false, 'its review is not posted'],
     ['a reviewer the relay did not start for a PR', { role: 'reviewer' }, null, false, false, 'the relay did not start it to review a PR'],

@@ -7,7 +7,7 @@
 // What a rebuilt room needs lives in shared, which survives each room.
 (function () {
   'use strict';
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const KEY = 'office.view3d';
   const keep = {
     get: () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } },
@@ -28,7 +28,7 @@
       });
     };
     const ctor = make();
-    return new Proxy({}, { get: (t, k) => (REAL.includes(k) || typeof real[k] === 'number' ? real[k] : ctor) });
+    return new Proxy({}, { get: (t, k) => ((typeof k === 'string' && REAL.includes(k)) || typeof real[k] === 'number' ? real[k] : ctor) });
   }
 
   const shared = {
@@ -55,6 +55,7 @@
     last = room.dispose();
     room = null;
     const fresh = canvas.cloneNode(false);
+    if (!(fresh instanceof HTMLCanvasElement)) return;
     canvas.replaceWith(fresh); canvas = fresh; canvas.hidden = true;
     $('fallback').hidden = true;
     showFrozen(picture);

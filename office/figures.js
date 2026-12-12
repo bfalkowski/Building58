@@ -23,7 +23,7 @@
     const neck = new T.Group(); spine.add(neck); neck.position.y = 0.48;
     const head = new T.Group(); neck.add(head); head.position.y = 0.17;
     const arms = {}, hands = {}, legs = {};
-    for (const [side, s] of [['L', 1], ['R', -1]]) {
+    for (const { side, s } of [{ side: 'L', s: 1 }, { side: 'R', s: -1 }]) {
       const sh = new T.Group(); spine.add(sh); sh.position.set(rig.shoulderX * s, rig.shoulderY, 0);
       const el = new T.Group(); sh.add(el); el.position.y = -rig.upperArm;
       const hand = new T.Group(); el.add(hand); hand.position.y = -rig.forearm;

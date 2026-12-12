@@ -37,7 +37,7 @@ test('with Autopilot on and the rung off, each command answers 403 with the reas
   t.after(o.done);
   const { R, token, task, dev } = o;
   assert.strictEqual((await R.call('POST', '/autopilot', { on: true, only: [] })).status, 200);
-  const asks = [
+  const asks: any = [
     ['/lead/tell', { who: dev.id, text: 'Rebase please' }], ['/lead/bring-back', { task: task.id }], ['/lead/hand-back', { task: task.id }],
     ['/lead/stop-command', { who: dev.id }], ['/rerun', { pr: PR }]
   ];

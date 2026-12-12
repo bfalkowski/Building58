@@ -238,7 +238,7 @@ function whyNotReview(body, kind?) {
 const emptyNote = (number, fault, again) => 'The review of PR ' + number + ' came back empty: ' + (fault || 'it has no verdict line, a verdict that differs from the one recorded, or too few words on what was checked') + ', so it does not count. ' + (again ? 'A new review starts.' : 'The person decides.');
 const countsAsReview = (body, kind?) => whyNotReview(body, kind) === null;
 
-function reviewPostFor(comments, { login, since, commit, kind }) {
+function reviewPostFor(comments, { login, since, commit, kind = undefined }) {
   let found = null, foundAt = -Infinity;
   for (const c of comments || []) {
     if (!c || !c.user || !login || String(c.user.login).toLowerCase() !== String(login).toLowerCase()) continue;

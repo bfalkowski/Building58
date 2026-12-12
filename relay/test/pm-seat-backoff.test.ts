@@ -27,7 +27,7 @@ test('a seat that ends at once waits longer each time, and a seat that ran a whi
   let clock = realNow();
   t.after(() => { Date.now = realNow; global.setTimeout = realTimeout; for (const k of Object.keys(env)) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; } });
   Date.now = () => clock;
-  global.setTimeout = (fn, ms) => { waits.push(ms); realTimeout(fn, 0); return { unref() {} }; };
+  (global as any).setTimeout = (fn, ms) => { waits.push(ms); realTimeout(fn, 0); return { unref() {} }; };
   const { seat, ends, starts } = load();
   const settle = () => new Promise<any>((r) => realTimeout(r, 20));
   const end = async (ranMs) => { clock += ranMs; ends[0]('room', { standing: true }, 1, false); await settle(); };

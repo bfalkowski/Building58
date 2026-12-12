@@ -65,7 +65,7 @@ test('a failed Dev command with the refusal text makes a Push this as you item, 
   assert.deepStrictEqual(rest, []);
   assert.strictEqual(it.kind, 'workflow-push');
   assert.match(it.line, /^Push this as you: 435 /);
-  assert.ok(it.line.includes('task/x') && it.line.includes(r.command || item.command));
+  assert.ok(it.line.includes('task/x') && it.line.includes((r as any).command || item.command));
   assert.deepStrictEqual(it.commits, item.commits);
   assert.match(it.files[0].diff, /\+name: exhibit/);
   assert.strictEqual(wp.of('office', 'k1').branch, 'task/x');

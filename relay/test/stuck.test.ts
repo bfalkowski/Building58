@@ -7,7 +7,7 @@ import assert from 'node:assert';
 import { JAM_KINDS } from '../metrics-plan.ts';
 
 const saved = [], pending = [];
-const fake = (name, exports) => { require.cache[require.resolve(name)] = { id: name, filename: require.resolve(name), loaded: true, exports }; };
+const fake = (name, exports) => { require.cache[require.resolve(name)] = { id: name, filename: require.resolve(name), loaded: true, exports } as any; };
 fake('../terminal.js', { leadOf: () => ({ id: 'lead' }), onEnd() {} });
 fake('../tasks.js', { channels: () => ['t'], list: () => [], events: new (require('events'))() });
 fake('../delivery.js', { pending: () => pending, save: (c, d) => { saved.push(d); pending.splice(0, pending.length, d); }, drop: (c, k) => { const i = pending.findIndex((d) => d.key === k); if (i >= 0) pending.splice(i, 1); }, onStuck() {} });

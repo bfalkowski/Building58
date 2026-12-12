@@ -5,7 +5,7 @@
 // When the Lead's session has ended, a line above the seats says so, with Bring back as the Lead, which office/terminal.js does.
 (function () {
   'use strict';
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const params = new URLSearchParams(location.search);
   const channel = params.get('channel');
   const allBtn = $('stop-safe'), note = $('stop-note');

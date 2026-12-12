@@ -13,17 +13,17 @@ import * as tail from '../egress-tail.ts';
 
 const ROOT = path.join(import.meta.dirname, '..', '..');
 const HOSTS = new Set(['api.anthropic.com', 'github.com']);
-const open = new Set();
+const open = new Set<any>();
 const track = (s) => { open.add(s); s.on('close', () => open.delete(s)); return s; };
 const closeAll = (...servers) => { for (const s of open) s.destroy(); for (const s of servers) s.close(); };
 
 async function start(opts) {
   const lines = [], dialed = [];
   const echo = net.createServer((s) => { track(s); s.pipe(s); });
-  await new Promise<any>((r) => echo.listen(0, '127.0.0.1', r));
-  const connect = (port, host) => { dialed.push(host + ':' + port); return net.connect(echo.address().port, '127.0.0.1'); };
+  await new Promise<void>((r) => echo.listen(0, '127.0.0.1', r));
+  const connect = (port, host) => { dialed.push(host + ':' + port); return net.connect((echo.address() as import('net').AddressInfo).port, '127.0.0.1'); };
   const server = proxy.createProxy(Object.assign({ hosts: HOSTS, connect, write: (l) => lines.push(l) }, opts));
-  await new Promise<any>((r) => server.listen(0, '127.0.0.1', r));
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const close = () => closeAll(server, echo);
   return { port: (server.address() as any).port, lines, dialed, close };
 }
@@ -96,7 +96,7 @@ test('a plain request gets 405', async () => {
 
 test('an upstream that cannot be reached gives 502, not a hang', async () => {
   const server = proxy.createProxy({ hosts: HOSTS, enforce: true, connect: () => net.connect(1, '127.0.0.1') });
-  await new Promise<any>((r) => server.listen(0, '127.0.0.1', r));
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   assert.strictEqual((await connectVia((server.address() as any).port, 'github.com:443')).status, 502);
   closeAll(server);
 });
@@ -168,7 +168,7 @@ test('compose.yaml sends the room through the egress service, which holds no tok
   assert.match(fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8'), /install -d -o node -g node [^\n]*\/home\/node\/egress/);
 });
 
-const freePort = () => new Promise<any>((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+const freePort = () => new Promise<any>((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = (s.address() as import('net').AddressInfo).port; s.close(() => r(p)); }); });
 
 test('the room forwarder prints a line the proxy appends to EGRESS_LOG in its own output', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'egress-'));

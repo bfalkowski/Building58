@@ -20,7 +20,7 @@ const BOOT = BTIME * 1000 + 60 * SEC;
 const SOCKET = '/tmp/office-host-abc/host.sock';
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'uptime-'));
 
-function proc(dir, pid, { comm, args, ppid, state, rssKb, hwmKb, cpuTicks, start, fds }) {
+function proc(dir, pid, { comm, args, ppid, state, rssKb, hwmKb, cpuTicks, start, fds }: any) {
   const d = path.join(dir, String(pid));
   fs.mkdirSync(d, { recursive: true });
   const mem = state === 'Z' ? '' : 'VmHWM:\t' + (hwmKb || rssKb) + ' kB\nVmRSS:\t' + rssKb + ' kB\n';

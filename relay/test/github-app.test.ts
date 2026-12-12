@@ -11,7 +11,7 @@ import { jwt, keyOf, hostsYml, manifest, setEnv, ownerOf } from '../github-app.t
 import * as sessionEnv from '../session-env.ts';
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
-const pem = privateKey.export({ type: 'pkcs1', format: 'pem' });
+const pem = privateKey.export({ type: 'pkcs1', format: 'pem' }) as string;
 const part = (s) => JSON.parse(Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString());
 
 test('the App token is an RS256 JWT for the App id, valid for under 10 minutes, signed with its key', () => {

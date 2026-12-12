@@ -17,23 +17,23 @@ const get = () => o;
 
 const watch = (p, frozen?) => p.page.addInitScript((startFrozen) => {
   if (startFrozen) { try { localStorage.setItem('office.view3d', 'frozen'); } catch (e) { void e; } }
-  window.__raf = 0; window.__draws = 0; window.__gl = [];
+  (window as any).__raf = 0; (window as any).__draws = 0; (window as any).__gl = [];
   const raf = window.requestAnimationFrame.bind(window);
-  window.requestAnimationFrame = (f) => { if (f.name === 'frame') window.__raf++; return raf(f); };
+  window.requestAnimationFrame = (f) => { if (f.name === 'frame') (window as any).__raf++; return raf(f); };
   const getContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
     const gl = getContext.call(this, type, ...rest);
-    if (gl && /webgl/.test(type) && !window.__gl.includes(gl)) window.__gl.push(gl);
+    if (gl && /webgl/.test(type) && !(window as any).__gl.includes(gl)) (window as any).__gl.push(gl);
     return gl;
   };
-  for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const f = C && C.prototype[k]; if (f) C.prototype[k] = function () { window.__draws++; return f.apply(this, arguments); }; }
-  window.__streams = [];
+  for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const f = C && C.prototype[k]; if (f) C.prototype[k] = function () { (window as any).__draws++; return f.apply(this, arguments); }; }
+  (window as any).__streams = [];
   const ES = window.EventSource;
-  window.EventSource = class extends ES { constructor(u, opt) { super(u, opt); window.__streams.push(this); } };
+  window.EventSource = class extends ES { constructor(u, opt) { super(u, opt); (window as any).__streams.push(this); } };
 }, !!frozen);
 
-const screens = (p) => p.page.evaluate(() => window.__streams.filter((s) => s.readyState !== 2 && /\/terminals\/[0-9a-f]+\/stream/.test(s.url)).length);
-const contexts = (p) => p.page.evaluate(() => ({ made: window.__gl.length, lost: window.__gl.filter((g) => g.isContextLost()).length }));
+const screens = (p) => p.page.evaluate(() => (window as any).__streams.filter((s) => s.readyState !== 2 && /\/terminals\/[0-9a-f]+\/stream/.test(s.url)).length);
+const contexts = (p) => p.page.evaluate(() => ({ made: (window as any).__gl.length, lost: (window as any).__gl.filter((g) => g.isContextLost()).length }));
 const choose = async (p, value) => {
   await p.page.click('#cc-settings');
   await p.page.evaluate(() => window.settingsTabs.show('room'));
@@ -52,7 +52,7 @@ pageTest('Frozen frees the room: the WebGL context is lost, the scene holds no m
   await p.open();
   const page = p.page;
   await page.evaluate(() => window.run.ready());
-  await page.waitForFunction(() => window.__draws > 0);
+  await page.waitForFunction(() => (window as any).__draws > 0);
   assert.ok((await page.evaluate(() => window.officeView3d.info().meshes)) > 100, 'live, the scene holds the room');
   assert.deepStrictEqual(await contexts(p), { made: 1, lost: 0 });
   await startWorker(p);
@@ -71,9 +71,9 @@ pageTest('Frozen frees the room: the WebGL context is lost, the scene holds no m
   assert.strictEqual(await page.locator('#world').count(), 1);
   assert.strictEqual(await page.locator('#world').isVisible(), false, 'the canvas is out of the way');
   assert.strictEqual(await page.evaluate(() => localStorage.getItem('office.view3d')), 'frozen');
-  const frames0 = await page.evaluate(() => [window.__raf, window.__draws]);
+  const frames0 = await page.evaluate(() => [(window as any).__raf, (window as any).__draws]);
   await page.evaluate(() => new Promise<any>((r) => setTimeout(r, 1500)));
-  assert.deepStrictEqual(await page.evaluate(() => [window.__raf, window.__draws]), frames0, 'no frame is asked for or drawn while frozen');
+  assert.deepStrictEqual(await page.evaluate(() => [(window as any).__raf, (window as any).__draws]), frames0, 'no frame is asked for or drawn while frozen');
   assert.strictEqual(await page.locator('.navpad').count(), 0, 'no camera pad over a picture');
 
   const state = await page.evaluate(() => window.run.state());
@@ -87,9 +87,9 @@ pageTest('Frozen frees the room: the WebGL context is lost, the scene holds no m
 
   await choose(p, 'live');
   await page.waitForFunction(() => window.officeView3d.mode() === 'live');
-  await page.waitForFunction(() => window.__gl.length === 2 && window.__draws > 0);
-  const before = await page.evaluate(() => window.__draws);
-  await page.waitForFunction((n) => window.__draws > n, before);
+  await page.waitForFunction(() => (window as any).__gl.length === 2 && (window as any).__draws > 0);
+  const before = await page.evaluate(() => (window as any).__draws);
+  await page.waitForFunction((n) => (window as any).__draws > n, before);
   assert.deepStrictEqual(await contexts(p), { made: 2, lost: 1 }, 'the new room has its own context');
   assert.ok((await page.evaluate(() => window.officeView3d.info().meshes)) > 100, 'the scene holds the room again');
   assert.strictEqual(await page.locator('#world-still').isVisible(), false);
@@ -125,7 +125,7 @@ pageTest('a page loaded frozen builds no room and opens no screen until a panel 
   await page.evaluate(() => window.run.ready());
   assert.strictEqual(await page.evaluate(() => window.officeView3d.mode()), 'frozen');
   assert.deepStrictEqual(await contexts(p), { made: 0, lost: 0 }, 'no WebGL context was ever made');
-  assert.deepStrictEqual(await page.evaluate(() => [window.__raf, window.__draws]), [0, 0], 'no frame was asked for or drawn');
+  assert.deepStrictEqual(await page.evaluate(() => [(window as any).__raf, (window as any).__draws]), [0, 0], 'no frame was asked for or drawn');
   assert.strictEqual(await page.evaluate(() => window.officeView3d.info().meshes), 0);
   assert.strictEqual(await screens(p), 0, 'no terminal screen is open');
   assert.strictEqual(await page.locator('#world-frozen').isVisible(), true);
@@ -137,7 +137,7 @@ pageTest('a page loaded frozen builds no room and opens no screen until a panel 
   assert.deepStrictEqual(await contexts(p), { made: 0, lost: 0 });
 
   await choose(p, 'live');
-  await page.waitForFunction(() => window.officeView3d.mode() === 'live' && window.__draws > 0);
+  await page.waitForFunction(() => window.officeView3d.mode() === 'live' && (window as any).__draws > 0);
   assert.deepStrictEqual(await contexts(p), { made: 1, lost: 0 });
   await o.R.call('POST', '/terminals/' + t.id + '/stop', {});
   assert.deepStrictEqual(p.errors, []);
@@ -149,8 +149,8 @@ pageTest('a task, a listener and the event numbers survive Frozen and Live, and 
   await page.evaluate(() => window.run.ready());
   const who = await page.evaluate(() => window.run.state().workers.find((w) => !w.lead).id);
   await page.evaluate((id) => {
-    window.__seen = [];
-    window.run.on('*', (e) => window.__seen.push(e.type));
+    (window as any).__seen = [];
+    window.run.on('*', (e) => (window as any).__seen.push(e.type));
     return window.run.do({ action: 'work', who: id, label: 'Ship it' });
   }, who);
   const worker = () => page.evaluate((id) => { const w = window.run.state().workers.find((x) => x.id === id); return { status: w.status, task: w.task && w.task.label, present: w.present }; }, who);
@@ -169,7 +169,7 @@ pageTest('a task, a listener and the event numbers survive Frozen and Live, and 
   assert.deepStrictEqual(await worker(), { status: 'working', task: 'Ship it', present: true });
   await page.evaluate((id) => window.run.do({ action: 'done', who: id }), who);
   assert.strictEqual((await worker()).status, 'idle');
-  const seen = await page.evaluate(() => window.__seen);
+  const seen = await page.evaluate(() => (window as any).__seen);
   assert.ok(seen.includes('worker.assigned') && seen.includes('worker.finished'), 'a listener set before Frozen heard the events after Live: ' + seen);
   const seqs = await page.evaluate(() => window.run.events().map((e) => e.seq));
   assert.deepStrictEqual(seqs, [...new Set<any>(seqs)].sort((x, y) => x - y), 'no event number repeats or goes back');

@@ -78,8 +78,8 @@ test('the watch starts when the hook gives the task its PR, not at the first che
   // The clock is the test's, so the first check comes five minutes after the hook however fast the machine is.
   const RealDate = Date;
   let at = RealDate.parse('2026-11-03T11:00:00.400Z');
-  global.Date = class extends RealDate {
-    constructor(...a) { super(...(a.length ? a : [at])); }
+  (global as any).Date = class extends RealDate {
+    constructor(...a) { super(...((a.length ? a : [at]) as [any])); }
     static now() { return at; }
   };
   t.after(() => { global.Date = RealDate; });

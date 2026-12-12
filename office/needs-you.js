@@ -9,7 +9,7 @@
 // the checkout's git folder (POST /floor/move-copies, relay/icloud-copies.ts).
 (function () {
   'use strict';
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const section = $('needs-you'), count = $('needs-you-count'), empty = $('needs-you-empty'), list = $('needs-you-list');
   const params = new URLSearchParams(location.search);
   const channel = params.get('channel');
@@ -39,7 +39,7 @@
     b.className = 'needs-line';
     b.textContent = item.line;
     if (opens) {
-      b.type = 'button';
+      if (b instanceof HTMLButtonElement) b.type = 'button';
       b.title = link.terminal ? 'Open the session of ' + item.who : link.url ? (RUN.test(link.url) ? 'Open the failed run on GitHub' : 'Open the PR on GitHub') : 'Show ' + link.ticket + ' on the Board';
       b.addEventListener('click', () => open(link));
     }
