@@ -38,21 +38,20 @@
 // TEST_SLOTS=0, so a run inside a test never waits behind its own parent. TEST_SLOTS_DIR moves the slots' folder, for the runner's own tests.
 // The files keep node:test's test() and node:assert, which bun test runs. bun test ends a file when its tests end,
 // even with a child it started still running, and this run then stops what was left in the file's group.
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { spawn } = require('child_process');
-const { slots, sizeOf } = require('./slots.js');
-const { withoutRoom, bun } = require('./helpers.ts');
-const browserSlots = require('./browser/budget.js');
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { spawn } from 'child_process';
+import { slots, sizeOf } from './slots.js';
+import { withoutRoom, bun } from './helpers.ts';
+import * as browserSlots from './browser/budget.js';
 
 const RUNNER = process.versions.bun ? process.execPath : bun();
 const asked = process.argv.slice(2);
 // A folder named here stands for its test files, so a script needs no shell glob (cmd on Windows has none).
 const inFolder = (dir) => fs.readdirSync(dir).filter((f) => /\.test\.(js|ts|mts)$/.test(f)).sort().map((f) => path.join(dir, f));
-const files = asked.length ? asked.map((f) => path.resolve(f)).flatMap((f) => (fs.statSync(f).isDirectory() ? inFolder(f) : [f])) : inFolder(__dirname);
-const everyBrowser = files.every((f) => path.dirname(f) === path.join(__dirname, 'browser'));
+const files = asked.length ? asked.map((f) => path.resolve(f)).flatMap((f) => (fs.statSync(f).isDirectory() ? inFolder(f) : [f])) : inFolder(import.meta.dirname);
+const everyBrowser = files.every((f) => path.dirname(f) === path.join(import.meta.dirname, 'browser'));
 const BROWSER_SLOTS = browserSlots.sizeOf(process.env);
 const JOBS = browserSlots.jobsOf(process.env, everyBrowser);
 const LIMIT = Math.max(1, Number(process.env.TEST_FILE_SECONDS) || 600);
@@ -81,7 +80,7 @@ function runOne(file) {
     // Its own process group, so a file that runs out of time is stopped with every process it started.
     // Those hold its output open, and the file is not over until they let go. Windows has no groups.
     const group = process.platform !== 'win32';
-    const child = spawn(RUNNER, ['test', '--timeout=120000', '--preload', path.join(__dirname, 'orphan-guard.js'), file], { env: { ...env, HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, TEST_SLOTS: '0', BROWSER_SLOTS: String(BROWSER_SLOTS) }, stdio: ['ignore', 'pipe', 'pipe'], detached: group });
+    const child = spawn(RUNNER, ['test', '--timeout=120000', '--preload', path.join(import.meta.dirname, 'orphan-guard.js'), file], { env: { ...env, HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, TEST_SLOTS: '0', BROWSER_SLOTS: String(BROWSER_SLOTS) }, stdio: ['ignore', 'pipe', 'pipe'], detached: group });
     if (group) running.add(child.pid);
     child.stdout.on('data', (d) => { out += d; watchWait(); });
     child.stderr.on('data', (d) => { out += d; watchWait(); });

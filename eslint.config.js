@@ -34,7 +34,12 @@ module.exports = [
     languageOptions: { globals: globals.node }
   },
   {
-    files: ['relay/**/*.js', 'eslint.config.js'],
+    files: ['relay/**/*.js'],
+    languageOptions: { sourceType: 'module', globals: globals.node }
+  },
+  {
+    // Loaded with --require by the node of any repo a session runs tests in (relay/session-env.ts), so CommonJS.
+    files: ['relay/test/slot-gate.js', 'relay/test/slots.js', 'eslint.config.js'],
     languageOptions: { sourceType: 'commonjs', globals: globals.node }
   },
   {
