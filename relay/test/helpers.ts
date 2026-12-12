@@ -41,7 +41,7 @@ const bun = () => onPath('bun') || (() => { throw new Error('No bun on PATH. The
 const node = () => onPath('node') || (() => { throw new Error('No node on PATH. This test checks what the room does for a node --test run.'); })();
 // It waits for the event, so a longer limit costs a passing test nothing. 10 seconds was not enough on a machine
 // running several test suites at once (T-154), so the default is 30.
-const until = async (fn, what, tries) => { for (let i = 0; i < (tries || 300); i++) { const v = await fn(); if (v) return v; await sleep(100); } throw new Error('Timed out waiting for ' + what); };
+const until = async (fn, what, tries?) => { for (let i = 0; i < (tries || 300); i++) { const v = await fn(); if (v) return v; await sleep(100); } throw new Error('Timed out waiting for ' + what); };
 // The relay closes a kept-alive connection after 5 idle seconds. A test that blocks for longer, as a few
 // execFileSync calls on a busy machine do, cannot see that close, and its next fetch goes out on the dead
 // connection and fails with ECONNRESET or "other side closed". The relay closes only an idle connection,
@@ -76,7 +76,7 @@ const withoutRoom = (env) => Object.fromEntries(Object.entries(env).filter(([k])
 // Every test relay uses the same key, so a relay that lost its port to another run (a parallel
 // checkout, or another file here) would let the test talk to that run's relay instead. So the test
 // waits until its own child says it listens on its port, and tries a new port if it lost this one.
-async function relay(extraEnv, existingHome, options) {
+async function relay(extraEnv, existingHome, options?) {
   const home = existingHome || fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-test-')));
   homes.add(home);
   for (let tries = 1; ; tries++) {

@@ -121,7 +121,7 @@ test('a run that is stopped partway leaves no process of its files running', asy
 
 test('loading the browser test helper takes a slot in the room, and takes none outside it', async (t) => {
   const dir = tempDir(t);
-  const code = "require(" + JSON.stringify(path.join(import.meta.dirname, 'browser', 'page.js')) + "); console.log(require('fs').readdirSync(process.env.BROWSER_SLOTS_DIR).filter((f) => f.startsWith('slot-')).length);";
+  const code = "require(" + JSON.stringify(path.join(import.meta.dirname, 'browser', 'page.ts')) + "); console.log(require('fs').readdirSync(process.env.BROWSER_SLOTS_DIR).filter((f) => f.startsWith('slot-')).length);";
   const run = (env) => spawnSync(process.execPath, ['-e', code], { env: runEnv({ BROWSER_SLOTS_DIR: dir, ...env }), encoding: 'utf8' });
   assert.strictEqual(run({ OFFICE_HOOK_URL: 'http://127.0.0.1:1/hook', CI: '', BROWSER_SLOTS: '' }).stdout.trim(), '1', 'in the room it holds a slot');
   assert.strictEqual(run({ OFFICE_HOOK_URL: '', BROWSER_SLOTS: '' }).stdout.trim(), '0', 'outside the room it holds none');

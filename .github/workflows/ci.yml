@@ -114,7 +114,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun x playwright-core install --with-deps --only-shell chromium
       - run: bun run test:browser
-      # A failed browser test leaves its screenshot and the page's console here (relay/test/browser/page.js).
+      # A failed browser test leaves its screenshot and the page's console here (relay/test/browser/page.ts).
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

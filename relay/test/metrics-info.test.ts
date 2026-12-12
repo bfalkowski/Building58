@@ -1,7 +1,7 @@
 // The texts behind the info icons of the Metrics page (office/metrics-info.js): every entry has the four parts
 // (what it measures, how it is counted, a good value, what to do), none is empty, all use plain words, every dial
 // has one, and every key names a dial of office/metrics-dials.js, a card of its floors or a tile. The page's own
-// check, that each card, dial and tile on it has a text or is on the pending list, is in relay/test/browser/metrics-info.test.js.
+// check, that each card, dial and tile on it has a text or is on the pending list, is in relay/test/browser/metrics-info.test.ts.
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
