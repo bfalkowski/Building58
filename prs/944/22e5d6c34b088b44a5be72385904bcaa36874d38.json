@@ -1,0 +1,93 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "7f227245d6b0cb6d26980d350a93853fd5cfcb8f9ed44f6b2a0d0df1963b0545"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 944,
+  "base": "5255d088fec2d7b36e325d63772e7a9c0928ccc2",
+  "head": "22e5d6c34b088b44a5be72385904bcaa36874d38",
+  "classification": {
+    "kinds": [
+      "code"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code"
+      ],
+      "status": "failed",
+      "details": {
+        "base": {
+          "passed": 2056,
+          "failed": 4,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 2056,
+          "failed": 4,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": [
+          "test > relay/test/autopilot.test.js",
+          "test > relay/test/pr-watch.test.js",
+          "test > relay/test/setup-headless.test.js",
+          "test > removeDir waits out a writer that is still adding files"
+        ]
+      },
+      "author": "builder",
+      "duration_ms": 1981673
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "tests-before-after",
+      "status": "failed",
+      "how_to_fix": "4 tests fail on the head, also when run again: test > relay/test/autopilot.test.js; test > relay/test/pr-watch.test.js; test > relay/test/setup-headless.test.js; test > removeDir waits out a writer that is still adding files. Fix the change so that they pass, and run exhibit check again."
+    }
+  ],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 1,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-11T20:49:04.561Z"
+}
