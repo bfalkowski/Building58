@@ -3,12 +3,11 @@
 // office/look.js would bake, and write them, with their textures, to a GLB for Blender, plus the list of
 // their keys and the room's lights. Nothing leaves this computer: three.js comes from node_modules.
 // Usage: bun office/baked/export.js <out folder> [chrome path]
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const { chromium } = require('playwright-core');
+import fs from 'fs';
+import path from 'path';
+import { chromium } from 'playwright-core';
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const MODULES = path.join(ROOT, 'node_modules');
 const LOCAL = {
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js': 'three/build/three.min.js',

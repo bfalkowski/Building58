@@ -1,6 +1,7 @@
 // 574: Autopilot's API turn through lookAt with a real room (finding 4 of the review of PR 558, ticket 528).
 // Three PRs change the API files. The first merges. The second's head lacks that merge, so its Dev is asked to
 // merge main and it does not merge. The third's head holds it, so it merges with no ask.
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
@@ -10,7 +11,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.ts');
-const { prBrief } = require('../../office/reviews.js');
+const { prBrief } = pageScript('reviews.js');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 const PR = (n) => 'https://github.com/acme/widgets/pull/' + n;

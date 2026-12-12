@@ -1,5 +1,6 @@
 // The Lead knows the Floor: the names the relay gives (relay/seats.ts), each session's state, and whether it can be
 // stopped. The verdict on its own, then through a real relay with a fake `claude`.
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
@@ -10,7 +11,7 @@ const { relay, makeRepo, sleep, until, sessionToken, ROOT } = require('./helpers
 // Not the person's settings file: a PM talk time set on their page would change the verdicts below.
 process.env.RELAY_SETTINGS_FILE = path.join(require('os').tmpdir(), 'office-floor-test-no-settings-' + process.pid + '.json');
 const { stopVerdict, leadMayStop, PM_TALK, ENTER_SETTLES, TOLD_CHECK } = require('../stop-verdict.ts');
-const LEAD_DESK = require('../../office/roster.js').lead.name;  // the name of the Lead's desk, Paul
+const LEAD_DESK = pageScript('roster.js').lead.name;  // the name of the Lead's desk, Paul
 
 const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 const PR = 'https://github.com/o/r/pull/31';

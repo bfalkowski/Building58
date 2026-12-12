@@ -3,6 +3,7 @@
 // checkout. It refuses a PR that is no task's, a PR a reviewer is on, an ask with no desk free, and a PR
 // past the per-PR limit the automatic reviews have. While Autopilot is on, the switch is not needed (T-333).
 // Through a real relay with a fake `claude`.
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { execFileSync, spawnSync } from 'child_process';
@@ -104,7 +105,7 @@ test('the Lead starts a review through the relay, within its switch and the limi
     assert.ok(checkout && checkout.kind === 'reviewer', 'its own checkout');
     assert.strictEqual(checkout.commit, head, 'of the PR\'s head');
     assert.notStrictEqual(first.cwd, task.worktree);
-    const { prBrief } = require('../../office/reviews.js');
+    const { prBrief } = pageScript('reviews.js');
     await H.until(async () => (await R.screen(first.id)).includes('Post your findings as a PR comment.'), 'the brief');
     assert.ok((await R.screen(first.id)).includes(prBrief(PR).slice(0, 60)), 'the Get a review brief for a session with a PR');
     assert.strictEqual(await count(PR), 1);

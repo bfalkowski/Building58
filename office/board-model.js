@@ -112,6 +112,5 @@
   }
 
   const api = { COLUMNS, issueLinkOf, builtFromOf, DONE_SHOWN, PRIORITIES, GROUP_FROM, NO_LABEL, priorityOf, labelsOf, groupsOf, stateOf, columnOf, matches, filtering, repos, cardsOf, peopleOn, alsoWith, proposalText, closedText, noteTime, waitsOnYou };
-  if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.BoardModel = api;
-})(this);
+  root.BoardModel = api;
+})(window);

@@ -2,6 +2,7 @@
 // gh. gh pr merge adds the PR to the queue, so its task waits in "queued" and counts as merged only once GitHub says
 // MERGED. When the queue removes the PR, the task goes back to in_review with the reason, and its Dev is told which
 // check failed in the group.
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
@@ -11,7 +12,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.ts');
-const { prBrief } = require('../../office/reviews.js');
+const { prBrief } = pageScript('reviews.js');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';

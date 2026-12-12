@@ -4,9 +4,10 @@
 // A Dev worktree has no node_modules of its own, so ESLint is found by Node's usual search up the
 // folders, which reaches the main checkout. With no ESLint installed, the commit goes through.
 // Skip it once: git commit --no-verify. CI runs lint on every pull request anyway.
-'use strict';
-const path = require('path');
-const { execFileSync, spawnSync } = require('child_process');
+import path from 'path';
+import { execFileSync, spawnSync } from 'child_process';
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 const files = execFileSync('git', ['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR'], { cwd: root, encoding: 'utf8' })

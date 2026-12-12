@@ -4,6 +4,7 @@
 // the Dev posted its hold reply and stopped. The check before the merge joined that poll, used its old read,
 // and Autopilot merged PR 7. Here the fake gh keeps that poll on the reviews until the test lets it go, so the
 // check before the merge must wait for it and then read the comments again.
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
@@ -13,7 +14,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, writeAnswers } = require('./helpers.ts');
-const { prBrief } = require('../../office/reviews.js');
+const { prBrief } = pageScript('reviews.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';

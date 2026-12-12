@@ -1,5 +1,5 @@
 // What a session's job does to its title. A plain function, so the tests can run it. Also loaded by
-// relay/test/seats.test.ts with require. Who sits where is the relay's (relay/seats.ts): the page
+// relay/test/seats.test.ts with pageScript (relay/page-script.ts). Who sits where is the relay's (relay/seats.ts): the page
 // draws the person GET /terminals gives each session.
 (function () {
   'use strict';
@@ -25,5 +25,5 @@
     return { role: '', what: chars.length > WHAT ? chars.slice(0, WHAT - 1).join('').trimEnd() + '…' : full, full };
   }
   const api = { noteWork, titleBeside, shortTag };
-  if (typeof module !== 'undefined') module.exports = api; else window.OfficeSeats = api;
+  window.OfficeSeats = api;
 })();

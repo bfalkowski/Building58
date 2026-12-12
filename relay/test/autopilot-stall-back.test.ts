@@ -3,6 +3,7 @@
 // review said merge at 17:40Z, but Autopilot watched only for a merge, so the task sat with the person
 // until they merged it at 18:30Z.
 // Through a real relay, with a fake claude and a fake gh.
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
@@ -12,7 +13,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, writeAnswers } = require('./helpers.ts');
-const { prBrief } = require('../../office/reviews.js');
+const { prBrief } = pageScript('reviews.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';
@@ -134,7 +135,7 @@ test('level 6: a reviewed PR waiting for its Exhibit verdict is not handed over,
 // waited for a desk. A review that starts takes such a PR back, before it posts.
 test('a task parked only for a review that did not start comes back once a review starts', async (t) => {
   const { dev, taskOf, say, openPr, parked, lastMove, R } = await rig(t);
-  const { prBrief: brief } = require('../../office/reviews.js');
+  const { prBrief: brief } = pageScript('reviews.js');
   const wt = (await taskOf()).worktree;
   await openPr();
   await say(dev, 'Stop');

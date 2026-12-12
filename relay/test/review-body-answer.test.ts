@@ -1,6 +1,7 @@
 // Jams 394, 610 and 632 (ticket 711): the review asked for fixes, the Dev fixed only the PR body with gh pr edit, and
 // no follow-up review started, because only a PR comment counted as an answer without a push. A body edit now owes
 // the same follow-up review of the same commit.
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
@@ -10,7 +11,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, writeAnswers } = require('./helpers.ts');
-const { prBrief } = require('../../office/reviews.js');
+const { prBrief } = pageScript('reviews.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';

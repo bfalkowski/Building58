@@ -1,9 +1,8 @@
 // The manager's lines, from office/manager-lines.js. Nothing here runs a browser.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+import { pageScript } from '../page-script.ts';
 import test from 'node:test';
 import assert from 'node:assert';
-const { LINES } = require('../../office/manager-lines.js');
+const LINES = pageScript('manager-lines.js');
 
 test('the manager has 100 different lines', () => {
   assert.strictEqual(LINES.length, 100);

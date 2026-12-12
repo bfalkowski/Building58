@@ -19,6 +19,7 @@ import { tokenReaches } from './token-routes.ts';
 import path from 'path';
 import crypto from 'crypto';
 import * as cfAccess from './cf-access.ts';
+import { pageScriptAt } from './page-script.ts';
 
 const ROOT = path.resolve(process.env.RELAY_ROOT || path.join(import.meta.dirname, '..'));
 
@@ -51,7 +52,7 @@ const office = SESSIONS ? {
 if (office) {
   const w = (ONE ? [ONE] : worlds()).find((x) => x.sessions && x.roster);
   if (w) {
-    try { office.terminal.setRoster(require(path.join(ROOT, w.dir, w.roster))); } catch (e) { console.error('Could not read the roster ' + path.join(w.dir, w.roster) + ', so sessions have no names: ' + e.message); }
+    try { office.terminal.setRoster(pageScriptAt(path.join(ROOT, w.dir, w.roster))); } catch (e) { console.error('Could not read the roster ' + path.join(w.dir, w.roster) + ', so sessions have no names: ' + e.message); }
   }
 }
 const LEAD_CHANNEL = office ? ((ONE ? [ONE] : worlds()).find((x) => x.sessions) || {}).channel || null : null;
