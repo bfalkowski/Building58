@@ -1083,12 +1083,15 @@ open. A pull request that changes a relay file may rename it to `.ts`, type it, 
 `import` and `export`, and changes each `require` of it to the new name. A pull request never renames a
 file it does not otherwise change, so the move does not collide with the pull requests that are open. The
 one exception is a ticket whose work is the move itself: it may convert files it does not otherwise change,
-best while few pull requests are open, and `relay/test/commonjs-left.test.ts` counts the CommonJS files
-left, a count that only goes down. A new relay file is `.ts`. Bun runs every Building58 script, so `tsconfig.json` follows Bun's
+best while few pull requests are open. A new relay file is `.ts`. Bun runs every Building58 script, so `tsconfig.json` follows Bun's
 module rules (`"module": "preserve"`, `"moduleResolution": "bundler"`), not Node's: under Node's rules a
 `.ts` file in this CommonJS package could not use `import` and `export`, which is why the first files
 were `.mts`. Bun runs a `.ts` file as it is, with no build step, and lets a CommonJS file `require` it.
-The relay leaves CommonJS file by file this way, and sets `"type": "module"` once no CommonJS file is left.
+No CommonJS file is left: `package.json` has `"type": "module"`, a file reaches `require` only through
+`createRequire`, and `relay/test/commonjs-left.test.ts` fails on a file that sets `module.exports`. The page's
+scripts are plain browser scripts that each set one name on `window`, and the relay and the tests load them
+with `pageScript` (`relay/page-script.ts`). The test slot gate is an ES module that a session's node loads
+with `--import`, so that node must be 20.6 or later.
 It still uses no enum, namespace or other syntax Node cannot strip (`erasableSyntaxOnly`): Bun would
 run it, but dropping that rule is the person's decision. The page in
 `office/` and `shared/` stays `.js`, typed by the `.d.ts` files in `shared/`, since a page in
