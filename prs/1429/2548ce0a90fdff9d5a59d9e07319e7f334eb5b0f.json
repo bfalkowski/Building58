@@ -1,0 +1,149 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "ca07937a6d813155f3b0ee55508b24d2191d33fc26b10c6b6ef188102457e502"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1429,
+  "base": "7b87cc92080c70c92c998cdb95d8e6a885ba5553",
+  "head": "2548ce0a90fdff9d5a59d9e07319e7f334eb5b0f",
+  "classification": {
+    "kinds": [
+      "code",
+      "needs-you",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 1977,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 1977,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 1126777
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/commonjs-left.test.js",
+          "relay/test/icloud-copies.test.js",
+          "relay/test/merge-hold.test.js"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/commonjs-left.test.js > the relay has no more CommonJS files than LEFT, and LEFT comes down when it has fewer",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/merge-hold.test.js > an untracked iCloud copy of a tracked file holds nothing, and any other change still does",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/merge-hold.test.js > a Dev in a turn, at a question, or told news it has not started on: wait",
+          "relay/test/merge-hold.test.js > a Dev running a job: wait, even with uncommitted work",
+          "relay/test/merge-hold.test.js > a Dev told something after its last turn began, with no hook since: wait",
+          "relay/test/merge-hold.test.js > a checkout that is gone holds nothing, and with no checkout on the task the Dev's folder counts",
+          "relay/test/merge-hold.test.js > a clean, pushed checkout and an idle or ended Dev hold nothing back",
+          "relay/test/merge-hold.test.js > a review posted that no comment check has listed yet: wait until one has",
+          "relay/test/merge-hold.test.js > a running job does not hold a merge while the push hold covers the reviewed head",
+          "relay/test/merge-hold.test.js > commits the PR head on GitHub has are pushed, though the remote copies are stale",
+          "relay/test/merge-hold.test.js > review news the Dev was not told yet: wait, or the person once its session has ended",
+          "relay/test/merge-hold.test.js > uncommitted changes or unpushed commits with the Dev idle or gone go to the person"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1166730
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]js$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 101
+    }
+  ],
+  "verdict": "meets_policy",
+  "gaps": [],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 3,
+    "hidden": 0
+  },
+  "flaky_tests": [
+    "relay/test/told-stuck.test.js > a second note waits until a turn began after the first one, and that turn ended",
+    "relay/test/typecheck.test.js > this checkout passes the type check, with the baseline at the counts tsc finds"
+  ],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-11T19:57:55.377Z"
+}
