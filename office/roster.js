@@ -79,10 +79,7 @@
         look: { skin: '#9a6648', hair: '#140f0c', hairStyle: 'long', shirt: '#7a3b5c', pants: '#1f2430', shoes: '#e8e4dc', mug: '#ffa8c5', height: 0.95 } }
     ]
   };
-  if (typeof module !== 'undefined') module.exports = roster;
-  else {
-    const name = String(new URLSearchParams(location.search).get('name') || '').trim().slice(0, 40);
-    if (name) roster.company = name;
-    window.OFFICE_ROSTER = roster;
-  }
+  const name = typeof location === 'undefined' ? '' : String(new URLSearchParams(location.search).get('name') || '').trim().slice(0, 40);
+  if (name) roster.company = name;
+  window.OFFICE_ROSTER = roster;
 })();

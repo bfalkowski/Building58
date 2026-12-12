@@ -3,9 +3,10 @@
 // relay/floor.ts gathers what the relay already knows (tasks, the pipeline it polls, reviews,
 // Autopilot) and hands it here, so drawing a desk asks GitHub nothing. Plain, so the tests can run
 // it on its own.
+import { pageScript } from './page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const { COLUMNS, columnOf } = require('../office/board-model.js');
+const { COLUMNS, columnOf } = pageScript('board-model.js');
 import { heldBy } from './held-words.ts';
 const { livenessOf, jobWords, stuckJobsOf, stuckJobWords } = require('./liveness.ts');
 

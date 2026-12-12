@@ -1,10 +1,11 @@
 // Which review starts, from office/reviews.js: Get a review on the page, and the relay's automatic
 // reviews. Nothing here runs a browser. relay/test/auto-review.test.ts runs the relay's side.
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { manualReview, PR_URL } = require('../../office/reviews.js');
+const { manualReview, PR_URL } = pageScript('reviews.js');
 
 const PR = 'https://github.com/bfalkowski/building58/pull/28';
 const dev = (pr) => ({ id: 't1', cwd: '/repo/.worktrees/task-a', running: true, work: { role: 'dev', ticket: 'T-14', pr, label: 'T-14 · x' } });
@@ -42,7 +43,7 @@ test('only a real PR link counts, and a reviewer is not reviewed', () => {
 });
 
 // ---------- a push to a Dev's PR brings a follow-up review (T-54, step 1) ----------
-const { followUps, followBrief, MAX_AUTO_REVIEWS } = require('../../office/reviews.js');
+const { followUps, followBrief, MAX_AUTO_REVIEWS } = pageScript('reviews.js');
 const { pushedIn } = require('../office-hook.ts');
 
 test('the hook tells a git push that may have sent commits from one that did not', () => {
@@ -129,7 +130,7 @@ test('a follow-up that could not start waits a while before it tries again', () 
 });
 
 // ---------- a follow-up is owed from what the relay knows, with no hook (T-176) ----------
-const { followUpOwed } = require('../../office/reviews.js');
+const { followUpOwed } = pageScript('reviews.js');
 
 test('a reviewed PR whose head moved owes a follow-up, with no push hook needed', () => {
   const A = 'a'.repeat(40), B = 'b'.repeat(40);

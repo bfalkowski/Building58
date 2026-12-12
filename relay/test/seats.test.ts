@@ -1,5 +1,6 @@
 // Who sits where, from relay/seats.ts, and what a session's job does to its title, from office/seats.js.
 // The relay decides the seats, saves them with its sessions and sends them in GET /terminals.
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
@@ -8,8 +9,8 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { seatAll, nameAll, plainName } from '../seats.ts';
-const roster = require('../../office/roster.js');
-const { noteWork } = require('../../office/seats.js');
+const roster = pageScript('roster.js');
+const { noteWork } = pageScript('seats.js');
 const { relay, makeRepo, until } = require('./helpers.ts');
 
 // The room's nine desks: the Lead's, then eight others in the roster's order.
@@ -285,7 +286,7 @@ test('after a restart the Lead is at the Lead\'s desk, and everyone else keeps t
   }, 'the seats saved');
 });
 
-const { shortTag } = require('../../office/seats.js');
+const { shortTag } = pageScript('seats.js');
 
 test('the Lead, the PM and the Manager have a tag of name and role, and no task line', () => {
   assert.deepStrictEqual(shortTag({ work: { role: 'lead', label: 'The Lead · big plan' }, customTitle: 'my title' }), { role: ' · Lead', what: '', full: '' });

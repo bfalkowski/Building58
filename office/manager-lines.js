@@ -1,6 +1,6 @@
 // What the manager says when he stops behind someone's desk: tech buzzwords, one sentence each.
 // office.js picks them in a shuffled order and says each once before any line comes round again.
-// Also loaded by relay/test/manager-lines.test.ts with require.
+// Also loaded by relay/test/manager-lines.test.ts with pageScript (relay/page-script.ts).
 (function () {
   'use strict';
   const LINES = [
@@ -105,6 +105,5 @@
     'Let\'s touch base next week.',
     'Great work. Keep crushing it.'
   ];
-  if (typeof module === 'object' && module.exports) module.exports = { LINES };
-  else window.MANAGER_LINES = LINES;
+  window.MANAGER_LINES = LINES;
 })();

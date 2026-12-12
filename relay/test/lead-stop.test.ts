@@ -2,6 +2,7 @@
 // Only a Lead the person let move the board, only while the relay runs with RELAY_LEAD_STOPS=1,
 // never a session the Floor calls not safe, and only the two kinds its brief names: an automatic
 // reviewer that has posted, and a Dev whose PR merged or whose task is Done, with its work pushed.
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
@@ -118,7 +119,7 @@ test('the Lead never stops a session the verdict calls not safe', async (t) => {
       [name.working, working, 'Not stopped: it is working.'],
       [name.waiting, waiting, 'Not stopped: it is waiting on the person: Claude needs your permission to use Bash.'],
       [name.menu, menu, 'Not stopped: a menu is open on its screen.'],
-      [require('../../office/roster.js').lead.name, o.lead, 'Not stopped: it is the Lead.'],  // the Lead's desk's name, Paul
+      [pageScript('roster.js').lead.name, o.lead, 'Not stopped: it is the Lead.'],  // the Lead's desk's name, Paul
     ];
     for (const [who, s, message] of refused) {
       const r = await o.stop(who);

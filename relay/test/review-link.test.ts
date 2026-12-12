@@ -6,6 +6,7 @@
 // The fake gh shows a new head only once its review has a verdict. Autopilot looks every 300 ms, and a look
 // between the new head and its verdict, with Review PRs automatically off, hands the task over for good, so
 // the merge never comes (T-550).
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
@@ -16,7 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.ts');
 const { summarize } = require('../office-hook.ts');
-const { prBrief } = require('../../office/reviews.js');
+const { prBrief } = pageScript('reviews.js');
 const { reviewPostFor } = require('../autopilot-plan.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();

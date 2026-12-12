@@ -1,6 +1,6 @@
 // The people's poses, and the route an arm takes at a desk. Plain data and functions, so the
 // tests can run them. Loaded by office/index.html before office.js, and by
-// relay/test/poses.test.ts with require.
+// relay/test/poses.test.ts with pageScript (relay/page-script.ts).
 (function () {
   'use strict';
   const POSE = {
@@ -79,5 +79,5 @@
   }
   function towards(p, aim, k) { for (const j of JOINTS) p[j] += (aim[j] - p[j]) * k; }
   const api = { POSE, RIG, DESK, SEAT, typePoseFor, aimArms, chairTurn, seatOn, towards, ARM_CARRY, ARM_CARRY_SIT, ARM_SIP, ARM_PADDLE };
-  if (typeof module !== 'undefined') module.exports = api; else window.OfficePoses = api;
+  window.OfficePoses = api;
 })();

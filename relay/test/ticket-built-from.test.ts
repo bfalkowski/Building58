@@ -1,5 +1,6 @@
 // T-774: With the GitHub ticket store, a started ticket says which text its Dev built from, says when the issue
 // changed after Start, and sends the change to the Dev when the person asks.
+import { pageScript } from '../page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import fs from 'fs';
@@ -95,7 +96,7 @@ test('a session cannot send the change, so the Dev cannot send itself new text',
 });
 
 test('the board model words the note, and the card names the change only when there is one', () => {
-  const m = require(path.join(import.meta.dirname, '..', '..', 'office', 'board-model.js'));
+  const m = pageScript('board-model.js');
   const at = new Date(2026, 0, 2, 11, 2).toISOString();
   const plain = m.builtFromOf({ builtFrom: { at, changed: [] } });
   assert.match(plain.text, /^Built from the issue as of .*11:02/);

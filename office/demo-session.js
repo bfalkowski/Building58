@@ -58,6 +58,5 @@
       .flatMap(([start, project, title]) => build('demo' + Math.floor(Math.random() * 9000 + 1000), project).map(([at, payload]) => [at + start, at >= 3 ? Object.assign({ title }, payload) : payload]))
       .sort((a, b) => a[0] - b[0]);
   }
-  if (typeof module !== 'undefined' && module.exports) module.exports = demo;
-  else root.OFFICE_DEMO = demo;
-})(this);
+  root.OFFICE_DEMO = demo;
+})(window);
