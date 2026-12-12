@@ -23,7 +23,8 @@ const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { ret
 const isDir = (f) => { try { return fs.statSync(f).isDirectory(); } catch (e) { return false; } };
 const list = (items) => [...new Set(items.map(word).filter(Boolean))].join(', ');
 
-const LOGINS = [
+type Login = [string, Function, Function | null, Function?];
+const LOGINS: Login[] = [
   ['gh', (home, env) => path.join(env.GH_CONFIG_DIR || path.join(home, '.config', 'gh'), 'hosts.yml'),
     (text) => { const hosts = list(text.match(/^[^\s#][^:\s]*(?=:\s*$)/gm) || []); return hosts ? 'hosts: ' + hosts : 'no hosts'; }],
   ['git credentials', (home) => path.join(home, '.git-credentials'), () => null],

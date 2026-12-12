@@ -51,7 +51,7 @@ test('the relay reads a character split across two chunks whole', async (t) => {
       conn.write(b);
     });
   });
-  await new Promise<any>((r) => server.listen(socket, r));
+  await new Promise<void>((r) => server.listen(socket, r));
   const make = net.createConnection;
   net.createConnection = (...args) => { const c = make.apply(net, args); c.once('data', first); return c; };
   const link = require('../host-link.ts');

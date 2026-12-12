@@ -91,7 +91,7 @@ test('a rollback whose install fails is still on the earlier commit and still re
   process.env.RELAY_GOOD_FILE = path.join(stateDir, 'good-commit.json');
   try {
     const rollback = require('../rollback.ts');
-    await assert.rejects(rollback.checkoutAndInstall(prev, failed, 'it failed', async () => { throw new Error('boom'); }), (e) => e.moved === true && /bun install.*boom/.test(e.message));
+    await assert.rejects(rollback.checkoutAndInstall(prev, failed, 'it failed', async () => { throw new Error('boom'); }), (e: any) => e.moved === true && /bun install.*boom/.test(e.message));
     assert.strictEqual(git(dir, 'rev-parse', 'HEAD'), prev);
     assert.strictEqual(rollback.read().rollback.failed, failed);
     assert.strictEqual(rollback.read().rollback.running, prev);

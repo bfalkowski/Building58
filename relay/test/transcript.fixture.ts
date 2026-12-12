@@ -13,7 +13,7 @@ const USAGE = { input_tokens: 1000, cache_creation_input_tokens: 2000, cache_rea
 const REQUEST_USD = 0.032;
 
 function lines({ brief, model, requests }) {
-  const out = [{ type: 'mode', mode: 'default' }];
+  const out: any[] = [{ type: 'mode', mode: 'default' }];
   out.push({ type: 'user', message: { role: 'user', content: '<pasted_content id="ab12">\n' + brief + '\n</pasted_content id="ab12">' } });
   out.push({ type: 'user', isMeta: true, message: { role: 'user', content: 'META-MARK a note Claude Code keeps for itself' } });
   out.push({ type: 'user', message: { role: 'user', content: '<system-reminder>\nREMINDER-MARK the person\'s own rules, and person@example.com\n</system-reminder>' } });

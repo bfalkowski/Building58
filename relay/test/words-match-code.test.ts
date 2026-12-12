@@ -15,5 +15,5 @@ test('a saved setting does not change the defaults the check reads', () => {
   fs.writeFileSync(saved, JSON.stringify({ pmTrust: 3 }));
   const code = "const c = require('./relay/config.ts'); console.log(JSON.stringify([c.get('pmSortHours'), c.SETTINGS.find((s) => s.name === 'pmSortHours').def]))";
   const out = execFileSync(process.execPath, ['-e', code], { cwd: path.join(import.meta.dirname, '..', '..'), env: { ...process.env, RELAY_SETTINGS_FILE: saved } });
-  assert.deepStrictEqual(JSON.parse(out), [6, 0]);
+  assert.deepStrictEqual(JSON.parse(String(out)), [6, 0]);
 });

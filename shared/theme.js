@@ -45,7 +45,7 @@
   apply(stored());
   document.addEventListener('DOMContentLoaded', show);
   document.addEventListener('click', function (e) {
-    var b = e.target && e.target.closest && e.target.closest('[data-page-theme]');
+    var t = e.target, b = t && 'closest' in t && typeof t.closest === 'function' && t.closest('[data-page-theme]');
     if (b) choose(b.getAttribute('data-page-theme'));
   });
   window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === null) apply(stored()); });

@@ -720,7 +720,7 @@ function leadMayStart(channel, ticket, all, agent) {
 }
 
 const starting = new Set<string>();
-let holder = () => null;
+let holder: Function = () => null;
 const holdStarts = (fn) => { holder = fn; };
 const heldWhy = (channel) => holder(channel);
 async function start(channel, ticket, body, ctx) {

@@ -36,10 +36,10 @@ function inside(env, url) {
 test('a client on HTTPS_PROXY reaches a listed host, cannot reach one off the list, and each refusal is logged by host', async (t) => {
   const c = certificate(['api.anthropic.com', 'evil.example']);
   const upstream = https.createServer({ key: c.key, cert: c.cert }, (req, res) => res.end('listed host answered'));
-  await new Promise<any>((r) => upstream.listen(0, '127.0.0.1', r));
+  await new Promise<void>((r) => upstream.listen(0, '127.0.0.1', r));
   const dialed = [], lines = [];
-  const server = proxy.createProxy({ hosts: new Set(['api.anthropic.com']), enforce: true, write: (l) => lines.push(l), connect: (port, host) => { dialed.push(host + ':' + port); return net.connect(upstream.address().port, '127.0.0.1'); } });
-  await new Promise<any>((r) => server.listen(0, '127.0.0.1', r));
+  const server = proxy.createProxy({ hosts: new Set(['api.anthropic.com']), enforce: true, write: (l) => lines.push(l), connect: (port, host) => { dialed.push(host + ':' + port); return net.connect((upstream.address() as import('net').AddressInfo).port, '127.0.0.1'); } });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   t.after(() => { server.close(); server.closeAllConnections(); upstream.close(); upstream.closeAllConnections(); fs.rmSync(c.dir, { recursive: true, force: true }); });
   const env = { HTTPS_PROXY: 'http://127.0.0.1:' + (server.address() as any).port, NODE_EXTRA_CA_CERTS: c.certFile };
 
@@ -55,9 +55,9 @@ test('a client on HTTPS_PROXY reaches a listed host, cannot reach one off the li
 
 test('the front passes each connection to the room\'s forwarder and nothing else', async (t) => {
   const room = net.createServer((s) => s.pipe(s));
-  await new Promise<any>((r) => room.listen(0, '127.0.0.1', r));
-  const server = front.createFront({ host: '127.0.0.1', port: room.address().port });
-  await new Promise<any>((r) => server.listen(0, '127.0.0.1', r));
+  await new Promise<void>((r) => room.listen(0, '127.0.0.1', r));
+  const server = front.createFront({ host: '127.0.0.1', port: (room.address() as import('net').AddressInfo).port });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const s = net.connect((server.address() as any).port, '127.0.0.1');
   t.after(() => { s.destroy(); server.close(); room.close(); });
   const echoed = await new Promise<any>((resolve) => { s.once('data', (d) => resolve(String(d))); s.write('page'); });

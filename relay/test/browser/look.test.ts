@@ -40,20 +40,20 @@ pageTest('?look=baked follows the Light: day, evening and night each show their 
 // Runs in the page before its scripts. Counts every shader program the page links, and notes the
 // count at the moment the look swaps to the bake.
 function countLinks() {
-  window.__links = 0;
+  (window as any).__links = 0;
   for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
     if (!C) continue;
     const link = C.prototype.linkProgram, source = C.prototype.shaderSource;
     // Which shader: its name and the features it was built for, so a failure says what compiled late.
-    C.prototype.shaderSource = function (shader, src) { window.__lastShader = String(src).split('\n').filter((l) => /^#define (SHADER_NAME|USE_|NUM_|FOG|DOUBLE_SIDED|FLAT_SHADED|USE_SHADOWMAP)/.test(l)).join(', '); return source.call(this, shader, src); };
-    C.prototype.linkProgram = function (program) { window.__links++; if (window.__atSwap !== undefined) (window.__late = window.__late || []).push(window.__lastShader); return link.call(this, program); };
+    C.prototype.shaderSource = function (shader, src) { (window as any).__lastShader = String(src).split('\n').filter((l) => /^#define (SHADER_NAME|USE_|NUM_|FOG|DOUBLE_SIDED|FLAT_SHADED|USE_SHADOWMAP)/.test(l)).join(', '); return source.call(this, shader, src); };
+    C.prototype.linkProgram = function (program) { (window as any).__links++; if ((window as any).__atSwap !== undefined) ((window as any).__late = (window as any).__late || []).push((window as any).__lastShader); return link.call(this, program); };
   }
   let api;
   Object.defineProperty(window, 'OfficeLook', { configurable: true, get: () => api, set: (v) => {
     api = v;
     let status = v.state.status;
     Object.defineProperty(v.state, 'status', { enumerable: true, get: () => status, set: (s) => {
-      if (s === 'baked' && window.__atSwap === undefined) window.__atSwap = window.__links;
+      if (s === 'baked' && (window as any).__atSwap === undefined) (window as any).__atSwap = (window as any).__links;
       status = s;
     } });
   } });
@@ -75,7 +75,7 @@ pageTest('the swap to the baked look compiles no shader, with the effects and wi
     await page.evaluate(() => window.run.ready());
     await page.waitForFunction(() => window.OfficeLook.state.status === 'baked' && window.OfficeLook.state.fx !== 'loading');
     await frames(page, 10);
-    const s = await page.evaluate(() => ({ fx: window.OfficeLook.state.fx, atSwap: window.__atSwap, links: window.__links, late: window.__late || [] }));
+    const s = await page.evaluate(() => ({ fx: window.OfficeLook.state.fx, atSwap: (window as any).__atSwap, links: (window as any).__links, late: (window as any).__late || [] }));
     assert.strictEqual(s.fx, fx ? 'off' : 'on');
     assert.ok(s.atSwap > 0, 'the room linked its shaders before the swap');
     assert.strictEqual(s.links - s.atSwap, 0, 'shaders linked at the swap or after it, with fx ' + s.fx + ': ' + JSON.stringify(s.late));
@@ -96,21 +96,21 @@ pageTest('the first coffee after the swap compiles no shader', () => o, async (p
   await page.waitForFunction(() => window.OfficeLook.state.status === 'baked' && window.OfficeLook.state.fx !== 'loading');
   await frames(page, 10);
   await page.evaluate(() => {
-    window.__doing = [];
-    window.run.on('worker.doing', (e) => window.__doing.push([e.who, e.doing]));
+    (window as any).__doing = [];
+    window.run.on('worker.doing', (e) => (window as any).__doing.push([e.who, e.doing]));
   });
   await page.waitForFunction(async () => {
     for (const w of window.run.state().workers) {
-      if (!w.lead && w.status === 'idle' && (await window.run.do({ action: 'idle', who: w.id, do: 'coffee' })).ok) { window.__barista = w.id; return true; }
+      if (!w.lead && w.status === 'idle' && (await window.run.do({ action: 'idle', who: w.id, do: 'coffee' })).ok) { (window as any).__barista = w.id; return true; }
     }
     return false;
   });
   await page.waitForFunction(() => {
-    const mine = window.__doing.filter((d) => d[0] === window.__barista).map((d) => d[1]);
+    const mine = (window as any).__doing.filter((d) => d[0] === (window as any).__barista).map((d) => d[1]);
     const brewed = mine.indexOf('Making coffee');
     return brewed >= 0 && mine.length > brewed + 1;
   });
-  const s = await page.evaluate(() => ({ atSwap: window.__atSwap, links: window.__links, late: window.__late || [] }));
+  const s = await page.evaluate(() => ({ atSwap: (window as any).__atSwap, links: (window as any).__links, late: (window as any).__late || [] }));
   assert.ok(s.atSwap > 0, 'the room linked its shaders before the swap');
   assert.strictEqual(s.links - s.atSwap, 0, 'shaders linked at the swap or after it: ' + JSON.stringify(s.late));
   assert.deepStrictEqual(p.errors, []);

@@ -35,7 +35,7 @@ test('what the checks on a commit say', () => {
 });
 
 const run = (name, conclusion, startedAt, completedAt, status = 'COMPLETED') => ({ __typename: 'CheckRun', name, status, conclusion, startedAt, completedAt });
-const OLD = ['2026-12-05T00:30:31Z', '2026-12-05T00:30:35Z'], NEW = ['2026-12-05T00:30:53Z', '2026-12-05T00:31:53Z'];
+const OLD: [string, string] = ['2026-12-05T00:30:31Z', '2026-12-05T00:30:35Z'], NEW: [string, string] = ['2026-12-05T00:30:53Z', '2026-12-05T00:31:53Z'];
 
 test('a newer run of a check replaces an older one', () => {
   const cancelled = [run('pipeline', 'FAILURE', ...OLD), run('lint and bun run test', 'CANCELLED', ...OLD)];

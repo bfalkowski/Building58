@@ -105,7 +105,7 @@ test('a port something listens on is passed over', async (t) => {
   assert.strictEqual(await stubEnv.write(top, folder, '.worktrees'), null, 'an existing .env is never replaced');
   fs.unlinkSync(path.join(folder, '.env'));
   const server = net.createServer();
-  await new Promise<any>((resolve) => server.listen(first.ports[0], '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(first.ports[0], '127.0.0.1', resolve));
   t.after(() => server.close());
   const second = await stubEnv.write(top, folder, '.worktrees');
   assert.ok(!second.ports.includes(first.ports[0]), JSON.stringify(second));

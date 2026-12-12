@@ -32,8 +32,8 @@ test.after(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, 
 test('a session PR whose posted review no check lists goes to the person, but not before its minimum age', async (t) => {
   const RealDate = Date;
   let at = RealDate.parse('2026-12-05T10:00:00.000Z');
-  global.Date = class extends RealDate {
-    constructor(...a) { super(...(a.length ? a : [at])); }
+  (global as any).Date = class extends RealDate {
+    constructor(...a) { super(...((a.length ? a : [at]) as [any])); }
     static now() { return at; }
   };
   t.after(() => { global.Date = RealDate; });

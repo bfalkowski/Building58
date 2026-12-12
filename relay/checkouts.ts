@@ -125,7 +125,7 @@ function parseRemote(url) {
   if (m) return { prefix: m[1], host: m[2].toLowerCase(), repo: m[3], ssh: true };
   return null;
 }
-function sshHostname(host) {
+function sshHostname(host): Promise<string | null> {
   return new Promise((resolve) => {
     if (host.startsWith('-')) return resolve(null);
     execFile(SSH, ['-G', host], { timeout: 5000 }, (err, stdout) => {
@@ -302,7 +302,7 @@ const PM_NOTES = {
   unreachable: (c, r) => r + ' could not be reached, so it may be behind.',
   has_local_commits: (c, r) => 'it has commits that ' + r + ' does not.'
 };
-async function forPm(channel, { top, base, title, cols, rows, standing }, ctx) {
+async function forPm(channel, { top, base, title, cols = undefined, rows = undefined, standing = undefined }, ctx) {
   making++;
   try {
     const own = { cwd: top, title, role: 'pm', cols, rows };

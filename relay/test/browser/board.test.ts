@@ -124,7 +124,7 @@ pageTest('a long Ready column folds by priority, closed until you open a group, 
   await ready.locator('li', { hasText: 'Folded 0' }).waitFor();
   await until(p, () => (localStorage.getItem('office.boardGroups') || '').includes('ready:high'));  // the browser saves it on its toggle event, a moment after the click
   await page.reload(); await group('high').waitFor({ state: 'attached' });
-  await until(p, () => document.querySelector('#board-cols [data-col="ready"] details.group[data-priority="high"]').open);
+  await until(p, () => (document.querySelector('#board-cols [data-col="ready"] details.group[data-priority="high"]') as HTMLDetailsElement).open);
   assert.strictEqual(await group('normal').evaluate((d) => d.open), false, 'only the one you opened');
   for (const id of mine) await o.R.call('POST', '/tickets/' + id + '/move', { to: 'rejected' });
   assert.deepStrictEqual(p.errors, []);
@@ -140,7 +140,7 @@ pageTest('a redraw keeps a column\'s scroll, and waits while you use a card\'s p
   await page.goto(o.address.replace('/office/?', '/office/board.html?'));
   const box = page.locator('[data-col="ready"] > .groups');
   await box.waitFor();
-  await page.evaluate(() => document.querySelectorAll('[data-col="ready"] details.group').forEach((d) => { d.open = true; }));
+  await page.evaluate(() => document.querySelectorAll('[data-col="ready"] details.group').forEach((d) => { (d as HTMLDetailsElement).open = true; }));
   await until(p, () => { const el = document.querySelector('[data-col="ready"] > .groups'); return el.scrollHeight > el.clientHeight + 400; });
   await box.evaluate((el) => { el.scrollTop = 400; });
 
@@ -154,8 +154,8 @@ pageTest('a redraw keeps a column\'s scroll, and waits while you use a card\'s p
   await o.R.call('POST', '/tickets', { title: 'Scroll test, while you pick', body: 'x', repo });
   await page.waitForTimeout(4500);  // two polls of the Board
   assert.strictEqual(await page.locator('#board-cols li', { hasText: 'Scroll test, while you pick' }).count(), 0, 'no redraw while the picker has focus');
-  assert.ok(await page.evaluate(() => document.activeElement && document.activeElement.dataset.mine === '1'), 'the picker is still the one you had');
-  await page.evaluate(() => document.activeElement.blur());
+  assert.ok(await page.evaluate(() => document.activeElement && (document.activeElement as HTMLElement).dataset.mine === '1'), 'the picker is still the one you had');
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.locator('#board-cols li', { hasText: 'Scroll test, while you pick' }).waitFor();
   assert.deepStrictEqual(p.errors, []);
 });
@@ -237,12 +237,12 @@ pageTest('the relay pushes a change to the room page\'s Board, which replaces on
   const cardOf = (id) => '#board-cols li[data-ticket="' + id + '"]';
   for (const id of ids) await page.locator(cardOf(id)).waitFor({ state: 'attached' });
   // Mark each card's element, so the test can tell a kept element from a new one.
-  await page.evaluate((list) => list.forEach((id) => { document.querySelector('#board-cols li[data-ticket="' + id + '"]').mine = id; }), ids);
+  await page.evaluate((list) => list.forEach((id) => { (document.querySelector('#board-cols li[data-ticket="' + id + '"]') as any).mine = id; }), ids);
   asked.length = 0;  // the page asks once as it loads, before its stream is open
 
   await o.R.call('POST', '/tickets/' + ids[1] + '/edit', { base: 'other' });
   await until(p, (sel) => /base other/.test(document.querySelector(sel).textContent), cardOf(ids[1]));
-  const marks = await page.evaluate((list) => list.map((id) => document.querySelector('#board-cols li[data-ticket="' + id + '"]').mine || null), ids);
+  const marks = await page.evaluate((list) => list.map((id) => (document.querySelector('#board-cols li[data-ticket="' + id + '"]') as any).mine || null), ids);
   assert.deepStrictEqual(marks, [ids[0], null, ids[2]], 'only the changed card is a new element');
 
   await page.waitForTimeout(11000);  // past the 10 seconds the room page waits between asks when it has no stream

@@ -68,7 +68,7 @@ const handshake = (id) => Buffer.from('GET ' + keyed(id) + ' HTTP/1.1\r\nHost: 1
 
 test('a frame sent in the same packet as the handshake is read: keys reach the session, and a bad one closes the connection and leaves the relay up', async (t) => {
   const { R, a } = await room(t);
-  const send = (frames) => new Promise<any>((resolve) => {
+  const send: any = (frames) => new Promise<any>((resolve) => {
     const s = net.connect(R.port, '127.0.0.1', () => s.write(Buffer.concat([handshake(a.id), ...frames])));
     let seen = Buffer.alloc(0);
     s.on('data', (c) => { seen = Buffer.concat([seen, c]); });

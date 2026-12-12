@@ -300,7 +300,7 @@ test('the brief is never typed on a guess', async (t) => {
   };
   const told = (id, n) => until(async () => briefs(await R.screen(id)) === n, n + ' brief(s)');
 
-  for (const [order, tool] of [['a subagent', { agent_id: 'sub-1' }], ['the main thread', {}]]) {
+  for (const [order, tool] of [['a subagent', { agent_id: 'sub-1' }], ['the main thread', {}]] as any[]) {
     await t.test('a question, then a PreToolUse from ' + order + ': it stays out, however long the silence', async () => {
       const s = await start();
       await hook(s.sessionId, { hook_event_name: 'UserPromptSubmit', title: '' });

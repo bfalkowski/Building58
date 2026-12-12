@@ -176,7 +176,7 @@ test('moving the board', async (t) => {
     const moveDone = (id, pr) => R.call('POST', '/tickets/' + id + '/move', { to: 'done', pr }, leadToken);
     const ticket = await fileAs(otherToken, 'Merged somewhere');
     for (const [pr, error, says] of [[pull(50), 'pr_not_merged', /has not merged: it is open/], [pull(51), 'pr_not_merged', /has not merged: it is closed/],
-      [pull(5, 'x/y'), 'pr_elsewhere', /is in x\/y, not in o\/r, the repo of /], [pull(53), 'pr_unchecked', /gh could not read/]]) {
+      [pull(5, 'x/y'), 'pr_elsewhere', /is in x\/y, not in o\/r, the repo of /], [pull(53), 'pr_unchecked', /gh could not read/]] as any[]) {
       const r = await moveDone(ticket.id, pr);
       assert.deepStrictEqual([r.status, r.body.error], [409, error], pr + ': ' + JSON.stringify(r.body));
       assert.match(r.body.message, says);

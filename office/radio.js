@@ -3,7 +3,7 @@
 // keeps playing while the tab is in the background.
 (function () {
   'use strict';
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const songs = window.OFFICE_SONGS || [];
   const button = $('radio-btn'), nextBtn = $('radio-next'), nowPlaying = $('radio-now');
   const AC = window.AudioContext || window.webkitAudioContext;

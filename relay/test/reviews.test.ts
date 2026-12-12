@@ -74,7 +74,7 @@ test('the hook tells a git push that may have sent commits from one that did not
     ['Everything up-to-date\n * [new branch]  HEAD -> b', true],
     // Third review of PR 149: --porcelain lines, as git 2 prints them, and a ref outside refs/heads.
     ['Everything up-to-date\nTo ../o.git\n \tHEAD:refs/heads/main\tb1d0206..197cbea\nDone', true], ['Everything up-to-date\n*\tHEAD:refs/heads/b\t[new branch]', true],
-    ['Everything up-to-date\n=\tHEAD:refs/heads/main\t[up to date]', false], ['Everything up-to-date\n * [new reference]   HEAD -> refs/pull/8/head', true]]) assert.strictEqual(pushedIn('git push -v', { stderr: out }), want, out);
+    ['Everything up-to-date\n=\tHEAD:refs/heads/main\t[up to date]', false], ['Everything up-to-date\n * [new reference]   HEAD -> refs/pull/8/head', true]] as any[]) assert.strictEqual(pushedIn('git push -v', { stderr: out }), want, out);
   for (const cmd of ['git push origin --tags task/a', 'git push origin +HEAD:task/a', 'git push -o ci.skip origin task/a', 'git push > log.txt', 'git push origin task/a :old', 'git push origin :', 'git push origin +:'])
     assert.strictEqual(pushedIn(cmd, sent), true, cmd);
 });

@@ -156,7 +156,7 @@ async function legacy() {
 for (const [name, race, field] of [
   ['a body edited just after the backfill write', { when: 'after', text: 'Do something else.' }, 'body'],
   ['a title edited just before the backfill write', { when: 'before', edit: { title: 'Another title' } }, 'title']
-]) {
+] as any[]) {
   test('the approval backfill keeps no approval for ' + name, async (t) => {
     const dir = await legacy();
     fs.writeFileSync(path.join(dir, 'race.json'), JSON.stringify({ number: 1, ...race }));

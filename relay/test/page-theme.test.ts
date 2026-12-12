@@ -16,7 +16,7 @@ function storage() {
 const blocked = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() { throw new Error('blocked'); } };
 
 // One page load. own is a data-theme the page set before the script ran. Returns the page's root attributes, its three switch buttons (Light, Dark, Auto), and a click.
-function load({ store, systemDark = false, own }) {
+function load({ store, systemDark = false, own = undefined }) {
   const attrs = new Map(own ? [['data-theme', own]] : []);
   const root = { getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null), setAttribute: (k, v) => attrs.set(k, String(v)), removeAttribute: (k) => attrs.delete(k) };
   const button = (v) => {

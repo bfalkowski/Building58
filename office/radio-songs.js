@@ -158,7 +158,7 @@ window.OFFICE_SONGS = (() => {
       add(b, 3, 'piano', ROOT[c], 0.17 * soft);
       chord(b + 1, 1.8, 'piano', SHELL[c], 0.06 * soft);
       if (bar % 2) chord(b + 2, 0.9, 'piano', SHELL[c], 0.04 * soft);
-      mel.forEach(([q, l, m]) => add(b + q, l, 'piano', m, 0.21 * soft));
+      if (Array.isArray(mel)) mel.forEach(([q, l, m]) => add(b + q, l, 'piano', m, 0.21 * soft));
     });
     add(end, 6, 'piano', 38, 0.15);
     chord(end, 6, 'piano', [50, 57, 62, 65, 69, 74], 0.1, 0.12);
@@ -169,27 +169,27 @@ window.OFFICE_SONGS = (() => {
       C7: [52, 55, 58, 64], Eb7: [51, 55, 58, 61], F7: [51, 57, 60, 65], Eb6: [51, 55, 58, 60] };
     const ROOT = { Eb: 51, Cm: 48, Fm: 53, Bb7: 46, Ab: 56, Abm: 56, C7: 48, Eb7: 51, F7: 53, Eb6: 51 };
     const VERSE = [
-      [['Eb', 'Cm'], [[0, 1, 67], [1, 1, 70], [2, 2, 72]]],
-      [['Fm', 'Bb7'], [[0, 1, 68], [1, 1, 72], [2, 1, 70], [3, 1, 68]]],
-      [['Eb', 'Eb7'], [[0, 2, 67], [2, 1, 70], [3, 1, 73]]],
-      [['Ab', 'Abm'], [[0, 1, 72], [1, 1, 75], [2, 2, 71]]],
-      [['Eb', 'C7'], [[0, 1, 70], [1, 1, 67], [2, 1, 70], [3, 1, 76]]],
-      [['Fm', 'Bb7'], [[0, 2, 77], [2, 1, 74], [3, 1, 70]]]
+      { chs: ['Eb', 'Cm'], mel: [[0, 1, 67], [1, 1, 70], [2, 2, 72]] },
+      { chs: ['Fm', 'Bb7'], mel: [[0, 1, 68], [1, 1, 72], [2, 1, 70], [3, 1, 68]] },
+      { chs: ['Eb', 'Eb7'], mel: [[0, 2, 67], [2, 1, 70], [3, 1, 73]] },
+      { chs: ['Ab', 'Abm'], mel: [[0, 1, 72], [1, 1, 75], [2, 2, 71]] },
+      { chs: ['Eb', 'C7'], mel: [[0, 1, 70], [1, 1, 67], [2, 1, 70], [3, 1, 76]] },
+      { chs: ['Fm', 'Bb7'], mel: [[0, 2, 77], [2, 1, 74], [3, 1, 70]] }
     ];
     const FORM = [
-      ['reed', VERSE.concat([[['Eb', 'Cm'], [[0, 3, 67]]], [['Fm', 'Bb7'], [[2, 1, 65], [3, 1, 70]]]])],
-      ['vibes', VERSE.concat([[['Eb', 'Eb'], [[0, 4, 75]]], [['Eb7', 'Eb7'], [[2, 1, 70], [3, 1, 73]]]])],
+      ['reed', VERSE.concat([{ chs: ['Eb', 'Cm'], mel: [[0, 3, 67]] }, { chs: ['Fm', 'Bb7'], mel: [[2, 1, 65], [3, 1, 70]] }])],
+      ['vibes', VERSE.concat([{ chs: ['Eb', 'Eb'], mel: [[0, 4, 75]] }, { chs: ['Eb7', 'Eb7'], mel: [[2, 1, 70], [3, 1, 73]] }])],
       ['reed', [
-        [['Ab', 'Ab'], [[0, 1, 72], [1, 1, 75], [2, 2, 77]]],
-        [['Abm', 'Abm'], [[0, 1, 71], [1, 1, 75], [2, 2, 75]]],
-        [['Eb', 'Eb'], [[0, 2, 70], [2, 1, 67], [3, 1, 70]]],
-        [['C7', 'C7'], [[0, 2, 72], [2, 1, 76], [3, 1, 79]]],
-        [['F7', 'F7'], [[0, 2, 81], [2, 1, 77], [3, 1, 75]]],
-        [['F7', 'F7'], [[0, 1, 72], [1, 1, 69], [2, 2, 72]]],
-        [['Fm', 'Fm'], [[0, 2, 68], [2, 1, 72], [3, 1, 77]]],
-        [['Bb7', 'Bb7'], [[0, 2, 74], [2, 2, 70]]]
+        { chs: ['Ab', 'Ab'], mel: [[0, 1, 72], [1, 1, 75], [2, 2, 77]] },
+        { chs: ['Abm', 'Abm'], mel: [[0, 1, 71], [1, 1, 75], [2, 2, 75]] },
+        { chs: ['Eb', 'Eb'], mel: [[0, 2, 70], [2, 1, 67], [3, 1, 70]] },
+        { chs: ['C7', 'C7'], mel: [[0, 2, 72], [2, 1, 76], [3, 1, 79]] },
+        { chs: ['F7', 'F7'], mel: [[0, 2, 81], [2, 1, 77], [3, 1, 75]] },
+        { chs: ['F7', 'F7'], mel: [[0, 1, 72], [1, 1, 69], [2, 2, 72]] },
+        { chs: ['Fm', 'Fm'], mel: [[0, 2, 68], [2, 1, 72], [3, 1, 77]] },
+        { chs: ['Bb7', 'Bb7'], mel: [[0, 2, 74], [2, 2, 70]] }
       ]],
-      ['both', VERSE.concat([[['Eb', 'Ab'], [[0, 2, 75], [2, 1, 72], [3, 1, 70]]], [['Fm', 'Bb7'], [[0, 2, 68], [2, 2, 65]]]])]
+      ['both', VERSE.concat([{ chs: ['Eb', 'Ab'], mel: [[0, 2, 75], [2, 1, 72], [3, 1, 70]] }, { chs: ['Fm', 'Bb7'], mel: [[0, 2, 68], [2, 2, 65]] }])]
     ];
     const LOUD = { reed: 0.1, vibes: 0.28 };
     const roll = (b, c, g) => {
@@ -204,7 +204,7 @@ window.OFFICE_SONGS = (() => {
     bar(0, ['Eb', 'Cm'], 0.13);
     bar(4, ['Fm', 'Bb7'], 0.13);
     let b = 8;
-    FORM.forEach(([lead, bars]) => bars.forEach(([chs, mel]) => {
+    FORM.forEach(([lead, bars]) => Array.isArray(bars) && bars.forEach(({ chs, mel }) => {
       bar(b, chs, 0.08);
       [1, 3].forEach((q) => add(b + q, 0.5, 'brush', 0, 0.035));
       mel.forEach(([q, l, m]) => {
@@ -285,13 +285,13 @@ window.OFFICE_SONGS = (() => {
     const FORM = [['reed', VERSE], ['vibes', VERSE], ['reed', MIDDLE], ['vibes', VERSE]];
     const LOUD = { reed: 0.11, vibes: 0.3 };
     let b = 0;
-    FORM.forEach(([lead, bars]) => bars.forEach(([c, mel], i) => {
+    FORM.forEach(([lead, bars]) => Array.isArray(bars) && bars.forEach(([c, mel], i) => {
       const r = ROOT[c];
       [[0, r], [1.5, r + 7], [3, r]].forEach(([q, m]) => add(b + q, 1.2, 'bass', m, 0.26));
       [1, 2.5, 3.5].forEach((q) => chord(b + q, 0.25, 'chop', CH[c], 0.06));
       for (let q = 0; q < 4; q += 0.5) add(b + q, 0.25, 'hat', 0, q % 1 ? 0.03 : 0.055);
       (i % 2 ? [1, 2] : [0, 1.5, 3]).forEach((q) => add(b + q, 0.25, 'clave', 0, 0.3));
-      mel.forEach(([q, l, m]) => add(b + q, l, lead, m, LOUD[lead]));
+      if (Array.isArray(mel)) mel.forEach(([q, l, m]) => add(b + q, l, lead, m, LOUD[lead]));
       b += 4;
     }));
     add(b, 3, 'bass', 45, 0.28);

@@ -320,7 +320,7 @@ test('Start and Merged elsewhere at once leave one consistent ticket', async (t)
   const repo = H.makeRepo(R.home);
   t.after(R.stop);
   for (let i = 0; i < 3; i++) {
-    for (const [to, extra] of [['done', { pr: 'https://github.com/o/r/pull/' + (i + 1) }], ['rejected', {}]]) {
+    for (const [to, extra] of [['done', { pr: 'https://github.com/o/r/pull/' + (i + 1) }], ['rejected', {}]] as any[]) {
       const ticket = (await R.call('POST', '/tickets', { title: 'Race ' + to + ' ' + i, repo })).body.ticket;
       const moveFirst = i % 2 === 1;
       const [a, b] = await Promise.all(moveFirst
@@ -341,7 +341,7 @@ test('Start pressed while a move to Done is still writing waits for it, and lose
   const R = await H.relay({ RELAY_WIP_LIMIT: '10', RELAY_TICKET_STORE: path.join(import.meta.dirname, 'slow-store.ts'), SLOW_STORE_UPDATE_MS: '300' });
   const repo = H.makeRepo(R.home);
   t.after(R.stop);
-  for (const [to, extra] of [['done', { pr: 'https://github.com/o/r/pull/7' }], ['rejected', {}]]) {
+  for (const [to, extra] of [['done', { pr: 'https://github.com/o/r/pull/7' }], ['rejected', {}]] as any[]) {
     const ticket = (await R.call('POST', '/tickets', { title: 'Slow ' + to, repo })).body.ticket;
     const moving = R.call('POST', '/tickets/' + ticket.id + '/move', { to, ...extra });
     await H.sleep(250);  // the move has read the ticket (150 ms) and is writing (300 ms)

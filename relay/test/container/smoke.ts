@@ -32,7 +32,7 @@ function ok(what, cond, detail?) {
 
 (async () => {
   for (const [tool, args] of [['claude', ['--version']], ['gh', ['--version']], ['git', ['--version']], ['python3', ['--version']], ['bun', ['--version']], ['ps', ['-o', 'pid=', '-p', '1']]]) {
-    const out = execFileSync(tool, args, { encoding: 'utf8' }).split('\n')[0];
+    const out = execFileSync(String(tool), args as string[], { encoding: 'utf8' }).split('\n')[0];
     ok(tool + ' runs (' + out.trim() + ')', true);
   }
   const want = process.env.CLAUDE_CODE_VERSION;

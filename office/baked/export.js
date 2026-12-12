@@ -64,7 +64,8 @@ const TYPES = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/cs
     let scene = null;
     for (let o = parts[0]; o; o = o.parent) scene = o;
     scene.traverse((o) => { if (o.isPointLight) lights.push({ at: o.getWorldPosition(new THREE.Vector3()).toArray(), color: '#' + o.color.getHexString(), intensity: o.intensity }); });
-    const glb = await new Promise((resolve) => new THREE.GLTFExporter().parse(copy, resolve, { binary: true, embedImages: true, maxTextureSize: 1024 }));
+    const options = { binary: true, embedImages: true, maxTextureSize: 1024 };
+    const glb = await new Promise((resolve) => new THREE.GLTFExporter().parse(copy, resolve, options));
     const bytes = new Uint8Array(glb);
     let s = '';
     for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));

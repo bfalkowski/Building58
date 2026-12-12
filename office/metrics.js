@@ -14,6 +14,7 @@
 // the panel. Escape, a second click, a click outside, a scroll or a redraw closes it, and Escape puts focus back on the icon.
 (function () {
   'use strict';
+  var chartWidth = new WeakMap();
   var params = new URLSearchParams(location.search);
   var channel = params.get('channel');
   var NS = 'http://www.w3.org/2000/svg';
@@ -87,9 +88,9 @@
     panel.focus();
   }
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('.info-btn');
+    var b = e.target instanceof Element && e.target.closest('.info-btn');
     if (b) { var same = openInfo === b; closeInfo(false); if (!same) showInfo(b); else b.focus(); return; }
-    if (openInfo && !(e.target.closest && e.target.closest('#info-panel'))) closeInfo(false);
+    if (openInfo && !(e.target instanceof Element && e.target.closest('#info-panel'))) closeInfo(false);
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openInfo) { e.preventDefault(); closeInfo(true); } });
   window.addEventListener('scroll', function (e) { if (!(panel && e.target === panel)) closeInfo(false); }, true);
@@ -102,7 +103,7 @@
     c.dataset.infoId = 'card:' + id;
     c.innerHTML = '<header><div><h2>' + esc(title) + '</h2><p class="q">' + esc(question) + '</p></div><span class="head-tools">' + infoButton('card:' + id, title) + '<button class="tbl-btn" type="button" hidden>Table</button></span></header>';
     into.appendChild(c);
-    c.W = Math.max(260, Math.round(c.clientWidth - 28));
+    chartWidth.set(c, Math.max(260, Math.round(c.clientWidth - 28)));
     return c;
   }
   function legend(c, names, colors) {
@@ -146,7 +147,7 @@
   }
 
   function stackedBars(c, labels, series, fmt, options) {
-    var o = options || {}, W = c.W, H = 200, L = 38, B = 22, T = 8, n = labels.length;
+    var o = options || {}, W = chartWidth.get(c), H = 200, L = 38, B = 22, T = 8, n = labels.length;
     var totals = labels.map(function (_, i) { return sum(series.map(function (s) { return s.vals[i]; })); });
     var max = niceMax(Math.max.apply(null, totals.concat(o.line ? [o.line.value] : [])), o.whole);
     var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': c.querySelector('h2').textContent }, c);
@@ -180,7 +181,7 @@
   }
 
   function hBars(c, rows, fmt, color) {
-    var W = c.W, narrow = W < 460, pair = rows.some(function (r) { return r.v2 !== undefined; });
+    var W = chartWidth.get(c), narrow = W < 460, pair = rows.some(function (r) { return r.v2 !== undefined; });
     var barH = narrow ? 14 : 12, rowH = (narrow ? 42 : 26) + (pair ? barH + 2 : 0), L = narrow ? 0 : Math.min(190, Math.round(W * 0.36)), H = rows.length * rowH + 6;
     var max = Math.max.apply(null, rows.map(function (r) { return Math.max(r.v, r.v2 || 0); }).concat([0])) * 1.15 || 1;
     var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': c.querySelector('h2').textContent }, c);
@@ -206,7 +207,7 @@
     return Math.max(0, Math.min(n - 1, Math.round((px - L) / (W - L) * (n - 1))));
   }
   function stackedArea(c, xs, series, max, fmt) {
-    var W = c.W, H = 190, L = 38, B = 22, T = 8, n = xs.length;
+    var W = chartWidth.get(c), H = 190, L = 38, B = 22, T = 8, n = xs.length;
     var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': c.querySelector('h2').textContent }, c);
     var x = function (i) { return n === 1 ? L + (W - L) / 2 : L + (W - L) * i / (n - 1); };
     var y = axis(svg, W, H, L, B, T, max, 3, function (v) { return String(Math.round(v)); });
@@ -224,13 +225,13 @@
     var hit = el('rect', { x: L, y: T, width: W - L, height: H - B - T, class: 'hit' }, svg);
     hit.addEventListener('pointermove', function (ev) {
       var i = areaIndex(svg, ev, W, L, n);
-      cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('opacity', 0.6);
+      cross.setAttribute('x1', String(x(i))); cross.setAttribute('x2', String(x(i))); cross.setAttribute('opacity', '0.6');
       showTip(ev, xs[i], series.map(function (s, k) { return { k: s.name, v: fmt(s.vals[i]), c: s.color || SERIES[k] }; }).reverse());
     });
-    hit.addEventListener('pointerleave', function () { cross.setAttribute('opacity', 0); hideTip(); });
+    hit.addEventListener('pointerleave', function () { cross.setAttribute('opacity', '0'); hideTip(); });
   }
   function lineChart(c, xs, vals, max, fmt, name, color) {
-    var W = c.W, H = 150, L = 44, B = 22, T = 8, n = xs.length;
+    var W = chartWidth.get(c), H = 150, L = 44, B = 22, T = 8, n = xs.length;
     var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': c.querySelector('h2').textContent }, c);
     var x = function (i) { return n === 1 ? L + (W - L) / 2 : L + (W - L) * i / (n - 1); };
     var y = axis(svg, W, H, L, B, T, max, 2, fmt);
@@ -242,15 +243,15 @@
     var hit = el('rect', { x: L, y: T, width: W - L, height: H - B - T, class: 'hit' }, svg);
     hit.addEventListener('pointermove', function (ev) {
       var i = areaIndex(svg, ev, W, L, n);
-      cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('opacity', 0.6);
-      dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(vals[i])); dot.setAttribute('opacity', 1);
+      cross.setAttribute('x1', String(x(i))); cross.setAttribute('x2', String(x(i))); cross.setAttribute('opacity', '0.6');
+      dot.setAttribute('cx', String(x(i))); dot.setAttribute('cy', String(y(vals[i]))); dot.setAttribute('opacity', '1');
       showTip(ev, xs[i], [{ k: name, v: fmt(vals[i]), c: color }]);
     });
-    hit.addEventListener('pointerleave', function () { cross.setAttribute('opacity', 0); dot.setAttribute('opacity', 0); hideTip(); });
+    hit.addEventListener('pointerleave', function () { cross.setAttribute('opacity', '0'); dot.setAttribute('opacity', '0'); hideTip(); });
   }
 
   function memoryChart(c, xs, pts, max, fmt, mainOf) {
-    var W = c.W, H = 150, L = 44, B = 22, T = 8, n = xs.length;
+    var W = chartWidth.get(c), H = 150, L = 44, B = 22, T = 8, n = xs.length;
     var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': c.querySelector('h2').textContent }, c);
     var x = function (i) { return n === 1 ? L + (W - L) / 2 : L + (W - L) * i / (n - 1); };
     var y = axis(svg, W, H, L, B, T, max, 2, fmt);
@@ -265,14 +266,14 @@
     var hit = el('rect', { x: L, y: T, width: W - L, height: H - B - T, class: 'hit' }, svg);
     hit.addEventListener('pointermove', function (ev) {
       var i = areaIndex(svg, ev, W, L, n), p = pts[i];
-      cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('opacity', 0.6);
+      cross.setAttribute('x1', String(x(i))); cross.setAttribute('x2', String(x(i))); cross.setAttribute('opacity', '0.6');
       var rows = [{ k: p.programMb === null ? 'Total (no split kept)' : 'Program memory', v: fmt(mainOf(p)), c: SERIES[2] }];
       if (p.cacheMb !== null) rows.push({ k: 'File cache', v: fmt(p.cacheMb), c: SERIES[2] });
       rows.push({ k: 'Limit', v: fmt(p.limitMb), c: 'var(--pane-strong)' });
       if (p.killed) rows.push({ k: 'Killed', v: 'a program', c: '#d33' });
       showTip(ev, xs[i], rows);
     });
-    hit.addEventListener('pointerleave', function () { cross.setAttribute('opacity', 0); hideTip(); });
+    hit.addEventListener('pointerleave', function () { cross.setAttribute('opacity', '0'); hideTip(); });
   }
 
   function skillRoles(k) {
@@ -337,7 +338,7 @@
   function drawTraces(d) {
     var x = d.traces, c = card('traces', 'Dev failure modes, share of sessions per day', 'Each row is the share of that day\'s Dev sessions that had the failure at least once, counted from the transcripts. A fix shows as a drop.', true);
     if (!x.sessions) return empty(c, 'No data yet. A Dev session shows here once the relay has read its transcript.');
-    var keys = Object.keys(x.keys), n = x.days.length, W = c.W, L = Math.min(250, Math.round(W * 0.4)), RH = 34, H = keys.length * RH + 4;
+    var keys = Object.keys(x.keys), n = x.days.length, W = chartWidth.get(c), L = Math.min(250, Math.round(W * 0.4)), RH = 34, H = keys.length * RH + 4;
     var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': c.querySelector('h2').textContent }, c);
     var bw = (W - L - 60) / n;
     keys.forEach(function (k, r) {
@@ -988,6 +989,6 @@
   });
   if (!channel) {
     problem('This page needs the channel of your room in its address. Open it with the Metrics link on the room page.');
-    document.querySelectorAll('.controls .btn, .controls button').forEach(function (b) { if (!b.hasAttribute('data-page-theme')) b.disabled = true; });
+    document.querySelectorAll('.controls .btn, .controls button').forEach(function (b) { if (!b.hasAttribute('data-page-theme')) b.toggleAttribute('disabled', true); });
   } else load();
 })();

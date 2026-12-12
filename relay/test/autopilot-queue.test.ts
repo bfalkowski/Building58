@@ -19,7 +19,7 @@ const PR = 'https://github.com/acme/widgets/pull/7';
 const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
 const queue = (isInMergeQueue) => ({ data: { repository: { pullRequest: { isInMergeQueue } } } });
 
-async function rig(t, asked = queue(true)) {
+async function rig(t, asked: any = queue(true)) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });

@@ -25,9 +25,10 @@ export default [
   },
   {
     // A .d.ts file declares names for other files, like the page's Window, so ESLint's own no-unused-vars,
-    // which cannot see declaration merging, calls each one unused. tsc checks these files.
+    // which cannot see declaration merging, calls each one unused, and no-undef does not know the DOM's type
+    // names, such as HTMLElementTagNameMap. tsc checks these files.
     files: ['**/*.d.ts'],
-    rules: { 'no-unused-vars': 'off' }
+    rules: { 'no-unused-vars': 'off', 'no-undef': 'off' }
   },
   {
     files: ['relay/**/*.mts', 'relay/**/*.ts', 'relay/**/*.cts'],

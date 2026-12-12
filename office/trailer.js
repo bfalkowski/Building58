@@ -103,19 +103,19 @@
   const LENGTH = t0;
 
   const CARDS = [
-    [0.4, 2.6, 'In a city that never logs off', '', true],
-    [4.2, 4.4, 'one room runs on Claude Code', ''],
-    [13.2, 1.6, 'Work hard.', '', true],
-    [29.8, 1.6, 'Take breaks.', '', true],
-    [42.8, 1.6, 'Ship it.', '', true],
-    [57.0, 1.6, 'And whatever happens...', '', true],
-    [58.9, 1.5, 'look busy.', '', true],
-    [79.0, 3.8, 'BUILDING58', 'Every Claude Code session gets a desk.<br>github.com/bfalkowski/Building58', true]
+    { at: 0.4, dur: 2.6, big: 'In a city that never logs off', small: '', black: true },
+    { at: 4.2, dur: 4.4, big: 'one room runs on Claude Code', small: '', black: false },
+    { at: 13.2, dur: 1.6, big: 'Work hard.', small: '', black: true },
+    { at: 29.8, dur: 1.6, big: 'Take breaks.', small: '', black: true },
+    { at: 42.8, dur: 1.6, big: 'Ship it.', small: '', black: true },
+    { at: 57.0, dur: 1.6, big: 'And whatever happens...', small: '', black: true },
+    { at: 58.9, dur: 1.5, big: 'look busy.', small: '', black: true },
+    { at: 79.0, dur: 3.8, big: 'BUILDING58', small: 'Every Claude Code session gets a desk.<br>github.com/bfalkowski/Building58', black: true }
   ];
   const SNAPS = [
-    [46.6, 1.4, 'PR #16 merged!', -3],
-    [49.8, 1.4, '84 tests green', 2.5],
-    [53.0, 1.4, 'Friday cake', -1.5]
+    { at: 46.6, dur: 1.4, caption: 'PR #16 merged!', tilt: -3 },
+    { at: 49.8, dur: 1.4, caption: '84 tests green', tilt: 2.5 },
+    { at: 53.0, dur: 1.4, caption: 'Friday cake', tilt: -1.5 }
   ];
   const workers = ['lead', 'priya', 'marcus', 'theo', 'ines'];
   const lines = {
@@ -172,23 +172,23 @@
       if (c) { last = c; run.direct({ pos: c.pos, target: c.target, fov: s.fov, key: s.key || 0 }); }
     }
     let shown = null, opacity = 0, dark = 0;
-    for (const [a, d, b, sm, isBlack] of CARDS) {
-      if (t < a - 0.3 || t > a + d + 0.3) continue;
-      shown = [b, sm]; opacity = fade(t, a, d, 0.35);
-      if (isBlack) dark = Math.max(dark, fade(t, a - 0.3, d + 0.6, 0.3));
+    for (const c of CARDS) {
+      if (t < c.at - 0.3 || t > c.at + c.dur + 0.3) continue;
+      shown = [c.big, c.small]; opacity = fade(t, c.at, c.dur, 0.35);
+      if (c.black) dark = Math.max(dark, fade(t, c.at - 0.3, c.dur + 0.6, 0.3));
     }
     if (shown && big.innerHTML !== shown[0]) { big.innerHTML = shown[0]; small.innerHTML = shown[1]; }
     card.style.opacity = opacity.toFixed(3);
     dark = Math.max(dark, 1 - smooth((t - 3.2) / 1.2), smooth((t - (LENGTH - 0.8)) / 0.7));
     black.style.opacity = dark.toFixed(3);
     let snap = null;
-    for (const x of SNAPS) if (t >= x[0] && t < x[0] + x[1]) snap = x;
-    const f = SNAPS.reduce((m, x) => t >= x[0] && t < x[0] + 0.25 ? Math.max(m, 1 - (t - x[0]) / 0.25) : m, 0);
+    for (const x of SNAPS) if (t >= x.at && t < x.at + x.dur) snap = x;
+    const f = SNAPS.reduce((m, x) => t >= x.at && t < x.at + 0.25 ? Math.max(m, 1 - (t - x.at) / 0.25) : m, 0);
     flash.style.opacity = f.toFixed(3);
     if (snap) {
-      if (!stage.classList.contains('tr-snap')) { stage.classList.add('tr-snap'); run.speed({ value: 0 }); caption.textContent = snap[2]; }
-      const k = smooth((t - snap[0]) / 0.3);
-      stage.style.transform = 'rotate(' + (snap[3] * k).toFixed(2) + 'deg) scale(' + (1 - 0.2 * k).toFixed(4) + ')';
+      if (!stage.classList.contains('tr-snap')) { stage.classList.add('tr-snap'); run.speed({ value: 0 }); caption.textContent = snap.caption; }
+      const k = smooth((t - snap.at) / 0.3);
+      stage.style.transform = 'rotate(' + (snap.tilt * k).toFixed(2) + 'deg) scale(' + (1 - 0.2 * k).toFixed(4) + ')';
       caption.style.opacity = k.toFixed(3);
     } else if (stage.classList.contains('tr-snap')) {
       stage.classList.remove('tr-snap'); stage.style.transform = ''; caption.style.opacity = '0'; run.speed({ value: 1 });

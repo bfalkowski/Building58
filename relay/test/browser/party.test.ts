@@ -98,7 +98,7 @@ pageTest('someone on the couch stays there for the party, no new game starts, an
   const seen = await watch(p, (stay) => {
     const now = window.run.state().workers.filter((w) => w.present && w.status === 'idle').map((w) => [w.id, window.run.debug(w.id)]);
     if (now.some(([, d]) => /^pp-/.test(d.spot))) return { bad: 'somebody went to the table' };
-    const prev = window.__choices || (window.__choices = {});
+    const prev = (window as any).__choices || ((window as any).__choices = {});
     for (const [id, d] of now) {
       if (id === stay) continue;
       const key = d.step ? d.step.t + ':' + d.step.key : '';

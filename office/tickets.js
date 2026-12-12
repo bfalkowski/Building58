@@ -9,7 +9,7 @@
 // whose content changed.
 (function () {
   'use strict';
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const section = $('board');
   if (!section) return;
   const M = window.BoardModel;
@@ -174,7 +174,7 @@
   }
   let found = null, foundUntil = 0, foundTimer = null;
   const FOUND_MS = 3000;
-  async function showTicket({ id, at }) {
+  async function showTicket({ id, at = null }) {
     if (window.officeFold) window.officeFold.open('board');
     const r = pushed && lastR ? lastR : await api('');
     if (!r.ok) { section.scrollIntoView({ block: 'nearest' }); say(r.message, true); return; }
@@ -195,7 +195,7 @@
   function startedNote(t) {
     if (!t.task || t.task.by !== 'Lead') return '';
     const at = new Date(t.task.startedAt), today = at.toDateString() === new Date().toDateString();
-    return isNaN(at) ? 'started by the Lead' : 'started by the Lead ' + (today ? '' : at.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ') + at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return isNaN(at.getTime()) ? 'started by the Lead' : 'started by the Lead ' + (today ? '' : at.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ') + at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
   function finishedBlockers(t, byId) {
     return (t.blockedBy || []).filter((id) => !t.waitingFor.includes(id) && !t.rejectedBlockers.includes(id)).map((id) => id + (byId.has(id) ? ' done' : ' gone'));
@@ -498,9 +498,9 @@
   const remember = () => { writeStored('office.taskRepo', repoIn.value); };
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const submit = form.querySelector('[type=submit]'); submit.disabled = true;
+    const submit = form.querySelector('[type=submit]'); submit.toggleAttribute('disabled', true);
     const r = await api('', { title: $('ticket-title').value, body: $('ticket-body').value, priority: $('ticket-priority').value, repo: repoIn.value });
-    submit.disabled = false;
+    submit.toggleAttribute('disabled', false);
     if (!r.ok) { say(r.message, true); return; }
     remember();
     if (r.duplicate) { say(r.ticket.id + ' already has that title ' + (r.ticket.base ? 'on ' + r.ticket.base : 'in this repo') + '. What you typed is still here.', true); return; }

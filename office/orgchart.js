@@ -5,7 +5,7 @@
 // and sends you to the Add worker folder field.
 (function () {
   'use strict';
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const run = window.run;
   if (!run) return;
   const R = window.OFFICE_ROSTER || {};
@@ -27,7 +27,7 @@
     ] },
     { says: 'by project', groups: (people) => {
       const name = (w) => w.session ? w.session.project || 'Unnamed project' : w.status === 'idle' ? BENCH : 'No project';
-      const names = [...new Set(people.map(name))].sort((a, b) => (a === BENCH) - (b === BENCH) || a.localeCompare(b));
+      const names = [...new Set(people.map(name))].sort((a, b) => Number(a === BENCH) - Number(b === BENCH) || a.localeCompare(b));
       return names.map((n) => [n, people.filter((w) => name(w) === n)]);
     } },
     { says: 'by what they are doing', groups: (people) => STATES.map(([state, title]) => [title, people.filter((w) => stateOf(w) === state)]) }
@@ -249,7 +249,7 @@
       wanted.forEach(({ col, buttons }) => setChildren(col.list, buttons));
       setChildren(groupsEl, wanted.map(({ col }) => col.el).concat(open > 0 ? [hireCol.el] : []));
     });
-    if (active && active !== document.activeElement) (active.isConnected ? active : $('org-reorg')).focus({ preventScroll: true });
+    if (active && active !== document.activeElement) ((active instanceof HTMLElement || active instanceof SVGElement) && active.isConnected ? active : $('org-reorg')).focus({ preventScroll: true });
     if (open > 0) {
       const canHire = !$('cc-cwd').disabled;
       hireCol.count.textContent = open;

@@ -22,9 +22,9 @@ function token(over?, key?, kid?) {
 
 async function keyServer(t) {
   const s = http.createServer((req, res) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ keys: [jwk(good, 'k1')] })); });
-  await new Promise<any>((r) => s.listen(0, '127.0.0.1', r));
+  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
   t.after(() => s.close());
-  return 'http://127.0.0.1:' + s.address().port + '/certs';
+  return 'http://127.0.0.1:' + (s.address() as import('net').AddressInfo).port + '/certs';
 }
 async function remote(t, more?) {
   const R = await relay(Object.assign({ RELAY_REMOTE: '1', RELAY_REMOTE_URL: 'https://' + HOST, RELAY_ACCESS_TEAM: TEAM, RELAY_ACCESS_AUD: AUD, RELAY_ACCESS_EMAIL: EMAIL, RELAY_ACCESS_CERTS_URL: await keyServer(t) }, more));

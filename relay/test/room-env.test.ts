@@ -17,7 +17,7 @@ const ROOM = { RELAY_ROLLBACK: '1', RELAY_WORLD: 'office', OFFICE_ROOM_TEST: 'fr
 const named = (text) => Object.entries(ROOM).filter(([k, v]) => new RegExp('^' + k + '=' + v + '$', 'm').test(text)).map(([k]) => k);
 
 function inRoom(t) {
-  const was = {};
+  const was: Record<string, string> = {};
   for (const [k, v] of Object.entries(ROOM)) { was[k] = process.env[k]; process.env[k] = v; }
   t.after(() => { for (const [k, v] of Object.entries(was)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } });
 }

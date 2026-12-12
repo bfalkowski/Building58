@@ -51,7 +51,7 @@ test('a 200 byte message, which has a two byte length, comes out whole', () => {
 });
 
 test('each broken frame fails the connection with its own code, and nothing after it is read', () => {
-  const cases = [
+  const cases: any = [
     ['an unmasked frame', fromPage(1, 'x', { unmasked: true }), 1002],
     ['a reserved bit', fromPage(1, 'x', { rsv: 0x40 }), 1002],
     ['a binary frame', fromPage(2, 'x'), 1003],

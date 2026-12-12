@@ -90,7 +90,7 @@
       return new Promise((resolve, reject) => new THREE.TextureLoader().load(url, (t) => resolve(done(t)), undefined, () => reject(new Error('could not load ' + url))));
     }
     return new Promise((resolve, reject) => new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none' }).load(url, (bitmap) => {
-      const t = new THREE.Texture(bitmap); t.needsUpdate = true; resolve(done(t));
+      const t = new THREE.Texture(); t.image = bitmap; t.needsUpdate = true; resolve(done(t));
     }, undefined, () => reject(new Error('could not load ' + url))));
   }
   const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));

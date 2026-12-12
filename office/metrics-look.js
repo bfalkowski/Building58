@@ -19,7 +19,7 @@
   function show() {
     var on = root.getAttribute('data-look'), buttons = document.querySelectorAll('[data-metrics-look]'), menus = document.querySelectorAll('[data-metrics-look-select]'), i;
     for (i = 0; i < buttons.length; i++) buttons[i].setAttribute('aria-pressed', String(buttons[i].getAttribute('data-metrics-look') === on));
-    for (i = 0; i < menus.length; i++) menus[i].value = on;
+    for (i = 0; i < menus.length; i++) { var menu = menus[i]; if (menu instanceof HTMLSelectElement) menu.value = on; }
   }
   function apply(v) {
     var changed = root.getAttribute('data-look') !== v;
@@ -36,11 +36,11 @@
   root.setAttribute('data-look', current());
   document.addEventListener('DOMContentLoaded', show);
   document.addEventListener('click', function (e) {
-    var b = e.target && e.target.closest && e.target.closest('[data-metrics-look]');
+    var b = e.target instanceof Element && e.target.closest('[data-metrics-look]');
     if (b) choose(b.getAttribute('data-metrics-look'));
   });
   document.addEventListener('change', function (e) {
-    if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-metrics-look-select')) choose(e.target.value);
+    if (e.target instanceof HTMLSelectElement && e.target.hasAttribute('data-metrics-look-select')) choose(e.target.value);
   });
   window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === null) apply(current()); });
 

@@ -69,7 +69,7 @@ test('with no room page on screen, the printed link has a placeholder, and only 
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify(req.url === '/health' ? { ok: true } : { ok: true, pagesVisible: fs.existsSync(opened) ? 1 : 0 }));
   });
-  await new Promise<any>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const r = await runOffice({ RELAY_URL: 'http://127.0.0.1:' + (server.address() as any).port, OPEN_CMD: opener });
   assert.strictEqual(r.code, 0, r.out);
