@@ -30,7 +30,7 @@ function startOf(dir, pid) {
 }
 const bootOf = (dir) => startOf(dir, 1);
 
-function hostOf(dir, procs, socket, parent) {
+function hostOf(dir, procs, socket, parent?) {
   const mine = (p) => (socket ? p.args.includes(socket) : p.ppid === parent);
   const host = (procs || []).find((p) => p.state !== 'Z' && p.args.some((a) => /^session-host\.[jt]s$/.test(path.basename(a))) && mine(p));
   if (!host) return null;

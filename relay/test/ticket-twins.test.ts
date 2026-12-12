@@ -13,11 +13,11 @@ const t = (id, title, body, extra?) => Object.assign({ id, title, body: body || 
 
 test('the same hang filed in other words is a likely duplicate', () => {
   const open = [
-    t('T-1', 'tickets.test.js hangs on the github store', 'The run never ends after the store test.'),
+    t('T-1', 'tickets.test.ts hangs on the github store', 'The run never ends after the store test.'),
     t('T-2', 'Radio clips at high volume', 'Turn the radio down.'),
     t('T-3', 'Add a dark theme to the manual', ''),
   ];
-  const got = likelyTwins({ title: 'Fix the hang in tickets.test.js', body: 'npm test hangs in the github store test and never ends.', repo: '/r' }, open);
+  const got = likelyTwins({ title: 'Fix the hang in tickets.test.ts', body: 'npm test hangs in the github store test and never ends.', repo: '/r' }, open);
   assert.deepStrictEqual(got.map((x) => x.id), ['T-1']);
 });
 
@@ -58,10 +58,10 @@ test('filing warns about likely duplicates and still files, through the relay an
   const R = await H.relay({});
   tt.after(R.stop);
   const repo = H.makeRepo(R.home);
-  const first = (await R.call('POST', '/tickets', { title: 'tickets.test.js hangs on the github store', body: 'The run never ends.', repo })).body.ticket;
+  const first = (await R.call('POST', '/tickets', { title: 'tickets.test.ts hangs on the github store', body: 'The run never ends.', repo })).body.ticket;
   await R.call('POST', '/tickets', { title: 'Radio clips at high volume', repo });
 
-  const byPerson = await R.call('POST', '/tickets', { title: 'Fix the hang in tickets.test.js', body: 'It hangs on the github store.', repo });
+  const byPerson = await R.call('POST', '/tickets', { title: 'Fix the hang in tickets.test.ts', body: 'It hangs on the github store.', repo });
   assert.strictEqual(byPerson.status, 201, 'filing still goes ahead');
   assert.deepStrictEqual(byPerson.body.likely, [{ id: first.id, title: first.title, status: 'ready' }]);
   const alone = await R.call('POST', '/tickets', { title: 'Paint the lobby blue', repo });
@@ -70,9 +70,9 @@ test('filing warns about likely duplicates and still files, through the relay an
   const worker = (await R.call('POST', '/terminals', { cwd: repo })).body;
   const token = await H.until(() => { try { return H.sessionToken(worker.sessionId); } catch (e) { return null; } }, 'the session');
   const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token };
-  const out = execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.ts'), 'create', 'The github store test hangs', '--body', 'tickets.test.js never ends.', '--priority', 'normal', '--kind', 'bug'], { env, encoding: 'utf8' });
+  const out = execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.ts'), 'create', 'The github store test hangs', '--body', 'tickets.test.ts never ends.', '--priority', 'normal', '--kind', 'bug'], { env, encoding: 'utf8' });
   assert.match(out, /^Filed: \S+ {2}The github store test hangs/);
-  assert.match(out, new RegExp('Likely duplicates? of open tickets:\\n  ' + first.id + ' {2}tickets\\.test\\.js hangs on the github store {2}\\(ready\\)'));
+  assert.match(out, new RegExp('Likely duplicates? of open tickets:\\n  ' + first.id + ' {2}tickets\\.test\\.ts hangs on the github store {2}\\(ready\\)'));
   assert.match(out, /@Lead/, 'says how to stop it: ask the Lead to reject one');
   assert.match(out, /its own ticket channel/, 'names the channel a session has');
   assert.match(out, /tells the person, or says so in its PR/, 'and what to do with no channel');

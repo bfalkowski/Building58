@@ -1,6 +1,6 @@
 // Autopilot's run records (relay/autopilot-runs.ts): each step adds its time once, the outcome follows
 // the four rules article 5 names for rung evidence, and the day's counts. The relay's own use of them is
-// in relay/test/autopilot.test.js.
+// in relay/test/autopilot.test.ts.
 import test from 'node:test';
 import assert from 'node:assert';
 import * as runs from '../autopilot-runs.ts';

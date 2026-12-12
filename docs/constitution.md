@@ -119,7 +119,7 @@ the ticket back so nothing starts it, until the person approves or declines it. 
 decides a proposal. Enforced by: the relay answers every session's token, the PM's and the Lead's
 included, with 401 on `/tickets/{id}/proposal`, where the person decides. Only `/tickets/{id}/propose`
 is open to the PM and the Lead, and the relay answers 403 for any other session
-(`relay/server.ts`, `relay/tickets.ts`). `relay/test/ticket-proposals.test.js` checks that no
+(`relay/server.ts`, `relay/tickets.ts`). `relay/test/ticket-proposals.test.ts` checks that no
 session's token decides a proposal, by asserting the answer is not 200, and that others get 403.
 
 Any session may add a note to a ticket. A note is not an edit: it never changes the title, body,
@@ -146,19 +146,19 @@ answer when something breaks.
 
 *Enforced by:* the relay's routes and tokens for Start and the board
 (`relay/test/lead-board.test.ts`), and the start rung's limits in the relay
-(`relay/test/lead-start.test.js`). Priority and order: the relay answers every session's token
+(`relay/test/lead-start.test.ts`). Priority and order: the relay answers every session's token
 with 403 (`relay/server.ts`), except the PM's while **PM trust** is at Order or above
 and the Lead's while **Let the Lead set priority** is on, and then only for tickets in Triage
 or Ready (`relay/tickets.ts`, tested in `relay/test/pm-order.test.ts` and
-`relay/test/lead-order.test.js`). Nothing but the brief stops a session from merging, because a
+`relay/test/lead-order.test.ts`). Nothing but the brief stops a session from merging, because a
 session can run `gh pr merge` with the person's GitHub login. The same is true of the Lead's
 conditions for a merge. The person's switch, **Let the Lead merge**, decides what its brief says.
 While it is off, the brief says never merge. While it is on, the brief names the five conditions of
-the merge rung in this file and tells the Lead to read them first (`relay/test/lead-merge.test.js`
+the merge rung in this file and tells the Lead to read them first (`relay/test/lead-merge.test.ts`
 checks both). The full text of the conditions lives here and not in the brief, because the relay
 types a brief in one burst and Claude Code reads about 1024 bytes at a time (T-34). No code checks
 them before the Lead runs `gh pr merge`. The relay's move back to Changes requested is in `relay/pr-comments.ts`, and
-`relay/test/pr-comments.test.js` checks that it skips Done, moves no card for comments from before
+`relay/test/pr-comments.test.ts` checks that it skips Done, moves no card for comments from before
 the relay watched, and never makes Start or Bring back be refused.
 
 *Check:* the change adds no path that starts a ticket, moves a card or merges without a person, an
@@ -259,11 +259,11 @@ the Floor (`relay/stop-verdict.ts`), and refuses a session that is working, wait
 a question or menu, the Lead, or the PM while the person talks to it. Then it refuses any session
 that is not one of the three kinds (`leadMayStop` in `relay/stop-verdict.ts`), or a Dev (other than
 one in Waiting on you) with work that is not pushed or a checkout git cannot read, and the Floor
-tells the Lead so. `relay/test/lead-stop.test.js` checks at the route: all three kinds allowed (a
+tells the Lead so. `relay/test/lead-stop.test.ts` checks at the route: all three kinds allowed (a
 Dev in Waiting on you even with uncommitted work, which keeps its checkout), and refused a plain
 session, the PM, a reviewer that has not posted, a Dev whose pull request is open, and a Done Dev
 with uncommitted or unpushed work. It also checks the switch, the token, the limit, and that a
-stopped task worker keeps its checkout and comes back. `relay/test/floor.test.js` checks
+stopped task worker keeps its checkout and comes back. `relay/test/floor.test.ts` checks
 `leadMayStop` for every kind, the COO and a reviewer the relay did not start included.
 `relay/test/review-desk.test.ts` checks that a review that needs a desk stops the oldest idle Dev
 whose task is in Waiting on you.
@@ -350,7 +350,7 @@ ticket of kind jam or flaky that a session files, and that names a test or test 
 on main, is Ready and approved on filing, with a note naming the test and the run. It is the same approval the
 relay's own red-main ticket gets. It is for no other kind and no other test, and the person decided it on
 2026-12-07. It does not wait for the PM's approval of listed kinds. Autopilot then starts it first, as it does the
-ticket that fixes a red main (`relay/test/main-red-rule.test.js`).
+ticket that fixes a red main (`relay/test/main-red-rule.test.ts`).
 
 The trust levels are the steps on this ladder. Settings > Trust level on the room page shows the
 same seven levels in the same words, so the page and this article say the same thing. Each level
@@ -528,13 +528,13 @@ line in a brief:
 
 | Brake | What the relay does | Enforced in | Test |
 | --- | --- | --- | --- |
-| Merge only on a merge verdict and green checks | Each review gives a verdict, merge or fix, from the reviewer's own token, and a verdict counts once posted and only for the commit the reviewer read. It says fix while any finding is blocking or fix now (article 4). The relay merges only when the latest verdict says merge for the current head, every check on that head passed, GitHub can merge it, and the PR holds all its Dev's work. It names that commit to GitHub, which refuses the merge if the PR moved since. A commit after a merge verdict needs a follow-up review that says merge. A follow-up reads only the commits since the last review, and for a merge of main only how its conflicts were resolved. | `relay/autopilot-plan.ts` (`forReviewed`), `relay/merge-hold.ts`, `relay/autopilot.ts` | `relay/test/autopilot-plan.test.js`, `relay/test/merge-hold.test.js` |
-| Never a PR that changes CLAUDE.md, the constitution or the lint rules | A PR that lists `CLAUDE.md`, `docs/constitution.md`, `eslint.config.js` or `eslint-local.js` among its files, even by a rename, goes to the person in Waiting on you. It is never merged by the relay or the Lead. | `relay/autopilot-plan.ts` (`PROTECTED`), and `relay/pr-watch-plan.ts` for a PR it did not start | `relay/test/autopilot-plan.test.js`, `relay/test/pr-watch-plan.test.ts` |
+| Merge only on a merge verdict and green checks | Each review gives a verdict, merge or fix, from the reviewer's own token, and a verdict counts once posted and only for the commit the reviewer read. It says fix while any finding is blocking or fix now (article 4). The relay merges only when the latest verdict says merge for the current head, every check on that head passed, GitHub can merge it, and the PR holds all its Dev's work. It names that commit to GitHub, which refuses the merge if the PR moved since. A commit after a merge verdict needs a follow-up review that says merge. A follow-up reads only the commits since the last review, and for a merge of main only how its conflicts were resolved. | `relay/autopilot-plan.ts` (`forReviewed`), `relay/merge-hold.ts`, `relay/autopilot.ts` | `relay/test/autopilot-plan.test.ts`, `relay/test/merge-hold.test.ts` |
+| Never a PR that changes CLAUDE.md, the constitution or the lint rules | A PR that lists `CLAUDE.md`, `docs/constitution.md`, `eslint.config.js` or `eslint-local.js` among its files, even by a rename, goes to the person in Waiting on you. It is never merged by the relay or the Lead. | `relay/autopilot-plan.ts` (`PROTECTED`), and `relay/pr-watch-plan.ts` for a PR it did not start | `relay/test/autopilot-plan.test.ts`, `relay/test/pr-watch-plan.test.ts` |
 | The daily merge limit | At most 10 PRs a day (`autopilotMerges` in `relay/config.ts`). The PR waits, with the reason on its card, until the next day or until the person merges it. | `relay/autopilot.ts` (`MAX_MERGES_A_DAY`) | `relay/test/autopilot-limit.test.ts` |
 | The WIP limit | It starts a ticket only while fewer tasks are being built than `RELAY_WIP_LIMIT` (3 by default), counting every task, Autopilot's or not, and one start at a time (`RELAY_AUTOPILOT_AT_ONCE`, 1). It starts only a Ready ticket a person approved, whose blockers are done, that is not on hold or replaced, and that no open design ticket shapes, in Board order, and one at a time. | `relay/autopilot.ts`, `relay/tasks.ts` (`wipLimit`) | `relay/test/autopilot-desks.test.ts` |
-| The review-round limit | After the **Review rounds** the person sets (2 by default, 1 to 5) that still say fix, a failed check, a closed PR or a failed merge, the task goes to Waiting on you with the reason, and the relay leaves it alone. | `relay/autopilot.ts`, `relay/autopilot-plan.ts` | `relay/test/autopilot-plan.test.js`, `relay/test/autopilot-stuck.test.ts` |
-| The stall hand-over | When nothing moves a task for the stall time (`autopilotStallMinutes` in `relay/config.ts`), the relay first nudges a Dev that stopped without a PR, and then hands the task to the person in Waiting on you, leaving the session running. It brings the task back by itself once something moves it. The merge hold (`relay/merge-hold.ts`) also hands over a task whose Dev is idle or gone with uncommitted or unpushed work, work git cannot check, or review news it was never told. | `relay/autopilot.ts` (`stalled`), `relay/merge-hold.ts` | `relay/test/autopilot-stuck.test.ts`, `relay/test/autopilot-stall-back.test.js`, `relay/test/merge-hold.test.js` |
-| Rollback | After a merge it pulls main into the relay's own folder, as **Update** does, and starts nothing while that runs. When the supervisor runs with `RELAY_ROLLBACK=1` (off by default) and the relay fails to answer on the new code, it checks out the last good commit and starts again, at most once in a row, and never over changes to tracked files. | `relay/rollback.ts`, `relay/supervisor.ts` | `relay/test/rollback.test.js` |
+| The review-round limit | After the **Review rounds** the person sets (2 by default, 1 to 5) that still say fix, a failed check, a closed PR or a failed merge, the task goes to Waiting on you with the reason, and the relay leaves it alone. | `relay/autopilot.ts`, `relay/autopilot-plan.ts` | `relay/test/autopilot-plan.test.ts`, `relay/test/autopilot-stuck.test.ts` |
+| The stall hand-over | When nothing moves a task for the stall time (`autopilotStallMinutes` in `relay/config.ts`), the relay first nudges a Dev that stopped without a PR, and then hands the task to the person in Waiting on you, leaving the session running. It brings the task back by itself once something moves it. The merge hold (`relay/merge-hold.ts`) also hands over a task whose Dev is idle or gone with uncommitted or unpushed work, work git cannot check, or review news it was never told. | `relay/autopilot.ts` (`stalled`), `relay/merge-hold.ts` | `relay/test/autopilot-stuck.test.ts`, `relay/test/autopilot-stall-back.test.ts`, `relay/test/merge-hold.test.ts` |
+| Rollback | After a merge it pulls main into the relay's own folder, as **Update** does, and starts nothing while that runs. When the supervisor runs with `RELAY_ROLLBACK=1` (off by default) and the relay fails to answer on the new code, it checks out the last good commit and starts again, at most once in a row, and never over changes to tracked files. | `relay/rollback.ts`, `relay/supervisor.ts` | `relay/test/rollback.test.ts` |
 
 It works only on tasks it started, plus a PR it finds by its branch, which it reviews and hands to
 the person to merge. A branch behind main merges as it is, since main does not ask for branches to
@@ -814,7 +814,7 @@ gives none of them: starting a ticket still needs the Lead's start rung.
 *Today (2026-11-25):* built (ticket 465): **Let the Lead unstick the board** in Settings under The
 Lead, `relay/failures.ts`, `relay/lead-stuck.ts`, the Lead section of the Metrics page. The relay
 opens the shared channel by itself, whatever the switch says. Enforced by
-`relay/test/failures.test.ts` and `relay/test/lead-unstick.test.js`.
+`relay/test/failures.test.ts` and `relay/test/lead-unstick.test.ts`.
 
 The five questions, for this permission:
 
@@ -924,7 +924,7 @@ loopback connection, a `localhost` Host and the relay's own Origin. A tunnel, an
 another computer gets 403, even with the key. A session's token only lists and files tickets
 and sends the hook events of its own session, unless the session is a Lead that the person allowed
 to move the board or start tickets, or a PM that the person allowed to set the order. The Lead's token may also mark a pull request ready
-to merge (`POST /ready`, `relay/ready.ts`, tested in `relay/test/ready.test.js`): the relay checks the
+to merge (`POST /ready`, `relay/ready.ts`, tested in `relay/test/ready.test.ts`): the relay checks the
 pull request, posts the Lead's note and adds the `ready to merge` label, and takes the label off when
 a new commit lands. This merges nothing. A PM the person allowed may set only the priority and
 place of tickets in Triage or Ready (article 5). Keys never go into
@@ -945,8 +945,8 @@ request from another site, a tunnel or another computer. The token checks and th
 (`relay/test/lead-board.test.ts`). For priority and order, the relay answers every session's
 token with 403 (`relay/server.ts`), except a PM's or the Lead's while its switch is on, and only for
 tickets in Triage or Ready (`relay/tickets.ts`, `relay/test/pm-order.test.ts`,
-`relay/test/lead-order.test.js`). The pre-commit secret check (`.githooks/check-secrets.js`,
-tested in `relay/test/secrets.test.js`), which CI also runs on what each pull request adds, so
+`relay/test/lead-order.test.ts`). The pre-commit secret check (`.githooks/check-secrets.js`,
+tested in `relay/test/secrets.test.ts`), which CI also runs on what each pull request adds, so
 `--no-verify` does not get past it.
 
 *Check:* new routes follow the same local rule. The secret check passes. No new event carries more
@@ -1001,7 +1001,7 @@ it, as one line of the form ``- `name`: what it does, and why a package is bette
 
 - `@xterm/headless`: the terminal parser of `@xterm/xterm`, which the room page already runs, without a display. It keeps the rows a session's screen shows now, so the relay reads a prompt from them and not from the bytes the session wrote. Escape codes, cursor moves, wide letters and redraws are the hard part of a terminal, and a few regexes over raw bytes get them wrong.
 
-*Enforced by:* `relay/test/install-free.test.js`, in `bun run test`: it fails when a runtime dependency
+*Enforced by:* `relay/test/install-free.test.ts`, in `bun run test`: it fails when a runtime dependency
 in `package.json` is not on the list above, is not at an exact version that `bun.lock`
 holds, when a name on the list is not in `package.json`, when `bun.lock` is missing, when
 `engines` names anything but Bun `>=1.4`, or when a CDN link in `office/` or `shared/` does not name an exact version
@@ -1100,7 +1100,7 @@ hook runs lint on the JavaScript and TypeScript files a commit changes, and stop
 *Enforced by:* lint (`eslint.config.js`, `eslint-local.js`): `local/no-comments`, a rule against
 copies of the control character pattern in `relay/`, and a rule against a `setTimeout` inside a
 `new Promise` in `office/` and `shared/`. The comments from before the rule are counted in
-`eslint-suppressions.json`, and `relay/test/lint-ratchet.test.js` fails when a count goes up.
+`eslint-suppressions.json`, and `relay/test/lint-ratchet.test.ts` fails when a count goes up.
 The pre-commit check is `.githooks/lint-staged.js`, tested in `relay/test/lint-hook.test.js`.
 `--no-verify` skips it, but CI runs lint on every pull request. A fixed wait in `relay/` is
 left to review. The type check is `relay/typecheck.ts`: `bun run typecheck` in CI's required pipeline
@@ -1127,7 +1127,7 @@ failed CI for little gain, so the count was dropped. A pull request that changes
 its row in `relay/api-routes.json`, its schema in `relay/api-schemas.ts` if it has one, and runs
 `bun run openapi`. Changes to the API still go together in one pull request when they can.
 
-*Enforced by:* `relay/test/openapi.test.js`, in `bun run test`. It fails when `docs/openapi.json` is not
+*Enforced by:* `relay/test/openapi.test.ts`, in `bun run test`. It fails when `docs/openapi.json` is not
 what `bun run openapi` builds from the route rows, when a route in it does not answer on a real
 relay, when the relay does not serve the document at `/docs/openapi.json`, when a real answer does
 not fit its schema in `relay/api-schemas.ts`, and when a request that breaks its schema is not

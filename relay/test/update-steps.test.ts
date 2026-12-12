@@ -1,5 +1,5 @@
 // Update goes through merges one at a time while RELAY_ROLLBACK=1 (relay/update.ts, relay/update-steps.ts).
-// As in relay/test/rollback.test.js, the relay here is a copy of this one in a git folder of its own, so
+// As in relay/test/rollback.test.ts, the relay here is a copy of this one in a git folder of its own, so
 // each step really changes the code it runs, and a broken merge really breaks it.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);

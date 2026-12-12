@@ -94,7 +94,7 @@ test('moving the board', async (t) => {
       ['GET', '/tickets/' + ready.id + '/move']
     ];
     for (const [method, p, body] of refused) assert.strictEqual((await R.call(method, p, body, leadToken)).status, 401, method + ' ' + p);
-    // A token may send the hooks of its own session to /commands (relay/test/two-offices.test.js), and nothing else.
+    // A token may send the hooks of its own session to /commands (relay/test/two-offices.test.ts), and nothing else.
     assert.strictEqual((await R.call('POST', '/commands', { action: 'state' }, leadToken)).status, 403, 'POST /commands');
     assert.strictEqual((await R.call('GET', '/tickets/' + ready.id)).body.ticket.status, 'ready');
   });
@@ -171,7 +171,7 @@ test('moving the board', async (t) => {
     assert.deepStrictEqual([after.status, after.pr, after.taskPrs], ['done', undefined, [pull(33), pull(34)]], 'it does not read as merged outside the room');
   });
   // A Lead is an agent and can paste the wrong link, so its move to Done holds only for a PR that gh says
-  // merged, in the ticket's repo (T-91). A person's move does not ask gh (relay/test/tickets.test.js).
+  // merged, in the ticket's repo (T-91). A person's move does not ask gh (relay/test/tickets.test.ts).
   await t.test('the Lead marks a ticket Done only with a PR that merged in its repo', async () => {
     const moveDone = (id, pr) => R.call('POST', '/tickets/' + id + '/move', { to: 'done', pr }, leadToken);
     const ticket = await fileAs(otherToken, 'Merged somewhere');

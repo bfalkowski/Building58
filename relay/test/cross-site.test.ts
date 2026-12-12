@@ -1,7 +1,7 @@
 // Requests from another site to a route that calls localOnly: the key alone is not enough. One route
 // from each module that calls it gets the same five refused requests. A module that calls localOnly
 // and is not in ROUTES fails the last test here. The one exception is server.js: POST /sign-out is
-// outside /channels, and relay/test/key-cookie.test.js sends it the same refused requests.
+// outside /channels, and relay/test/key-cookie.test.ts sends it the same refused requests.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import fs from 'fs';

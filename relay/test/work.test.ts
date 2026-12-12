@@ -14,7 +14,7 @@ const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }
 test('what each session is working on', async (t) => {
   const R = await relay(), { call, hook } = R, repo = makeRepo(R.home);
   t.after(R.stop);
-  // A local bare repo standing in for GitHub, as in checkouts.test.js.
+  // A local bare repo standing in for GitHub, as in checkouts.test.ts.
   const origin = path.join(R.home, 'origin.git'), PR = (n) => 'https://github.com/acme/widgets/pull/' + n;
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');

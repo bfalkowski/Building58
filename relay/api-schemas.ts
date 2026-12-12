@@ -2,7 +2,7 @@
 // Floor, commands, events and a reviewer's verdict. relay/server.ts checks the JSON types of a request
 // to a route in REQUESTS before the route reads it, and answers 400 with bad_type when one is wrong. Each
 // route still checks the values itself, with its own error codes. relay/openapi.ts puts these schemas in
-// docs/openapi.json, and relay/test/openapi.test.js checks real answers against RESPONSES and that each
+// docs/openapi.json, and relay/test/openapi.test.ts checks real answers against RESPONSES and that each
 // route refuses a request that breaks its schema. Each request schema has an example, which the test
 // checks against the schema. Keys are a method and a path under /channels/{channel}.
 

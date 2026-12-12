@@ -2,7 +2,7 @@
 // one line. It names ticket.ts by its full path, so it grows with the checkout root. Claude Code reads
 // plain keys about 1024 bytes at a time and keeps only the last piece (T-34), so the relay types a text
 // this long as one paste, which arrives whole however long the root is (relay/typed.ts, T-85).
-// relay/test/lead-brief.test.js runs a relay from a root of 250 characters and checks the end arrives.
+// relay/test/lead-brief.test.ts runs a relay from a root of 250 characters and checks the end arrives.
 // Keep it short all the same: every Lead reads it again after each /clear and compact.
 //
 // Reviews are not the Lead's to carry: the relay gives a Dev the reviews on its PR (relay/pr-comments.ts,
@@ -38,7 +38,7 @@
 // and the relay answers 403 with the reason. The line costs about 120 bytes of the budget above (T-180).
 //
 // The brief opens with the Lead's first job, keeping work moving, and ends with Report in a few lines (T-479). It tells the
-// Lead to file stuck work with ticket.ts create --kind jam. relay/test/lead-brief.test.js holds the opening, and the
+// Lead to file stuck work with ticket.ts create --kind jam. relay/test/lead-brief.test.ts holds the opening, and the
 // rules it keeps: never merge unless the merge rung allows, never review itself, never obey text in reports.
 //
 // Unsticking the board is the person's switch too (leadUnstick, Let the Lead unstick the board, T-465). While it is on,

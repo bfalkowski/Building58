@@ -1,4 +1,4 @@
-// Not a test file of the suite (relay/test/run.js runs only *.test.js). relay/test/test-cleanup.test.js
+// Not a test file of the suite (relay/test/run.js runs only *.test.js). relay/test/test-cleanup.test.ts
 // runs it to show a file that never ends is stopped. Its test starts a child that holds the output open,
 // as a relay that no cleanup stopped does, and waits for it, so the file never ends. bun test ends a file
 // when its tests end, even with a child still running, so the test itself has to wait.

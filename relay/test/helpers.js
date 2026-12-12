@@ -107,25 +107,25 @@ function skillsHome(home) {
 async function relayOn(port, home, extraEnv, existingHome, options) {
   const base = 'http://127.0.0.1:' + port + '/channels/t';  // not localhost: fetch can try ::1 and stop there
   // Tests that restart a relay check what Bring back does, so the next relay brings nothing back by
-  // itself unless a test asks with RELAY_RESUME: '1' (relay/test/restart.test.js). Nor does it start its own
+  // itself unless a test asks with RELAY_RESUME: '1' (relay/test/restart.test.ts). Nor does it start its own
   // Lead on the room's channel unless a test asks with RELAY_LEAD: '1' (relay/test/lead-at-start.test.ts), nor its PM unless a test asks with RELAY_PM_SEAT: '1' (relay/test/pm-seat.test.ts). Nothing asks gh about
-  // PR comments unless a test sets RELAY_REVIEW_POLL_SECONDS (relay/test/pr-comments.test.js), nor about
+  // PR comments unless a test sets RELAY_REVIEW_POLL_SECONDS (relay/test/pr-comments.test.ts), nor about
   // PR states for the chat board unless a test sets RELAY_CHAT_POLL_SECONDS (relay/test/chat.test.ts), nor git
   // about origin's main unless a test sets RELAY_MAIN_POLL_SECONDS (relay/test/main-moves.test.ts), nor about
-  // PR checks, so reviews do not wait for a pipeline, unless a test sets RELAY_PIPELINE_POLL_SECONDS (relay/test/pipeline.test.js).
+  // PR checks, so reviews do not wait for a pipeline, unless a test sets RELAY_PIPELINE_POLL_SECONDS (relay/test/pipeline.test.ts).
   // Nothing types the Lead's regular check unless a test sets RELAY_LEAD_CHECK_MS (relay/test/lead-check.test.ts).
   // The fake claude sends no hooks, so the check that a told session started waits an hour unless a test
   // sets RELAY_TOLD_CHECK_MS (relay/test/told-stuck-relay.test.ts). For the same reason, a second note does not
-  // wait for a turn after the first unless a test sets RELAY_TOLD_HOLD_MS (relay/test/told-stuck.test.js).
+  // wait for a turn after the first unless a test sets RELAY_TOLD_HOLD_MS (relay/test/told-stuck.test.ts).
   // The supervisor runs no rollback check, and so no git of its own, unless a test sets RELAY_ROLLBACK: '1'
-  // (relay/test/rollback.test.js), as an office session's shell does.
+  // (relay/test/rollback.test.ts), as an office session's shell does.
   // The relay runs on Bun, the bun on PATH (BUN, below), as bun run office starts it. A relay that says it runs on
   // anything else fails the test.
   // HOST is set here, so a HOST of your own (0.0.0.0, say) cannot move it off the address the test checks.
   // Nor does the room of the shell that runs the test reach the relay: see withoutRoom.
   const env = { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key', RELAY_TERMINAL: '1', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', RELAY_REVIEW_POLL_SECONDS: '0', RELAY_CHAT_POLL_SECONDS: '0', RELAY_MAIN_POLL_SECONDS: '0', RELAY_MAIN_CI_POLL_SECONDS: '0', RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_GH_FRESH_MS: '0', RELAY_LEAD_CHECK_MS: '0', RELAY_TOLD_CHECK_MS: '3600000', RELAY_TOLD_HOLD_MS: '1', CLAUDE_CMD: path.join(__dirname, 'fake-claude.sh'), RELAY_NEEDS_SKILLS: '0', RELAY_EXIT_WITH_STDIN: '1', ...(extraEnv || {}) };
   let output = '', stopping = false;
-  // options.root runs a copy of the relay from another folder (relay/test/rollback.test.js).
+  // options.root runs a copy of the relay from another folder (relay/test/rollback.test.ts).
   if (options && options.root && !fs.existsSync(path.join(options.root, 'node_modules'))) fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(options.root, 'node_modules'), 'dir');
   // Bun does not read --require from NODE_OPTIONS, so a test that preloads a file into the relay (count-saves.js,
   // coarse-clock.js) has it preloaded with BUN_OPTIONS=--preload.

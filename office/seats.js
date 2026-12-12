@@ -1,5 +1,5 @@
 // What a session's job does to its title. A plain function, so the tests can run it. Also loaded by
-// relay/test/seats.test.js with require. Who sits where is the relay's (relay/seats.ts): the page
+// relay/test/seats.test.ts with require. Who sits where is the relay's (relay/seats.ts): the page
 // draws the person GET /terminals gives each session.
 (function () {
   'use strict';

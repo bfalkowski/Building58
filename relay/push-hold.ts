@@ -56,7 +56,7 @@ function gitDirOf(worktree) {
   return m ? path.resolve(worktree, m[1].trim()) : null;
 }
 
-function sync(task, verdict, seen) {
+function sync(task, verdict, seen?) {
   if (!task || !task.worktree) return false;
   const dir = gitDirOf(task.worktree);
   if (!dir) return false;

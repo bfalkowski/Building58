@@ -1,5 +1,5 @@
 // A session's first brief through relay/delivery.ts, with a stand-in for relay/terminal.ts, as in
-// relay/test/told-stuck.test.js. The test plays the hooks by setting what terminal.noteHook would.
+// relay/test/told-stuck.test.ts. The test plays the hooks by setting what terminal.noteHook would.
 // A first brief is in only once a turn begins after it, and stays saved until then.
 'use strict';
 const fs = require('fs');
