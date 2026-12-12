@@ -1,0 +1,173 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "7f227245d6b0cb6d26980d350a93853fd5cfcb8f9ed44f6b2a0d0df1963b0545"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 840,
+  "base": "773f695cacd87d1f0e665bee0a037d8441c529bc",
+  "head": "b63c3352dd659b68d55eed0a35a9e29001d47da1",
+  "classification": {
+    "kinds": [
+      "code",
+      "docs",
+      "needs-you",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "failed",
+      "details": {
+        "base": {
+          "passed": 1972,
+          "failed": 4,
+          "skipped": 0,
+          "flaky": 1
+        },
+        "head": {
+          "passed": 1975,
+          "failed": 4,
+          "skipped": 0,
+          "flaky": 1
+        },
+        "failed_on_head": [
+          "test > relay/test/pr-watch.test.js",
+          "test > relay/test/restart.test.js",
+          "test > relay/test/setup-headless.test.js",
+          "test > removeDir waits out a writer that is still adding files"
+        ]
+      },
+      "author": "builder",
+      "duration_ms": 1983263
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "manual",
+        "run": "npm ci --ignore-scripts --no-audit --no-fund && node relay/test/run.js relay/test/manual.test.js"
+      },
+      "kinds": [
+        "docs"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/manual/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 2374
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/needs-you-plan.test.js"
+        ],
+        "tests": [
+          {
+            "name": "test > a handed-over verdict line is left out while a review of the newer commit runs",
+            "on_base": "failed"
+          },
+          {
+            "name": "test > a merge verdict does not say merge while the PR's latest commit is not known",
+            "on_base": "failed"
+          },
+          {
+            "name": "test > a merge verdict does not say merge while the pipeline runs or fails",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 993808
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]js$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; npm ci --ignore-scripts --no-audit --no-fund > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 node relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 480
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "tests-before-after",
+      "status": "failed",
+      "how_to_fix": "4 tests fail on the head, also when run again: test > relay/test/pr-watch.test.js; test > relay/test/restart.test.js; test > relay/test/setup-headless.test.js; test > removeDir waits out a writer that is still adding files. Fix the change so that they pass, and run exhibit check again."
+    }
+  ],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 4,
+    "hidden": 0
+  },
+  "flaky_tests": [
+    "test > a task parked with no PR comes back once its Dev opens one, and then merges",
+    "test > github: an issue filed on GitHub that looks like an open ticket shows its twin on its card, once"
+  ],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-12T19:35:21.687Z"
+}
