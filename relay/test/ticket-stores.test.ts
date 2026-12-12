@@ -1,13 +1,14 @@
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
-const contract = require('./ticket-store-contract.js');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
+const contract = require('./ticket-store-contract.ts').default;
 const local = require('../ticket-stores/local.ts');
-const memory = require('./memory-store.js');
-const { until } = require('./helpers.js');
+const memory = require('./memory-store.ts');
+const { until } = require('./helpers.ts');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-store-'));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -34,7 +35,7 @@ test('local: an unreadable file is kept aside, not written over', async () => {
 
 // The GitHub store, on a fake gh that keeps issues in a folder.
 const github = require('../ticket-stores/github.ts');
-const fakeGh = path.join(__dirname, 'fake-github.js');
+const fakeGh = path.join(import.meta.dirname, 'fake-github.ts');
 function onGithub() {
   const d = fs.mkdtempSync(path.join(dir, 'github-'));
   process.env.FAKE_GITHUB_DIR = d;
@@ -256,7 +257,7 @@ test('github: a 422 names the field and code GitHub refused, and no secret', asy
   const s = onGithub();
   const t = await s.create('p', { title: 'A', body: 'B', status: 'ready', priority: 'normal', repo: '/r', createdBy: 'you', blockedBy: [] });
   fs.writeFileSync(path.join(s.dir, 'fail.json'), JSON.stringify({ status: 422, fail: 'Validation Failed', match: 'PATCH', errors: [{ resource: 'Issue', field: 'state_reason', code: 'inv\nalid', token: 'ghp_secret' }] }));
-  await assert.rejects(s.update('p', t.id, { status: 'done' }), (/** @type {any} */ e) => /Validation Failed \(HTTP 422\)/.test(e.message) && /field state_reason code inv alid/.test(e.message.split('\n').slice(-1)[0]) && e.message.split('\n').length === 1 && !/ghp_secret/.test(e.message));
+  await assert.rejects(s.update('p', t.id, { status: 'done' }), (e: any) => /Validation Failed \(HTTP 422\)/.test(e.message) && /field state_reason code inv alid/.test(e.message.split('\n').slice(-1)[0]) && e.message.split('\n').length === 1 && !/ghp_secret/.test(e.message));
 });
 
 test('github: a note another key signed is kept as it is, so a lost key cannot rewrite the repo and base', async () => {
@@ -558,7 +559,7 @@ test('github: every call of the store is counted by the one door, and a paused b
   try {
     const seen = fs.readFileSync(path.join(process.env.FAKE_GITHUB_DIR, 'calls.log'), 'utf8').split('\n').length;
     await s.list('p');
-    await new Promise((r) => setTimeout(r, 200));
+    await new Promise<any>((r) => setTimeout(r, 200));
     assert.strictEqual(fs.readFileSync(path.join(process.env.FAKE_GITHUB_DIR, 'calls.log'), 'utf8').split('\n').length, seen, 'no read while paused');
   } finally { Object.assign(door.budget, { remaining: null, limit: null, reset: null }); }
 });
@@ -669,7 +670,7 @@ test('github: a read that finishes before its signal aborts is not cut off', asy
 
 test('RELAY_TICKET_STORE naming a store by its old .js name loads the .ts file; any other path stays as it is', () => {
   const { storeFile } = require('../tickets.ts');
-  const root = path.join(__dirname, '..', '..');
+  const root = path.join(import.meta.dirname, '..', '..');
   assert.strictEqual(storeFile(path.join(root, 'relay/ticket-stores/github.ts')), path.join(root, 'relay/ticket-stores/github.ts'), 'a room set up before the move');
   const own = path.join(dir, 'own-store.js');
   fs.writeFileSync(own, 'module.exports = {};');

@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import { execFileSync } from 'child_process';
-const { relay, until } = require('./helpers.js');
+const { relay, until } = require('./helpers.ts');
 
 const alive = (pid) => { try { process.kill(pid, 0); } catch (e) { return e.code === 'EPERM'; } try { return !execFileSync('ps', ['-o', 'stat=', '-p', String(pid)]).toString().trim().startsWith('Z'); } catch (e) { return false; } };
 const childrenOf = (pid) => execFileSync('ps', ['axo', 'pid=,ppid=,command=']).toString().split('\n')

@@ -6,7 +6,7 @@ import { execFileSync } from 'child_process';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep, until, sessionToken, ROOT } = require('./helpers.js');
+const { relay, makeRepo, sleep, until, sessionToken, ROOT } = require('./helpers.ts');
 // Not the person's settings file: a PM talk time set on their page would change the verdicts below.
 process.env.RELAY_SETTINGS_FILE = path.join(require('os').tmpdir(), 'office-floor-test-no-settings-' + process.pid + '.json');
 const { stopVerdict, leadMayStop, PM_TALK, ENTER_SETTLES, TOLD_CHECK } = require('../stop-verdict.ts');

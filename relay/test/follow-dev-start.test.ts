@@ -13,7 +13,7 @@ const OLD = '11111111-1111-4111-8111-111111111111', NEW = '22222222-2222-4222-82
 const task = (id, terminalId) => ({ id, title: 'T', ticket: null, state: 'building', history: [], owner: { terminal: terminalId, sessionId: OLD } });
 process.env.RELAY_TASKS_FILE = path.join(dir, 'tasks.json');
 fs.writeFileSync(process.env.RELAY_TASKS_FILE, JSON.stringify({ room: [task('aaaaaa', 'moved'), task('bbbbbb', 'same'), task('cccccc', 'gone')] }));
-const terminal = require('./fake-module.js').swappable('terminal.ts');
+const terminal = require('./fake-module.ts').swappable('terminal.ts');
 const tasks = require('../tasks.ts');
 
 test('a saved Dev session id follows its live terminal at start', (t) => {

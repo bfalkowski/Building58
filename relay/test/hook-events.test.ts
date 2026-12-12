@@ -6,7 +6,7 @@ import path from 'path';
 import { execFileSync } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
-const { ROOT, bun } = require('./helpers.js');
+const { ROOT, bun } = require('./helpers.ts');
 
 const handled = () => {
   const src = fs.readFileSync(path.join(ROOT, 'relay', 'terminal.ts'), 'utf8');

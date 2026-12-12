@@ -9,7 +9,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.js');
+const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';
@@ -23,7 +23,7 @@ test('a Dev owed a fix is brought back while an update waits, and no new ticket 
   fs.mkdirSync(path.join(src, 'relay'), { recursive: true });
   fs.writeFileSync(path.join(src, 'relay/x.js'), '1\n'); sh(src, 'add', '.'); sh(src, 'commit', '-qm', 'relay file');
   sh(home, 'clone', '-q', '--bare', src, relayOrigin); sh(home, 'clone', '-q', relayOrigin, dir); sh(src, 'remote', 'add', 'origin', relayOrigin);
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_UPDATE_DIR: dir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: '600000', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '3600', RELAY_WIP_LIMIT: "1" }, home, { autoReview: true });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_UPDATE_DIR: dir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: '600000', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '3600', RELAY_WIP_LIMIT: "1" }, home, { autoReview: true });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); removeDir(home); } });
   const repo = makeRepo(home), origin = path.join(home, 'origin.git');
   sh(home, 'init', '-q', '--bare', origin);

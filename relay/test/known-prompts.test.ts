@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, sleep } = require('./helpers.js');
+const { relay, makeRepo, until, sleep } = require('./helpers.ts');
 const known = require('../known-prompts.ts');
 
 const POINTER = /GOT\[[^\]a-z]{0,8}The room chat board has/;

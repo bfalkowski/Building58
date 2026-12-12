@@ -1,7 +1,8 @@
 // The manager's seat (relay/manager-seat.ts): a session that ends soon after it starts counts as a failed try, so the
 // wait grows, and the count clears only after a session ran for a while.
-'use strict';
-const { plant } = require('./fake-module.js');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { plant } = require('./fake-module.ts');
 const test = require('node:test');
 const assert = require('node:assert');
 
@@ -31,7 +32,7 @@ test('a seat that ends at once waits longer each time, and a seat that ran a whi
   Date.now = () => clock;
   global.setTimeout = (fn, ms) => { waits.push(ms); realTimeout(fn, 0); return { unref() {} }; };
   const { seat, ends, starts } = load();
-  const settle = () => new Promise((r) => realTimeout(r, 20));
+  const settle = () => new Promise<any>((r) => realTimeout(r, 20));
   const end = async (ranMs) => { clock += ranMs; ends[0]('room', { role: 'manager' }, 1, false); await settle(); };
   seat.begin('room', { log() {} });
   await settle();

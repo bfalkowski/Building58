@@ -1,12 +1,11 @@
 // What every ticket store has to do. To test your own:
-//   require('./ticket-store-contract.js')('my tracker', () => require('/path/to/store.js').open());
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
+//   require('./ticket-store-contract.ts').default('my tracker', () => require('/path/to/store.js').open());
+import test from 'node:test';
+import assert from 'node:assert';
 
-const fields = (over) => Object.assign({ title: 'A', body: 'B', status: 'ready', priority: 'normal', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] }, over);
+const fields = (over?) => Object.assign({ title: 'A', body: 'B', status: 'ready', priority: 'normal', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] }, over);
 
-module.exports = function contract(name, make) {
+export default function contract(name, make) {
   test(name + ': keeps what it is given and picks an id', async () => {
     const s = make();
     assert.strictEqual(typeof s.name, 'string');

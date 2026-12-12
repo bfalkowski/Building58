@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until } = require('./helpers.js');
+const { relay, makeRepo, until } = require('./helpers.ts');
 
 const BRIEF = 'Review the work in this folder for T-278.';
 

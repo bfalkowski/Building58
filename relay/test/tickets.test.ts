@@ -7,11 +7,11 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 const { until, ROOT } = H;
 const PM_BODY = 'What to build: x\nAcceptance criteria: x\nBlocked by: none\nOut of scope: x';
 
-const githubEnv = () => ({ RELAY_TICKET_REPO: 't=o/r', GH_CMD: path.join(import.meta.dirname, 'fake-github.js'), FAKE_GITHUB_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'office-github-')) });
+const githubEnv = () => ({ RELAY_TICKET_REPO: 't=o/r', GH_CMD: path.join(import.meta.dirname, 'fake-github.ts'), FAKE_GITHUB_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'office-github-')) });
 async function relay(store?) {
   const env = { RELAY_WIP_LIMIT: '2', ...(store ? { RELAY_TICKET_STORE: store } : {}) };
   if (store && store.endsWith('github.js')) Object.assign(env, githubEnv());
@@ -23,7 +23,7 @@ async function relay(store?) {
 const agentHeaders = (token) => ({ 'X-Office-Token': token });
 const sessionToken = H.sessionToken;
 
-for (const [name, store] of [['local', ''], ['memory', path.join(import.meta.dirname, 'memory-store.js')], ['github', path.join(import.meta.dirname, '..', 'ticket-stores', 'github.js')]]) {
+for (const [name, store] of [['local', ''], ['memory', path.join(import.meta.dirname, 'memory-store.ts')], ['github', path.join(import.meta.dirname, '..', 'ticket-stores', 'github.js')]]) {
   test('tickets on the ' + name + ' store', async (t) => {
     const R = await relay(store), { call, repo } = R;
     t.after(R.stop);
@@ -316,7 +316,7 @@ for (const [name, store] of [['local', ''], ['memory', path.join(import.meta.dir
 
 // Start and a move at the same moment: exactly one wins, and the ticket agrees with whichever it was.
 test('Start and Merged elsewhere at once leave one consistent ticket', async (t) => {
-  const R = await H.relay({ RELAY_WIP_LIMIT: '10', RELAY_TICKET_STORE: path.join(import.meta.dirname, 'slow-store.js') });
+  const R = await H.relay({ RELAY_WIP_LIMIT: '10', RELAY_TICKET_STORE: path.join(import.meta.dirname, 'slow-store.ts') });
   const repo = H.makeRepo(R.home);
   t.after(R.stop);
   for (let i = 0; i < 3; i++) {
@@ -338,7 +338,7 @@ test('Start and Merged elsewhere at once leave one consistent ticket', async (t)
 // A move that has passed its checks and is still writing holds Start back: with a write that takes
 // 300 ms, Start pressed while it writes once won too, and the ticket ended Started with a task and the PR (T-91).
 test('Start pressed while a move to Done is still writing waits for it, and loses', async (t) => {
-  const R = await H.relay({ RELAY_WIP_LIMIT: '10', RELAY_TICKET_STORE: path.join(import.meta.dirname, 'slow-store.js'), SLOW_STORE_UPDATE_MS: '300' });
+  const R = await H.relay({ RELAY_WIP_LIMIT: '10', RELAY_TICKET_STORE: path.join(import.meta.dirname, 'slow-store.ts'), SLOW_STORE_UPDATE_MS: '300' });
   const repo = H.makeRepo(R.home);
   t.after(R.stop);
   for (const [to, extra] of [['done', { pr: 'https://github.com/o/r/pull/7' }], ['rejected', {}]]) {
@@ -407,7 +407,7 @@ test('a plain New task counts against the limit too', async (t) => {
   assert.strictEqual((await R.call('POST', '/tasks', { title: 'Three', repo: R.repo })).body.error, 'wip_limit');
 });
 test('a store that fails while starting leaves nothing running', async (t) => {
-  const R = await relay(path.join(import.meta.dirname, 'failing-store.js')); t.after(R.stop);
+  const R = await relay(path.join(import.meta.dirname, 'failing-store.ts')); t.after(R.stop);
   const a = (await R.call('POST', '/tickets', { title: 'no-started', repo: R.repo })).body.ticket;
   const r = await R.call('POST', '/tickets/' + a.id + '/start', {});
   assert.strictEqual(r.status, 502, 'a tracker\'s own status does not pass as ours');
@@ -416,7 +416,7 @@ test('a store that fails while starting leaves nothing running', async (t) => {
   assert.deepStrictEqual((await R.call('GET', '/terminals')).body.terminals, []);
 });
 test('a store that fails during Clean up keeps the task, so the ticket can still hear', async (t) => {
-  const R = await relay(path.join(import.meta.dirname, 'failing-store.js')); t.after(R.stop);
+  const R = await relay(path.join(import.meta.dirname, 'failing-store.ts')); t.after(R.stop);
   const a = (await R.call('POST', '/tickets', { title: 'no-done', repo: R.repo })).body.ticket;
   const task = (await R.call('POST', '/tickets/' + a.id + '/start', {})).body.task;
   await R.call('POST', '/terminals/' + task.worker.terminal + '/stop', {});
@@ -429,7 +429,7 @@ test('a store that fails during Clean up keeps the task, so the ticket can still
 });
 test('an ignored file that turns up while the ticket store answers Clean up is asked about too', async (t) => {
   const held = fs.mkdtempSync(path.join(os.tmpdir(), 'office-hold-'));
-  const R = await H.relay({ RELAY_WIP_LIMIT: '2', RELAY_TICKET_STORE: path.join(import.meta.dirname, 'failing-store.js'), FAKE_STORE_HOLD: held }); t.after(R.stop);
+  const R = await H.relay({ RELAY_WIP_LIMIT: '2', RELAY_TICKET_STORE: path.join(import.meta.dirname, 'failing-store.ts'), FAKE_STORE_HOLD: held }); t.after(R.stop);
   R.repo = H.makeRepo(R.home);
   fs.appendFileSync(path.join(R.repo, '.git', 'info', 'exclude'), '.env\nbuild/\n');
   const a = (await R.call('POST', '/tickets', { title: 'held', repo: R.repo })).body.ticket;
@@ -451,9 +451,9 @@ test('an ignored file that turns up while the ticket store answers Clean up is a
   assert.strictEqual((await R.call('POST', '/tasks/' + task.id + '/clean', { ignored: r.body.ignored })).status, 200);
 });
 
-// The GitHub store refuses taskPrs on an issue whose note another key signed (relay/test/ticket-stores.test.js).
+// The GitHub store refuses taskPrs on an issue whose note another key signed (relay/test/ticket-stores.test.ts).
 test('a store that cannot keep the task PRs still lets Clean up finish, and says so', async (t) => {
-  const R = await relay(path.join(import.meta.dirname, 'failing-store.js')); t.after(R.stop);
+  const R = await relay(path.join(import.meta.dirname, 'failing-store.ts')); t.after(R.stop);
   const a = (await R.call('POST', '/tickets', { title: 'no-prs', repo: R.repo })).body.ticket;
   const task = (await R.call('POST', '/tickets/' + a.id + '/start', {})).body.task;
   await R.hook({ hook_event_name: 'PostToolUse', session_id: task.owner.sessionId.slice(0, 12), pr_url: 'https://github.com/o/r/pull/7', cwd: task.worktree });

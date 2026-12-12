@@ -7,7 +7,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until } = require('./helpers.js');
+const { relay, makeRepo, until } = require('./helpers.ts');
 
 const writes = (log) => fs.readFileSync(log, 'utf8').split('\n').filter((n) => n === 'sessions.json').length;
 

@@ -10,7 +10,7 @@ import assert from 'node:assert';
 const github = require('../ticket-stores/github.ts');
 const { move, refolder, fieldsOf } = require('../move-tickets.ts');
 
-const fakeGh = path.join(import.meta.dirname, 'fake-github.js');
+const fakeGh = path.join(import.meta.dirname, 'fake-github.ts');
 function setup() {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'move-tickets-'));
   process.env.FAKE_GITHUB_DIR = d;

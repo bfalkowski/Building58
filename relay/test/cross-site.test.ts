@@ -9,7 +9,7 @@ import http from 'http';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo } = require('./helpers.js');
+const { relay, makeRepo } = require('./helpers.ts');
 const openapi = require('../../docs/openapi.json');
 
 const ROUTES = {

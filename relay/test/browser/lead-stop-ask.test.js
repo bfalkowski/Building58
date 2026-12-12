@@ -2,7 +2,7 @@
 // Once the Lead's session ends, the Floor and the panel say so and offer Bring back as the Lead.
 'use strict';
 const assert = require('node:assert');
-const { makeRepo, sleep } = require('../helpers.js');
+const { makeRepo, sleep } = require('../helpers.ts');
 const { office, pageTest, until } = require('./page.js');
 const test = require('node:test');
 

@@ -6,7 +6,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 
 const PR = 'https://github.com/o/r/pull/9';
 const makeGhost = {
@@ -16,7 +16,7 @@ const makeGhost = {
     saved.t.tickets.find((x) => x.id === id).status = 'started';
     fs.writeFileSync(file, JSON.stringify(saved));
   } },
-  github: { env: () => ({ RELAY_TICKET_STORE: path.join(import.meta.dirname, '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: path.join(import.meta.dirname, 'fake-github.js'), FAKE_GITHUB_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'office-github-')) }), make: (R, id, env) => {
+  github: { env: () => ({ RELAY_TICKET_STORE: path.join(import.meta.dirname, '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: path.join(import.meta.dirname, 'fake-github.ts'), FAKE_GITHUB_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'office-github-')) }), make: (R, id, env) => {
     const file = path.join(env.FAKE_GITHUB_DIR, 'state.json');
     const state = JSON.parse(fs.readFileSync(file, 'utf8'));
     const issue = state['o/r'].issues.find((i) => '#' + i.number === id || String(i.number) === String(id).replace(/\D/g, ''));

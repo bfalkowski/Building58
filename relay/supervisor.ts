@@ -16,7 +16,7 @@
 // terminal, so it tells the relay when its own is one (RELAY_STDOUT_TTY), and the relay still shows its key there.
 //
 // With RELAY_EXIT_WITH_STDIN=1 it stops, as on SIGTERM, when its standard input closes. The test helper
-// (relay/test/helpers.js) holds the other end, so a test file that is killed still ends its relay (T-263).
+// (relay/test/helpers.ts) holds the other end, so a test file that is killed still ends its relay (T-263).
 //
 // Only the relay it starts gets the key. This takes the key out of its own environment, so the git it
 // runs for a rollback and the session host never see it.

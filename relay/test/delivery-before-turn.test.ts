@@ -15,7 +15,7 @@ const fake = {
   all: () => [], leadOf: () => null, find: () => null, onWork: () => {}, onEnd: () => {},
   notSafeToType: () => 'busy', questionOnScreen: () => null, noteShown: () => false, typeIfSafe: () => {}, nudge: () => {}, redraw: () => {},
 };
-require('./fake-module.js').plant('terminal.ts', fake);
+require('./fake-module.ts').plant('terminal.ts', fake);
 const delivery = require('../delivery.ts');
 const saved = () => JSON.parse(fs.readFileSync(process.env.RELAY_DELIVERIES_FILE, 'utf8')).test;
 const base = { key: 'k', terminal: 't1', sessionId: 's1', text: 'Continue.' };

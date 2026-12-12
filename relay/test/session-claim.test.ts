@@ -5,7 +5,7 @@ const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import crypto from 'node:crypto';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 
 test('a session token cannot take another session\'s id through SessionStart', async (t) => {
   const R = await H.relay({});

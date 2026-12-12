@@ -6,7 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until } = require('./helpers.js');
+const { relay, makeRepo, until } = require('./helpers.ts');
 
 const CHANNEL = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'office', 'world.json'), 'utf8')).channel;
 const roomCall = async (R, method, p, body?) => {

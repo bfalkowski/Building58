@@ -8,14 +8,14 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, sleep, until, sessionToken } = require('./helpers.js');
+const { relay, makeRepo, removeDir, sleep, until, sessionToken } = require('./helpers.ts');
 
 const TIMES = { RELAY_JOB_SCAN_MS: '150', RELAY_JOB_STUCK_MS: '1500', RELAY_JOB_CPU_WINDOW_MS: '300', RELAY_STUCK_JOB_CHECK_MS: '150', RELAY_STUCK_JOB_SECOND_MS: '3600000' };
 const PR = 'https://github.com/acme/widgets/pull/1';
 
 async function office() {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_AUTOPILOT_STALL_MS: '3600000', GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, ...TIMES });
+  const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_AUTOPILOT_STALL_MS: '3600000', GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh, ...TIMES });
   const repo = makeRepo(R.home);
   await R.call('POST', '/reviews', { auto: false });
   const hook = async (s, event) => { await R.hook({ session_id: s.sessionId.slice(0, 12), ...event }); await sleep(100); };
@@ -122,7 +122,7 @@ test('the Lead\'s brief opens with keeping work moving, files stuck work as a ja
 });
 
 test('hand-back takes only a task Autopilot handed over for a reason the Lead may give back', () => {
-  const { plant } = require('./fake-module.js');
+  const { plant } = require('./fake-module.ts');
   const moved = [];
   const task = { id: 'abc123', state: 'waiting_on_you', pr: PR, ticket: 'T-1' };
   let reason = null;

@@ -7,7 +7,7 @@ import path from 'path';
 import { execFileSync } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, ROOT, bun } = require('./helpers.js');
+const { relay, ROOT, bun } = require('./helpers.ts');
 
 const install = (home, script) => execFileSync(bun(), [script, '--install'], { env: { ...process.env, HOME: home, OFFICE_RELAY_KEY: 'secret-hook-key' }, stdio: 'ignore' });
 

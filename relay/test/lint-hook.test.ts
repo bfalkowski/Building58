@@ -3,15 +3,16 @@
 // also runs in a task worktree that has no node_modules of its own. With no node_modules near, Bun would
 // fetch the newest ESLint from the registry by itself and lint with it, so the hooks run with --no-install,
 // and bunfig.toml turns that off for Bun started in the repo.
-'use strict';
-const { test } = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { spawnSync, execFileSync } = require('child_process');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import { test } from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { spawnSync, execFileSync } from 'child_process';
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const HOOKS = path.join(ROOT, '.githooks');
 const MODULES = path.resolve(require.resolve('eslint/package.json', { paths: [ROOT] }), '..', '..');
 const CONFIG = "module.exports = [{ rules: { 'no-unused-vars': 'error' } }];\n";
@@ -27,7 +28,7 @@ function attempt(files, { eslint = true } = {}) {
     run('commit', '-q', '--no-verify', '-m', 'init');
     run('config', 'core.hooksPath', HOOKS);
     if (eslint) fs.symlinkSync(MODULES, path.join(repo, 'node_modules'));
-    for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(repo, file), text);
+    for (const [file, text] of Object.entries<any>(files)) fs.writeFileSync(path.join(repo, file), text);
     run('add', '-A');
     const r = run('commit', '-qm', 'try');
     return { ok: r.status === 0, out: r.stdout + r.stderr };

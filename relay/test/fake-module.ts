@@ -13,8 +13,9 @@
 // swappable('terminal.ts') gives an object that stands for the module: each assignment to it (x.all = fn,
 // Object.assign(x, {...}), x.all = saved) changes what every module that uses the module sees. Each call for one
 // module gives the same object.
-'use strict';
-const path = require('path');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import path from 'path';
 const BUN_TEST = 'bun:test';
 const { mock } = require(BUN_TEST);
 
@@ -23,7 +24,7 @@ const standIns = new Map();
 
 function fake(file, over) {
   if (!file.endsWith('.ts')) throw new Error('fake-module: ' + file + ' is not a .ts module, so a module that already required it would not see the fake.');
-  const full = path.join(__dirname, '..', file);
+  const full = path.join(import.meta.dirname, '..', file);
   if (!reals.has(full)) { reals.set(full, { ...require(full) }); standIns.set(full, {}); }
   const standIn = standIns.get(full);
   for (const k of Object.keys(standIn)) delete standIn[k];
@@ -35,7 +36,7 @@ function fake(file, over) {
 function plant(file, exports) {
   const callsThrough = {};
   for (const [k, v] of Object.entries(exports)) callsThrough[k] = typeof v === 'function' ? function (...args) { return exports[k].apply(this, args); } : v;
-  mock.module(require.resolve(path.join(__dirname, '..', file)), () => callsThrough);
+  mock.module(require.resolve(path.join(import.meta.dirname, '..', file)), () => callsThrough);
   return exports;
 }
 
@@ -44,7 +45,7 @@ const proxies = new Map();
 function swappable(file) {
   if (proxies.has(file)) return proxies.get(file);
   const standIn = fake(file, {});
-  const full = path.join(__dirname, '..', file);
+  const full = path.join(import.meta.dirname, '..', file);
   const proxy = new Proxy(standIn, {
     set(target, key, value) { target[key] = value; mock.module(full, () => standIn); return true; },
     deleteProperty(target, key) { delete target[key]; mock.module(full, () => standIn); return true; }
@@ -53,4 +54,4 @@ function swappable(file) {
   return proxy;
 }
 
-module.exports = { fake, plant, swappable };
+export { fake, plant, swappable };

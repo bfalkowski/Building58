@@ -1,13 +1,14 @@
 // A session's first brief through relay/delivery.ts, with a stand-in for relay/terminal.ts, as in
 // relay/test/told-stuck.test.ts. The test plays the hooks by setting what terminal.noteHook would.
 // A first brief is in only once a turn begins after it, and stays saved until then.
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
-const { sleep, until } = require('./helpers.js');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
+const { sleep, until } = require('./helpers.ts');
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-first-brief-')));
 const FILE = path.join(home, 'deliveries.json');
@@ -16,7 +17,7 @@ test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 
 const sessions = [];
 const typed = [];  // { id, text }
-const session = (id, sessionId) => { const t = { id, sessionId, state: 'idle' }; sessions.push(t); return t; };
+const session = (id, sessionId) => { const t: Record<string, any> = { id, sessionId, state: 'idle' }; sessions.push(t); return t; };
 const fake = {
   all: () => sessions.filter((t) => !t.exited), leadOf: () => null, find: () => null, onWork: () => {}, onEnd: () => {},
   notSafeToType: (t) => (!t || t.exited ? 'ended' : t.state !== 'idle' ? t.state : null),
@@ -24,7 +25,7 @@ const fake = {
   typeIfSafe: (t, text, wanted, done) => { const p = fake.notSafeToType(t); if (p) { done(p); return; } typed.push({ id: t.id, text }); done(null); },
   nudge: (t, text, wanted, done) => done('working'),
 };
-require('./fake-module.js').plant('terminal.ts', fake);
+require('./fake-module.ts').plant('terminal.ts', fake);
 const delivery = require('../delivery.ts');
 
 const startsTurn = (t) => { t.turnAt = Date.now(); t.state = 'working'; t.stuck = null; };  // UserPromptSubmit
@@ -113,7 +114,7 @@ function relayRun(file, { sessions: list, act, ms }) {
     if (${JSON.stringify(act)} === 'listen') setTimeout(() => { t.turnAt = Date.now(); t.state = 'working'; }, ${Number(ms) / 2});
     setTimeout(() => { process.stdout.write(JSON.stringify({ typed, told })); process.exit(0); }, ${Number(ms)});
   `;
-  return JSON.parse(execFileSync(process.execPath, ['-e', script], { cwd: path.join(__dirname, '..', '..'), env: { ...process.env, RELAY_DELIVERIES_FILE: file, RELAY_TOLD_CHECK_MS: '3600000' }, encoding: 'utf8' }));
+  return JSON.parse(execFileSync(process.execPath, ['-e', script], { cwd: path.join(import.meta.dirname, '..', '..'), env: { ...process.env, RELAY_DELIVERIES_FILE: file, RELAY_TOLD_CHECK_MS: '3600000' }, encoding: 'utf8' }));
 }
 
 test('a relay restart between saving and typing still delivers the brief', () => {

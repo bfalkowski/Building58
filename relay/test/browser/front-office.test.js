@@ -6,7 +6,7 @@
 'use strict';
 const assert = require('node:assert');
 const test = require('node:test');
-const { sleep, until } = require('../helpers.js');
+const { sleep, until } = require('../helpers.ts');
 const { office, pageTest } = require('./page.js');
 
 let o;

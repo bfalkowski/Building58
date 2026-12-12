@@ -1,12 +1,13 @@
 // The jam log (relay/jams.ts): POST /jams and GET /jams for the person only, kept 90 days, and counted in
 // Stalls by kind on GET /metrics.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { relay, sessionToken, until } = require('./helpers.js');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+const { relay, sessionToken, until } = require('./helpers.ts');
 const jams = require('../jams.ts');
 
 const HOUR = 3600000;

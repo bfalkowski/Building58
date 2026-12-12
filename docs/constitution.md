@@ -1101,10 +1101,10 @@ hook runs lint on the JavaScript and TypeScript files a commit changes, and stop
 copies of the control character pattern in `relay/`, and a rule against a `setTimeout` inside a
 `new Promise` in `office/` and `shared/`. The comments from before the rule are counted in
 `eslint-suppressions.json`, and `relay/test/lint-ratchet.test.ts` fails when a count goes up.
-The pre-commit check is `.githooks/lint-staged.js`, tested in `relay/test/lint-hook.test.js`.
+The pre-commit check is `.githooks/lint-staged.js`, tested in `relay/test/lint-hook.test.ts`.
 `--no-verify` skips it, but CI runs lint on every pull request. A fixed wait in `relay/` is
 left to review. The type check is `relay/typecheck.ts`: `bun run typecheck` in CI's required pipeline
-check, and `relay/test/typecheck.test.js` in `bun run test`, fail when a file has more type errors than
+check, and `relay/test/typecheck.test.ts` in `bun run test`, fail when a file has more type errors than
 its count, when a count went down and was not lowered, when a count in `tsc-baseline.json` is higher
 than at the merge base with main, or when a file uses syntax Node cannot strip. Update refuses to
 pull a commit that fails it (`relay/update.ts`). Renaming only files the pull request changes is review.

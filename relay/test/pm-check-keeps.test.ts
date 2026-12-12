@@ -10,8 +10,8 @@ import assert from 'node:assert';
 
 process.env.RELAY_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-check-keeps-'));
 process.env.RELAY_PM_CHECK_MS = '60000';
-const terminal = require('./fake-module.js').swappable('terminal.ts');
-const { fake } = require('./fake-module.js');
+const terminal = require('./fake-module.ts').swappable('terminal.ts');
+const { fake } = require('./fake-module.ts');
 const history = require('../ticket-history.ts');
 const pmCheck = require('../pm-check.ts');
 
@@ -128,7 +128,7 @@ test('a check still counts as a start in progress after the PM answers, until Au
   assert.strictEqual(pmCheck.waiting(CH), true, 'asked');
   advise(D, { answer: 'start', of: null, why: 'Fine.' });
   assert.strictEqual(pmCheck.waiting(CH), false, 'Autopilot is off, so nothing takes the answer');
-  const { fake } = require('./fake-module.js');
+  const { fake } = require('./fake-module.ts');
   fake('autopilot.ts', { isOn: () => true });
   t.after(() => { fake('autopilot.ts', {}); });
   assert.strictEqual(pmCheck.waiting(CH), true, 'answered, and the ticket has not started yet');

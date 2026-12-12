@@ -8,7 +8,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, skillsHome } = require('./helpers.js');
+const { relay, skillsHome } = require('./helpers.ts');
 const { listOf } = require('../needs-you-plan.ts');
 
 const line = async (R) => ((await R.call('GET', '/needs-you')).body.items.find((i) => i.kind === 'skills') || {}).line;

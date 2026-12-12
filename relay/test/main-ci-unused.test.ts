@@ -5,8 +5,8 @@ const require = createRequire(import.meta.url);
 process.env.RELAY_MAIN_CI_POLL_SECONDS = '1';
 const test = require('node:test');
 const assert = require('node:assert');
-const door = require('./fake-module.js').swappable('gh.ts');
-const tasks = require('./fake-module.js').swappable('tasks.ts');
+const door = require('./fake-module.ts').swappable('gh.ts');
+const tasks = require('./fake-module.ts').swappable('tasks.ts');
 const mainCi = require('../main-ci.ts');
 const stuck = require('../stuck.ts');
 

@@ -9,7 +9,7 @@ import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-const { relay, bun } = require('./helpers.js');
+const { relay, bun } = require('./helpers.ts');
 
 function root(t) {
   const r = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'one-world-')));

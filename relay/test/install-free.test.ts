@@ -9,7 +9,7 @@ import assert from 'node:assert';
 import fs from 'fs';
 import path from 'path';
 
-const { listed, problems, parseLock, lockedVersion } = require('./dependency-policy.js');
+const { listed, problems, parseLock, lockedVersion } = require('./dependency-policy.ts');
 
 const REPO = path.join(import.meta.dirname, '..', '..');
 const CDNS = ['cdn.jsdelivr.net', 'unpkg.com', 'cdnjs.cloudflare.com', 'esm.sh', 'cdn.skypack.dev', 'ga.jspm.io'];

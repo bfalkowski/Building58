@@ -10,14 +10,14 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, sleep, until } = require('./helpers.js');
+const { relay, makeRepo, removeDir, sleep, until } = require('./helpers.ts');
 
 const DESKS = 6;
 const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 
 async function office(t, env?) {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_AUTOPILOT_TICK_MS: '300', GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, ...env });
+  const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_AUTOPILOT_TICK_MS: '300', GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh, ...env });
   t.after(async () => { try { await R.stop(); } finally { removeDir(gh); } });
   // An origin that main is pushed to, so a Dev's checkout has nothing unpushed.
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');

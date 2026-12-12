@@ -10,7 +10,7 @@ import path from 'path';
 import test from 'node:test';
 const { mock } = test;
 const assert = require('node:assert');
-const { until } = require('./helpers.js');
+const { until } = require('./helpers.ts');
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-sign-in-alert-')));
 const KEY = 'sk-ant-oat01-' + 'made-up-token-value';

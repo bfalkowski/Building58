@@ -5,7 +5,7 @@
 const assert = require('node:assert');
 const test = require('node:test');
 const { office, pageTest } = require('./page.js');
-const { until, sessionToken } = require('../helpers.js');
+const { until, sessionToken } = require('../helpers.ts');
 
 let o;
 test.before(async () => { o = await office(); });

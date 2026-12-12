@@ -9,7 +9,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { makeRepo, until } = require('../helpers.js');
+const { makeRepo, until } = require('../helpers.ts');
 const { office, pageTest, errorsBut } = require('./page.js');
 
 let o;

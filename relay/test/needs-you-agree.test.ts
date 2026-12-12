@@ -8,12 +8,12 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep, until } = require('./helpers.js');
+const { relay, makeRepo, sleep, until } = require('./helpers.ts');
 const M = require('../../office/board-model.js');
 
 test('Needs you, the huddle and the Board agree', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-agree-gh-'));
-  const R = await relay({ RELAY_WIP_LIMIT: '5', GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh, RELAY_HUDDLE_ANSWER_SECONDS: '4' });
+  const R = await relay({ RELAY_WIP_LIMIT: '5', GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh, RELAY_HUDDLE_ANSWER_SECONDS: '4' });
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); fs.rmSync(gh, { recursive: true, force: true }); });
   const repo = makeRepo(R.home);
   const hook = async (s, event) => { await R.hook({ session_id: s.sessionId.slice(0, 12), ...event }); await sleep(150); };

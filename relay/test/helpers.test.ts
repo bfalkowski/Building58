@@ -8,7 +8,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, until } = require('./helpers.js');
+const { relay, until } = require('./helpers.ts');
 const { VERSION } = require('../session-host.ts');
 
 // The relay closes a kept-alive connection after 5 idle seconds. A test that blocks for longer, as a few
@@ -70,7 +70,7 @@ const running = (pid) => { try { process.kill(pid, 0); return true; } catch (e) 
 
 test('a relay ends when the test file that started it is killed with SIGKILL', async (t) => {
   const { spawn } = require('child_process');
-  const file = spawn(process.execPath, ['-e', 'require(' + JSON.stringify(path.join(import.meta.dirname, 'helpers.js')) + ').relay().then((R) => { console.log(JSON.stringify({ pid: R.child.pid, home: R.home })); setInterval(() => {}, 1000); })'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const file = spawn(process.execPath, ['-e', 'require(' + JSON.stringify(path.join(import.meta.dirname, 'helpers.ts')) + ').relay().then((R) => { console.log(JSON.stringify({ pid: R.child.pid, home: R.home })); setInterval(() => {}, 1000); })'], { stdio: ['ignore', 'pipe', 'inherit'] });
   let text = '';
   file.stdout.on('data', (d) => { text += d; });
   const { pid, home } = JSON.parse(await until(() => text.includes('\n') && text.split('\n')[0], 'the relay of the killed file', 300));

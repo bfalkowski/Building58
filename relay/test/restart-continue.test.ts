@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep, until } = require('./helpers.js');
+const { relay, makeRepo, sleep, until } = require('./helpers.ts');
 
 const CONTINUE = /GOT\[The relay restarted while you were in a turn/;
 const times = (screen) => screen.split('GOT[The relay restarted while you were in a turn').length - 1;

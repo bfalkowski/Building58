@@ -6,7 +6,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import { execFileSync } from 'child_process';
-const { makeRepo } = require('./helpers.js');
+const { makeRepo } = require('./helpers.ts');
 
 const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-base-fetch-')));
 Object.assign(process.env, {
@@ -16,7 +16,7 @@ Object.assign(process.env, {
 const fake = {
   all: () => [], leadOf: () => null, notSafeToType: () => 'ended', onWork: () => {}, onEnd: () => {}, find: () => null, typeIfSafe: () => {},
 };
-require('./fake-module.js').plant('terminal.ts', fake);
+require('./fake-module.ts').plant('terminal.ts', fake);
 const tasks = require('../tasks.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim();

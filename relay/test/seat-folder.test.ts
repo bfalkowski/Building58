@@ -6,7 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, until } = require('./helpers.js');
+const { relay, until } = require('./helpers.ts');
 const seat = require('../seat-folder.ts');
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');

@@ -7,11 +7,11 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { writeAnswers } = require('./helpers.js');
+const { writeAnswers } = require('./helpers.ts');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gh-door-'));
 process.env.FAKE_GH_DIR = dir;
-process.env.GH_CMD = path.join(import.meta.dirname, 'fake-gh.js');
+process.env.GH_CMD = path.join(import.meta.dirname, 'fake-gh.ts');
 process.env.RELAY_GH_BUDGET = 'off';
 const PR = 'https://github.com/o/r/pull/7';
 const say = (more) => writeAnswers(dir, JSON.stringify(Object.assign({ prs: { [PR]: { state: 'OPEN', headRefOid: 'abc', statusCheckRollup: [] } } }, more)));

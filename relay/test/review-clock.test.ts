@@ -10,7 +10,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { writeAnswers } = require('./helpers.js');
+const { writeAnswers } = require('./helpers.ts');
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-review-clock-')));
 const ghDir = path.join(home, 'gh');
@@ -18,7 +18,7 @@ fs.mkdirSync(ghDir);
 Object.assign(process.env, {
   RELAY_TASKS_FILE: path.join(home, 'tasks.json'), RELAY_TICKET_HISTORY_FILE: path.join(home, 'ticket-history.json'), RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'),
   RELAY_SETTINGS_FILE: path.join(home, 'settings.json'),
-  GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_REVIEW_POLL_SECONDS: '0',
+  GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_REVIEW_POLL_SECONDS: '0',
 });
 const pr = (n) => 'https://github.com/o/r/pull/' + n;
 const fresh = (since) => ({ seen: [], own: [], pending: null, owesPost: null, problem: null, watchingSince: since });
@@ -48,7 +48,7 @@ writeAnswers(ghDir, JSON.stringify({ api }));
 const fake = {
   all: () => [], leadOf: () => null, notSafeToType: () => 'ended', onWork: () => {}, onEnd: () => {}, find: () => null, typeIfSafe: () => {},
 };
-require('./fake-module.js').plant('terminal.ts', fake);
+require('./fake-module.ts').plant('terminal.ts', fake);
 const tasks = require('../tasks.ts');
 const prComments = require('../pr-comments.ts');
 test.after(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));

@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 const plan = require('../manager-retro-plan.ts');
 
 const NOW = Date.parse('2026-12-04T12:00:00.000Z');

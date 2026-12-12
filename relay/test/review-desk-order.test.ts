@@ -23,10 +23,10 @@ test('deskQueue leaves out a follow-up that has to wait for its Dev or for notBe
 });
 
 const seat = { calls: 0, answer: 'its checkout has 1 uncommitted file' };
-require('./fake-module.js').fake('merge-hold.ts', { unsavedWork: () => { seat.calls += 1; return seat.answer; } });
+require('./fake-module.ts').fake('merge-hold.ts', { unsavedWork: () => { seat.calls += 1; return seat.answer; } });
 function withDev(run) {
-  const terminal = require('./fake-module.js').swappable('terminal.ts'), tasks = require('./fake-module.js').swappable('tasks.ts');
-  const { fake } = require('./fake-module.js');
+  const terminal = require('./fake-module.ts').swappable('terminal.ts'), tasks = require('./fake-module.ts').swappable('tasks.ts');
+  const { fake } = require('./fake-module.ts');
   const saved = [terminal.all, terminal.questionOnScreen, terminal.stop, tasks.list, tasks.record, tasks.save];
   const stopped = [];
   tasks.list = () => [{ id: 'x', state: 'done', worktree: '/nowhere' }];
@@ -58,7 +58,7 @@ test('freeForReview never stops a Dev on a cached "clean": it asks again for the
 });
 
 test('holdersOf names every desk with its holder and why the relay may not stop it', () => {
-  const terminal = require('./fake-module.js').swappable('terminal.ts'), tasks = require('./fake-module.js').swappable('tasks.ts');
+  const terminal = require('./fake-module.ts').swappable('terminal.ts'), tasks = require('./fake-module.ts').swappable('tasks.ts');
   const saved = [terminal.all, terminal.questionOnScreen, tasks.list];
   tasks.list = () => [{ id: 'a', state: 'review', pr: 'https://github.com/a/b/pull/7', worktree: '/nowhere' }];
   terminal.questionOnScreen = () => false;
@@ -86,7 +86,7 @@ test('holdersOf names every desk with its holder and why the relay may not stop 
 });
 
 test('holdersOf says what unsaved work a finished or merged Dev has, and nothing it did not find', () => {
-  const terminal = require('./fake-module.js').swappable('terminal.ts'), tasks = require('./fake-module.js').swappable('tasks.ts'), { fake } = require('./fake-module.js');
+  const terminal = require('./fake-module.ts').swappable('terminal.ts'), tasks = require('./fake-module.ts').swappable('tasks.ts'), { fake } = require('./fake-module.ts');
   const saved = [terminal.all, terminal.questionOnScreen, tasks.list];
   const pr = (n) => 'https://github.com/a/b/pull/' + n;
   tasks.list = () => [

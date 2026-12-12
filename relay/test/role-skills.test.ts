@@ -8,7 +8,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until } = require('./helpers.js');
+const { relay, makeRepo, until } = require('./helpers.ts');
 
 // plugins: { 'name@marketplace': { skills: { 'folder/under/skills': front matter lines }, off } }
 function fakeClaude(plugins) {

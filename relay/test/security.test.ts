@@ -9,7 +9,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, until, sessionToken } = require('./helpers.js');
+const { relay, until, sessionToken } = require('./helpers.ts');
 const sessionEnv = require('../session-env.ts');
 const access = require('../access.ts');
 const { checkLine } = require('../../.githooks/check-secrets.js');

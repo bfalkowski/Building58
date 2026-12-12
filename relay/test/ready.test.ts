@@ -8,7 +8,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers } = require('./helpers.js');
+const { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers } = require('./helpers.ts');
 
 const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 const PR = 'https://github.com/acme/widgets/pull/12';
@@ -47,7 +47,7 @@ test('who merges, the parts of the note, and what the relay refuses', () => {
 
 test('ticket.ts ready', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ RELAY_PIPELINE_POLL_SECONDS: '1', GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
+  const R = await relay({ RELAY_PIPELINE_POLL_SECONDS: '1', GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh });
   t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } });
   const repo = makeRepo(R.home);
   const answers = (a) => writeAnswers(gh, JSON.stringify(a));
@@ -170,7 +170,7 @@ test('ticket.ts ready', async (t) => {
 
 test('with the pipeline check at 0, a new commit still takes the label off, and a failed label is retried without a second note', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_READY_POLL_SECONDS: '1', GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: gh });
+  const R = await relay({ RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_READY_POLL_SECONDS: '1', GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh });
   t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } });
   const answers = (a) => writeAnswers(gh, JSON.stringify(a));
   const read = (f) => { try { return fs.readFileSync(path.join(gh, f), 'utf8'); } catch (e) { return ''; } };

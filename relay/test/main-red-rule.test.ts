@@ -10,7 +10,7 @@ const os = require('os');
 const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { relay, makeRepo, removeDir, until, writeAnswers, sessionToken } = require('./helpers.js');
+const { relay, makeRepo, removeDir, until, writeAnswers, sessionToken } = require('./helpers.ts');
 const plan = require('../main-red-plan.ts');
 
 const RUN = 'https://github.com/acme/widgets/actions/runs/42';
@@ -36,7 +36,7 @@ test('in a red room a jam naming a failing test is Ready, approved, noted and st
   const answers = { runs: [run()], logs: {} };
   const answer = (o) => { Object.assign(answers, o); writeAnswers(ghDir, JSON.stringify(answers)); };
   answer({});
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_MAIN_CI_POLL_SECONDS: '1', RELAY_CHAT_POLL_SECONDS: '1' });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_MAIN_CI_POLL_SECONDS: '1', RELAY_CHAT_POLL_SECONDS: '1' });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home);
   const s = (await R.call('POST', '/terminals', { cwd: repo })).body;

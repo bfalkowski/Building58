@@ -9,7 +9,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { writeAnswers } = require('./helpers.js');
+const { writeAnswers } = require('./helpers.ts');
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-unlisted-')));
 const ghDir = path.join(home, 'gh');
@@ -17,13 +17,13 @@ fs.mkdirSync(ghDir);
 Object.assign(process.env, {
   RELAY_TASKS_FILE: path.join(home, 'tasks.json'), RELAY_TICKET_HISTORY_FILE: path.join(home, 'ticket-history.json'), RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'),
   RELAY_SETTINGS_FILE: path.join(home, 'settings.json'), RELAY_SESSION_PRS_FILE: path.join(home, 'session-prs.json'), RELAY_STUCK_FILE: path.join(home, 'stuck.json'),
-  GH_CMD: path.join(import.meta.dirname, 'fake-gh.js'), FAKE_GH_DIR: ghDir, RELAY_REVIEW_POLL_SECONDS: '60',
+  GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_REVIEW_POLL_SECONDS: '60',
 });
 delete process.env.RELAY_UNLISTED_MIN_MS;
 const pr = (n) => 'https://github.com/o/r/pull/' + n;
 writeAnswers(ghDir, JSON.stringify({ api: { 'repos/o/r/issues/21/comments': [] } }));
 const fake = { all: () => [], leadOf: () => null, notSafeToType: () => 'ended', onWork: () => {}, onEnd: () => {}, find: () => null, typeIfSafe: () => {} };
-require('./fake-module.js').plant('terminal.ts', fake);
+require('./fake-module.ts').plant('terminal.ts', fake);
 const sessionPrs = require('../session-prs.ts');
 const prComments = require('../pr-comments.ts');
 const stuck = require('../stuck.ts');

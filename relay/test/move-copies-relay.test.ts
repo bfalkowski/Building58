@@ -6,7 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, sessionToken } = require('./helpers.js');
+const { relay, makeRepo, until, sessionToken } = require('./helpers.ts');
 
 test('the person moves the copies out of a task checkout, a session token is refused, and a bad task is 404', async (t) => {
   const R = await relay({ RELAY_WIP_LIMIT: '8' });

@@ -7,7 +7,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep, until, ROOT } = require('./helpers.js');
+const { relay, makeRepo, sleep, until, ROOT } = require('./helpers.ts');
 
 // The terminal echoes what is typed, so count what the fake says it got.
 const BRIEF = 'GOT[You are the Lead of this room.';
@@ -359,7 +359,7 @@ test('the brief is never typed on a guess', async (t) => {
 });
 
 test('the unstick prompt tells the Lead to send a kind with ticket.ts stuck, which the relay now requires', () => {
-  const { fake } = require('./fake-module.js');
+  const { fake } = require('./fake-module.ts');
   const get = require('../config.ts').get;
   fake('config.ts', { get: (n) => (n === 'leadUnstick' ? true : get(n)) });
   try {

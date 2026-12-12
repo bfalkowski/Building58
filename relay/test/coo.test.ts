@@ -8,7 +8,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, until, sleep, sessionToken } = require('./helpers.js');
+const { relay, until, sleep, sessionToken } = require('./helpers.ts');
 const GRACE_MS = 1000;
 
 const CLI = path.join(import.meta.dirname, '..', 'ticket.ts');

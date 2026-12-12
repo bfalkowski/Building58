@@ -6,7 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, sleep } = require('./helpers.js');
+const { relay, makeRepo, until, sleep } = require('./helpers.ts');
 
 test('at the daily merge limit Autopilot says why, once, and clears it when the limit is raised', async (t) => {
   const env = { RELAY_AUTOPILOT_TICK_MS: '200' };

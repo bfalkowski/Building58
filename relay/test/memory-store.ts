@@ -1,6 +1,5 @@
 // A second ticket store, kept in memory with ids in another style, as a tracker's might be.
 // The tests run on it to show that nothing outside a store depends on how the local one works.
-'use strict';
 function open() {
   const projects = new Map();
   const of = (p) => { if (!projects.has(p)) projects.set(p, []); return projects.get(p); };
@@ -14,4 +13,4 @@ function open() {
     async update(p, id, changes) { const t = of(p).find((x) => x.id === id); if (!t) return null; const { id: _i, createdAt: _c, ...rest } = changes; Object.assign(t, rest, { updatedAt: new Date().toISOString() }); return { ...t }; }
   };
 }
-module.exports = { open };
+export { open };

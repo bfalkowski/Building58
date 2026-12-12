@@ -8,7 +8,7 @@ import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-const { relay } = require('./helpers.js');
+const { relay } = require('./helpers.ts');
 
 const REPO = path.join(import.meta.dirname, '..', '..');
 const isWorld = (dir) => fs.existsSync(path.join(REPO, dir, 'world.json'));

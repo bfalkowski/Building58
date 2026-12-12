@@ -7,7 +7,7 @@ import net from 'net';
 import test from 'node:test';
 import assert from 'node:assert';
 import { launch, VERSION } from '../session-host.ts';
-const { until } = require('./helpers.js');
+const { until } = require('./helpers.ts');
 
 // A connection to the host, as a relay makes one: lines of JSON each way.
 function connect(socket) {

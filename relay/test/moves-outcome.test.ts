@@ -1,15 +1,16 @@
 // The 14-day outcome post of a ticket with a Moves line (relay/moves-outcome-plan.ts): the Moves line read from a
 // ticket, which tickets are due 14 days after the merge, the before and after numbers from the Improving rows,
 // and the words.
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const plan = require('../moves-outcome-plan.ts');
-const improving = require('../improving-plan.ts');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+import test from 'node:test';
+import assert from 'node:assert';
+import * as plan from '../moves-outcome-plan.ts';
+import * as improving from '../improving-plan.ts';
 
 const DAY = 86400000;
 const NOW = Date.parse('2026-12-20T12:00:00.000Z');
-const ticket = (id, body, status) => ({ id, title: 'T ' + id, status: status || 'done', body });
+const ticket = (id, body, status?) => ({ id, title: 'T ' + id, status: status || 'done', body });
 const merged = (id, daysAgo) => ({ ticket: id, at: NOW - daysAgo * DAY });
 
 test('the Moves line is read from the ticket body, by a tile name or key, and nothing else is read', () => {
@@ -64,7 +65,7 @@ const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'moves-')), 'moves-
 process.env.RELAY_MOVES_OUTCOME_FILE = file;
 const outcome = require('../moves-outcome.ts');
 
-function deps(log, tickets, mergedList, extra) {
+function deps(log, tickets, mergedList, extra?) {
   const rows = Object.assign(week('2026-12-04', { prs: 1, rounds: 1 }), week('2026-12-20', { prs: 1, rounds: 3 }));
   const s = store(rows);
   return Object.assign({

@@ -6,14 +6,14 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 
 const NOTE = 'Issue #380 has a note this relay\'s key did not sign, so its approvedBy cannot change.';
 
 async function refusing(t, field) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-refusing-'));
   const file = path.join(dir, 'store.js');
-  fs.writeFileSync(file, 'const m = require(' + JSON.stringify(path.join(import.meta.dirname, 'memory-store.js')) + ');\n'
+  fs.writeFileSync(file, 'const m = require(' + JSON.stringify(path.join(import.meta.dirname, 'memory-store.ts')) + ');\n'
     + 'exports.open = () => { const s = m.open(); const update = s.update; s.update = async (p, id, c) => { if (' + JSON.stringify(field) + ' in c) throw Object.assign(new Error(' + JSON.stringify(NOTE) + '), { refused: true }); return update(p, id, c); }; const create = s.create; s.create = (p, f) => create(p, { ...f, status: "ready", createdBy: "Lead", approvedBy: null }); return s; };\n');
   const R = await H.relay({ RELAY_TICKET_STORE: file });
   t.after(R.stop);

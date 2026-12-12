@@ -8,7 +8,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep, until, sessionToken, ROOT } = require('./helpers.js');
+const { relay, makeRepo, sleep, until, sessionToken, ROOT } = require('./helpers.ts');
 
 const tokenFor = (s) => until(() => { try { return { 'X-Office-Token': sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the session');
 const CLI = path.join(ROOT, 'relay', 'ticket.ts');
@@ -302,7 +302,7 @@ test('with the GitHub issues store, an issue reopened on GitHub as Ready after a
   const os = require('os');
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-test-')));
   const repo = makeRepo(home), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-github-'));
-  const R = await relay({ RELAY_WIP_LIMIT: '3', RELAY_TICKET_STORE: path.join(ROOT, 'relay', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', RELAY_TICKET_FOLDER: repo, RELAY_TICKET_CACHE_MS: '0', GH_CMD: path.join(import.meta.dirname, 'fake-github.js'), FAKE_GITHUB_DIR: dir }, home);
+  const R = await relay({ RELAY_WIP_LIMIT: '3', RELAY_TICKET_STORE: path.join(ROOT, 'relay', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', RELAY_TICKET_FOLDER: repo, RELAY_TICKET_CACHE_MS: '0', GH_CMD: path.join(import.meta.dirname, 'fake-github.ts'), FAKE_GITHUB_DIR: dir }, home);
   t.after(async () => { await R.kill(); await R.remove(); fs.rmSync(dir, { recursive: true, force: true }); });
   const ticket = (await R.call('POST', '/tickets', { title: 'Approved, then rejected', repo })).body.ticket;
   assert.strictEqual(ticket.approvedBy, 'you');

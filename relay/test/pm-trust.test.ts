@@ -8,7 +8,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 
 const CHECK = 'GOT[PM check from the relay, before Autopilot starts ';
 const SORT = 'GOT[PM sort from the relay';

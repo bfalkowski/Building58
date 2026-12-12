@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep, until } = require('./helpers.js');
+const { relay, makeRepo, sleep, until } = require('./helpers.ts');
 
 async function withLead(t) {
   const R = await relay();

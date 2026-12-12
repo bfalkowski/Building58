@@ -8,7 +8,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, ROOT } = require('./helpers.js');
+const { relay, makeRepo, until, ROOT } = require('./helpers.ts');
 const roster = require('../../office/roster.js');
 
 // The room's channel comes from office/world.json, not the tests' channel t.

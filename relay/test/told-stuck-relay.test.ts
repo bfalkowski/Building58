@@ -6,7 +6,7 @@ import { execFileSync } from 'child_process';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep, until, sessionToken, ROOT } = require('./helpers.js');
+const { relay, makeRepo, sleep, until, sessionToken, ROOT } = require('./helpers.ts');
 
 const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 const POINTER = /GOT\[[^\]a-z]{0,8}The room chat board has/g;  // what the fake claude got, not the echo of typing

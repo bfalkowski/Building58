@@ -8,7 +8,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import * as plan from '../improving-plan.ts';
-const { relay, until } = require('./helpers.js');
+const { relay, until } = require('./helpers.ts');
 
 const DAY = 86400000;
 const NOW = Date.parse('2026-12-03T12:00:00.000Z');

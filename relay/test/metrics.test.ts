@@ -7,7 +7,7 @@ import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-const { relay, sessionToken, until } = require('./helpers.js');
+const { relay, sessionToken, until } = require('./helpers.ts');
 const runs = require('../autopilot-runs.ts');
 
 const HOUR = 3600000, NOW = Date.now();
@@ -143,7 +143,7 @@ test('the route lists every ticket with a Moves line and its outcome, kept in th
   fs.writeFileSync(path.join(dir, 'moves-outcome.json'), JSON.stringify({ posted: { t: { 'T-1': iso(ago(1)) } }, results: { t: { 'T-1': { name: 'Review rounds per PR', unit: '', was: 3, now: 1, outcome: 'kept', at: iso(ago(1)) } } } }));
   const R = await relay({}, home);
   t.after(async () => { await R.kill(); await R.remove(); });
-  const repo = require('./helpers.js').makeRepo(R.home);
+  const repo = require('./helpers.ts').makeRepo(R.home);
   for (const [title, body] of [['Fewer rounds', 'Why.\nMoves: Review rounds per PR'], ['Later one', 'Moves: Tickets merged'], ['Plain', 'No line.']]) assert.strictEqual((await R.call('POST', '/tickets', { title, body, repo })).status, 201);
 
   const list = (await R.call('GET', '/metrics')).body.moves;

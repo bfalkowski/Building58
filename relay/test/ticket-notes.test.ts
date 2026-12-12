@@ -7,7 +7,7 @@ import path from 'path';
 import { spawnSync } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 const notes = require('../ticket-notes.ts');
 
 const PR = 'https://github.com/o/r/pull/7';

@@ -8,7 +8,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until } = require('./helpers.js');
+const { relay, makeRepo, until } = require('./helpers.ts');
 
 // The line after the command is printed, so the command is whole.
 const started = async (R, id) => until(async () => { const s = await R.screen(id); return s.includes('child session:') && s.match(/fake claude [^\r\n]*/)[0] + ' '; }, 'the command');

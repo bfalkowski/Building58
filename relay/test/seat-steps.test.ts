@@ -7,7 +7,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import * as seatSteps from '../seat-steps.ts';
-const { writeTranscript, REQUEST_USD } = require('./transcript.fixture.js');
+const { writeTranscript, REQUEST_USD } = require('./transcript.fixture.ts');
 
 function home(t) {
   const h = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seat-steps-')));

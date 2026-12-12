@@ -6,9 +6,9 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 
-const env = (dir) => ({ RELAY_TICKET_STORE: path.join(import.meta.dirname, '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: path.join(import.meta.dirname, 'fake-github.js'), FAKE_GITHUB_DIR: dir, RELAY_TICKET_CACHE_MS: '0' });
+const env = (dir) => ({ RELAY_TICKET_STORE: path.join(import.meta.dirname, '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: path.join(import.meta.dirname, 'fake-github.ts'), FAKE_GITHUB_DIR: dir, RELAY_TICKET_CACHE_MS: '0' });
 const tasksOf = (R) => Object.values<any>(JSON.parse(fs.readFileSync(path.join(R.home, '.office-world', 'tasks.json'), 'utf8'))).flat();
 
 for (const kind of ['bug', 'docs']) {

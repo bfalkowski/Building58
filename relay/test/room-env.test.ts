@@ -11,7 +11,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import { spawnSync } from 'child_process';
-const { relay, until } = require('./helpers.js');
+const { relay, until } = require('./helpers.ts');
 
 const ROOM = { RELAY_ROLLBACK: '1', RELAY_WORLD: 'office', OFFICE_ROOM_TEST: 'from the room', CLAUDE_CODE_ROOM_TEST: 'from the room' };
 const named = (text) => Object.entries(ROOM).filter(([k, v]) => new RegExp('^' + k + '=' + v + '$', 'm').test(text)).map(([k]) => k);
@@ -40,7 +40,7 @@ test('the test runner gives each file none of the room variables of the shell th
   inRoom(t);
   const env: Record<string, any> = { ...process.env, TEST_SLOTS: '0' };
   delete env.NODE_TEST_CONTEXT;  // or node --test inside this test skips the file
-  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'run.js'), path.join(import.meta.dirname, 'room-env.fixture.js')], { env, encoding: 'utf8', timeout: 60000 });
+  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'run.js'), path.join(import.meta.dirname, 'room-env.fixture.ts')], { env, encoding: 'utf8', timeout: 60000 });
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /room variables: \[\]/);
 });

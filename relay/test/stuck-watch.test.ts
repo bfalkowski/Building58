@@ -11,7 +11,7 @@ process.env.RELAY_STUCK_FILE = path.join(os.tmpdir(), 'stuck-watch-' + process.p
 process.env.RELAY_STUCK_WATCH_HOLD_MS = '30000';
 const saved = [], pending = [];
 let seats = [], board = [];
-const { plant } = require('./fake-module.js');
+const { plant } = require('./fake-module.ts');
 const fake = (name, exports) => plant(name.replace(/^\.\.\//, ''), exports);
 fake('../terminal.js', { leadOf: () => ({ id: 'lead' }), onEnd() {}, all: () => [] });
 fake('../tasks.js', { channels: () => ['t'], list: () => [], events: new (require('events'))() });

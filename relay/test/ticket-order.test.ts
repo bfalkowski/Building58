@@ -9,7 +9,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.js');
+const H = require('./helpers.ts');
 const { boardOrder } = require('../ticket-order.ts');
 
 test('the ticket list comes back in Board order, and ticket.ts list prints it with priorities', async (t) => {
@@ -150,7 +150,7 @@ test('a place with no room left numbers the group again, in its new order', () =
 });
 
 test('a renumber that fails partway puts back what it wrote, and Started tickets are not in the work order', async (t) => {
-  const R = await H.relay({ RELAY_TICKET_STORE: path.join(import.meta.dirname, 'failing-store.js') });
+  const R = await H.relay({ RELAY_TICKET_STORE: path.join(import.meta.dirname, 'failing-store.ts') });
   t.after(R.stop);
   const repo = H.makeRepo(R.home);
   const file = async (title) => (await R.call('POST', '/tickets', { title, repo, priority: 'normal' })).body.ticket.id;

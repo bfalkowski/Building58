@@ -4,7 +4,7 @@
 // level 5, not custom.
 'use strict';
 const assert = require('node:assert');
-const { makeRepo, sleep } = require('../helpers.js');
+const { makeRepo, sleep } = require('../helpers.ts');
 const { office, pageTest } = require('./page.js');
 const test = require('node:test');
 

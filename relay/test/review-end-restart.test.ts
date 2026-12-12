@@ -7,7 +7,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import { execFileSync } from 'child_process';
-const { relay, makeRepo, until, sessionToken } = require('./helpers.js');
+const { relay, makeRepo, until, sessionToken } = require('./helpers.ts');
 
 const RESUME = { RELAY_RESUME: '1', RELAY_WIP_LIMIT: '5' };
 const PR = 'https://github.com/acme/widgets/pull/7';

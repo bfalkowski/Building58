@@ -11,7 +11,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import * as host from '../session-host.ts';
-const { relay, until } = require('./helpers.js');
+const { relay, until } = require('./helpers.ts');
 
 function fakeHost(version) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-old-host-'));
