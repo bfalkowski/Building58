@@ -36,7 +36,7 @@ function firstRank(list, priority, now) {
   const places = groupOf(list, priority).map(placeOf).filter(Number.isFinite);
   return places.length ? Math.min(...places) - STEP : now;
 }
-function placeNear(list, moving, target, after, movable) {
+function placeNear(list, moving, target, after, movable?) {
   const group = groupOf(list, moving.priority || 'normal').filter((t) => t.id !== moving.id && (!movable || movable(t)));
   const at = group.findIndex((t) => t.id === target.id) + (after ? 1 : 0);
   const prev = group[at - 1], next = group[at];

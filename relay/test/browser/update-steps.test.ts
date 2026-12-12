@@ -1,11 +1,9 @@
 // The room bar while Update goes through merges one at a time (office/update.js). The relay's answers
 // to /update are played by the test, since the loop itself is tested at the relay
 // (relay/test/update-steps.test.ts): here, what the page shows, its stop button, and its reload.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import assert from 'node:assert';
 import test from 'node:test';
-const { office, pageTest } = require('./page.ts');
+import { office, pageTest } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

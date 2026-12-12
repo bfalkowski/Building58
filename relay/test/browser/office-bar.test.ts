@@ -2,14 +2,12 @@
 // bar between the title and the scene, not in the Claude Code panel. Settings, its chips, Update and
 // the office-wide notes are there, the session panel's header keeps only the session's own controls,
 // and each chip opens Settings at its own section.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import path from 'path';
 import { makeRepo } from '../helpers.ts';
-const { office, pageTest } = require('./page.ts');
+import { office, pageTest } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

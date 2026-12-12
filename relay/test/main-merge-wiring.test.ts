@@ -1,6 +1,4 @@
 // What the relay does with a push that may be only a merge of main (T-610): skip the review, or let it run.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -12,7 +10,7 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), 'main-merge-wiring-'));
 process.env.RELAY_STATE_DIR = home;
 const PR = 'https://github.com/acme/app/pull/618';
 fs.writeFileSync(path.join(home, 'reviews.json'), JSON.stringify({ c: { prs: {} } }));
-const reviews = require('../reviews.ts');
+const reviews = await import('../reviews.ts');
 
 function repo() {
   const dir = fs.mkdtempSync(path.join(home, 'repo-'));
@@ -54,8 +52,8 @@ test('a fetch that fails falls back to a review, never a skip', async () => {
   assert.deepStrictEqual([rec.mainMerges, rec.head], [undefined, r.reviewed]);
   assert.strictEqual(reviews.ownChangedAt(PR), head);
 });
-const { forPr } = require('../autopilot-plan.ts');
-const mainMerge = require('../main-merge.ts');
+const { forPr } = await import('../autopilot-plan.ts');
+const mainMerge = await import('../main-merge.ts');
 const owed = (r, rec, head, over?) => reviews.owedFollowUps('c', reviews.chOf('c'), { on: true, seen: () => ({ head, at: Date.now() + 1000, open: true }), git: () => over || r.fetchOk });
 const ready = (r) => { reviews.chOf('c').again = true; const rec = fresh(r.reviewed); rec.from = home; rec.reviewedAt = 0; return rec; };
 

@@ -1,13 +1,11 @@
 // GitHub's hourly limit (T-264): one PR lookup is shared, a PR waiting on the person is asked about less, and
 // the relay backs off as the count runs low.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { writeAnswers } = require('./helpers.ts');
+import { writeAnswers } from './helpers.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gh-door-'));
 process.env.FAKE_GH_DIR = dir;
@@ -16,7 +14,7 @@ process.env.RELAY_GH_BUDGET = 'off';
 const PR = 'https://github.com/o/r/pull/7';
 const say = (more) => writeAnswers(dir, JSON.stringify(Object.assign({ prs: { [PR]: { state: 'OPEN', headRefOid: 'abc', statusCheckRollup: [] } } }, more)));
 say({});
-const door = require('../gh.ts');
+const door = await import('../gh.ts');
 const calls = () => (fs.existsSync(path.join(dir, 'calls.log')) ? fs.readFileSync(path.join(dir, 'calls.log'), 'utf8') : '').split('\n').filter((l) => l.startsWith('pr view'));
 
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));

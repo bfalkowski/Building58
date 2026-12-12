@@ -1,13 +1,11 @@
 // #office says when main moves on origin (relay/main-moves.ts). Through a real relay whose Update
 // folder is a clone of a fake origin: a bare repo on disk that the test pushes to.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, sleep } = require('./helpers.ts');
+import { relay, makeRepo, until, sleep } from './helpers.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const push = (src, text) => {

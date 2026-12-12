@@ -2,11 +2,9 @@
 // own overlay, starts it once the room is built, and keeps the camera off the mouse. Without
 // ?trailer the page has none of it. The pictures themselves are checked by eye, with
 // bun run trailer --stills.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import assert from 'node:assert';
 import test from 'node:test';
-const { office, pageTest, until } = require('./page.ts');
+import { office, pageTest, until } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

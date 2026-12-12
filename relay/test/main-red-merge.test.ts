@@ -2,19 +2,17 @@
 // red run started and passed (relay/main-red-plan.ts mergeGate). Other PRs with a merge verdict wait with a line that says so, and
 // merge once main is green. Pure parts on made-up data, then through a real relay with a fake `claude` and a fake `gh`.
 import { pageScript } from '../page-script.ts';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 process.env.RELAY_MAIN_CI_POLL_SECONDS = '0';
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
-const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.ts');
+const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = await import('./helpers.ts');
 const { prBrief } = pageScript('reviews.js');
-const plan = require('../main-red-plan.ts');
-const autopilot = require('../autopilot-plan.ts');
+const plan = await import('../main-red-plan.ts');
+const autopilot = await import('../autopilot-plan.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';

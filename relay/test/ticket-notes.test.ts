@@ -1,14 +1,12 @@
 // T-293: Any session adds a note to a ticket with ticket.ts note. A note never changes the title, body,
 // status, priority or approval. The brief of a ticket that starts carries its notes under a heading, and a
 // ticket with none has the brief it always had. With the GitHub store a note is an issue comment.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import path from 'path';
 import { spawnSync } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.ts');
-const notes = require('../ticket-notes.ts');
+import * as H from './helpers.ts';
+import * as notes from '../ticket-notes.ts';
 
 const PR = 'https://github.com/o/r/pull/7';
 const CLI = path.join(import.meta.dirname, '..', 'ticket.ts');

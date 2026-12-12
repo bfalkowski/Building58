@@ -2,14 +2,12 @@
 // article 9, at an exact version that bun.lock holds. Each library the pages load from a CDN names an exact version and carries its
 // hash, so the browser refuses a CDN file that changed. Each is also in devDependencies at the same
 // version, so bun audit (.github/workflows/audit.yml) checks what the page runs.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import path from 'path';
 
-const { listed, problems, parseLock, lockedVersion } = require('./dependency-policy.ts');
+import { listed, problems, parseLock, lockedVersion } from './dependency-policy.ts';
 
 const REPO = path.join(import.meta.dirname, '..', '..');
 const CDNS = ['cdn.jsdelivr.net', 'unpkg.com', 'cdnjs.cloudflare.com', 'esm.sh', 'cdn.skypack.dev', 'ga.jspm.io'];

@@ -58,7 +58,7 @@ const freePort = () => new Promise<any>((res) => { const s = net.createServer().
 // so a plain rmSync of it fails with ENOTEMPTY (T-140). This tries again, waiting a little longer each time.
 const removeDir = (dir) => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 
-function makeRepo(home, name) {
+function makeRepo(home, name?) {
   const repo = path.join(home, name || 'repo');
   execFileSync('git', ['init', '-q', '-b', 'main', repo]);
   fs.writeFileSync(path.join(repo, 'a.txt'), 'hi\n');
@@ -76,7 +76,7 @@ const withoutRoom = (env) => Object.fromEntries(Object.entries(env).filter(([k])
 // Every test relay uses the same key, so a relay that lost its port to another run (a parallel
 // checkout, or another file here) would let the test talk to that run's relay instead. So the test
 // waits until its own child says it listens on its port, and tries a new port if it lost this one.
-async function relay(extraEnv, existingHome, options?) {
+async function relay(extraEnv?, existingHome?, options?) {
   const home = existingHome || fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-test-')));
   homes.add(home);
   for (let tries = 1; ; tries++) {
@@ -138,7 +138,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   // A relay that ends when no test stopped it is the first thing to know when a later request fails.
   child.on('exit', (code, signal) => { if (!stopping) process.stderr.write('The test relay on port ' + port + ' ended by itself (' + (signal || 'code ' + code) + '). It said:\n' + output + '\n'); });
   // No request waits forever: a relay that stopped answering fails the test, and does not hang it.
-  const call = async (method, p, body, headers?) => {
+  const call = async (method, p, body?, headers?) => {
     const r = await send(base + p, { method, headers: { ...(headers || { Authorization: 'Bearer test-key' }), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30000) });
     return { status: r.status, body: await r.json() };
   };
@@ -164,7 +164,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   // The relay starts a PR's first review by itself (relay/reviews.ts). Before T-54 only the page did, and
   // no test opens a page, so a test gets that only when it asks with autoReview (relay/test/auto-review.test.ts).
   if (env.RELAY_TERMINAL === '1' && !(options && options.autoReview)) await call('POST', '/reviews', { auto: false });
-  const screen = async (id, ms) => {  // what a page that opens this session now sees in ms (300) of reading
+  const screen = async (id, ms?) => {  // what a page that opens this session now sees in ms (300) of reading
     const ctl = new AbortController();
     const r = await send(base + '/terminals/' + id + '/stream', { headers: { Authorization: 'Bearer test-key' }, signal: ctl.signal });
     let text = '';
@@ -225,7 +225,7 @@ function sessionToken(sessionId) {
 // The push of a Dev's new commit as the PR's head, from a task's own checkout. The push hold (relay/push-hold.ts) refuses a push
 // there once a merge verdict is marked, and a test cannot know whether the relay wrote the mark yet, so the push skips the
 // hook. A test of the hold itself pushes with plain git.
-const pushHead = (wt, origin, n) => {
+const pushHead = (wt, origin, n?) => {
   const sh = (...a) => execFileSync('git', a, { cwd: wt, encoding: 'utf8' }).trim();
   sh('push', '-qf', '--no-verify', origin, 'HEAD:refs/pull/' + (n || 7) + '/head');
 };

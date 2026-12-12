@@ -1,12 +1,10 @@
 // The manager's notes on the room page (office/manager-watch.js, the managerNote action): a note goes in Activity,
 // he comes out of his office, walks to the desk it is about and says it in his bubble in plain words, and with no
 // desk to go to he says it at the board. Then he goes back to his desk.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import assert from 'node:assert';
 import test from 'node:test';
-const { office, pageTest, until } = require('./page.ts');
-const { makeRepo, until: waitFor } = require('../helpers.ts');
+import { office, pageTest, until } from './page.ts';
+import { makeRepo, until as waitFor } from '../helpers.ts';
 
 let o;
 test.before(async () => { o = await office(); });

@@ -1,11 +1,9 @@
 // A body over the limit gets the 413 answer, not a reset connection, and the connection closes after it
 // so a client that keeps sending is not read forever (readJson in relay/server.ts).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import net from 'net';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, until } = require('./helpers.ts');
+import { relay, until } from './helpers.ts';
 
 test('a body over the limit is answered with 413 and the connection closes', async (t) => {
   const R = await relay();

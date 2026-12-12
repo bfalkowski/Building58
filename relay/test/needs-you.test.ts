@@ -1,10 +1,8 @@
 // The Needs you route (relay/needs-you.ts) on a real relay with the fake claude: what it lists from the
 // sessions and tasks the relay keeps, and who may read it. The rules for each kind are in needs-you-plan.test.ts.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep, until, sessionToken } = require('./helpers.ts');
+import { relay, makeRepo, sleep, until, sessionToken } from './helpers.ts';
 
 test('the Needs you route', async (t) => {
   const R = await relay({ RELAY_WIP_LIMIT: '5' });

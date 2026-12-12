@@ -4,11 +4,9 @@
 // card, dial or tile with no text and not on the list fails here, and a card on the list that gains a text
 // fails too, so the list only gets shorter. The icon opens a panel with the four parts, and Escape, a second click
 // and a click outside close it.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { office, pageTest } = require('./page.ts');
+import { office, pageTest } from './page.ts';
 
 const PENDING = [
   'card:improving', 'card:moves', 'card:wakes', 'card:traces', 'card:dora', 'card:findings', 'card:refused', 'card:leftovers',

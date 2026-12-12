@@ -1,8 +1,6 @@
 // The room runs on Bun (docs/constitution.md article 9, ticket 1386). Started on Node, the relay says so and stops, as the supervisor
 // or as the relay itself. The relay and its session host run on the supervisor's Bun. A relay on Bun reaches other hosts through the egress proxy,
 // because it asks them with fetch only.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import net from 'net';
 import os from 'os';
@@ -12,7 +10,7 @@ import { execFileSync, spawn } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
 import * as proxy from '../egress-proxy.ts';
-const { relay, withoutRoom, bun, node, ROOT } = require('./helpers.ts');
+import { relay, withoutRoom, bun, node, ROOT } from './helpers.ts';
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-test-')));
 const BUN = bun();

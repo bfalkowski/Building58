@@ -4,14 +4,12 @@
 // the whole wait, and the Dev sat idle until the restart at 16:28. T-266 waited 54 minutes the same
 // way. Now only the restart itself holds a task's brief, as it does a reviewer's first prompt (T-147).
 // Through a real relay, with a fake claude.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, sleep } = require('./helpers.ts');
+import { relay, makeRepo, until, sleep } from './helpers.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const commit = (cwd, file, text, message) => {

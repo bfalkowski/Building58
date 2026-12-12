@@ -1,11 +1,9 @@
 // The Needs you panel on the Floor (office/needs-you.js; page.js, WebGL off): it says plainly when nothing
 // needs the person, shows the count and a line for each thing that does, and a click opens that session.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import { makeRepo, sleep } from '../helpers.ts';
-const { office, pageTest } = require('./page.ts');
+import { office, pageTest } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

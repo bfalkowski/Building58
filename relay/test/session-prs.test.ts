@@ -1,13 +1,11 @@
 // Review news for the PR of a session with no task, such as one from Add worker (relay/session-prs.ts,
 // relay/pr-comments.ts, T-293): a real relay, a fake claude, and a fake gh.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, writeAnswers } = require('./helpers.ts');
+import { relay, makeRepo, until, writeAnswers } from './helpers.ts';
 
 const NEWS = /GOT\[[^\]a-z]{0,8}There is news on your pull request/g;
 const pr = (n) => 'https://github.com/o/r/pull/' + n;

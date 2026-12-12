@@ -1,10 +1,8 @@
 // Dismissing an item on Needs you (relay/needs-dismissed.ts): it stays gone while its cause is the same, and
 // comes back when the cause changes. A manager note must name a key or ids, and leaves when they close.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.ts');
+import * as H from './helpers.ts';
 
 const GET = 'GET', POST = 'POST';
 test('a manager note leaves when its ticket closes, is refused with no key or ids, and a dismissed one returns only on a new cause', async (t) => {

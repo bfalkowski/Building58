@@ -1,8 +1,6 @@
 // Failure modes counted from a Dev's transcript (relay/trace-modes.ts, read through relay/seat-steps.ts), kept per
 // Dev session (relay/metrics-plan.ts noteTrace and tracesOf), and read back from the transcripts of past sessions
 // through the ticket history (relay/metrics.ts backfillTraces), on a real relay.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
@@ -11,8 +9,8 @@ import path from 'path';
 import * as seatSteps from '../seat-steps.ts';
 import * as plan from '../metrics-plan.ts';
 import * as traceModes from '../trace-modes.ts';
-const { relay, until } = require('./helpers.ts');
-const { writeTranscript } = require('./transcript.fixture.ts');
+import { relay, until } from './helpers.ts';
+import { writeTranscript } from './transcript.fixture.ts';
 
 const ID = '3d8cf4d9-6a61-47bc-b672-74f78023adfd';
 const user = (content) => ({ type: 'user', message: { role: 'user', content } });

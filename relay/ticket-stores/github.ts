@@ -479,7 +479,7 @@ function open(options) {
       else if (Date.now() - c.listedAt > TTL_NOW()) refresh(project, repo).catch((e) => console.error('Ticket store (github): ' + e.message));
       return sorted(c);
     },
-    async get(project, id, options) {
+    async get(project, id, options?) {
       const repo = repoOf(project);
       if (!repo || !isNumber(id)) return null;
       const c = cacheOf(project);
@@ -546,7 +546,7 @@ function open(options) {
       issue = await api('GET', '/repos/' + repo + '/issues/' + issue.number);
       return keep(project, ticketOf(issue, await blockersOf(repo, issue), await notesOf(repo, issue)));
     },
-    async update(project, id, changes, options) {
+    async update(project, id, changes, options?) {
       const repo = repoOf(project);
       if (!repo || !isNumber(id)) return null;
       return written(project, id, changes, () => write(project, repo, id, changes, !!(options && options.person)));

@@ -2,16 +2,14 @@
 // relay/api-routes.json by relay/openapi.ts. These tests keep it true: the file is what the build
 // makes, it is well formed, each route in it answers on a real relay, and real answers fit their
 // schemas (docs/constitution.md, article 15).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import path from 'path';
 import { build, render, VERSION, OUT, PAGE } from '../openapi.ts';
-const { relay, makeRepo, until, sessionToken } = require('./helpers.ts');
+import { relay, makeRepo, until, sessionToken } from './helpers.ts';
 const agentHeaders = (token) => ({ 'X-Office-Token': token });
-const api = require('../api-schemas.ts');
+const api = await import('../api-schemas.ts');
 
 const routes = () => JSON.parse(fs.readFileSync(PAGE, 'utf8'));
 const spec = () => JSON.parse(fs.readFileSync(OUT, 'utf8'));

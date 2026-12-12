@@ -1,12 +1,10 @@
 // At its daily merge limit Autopilot starts nothing, and says why: one idle line beside the switch and one
 // note. Raising Merges a day clears the line and it starts the ticket.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, sleep } = require('./helpers.ts');
+import { relay, makeRepo, until, sleep } from './helpers.ts';
 
 test('at the daily merge limit Autopilot says why, once, and clears it when the limit is raised', async (t) => {
   const env = { RELAY_AUTOPILOT_TICK_MS: '200' };

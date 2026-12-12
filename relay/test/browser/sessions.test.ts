@@ -3,15 +3,13 @@
 // deletes files git ignores with no question. A reviewer that could not start says so, and the panel's refresh does not
 // replace that before you can read it. Keys go over the WebSocket (T-648) unless it is refused, and then by
 // POST /terminals/{id}/input, so the tests of that fallback make the relay refuse the stream, as refuseStream does.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import { makeRepo } from '../helpers.ts';
-const { office, pageTest, screenText, errorsBut } = require('./page.ts');
+import { office, pageTest, screenText, errorsBut } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

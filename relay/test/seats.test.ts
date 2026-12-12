@@ -1,8 +1,6 @@
 // Who sits where, from relay/seats.ts, and what a session's job does to its title, from office/seats.js.
 // The relay decides the seats, saves them with its sessions and sends them in GET /terminals.
 import { pageScript } from '../page-script.ts';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
@@ -11,7 +9,7 @@ import path from 'path';
 import { seatAll, nameAll, plainName } from '../seats.ts';
 const roster = pageScript('roster.js');
 const { noteWork } = pageScript('seats.js');
-const { relay, makeRepo, until } = require('./helpers.ts');
+const { relay, makeRepo, until } = await import('./helpers.ts');
 
 // The room's nine desks: the Lead's, then eight others in the roster's order.
 const OTHERS = ['priya', 'marcus', 'june', 'theo', 'ines', 'sam', 'kai', 'noor'];

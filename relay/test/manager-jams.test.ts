@@ -1,12 +1,10 @@
 // The manager's jam review (relay/manager-jams.ts, relay/manager-jams-plan.ts): a kind of jam logged three times in a day
 // becomes one ticket labelled manager with the jams as evidence, and the next jams of that kind go on that ticket as a note.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.ts');
-const plan = require('../manager-jams-plan.ts');
-const jamsMod = require('../manager-jams.ts');
+import * as H from './helpers.ts';
+import * as plan from '../manager-jams-plan.ts';
+import * as jamsMod from '../manager-jams.ts';
 
 const NOW = Date.parse('2026-11-25T12:00:00.000Z');
 const jam = (kind, minutesAgo, by?) => ({ at: new Date(NOW - minutesAgo * 60000).toISOString(), kind, ticket: null, pr: null, since: null, fix: 'Fixed by hand.', by: by || 'you' });
@@ -38,16 +36,16 @@ test('jams signed Lead or room, such as a shared failure channel, are records li
 
 test('one ticket for a cause: file it, add new jams to it, file again only when its fix is done and the jams come back', () => {
   const burst = plan.bursts([jam('flake-blocks', 10), jam('flake-blocks', 20), jam('flake-blocks', 30)], NOW)[0];
-  assert.deepStrictEqual(plan.decide(burst, undefined, undefined, NOW), { act: 'file', earlier: null });
+  assert.deepStrictEqual(plan.decide(burst, undefined, undefined), { act: 'file', earlier: null });
   const cause = { kind: 'flake-blocks', ticket: '9', seen: burst.jams.map((j) => j.at) };
-  assert.deepStrictEqual(plan.decide(burst, cause, 'triage', NOW), { act: 'none' });
+  assert.deepStrictEqual(plan.decide(burst, cause, 'triage'), { act: 'none' });
   const more = plan.bursts([jam('flake-blocks', 1)].concat(burst.jams), NOW)[0];
-  assert.strictEqual(plan.decide(more, cause, 'ready', NOW).act, 'add');
-  assert.deepStrictEqual(plan.decide(more, cause, 'rejected', NOW), { act: 'none' }, 'the person said no');
-  assert.deepStrictEqual(plan.decide(more, cause, 'done', NOW), { act: 'none' }, 'one new jam after the fix is not three');
+  assert.strictEqual(plan.decide(more, cause, 'ready').act, 'add');
+  assert.deepStrictEqual(plan.decide(more, cause, 'rejected'), { act: 'none' }, 'the person said no');
+  assert.deepStrictEqual(plan.decide(more, cause, 'done'), { act: 'none' }, 'one new jam after the fix is not three');
   const back = plan.bursts([jam('flake-blocks', 1), jam('flake-blocks', 2), jam('flake-blocks', 3)].concat(burst.jams), NOW)[0];
-  assert.deepStrictEqual(plan.decide(back, cause, 'done', NOW), { act: 'file', earlier: '9' });
-  assert.deepStrictEqual(plan.decide(burst, cause, 'done', NOW), { act: 'none' }, 'the same jams after the fix are not news');
+  assert.deepStrictEqual(plan.decide(back, cause, 'done'), { act: 'file', earlier: '9' });
+  assert.deepStrictEqual(plan.decide(burst, cause, 'done'), { act: 'none' }, 'the same jams after the fix are not news');
   const t = plan.ticketOf(more, 'Flaky test blocks', '9');
   assert.match(t.title, /^Find why "Flaky test blocks" jams keep happening$/);
   assert.match(t.body, /4 jams of the kind/);

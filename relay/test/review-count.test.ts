@@ -1,6 +1,4 @@
 // One count of automatic reviews serves the review starter and Autopilot (relay/reviews.ts).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -16,7 +14,7 @@ fs.writeFileSync(path.join(home, 'reviews.json'), JSON.stringify({
   c: { prs: { [PR]: rec({ count: 6, waits: true }), [at(1)]: rec({ failed: 'it broke' }), [at(2)]: rec({ count: 6, first: { from: '/x' } }), [at(3)]: rec({ count: 6, pending: { from: '/x' } }), [at(4)]: rec({ count: 6 }) } },
   off: { auto: false, prs: { [PR]: rec() } },
 }));
-const reviews = require('../reviews.ts');
+const reviews = await import('../reviews.ts');
 
 test('a PR at 6 of 6 has no review to wait for, and a hand-back gives it one more', () => {
   assert.strictEqual(reviews.noReview('c', PR), 'it is out of automatic reviews');

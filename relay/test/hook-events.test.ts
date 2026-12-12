@@ -1,12 +1,10 @@
 // The installed hook settings name every event the relay's noteHook handles.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
-const { ROOT, bun } = require('./helpers.ts');
+import { ROOT, bun } from './helpers.ts';
 
 const handled = () => {
   const src = fs.readFileSync(path.join(ROOT, 'relay', 'terminal.ts'), 'utf8');

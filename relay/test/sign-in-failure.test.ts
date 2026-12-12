@@ -2,8 +2,6 @@
 // relay/terminal.ts checkSignIn): nine sessions failing at once give one pause with no reset time and one
 // Needs you line, and a session that only prints the words in a file gives none. The wording is taken from
 // real transcripts and screens of this room.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -13,10 +11,10 @@ import assert from 'node:assert';
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-sign-in-')));
 Object.assign(process.env, { RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'), RELAY_SETTINGS_FILE: path.join(home, 'settings.json'), RELAY_PAUSE_FILE: path.join(home, 'pause.json'), RELAY_JAMS_FILE: path.join(home, 'jams.json'), RELAY_STATE_DIR: home });
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
-const plan = require('../pause-plan.ts');
-const pause = require('../pause.ts');
-const terminal = require('../terminal.ts');
-const { listOf } = require('../needs-you-plan.ts');
+const plan = await import('../pause-plan.ts');
+const pause = await import('../pause.ts');
+const terminal = await import('../terminal.ts');
+const { listOf } = await import('../needs-you-plan.ts');
 
 const SCREEN = '\x1b[2K  ⎿  Not logged in · Please run /login\r\n\r\n❯ Once fixed, resend your message';
 const LINE = (extra?) => JSON.stringify(Object.assign({ type: 'assistant', timestamp: new Date().toISOString(), message: { content: [{ type: 'text', text: 'Please run /login · API Error: 401 Invalid bearer token' }] }, error: 'authentication_failed', isApiErrorMessage: true, apiErrorStatus: 401, apiErrorType: 'authentication_error' }, extra));

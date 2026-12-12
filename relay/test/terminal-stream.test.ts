@@ -1,11 +1,9 @@
 // A page that opens a session's stream gets each piece of output once, even when it opens while the
 // relay is still holding the newest output for its next batch.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, sleep, until } = require('./helpers.ts');
-const { REPLAY } = require('../replay.ts');
+import { relay, sleep, until } from './helpers.ts';
+import { REPLAY } from '../replay.ts';
 
 test('output that is waiting for its batch when a page opens the stream is shown once', async (t) => {
   const R = await relay({ RELAY_OUT_BATCH_MS: '600' });  // the batch is about 16 ms, too short to open a stream inside it on purpose

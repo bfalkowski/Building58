@@ -3,15 +3,13 @@
 // never a session the Floor calls not safe, and only the two kinds its brief names: an automatic
 // reviewer that has posted, and a Dev whose PR merged or whose task is Done, with its work pushed.
 import { pageScript } from '../page-script.ts';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers } = require('./helpers.ts');
+import { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers } from './helpers.ts';
 
 const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 const PR = 'https://github.com/acme/widgets/pull/7';

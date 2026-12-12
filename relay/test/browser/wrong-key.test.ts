@@ -1,10 +1,8 @@
 // A page opened with a key that is not the relay's says so plainly, under the room bar, and hides
 // Update, which could only fail. The relay's own answer tells a wrong key from a missing one.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { office, pageTest } = require('./page.ts');
+import { office, pageTest } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

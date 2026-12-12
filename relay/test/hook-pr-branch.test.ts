@@ -1,7 +1,5 @@
 // A hook's PR link becomes a task's PR only when the PR's head is the task's branch. A second gh pr create
 // from another branch, or a link to someone else's PR that the session prints, is left to findPrs (718).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -21,8 +19,8 @@ fs.mkdirSync(repo);
 execFileSync('git', ['init', '-q'], { cwd: repo });
 const task = (id) => ({ id, title: 'Work', state: 'building', pr: null, repo, branch: 'task/mine', owner: { terminal: 't-' + id, sessionId: 'session-' + id }, history: [] });
 fs.writeFileSync(process.env.RELAY_TASKS_FILE, JSON.stringify({ test: [task('aaaaaa'), task('bbbbbb'), task('cccccc'), task('dddddd'), task('eeeeee'), task('ffffff')] }));
-const tasks = require('../tasks.ts');
-const { writeAnswers } = require('./helpers.ts');
+const tasks = await import('../tasks.ts');
+const { writeAnswers } = await import('./helpers.ts');
 const link = (n) => 'https://github.com/o/r/pull/' + n;
 writeAnswers(ghDir, JSON.stringify({ prs: {
   [link(1)]: { headRefName: 'task/mine', isCrossRepository: false },

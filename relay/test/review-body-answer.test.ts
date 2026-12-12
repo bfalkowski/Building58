@@ -2,15 +2,13 @@
 // no follow-up review started, because only a PR comment counted as an answer without a push. A body edit now owes
 // the same follow-up review of the same commit.
 import { pageScript } from '../page-script.ts';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, writeAnswers } = require('./helpers.ts');
+import { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, writeAnswers } from './helpers.ts';
 const { prBrief } = pageScript('reviews.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();

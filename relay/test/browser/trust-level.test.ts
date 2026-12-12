@@ -2,12 +2,10 @@
 // two switches on, Let the Lead move the board and Let the Lead stop sessions, and the relay narrows them
 // while Autopilot is on (relay/test/level-5-lead.test.ts). Level 5 needs no Lead, so with none it is still
 // level 5, not custom.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import assert from 'node:assert';
 import { makeRepo, sleep } from '../helpers.ts';
-const { office, pageTest } = require('./page.ts');
-const test = require('node:test');
+import { office, pageTest } from './page.ts';
+import test from 'node:test';
 
 let o;
 test.before(async () => { o = await office(); });

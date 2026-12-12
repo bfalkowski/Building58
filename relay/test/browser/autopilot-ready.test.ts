@@ -1,12 +1,10 @@
 // T-214 on the room page (relay/test/browser/page.ts, WebGL off): when a PR that only a person merges is
 // ready for the merge, the page says so once for each head, also after a reload. The relay's side, which
 // sets ready, is in relay/test/autopilot.test.ts. Here the page reads an Autopilot view with a ready PR in it.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import assert from 'node:assert';
 import { sleep } from '../helpers.ts';
-const { office, pageTest } = require('./page.ts');
-const test = require('node:test');
+import { office, pageTest } from './page.ts';
+import test from 'node:test';
 
 let o;
 test.before(async () => { o = await office(); });

@@ -1,13 +1,11 @@
 // The stream for keys, GET /terminals/{id}/keys (T-648): keys sent over a WebSocket reach the session, and the
 // route keeps the checks of the others: the relay key, this computer, the room page's own origin.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import http from 'http';
 import crypto from 'crypto';
 import net from 'net';
-const { relay, until } = require('./helpers.ts');
+import { relay, until } from './helpers.ts';
 
 const OPEN = (port, path, headers) => new Promise<any>((resolve) => {
   const req = http.request({ host: '127.0.0.1', port, path, headers: { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': crypto.randomBytes(16).toString('base64'), ...headers } });

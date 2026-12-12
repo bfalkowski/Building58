@@ -1,13 +1,11 @@
 // A Dev files a ticket with a priority and a kind. All the follow-ups of one PR go in one ticket
 // titled "Follow-ups of PR <n>", priority low. A second one is refused with the first one's id.
 // The person, the PM and other sessions keep the defaults.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { spawnSync } from 'child_process';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.ts');
+import * as H from './helpers.ts';
 
 test('a Dev files with a priority and a kind, and one follow-ups ticket for each PR', async (t) => {
   const R = await H.relay({});

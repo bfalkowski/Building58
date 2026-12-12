@@ -4,16 +4,14 @@
 // idle Dev whose PR waits on a review, the longest idle first. It never stops the Lead, a session in a turn, or
 // one with text typed in its prompt. When it can stop none, Needs you names the wait.
 // Through a real relay with a fake claude, as relay/test/auto-review.test.ts.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import os from 'os';
-const { relay, makeRepo, removeDir, until, sleep, writeAnswers } = require('./helpers.ts');
-const { forReview } = require('../stop-verdict.ts');
+import { relay, makeRepo, removeDir, until, sleep, writeAnswers } from './helpers.ts';
+import { forReview } from '../stop-verdict.ts';
 
 const DESKS = 6;
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();

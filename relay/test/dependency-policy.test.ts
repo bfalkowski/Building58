@@ -1,11 +1,9 @@
 // The dependency policy (docs/constitution.md article 9): each runtime dependency is named in the
 // constitution, at an exact version that bun.lock holds. These tests run the check on small
 // examples, so a package that is not on the list fails here before it fails in review.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { listed, problems, parseLock, lockedVersion } = require('./dependency-policy.ts');
+import { listed, problems, parseLock, lockedVersion } from './dependency-policy.ts';
 
 const ARTICLE = [
   '### 8. Something else', '', '- `ignored` not in article 9', '',

@@ -2,14 +2,12 @@
 // The task ends at once (slot and desk free, session ended) and a not-needed jam is logged. The ticket stays started
 // with a close proposal until the person, or the PM at PM trust Close and merge, approves it. Anyone else, and a commit
 // that is not on main, get a refusal. A decline puts the task back.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync, spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.ts');
+import * as H from './helpers.ts';
 
 const git = (repo, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: repo, encoding: 'utf8' }).trim();
 

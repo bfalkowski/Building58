@@ -1,14 +1,12 @@
 // The Improving card's week-by-week numbers (relay/improving-plan.ts), from a small set of made-up merges,
 // findings, jams and red spells, and the file that keeps them across a restart (relay/metrics.ts).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import * as plan from '../improving-plan.ts';
-const { relay, until } = require('./helpers.ts');
+import { relay, until } from './helpers.ts';
 
 const DAY = 86400000;
 const NOW = Date.parse('2026-12-03T12:00:00.000Z');

@@ -1,8 +1,6 @@
 // A hook's PR link becomes a task's PR only when its owner and repo are one of the task repo's GitHub
 // remotes. A test that runs gh pr create against a fake gh, inside the Dev's session, prints
 // https://github.com/acme/widgets/pull/7, and that is not the task's PR (T-266).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -38,7 +36,7 @@ fs.writeFileSync(fakeSsh, '#!/bin/sh\necho "hostname github.com"\n', { mode: 0o7
 process.env.RELAY_SSH_CMD = fakeSsh;
 git(tasksOf[3].repo, 'config', 'url.https://github.com/bfalkowski/Building58.git.insteadOf', 'widgets-mirror:main');
 fs.writeFileSync(process.env.RELAY_TASKS_FILE, JSON.stringify({ test: tasksOf }));
-const tasks = require('../tasks.ts');
+const tasks = await import('../tasks.ts');
 const logged = [];
 tasks.begin({ log: (m) => logged.push(m) });
 const REAL = 'https://github.com/bfalkowski/Building58/pull/320';

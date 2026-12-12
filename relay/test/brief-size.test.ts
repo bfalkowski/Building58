@@ -4,8 +4,6 @@
 // It measures the brief with no skills and no standing rules, in an empty state folder. A live room adds
 // the Dev's skills (relay/skills.ts) and up to 10 standing rules (relay/rules.ts), so a brief there can be
 // several KB longer than this number.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -15,8 +13,8 @@ import assert from 'node:assert';
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-brief-size-')));
 Object.assign(process.env, { HOME: home, RELAY_STATE_DIR: home });
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
-const tasks = require('../tasks.ts');
-const { PASTE_FROM } = require('../typed.ts');
+const tasks = await import('../tasks.ts');
+const { PASTE_FROM } = await import('../typed.ts');
 
 const BUDGET = 9000;
 const worktree = path.join(import.meta.dirname, '..', '..');

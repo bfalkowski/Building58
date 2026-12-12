@@ -1,14 +1,12 @@
 // Each role's model and skills in Settings on the room page (relay/test/browser/page.ts, WebGL off):
 // a model box saves what you type, and a skills list says which skills are not found here.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
-const { office, pageTest } = require('./page.ts');
-const { makeRepo, until } = require('../helpers.ts');
+import { office, pageTest } from './page.ts';
+import { makeRepo, until } from '../helpers.ts';
 
 let o;
 test.before(async () => { o = await office({ env: { CLAUDE_CONFIG_DIR: path.join(os.tmpdir(), 'no-claude-' + process.pid) } }); });

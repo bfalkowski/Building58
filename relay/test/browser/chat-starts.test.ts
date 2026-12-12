@@ -1,10 +1,8 @@
 // A relay start that the relay folded into the last start post shows on the page without a reload: the page
 // drops the old line and shows the new one (office/chat.js), in a browser (relay/test/browser/page.ts), with WebGL off.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { office, pageTest, errorsBut } = require('./page.ts');
+import { office, pageTest, errorsBut } from './page.ts';
 
 let o;
 test.before(async () => { o = await office({}); });

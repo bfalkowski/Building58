@@ -1,11 +1,9 @@
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import { spawnSync } from 'child_process';
-const { relay, until, ROOT, bun } = require('./helpers.ts');
+import { relay, until, ROOT, bun } from './helpers.ts';
 
 // With the room hooks in ~/.claude/settings.json, the panel adds no hooks of its own, so the hook
 // learns its channel only from OFFICE_CHANNEL. Before T-28 the relay never set it, and the hook fell

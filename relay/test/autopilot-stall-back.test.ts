@@ -4,15 +4,13 @@
 // until they merged it at 18:30Z.
 // Through a real relay, with a fake claude and a fake gh.
 import { pageScript } from '../page-script.ts';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, writeAnswers } = require('./helpers.ts');
+import { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, writeAnswers } from './helpers.ts';
 const { prBrief } = pageScript('reviews.js');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -215,7 +213,7 @@ test('a card the person moved after the park stays with them when the task moves
 
 // The reason a task with no PR goes to Waiting on you counts the Dev's idle time from its last hook, or
 // from when its session started if it never sent one, never from now.
-const { noPrWhy } = require('../nudge.ts');
+const { noPrWhy } = await import('../nudge.ts');
 
 const now = Date.parse('2026-11-08T17:25:00Z');
 const task = { id: 'task-1' };

@@ -1,19 +1,17 @@
 // Ticket 615: the round-3 gate through a real relay with a fake claude and a fake gh. A review that is the PR's
 // third and says fix goes to the Lead (technical) and the PM (functional), one saved message for each finding. An
 // answer is kept, and a session that does not own the finding is refused.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.ts');
-const { findingsOf, askText, fixText, gatedVerdict } = require('../round-gate.ts');
-const { forReviewed } = require('../autopilot-plan.ts');
-const { nextMove } = require('../pr-watch-plan.ts');
-const { tokenReaches } = require('../token-routes.ts');
+import { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } from './helpers.ts';
+import { findingsOf, askText, fixText, gatedVerdict } from '../round-gate.ts';
+import { forReviewed } from '../autopilot-plan.ts';
+import { nextMove } from '../pr-watch-plan.ts';
+import { tokenReaches } from '../token-routes.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';

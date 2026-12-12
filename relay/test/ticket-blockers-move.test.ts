@@ -1,11 +1,9 @@
 // T-257: when the person approves a replace or merge, or rejects a ticket as replaced, they may move the
 // tickets that wait on it to the replacing tickets. Without that, they keep waiting on a rejected ticket.
 // "Replaced" is one thing: a ticket rejected with closedAs "replaced" and closedFor. There is no mark.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.ts');
+import * as H from './helpers.ts';
 
 test('the person may move the blockers of a replaced or merged ticket', async (t) => {
   const R = await H.relay({});

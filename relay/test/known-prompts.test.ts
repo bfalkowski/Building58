@@ -3,12 +3,10 @@
 // menu it does not know is never answered: it shows in Needs you, with its words, once it has been open
 // RELAY_MENU_WAIT_MS (5 minutes by default). Seen on 2026-11-25: four Devs sat for an hour behind
 // "Teach auto mode about your environment?", and nobody could see why.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, sleep } = require('./helpers.ts');
-const known = require('../known-prompts.ts');
+import { relay, makeRepo, until, sleep } from './helpers.ts';
+import * as known from '../known-prompts.ts';
 
 const POINTER = /GOT\[[^\]a-z]{0,8}The room chat board has/;
 const SCREEN = 'Teachautomodeaboutyourenvironment?❯1.Yes2.Notnow3.Don\'tshowagain';

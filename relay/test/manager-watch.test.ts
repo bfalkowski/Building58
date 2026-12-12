@@ -1,13 +1,11 @@
 // The manager's watch through a real relay (relay/manager-watch.ts): a sign of stuck work becomes one note and one
 // ticket in Triage labelled manager, never a second while the problem lasts, and the watch changes nothing it reads.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-const { relay, makeRepo, until, removeDir, writeAnswers } = require('./helpers.ts');
+import { relay, makeRepo, until, removeDir, writeAnswers } from './helpers.ts';
 
 const ENV = { RELAY_MANAGER_WATCH_SECONDS: '1', RELAY_MANAGER_BUILDING_MS: '100', RELAY_MANAGER_SLOT_MS: '100', RELAY_MANAGER_BRIEF_MS: '3600000' };
 

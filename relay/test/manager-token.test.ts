@@ -1,11 +1,9 @@
 // The manager session's token (relay/token-routes.ts, relay/manager-watch.ts): it reaches the watch, the brake, the jam log,
 // the metrics, filing and noting tickets and the chat board, and gets 403 for anything else. It lowers the trust level one
 // step while the person allows it, and has no way to raise it.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.ts');
+import * as H from './helpers.ts';
 
 const GET = 'GET', POST = 'POST';
 test('the manager\'s token reaches the watch and the brake, and gets 403 for the rest', async (t) => {

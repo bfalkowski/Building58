@@ -1,15 +1,13 @@
 // About this room (relay/about.ts): GET /about answers each group, from made-up git, image, cgroup and
 // /proc data in collect(), and from a real relay for the person. A session's token gets 401, a page from
 // another site gets 403, and the answer holds no key.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { collect, startOf } from '../about.ts';
-const { relay, makeRepo, sessionToken, until } = require('./helpers.ts');
+import { relay, makeRepo, sessionToken, until } from './helpers.ts';
 
 const FAKE_ANTHROPIC = ['sk', 'ant', 'api03', 'secret'.repeat(4)].join('-');
 const FAKE_GITHUB = 'ghs' + '_' + 'abcdefghijklmnopqrstuvwxyz0123';

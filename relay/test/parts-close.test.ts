@@ -1,13 +1,11 @@
 // Through a real relay with a fake claude and a fake gh: a task whose merged PR says "part 1 of 2"
 // leaves its ticket started until the later part is a ticket, then the ticket closes.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, until, makeRepo, removeDir, writeAnswers } = require('./helpers.ts');
+import { relay, until, makeRepo, removeDir, writeAnswers } from './helpers.ts';
 
 const PR = 'https://github.com/o/r/pull/7';
 

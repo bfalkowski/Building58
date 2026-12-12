@@ -38,7 +38,7 @@ function write(loop) {
 }
 function clear() { try { fs.unlinkSync(FILE()); return true; } catch (e) { return false; } }
 
-function resume(loop, { loaded, back, now }) {
+function resume(loop, { loaded, back = undefined, now }) {
   if (!loop) return { go: 'none' };
   const step = loop.steps[loop.at];
   if (!step) return { go: 'drop', why: 'it had no step left' };

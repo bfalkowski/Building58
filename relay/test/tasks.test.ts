@@ -1,11 +1,9 @@
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import { execFileSync } from 'child_process';
-const { relay, makeRepo, sleep, until, ROOT } = require('./helpers.ts');
+import { relay, makeRepo, sleep, until, ROOT } from './helpers.ts';
 
 test('tasks', async (t) => {
   const R = await relay(), { call, screen } = R, repo = makeRepo(R.home);

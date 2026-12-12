@@ -1,12 +1,10 @@
 // The person moves a started ticket with no task, a ghost, back to Ready.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.ts');
+import * as H from './helpers.ts';
 
 const PR = 'https://github.com/o/r/pull/9';
 const makeGhost = {

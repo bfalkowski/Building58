@@ -1,13 +1,11 @@
 // The Board in its own tab (T-13): the rules both pages draw with (office/board-model.js), and the
 // page itself, which must poll and never hold a stream, since the room page already holds them.
 import { pageScript } from '../page-script.ts';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import path from 'path';
-const { relay } = require('./helpers.ts');
+import { relay } from './helpers.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');

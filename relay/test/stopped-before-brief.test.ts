@@ -5,14 +5,12 @@
 // them as stuck at 19:28 and 20:20, and each task noted "the session ended first". T-299 now types a
 // task's brief while an update waits. This test stops the Dev at that point and checks that its brief
 // had gone in. Through a real relay, with a fake claude.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until } = require('./helpers.ts');
+import { relay, makeRepo, until } from './helpers.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const commit = (cwd, file, text, message) => {
