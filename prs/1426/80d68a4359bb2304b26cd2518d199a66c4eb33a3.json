@@ -1,0 +1,322 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "ca07937a6d813155f3b0ee55508b24d2191d33fc26b10c6b6ef188102457e502"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1426,
+  "base": "a633a938f27570f6a086e159d2b279f72a9544ab",
+  "head": "80d68a4359bb2304b26cd2518d199a66c4eb33a3",
+  "classification": {
+    "kinds": [
+      "code",
+      "docs",
+      "needs-you",
+      "relay-tests",
+      "test-helpers"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 1977,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 1977,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 1057686
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "openapi",
+        "run": "bun install --frozen-lockfile --ignore-scripts && bun relay/test/run.js relay/test/openapi.test.js"
+      },
+      "kinds": [
+        "docs"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/openapi/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 3858
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/autopilot-plan.test.js",
+          "relay/test/base-ref.test.js",
+          "relay/test/commonjs-left.test.js",
+          "relay/test/coo.test.js",
+          "relay/test/github-pass.test.js",
+          "relay/test/handover-clears-wiring.test.js",
+          "relay/test/helpers.js",
+          "relay/test/lead-commands.test.js",
+          "relay/test/left-out-grace.test.js",
+          "relay/test/main-merge-wiring.test.js",
+          "relay/test/owed-first.test.js",
+          "relay/test/pm-check-keeps.test.js",
+          "relay/test/pr-comments.test.js",
+          "relay/test/pr-url-forms.test.js",
+          "relay/test/red-ci-lift.test.js",
+          "relay/test/review-count.test.js",
+          "relay/test/review-desk-order.test.js",
+          "relay/test/review-empty.test.js",
+          "relay/test/review-held-owed.test.js",
+          "relay/test/review-owed.test.js",
+          "relay/test/reviews-starting.test.js",
+          "relay/test/reviews-waiting.test.js",
+          "relay/test/self-review.test.js"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/commonjs-left.test.js > the relay has no more CommonJS files than LEFT, and LEFT comes down when it has fewer",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/github-pass.test.js > Autopilot, PR comments, the PR watch and chat ask the pass, not their own gh pr view",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/lead-commands.test.js > hand-back takes only a task Autopilot handed over for a reason the Lead may give back",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/owed-first.test.js > firstReviews holds a first review for an owed Dev while a desk is free, and starts it with none owed",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/pm-check-keeps.test.js > a check still counts as a start in progress after the PM answers, until Autopilot takes the answer",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/review-desk-order.test.js > deskQueue leaves out a follow-up that has to wait for its Dev or for notBefore",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/review-empty.test.js > after an empty review a new one starts once, and a second empty one fails the PR to the person",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/review-held-owed.test.js > a follow-up review held for CI is owed; a held first review is not (PR 445)",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/review-owed.test.js > an owed follow-up review is owed to Autopilot, the card and Needs you say so, and nothing waits on the person",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/reviews-starting.test.js > a review whose checkout is being made is listed as starting until it ends",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/reviews-waiting.test.js > a failed, held or person-owned review does not wait to start; a free one does",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/autopilot-plan.test.js > a Dev who merged main, and whose PR conflicts again because main moved, is asked again and not counted as failing (T-419)",
+          "relay/test/autopilot-plan.test.js > a PR only a person merges says where it is, and ready only when Autopilot would merge it",
+          "relay/test/autopilot-plan.test.js > a card moved back after main kept moving starts the count of merges of main over (T-419)",
+          "relay/test/autopilot-plan.test.js > a code-only PR merges while the grouped wording PR waits for the person",
+          "relay/test/autopilot-plan.test.js > a conflict brings the Dev back whatever review is owed (T-529)",
+          "relay/test/autopilot-plan.test.js > a conflict names the task's base, and main when the base is not given",
+          "relay/test/autopilot-plan.test.js > a conflicting PR with no review yet asks its Dev to merge main, since no review starts on a conflict (T-529)",
+          "relay/test/autopilot-plan.test.js > a fix verdict or a conflict whose Dev is not running brings the Dev back",
+          "relay/test/autopilot-plan.test.js > a merge pulls into the relay folder only when the merged PR is in the relay's own repo",
+          "relay/test/autopilot-plan.test.js > a merge pulls into the relay folder when the task is in another clone of the relay's GitHub repo, on the relay's branch",
+          "relay/test/autopilot-plan.test.js > a merge verdict covers only the commit the reviewer read",
+          "relay/test/autopilot-plan.test.js > a merged PR is done, and a conflict goes back to the Dev",
+          "relay/test/autopilot-plan.test.js > a reviewed, green, clean PR merges",
+          "relay/test/autopilot-plan.test.js > a stale verdict with a red head brings a gone Dev back, since the red gate holds the follow-up review",
+          "relay/test/autopilot-plan.test.js > a turn that ends with no new merge of main counts as a failed ask, and the second one goes to the person (T-419)",
+          "relay/test/autopilot-plan.test.js > after the cap of merges in a row that each conflicted again, the reason says main kept moving (T-419)",
+          "relay/test/autopilot-plan.test.js > commits after a merge verdict go to the person at once when no review can start",
+          "relay/test/autopilot-plan.test.js > fixes get one more round, then the person decides",
+          "relay/test/autopilot-plan.test.js > it skips a ticket on hold or shaped by an open design ticket (T-204)",
+          "relay/test/autopilot-plan.test.js > it waits for a review, for the post, and for CI",
+          "relay/test/autopilot-plan.test.js > level 6: the waits for the nightly run are named, and a failed read or a hand-over is not one",
+          "relay/test/autopilot-plan.test.js > level 6: with Exhibit read, a merge also needs meets_policy at the head",
+          "relay/test/autopilot-plan.test.js > no check for 15 minutes leads to one reopen, then Needs you",
+          "relay/test/autopilot-plan.test.js > red CI on a PR whose Dev is not running brings the Dev back to fix it",
+          "relay/test/autopilot-plan.test.js > the checks",
+          "relay/test/autopilot-plan.test.js > the next ticket can come from a label in the allowed list",
+          "relay/test/autopilot-plan.test.js > the next ticket: Ready, approved, unblocked, in Board order, and only the allowed ones",
+          "relay/test/autopilot-plan.test.js > the no check count restarts on a new head and clears when checks, a draft or a close appear",
+          "relay/test/autopilot-plan.test.js > the person merges CLAUDE.md and the constitution, and a failed or closed PR",
+          "relay/test/autopilot-plan.test.js > two ready PRs that touch docs/openapi.json merge one at a time, each after its Dev merged main (T-419)",
+          "relay/test/autopilot-plan.test.js > when no review can start, a fix verdict goes to the person at once, never to a wait",
+          "relay/test/autopilot-plan.test.js > with an allowed list and nothing to start, the idle note names why each allowed ticket waits (T-291)",
+          "relay/test/base-ref.test.js > baseRef takes the task remote, falls back to origin, and gives null with neither",
+          "relay/test/base-ref.test.js > the task remote is listed first, origin second, and origin only once",
+          "relay/test/base-ref.test.js > the verdict reads new work against the base on the remote its base branch tracks",
+          "relay/test/base-ref.test.js > with no base ref at all, new work is counted",
+          "relay/test/coo.test.js > Ask the COO: a session with its brief, that saves a report and gives back its desk, when its turn ends with Stop",
+          "relay/test/coo.test.js > Ask the COO: a session with its brief, that saves a report and gives back its desk, when its turn ends with StopFailure",
+          "relay/test/coo.test.js > a COO that the person talks to after its report stays",
+          "relay/test/coo.test.js > a task Autopilot took back by itself after a stall is no wait on the person",
+          "relay/test/coo.test.js > a task with a second PR counts as merged when that PR merges, not when the first did",
+          "relay/test/coo.test.js > the measures for a few made-up tasks",
+          "relay/test/github-pass.test.js > a PR read while its checks ran is read again when they finish, though its updatedAt did not change",
+          "relay/test/github-pass.test.js > a PR that left the open list is forgotten, so the next ask goes to GitHub",
+          "relay/test/github-pass.test.js > a PR whose merge state changes is read again, though its updatedAt and head did not change (T-533)",
+          "relay/test/github-pass.test.js > a PR with more checks than one page holds is not served from the pass",
+          "relay/test/github-pass.test.js > a changed head is read from the next pass, and a fresh ask still goes to GitHub",
+          "relay/test/github-pass.test.js > a pass with nothing changed costs the same one call, and keeps the same answer",
+          "relay/test/github-pass.test.js > owner and name go as strings, so a repo named 123 or true still reads",
+          "relay/test/github-pass.test.js > under 100 calls the pass makes none, and with less than half left the timer waits longer",
+          "relay/test/github-pass.test.js > with ten open PRs, a pass makes one call, and reading each PR makes none",
+          "relay/test/lead-commands.test.js > the Lead's brief opens with keeping work moving, files stuck work as a jam ticket, and keeps its rules",
+          "relay/test/lead-commands.test.js > with Autopilot on and the rung off, each command answers 403 with the reason and changes nothing",
+          "relay/test/lead-commands.test.js > with Autopilot on and the rung on, tell, stop-command, bring-back and rerun work, and hand-back refuses a task the person moved, each logged by Lead",
+          "relay/test/left-out-grace.test.js > changesWorkflows and unpushedIn read a real checkout",
+          "relay/test/left-out-grace.test.js > commits not pushed wait out the grace period, counted from the first look",
+          "relay/test/left-out-grace.test.js > commits pushed within the grace period cause no hand-over",
+          "relay/test/left-out-grace.test.js > commits that change a workflow file are handed over at once",
+          "relay/test/left-out-grace.test.js > other commits, or none seen before, start the clock again",
+          "relay/test/left-out-grace.test.js > uncommitted changes and workflow commits are handed over at once",
+          "relay/test/owed-first.test.js > canStart skips an owed Dev that the WIP limit holds, since a review may free that slot",
+          "relay/test/owed-first.test.js > two owed tasks: the oldest comes back first, and a done or unowed task is skipped",
+          "relay/test/pm-check-keeps.test.js > a \"first\" answer is used once: the next look at the ticket asks the PM again",
+          "relay/test/pm-check-keeps.test.js > advice followed by a proposal, and a hold answer at the hold rung, are not reused",
+          "relay/test/pm-check-keeps.test.js > advice from before an edit or a move is not used, so the PM is asked again",
+          "relay/test/pm-check-keeps.test.js > advice saved on the ticket before the check is used, and no check is typed",
+          "relay/test/pm-check-keeps.test.js > an answer given to the check is dropped when the ticket is edited, so the PM is asked again",
+          "relay/test/pm-check-keeps.test.js > an answer stays while Autopilot looks at another ticket, and the ticket starts on it with no second check",
+          "relay/test/pm-check-keeps.test.js > an answered ticket never logs \"did not answer\", even after the time is up",
+          "relay/test/pr-comments.test.js > a move back by the relay never makes Start or Bring back be refused",
+          "relay/test/pr-comments.test.js > a move signed relay on the move route is a move like any other, and counts",
+          "relay/test/pr-comments.test.js > a review comment on a task Autopilot handed to the person tells the Dev but leaves the card in Waiting on you",
+          "relay/test/pr-comments.test.js > a review whose verdict says merge reaches the Dev but leaves the card, and fix moves it",
+          "relay/test/pr-comments.test.js > comments already on the PR when the relay first watches it tell the Dev once, and move no card",
+          "relay/test/pr-comments.test.js > review comments reach the Dev",
+          "relay/test/pr-comments.test.js > the Exhibit summary comment is not news, and other comments still are",
+          "relay/test/review-desk-order.test.js > freeForReview asks for a checkout's unsaved work once in 10 seconds",
+          "relay/test/review-desk-order.test.js > freeForReview never stops a Dev on a cached \"clean\": it asks again for the one it would stop",
+          "relay/test/review-desk-order.test.js > holdersOf names every desk with its holder and why the relay may not stop it",
+          "relay/test/review-desk-order.test.js > holdersOf says what unsaved work a finished or merged Dev has, and nothing it did not find",
+          "relay/test/review-empty.test.js > a comment of a dash, of whitespace, or with no verdict line does not count",
+          "relay/test/review-empty.test.js > a finding that quotes verdict fix does not beat the closing verdict line",
+          "relay/test/review-empty.test.js > a long run of mark characters before the closing line is read at once",
+          "relay/test/review-empty.test.js > a review that does not count says which part failed",
+          "relay/test/review-empty.test.js > bold and heading verdict lines count, and an unclosed fence falls back to the last match in the body",
+          "relay/test/review-empty.test.js > the lookup for an unseen post skips a dash and a comment with no verdict"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1052570
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]js$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 144
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "room-settings",
+        "run": "bun install --frozen-lockfile --ignore-scripts > /dev/null && HOME=\"$(mktemp -d)\" RELAY_ROLLBACK=1 RELAY_WORLD=office OFFICE_HOOK_URL=http://127.0.0.1:9/hook OFFICE_TICKET_TOKEN=probe OFFICE_ROOM_PROBE=1 CLAUDE_CODE_ROOM_PROBE=1 bun test --timeout=120000 relay/test/room-env.test.js relay/test/rollback.test.js relay/test/restart.test.js relay/test/review-link.test.js"
+      },
+      "kinds": [
+        "test-helpers"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/room-settings/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 148699
+    }
+  ],
+  "verdict": "meets_policy",
+  "gaps": [],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 5,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-11T20:15:40.372Z"
+}
