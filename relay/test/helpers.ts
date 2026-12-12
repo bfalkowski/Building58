@@ -130,7 +130,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   if (options && options.root && !fs.existsSync(path.join(options.root, 'node_modules'))) fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(options.root, 'node_modules'), 'dir');
   // Bun does not read --require from NODE_OPTIONS, so a test that preloads a file into the relay (count-saves.js,
   // coarse-clock.js) has it preloaded with BUN_OPTIONS=--preload.
-  const preloads = [...String(env.NODE_OPTIONS || '').matchAll(/--require[= ](\S+)/g)].map((m) => '--preload ' + m[1]);
+  const preloads = [...String(env.NODE_OPTIONS || '').matchAll(/--(?:require|import)[= ](\S+)/g)].map((m) => '--preload ' + m[1]);
   if (preloads.length) env.BUN_OPTIONS = [env.BUN_OPTIONS, ...preloads].filter(Boolean).join(' ');
   const child = spawn(bun(), ['relay/server.ts'], { cwd: (options && options.root) || ROOT, env, stdio: ['pipe', 'pipe', 'pipe'] });
   child.stdin.on('error', () => {});

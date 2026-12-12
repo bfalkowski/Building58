@@ -6,6 +6,7 @@ const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { pathToFileURL } from 'url';
 import test from 'node:test';
 import assert from 'node:assert';
 import { spawn, spawnSync } from 'child_process';
@@ -215,7 +216,7 @@ test('the pool is as big as the computer has cores, unless TEST_SLOTS says other
 test('on a Node with no os.availableParallelism, any node a session runs still starts, and a test file counts the cores another way', (t) => {
   const dir = tempDir(t), old = path.join(dir, 'old-node.js'), gate = path.join(import.meta.dirname, 'slot-gate.js');
   fs.writeFileSync(old, 'delete require("os").availableParallelism;\n');
-  const node = (extra) => spawnSync(NODE(), ['--require', old, '--require', gate, '-e', 'console.log(require("./relay/test/slots.js").sizeOf(undefined))'],
+  const node = (extra) => spawnSync(NODE(), ['--require', old, '--import', gate, '--input-type=module', '-e', 'import { sizeOf } from "./relay/test/slots.js"; console.log(sizeOf(undefined))'],
     { cwd: path.join(import.meta.dirname, '..', '..'), env: runEnv({ TEST_SLOTS: '', TEST_SLOTS_DIR: path.join(dir, 'slots'), ...extra }), encoding: 'utf8' });
   const plain = node({});
   assert.strictEqual(plain.status, 0, plain.stderr);
@@ -232,7 +233,7 @@ test('the slot gate makes the test files of any node --test run share the slots'
   for (const n of ['a', 'b', 'c']) fs.writeFileSync(path.join(project, n + '.test.js'), body);
   const run = (slotsSetting) => {
     fs.writeFileSync(log, '');
-    const r = spawnSync(NODE(), ['--test'], { cwd: project, encoding: 'utf8', env: runEnv({ NODE_OPTIONS: '--require=' + JSON.stringify(path.join(import.meta.dirname, 'slot-gate.js')), TEST_SLOTS: slotsSetting, TEST_SLOTS_DIR: slotDir, TIMES: log }) });
+    const r = spawnSync(NODE(), ['--test'], { cwd: project, encoding: 'utf8', env: runEnv({ NODE_OPTIONS: '--import=' + JSON.stringify(path.join(import.meta.dirname, 'slot-gate.js')), TEST_SLOTS: slotsSetting, TEST_SLOTS_DIR: slotDir, TIMES: log }) });
     assert.strictEqual(r.status, 0, r.stdout + r.stderr);
     const spans = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => l.split(' ').map(Number)).sort((x, y) => x[0] - y[0]);
     assert.strictEqual(spans.length, 3);
@@ -249,23 +250,23 @@ test('a node --test run inside a test file that holds the last slot does not wai
   fs.writeFileSync(path.join(inner, 'inner.test.js'), 'require("node:test")("inner", () => {});\n');
   fs.writeFileSync(path.join(outer, 'outer.test.js'), 'const { spawnSync } = require("child_process"); const assert = require("node:assert");\n'
     + 'require("node:test")("runs the inner tests", () => { const env = { ...process.env }; delete env.NODE_TEST_CONTEXT; const r = spawnSync(process.execPath, ["--test"], { cwd: ' + JSON.stringify(inner) + ', env, encoding: "utf8", timeout: 20000 }); assert.strictEqual(r.status, 0, r.stdout + r.stderr); });\n');
-  const r = spawnSync(NODE(), ['--test'], { cwd: outer, encoding: 'utf8', timeout: 30000, env: runEnv({ NODE_OPTIONS: '--require=' + JSON.stringify(path.join(import.meta.dirname, 'slot-gate.js')), TEST_SLOTS: '1', TEST_SLOTS_DIR: path.join(dir, 'slots') }) });
+  const r = spawnSync(NODE(), ['--test'], { cwd: outer, encoding: 'utf8', timeout: 30000, env: runEnv({ NODE_OPTIONS: '--import=' + JSON.stringify(path.join(import.meta.dirname, 'slot-gate.js')), TEST_SLOTS: '1', TEST_SLOTS_DIR: path.join(dir, 'slots') }) });
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
 });
 
 test('a session the room starts gets the slot gate through NODE_OPTIONS, unless TEST_SLOTS is 0', (t) => {
   const { slotGate } = require('../session-env.ts');
   const state = tempDir(t);
-  const stub = path.join(state, 'slot-gate.js');
+  const stub = path.join(state, 'slot-gate.mjs');
   const set = slotGate({ NODE_OPTIONS: '--max-old-space-size=4096' }, state);
-  assert.strictEqual(set.NODE_OPTIONS, '--max-old-space-size=4096 --require=' + JSON.stringify(stub), 'the person\'s own NODE_OPTIONS are kept');
+  assert.strictEqual(set.NODE_OPTIONS, '--max-old-space-size=4096 --import=' + JSON.stringify(stub), 'the person\'s own NODE_OPTIONS are kept');
   assert.ok(fs.existsSync(stub), 'the stub is written to the room\'s state folder');
-  assert.deepStrictEqual(slotGate({}, state), { NODE_OPTIONS: '--require=' + JSON.stringify(stub) });
+  assert.deepStrictEqual(slotGate({}, state), { NODE_OPTIONS: '--import=' + JSON.stringify(stub) });
   assert.deepStrictEqual(slotGate({ TEST_SLOTS: '0' }, state), {}, 'TEST_SLOTS=0 leaves sessions as they were');
-  const ok = spawnSync(NODE(), ['-e', 'process.stdout.write("started")'], { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '--require=' + JSON.stringify(stub) } });
+  const ok = spawnSync(NODE(), ['-e', 'process.stdout.write("started")'], { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '--import=' + JSON.stringify(stub) } });
   assert.strictEqual(ok.stdout, 'started', 'node starts with the stub');
-  fs.writeFileSync(stub, fs.readFileSync(stub, 'utf8').replace(path.join(import.meta.dirname, 'slot-gate.js'), path.join(state, 'gone', 'slot-gate.js')));
-  const gone = spawnSync(NODE(), ['-e', 'process.stdout.write("started")'], { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '--require=' + JSON.stringify(stub) } });
+  fs.writeFileSync(stub, fs.readFileSync(stub, 'utf8').replace(pathToFileURL(path.join(import.meta.dirname, 'slot-gate.js')).href, pathToFileURL(path.join(state, 'gone', 'slot-gate.js')).href));
+  const gone = spawnSync(NODE(), ['-e', 'process.stdout.write("started")'], { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '--import=' + JSON.stringify(stub) } });
   assert.strictEqual(gone.stdout, 'started', 'node still starts when the gate is gone, as after a rollback to code without it');
 });
 
@@ -276,7 +277,7 @@ test('a session the relay starts gets NODE_OPTIONS with the stub in its state fo
     const term = (await R.call('POST', '/terminals', { cwd: makeRepo(R.home) })).body;
     await R.call('POST', '/terminals/' + term.id + '/input', { data: '/env\r' });
     const screen = (await until(async () => { const text = await R.screen(term.id); return /ENV-END/.test(text) && text; }, 'the session to print its environment')).replace(/\s+/g, '');
-    assert.strictEqual(screen.includes('NODE_OPTIONS=--require="' + path.join(R.home, '.office-world', 'slot-gate.js') + '"'), has, setting === '0' ? 'TEST_SLOTS=0 adds nothing' : 'the gate is added');
+    assert.strictEqual(screen.includes('NODE_OPTIONS=--import="' + path.join(R.home, '.office-world', 'slot-gate.mjs') + '"'), has, setting === '0' ? 'TEST_SLOTS=0 adds nothing' : 'the gate is added');
     await R.kill(); await R.remove();
   }
 });

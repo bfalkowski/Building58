@@ -1,14 +1,14 @@
-'use strict';
-const js = require('@eslint/js');
-const globals = require('globals');
-const tsParser = require('@typescript-eslint/parser');
+import js from '@eslint/js';
+import globals from 'globals';
+import tsParser from '@typescript-eslint/parser';
+import local from './eslint-local.js';
 
-function copiesOfTracked() {
-  try { return require('./relay/icloud-copies.ts').copiesIn(__dirname).map((f) => f.replace(/[\\*?[\]{}()!]/g, '\\$&')); } catch (e) { return []; }
+async function copiesOfTracked() {
+  try { return (await import('./relay/icloud-copies.ts')).copiesIn(import.meta.dirname).map((f) => f.replace(/[\\*?[\]{}()!]/g, '\\$&')); } catch (e) { return []; }
 }
 
-module.exports = [
-  { ignores: ['node_modules/', '.worktrees/', 'test-results/', ...copiesOfTracked()] },
+export default [
+  { ignores: ['node_modules/', '.worktrees/', 'test-results/', ...(await copiesOfTracked())] },
   js.configs.recommended,
   {
     rules: {
@@ -38,9 +38,8 @@ module.exports = [
     languageOptions: { sourceType: 'module', globals: globals.node }
   },
   {
-    // Loaded with --require by the node of any repo a session runs tests in (relay/session-env.ts), so CommonJS.
-    files: ['relay/test/slot-gate.js', 'relay/test/slots.js', 'eslint.config.js'],
-    languageOptions: { sourceType: 'commonjs', globals: globals.node }
+    files: ['eslint.config.js', 'eslint-local.js'],
+    languageOptions: { sourceType: 'module', globals: globals.node }
   },
   {
     // The browser tests run in Node, and the functions they pass to the page run there.
@@ -76,14 +75,10 @@ module.exports = [
     rules: { 'no-control-regex': 'off', 'no-restricted-syntax': 'off' }
   },
   {
-    files: ['eslint-local.js'],
-    languageOptions: { sourceType: 'commonjs', globals: globals.node }
-  },
-  {
     // No new comments in product code. eslint-suppressions.json holds the ones that exist now.
     files: ['relay/**/*.js', 'office/**/*.js', 'shared/**/*.js', 'relay/**/*.mts', 'relay/**/*.ts', 'relay/**/*.cts', 'office/**/*.ts', 'shared/**/*.ts'],
     ignores: ['relay/test/**'],
-    plugins: { local: require('./eslint-local.js') },
+    plugins: { local },
     rules: { 'local/no-comments': 'error' }
   },
   {

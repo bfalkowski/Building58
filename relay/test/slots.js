@@ -17,10 +17,9 @@
 // takeSync waits by blocking instead, for relay/test/slot-gate.js, which must hold a slot before the
 // test file it runs in loads. sizeOf turns TEST_SLOTS into the pool's size: a whole number, 0 for no
 // limit, and otherwise the number of cores, so the files that run at once match what the computer has.
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 
 const DIR = path.join(os.tmpdir(), 'building58-test-slots');
 const RECHECK_MS = 3000;
@@ -154,4 +153,4 @@ function slots({ dir = DIR, size, started = Date.now() } = {}) {
   return { take, takeSync, close, olderWaiting, holders, waitNote };
 }
 
-module.exports = { slots, sizeOf, DIR, STALE_MS };
+export { slots, sizeOf, DIR, STALE_MS };
