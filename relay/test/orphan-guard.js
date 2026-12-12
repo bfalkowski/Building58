@@ -3,7 +3,6 @@
 // no time limit left to end it (T-1191). Every second the file checks that its parent is still the run. When it
 // is not, it kills its own group, which holds the relays, and ends. A file started by hand has no run, so it does
 // not load this.
-'use strict';
 const startedBy = process.ppid;
 const guard = setInterval(() => {
   if (process.ppid === startedBy) return;

@@ -18,10 +18,9 @@
 // the CI runner has not. CI also sets CI, which counts as outside. relay/test/run.js reads it before it
 // strips OFFICE_* from each file's environment, and hands the file the answer as BROWSER_SLOTS.
 // BROWSER_SLOTS_DIR moves the folder, for the budget's own tests.
-'use strict';
-const os = require('os');
-const path = require('path');
-const { slots } = require('../slots.js');
+import os from 'os';
+import path from 'path';
+import { slots } from '../slots.js';
 
 const ROOM_SLOTS = 4;
 const ROOM_JOBS = 3;
@@ -51,4 +50,4 @@ function hold(env = process.env) {
   }
 }
 
-module.exports = { hold, WAITING, TOOK, sizeOf, jobsOf, ROOM_SLOTS, DIR };
+export { hold, WAITING, TOOK, sizeOf, jobsOf, ROOM_SLOTS, DIR };
