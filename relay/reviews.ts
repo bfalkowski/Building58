@@ -58,6 +58,7 @@
 // not get two reviews. The Lead never reviews in its own session.
 //
 // Like the terminal, the routes answer only the room page and its sessions on this machine, while RELAY_TERMINAL=1.
+import { pageScript } from './page-script.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import * as state from './state.ts';
@@ -75,7 +76,7 @@ import * as prComments from './pr-comments.ts';
 import { keepLines, oneLine } from './clean.ts';
 import * as door from './gh.ts';
 import * as conflictText from './conflict-text.ts';
-const { PR_URL, prBrief, followBrief, followUps, followUpOwed } = require('../office/reviews.js');
+const { PR_URL, prBrief, followBrief, followUps, followUpOwed } = pageScript('reviews.js');
 import * as config from './config.ts';
 import * as pipeline from './pipeline.ts';
 import * as mainMerge from './main-merge.ts';

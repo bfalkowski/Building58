@@ -13,8 +13,10 @@
 // slotGate adds the test slot gate (relay/test/slot-gate.js) to NODE_OPTIONS, after what the person
 // set there, unless TEST_SLOTS is 0. NODE_OPTIONS names a stub in the room's state folder, and the stub
 // loads the gate only if it is still there, since a session can outlive the code that started it, as
-// after a rollback, and node does not start when NODE_OPTIONS names a file that is gone.
+// after a rollback, and node does not start when NODE_OPTIONS names a file that is gone. The stub is an ES module
+// that NODE_OPTIONS loads with --import, so a session's node must be 20.6 or later.
 import path from 'path';
+import { pathToFileURL } from 'url';
 import * as files from './store.ts';
 
 const GATE = path.join(import.meta.dirname, 'test', 'slot-gate.js');
@@ -35,10 +37,10 @@ function build(base, set) {
 
 function slotGate(base, stateDir) {
   if (String(base.TEST_SLOTS) === '0') return {};
-  const stub = path.join(stateDir, 'slot-gate.js');
-  const code = "'use strict';\ntry { require(" + JSON.stringify(GATE) + "); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; }\n";
+  const stub = path.join(stateDir, 'slot-gate.mjs');
+  const code = 'try { await import(' + JSON.stringify(pathToFileURL(GATE).href) + "); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }\n";
   files.write(stub, code);
-  return { NODE_OPTIONS: [base.NODE_OPTIONS, '--require=' + JSON.stringify(stub)].filter(Boolean).join(' ') };
+  return { NODE_OPTIONS: [base.NODE_OPTIONS, '--import=' + JSON.stringify(stub)].filter(Boolean).join(' ') };
 }
 
 function names(base) {

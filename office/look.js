@@ -11,7 +11,7 @@
 // The bake covers the main floor only: a part at BAKED_BELOW (7 m) or higher, such as the executive
 // floor at 14 m, is never baked, never counted as missing and never drawn from the baked copy, so a
 // change up there cannot make the bake stale.
-// Also loaded with require by the tests, so the rules for what is baked are checked without a browser.
+// Also loaded with pageScript (relay/page-script.ts) by the tests, so the rules for what is baked are checked without a browser.
 (function (root) {
   'use strict';
   const BASE = 'baked/';
@@ -90,7 +90,7 @@
       return new Promise((resolve, reject) => new THREE.TextureLoader().load(url, (t) => resolve(done(t)), undefined, () => reject(new Error('could not load ' + url))));
     }
     return new Promise((resolve, reject) => new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none' }).load(url, (bitmap) => {
-      const t = new THREE.Texture(bitmap); t.needsUpdate = true; resolve(done(t));
+      const t = new THREE.Texture(); t.image = bitmap; t.needsUpdate = true; resolve(done(t));
     }, undefined, () => reject(new Error('could not load ' + url))));
   }
   const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
@@ -349,6 +349,5 @@
   }
 
   const api = { wanted, wantFx, meshKey, materialName, onMainFloor, bakeable, MIN_SIZE, BAKED_BELOW, settle, FX, ADDONS, INTEGRITY, state, attach, detach, part, render, liveParts: () => liveParts() };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else root.OfficeLook = api;
-})(typeof window !== 'undefined' ? window : this);
+  root.OfficeLook = api;
+})(window);

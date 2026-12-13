@@ -49,7 +49,7 @@
   function when(at) {
     if (!at) return 'time not recorded';
     const d = new Date(at);
-    if (isNaN(d)) return 'time not recorded';
+    if (isNaN(d.getTime())) return 'time not recorded';
     const today = d.toDateString() === new Date().toDateString();
     return (today ? '' : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ') + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }

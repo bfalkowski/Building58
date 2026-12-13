@@ -11,7 +11,7 @@
 // figure's mood (work, wait, couch, party or idle) and whether motion is reduced, for its screens
 // and lights. managerLook() gives the manager his look in an edition: its `manager`, or his own
 // look.
-// Also loaded with require by relay/test/figures.test.js, which builds every design with three.js.
+// Also loaded with pageScript (relay/page-script.ts) by relay/test/figures.test.ts, which builds every design with three.js.
 (function () {
   'use strict';
   const FLAT = [Math.PI / 2, 0, 0], SIDES = ['L', 'R'];
@@ -23,7 +23,7 @@
     const neck = new T.Group(); spine.add(neck); neck.position.y = 0.48;
     const head = new T.Group(); neck.add(head); head.position.y = 0.17;
     const arms = {}, hands = {}, legs = {};
-    for (const [side, s] of [['L', 1], ['R', -1]]) {
+    for (const { side, s } of [{ side: 'L', s: 1 }, { side: 'R', s: -1 }]) {
       const sh = new T.Group(); spine.add(sh); sh.position.set(rig.shoulderX * s, rig.shoulderY, 0);
       const el = new T.Group(); sh.add(el); el.position.y = -rig.upperArm;
       const hand = new T.Group(); el.add(hand); hand.position.y = -rig.forearm;
@@ -367,6 +367,5 @@
   }
 
   const api = { skeleton, edition, deskFigure, managerLook, robot, DESIGNS: Object.keys(DESIGNS) };
-  if (typeof module !== 'undefined') module.exports = api;
-  else window.OfficeFigures = api;
+  window.OfficeFigures = api;
 })();

@@ -15,8 +15,7 @@
 //   bars 26 to 28   "And whatever happens... look busy.": only the choir, one hit on "look busy"
 //   bars 28 to 36   the manager, the time-lapse and the pull-back: everything, the tune again
 //   bar 36 on       the title on black: one big chord rings out
-'use strict';
-const fs = require('fs');
+import fs from 'fs';
 
 const RATE = 44100, BPM = 109.0909, BEAT = 60 / BPM, BAR = BEAT * 4, STEP = BEAT / 4;
 const CHORDS = [[62, 66, 69], [61, 64, 69], [62, 66, 71], [62, 67, 71]];
@@ -147,8 +146,8 @@ function render(seconds) {
   return buf;
 }
 
-module.exports = { render, BAR };
-if (require.main === module) {
+export { render, BAR };
+if (import.meta.main) {
   const out = process.argv[2] || 'trailer-music.wav';
   fs.writeFileSync(out, render(Number(process.argv[3]) || 84));
   console.log('wrote ' + out);

@@ -63,7 +63,7 @@ jobs:
       # Every merged PR of this repo, and the open PRs updated in the window, minus those whose head already
       # has an exhibit on the data branch, so a night that failed or ran over the cap is made up and a PR is
       # never checked twice for one head. The choice is relay/exhibit-nightly-plan.ts, and
-      # relay/test/exhibit-nightly-plan.test.js tests it.
+      # relay/test/exhibit-nightly-plan.test.ts tests it.
       - id: pick
         env:
           GH_TOKEN: ${{ github.token }}

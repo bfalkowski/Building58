@@ -10,7 +10,7 @@
   const F = window.OfficeFront;
   const params = new URLSearchParams(location.search);
   const channel = params.get('channel');
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const seatsEl = $('seats'), cardsEl = $('cards');
   if (!F || !channel || !seatsEl || !cardsEl) return;
 

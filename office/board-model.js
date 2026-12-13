@@ -2,7 +2,7 @@
 // and how much of Done shows. A started ticket is in Waiting on you when the Needs you list names its task
 // (needsYou, from relay/needs-you.ts), and a task in Waiting on you that it does not name shows where its
 // work is. Without needsYou, as from a relay that does not send it, the task's state decides.
-// office/tickets.js draws with them, on the room page and on office/board.html, and relay/test/board.test.js
+// office/tickets.js draws with them, on the room page and on office/board.html, and relay/test/board.test.ts
 // checks them.
 (function (root) {
   'use strict';
@@ -87,7 +87,7 @@
   const closedText = (t) => (t.closedAs === 'closed' ? 'closed' : t.closedAs === 'not-needed' ? 'not needed' : CLOSED[t.closedAs] ? CLOSED[t.closedAs] + (t.closedFor || []).join(', ') : '');
   function noteTime(at) {
     const d = new Date(at);
-    if (!at || isNaN(d)) return 'time not recorded';
+    if (!at || isNaN(d.getTime())) return 'time not recorded';
     return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
   const waitsOnYou = (t) => columnOf(t) === 'waiting_on_you' || !!t.proposal;
@@ -104,7 +104,7 @@
     const b = t.builtFrom;
     if (!b || !b.at) return null;
     const at = new Date(b.at);
-    if (isNaN(at)) return null;
+    if (isNaN(at.getTime())) return null;
     const today = at.toDateString() === new Date().toDateString();
     const when = (today ? '' : at.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ') + at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const changed = Array.isArray(b.changed) ? b.changed : [];
@@ -112,6 +112,5 @@
   }
 
   const api = { COLUMNS, issueLinkOf, builtFromOf, DONE_SHOWN, PRIORITIES, GROUP_FROM, NO_LABEL, priorityOf, labelsOf, groupsOf, stateOf, columnOf, matches, filtering, repos, cardsOf, peopleOn, alsoWith, proposalText, closedText, noteTime, waitsOnYou };
-  if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.BoardModel = api;
-})(this);
+  root.BoardModel = api;
+})(window);

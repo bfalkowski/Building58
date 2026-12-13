@@ -2,7 +2,7 @@ name: Audit
 
 # Known vulnerabilities (CVEs) in the libraries the repo uses: bun audit reads bun.lock, and the
 # libraries the room page loads from a CDN are in devDependencies at the same versions
-# (relay/test/install-free.test.js checks that). It fails on a high or critical advisory, and GitHub emails
+# (relay/test/install-free.test.ts checks that). It fails on a high or critical advisory, and GitHub emails
 # the repo's owner. It runs every Monday, since a new advisory needs no change here, on demand (Actions,
 # Audit, Run workflow), and on a push to main that changes the libraries. Only that push run can make main
 # red in the room (relay/main-ci.ts counts push runs), so a new advisory found on a Monday never stops

@@ -5,8 +5,7 @@
 // Building58's own bun run test, and the computer runs no more of them at once than it has cores. Every
 // other process passes through at once. Once it holds a slot it sets TEST_SLOTS=0, so a test run
 // that the file starts does not wait behind the slot its own parent holds.
-'use strict';
-const { slots, sizeOf, DIR } = require('./slots.js');
+import { slots, sizeOf, DIR } from './slots.js';
 
 const size = String(process.env.NODE_TEST_CONTEXT || '').startsWith('child') ? sizeOf(process.env.TEST_SLOTS) : 0;
 if (size) {

@@ -5,12 +5,12 @@
 (function () {
   'use strict';
   if (new URLSearchParams(location.search).get('channel')) return;
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const tag = () => Object.assign(document.createElement('span'), { className: 'needs-relay', textContent: 'Needs a relay' });
   document.documentElement.dataset.relay = 'none';
   for (const el of document.querySelectorAll('[data-needs-relay]')) {
     el.title = 'Needs a relay';
-    if (el.tagName === 'DETAILS') {
+    if (el instanceof HTMLDetailsElement) {
       el.open = false;
       el.classList.add('no-relay');
       const summary = el.querySelector('summary');
@@ -18,7 +18,7 @@
       summary.addEventListener('click', (e) => e.preventDefault());
       continue;
     }
-    el.disabled = true;
+    if ('disabled' in el) el.disabled = true;
     if (el.tagName === 'BUTTON') el.after(tag());
   }
   const note = $('no-relay'), demo = $('demo');

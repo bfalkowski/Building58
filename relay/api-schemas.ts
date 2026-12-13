@@ -2,7 +2,7 @@
 // Floor, commands, events and a reviewer's verdict. relay/server.ts checks the JSON types of a request
 // to a route in REQUESTS before the route reads it, and answers 400 with bad_type when one is wrong. Each
 // route still checks the values itself, with its own error codes. relay/openapi.ts puts these schemas in
-// docs/openapi.json, and relay/test/openapi.test.js checks real answers against RESPONSES and that each
+// docs/openapi.json, and relay/test/openapi.test.ts checks real answers against RESPONSES and that each
 // route refuses a request that breaks its schema. Each request schema has an example, which the test
 // checks against the schema. Keys are a method and a path under /channels/{channel}.
 
@@ -68,7 +68,7 @@ const SCHEMAS = {
     labels: { type: ['array', 'string'], items: S({ pattern: WORD }), description: 'A list, or one string with commas between.' },
     blockedBy: list(S()),
     shapes: list({ type: ['string', 'number'] })
-  }, ['title'], { examples: [{ title: 'Flaky test in tasks.test.js', body: 'It fails about one run in ten on CI.', priority: 'normal', kind: 'bug', labels: ['flaky'] }] }),
+  }, ['title'], { examples: [{ title: 'Flaky test in tasks.test.ts', body: 'It fails about one run in ten on CI.', priority: 'normal', kind: 'bug', labels: ['flaky'] }] }),
   TicketMove: obj({
     to: S({ enum: STATUSES }),
     pr: S({ description: 'With "to": "done": the link of the PR that merged it.' }),
@@ -90,7 +90,7 @@ const SCHEMAS = {
     mark: orNull(S({ enum: ['hold', ''], description: 'The person only. null or an empty string clears it.' })),
     shapes: list({ type: ['string', 'number'] }),
     base: S({ minLength: 1, description: 'The person only. A local branch with commits.' })
-  }, [], { minProperties: 1, description: 'Any of these, saved together, or none when one is refused. A PM or the Lead sends only title, body and priority.', examples: [{ title: 'Flaky test in tasks.test.js on CI', priority: 'high' }] }),
+  }, [], { minProperties: 1, description: 'Any of these, saved together, or none when one is refused. A PM or the Lead sends only title, body and priority.', examples: [{ title: 'Flaky test in tasks.test.ts on CI', priority: 'high' }] }),
   Task: obj({
     id: S({ pattern: '^[0-9a-f]{6}$' }),
     title: S(),
@@ -111,7 +111,7 @@ const SCHEMAS = {
   }, ['id', 'title', 'state'], { description: 'A session\'s token gets only id, state, title, branch and pr.' }),
   TaskList: okWith({ states: list(S({ enum: STATES })), tasks: list(ref('Task')) }, ['tasks']),
   TaskOne: okWith({ task: ref('Task') }, ['task']),
-  NewTask: obj({ title: S({ minLength: 1, maxLength: 80 }), repo: S(), brief: S(), base: S(), lead: B }, ['title'], { examples: [{ title: 'Fix the flaky test in tasks.test.js', brief: 'Find why it fails about one run in ten on CI, and fix it.' }] }),
+  NewTask: obj({ title: S({ minLength: 1, maxLength: 80 }), repo: S(), brief: S(), base: S(), lead: B }, ['title'], { examples: [{ title: 'Fix the flaky test in tasks.test.ts', brief: 'Find why it fails about one run in ten on CI, and fix it.' }] }),
   TaskMove: obj({ to: S({ enum: STATES }), note: S(), pr: S() }, ['to'], { examples: [{ to: 'in_review', note: 'The PR is open for review.' }] }),
   Session: obj({
     id: S({ pattern: '^[0-9a-f]{12}$' }),

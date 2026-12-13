@@ -3,7 +3,7 @@
 // on the brick wall, through the "tasks" action.
 (function () {
   'use strict';
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const section = $('tasks'), rows = $('task-rows'), form = $('task-form'), note = $('task-note');
   const params = new URLSearchParams(location.search);
   const channel = params.get('channel');
@@ -28,7 +28,7 @@
   }
   let lastDrawn = '', lastTasks = [], selectFocusAt = 0;
   const SELECT_HOLD = 15000;
-  rows.addEventListener('focusin', (ev) => { if (ev.target.tagName === 'SELECT') selectFocusAt = Date.now(); });
+  rows.addEventListener('focusin', (ev) => { if (ev.target instanceof HTMLSelectElement) selectFocusAt = Date.now(); });
   function draw(tasks) {
     const el = document.activeElement;
     if (el && el.tagName === 'SELECT' && el.closest('#task-rows') && Date.now() - selectFocusAt < SELECT_HOLD) return;
@@ -120,9 +120,9 @@
   }
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const submit = form.querySelector('[type=submit]'); submit.disabled = true; say('Making a checkout and starting a worker…');
+    const submit = form.querySelector('[type=submit]'); submit.toggleAttribute('disabled', true); say('Making a checkout and starting a worker…');
     const r = await api('', { title: $('task-title').value, brief: $('task-brief').value, repo: repoIn.value });
-    submit.disabled = false;
+    submit.toggleAttribute('disabled', false);
     if (!r.ok) { say(r.message, true); return; }
     remember('office.taskRepo', repoIn.value);
     $('task-title').value = ''; $('task-brief').value = '';

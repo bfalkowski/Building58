@@ -10,7 +10,7 @@
 // that loads within NOTE_FOR of the end of an update says how it ended.
 (function () {
   'use strict';
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const btn = $('cc-update'), offBtn = $('cc-update-off'), note = $('cc-update-note');
   const params = new URLSearchParams(location.search);
   const channel = params.get('channel');

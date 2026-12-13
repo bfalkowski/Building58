@@ -4,7 +4,7 @@
 // Needs the page to be opened through the relay with ?channel= (the relay key comes from its cookie).
 (function () {
   'use strict';
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const box = $('cc-term'), form = $('cc-form'), cwdIn = $('cc-cwd'), resumeIn = $('cc-resume'), startBtn = $('cc-start'), stopBtn = $('cc-stop');
   const status = $('cc-status'), note = $('cc-note'), title = $('cc-title');
   const params = new URLSearchParams(location.search);

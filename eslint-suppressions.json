@@ -69,7 +69,7 @@
       "count": 2
     }
   },
-  "relay/ticket-stores/github.js": {
+  "relay/ticket-stores/github.ts": {
     "local/no-comments": {
       "count": 1
     }

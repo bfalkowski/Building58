@@ -5,7 +5,7 @@ name: Plugin updates
 # that is open already is updated, not opened twice. This runs once for the repo, whether or not any room is
 # running. The person merges it, and every room and machine installs the new pin at its next start.
 # Copy this file to .github/workflows/plugin-updates.yml: the room's GitHub App cannot change that folder.
-# relay/test/plugin-updates.test.js checks that this file runs relay/plugin-updates.ts each week.
+# relay/test/plugin-updates.test.ts checks that this file runs relay/plugin-updates.ts each week.
 on:
   schedule:
     - cron: '41 5 * * 1'

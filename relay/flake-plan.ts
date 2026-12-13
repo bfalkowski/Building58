@@ -1,7 +1,8 @@
 // A red PR whose only failed checks are a known flaky test, as plain functions of what the relay already keeps, so the
 // tests run them on made-up data. relay/flake.ts gathers the state and carries the actions out. See
 //
-//   testsOf(log)   the failing tests a failed job's log names: { names, files }
+//   testsOf(log)   the failing tests a failed job's log names: { names, files }, a file as .test.js or .test.ts
+//   knownBy matches a file by its name without .js or .ts, so a ticket filed before a test moved to .ts still owns it
 //   knownBy(tickets, tests)   the open flaky ticket that names each failing test, or null if one is not named
 //   decide({ failed, head, rec, seenNotRed })   what to do about a red head:
 //     rerun   no rerun of this head yet and every failed check is known: rerun it once
@@ -11,19 +12,20 @@
 const OPEN = ['triage', 'ready', 'started'];
 const SPEC = /^\s*[✖✗×]\s+(.+?)(?:\s+\(\d+(?:\.\d+)?ms\))?\s*$/u;
 const TAP = /^\s*not ok \d+ - (.+?)\s*(?:#.*)?$/;
-const FILE = /([\w.-]+\.test\.js)\b/g;
+const FILE = /([\w.-]+\.test\.(?:js|ts))\b/g;
 const MIN_NAME = 8;
 
 function testsOf(log) {
   const names = new Set(), files = new Set();
   for (const line of String(log || '').split('\n')) {
     const m = line.match(SPEC) || line.match(TAP);
-    if (m && m[1].length >= MIN_NAME && !/\.test\.js$/.test(m[1]) && !/^(?:tests?|suites?|pass|fail)\b/i.test(m[1])) names.add(m[1].trim());
+    if (m && m[1].length >= MIN_NAME && !/\.test\.(?:js|ts)$/.test(m[1]) && !/^(?:tests?|suites?|pass|fail)\b/i.test(m[1])) names.add(m[1].trim());
     for (const f of line.matchAll(FILE)) files.add(f[1]);
   }
   return { names: [...names], files: [...files] };
 }
 
+const stem = (file) => file.replace(/\.(?:js|ts)$/, '');
 const flaky = (t) => t.kind === 'flaky' || (Array.isArray(t.labels) && t.labels.includes('flaky'));
 const says = (t, text) => (String(t.title || '') + '\n' + String(t.body || '')).toLowerCase().includes(String(text).toLowerCase());
 const titled = (t, text) => String(t.title || '').toLowerCase().includes(String(text).toLowerCase());
@@ -34,7 +36,7 @@ function knownBy(tickets, tests) {
   const found = [];
   for (const name of tests.names) {
     const t = open.find((x) => (flaky(x) && says(x, name)) || titled(x, name))
-      || (tests.files.length === 1 ? open.find((x) => (flaky(x) && says(x, tests.files[0])) || titled(x, tests.files[0])) : null);
+      || (tests.files.length === 1 ? open.find((x) => (flaky(x) && says(x, stem(tests.files[0]))) || titled(x, stem(tests.files[0]))) : null);
     if (!t) return null;
     found.push(t);
   }

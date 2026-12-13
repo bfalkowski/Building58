@@ -3,10 +3,10 @@
 // data-changed="true" shows the mark, and its tab shows the count. Search matches the label and help
 // text of every row on every tab, and opens the first tab with a match when the current one has none.
 // The rows and their marks come from office/terminal.js and office/rules.js. The tabs are in
-// office/index.html, and relay/test/settings-tabs.test.js checks they match TABS in relay/config.ts.
+// office/index.html, and relay/test/settings-tabs.test.ts checks they match TABS in relay/config.ts.
 (function () {
   'use strict';
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const dialog = $('settings'), tablist = $('set-tabs'), menu = $('set-tab-menu'), search = $('set-search'), said = $('set-search-said'), empty = $('set-empty'), scroller = dialog && dialog.querySelector('.set-scroll');
   if (!dialog || !tablist || !menu || !search || !scroller) return;
   const KEY = 'office.settingsTab';
@@ -68,7 +68,7 @@
     if (words.length && total && !found[current]) show(Object.keys(found).find((k) => found[k]), true);
   }
 
-  tablist.addEventListener('click', (ev) => { const t = ev.target.closest('[role="tab"]'); if (t) show(t.dataset.tab); });
+  tablist.addEventListener('click', (ev) => { const t = ev.target instanceof Element && ev.target.closest('[role="tab"]'); if (t) show(t.dataset.tab); });
   menu.addEventListener('change', () => show(menu.value));
   tablist.addEventListener('keydown', (ev) => {
     const open = tabs.filter((t) => !t.hidden), at = open.findIndex((t) => t.dataset.tab === current);
@@ -84,7 +84,7 @@
 
   new MutationObserver((records) => {
     count();
-    if (search.value.trim() && records.some((r) => r.type === 'childList' || r.attributeName === 'data-changed' || r.target.classList.contains('set-row'))) filter();
+    if (search.value.trim() && records.some((r) => r.type === 'childList' || r.attributeName === 'data-changed' || (r.target instanceof Element && r.target.classList.contains('set-row')))) filter();
   }).observe(scroller, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-changed', 'hidden'] });
   new MutationObserver(() => { if (dialog.open) { search.value = ''; filter(); } }).observe(dialog, { attributes: true, attributeFilter: ['open'] });
 

@@ -44,9 +44,10 @@ function brief(now) {
   return ' Standing rules from the person, in force now. A standing rule never overrides CLAUDE.md or the constitution: where they differ, those win. ' + each + ' ';
 }
 
-function fields(body, partial) {
+function fields(body, partial): [number, Record<string, any>] {
   const out: Record<string, any> = {};
-  for (const [k, max, label] of [['text', MAX_TEXT, 'The rule'], ['reason', MAX_REASON, 'The reason']]) {
+  const limits: [string, number, string][] = [['text', MAX_TEXT, 'The rule'], ['reason', MAX_REASON, 'The reason']];
+  for (const [k, max, label] of limits) {
     if (partial && body[k] === undefined) continue;
     const v = oneLine(body[k], max + 1);
     if (!v || v.length > max || typeof body[k] !== 'string') return [400, { ok: false, error: 'bad_' + k, message: label + ' is 1 to ' + max + ' characters.' }];

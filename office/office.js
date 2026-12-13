@@ -9,7 +9,7 @@
 // events) is in host.shared, which survives the room.
 window.createOfficeRoom = function (host) {
   'use strict';
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const ROSTER = window.OFFICE_ROSTER;
   const live = host.live, shared = host.shared, canvas = host.canvas, stage = $('stage'), tagLayer = $('tags');
   const THREE = live ? window.THREE : host.inert;
@@ -289,10 +289,10 @@ window.createOfficeRoom = function (host) {
   });
 
   const ELEV = { x0: -4.05, x1: -3.05, wall: -5.0, h: 2.2, openMs: 1800, slide: 0.4, speed: 1.5 };
-  const ANNEX = { x0: -7.0, x1: 7.0, z0: -9.6, z1: -5.3, rooms: [['stair', -7.0, -4.3], ['shaft', -4.3, -2.8], ['phone', -2.8, -1.0], ['office', -1.0, 5.0], ['supply', 5.0, 7.0]] };
+  const ANNEX = { x0: -7.0, x1: 7.0, z0: -9.6, z1: -5.3, rooms: [{ name: 'stair', x0: -7.0, x1: -4.3 }, { name: 'shaft', x0: -4.3, x1: -2.8 }, { name: 'phone', x0: -2.8, x1: -1.0 }, { name: 'office', x0: -1.0, x1: 5.0 }, { name: 'supply', x0: 5.0, x1: 7.0 }] };
   {
     const parts = [wallBox(-7.3, 7.0, 0, ROOM.h, -9.9, -9.6, 14.3, ROOM.h), wallBox(-7.3, -7.0, 0, ROOM.h, -9.6, -5.3, 4.3, ROOM.h), wallBox(7.0 - 0.3, 7.0, 0, ROOM.h, -9.6, -5.3, 4.3, ROOM.h), wallBox(-7.3, 7.0, ROOM.h - 0.2, ROOM.h, -9.6, -5.3, 14.3, 0.2)];
-    for (const [, , x1] of ANNEX.rooms.slice(0, -1)) parts.push(wallBox(x1 - 0.05, x1 + 0.05, 0, ROOM.h, -9.6, -5.3, 4.3, ROOM.h));
+    for (const { x1 } of ANNEX.rooms.slice(0, -1)) parts.push(wallBox(x1 - 0.05, x1 + 0.05, 0, ROOM.h, -9.6, -5.3, 4.3, ROOM.h));
     parts.forEach((m) => { m.castShadow = false; });
   }
   const elevButtons = [], elevLeaves = {}, elevLamps = {};
@@ -378,7 +378,7 @@ window.createOfficeRoom = function (host) {
       wallBox(-7.3, -7.0, 0, CH, -9.6, -5.3, 4.3, CH, upper),
       wallBox(-3.1, -2.8, 0, CH, -9.6, -5.3, 4.3, CH, upper),
       wallBox(-7.3, -2.8, ROOM.h, CH, -5.3, -5.0, 4.5, CH - ROOM.h, upper),
-      wallBox(ANNEX.rooms[0][2] - 0.05, ANNEX.rooms[0][2] + 0.05, 0, CH, -9.6, -5.3, 4.3, CH, upper)
+      wallBox(ANNEX.rooms[0].x1 - 0.05, ANNEX.rooms[0].x1 + 0.05, 0, CH, -9.6, -5.3, 4.3, CH, upper)
     ]) cut(m);
     block(upper, amber, [-5.05, CH - 1.3, -7.45], [4.62, 0.6, 4.97]);
     block(upper, std(0x5c2e22, { roughness: 0.8 }), [-5.05, CH + 0.12, -7.45], [4.8, 0.24, 5.1]);
@@ -765,8 +765,8 @@ window.createOfficeRoom = function (host) {
   { const c = makeCanvas(512, 288), x = c.getContext('2d'), r = rnd(58);
     x.fillStyle = '#b8936a'; x.fillRect(0, 0, 512, 288);
     for (let i = 0; i < 2600; i++) { x.fillStyle = 'rgba(' + (r() < 0.5 ? '90,60,35' : '230,200,160') + ',' + (0.1 + r() * 0.15) + ')'; x.fillRect(r() * 512, r() * 288, 2, 2); }
-    const notes = [[40, 34, '#efe9dc'], [150, 52, '#e9e3cf'], [270, 30, '#dfe6ea'], [385, 48, '#efe9dc'], [60, 160, '#e6e0cc'], [180, 168, '#efe9dc'], [300, 150, '#e9e3cf'], [410, 170, '#dfe6ea']];
-    for (const [nx, ny, col] of notes) {
+    const notes = [{ x: 40, y: 34, col: '#efe9dc' }, { x: 150, y: 52, col: '#e9e3cf' }, { x: 270, y: 30, col: '#dfe6ea' }, { x: 385, y: 48, col: '#efe9dc' }, { x: 60, y: 160, col: '#e6e0cc' }, { x: 180, y: 168, col: '#efe9dc' }, { x: 300, y: 150, col: '#e9e3cf' }, { x: 410, y: 170, col: '#dfe6ea' }];
+    for (const { x: nx, y: ny, col } of notes) {
       x.save(); x.translate(nx + 45, ny + 45); x.rotate((r() - 0.5) * 0.12); x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(-43, -41, 90, 90); x.fillStyle = col; x.fillRect(-45, -45, 90, 90);
       x.fillStyle = 'rgba(70,70,80,0.45)'; for (let l = 0; l < 4; l++) x.fillRect(-34, -22 + l * 14, 50 + r() * 18, 3);
       x.fillStyle = '#8a3b30'; x.beginPath(); x.arc(0, -36, 5, 0, Math.PI * 2); x.fill(); x.restore();
@@ -1590,15 +1590,15 @@ window.createOfficeRoom = function (host) {
     return { on: party.on, ending: party.ending, secondsLeft: party.on && !party.ending ? Math.max(0, Math.ceil(party.until - worldT)) : 0, guests: people.filter((w) => w.present && atParty(w)).map((w) => w.id) };
   }
 
-  const FIDGETS = [['phone', 8], ['swivel', 7], ['wave', 2.5], ['leanback', 6], ['look', 5], ['wave', 2.5]];
-  const FIDGET_LOOP = FIDGETS.reduce((n, f) => n + f[1], 0), FIRST_WAVE = 4;
+  const FIDGETS = [{ name: 'phone', dur: 8 }, { name: 'swivel', dur: 7 }, { name: 'wave', dur: 2.5 }, { name: 'leanback', dur: 6 }, { name: 'look', dur: 5 }, { name: 'wave', dur: 2.5 }];
+  const FIDGET_LOOP = FIDGETS.reduce((n, f) => n + f.dur, 0), FIRST_WAVE = 4;
   const FIDGET_POSE = { phone: 'phoneSit', swivel: 'sit', wave: 'wave', leanback: 'leanback', look: 'sit' };
   function fidgetOf(w) {
     if (w.waiting.startT === null) w.waiting.startT = worldT;
     const t = worldT - w.waiting.startT;
     if (t < FIRST_WAVE) return 'wave';
     let at = (t - FIRST_WAVE + w.walkPhase * 7) % FIDGET_LOOP;
-    for (const [name, dur] of FIDGETS) { if (at < dur) return name; at -= dur; }
+    for (const { name, dur } of FIDGETS) { if (at < dur) return name; at -= dur; }
     return 'wave';
   }
 
@@ -1852,7 +1852,7 @@ window.createOfficeRoom = function (host) {
   function fmtDur(s) { return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm'; }
   const leadLog = shared.leadLog;
   function leadLine(text, kind) { leadLog.push({ text: String(text).slice(0, 90), kind: kind || 'tool' }); if (leadLog.length > 60) leadLog.splice(0, leadLog.length - 60); screenDirty.add('lead'); }
-  let lastBlink = -1;
+  let lastBlink = null;
   function tickScreens() {
     const blink = Math.floor(performance.now() / 500) % 2 === 0, changed = blink !== lastBlink; lastBlink = blink;
     for (const key in DESKS) {
@@ -1879,9 +1879,9 @@ window.createOfficeRoom = function (host) {
   function drawBoard() {
     const x = boardC.getContext('2d'), W = boardC.width, H = boardC.height;
     x.fillStyle = '#f7f7f4'; x.fillRect(0, 0, W, H);
-    const cols = taskList.length ? [['Building', 24], ['In review', 276], ['Waiting on you', 528], ['Done', 780]] : [['Doing', 24], ['Waiting on you', 364], ['Done', 704]];
+    const cols = taskList.length ? [{ t: 'Building', x: 24 }, { t: 'In review', x: 276 }, { t: 'Waiting on you', x: 528 }, { t: 'Done', x: 780 }] : [{ t: 'Doing', x: 24 }, { t: 'Waiting on you', x: 364 }, { t: 'Done', x: 704 }];
     x.font = '600 30px "Source Sans 3", system-ui, sans-serif'; x.fillStyle = '#1d3f72';
-    cols.forEach(([t, cx0]) => x.fillText(t, cx0, 46));
+    cols.forEach(({ t, x: cx0 }) => x.fillText(t, cx0, 46));
     x.strokeStyle = '#c9ccd1'; x.lineWidth = 2; (taskList.length ? [260, 512, 764] : [344, 684]).forEach((cx0) => { x.beginPath(); x.moveTo(cx0, 20); x.lineTo(cx0, H - 20); x.stroke(); });
     const sticky = (cx0, cy0, color, title, sub, i) => {
       const [r, g, b] = hexRGB(color);
@@ -2201,7 +2201,7 @@ window.createOfficeRoom = function (host) {
   const IDLE_SPOTS = { coffee: 'espresso', couch: 'couch', window: 'win', chat: 'bar', board: 'board', desk: 'desk', fridge: 'fridge', pingpong: 'pp' };
   const fail = (error, message) => ({ ok: false, error, message });
   const ACTIONS = {
-    ready: { desc: 'Waits until the room is built. Answers at once if it is.', params: {}, run: () => ({ ok: true, people: people.length }) },
+    ready: { desc: 'Waits until the room is built. Answers at once if it is.', params: {}, run: () => run.ready().then((s) => ({ ok: true, people: s.people, busy: s.busy })) },
     state: { desc: 'A JSON snapshot of the room.', params: {}, run: () => ({ ok: true, state: snapshot() }) },
     roster: { desc: 'Who works here and which skills send them to work.', params: {}, run: () => ({ ok: true, people: people.map((p) => ({ id: p.id, name: p.name, role: p.role, skills: p.skills, floater: p.floater, lead: p.lead })) }) },
     hook: { desc: 'A Claude Code hook event, as sent by relay/office-hook.ts.', params: { event: 'the hook payload' },
@@ -2382,7 +2382,7 @@ window.createOfficeRoom = function (host) {
       () => { x.moveTo(56, 70); x.lineTo(72, 70); x.lineTo(64, 84); },
       () => { x.moveTo(16, 84); x.quadraticCurveTo(64, 132, 112, 84); x.lineTo(96, 90); x.lineTo(88, 102); x.lineTo(78, 94); x.lineTo(64, 106); x.lineTo(50, 94); x.lineTo(40, 102); x.lineTo(32, 90); }
     ];
-    for (const [stroke, fill, w] of [['#3b1a06', '#3b1a06', 10], [null, '#ffc23a', 0]]) for (const s of shapes) {
+    for (const { stroke, fill, w } of [{ stroke: '#3b1a06', fill: '#3b1a06', w: 10 }, { stroke: null, fill: '#ffc23a', w: 0 }]) for (const s of shapes) {
       x.beginPath(); s(); x.closePath(); x.fillStyle = fill; x.fill(); if (stroke) { x.strokeStyle = stroke; x.lineWidth = w; x.stroke(); }
     }
   })();
@@ -2530,8 +2530,8 @@ window.createOfficeRoom = function (host) {
       for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2, r = i % 2 ? 0.05 : 0.12; if (i) star.lineTo(Math.sin(a) * r, Math.cos(a) * r); else star.moveTo(0, r); }
       const starGeo = new THREE.ExtrudeGeometry(star, { depth: 0.025, bevelEnabled: false }); starGeo.translate(0, 0, -0.0125);
       const starMesh = mesh(starGeo, glow(0xffe27a), tree, false); starMesh.position.y = 2.07;
-      [[0.62, 0.2, [0.3, 0.22, 0.3], 0xc8102e, 0xf2d16b], [0.3, 0.55, [0.24, 0.3, 0.24], 0x2e7d4f, 0xffffff], [-0.15, 0.62, [0.36, 0.16, 0.26], 0x2f5fb3, 0xe8c45a]]
-        .forEach(([dx, dz, size, col, rib]) => present(g, [tx + dx, tz + dz], size, col, rib));
+      [{ dx: 0.62, dz: 0.2, size: [0.3, 0.22, 0.3], col: 0xc8102e, rib: 0xf2d16b }, { dx: 0.3, dz: 0.55, size: [0.24, 0.3, 0.24], col: 0x2e7d4f, rib: 0xffffff }, { dx: -0.15, dz: 0.62, size: [0.36, 0.16, 0.26], col: 0x2f5fb3, rib: 0xe8c45a }]
+        .forEach(({ dx, dz, size, col, rib }) => present(g, [tx + dx, tz + dz], size, col, rib));
       present(g, CORNER.board, [0.32, 0.24, 0.28], 0xc8102e, 0xf2d16b); present(g, [CORNER.board[0] + 0.36, CORNER.board[1] + 0.08], [0.22, 0.3, 0.22], 0x2f5fb3, 0xffffff);
       blockFloor(tx + 0.1, tz + 0.1, 0.75); blockFloor(CORNER.board[0] + 0.15, CORNER.board[1], 0.3);
       wallLine(g, 0x1d2b1d, 0.006);
@@ -2731,7 +2731,7 @@ window.createOfficeRoom = function (host) {
     renderOnce();
     if (!built) { built = true; shared.built = true; emit('office.live', {}); readyWaiters.splice(0).forEach((r) => r(snapshot())); }
   }
-  timer = setInterval(() => {
+  timer = window.setInterval(() => {
     if (performance.now() - lastFrameAt < 900) return;
     const nowMs = performance.now(), real = Math.min(2, (nowMs - last) / 1000); last = nowMs;
     for (let k = 0; k < Math.ceil(real / 0.05); k++) tick(Math.min(0.05, real) * speed);
@@ -2751,7 +2751,7 @@ window.createOfficeRoom = function (host) {
     roster: () => ACTIONS.roster.run().people,
     focus: (id) => { follow = id ? byId[id] || null : null; introCam = false; return !!follow; },
     view: (name) => setView(name),
-    level: () => ({ floor: floorNow(), camera: xyz(camera.position), target: controls ? xyz(controls.target) : null, doors: { x0: ELEV.x0, x1: ELEV.x1, wall: ELEV.wall }, annex: { x0: ANNEX.x0, x1: ANNEX.x1, z0: ANNEX.z0, z1: ANNEX.z1, rooms: ANNEX.rooms.map(([name, x0, x1]) => ({ name, x0, x1 })) }, buttons: (() => { const r = canvas.getBoundingClientRect(); return wallButtonSpots(r.width, r.height).map((b) => ({ floor: b.floor, x: r.left + b.x, y: r.top + b.y })); })(), open: +elev.open.toFixed(2) }),
+    level: () => ({ floor: floorNow(), camera: xyz(camera.position), target: controls ? xyz(controls.target) : null, doors: { x0: ELEV.x0, x1: ELEV.x1, wall: ELEV.wall }, annex: { x0: ANNEX.x0, x1: ANNEX.x1, z0: ANNEX.z0, z1: ANNEX.z1, rooms: ANNEX.rooms.map(({ name, x0, x1 }) => ({ name, x0, x1 })) }, buttons: (() => { const r = canvas.getBoundingClientRect(); return wallButtonSpots(r.width, r.height).map((b) => ({ floor: b.floor, x: r.left + b.x, y: r.top + b.y })); })(), open: +elev.open.toFixed(2) }),
     offices: () => OFFICERS.map((o) => ({ key: o.key, role: o.role, floor: o.floor, lit: !!lit[o.key], light: +moLamps.ceiling.intensity.toFixed(2), rect: { x0: MO.x0, x1: MO.x1, z0: MO.z1 + OZ, z1: MO.z0 + OZ } })),
     direct,
     where,
@@ -2763,7 +2763,6 @@ window.createOfficeRoom = function (host) {
     holiday: setHoliday,
     debug: (id) => { const w = id === boss.id ? boss : byId[id]; return w && { floor: floorOfWorker(w), pos: [+w.pos.x.toFixed(2), +w.pos.z.toFixed(2)], yaw: +w.yaw.toFixed(2), spot: w.spot, seated: w.seated, pingpong: !!w.pingpong, fidget: w.fidget, swivel: +w.swivel.toFixed(2), phone: w.phone.visible, hat: w.hat.visible, step: w.step && { t: w.step.t, key: w.step.key, el: +(w.step.el || 0).toFixed(1), left: w.step.path ? w.step.path.length : null }, steps: w.steps.map((s) => s.t + (s.key ? ':' + s.key : '')), ...(w === boss ? { door: +door.rotation.y.toFixed(2) } : {}) }; }
   };
-  ACTIONS.ready.run = () => run.ready().then((s) => ({ ok: true, people: s.people, busy: s.busy }));
   Object.keys(ACTIONS).forEach((k) => { if (!run[k]) run[k] = (o) => doAction(Object.assign({ action: k }, o || {})); });
   const kept = shared.people;
   people.forEach((w, i) => {

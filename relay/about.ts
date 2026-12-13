@@ -18,7 +18,7 @@
 // and btime in /proc/stat is the boot time, so it is null on a Mac. Each plugin shows once, with the versions
 // installed (installed_plugins.json has one entry for each folder that uses it) and the version plugins.json pins.
 // It holds names and versions only: never a key, a token or a value from .env. collect() takes its readers
-// (io) and the relay's live views (live), so relay/test/about.test.js can give it made-up data. The relay's
+// (io) and the relay's live views (live), so relay/test/about.test.ts can give it made-up data. The relay's
 // CommonJS modules load only when the route answers, through createRequire, so loading this file starts nothing.
 // It is in a container when RELAY_IN_CONTAINER is 1 (compose.yaml) or the image's own copy of the code is in
 // /opt/building58, since a server's compose.yaml can be older than the repo's. Only the person reads it: a

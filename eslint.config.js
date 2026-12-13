@@ -1,14 +1,14 @@
-'use strict';
-const js = require('@eslint/js');
-const globals = require('globals');
-const tsParser = require('@typescript-eslint/parser');
+import js from '@eslint/js';
+import globals from 'globals';
+import tsParser from '@typescript-eslint/parser';
+import local from './eslint-local.js';
 
-function copiesOfTracked() {
-  try { return require('./relay/icloud-copies.ts').copiesIn(__dirname).map((f) => f.replace(/[\\*?[\]{}()!]/g, '\\$&')); } catch (e) { return []; }
+async function copiesOfTracked() {
+  try { return (await import('./relay/icloud-copies.ts')).copiesIn(import.meta.dirname).map((f) => f.replace(/[\\*?[\]{}()!]/g, '\\$&')); } catch (e) { return []; }
 }
 
-module.exports = [
-  { ignores: ['node_modules/', '.worktrees/', 'test-results/', ...copiesOfTracked()] },
+export default [
+  { ignores: ['node_modules/', '.worktrees/', 'test-results/', ...(await copiesOfTracked())] },
   js.configs.recommended,
   {
     rules: {
@@ -25,21 +25,26 @@ module.exports = [
   },
   {
     // A .d.ts file declares names for other files, like the page's Window, so ESLint's own no-unused-vars,
-    // which cannot see declaration merging, calls each one unused. tsc checks these files.
+    // which cannot see declaration merging, calls each one unused, and no-undef does not know the DOM's type
+    // names, such as HTMLElementTagNameMap. tsc checks these files.
     files: ['**/*.d.ts'],
-    rules: { 'no-unused-vars': 'off' }
+    rules: { 'no-unused-vars': 'off', 'no-undef': 'off' }
   },
   {
     files: ['relay/**/*.mts', 'relay/**/*.ts', 'relay/**/*.cts'],
     languageOptions: { globals: globals.node }
   },
   {
-    files: ['relay/**/*.js', '.githooks/**/*.js', 'office/baked/**/*.js', 'office/record-trailer.js', 'office/trailer-music.js', 'eslint.config.js'],
-    languageOptions: { sourceType: 'commonjs', globals: globals.node }
+    files: ['relay/**/*.js'],
+    languageOptions: { sourceType: 'module', globals: globals.node }
+  },
+  {
+    files: ['eslint.config.js', 'eslint-local.js'],
+    languageOptions: { sourceType: 'module', globals: globals.node }
   },
   {
     // The browser tests run in Node, and the functions they pass to the page run there.
-    files: ['relay/test/browser/**/*.js'],
+    files: ['relay/test/browser/**/*.js', 'relay/test/browser/**/*.ts'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } }
   },
   {
@@ -49,9 +54,9 @@ module.exports = [
     languageOptions: { sourceType: 'script', globals: { ...globals.browser, THREE: 'readonly' } }
   },
   {
-    // Also loaded with require: by relay/office.ts, relay/server.ts (the roster), and by the tests.
-    files: ['office/demo-session.js', 'office/look.js', 'office/seats.js', 'office/roster.js', 'office/poses.js', 'office/figures.js', 'office/holidays.js', 'office/reviews.js', 'office/board-model.js', 'office/manager-lines.js'],
-    languageOptions: { globals: { module: 'writable' } }
+    // Tools Bun runs on this computer, written with import and export.
+    files: ['.githooks/**/*.js', 'office/baked/**/*.js', 'office/record-trailer.js', 'office/trailer-music.js'],
+    languageOptions: { sourceType: 'module', globals: globals.node }
   },
   {
     // Relay code cannot switch a rule off for one line, so a copy of clean() fails lint with no way around it.
@@ -71,14 +76,10 @@ module.exports = [
     rules: { 'no-control-regex': 'off', 'no-restricted-syntax': 'off' }
   },
   {
-    files: ['eslint-local.js'],
-    languageOptions: { sourceType: 'commonjs', globals: globals.node }
-  },
-  {
     // No new comments in product code. eslint-suppressions.json holds the ones that exist now.
     files: ['relay/**/*.js', 'office/**/*.js', 'shared/**/*.js', 'relay/**/*.mts', 'relay/**/*.ts', 'relay/**/*.cts', 'office/**/*.ts', 'shared/**/*.ts'],
     ignores: ['relay/test/**'],
-    plugins: { local: require('./eslint-local.js') },
+    plugins: { local },
     rules: { 'local/no-comments': 'error' }
   },
   {

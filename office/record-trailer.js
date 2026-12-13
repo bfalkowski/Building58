@@ -14,15 +14,15 @@
 //
 // Needs ffmpeg on the PATH, and Chrome or the Chromium from bun x playwright-core install chromium.
 // Nothing leaves this computer except the page's own CDN and font links.
-'use strict';
-const http = require('http');
-const fs = require('fs');
-const path = require('path');
-const os = require('os');
-const { spawn } = require('child_process');
-const { chromium } = require('playwright-core');
+import http from 'http';
+import fs from 'fs';
+import path from 'path';
+import os from 'os';
+import { spawn } from 'child_process';
+import { chromium } from 'playwright-core';
+import { render as renderMusic } from './trailer-music.js';
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(import.meta.dirname, '..');
 const args = process.argv.slice(2);
 const opt = (name, fallback) => { const i = args.indexOf('--' + name); return i >= 0 ? args[i + 1] : fallback; };
 const FPS = Number(opt('fps', 60)), WIDTH = Number(opt('width', 1920)), HEIGHT = Number(opt('height', 1080));
@@ -81,7 +81,7 @@ async function main() {
         '-af', 'afade=t=in:d=0.5,afade=t=out:st=' + Math.max(0, length - 4).toFixed(2) + ':d=4', '-shortest'];
     } else if (!SILENT) {
       musicFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'trailer-')), 'music.wav');
-      fs.writeFileSync(musicFile, require('./trailer-music.js').render(length));
+      fs.writeFileSync(musicFile, renderMusic(length));
       sound = ['-i', musicFile, '-map', '0:v', '-map', '1:a', '-c:a', 'aac', '-b:a', '256k', '-shortest'];
     }
     ffmpeg = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-', ...sound,

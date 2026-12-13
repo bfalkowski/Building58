@@ -5,7 +5,7 @@
 // chart closes the chart first, so you see the report or the new session. Both propose only.
 (function () {
   'use strict';
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const params = new URLSearchParams(location.search);
   const channel = params.get('channel');
   if (!channel) return;
@@ -39,9 +39,9 @@
       if (!s || !s.ok) return;
       const was = last;
       last = s;
-      askBtn.disabled = pressing || !!s.running;
+      askBtn.toggleAttribute('disabled', pressing || !!s.running);
       askBtn.textContent = s.running ? writing : askWords;
-      lastBtn.disabled = !s.report;
+      lastBtn.toggleAttribute('disabled', !s.report);
       lastBtn.textContent = s.report ? 'Last ' + name + ' report, from ' + when(s.report.at) : 'No ' + name + ' report yet';
       if (s.report && was && (!was.report || was.report.id !== s.report.id) && s.report.id !== shownId) show(s.report);
     }

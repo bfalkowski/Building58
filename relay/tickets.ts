@@ -3,13 +3,15 @@
 // (relay/tasks.ts), which brings the checkout and the worker. One exception to Triage, the red-main rule (relay/main-red-plan.ts
 // namedBy): while main is red, a session's ticket of kind jam or flaky that names a test, or the file of a test, that the newest
 // red run on the ticket's repo and base failed is Ready and approved, with a note that says so, and Autopilot starts it first.
-// See relay/test/main-red-rule.test.js.
+// See relay/test/main-red-rule.test.ts.
 //
 // In the GitHub store a started ticket has builtFrom: { at, changed }, the time of the text its Dev was briefed
 // with and which of title and body the issue has changed since. POST /tickets/{id}/send-change (the person only)
 // reads the issue again, keeps that text as the one built from, and saves a message with it for the Dev's session.
 //
-// Where tickets are kept is up to the store: see relay/ticket-stores/local.js.
+// Where tickets are kept is up to the store: see relay/ticket-stores/local.ts. RELAY_TICKET_STORE may still name a
+// store by its .js name from before the move to TypeScript: when that file is gone and a .ts file is beside it,
+// storeFile loads the .ts file.
 import * as ticketsModule from './tickets.ts';
 import * as kindLabel from './kind-label.ts';
 import { createRequire } from 'node:module';
@@ -77,9 +79,11 @@ const PM_PARTS = ['What to build', 'Acceptance criteria', 'Blocked by', 'Out of 
 const partsMissing = (text) => PM_PARTS.filter((part) => !new RegExp('^[\\s#*_>|\\d.)-]*' + part + '\\b', 'im').test(text));
 const CLI = path.join(import.meta.dirname, 'ticket.ts');
 
+const storeFile = (file) => (file.endsWith('.js') && !fs.existsSync(file) && fs.existsSync(file.slice(0, -3) + '.ts') ? file.slice(0, -3) + '.ts' : file);
+
 function openStore() {
   const spec = process.env.RELAY_TICKET_STORE || 'local';
-  return require(spec === 'local' ? './ticket-stores/local.js' : path.resolve(spec)).open();
+  return require(spec === 'local' ? './ticket-stores/local.ts' : storeFile(path.resolve(spec))).open();
 }
 const store = openStore();
 
@@ -716,7 +720,7 @@ function leadMayStart(channel, ticket, all, agent) {
 }
 
 const starting = new Set<string>();
-let holder = () => null;
+let holder: Function = () => null;
 const holdStarts = (fn) => { holder = fn; };
 const heldWhy = (channel) => holder(channel);
 async function start(channel, ticket, body, ctx) {
@@ -1027,5 +1031,5 @@ async function noteAsRelay(channel, id, text) {
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
 const storeName = store.name;
-export { storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 kindLabel.begin(ticketsModule);

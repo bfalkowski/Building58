@@ -37,7 +37,7 @@ dev dependency, so with `node_modules` present:
 bun x playwright-core install chromium    # once per computer
 ```
 
-Then drive it from a short script in `$SCRATCH`, not in the repo. `relay/test/browser/page.js` shows
+Then drive it from a short script in `$SCRATCH`, not in the repo. `relay/test/browser/page.ts` shows
 how the repo's own browser tests do it: they answer the CDN links from `node_modules` and open the
 page with WebGL off (`--disable-webgl --disable-3d-apis`), where the scene shows its fallback and
 every panel still works. Use `--use-angle=swiftshader --enable-unsafe-swiftshader` only when you

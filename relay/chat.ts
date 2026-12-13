@@ -15,7 +15,7 @@
 //              and every PR it blocked is done with the failure, or after 24 hours with no post.
 //   fun        made and deleted by the person, such as #random. A session may post once a minute.
 //
-// The rules, which the tests in relay/test/chat.test.js hold it to:
+// The rules, which the tests in relay/test/chat.test.ts hold it to:
 //   1. A post types nothing into a session. Sessions read the board with bun relay/ticket.ts chat.
 //      Only a post that mentions exactly one session (@Theo, or @Lead) is typed in, and only as a
 //      pointer to the chat channel, never the post's words, through relay/delivery.ts.

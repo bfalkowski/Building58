@@ -5,7 +5,7 @@
 //   step(switches, hasLead)    -> { from, to, offs: [switch], ons: [switch] } or null when there is no level to lower from
 //
 // switches: { auto, again, board, stops, merge, starts, autopilot, exhibit }, the same eight the page's Set level
-// button sets (office/terminal.js). relay/test/trust-brake-plan.test.js checks that this table and the page's agree.
+// button sets (office/terminal.js). relay/test/trust-brake-plan.test.ts checks that this table and the page's agree.
 // A step only ever goes down one level. It turns off what the lower level has off, then turns on what the lower
 // level needs and the Lead can take: that is only the Lead's merge and starts, going from 5 to 4.
 

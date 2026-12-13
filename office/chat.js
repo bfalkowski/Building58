@@ -4,7 +4,7 @@
 // the post mentions exactly one of them by name, and then only a pointer, once it is idle.
 (function () {
   'use strict';
-  const $ = (id) => document.getElementById(id);
+  const $ = window.byId;
   const section = $('chat');
   const params = new URLSearchParams(location.search);
   const channel = params.get('channel');

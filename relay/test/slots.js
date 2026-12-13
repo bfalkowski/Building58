@@ -17,10 +17,9 @@
 // takeSync waits by blocking instead, for relay/test/slot-gate.js, which must hold a slot before the
 // test file it runs in loads. sizeOf turns TEST_SLOTS into the pool's size: a whole number, 0 for no
 // limit, and otherwise the number of cores, so the files that run at once match what the computer has.
-'use strict';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 
 const DIR = path.join(os.tmpdir(), 'building58-test-slots');
 const RECHECK_MS = 3000;
@@ -40,7 +39,7 @@ const removeIfDead = (file) => {
   if (pidIn(file) === pid) { try { fs.unlinkSync(file); } catch (e) { /* another run removed it */ } }
 };
 
-function slots({ dir = DIR, size, started = Date.now() } = {}) {
+function slots({ dir = DIR, size = undefined, started = Date.now() } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const me = String(process.pid);
   const mark = [me, process.cwd().replace(/[\r\n]/g, ' '), String(started)].join('\n');
@@ -154,4 +153,4 @@ function slots({ dir = DIR, size, started = Date.now() } = {}) {
   return { take, takeSync, close, olderWaiting, holders, waitNote };
 }
 
-module.exports = { slots, sizeOf, DIR, STALE_MS };
+export { slots, sizeOf, DIR, STALE_MS };

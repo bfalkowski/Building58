@@ -281,7 +281,7 @@ function freeForReview(channel, now, waits, purpose) {
     const isMerged = !!task && !!task.pr && merged(channel, task.pr);
     const finished = !!(t.task && task && (task.state === 'done' || isMerged));
     const dir = task && (task.worktree || t.cwd);
-    return { t, task, verdict, merged: isMerged, finished, dir: finished ? dir : null, unsaved: finished ? unsavedLately(dir, now) : null, waits: !!(task && task.pr && waits(task.pr)) };
+    return { t, task, verdict, merged: isMerged, finished, dir: finished ? dir : null, unsaved: finished ? unsavedLately(dir, now) : null, fresh: false, waits: !!(task && task.pr && waits(task.pr)) };
   }).filter(Boolean);
   let pick = forReview(candidates);
   while (pick) {

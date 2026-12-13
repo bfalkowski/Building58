@@ -3,7 +3,7 @@
 // and 14 sessions. Each Chromium with software WebGL holds 300 to 500 MB.
 // A browser test file takes one slot from a pool of BROWSER_SLOTS (4 in the room) that every checkout on
 // this computer shares (relay/test/slots.js, in building58-browser-slots under the system temp folder) as
-// soon as relay/test/browser/page.js loads, before any test starts and so before any Chromium launches.
+// soon as relay/test/browser/page.ts loads, before any test starts and so before any Chromium launches.
 // It holds the slot until the file's process ends, which closes the pool. A file that ends on SIGINT,
 // SIGTERM or SIGHUP lets go first. The slot is taken at load, not inside a test, so the wait does not
 // count against node's test timeout. A file with no free slot says "Waiting for a browser slot in this
@@ -18,10 +18,9 @@
 // the CI runner has not. CI also sets CI, which counts as outside. relay/test/run.js reads it before it
 // strips OFFICE_* from each file's environment, and hands the file the answer as BROWSER_SLOTS.
 // BROWSER_SLOTS_DIR moves the folder, for the budget's own tests.
-'use strict';
-const os = require('os');
-const path = require('path');
-const { slots } = require('../slots.js');
+import os from 'os';
+import path from 'path';
+import { slots } from '../slots.js';
 
 const ROOM_SLOTS = 4;
 const ROOM_JOBS = 3;
@@ -51,4 +50,4 @@ function hold(env = process.env) {
   }
 }
 
-module.exports = { hold, WAITING, TOOK, sizeOf, jobsOf, ROOM_SLOTS, DIR };
+export { hold, WAITING, TOOK, sizeOf, jobsOf, ROOM_SLOTS, DIR };
