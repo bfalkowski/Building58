@@ -43,7 +43,9 @@ test('the third review of a PR is given rounds 1 and 2, and the first is not', a
   const h1 = commit();
   await say(d, 'PostToolUse', { pr_url: PR, cwd: repo });
   const first = await newReviewer();
-  const screenOf = async (s) => (await until(async () => { const x = await R.screen(s.id); return x.includes('GOT[') && x; }, 'its prompt'));
+  // A prompt with history has many lines, so it is pasted: the fake claude shows one GOT[...] per line, and the
+  // last ends with the paste's end mark. Reading the screen before that mark misses the last lines.
+  const screenOf = async (s, pasted?) => (await until(async () => { const x = await R.screen(s.id); return x.includes('GOT[') && (!pasted || x.includes('\u001b[201~')) && x; }, 'its whole prompt'));
   assert.ok(!(await screenOf(first)).includes('Earlier reviews'), 'the first review has no history');
   await stop(first);
 
@@ -52,7 +54,7 @@ test('the third review of a PR is given rounds 1 and 2, and the first is not', a
   answers([note(1, 1, one), note(2, 2, reply1)]);
   const h2 = await push(d);
   const second = await newReviewer();
-  const s2 = await screenOf(second);
+  const s2 = await screenOf(second, true);
   assert.ok(s2.includes('ALPHA-FINDING') && s2.includes('ALPHA-ANSWER'), 'round 1 is in round 2\'s prompt');
   await stop(second);
 
@@ -60,7 +62,7 @@ test('the third review of a PR is given rounds 1 and 2, and the first is not', a
   answers([note(1, 1, one), note(2, 2, reply1), note(3, 3, two)]);
   await push(d);
   const third = await newReviewer();
-  const s3 = await screenOf(third);
+  const s3 = await screenOf(third, true);
   for (const word of ['ALPHA-FINDING', 'ALPHA-ANSWER', 'BETA-FINDING', 'Round 1', 'Round 2', 'verdict fix', 'verdict merge']) assert.ok(s3.includes(word), word + ' is in the third review\'s prompt: ' + s3);
   await stop(third);
   await stop(d);
