@@ -12,7 +12,7 @@ Object.assign(process.env, { RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.
 test.after(() => { fs.rmSync(home, { recursive: true, force: true }); setImmediate(() => process.exit(0)); });
 
 const fake = {
-  all: () => [], leadOf: () => null, find: () => null, onWork: () => {}, onEnd: () => {},
+  everyone: () => [], all: () => [], leadOf: () => null, find: () => null, onWork: () => {}, onEnd: () => {},
   notSafeToType: () => 'busy', questionOnScreen: () => null, noteShown: () => false, typeIfSafe: () => {}, nudge: () => {}, redraw: () => {},
 };
 require('./fake-module.ts').plant('terminal.ts', fake);

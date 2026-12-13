@@ -13,7 +13,7 @@ const saved = [], pending = [];
 let seats = [], board = [];
 const { plant } = require('./fake-module.ts');
 const fake = (name, exports) => plant(name.replace(/^\.\.\//, ''), exports);
-fake('../terminal.js', { leadOf: () => ({ id: 'lead' }), onEnd() {}, all: () => [] });
+fake('../terminal.js', { everyone: () => [], leadOf: () => ({ id: 'lead' }), onEnd() {}, all: () => [] });
 fake('../tasks.js', { channels: () => ['t'], list: () => [], events: new (require('events'))() });
 fake('../delivery.ts', { pending: () => pending, save: (c, d) => { saved.push(d); pending.splice(0, pending.length, d); }, drop() {}, onStuck() {} });
 fake('../failures.js', { rooms: () => [], leadLines: () => [] });
