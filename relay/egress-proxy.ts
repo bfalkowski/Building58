@@ -3,9 +3,15 @@
 // a CONNECT to a host on the list in relay/egress-hosts.json, port 443 only, plus the host of RELAY_ACCESS_TEAM
 // in remote mode. It answers any other request with 405, since sessions need only HTTPS.
 //
-// EGRESS_MODE is log (the default) or enforce. In log mode a host not on the list is still tunneled, and
-// its first connection is logged as "would refuse", so the person can read which hosts the room really
-// uses before enforcing. In enforce mode it answers 403 and logs each refusal.
+// EGRESS_MODE is enforce (the default) or log. In enforce mode a host off the list gets 403 and each refusal is
+// logged. In log mode a host off the list is still tunneled, and its first connection is logged as "would
+// refuse", so the person can read which hosts a new room really uses before enforcing.
+//
+// In both modes it refuses, with 403 and a "refused" line: a port other than 443, a target that is an address
+// and not a name, and a name with no public address. A public address is one outside the loopback, private,
+// link-local (the cloud metadata address 169.254.169.254), shared (CGNAT), unique-local, multicast and other
+// special ranges in BLOCKED. The proxy looks the name up itself and dials the public address it checked, never
+// the name, so a second lookup cannot send the tunnel somewhere else. A name that does not resolve gets 502.
 //
 // Each line goes to stdout and, with EGRESS_LOG set, is appended to that file. The room's
 // forwarder (relay/container-forward.ts) follows the file and prints its lines in the relay's log
@@ -14,6 +20,7 @@
 // The one list is relay/egress-hosts.json: to allow a host, add its name there and rebuild (docker compose up -d --build).
 import fs from 'fs';
 import http from 'http';
+import dns from 'dns';
 import net from 'net';
 import path from 'path';
 import { oneLine } from './clean.ts';
@@ -21,6 +28,26 @@ import { oneLine } from './clean.ts';
 const LIST = path.join(import.meta.dirname, 'egress-hosts.json');
 const PORT_ALLOWED = 443;
 const LOG_MAX = Number(process.env.EGRESS_LOG_MAX) > 0 ? Number(process.env.EGRESS_LOG_MAX) : 1024 * 1024;
+
+const BLOCKED = new net.BlockList();
+for (const [a, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12],
+  ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 4], ['240.0.0.0', 4]] as const) BLOCKED.addSubnet(a, bits, 'ipv4');
+for (const [a, bits] of [['::', 128], ['::1', 128], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8], ['2002::', 16], ['100::', 64]] as const) BLOCKED.addSubnet(a, bits, 'ipv6');
+const EMBEDS_V4 = /^(?:::ffff:|64:ff9b::)(?:(\d+\.\d+\.\d+\.\d+)|([0-9a-f]{1,4}):([0-9a-f]{1,4}))$/i;
+
+function isPublic(address) {
+  const kind = net.isIP(address);
+  if (kind === 4) return !BLOCKED.check(address, 'ipv4');
+  if (kind !== 6) return false;
+  const m = EMBEDS_V4.exec(address);
+  if (m) {
+    const v4 = m[1] || [parseInt(m[2], 16) >> 8, parseInt(m[2], 16) & 255, parseInt(m[3], 16) >> 8, parseInt(m[3], 16) & 255].join('.');
+    return !BLOCKED.check(v4, 'ipv4');
+  }
+  return !BLOCKED.check(address, 'ipv6');
+}
+
+const lookupAll = (host) => dns.promises.lookup(host, { all: true, verbatim: true }).then((list) => list.map((x) => x.address));
 
 const hostOf = (v) => String(v || '').trim().toLowerCase().replace(/^https:\/\//, '').replace(/\/+$/, '');
 
@@ -46,29 +73,40 @@ function fileLog(file, max) {
 }
 
 function createProxy(options) {
-  const hosts = options.hosts, enforce = !!options.enforce, connect = options.connect || ((port, host) => net.connect(port, host));
+  const hosts = options.hosts, enforce = !!options.enforce, connect = options.connect || ((port, address) => net.connect(port, address));
+  const lookup = options.lookup || lookupAll;
   const seen = new Set<any>();
   const say = (text) => {
     const line = new Date().toISOString().slice(11, 19) + ' Egress: ' + text;
     console.log(line);
     if (options.write) options.write(line);
   };
+  const refuse = (client, name, why) => {
+    say('refused ' + oneLine(name, 120) + (why ? ' (' + why + ')' : ''));
+    client.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+  };
   const server = http.createServer((req, res) => {
     res.writeHead(405, { Allow: 'CONNECT' });
     res.end('Only CONNECT to an allowed host is answered here.\n');
   });
-  server.on('connect', (req, client, head) => {
+  server.on('connect', async (req, client, head) => {
+    client.on('error', () => client.destroy());
     const t = target(req.url);
     const name = t ? t.host + ':' + t.port : oneLine(req.url, 80);
-    const allowed = !!t && t.port === PORT_ALLOWED && hosts.has(t.host);
-    if (!allowed && (enforce || !seen.has(name))) say((enforce ? 'refused ' : 'would refuse ') + oneLine(name, 120));
+    if (!t) { refuse(client, name, 'not host:port'); return; }
+    if (t.port !== PORT_ALLOWED) { refuse(client, name, 'only port 443'); return; }
+    if (net.isIP(t.host)) { refuse(client, name, 'an address, not a name'); return; }
+    const listed = hosts.has(t.host);
+    if (!listed && enforce) { refuse(client, name, ''); return; }
+    if (!listed && !seen.has(name)) say('would refuse ' + oneLine(name, 120));
     seen.add(name);
-    client.on('error', () => client.destroy());
-    if (!t || (!allowed && enforce)) {
-      client.end('HTTP/1.1 403 Forbidden\r\n\r\n');
-      return;
-    }
-    const to = connect(t.port, t.host);
+    let addresses;
+    try { addresses = await lookup(t.host); } catch (e) { addresses = null; }
+    if (client.destroyed) return;
+    if (!addresses || !addresses.length) { say('could not look up ' + oneLine(name, 120)); client.end('HTTP/1.1 502 Bad Gateway\r\n\r\n'); return; }
+    const address = addresses.find(isPublic);
+    if (!address) { refuse(client, name, 'no public address'); return; }
+    const to = connect(t.port, address, t.host);
     to.on('error', () => { if (client.writable) client.end('HTTP/1.1 502 Bad Gateway\r\n\r\n'); to.destroy(); });
     to.on('connect', () => {
       client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
@@ -83,7 +121,7 @@ function createProxy(options) {
 }
 
 if (import.meta.main) {
-  const mode = process.env.EGRESS_MODE || 'log';
+  const mode = process.env.EGRESS_MODE || 'enforce';
   if (!['log', 'enforce'].includes(mode)) { console.error('EGRESS_MODE is log or enforce, not ' + oneLine(mode, 40) + '.'); process.exit(1); }
   const hosts = loadHosts(process.env);
   const write = process.env.EGRESS_LOG ? fileLog(process.env.EGRESS_LOG, LOG_MAX) : null;
@@ -92,4 +130,4 @@ if (import.meta.main) {
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => process.exit(0));
 }
 
-export { createProxy, loadHosts, target, fileLog };
+export { createProxy, loadHosts, target, fileLog, isPublic };

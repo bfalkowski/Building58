@@ -56,7 +56,7 @@ test('a fetch on Bun goes through HTTPS_PROXY to the egress proxy, which refuses
   await new Promise<any>((r) => upstream.listen(0, '127.0.0.1', () => r(null)));
   const portOf = (s) => /** @type {net.AddressInfo} */ (s.address()).port;
   const dialed = [], lines = [];
-  const server = proxy.createProxy({ hosts: new Set(['api.github.com']), enforce: true, write: (l) => lines.push(l), connect: (port, host) => { dialed.push(host + ':' + port); return net.connect(portOf(upstream), '127.0.0.1'); } });
+  const server = proxy.createProxy({ hosts: new Set(['api.github.com']), enforce: true, write: (l) => lines.push(l), lookup: async () => ['203.0.113.10'], connect: (port, address, host) => { dialed.push(host + ':' + port); return net.connect(portOf(upstream), '127.0.0.1'); } });
   await new Promise<any>((r) => server.listen(0, '127.0.0.1', () => r(null)));
   t.after(() => { server.close(); server.closeAllConnections(); upstream.close(); upstream.closeAllConnections(); fs.rmSync(dir, { recursive: true, force: true }); });
   const ask = (url) => new Promise<any>((resolve) => {

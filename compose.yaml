@@ -18,7 +18,7 @@ services:
       # The relay's own Node requests use the proxy too.
       NODE_USE_ENV_PROXY: "1"
       # The security officer reads the limit from here. The proxy reads the same switch below.
-      EGRESS_MODE: ${EGRESS_MODE:-log}
+      EGRESS_MODE: ${EGRESS_MODE:-enforce}
       # With this, Claude Code talks to Anthropic only, so the host list stays short.
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
       EGRESS_LOG: /home/node/egress/refused.log
@@ -40,15 +40,16 @@ services:
       - repos:/home/node/repos
 
   # The egress proxy (relay/egress-proxy.ts): the only host the room's HTTPS requests may reach, from the list in
-  # relay/egress-hosts.json. EGRESS_MODE=log (the default) lets every host through and logs each one off the list as
-  # "would refuse"; read it with docker compose logs egress, or in the room's log. EGRESS_MODE=enforce refuses them.
+  # relay/egress-hosts.json. EGRESS_MODE=enforce (the default) refuses a host off the list. EGRESS_MODE=log lets it
+  # through and logs it as "would refuse"; read it with docker compose logs egress, or in the room's log. In both
+  # modes the proxy refuses other ports, addresses as targets, and names with no public address.
   # It has no env_file, so it holds no token. It is on both networks: it is the room's only way out.
   egress:
     image: ghcr.io/bfalkowski/building58:${BUILDING58_VERSION:-latest}
     build: .
     entrypoint: ["/usr/bin/tini", "--", "bun", "/opt/building58/relay/egress-proxy.ts"]
     environment:
-      EGRESS_MODE: ${EGRESS_MODE:-log}
+      EGRESS_MODE: ${EGRESS_MODE:-enforce}
       EGRESS_LOG: /home/node/egress/refused.log
       RELAY_ACCESS_TEAM: ${RELAY_ACCESS_TEAM:-}
     restart: unless-stopped
