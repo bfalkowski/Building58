@@ -1,0 +1,92 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "7f227245d6b0cb6d26980d350a93853fd5cfcb8f9ed44f6b2a0d0df1963b0545"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 694,
+  "base": "eb91f59d49414724bb3bcf28c2e316b3626db2aa",
+  "head": "b48b74d7ca41973478c1e315a326a33a8ac878cd",
+  "classification": {
+    "kinds": [
+      "code"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code"
+      ],
+      "status": "failed",
+      "details": {
+        "base": {
+          "passed": 1809,
+          "failed": 3,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 1809,
+          "failed": 3,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": [
+          "test > relay/test/pr-watch.test.js",
+          "test > relay/test/setup-headless.test.js",
+          "test > removeDir waits out a writer that is still adding files"
+        ]
+      },
+      "author": "builder",
+      "duration_ms": 1833817
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "tests-before-after",
+      "status": "failed",
+      "how_to_fix": "3 tests fail on the head, also when run again: test > relay/test/pr-watch.test.js; test > relay/test/setup-headless.test.js; test > removeDir waits out a writer that is still adding files. Fix the change so that they pass, and run exhibit check again."
+    }
+  ],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 1,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-13T20:54:43.544Z"
+}
