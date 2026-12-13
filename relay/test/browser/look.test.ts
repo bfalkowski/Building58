@@ -86,7 +86,9 @@ pageTest('the swap to the baked look compiles no shader, with the effects and wi
 // The steam over the espresso machine is hidden until someone makes coffee, and nobody can say when that
 // is. Its shader has to be ready before then, or the people stand still while it compiles. The test waits
 // on the room's own worker.doing events, which a slow frame cannot skip, and not on a label that a poll
-// may never see.
+// may never see. Those events come in room time, which a frame advances by at most 0.1 s, and a loaded
+// runner draws under a frame a second: at speed 1 the walk to the machine outlasts the wait. The test sets
+// speed 8, as the other tests that send someone somewhere do (relay/test/browser-room-time.test.ts).
 pageTest('the first coffee after the swap compiles no shader', () => o, async (p) => {
   const page = p.page;
   await page.addInitScript(countLinks);
@@ -96,6 +98,7 @@ pageTest('the first coffee after the swap compiles no shader', () => o, async (p
   await page.waitForFunction(() => window.OfficeLook.state.status === 'baked' && window.OfficeLook.state.fx !== 'loading');
   await frames(page, 10);
   await page.evaluate(() => {
+    window.run.do({ action: 'speed', value: 8 });
     (window as any).__doing = [];
     window.run.on('worker.doing', (e) => (window as any).__doing.push([e.who, e.doing]));
   });
