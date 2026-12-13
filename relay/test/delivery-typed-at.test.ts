@@ -14,7 +14,7 @@ test.after(() => { fs.rmSync(home, { recursive: true, force: true }); setImmedia
 const session = { id: 't1', sessionId: 's1', state: 'idle' };
 const finish = [];
 const fake = {
-  all: () => [session], leadOf: () => null, find: () => session, onWork: () => {}, onEnd: () => {},
+  everyone: () => [], all: () => [session], leadOf: () => null, find: () => session, onWork: () => {}, onEnd: () => {},
   notSafeToType: () => null, questionOnScreen: () => null, noteShown: () => false, typeIfSafe: (t, text, still, done) => { finish.push(done); }, nudge: () => {}, redraw: () => {},
 };
 require('./fake-module.ts').plant('terminal.ts', fake);

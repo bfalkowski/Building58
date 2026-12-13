@@ -4,11 +4,9 @@
 // Autopilot) and hands it here, so drawing a desk asks GitHub nothing. Plain, so the tests can run
 // it on its own.
 import { pageScript } from './page-script.ts';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+import { livenessOf, jobWords, stuckJobsOf, stuckJobWords } from './liveness.ts';
 const { COLUMNS, columnOf } = pageScript('board-model.js');
 import { heldBy } from './held-words.ts';
-const { livenessOf, jobWords, stuckJobsOf, stuckJobWords } = require('./liveness.ts');
 
 const minutes = (ms) => Math.max(0, Math.floor(ms / 60000));
 const prKeyOf = (pr) => {

@@ -2,10 +2,8 @@
 // it to the Lead, and asks it again before the Lead stops one. Plain, so the tests can run it on its own.
 // Anything unknown counts as not safe: stopping a session that someone needs is worse than leaving
 // an idle one open. forReview picks the one session a review that waits for a desk stops (relay/reviews.ts).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const config = require('./config.ts');
-const { jobsOf, jobWords } = require('./liveness.ts');
+import * as config from './config.ts';
+import { jobsOf, jobWords } from './liveness.ts';
 const PM_TALK = () => config.get('pmTalkMinutes') * 60 * 1000;
 const ENTER_SETTLES = 3000;
 const TOLD_CHECK = Number(process.env.RELAY_TOLD_CHECK_MS) > 0 ? Number(process.env.RELAY_TOLD_CHECK_MS) : 60 * 1000;

@@ -22,14 +22,15 @@
 // Skills: with ROOM_PLUGINS (plugin@marketplace, by spaces or commas), each plugin not installed yet is installed
 // into the claude volume, once the person has listed it, since a plugin is code every session runs. The line
 // says what was installed, what was there, what failed and any plugin at another version than plugins.json.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import { oneLine } from './clean.ts';
-const files = require('./store.ts');
+import * as files from './store.ts';
+import * as githubAppModule from './github-app.ts';
+import * as pluginsModule from './plugins.ts';
+import * as worktreesModule from './worktrees.ts';
 
 const run = (cmd, args, ms?) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: ms || 20000 }).trim();
 const said = (e) => oneLine((e && (e.stderr || e.message)) || e, 200);
@@ -67,7 +68,7 @@ function claudeSignIn() {
 
 async function gitHubApp(env) {
   let r;
-  try { r = await require('./github-app.ts').signIn(env); } catch (e) { return 'GitHub: the App could not sign in: ' + said(e); }
+  try { r = await githubAppModule.signIn(env); } catch (e) { return 'GitHub: the App could not sign in: ' + said(e); }
   try { run('gh', ['auth', 'setup-git']); } catch (e) { return 'GitHub: signed in as ' + r.login + ', but git cannot push with it: ' + said(e); }
   run('git', ['config', '--global', 'user.name', r.login]);
   run('git', ['config', '--global', 'user.email', r.botId + '+' + r.login + '@users.noreply.github.com']);
@@ -122,7 +123,7 @@ function repos(env, home) {
 }
 
 function skills(env, run) {
-  const pl = require('./plugins.ts'), dir = pl.claudeDir(env), want = pl.ids(env.ROOM_PLUGINS), pins = pl.list();
+  const pl = pluginsModule, dir = pl.claudeDir(env), want = pl.ids(env.ROOM_PLUGINS), pins = pl.list();
   const lines = want.bad.map((b) => 'Skills: ' + b + ' is not plugin@marketplace or owner/repo, so it is left out.');
   if (!want.plugins.length && !want.sources.length) return lines.concat('Skills: none in ROOM_PLUGINS, so briefs name no skills. Add plugin@marketplace for each plugin to install.');
   const did: any[] = [], had: any[] = [], failed: any[] = [];
@@ -150,7 +151,7 @@ function skills(env, run) {
   return lines.concat('Skills: ' + parts.join('. ') + '.');
 }
 
-const trustedFolders = (home, env) => [path.join(home, 'building58'), require('./worktrees.ts').root(env)].concat(repoList(env.ROOM_REPOS).ok.map((r) => path.join(home, 'repos', r.name)));
+const trustedFolders = (home, env) => [path.join(home, 'building58'), worktreesModule.root(env)].concat(repoList(env.ROOM_REPOS).ok.map((r) => path.join(home, 'repos', r.name)));
 async function main(env) {
   const home = os.homedir();
   const trusted = trustedFolders(home, env);

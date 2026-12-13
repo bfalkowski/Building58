@@ -126,7 +126,7 @@ test('hand-back takes only a task Autopilot handed over for a reason the Lead ma
   const moved = [];
   const task = { id: 'abc123', state: 'waiting_on_you', pr: PR, ticket: 'T-1' };
   let reason = null;
-  plant('terminal.ts', {});
+  plant('terminal.ts', { everyone: () => [] });
   plant('autopilot.ts', { HAND_BACK: 'Handed back to Autopilot by the Lead.', isOn: () => true, handedReasonFor: () => reason });
   plant('tasks.ts', { list: () => [task], setState: (c, t, to, by, note) => moved.push([to, by, note]) });
   plant('jams.ts', { record: () => {} });

@@ -10,10 +10,8 @@
 // task is parked, and the reason says what became of the nudge: typed in, then a turn or none, or never
 // typed in. The delivery queue says when it was typed (typedAt). Its word is not saved, so after a relay
 // restart watch() asks for it again while the nudge still waits to go in.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const delivery = require('./delivery.ts');
 import { livenessOf } from './liveness.ts';
+import * as delivery from './delivery.ts';
 
 const BASE = 'Your task has no PR yet. If a test run was lost, run it again in the foreground and open the PR. If you are blocked, say why.';
 const nudgeText = (task) => BASE + (task && task.ticket ? ' If the work is already on main, do not open a PR: run ticket.ts not-needed ' + task.ticket + ' --commit <sha> --why \'one line\' with the commit that did it.' : '');

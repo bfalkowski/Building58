@@ -5,13 +5,13 @@
 // what happened and that a review is under way. Incidents are kept 90 days in RELAY_INCIDENTS_FILE
 // (incidents.json in the state folder), so a restart does not raise one again, and the line stays on Needs you
 // for 3 days or until the person dismisses it. The plain rules are in relay/incident-plan.ts.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.ts');
 import { claim } from './lockfile.ts';
 import { oneLine } from './clean.ts';
 import * as plan from './incident-plan.ts';
+import * as files from './store.ts';
+import * as jamsModule from './jams.ts';
+import * as tasksModule from './tasks.ts';
 
 const KEEP_DAYS = 90;
 const SHOWN_DAYS = 3;
@@ -38,10 +38,10 @@ function report(channel, found) {
   store[channel] = list.filter((i) => Date.parse(i.at) >= now - KEEP_DAYS * DAY);
   save();
   const since = Date.parse(found.since);
-  require('./jams.ts').record(channel, { kind: found.kind, by: 'room', fix: oneLine(incident.line, 200), pr: incident.pr ? '#' + incident.pr : undefined, since: Number.isFinite(since) && since <= now ? new Date(since).toISOString() : undefined });
+  jamsModule.record(channel, { kind: found.kind, by: 'room', fix: oneLine(incident.line, 200), pr: incident.pr ? '#' + incident.pr : undefined, since: Number.isFinite(since) && since <= now ? new Date(since).toISOString() : undefined });
   return incident;
 }
-const channels = () => require('./tasks.ts').channels();
+const channels = () => tasksModule.channels();
 const reportAll = (found) => channels().map((c) => report(c, found)).filter(Boolean);
 
 const listOf = (channel) => of(channel).slice();

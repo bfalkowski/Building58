@@ -3,13 +3,13 @@
 // Every few seconds this reads the same seats as Needs you (relay/needs-you.ts), so the two agree, and
 // raises each for relay/stuck.ts once it has held for HOLD_MS: a menu or trust question and a stuck job
 // for the person or the Lead to look at, an idle PM for the person. An item clears when its case ends.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const config = require('./config.ts');
-const terminal = require('./terminal.ts');
-const tasks = require('./tasks.ts');
-const stuck = require('./stuck.ts');
 import { oneLine } from './clean.ts';
+import * as config from './config.ts';
+import * as terminal from './terminal.ts';
+import * as tasks from './tasks.ts';
+import * as stuck from './stuck.ts';
+import * as needsYouModule from './needs-you.ts';
+import * as ticketsModule from './tickets.ts';
 
 const positive = (name, fallback) => (Number(process.env[name]) > 0 ? Number(process.env[name]) : fallback);
 const EVERY = () => positive('RELAY_STUCK_WATCH_MS', 10000);
@@ -32,7 +32,7 @@ function wantedOf(seats, now, board) {
 }
 
 async function look(channel, now) {
-  const needs = require('./needs-you.ts');
+  const needs = needsYouModule;
   const all = terminal.all(channel);
   const tasksOf = tasks.list(channel).filter((t) => t.state !== 'done');
   const seats = needs.seatsOf(channel, now, all, (t) => (t.task && tasksOf.find((x) => x.id === t.task)) || tasksOf.find((x) => x.owner && x.owner.terminal === t.id) || null);
@@ -40,7 +40,7 @@ async function look(channel, now) {
   const board = { empty: false };
   if (seats.some((s) => s.role === 'PM' && s.live === 'idle' && quiet(s))) {
     try {
-      const listed = await require('./tickets.ts').listAll(channel);
+      const listed = await ticketsModule.listAll(channel);
       board.empty = !listed.some((x) => x.status === 'triage' || x.status === 'ready');
     } catch (e) { console.error('Could not read the board to look for an idle PM on ' + channel + ': ' + e.message); }
   }

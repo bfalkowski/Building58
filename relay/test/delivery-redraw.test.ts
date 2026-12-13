@@ -18,7 +18,7 @@ const sessions = [];
 const redrawn = [];
 const session = (id, o?) => { const t = Object.assign({ id, sessionId: 'sess-' + id, state: 'idle', screen: 'no_prompt' }, o); sessions.push(t); return t; };
 const fake = {
-  all: () => sessions.filter((t) => !t.exited), leadOf: () => null, find: () => null, onWork: () => {}, onEnd: () => {},
+  everyone: () => [], all: () => sessions.filter((t) => !t.exited), leadOf: () => null, find: () => null, onWork: () => {}, onEnd: () => {},
   notSafeToType: (t) => (!t || t.exited ? 'ended' : t.state !== 'idle' ? t.state : t.screen),
   questionOnScreen: () => null, noteShown: () => false,
   typeIfSafe: (t, text, wanted, done) => done(fake.notSafeToType(t)),

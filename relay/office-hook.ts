@@ -46,6 +46,10 @@
 //                         nor the title you gave it with /rename, which is sent on its own too.
 //   OFFICE_HOOK_LOG       a file path: also append each raw event there, to see what Claude
 //                         Code sends. Raw events can hold whole prompts and file contents.
+//
+// It loads other relay files with createRequire, and only when an event needs them (round-seats.ts, hook-queue.ts,
+// state.ts, worktrees.ts). It runs once for every hook event, so it must start fast, and --install works from a copy
+// of this file alone. summarize and projectOf answer at once for the relay too, so they cannot wait on import().
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const STARTED = Date.now();

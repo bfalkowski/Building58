@@ -62,6 +62,7 @@ const KEEP_PAST = 50;
 
 import * as roundSeats from './round-seats.ts';
 import * as seatBoundary from './seat-boundary.ts';
+import { localOnly } from './local-only.ts';
 const SPEND_EVERY = () => (Number(process.env.RELAY_SEAT_SPEND_MS) >= 50 ? Number(process.env.RELAY_SEAT_SPEND_MS) : 5000);
 
 const repo = () => process.env.GAMES_REPO || '';
@@ -293,7 +294,7 @@ tickets.holdStarts((channel) => (rounds.has(channel) ? 'A round of ' + rounds.ge
 const ROUTE = /^\/(games|play|rounds(\/current(\/(finish|stop))?)?|rounds\/[0-9a-f]{8}\/seats\/S\d{1,2}\/steps)$/;
 async function handle(req, res, channel, rest, ctx) {
   if (!ROUTE.test(rest)) return false;
-  const deny = terminal.localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (rest === '/games') {
     if (req.method !== 'GET') return false;

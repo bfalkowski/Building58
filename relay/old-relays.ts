@@ -8,14 +8,12 @@
 // wakes up to take it. Its supervisor then stops its session host. One still running after STOP_MS gets
 // SIGKILL, and its host ends when the supervisor's pipe closes. ps and lsof run only at start and before
 // a stop, and the list drops a relay once its process is gone.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
 import { execFile } from 'child_process';
-const terminal = require('./terminal.ts');
 import * as state from './state.ts';
-const { psOf, planOf } = require('./old-relays-plan.ts');
+import { localOnly } from './local-only.ts';
+import { psOf, planOf } from './old-relays-plan.ts';
 
 const STOP_MS = 10000;
 let me = null, others = [];
@@ -78,7 +76,7 @@ function list() {
 async function handle(req, res, channel, rest, ctx) {
   const m = rest.match(/^\/old-relays(?:\/(\d+)\/stop)?$/);
   if (!m) return false;
-  const deny = terminal.localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person stops another relay.'); return true; }
   if (!m[1]) {

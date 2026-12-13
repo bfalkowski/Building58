@@ -22,7 +22,7 @@ Object.assign(process.env, {
 delete process.env.RELAY_UNLISTED_MIN_MS;
 const pr = (n) => 'https://github.com/o/r/pull/' + n;
 writeAnswers(ghDir, JSON.stringify({ api: { 'repos/o/r/issues/21/comments': [] } }));
-const fake = { all: () => [], leadOf: () => null, notSafeToType: () => 'ended', onWork: () => {}, onEnd: () => {}, find: () => null, typeIfSafe: () => {} };
+const fake = { everyone: () => [], all: () => [], leadOf: () => null, notSafeToType: () => 'ended', onWork: () => {}, onEnd: () => {}, find: () => null, typeIfSafe: () => {} };
 require('./fake-module.ts').plant('terminal.ts', fake);
 const sessionPrs = require('../session-prs.ts');
 const prComments = require('../pr-comments.ts');

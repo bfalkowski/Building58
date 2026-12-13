@@ -15,11 +15,9 @@
 // which is the ticket the relay files for it.
 // While a base is red, Autopilot merges into it only a PR whose ticket fixes the red, or a PR whose checks all started after the red run
 // started and all passed (a flaky red, which that PR did not meet). Any other PR with a merge verdict waits. A person's own merge is not held.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { oneLine } from './clean.ts';
 import * as flake from './flake-plan.ts';
-const pipeline = require('./pipeline.ts');
+import * as pipeline from './pipeline.ts';
 
 const RUN = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/actions\/runs\/(\d+)/;
 const MAX_TESTS = 3;

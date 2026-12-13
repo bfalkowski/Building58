@@ -9,21 +9,20 @@
 // With nothing open that the Lead or the person owns (the heartbeat lists both), and no failure channel open while Let the Lead unstick the board is on, the relay sends nothing. A prompt
 // that is due while the last one still waits replaces it, so a busy Lead gets one, with every open item. When
 // no item or failure channel is open any more, a prompt still waiting is taken back at once, and at startup too.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const config = require('./config.ts');
-const terminal = require('./terminal.ts');
-const tasks = require('./tasks.ts');
-const delivery = require('./delivery.ts');
-const stuck = require('./stuck.ts');
+import * as config from './config.ts';
+import * as terminal from './terminal.ts';
+import * as tasks from './tasks.ts';
+import * as delivery from './delivery.ts';
+import * as stuck from './stuck.ts';
+import * as failuresModule from './failures.ts';
 
 const KEY = 'lead-check';
 const MAX_LISTED = 10;
 const waiting = (channel) => delivery.pending(channel).some((d) => d.key === KEY);
 const forLead = (channel) => stuck.list(channel).filter((i) => i.owner !== 'autopilot');
 
-const failureLines = (channel) => (config.get('leadUnstick') ? require('./failures.ts').leadLines(channel) : []);
-const failureOpen = (channel) => config.get('leadUnstick') && require('./failures.ts').rooms(channel).length > 0;
+const failureLines = (channel) => (config.get('leadUnstick') ? failuresModule.leadLines(channel) : []);
+const failureOpen = (channel) => config.get('leadUnstick') && failuresModule.rooms(channel).length > 0;
 
 function prompt(items, why, channel) {
   const unstick = config.get('leadUnstick'), open = failureLines(channel);

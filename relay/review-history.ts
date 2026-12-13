@@ -3,10 +3,8 @@
 // (the comments that start with the Dev mark, until the next round). A round that does not fit is cut to
 // its findings, and the text says so. A closed earlier PR of the same ticket is named, with why it closed
 // when the room knows.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { keepLines, oneLine } from './clean.ts';
-const { DEV_MARK } = require('./pr-comments.ts');
+import { DEV_MARK } from './pr-comments.ts';
 
 const HEADING = /^#{1,6}[ \t]+review of[ \t]+`?(?:[0-9a-f]{7,40}\.\.\.?)?([0-9a-f]{7,40})\b/i;
 const FINDING = /^\s*(?:[-*]|\d+[.)])\s|blocking|fix now|follow-up/i;

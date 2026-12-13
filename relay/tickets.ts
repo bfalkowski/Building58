@@ -12,6 +12,8 @@
 // Where tickets are kept is up to the store: see relay/ticket-stores/local.ts. RELAY_TICKET_STORE may still name a
 // store by its .js name from before the move to TypeScript: when that file is gone and a .ts file is beside it,
 // storeFile loads the .ts file.
+// The store is loaded with createRequire, not import, because it is a file named at run time and the relay needs it
+// before its first request: an import() would give it only later.
 import * as ticketsModule from './tickets.ts';
 import * as kindLabel from './kind-label.ts';
 import { createRequire } from 'node:module';
@@ -39,8 +41,21 @@ import * as pmCheck from './pm-check.ts';
 import { ANSWERS } from './pm-check-brief.ts';
 import * as parts from './parts.ts';
 import * as replacedMarks from './replaced-marks.ts';
-const mainCi = require('./main-ci.ts');
 import * as mainRedPlan from './main-red-plan.ts';
+import { localOnly } from './local-only.ts';
+import * as hooks from './hooks.ts';
+import * as mainCi from './main-ci.ts';
+import * as needsYouModule from './needs-you.ts';
+import * as mainRedModule from './main-red.ts';
+import * as metricsModule from './metrics.ts';
+import * as ghModule from './gh.ts';
+import * as failuresModule from './failures.ts';
+import * as jamsModule from './jams.ts';
+import * as skillsModule from './skills.ts';
+import * as rulesModule from './rules.ts';
+import * as chatModule from './chat.ts';
+import * as autopilotModule from './autopilot.ts';
+import * as floorModule from './floor.ts';
 
 const STATUSES = ['triage', 'ready', 'started', 'done', 'rejected'];
 const PRIORITIES = ['high', 'normal', 'low'];
@@ -107,7 +122,7 @@ async function partsOwed(channel, task, ticket) {
 }
 const closeStatus = async (channel, task, ticket) => (task.state === 'done' && !(await partsOwed(channel, task, ticket)) ? 'done' : 'started');
 
-tasks.events.on('state', async (channel, task) => {
+hooks.taskEvents.on('state', async (channel, task) => {
   if (!task.ticket) return;
   try {
     const t = await store.get(channel, task.ticket);
@@ -115,7 +130,7 @@ tasks.events.on('state', async (channel, task) => {
   } catch (e) { if (!e.waits) console.error('Ticket store (' + store.name + '): ' + e.message); }
 });
 
-tasks.onClean(async (channel, task) => {
+hooks.taskClean(async (channel, task) => {
   if (!task.ticket) return;
   const t = await store.get(channel, task.ticket);
   const prs = [...new Set((task.history || []).filter((h) => h.type === 'pr' && h.pr).map((h) => h.pr).concat(task.pr ? [task.pr] : []))];
@@ -125,7 +140,7 @@ tasks.onClean(async (channel, task) => {
   try { await store.update(channel, t.id, { taskPrs: prs }); } catch (e) { console.error('Ticket store (' + store.name + ') could not keep the PRs of its task on ' + t.id + ', so Merged elsewhere will not refuse them: ' + e.message); }
 });
 
-chat.onFindTicket((channel, id) => store.get(channel, id));
+hooks.findTicket((channel, id) => store.get(channel, id));
 const chatOf = (t) => ({ ticket: t.id, ticketAt: t.createdAt, title: t.title });
 
 const queues = new Map();
@@ -147,7 +162,7 @@ const changedLine = (t) => (t.changedOnGitHub ? 'Changed on GitHub after you app
 const builtFromOf = (t) => (t.status === 'started' && t.builtFrom && t.builtFrom.at ? { at: t.builtFrom.at, changed: t.changedSinceStart ? t.changedSinceStart.fields.slice() : [] } : null);
 const unreadNotes = (channel) => (typeof store.unreadNotes === 'function' ? store.unreadNotes(channel) : { count: 0, ids: [], line: null });
 const writeErrors = (channel, now) => (typeof store.writeErrors === 'function' ? store.writeErrors(channel) : []).map((w) => Object.assign({}, w, { inMs: w.nextAt - now }));
-const needsYouOf = (channel) => require('./needs-you.ts').boardOf(channel, Date.now());
+const needsYouOf = (channel) => needsYouModule.boardOf(channel, Date.now());
 async function view(channel, ticket, all, needs?) {
   const task = tasks.ofTicket(channel, ticket);
   const { assignee, history: steps } = history.view(channel, ticket, task);
@@ -282,7 +297,7 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   return [201, { ok: true, ticket: await view(channel, ticket, all.concat(ticket)), likely: likelyTwins(ticket, live) }];
 }
 function redMainTest(channel, t) {
-  const mainRed = require('./main-red.ts');
+  const mainRed = mainRedModule;
   for (const m of mainCi.redOf(channel)) {
     const rec = m.run && m.repo === t.repo && m.branch === t.base ? mainRed.recOf(channel, m.run.url) : null;
     const test = rec && mainRedPlan.namedBy({ title: t.title, body: t.text, kind: t.kind }, rec);
@@ -298,7 +313,7 @@ function prOfAgent(channel, agent) {
 }
 function refused(channel, agent, title, limit, out) {
   console.log('Ticket refused by ' + limit + ' from ' + oneLine(agentName(agent), 60) + ': ' + oneLine(title, 120));
-  require('./metrics.ts').noteRefused(limit);
+  metricsModule.noteRefused(limit);
   return [429, out];
 }
 const agentName = (t) => (t.role === 'manager' ? 'Manager' : t.role === 'pm' ? 'PM' : t.role === 'coo' ? 'COO' : t.role === 'relay' ? 'The relay' : t.lead ? 'Lead' : t.title ? 'Worker on ' + t.title : 'Session ' + t.sessionId.slice(0, 8)).slice(0, 60);
@@ -348,7 +363,7 @@ async function move(channel, ticket, body, agent) {
   });
 }
 
-const gh = (args, cwd) => require('./gh.ts').exec(args, { cwd, timeout: 20000 }).then((r) => (r.err ? { err: String(r.stderr || r.err.message).trim().split('\n')[0] } : { out: r.stdout }));
+const gh = (args, cwd) => ghModule.exec(args, { cwd, timeout: 20000 }).then((r) => (r.err ? { err: String(r.stderr || r.err.message).trim().split('\n')[0] } : { out: r.stdout }));
 const run = (cmd, args, cwd) => new Promise<any>((done) => execFile(cmd, args, { cwd, timeout: 20000, env: Object.assign({}, process.env, { GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0' }) }, (err, out, errOut) => done(err ? { err: String(errOut || err.message).trim().split('\n')[0] } : { out })));
 const ownerRepo = (link) => { const m = /github\.com[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i.exec(link) || /github\.com\/([\w.-]+)\/([\w.-]+)\/pull\//i.exec(link); return m ? (m[1] + '/' + m[2]).toLowerCase() : null; };
 async function prDoubt(ticket, pr) {
@@ -390,7 +405,7 @@ function leadMayOrder(channel, id) {
   if (config.get('leadOrder')) return null;
   const off = 'The person has not let the Lead set priority. They turn it on with Let the Lead set priority in Settings. Until then, recommend an order and let them set it.';
   if (!config.get('leadUnstick') || !id) return off;
-  const why = require('./failures.ts').ticketMay(channel, id);
+  const why = failuresModule.ticketMay(channel, id);
   return why ? off + ' Let the Lead unstick the board allows it only for a ticket linked to an open failure channel, while no blocked Dev runs. ' + why : null;
 }
 function sessionMayOrder(channel, agent, id) {
@@ -497,7 +512,7 @@ async function proposeNotNeeded(channel, ticket, body, agent, task) {
       throw e;
     }
     history.add(channel, now, { stage: 'proposal', by: 'Dev', action: 'close', ids: [], why: oneLine('Not needed, commit ' + full.slice(0, 10) + '. ' + why, MAX_WHY) }, agent);
-    require('./jams.ts').record(channel, { kind: 'not-needed', ticket: now.id, fix: oneLine('The Dev proposed to close it as not needed: commit ' + full.slice(0, 10) + ' on ' + task.base + '. ' + why, 200), by: 'the relay' });
+    jamsModule.record(channel, { kind: 'not-needed', ticket: now.id, fix: oneLine('The Dev proposed to close it as not needed: commit ' + full.slice(0, 10) + ' on ' + task.base + '. ' + why, 200), by: 'the relay' });
     return [200, { now }];
   });
   if (made[0] !== 200) return made;
@@ -570,7 +585,7 @@ function decide(channel, ticket, body, by = 'you') {
 }
 
 async function leadMergesTwin(channel, ticket, body) {
-  const failures = require('./failures.ts'), into = Array.isArray(body.ids) ? body.ids[0] : null;
+  const failures = failuresModule, into = Array.isArray(body.ids) ? body.ids[0] : null;
   return body.action === 'merge' && config.get('leadUnstick') && !!into && failures.bothLinked(channel, ticket.id, into);
 }
 async function carryOut(channel, ticket) {
@@ -781,7 +796,7 @@ async function pmGround(from): Promise<any> {
 
 let ideaSeq = 0;
 const owedIdeas = new Map();
-terminal.onEnd((channel, t, code, closing) => {
+hooks.sessionEnd((channel, t, code, closing) => {
   if (closing) return;
   for (const [key, o] of [...owedIdeas]) {
     if (o.terminal !== t.id) continue;
@@ -797,13 +812,13 @@ async function askPm(channel, body, ctx) {
   const [bad, ground] = await pmGround(terminal.expand(body.repo));
   if (bad) return [bad, ground];
   const { top, base, repo } = ground;
-  const pmSkills = require('./skills.ts'), first = pmSkills.slash('pm', pmSkills.TO_TICKETS);
-  const args = { idea, mayOrder: trust.may(trust.ORDER), notes: pmNotes.brief(repo), cli: CLI, skills: pmSkills.brief('pm', { started: first }) + require('./rules.ts').brief() };
+  const pmSkills = skillsModule, first = pmSkills.slash('pm', pmSkills.TO_TICKETS);
+  const args = { idea, mayOrder: trust.may(trust.ORDER), notes: pmNotes.brief(repo), cli: CLI, skills: pmSkills.brief('pm', { started: first }) + rulesModule.brief() };
   const seat = terminal.all(channel).find((t) => t.role === 'pm' && t.standing && !t.exited && !t.stopped);
   if (seat) {
     ideaSeq += 1;
     const key = 'idea ' + seat.id + ' ' + ideaSeq;
-    const lost = (why) => { const said = 'The standing PM did not get the idea "' + idea.slice(0, 60) + '": ' + why + '.'; ctx.log(said); require('./chat.ts').announce(channel, said); };
+    const lost = (why) => { const said = 'The standing PM did not get the idea "' + idea.slice(0, 60) + '": ' + why + '.'; ctx.log(said); chatModule.announce(channel, said); };
     owedIdeas.set(key, { channel, terminal: seat.id, lost });
     delivery.save(channel, { key, terminal: seat.id, sessionId: seat.sessionId, text: pmSkills.startWith(first, ideaForSeat({ ...args, repo })), on: (what, why) => { if (owedIdeas.delete(key) && what !== 'delivered') lost(why || what); } });
     return [201, { ok: true, terminal: seat.id }];
@@ -826,7 +841,7 @@ async function seatPm(channel, from, ctx) {
     notes = pmNotes.brief(ground.repo);
   }
   if (status >= 400) return [status, started];
-  delivery.promptOnce(channel, started.id, standingBrief({ mayOrder: trust.may(trust.ORDER), notes, cli: CLI, skills: require('./skills.ts').brief('pm') + require('./rules.ts').brief() }), (problem) => { if (problem) ctx.log('The PM was not briefed: ' + problem); });
+  delivery.promptOnce(channel, started.id, standingBrief({ mayOrder: trust.may(trust.ORDER), notes, cli: CLI, skills: skillsModule.brief('pm') + rulesModule.brief() }), (problem) => { if (problem) ctx.log('The PM was not briefed: ' + problem); });
   return [201, { ok: true, terminal: started.id }];
 }
 
@@ -848,8 +863,8 @@ async function board(channel) {
 }
 const changeWatchers = [];
 const onChange = (fn) => changeWatchers.push(fn);
-const filedWatchers = [];
-const onFiled = (fn) => filedWatchers.push(fn);
+const filedWatchers = hooks.ticketFiled.fns;
+const onFiled = hooks.ticketFiled;
 const filed = (channel, ticket, agent, at) => filedWatchers.forEach((fn) => { try { fn(channel, ticket, agent || null, at); } catch (e) { console.error('A watcher of filed tickets failed: ' + e.message); } });
 const changed = (channel) => changeWatchers.forEach((fn) => fn(channel));
 
@@ -931,7 +946,7 @@ async function edit(channel, ticket, body, agent) {
 async function handle(req, res, channel, rest, ctx) {
   const route = rest.match(/^\/tickets(?:\/(ask|approve-ready)|\/([\w-]{1,64})\/(move|start|order|edit|propose|proposal|note|advice|send-change)|\/([\w-]{1,64}))?$/);
   if (!route) { if (!/^\/tickets(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown ticket route.'); return true; }
-  const deny = terminal.localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'Tickets need the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
   const [, ask, actOn, verb, id] = route;
@@ -949,7 +964,7 @@ async function handle(req, res, channel, rest, ctx) {
       if (!ticket) { ctx.problem(res, 404, 'no_ticket', 'No such ticket on this channel.'); return true; }
       if (id && req.method === 'GET') { const all = await listAll(channel); out = [200, { ok: true, ticket: await view(channel, all.find((t) => t.id === id), all) }]; }
       else if (req.method === 'POST' && verb === 'move') {
-        const to = String((body && body.to) || ''), refused = ctx.agent && require('./autopilot.ts').leadRefusal(channel, to, to === 'done' && require('./floor.ts').merged(channel, clean(body.pr)));
+        const to = String((body && body.to) || ''), refused = ctx.agent && autopilotModule.leadRefusal(channel, to, to === 'done' && floorModule.merged(channel, clean(body.pr)));
         out = refused || await move(channel, ticket, body || {}, ctx.agent);
         if (ctx.agent && out[1].ok) ctx.log('The Lead moved ' + ticket.id + ' to ' + out[1].ticket.status + (out[1].ticket.status === 'done' && out[1].ticket.pr ? ' with ' + out[1].ticket.pr : ''));
       }
@@ -1024,7 +1039,7 @@ function sendChange(channel, ticket) {
 const startingNow = (channel) => leadStarting.has(channel) || [...starting].some((k) => k.startsWith(channel + '/'));
 const startBy = (channel, ticket, by, ctx) => startTicket(channel, ticket, {}, ctx, null, by);
 
-const fileAsRelay = (channel, { title, text, priority, kind, repo, base, triage }) => inTurn(channel, () => file(channel, { title: clean(title).replace(/\s+/g, ' ').slice(0, MAX_TITLE), text: clean(text).slice(0, MAX_BODY), priority, kind, repo, base }, triage ? RELAYER : null));
+const fileAsRelay = (channel, { title, text, priority, kind, repo, base, triage }: { title: string; text: string; priority: string; kind: string; repo: any; base: any; triage?: boolean }) => inTurn(channel, () => file(channel, { title: clean(title).replace(/\s+/g, ' ').slice(0, MAX_TITLE), text: clean(text).slice(0, MAX_BODY), priority, kind, repo, base }, triage ? RELAYER : null));
 
 async function noteAsRelay(channel, id, text) {
   const ticket = (await listAll(channel)).find((t) => t.id === id);
@@ -1032,4 +1047,4 @@ async function noteAsRelay(channel, id, text) {
 }
 const storeName = store.name;
 export { storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
-kindLabel.begin(ticketsModule);
+hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });

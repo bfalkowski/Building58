@@ -14,7 +14,7 @@ Object.assign(process.env, {
   RELAY_DELIVERIES_FILE: path.join(scratch, 'deliveries.json'), RELAY_SETTINGS_FILE: path.join(scratch, 'settings.json'),
 });
 const fake = {
-  all: () => [], leadOf: () => null, notSafeToType: () => 'ended', onWork: () => {}, onEnd: () => {}, find: () => null, typeIfSafe: () => {},
+  everyone: () => [], all: () => [], leadOf: () => null, notSafeToType: () => 'ended', onWork: () => {}, onEnd: () => {}, find: () => null, typeIfSafe: () => {},
 };
 require('./fake-module.ts').plant('terminal.ts', fake);
 const tasks = require('../tasks.ts');

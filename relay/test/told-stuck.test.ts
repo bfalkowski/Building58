@@ -20,9 +20,9 @@ const sessions = [];
 const typed = [];    // { id, text }: a note typed and sent
 const nudged = [];   // { id, how }: the second try
 const session = (id, sessionId?) => { const t: Record<string, any> = { id, sessionId: sessionId || 'sess-' + id, state: 'idle', screen: null, shown: false }; sessions.push(t); return t; };
-const enders = [];  // what delivery.js runs when a session ends (terminal.onEnd)
+const enders = require('../hooks.ts').sessionEnd.fns;  // what delivery.ts runs when a session ends (relay/hooks.ts)
 const fake: any = {
-  all: () => sessions.filter((t) => !t.exited), leadOf: () => null, find: () => null, owePrompt: () => {}, onWork: () => {}, onEnd: (fn) => { enders.push(fn); },
+  everyone: () => [], all: () => sessions.filter((t) => !t.exited), leadOf: () => null, find: () => null, owePrompt: () => {}, onWork: () => {}, onEnd: () => {},
   notSafeToType: (t) => (!t || t.exited ? 'ended' : t.state !== 'idle' ? t.state : t.screen),
   questionOnScreen: (t) => (t.screen === 'menu' || t.screen === 'trust' ? t.screen : null),
   noteShown: (t) => t.shown,

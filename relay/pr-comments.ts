@@ -28,21 +28,22 @@
 //
 // The message is typed through relay/delivery.ts, so only while the Dev's session is idle. It has
 // links and a count, never a comment's words. T-4's review loop can call tell() with its own news.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { oneLine } from './clean.ts';
 import path from 'path';
 import { execFile } from 'child_process';
-const tasks = require('./tasks.ts');
-const terminal = require('./terminal.ts');
-const delivery = require('./delivery.ts');
-const chat = require('./chat.ts');
 import * as sessionPrs from './session-prs.ts';
-const stuckLog = require('./stuck.ts');
+import * as tasks from './tasks.ts';
+import * as terminal from './terminal.ts';
+import * as delivery from './delivery.ts';
+import * as chat from './chat.ts';
+import * as stuckLog from './stuck.ts';
+import * as door from './gh.ts';
+import * as config from './config.ts';
+import * as exhibitModule from './exhibit.ts';
+import * as reviewHistoryModule from './review-history.ts';
+import * as metricsModule from './metrics.ts';
 
-const door = require('./gh.ts');
 const GH_LIMIT = 20000;
-const config = require('./config.ts');
 const TICK = 2000;
 const CLOCK_MARGIN = 60 * 1000;
 const MAX_MISSES = 5;
@@ -53,7 +54,8 @@ const ITEM_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+#(?:issueco
 const DEV_MARK = '<!-- office:dev -->', TOLD_MARK = '<!-- office:told-dev -->';
 const HOLD_MARK = '<!-- office:hold -->';
 import { MARK as READY_MARK } from './ready-plan.ts';
-const EXHIBIT_MARK = require('./exhibit.ts').MARK;
+import * as hooks from './hooks.ts';
+const EXHIBIT_MARK = exhibitModule.MARK;
 const KEY = (task) => 'review-' + task.id;
 const KEY_ID = /^review-([0-9a-f]{6}|session-[\w-]+)$/;
 const ENDED = 'Review waiting, Dev session has ended';
@@ -122,11 +124,11 @@ async function touchedOf(task, a, b) {
 }
 async function noteFindings(task, items) {
   try {
-    const rounds = require('./review-history.ts').roundsOf(items);
+    const rounds = reviewHistoryModule.roundsOf(items);
     if (!rounds.length) return;
     const pairs = new Map<any, any>();
     for (let i = 1; i < rounds.length; i++) pairs.set(rounds[i - 1].commit + ' ' + rounds[i].commit, await touchedOf(task, rounds[i - 1].commit, rounds[i].commit));
-    require('./metrics.ts').noteFindings({ pr: task.pr, ticket: task.ticket, rounds, touchedOf: (a, b) => pairs.get(a + ' ' + b) || null, reviewerOf: (round) => reviewerOf(task.pr, round.at) });
+    metricsModule.noteFindings({ pr: task.pr, ticket: task.ticket, rounds, touchedOf: (a, b) => pairs.get(a + ' ' + b) || null, reviewerOf: (round) => reviewerOf(task.pr, round.at) });
   } catch (e) { log('Could not keep the findings of ' + task.pr + ': ' + e.message); }
 }
 function reviewerOf(pr, at) {
@@ -198,12 +200,12 @@ function unlisted(channel, task, p) {
   recordOf(task, { type: 'review', note: why });
   saveOf(task);
   stuckLog.raise(channel, { kind: 'handed-over', id: 'pr ' + task.pr, text: (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why });
-  if (!task.session) onUnlisted(channel, task, why);
+  if (!task.session) hooks.prUnlisted.fn(channel, task, why);
 }
 function held(channel, task, url) {
   recordOf(task, { type: 'review', note: 'The Dev says a finding marked non-blocking is a bug, so the PR waits on the person: ' + url });
   saveOf(task);
-  if (!task.session) onHold(channel, task, url);
+  if (!task.session) hooks.prHolds.fn(channel, task, url);
 }
 
 function tell(channel, task, pr, links, opts) {
@@ -231,13 +233,7 @@ function tell(channel, task, pr, links, opts) {
   if (!before && !task.session) chat.reviewNews(channel, task, added.length);
   queue(channel, task);
 }
-let verdictOf: Function = () => null, onHold: Function = () => {}, onUnlisted: Function = () => {}, handedOver: Function = () => false;
-const useVerdicts = (fn) => { verdictOf = fn; };
-let gated: Function = () => false;
-const useGates = (fn) => { gated = fn; };
-const useHolds = (fn) => { onHold = fn; };
-const useUnlisted = (fn) => { onUnlisted = fn; };
-const useHandOvers = (fn) => { handedOver = fn; };
+const useVerdicts = hooks.prVerdicts, useGates = hooks.prGates, useHolds = hooks.prHolds, useUnlisted = hooks.prUnlisted, useHandOvers = hooks.prHandOvers;
 const FOLLOW_UP = 'File a ticket only for a finding that is a real bug or risk outside this PR, with bun ' + path.join(import.meta.dirname, 'ticket.ts') +
   ' create "Title" --body - and a quoted heredoc, naming the PR and the finding. Polish not worth a ticket gets only your reply.';
 const FIX = 'Read each one with gh, then fix or dispute each finding, reply on the PR, and push. Fix each blocking and fix-now finding in this PR. A finding marked follow-up needs no push. ' + FOLLOW_UP;
@@ -245,7 +241,7 @@ const MERGE = 'The review\'s verdict says merge, so do not push for its findings
   ' Then stop. If you think a finding marked follow-up is really a bug in this PR, say so in a new reply that starts with ' + DEV_MARK + ' and has ' + HOLD_MARK + ' on its next line, and push no fix: the PR then waits on the person. An edited reply does not count. A failing check and a conflict with main are still yours: fix the check, or merge main, and push only that.';
 const GATED = 'The review is at the round-3 gate: the Lead and the PM decide which findings are fixed in this PR. Do not push for them and do not reply to them now. The room tells you in its own message which to fix. A failing check and a conflict with main are still yours: fix the check, or merge main, and push only that.';
 const PUSH_HOLD = ' Until a later review or the person says fix, or the PR merges, git push in the task\'s checkout refuses any commit but a merge of main.';
-const mergeVerdict = (channel, p) => !p.before && !p.blocks && verdictOf(channel, p.pr, p.links.map((url) => ({ url, at: (p.times || {})[url] || null }))) === 'merge';
+const mergeVerdict = (channel, p) => !p.before && !p.blocks && hooks.prVerdicts.fn(channel, p.pr, p.links.map((url) => ({ url, at: (p.times || {})[url] || null }))) === 'merge';
 function message(p, merge, session, gate) {
   const shown = p.links.slice(0, MAX_LINKS), more = p.count - shown.length;
   const what = p.before ? p.count + ' comment' + (p.count === 1 ? '' : 's') + ' that ' + (p.count === 1 ? 'was' : 'were') + ' there before the room watched it, some maybe dealt with already' : plural(p.count);
@@ -257,7 +253,7 @@ const ownerOf = (task) => (task.owner ? task.owner.terminal + '/' + task.owner.s
 function queue(channel, task) {
   const p = task.reviews.pending;
   queuedFor.set(channel + '/' + task.id, ownerOf(task));
-  delivery.save(channel, { key: KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, text: message(p, p.merge = mergeVerdict(channel, p), task.session, !p.before && !p.merge && gated(channel, p.pr)), on: (what) => { if (what === 'delivered') delivered(channel, task.id, p); } });
+  delivery.save(channel, { key: KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, text: message(p, p.merge = mergeVerdict(channel, p), task.session, !p.before && !p.merge && hooks.prGates.fn(channel, p.pr)), on: (what) => { if (what === 'delivered') delivered(channel, task.id, p); } });
 }
 function delivered(channel, id, p) {
   const task = findOf(channel, id);
@@ -265,7 +261,7 @@ function delivered(channel, id, p) {
   const r = task.reviews;
   r.pending = null;
   r.owesPost = { links: p.links, count: p.count };
-  const clean = !!p.merge, handed = !task.session && !p.before && !clean && !!handedOver(channel, task);
+  const clean = !!p.merge, handed = !task.session && !p.before && !clean && !!hooks.prHandOvers.fn(channel, task);
   const note = 'Told the Dev about ' + plural(p.count) + (p.before ? ' from before the room watched the PR, so the card stays' : clean ? '. The review\'s verdict says merge, so the card stays' : handed ? '. Autopilot handed the task to you, so the card stays' : '') + '.';
   recordOf(task, { type: 'review', note });
   log('Told the Dev of ' + whose(task) + ' about ' + plural(p.count) + ' on ' + p.pr + (p.before ? ', from before it watched the PR' : ''));
@@ -395,7 +391,7 @@ async function poll() {
 }
 
 setImmediate(() => { for (const channel of allChannels()) for (const task of tasks.list(channel).concat(sessionPrs.list(channel))) if (task.reviews && task.reviews.pending) queue(channel, task); });
-terminal.onEnd((channel, t, code, closing) => {
+hooks.sessionEnd((channel, t, code, closing) => {
   if (closing || !t.stopped) return;
   for (const w of sessionPrs.list(channel).filter((x) => x.owner.terminal === t.id || x.owner.sessionId === t.sessionId)) endSession(channel, w, 'the session was stopped');
 });

@@ -9,13 +9,13 @@
 // At level 6 a PR that waits only for the nightly Exhibit verdict (waitsForExhibit) is not stalled: the Dev is idle and
 // no reviewer runs by design, so the stall check leaves it, and the verdict, when it comes, lets the merge go on.
 
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+import { stateOf, failedOf } from './pipeline.ts';
+import { UNPUSHED } from './merge-hold.ts';
+import * as githubRepoModule from './github-repo.ts';
 const PROTECTED = ['CLAUDE.md', 'docs/constitution.md', 'eslint.config.js', 'eslint-local.js'];
 const WORDING_TICKET = 'CLAUDE.md and constitution updates';
 import fs from 'fs';
 import path from 'path';
-const { stateOf, failedOf } = require('./pipeline.ts');
 import { heldBy } from './held-words.ts';
 import { boardOrder } from './ticket-order.ts';
 
@@ -106,7 +106,6 @@ function noCheckStep({ pr, rec, now }) {
   return { act: 'person', track, reason: 'no-ci', why: 'The head ' + at + ' still has no check ' + mins + ' min after a close and reopen, so CI did not start.' };
 }
 
-const { UNPUSHED } = require('./merge-hold.ts');
 const LEFT_OUT_MS = 5 * 60 * 1000;
 function leftOutStep({ hold, workflow = undefined, seen = undefined, now, graceMs = LEFT_OUT_MS }) {
   const unpushed = UNPUSHED.test(hold.why || '');
@@ -257,7 +256,7 @@ const realOf = (f) => { try { return fs.realpathSync(f); } catch (e) { return pa
 const pullsRelay = (taskRepo, relayDir, taskBase, relayBranch) => {
   if (!taskRepo) return false;
   if (realOf(taskRepo) === realOf(relayDir)) return true;
-  const { githubOf } = require('./github-repo.ts'), mine = githubOf(relayDir);
+  const { githubOf } = githubRepoModule, mine = githubOf(relayDir);
   return !!mine && githubOf(taskRepo) === mine && (taskBase || 'main') === (relayBranch || 'main');
 };
 

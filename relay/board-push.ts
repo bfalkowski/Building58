@@ -8,6 +8,7 @@
 import * as terminal from './terminal.ts';
 import * as tickets from './tickets.ts';
 import * as floor from './floor.ts';
+import { localOnly } from './local-only.ts';
 
 const EVERY_MS = 1000;
 const watched = new Map();
@@ -37,7 +38,7 @@ async function look(channel) {
   }
 }
 
-const sends = (req, port) => terminal.ENABLED && !terminal.localOnly(req, port);
+const sends = (req, port) => terminal.ENABLED && !localOnly(req, port);
 function watch(req, res, channel, log) {
   let w = watched.get(channel);
   if (!w) {

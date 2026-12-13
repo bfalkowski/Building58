@@ -6,8 +6,6 @@
 //
 //
 // Like the terminal, this answers only the room page on this machine, while RELAY_TERMINAL=1.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { oneLine, noHidden } from './clean.ts';
 import { execFile } from 'child_process';
 import crypto from 'crypto';
@@ -16,10 +14,15 @@ import * as terminal from './terminal.ts';
 import * as tasks from './tasks.ts';
 import * as delivery from './delivery.ts';
 import { livenessOf } from './liveness.ts';
+import * as autopilotModule from './autopilot.ts';
+import * as workflowPushModule from './workflow-push.ts';
+import * as needsYouModule from './needs-you.ts';
 
 import * as door from './gh.ts';
 const GH_LIMIT = 10000, GIT_LIMIT = 5000;
 import * as config from './config.ts';
+import { localOnly } from './local-only.ts';
+import * as hooks from './hooks.ts';
 const ANSWER_LIMIT = () => config.get('huddleAnswerSeconds') * 1000;
 const LEAD_KEEP = 60 * 60 * 1000;
 const MAX_TO_LEAD = 6000;
@@ -123,7 +126,7 @@ function waitingOn(row, prs): any {
   return { on: 'a prompt' };
 }
 function mergeVerdictOn(channel, pr) {
-  const v = pr.head ? require('./autopilot.ts').verdictOf(channel, pr.url) : null;
+  const v = pr.head ? autopilotModule.verdictOf(channel, pr.url) : null;
   return !!(v && v.posted && v.kind === 'merge' && v.commit === pr.head);
 }
 function lineOf(row) {
@@ -148,7 +151,7 @@ async function rowOf(channel, t, task, names, leadId) {
   const now = Date.now(), lastSeconds = Math.max(0, Math.round((now - t.lastActAt) / 1000));
   const live = livenessOf(t, now).state;
   const status = statusOf(t);
-  return { terminal: t.id, who: clean(names[t.id] || t.who, 40) || 'Session ' + t.sessionId.slice(0, 8), lead: t.id === leadId, role: t.role, ticket: task ? task.ticket : null, title: clean(task ? task.title : t.title, 60) || null, taskId: task ? task.id : null, taskState: task ? task.state : null, status, message: clean(t.message, 160) || null, git, pr, lastSeconds, live, quiet: live === 'quiet', workflowPush: !!(task && require('./workflow-push.ts').of(channel, task.id)) };
+  return { terminal: t.id, who: clean(names[t.id] || t.who, 40) || 'Session ' + t.sessionId.slice(0, 8), lead: t.id === leadId, role: t.role, ticket: task ? task.ticket : null, title: clean(task ? task.title : t.title, 60) || null, taskId: task ? task.id : null, taskState: task ? task.state : null, status, message: clean(t.message, 160) || null, git, pr, lastSeconds, live, quiet: live === 'quiet', workflowPush: !!(task && workflowPushModule.of(channel, task.id)) };
 }
 async function goneRow(task) {
   const pr = task.pr && PR_URL.test(task.pr) ? await prOf(task.repo, task.pr) : null;
@@ -170,7 +173,7 @@ async function gather(channel, h): Promise<any> {
   const rows = await Promise.all([...list.map((t) => rowOf(channel, t, taskOf(t), names, lead && lead.id)), ...gone.map(goneRow)]);
   const prs = { leadMerges: !!(lead && lead.merge), mergeVerdict: (pr) => mergeVerdictOn(channel, pr), worked: new Set(rows.filter((r) => r.status === 'working' && r.pr && r.pr.url).map((r) => r.pr.url)) };
   for (const row of rows) { row.answer = h.answerFor(row); finishRow(row, h.noteFor(row), prs); }
-  const items = require('./needs-you.ts').itemsOf(channel, Date.now(), { rows }).shown;
+  const items = needsYouModule.itemsOf(channel, Date.now(), { rows }).shown;
   for (const row of rows) needsOf(row, items);
   const rank = (r) => (r.needs ? 0 : r.status === 'working' ? 1 : 2);
   rows.sort((a, b) => rank(a) - rank(b) || (b.lastSeconds || 0) - (a.lastSeconds || 0));
@@ -237,7 +240,7 @@ function finishWith(channel, h, report) {
   if (h.lead) sendToLead(channel, report);
   else { delivery.drop(channel, LEAD_KEY); leadNews.set(channel, { state: 'off' }); }
 }
-delivery.dropWhere((key) => QUESTION_KEY.test(key));
+hooks.deliveryDrop((key) => QUESTION_KEY.test(key));
 
 function noteHook(channel, ev) {
   if (!ev || !ev.huddle_id) return;
@@ -297,7 +300,7 @@ function status(channel) {
 async function handle(req, res, channel, rest, ctx) {
   if (!/^\/huddle(\/|$)/.test(rest)) return false;
   if (rest !== '/huddle') { ctx.problem(res, 404, 'not_found', 'Unknown huddle route.'); return true; }
-  const deny = terminal.localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'A huddle needs the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
   let out;
