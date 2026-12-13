@@ -67,6 +67,13 @@ test('reviewed at the head, green and clean: it tells the Lead', () => {
   assert.deepStrictEqual(pick(nextMove(base({ pr: pr({ mergeStateStatus: 'BEHIND' }) }))), ['Lead', 'ready', 'tell-lead'], 'behind main still merges');
 });
 
+test('one in the relay\'s own repo that changes the relay\'s code waits on you, not the Lead (relay/relay-code.ts)', () => {
+  const m = nextMove(base({ files: ['office/app.js'], own: true }));
+  assert.deepStrictEqual(pick(m), ['you', 'protected', null]);
+  assert.match(m.why, /office\/app\.js, which only you merge/);
+  assert.deepStrictEqual(pick(nextMove(base({ files: ['office/app.js'], own: false }))), ['Lead', 'ready', 'tell-lead'], 'in another repo the Lead may merge it');
+});
+
 test('one that changes the constitution or CLAUDE.md waits on you', () => {
   const m = nextMove(base({ files: ['a.txt', 'docs/constitution.md'] }));
   assert.deepStrictEqual(pick(m), ['you', 'protected', null]);

@@ -2,7 +2,10 @@
 // Plain functions with no side effects, so the tests can run them without a relay.
 // For a task Autopilot moves, the watch still tells an idle Dev to push commits the
 // PR lacks, and that a check failed on a head with no verdict: Autopilot only brings back a Dev that is gone.
-import { ciOf, PROTECTED } from './autopilot-plan.ts';
+// A PR that changes a file only a person merges (lockedOf in relay/autopilot-plan.ts: with own, the relay's code in
+// the relay's own repo too) waits on the person, never on the Lead.
+import { ciOf, lockedOf } from './autopilot-plan.ts';
+import * as relayCode from './relay-code.ts';
 
 const CLEAN = ['CLEAN', 'BEHIND', 'HAS_HOOKS'];
 const short = (sha) => String(sha || '').slice(0, 7);
@@ -47,8 +50,8 @@ function nextMove(s) {
   if (!v.posted) return at('reviewer', 'verdict', null, 'Its reviewer gave a verdict on ' + short(head) + ' but has not posted the review.');
   if (v.open) return at(v.open.some((o) => o.to === 'lead') ? 'Lead' : 'PM', 'gate', null, 'Its review of ' + short(head) + ' is at the round-3 gate: ' + v.open.map((o) => o.id).join(', ') + ' still need an answer.');
   if (v.kind === 'fix') return forDev('fix', 'The review of ' + short(head) + ' has blocking or fix-now findings.');
-  const locked = s.files ? [...new Set(s.files.filter((f) => PROTECTED.includes(f)))] : [];
-  if (locked.length) return at('you', 'protected', null, 'Reviewed at its head, green and clean, and it changes ' + locked.join(' and ') + ', which only you merge.');
+  const locked = s.files ? lockedOf(s.files, s.own) : [];
+  if (locked.length) return at('you', 'protected', null, 'Reviewed at its head, green and clean, and it changes ' + (locked.length <= 2 ? locked.join(' and ') : relayCode.listed(locked) + ' files') + ', which only you merge.');
   if (!CLEAN.includes(pr.mergeStateStatus)) return at('CI', 'mergeable', null, 'GitHub says it is ' + String(pr.mergeStateStatus || 'not ready').toLowerCase() + '.');
   return at(s.leadMerges ? 'Lead' : 'you', 'ready', 'tell-lead', 'Reviewed at its head ' + short(head) + ' with no blocking findings, green, and it merges cleanly.');
 }

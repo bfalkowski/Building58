@@ -1,6 +1,8 @@
 // After a rollback the relay files one ticket for the failed commit and, once origin's main moves past it,
 // takes the new main by itself (relay/rollback-ticket.ts, relay/update.ts, relay/relay-behind.ts). The relay here
 // is a copy of this one in a git folder of its own, and a commit that throws at start is the relay that fails its check.
+// These tests pull relay code by themselves, so they run with RELAY_CODE_GATE=off: who may pull it is
+// relay/test/relay-code-update.test.ts's to check.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
@@ -35,7 +37,7 @@ test('a rollback files one ticket per failed commit, and main moving past it bri
   const goodFile = path.join(home, '.office-world', 'good-commit.json');
   const good = () => { try { return JSON.parse(fs.readFileSync(goodFile, 'utf8')); } catch (e) { return {}; } };
 
-  const R = await relay({ RELAY_ROLLBACK: '1', RELAY_ROLLBACK_SECONDS: '15', RELAY_MAIN_POLL_SECONDS: '1' }, home, { root: dir });
+  const R = await relay({ RELAY_CODE_GATE: 'off', RELAY_ROLLBACK: '1', RELAY_ROLLBACK_SECONDS: '15', RELAY_MAIN_POLL_SECONDS: '1' }, home, { root: dir });
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const answered = (fn, what) => waitFor(async () => { const v = await fn(); return v === undefined ? null : { v }; }, what).then((r) => r.v);
   const tickets = () => answered(async () => (await R.call('GET', '/tickets')).body.tickets, 'the ticket list');

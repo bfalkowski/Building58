@@ -1,7 +1,8 @@
 // What the Lead's Ready to merge note says, and why the relay refuses to post one (relay/ready.ts, T-107).
 // Plain functions with no side effects, so the tests can load them without starting a relay.
 import path from 'path';
-import { PROTECTED } from './autopilot-plan.ts';
+import { lockedOf } from './autopilot-plan.ts';
+import * as relayCode from './relay-code.ts';
 import { stateOf } from './pipeline.ts';
 
 const LABEL = 'ready to merge';
@@ -40,9 +41,9 @@ function refusal(p, head, hold) {
   return null;
 }
 
-function whoMerges(files, { leadMerges = false, autopilot = false } = {}) {
-  const locked = [...new Set(files.filter((f) => PROTECTED.includes(f)))];
-  if (locked.length) return 'the person, since it changes ' + locked.join(' and ') + ', which only a person merges.';
+function whoMerges(files, { leadMerges = false, autopilot = false, own = false } = {}) {
+  const locked = lockedOf(files, own);
+  if (locked.length) return 'the person, since it changes ' + (locked.length <= 2 ? locked.join(' and ') : relayCode.listed(locked) + ' files') + ', which only a person merges.';
   if (autopilot) return 'Autopilot, unless the person merges it first.';
   return leadMerges ? 'the Lead, under the merge rung, unless the person merges it first.' : 'the person.';
 }

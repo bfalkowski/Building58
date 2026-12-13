@@ -11,8 +11,8 @@
 //      - blocking findings, a conflict with main, a failed check, or commits the idle Dev has not pushed: tell the
 //        Dev, as a saved message (relay/delivery.ts), which checks that a turn began after it and else marks the
 //        Dev stuck (T-100);
-//      - reviewed at the head, green and clean: tell the Lead. One that changes CLAUDE.md or the constitution
-//        waits on the person.
+//      - reviewed at the head, green and clean: tell the Lead. One that changes CLAUDE.md or the constitution,
+//        or the relay's code in the relay's own repo (relay/relay-code.ts), waits on the person.
 //   3. Each PR has one line: who it waits on, and for how long. The Floor, the Board and ticket.ts floor show it.
 //      A PR that waits on anyone but the person for prWatchWaitMinutes (60) waits on the person, and the chat
 //      board says so once.
@@ -28,6 +28,7 @@ import * as terminal from './terminal.ts';
 import * as tasks from './tasks.ts';
 import * as reviews from './reviews.ts';
 import * as autopilot from './autopilot.ts';
+import * as relayCode from './relay-code.ts';
 import { unpushedIn } from './merge-hold.ts';
 import * as delivery from './delivery.ts';
 import * as chat from './chat.ts';
@@ -107,7 +108,7 @@ async function lookAt(channel, task, now) {
     pr, task: { state: task.state, autopilot: autopilot.movesIt(channel, task) },
     dev: dev ? { state: lv.state, cause: lv.cause } : null,
     unpushed: unpushed ? unpushed.count : null,
-    review: reviews.stateOf(channel, task.pr), verdict, files,
+    review: reviews.stateOf(channel, task.pr), verdict, files, own: relayCode.ownRepo(task.repo),
     leadMerges: !!(lead && lead.merge && !autopilot.isOn(channel)),
   });
   const rec = chOf(channel).prs[task.pr] || (chOf(channel).prs[task.pr] = { done: {} });
