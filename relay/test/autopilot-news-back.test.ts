@@ -39,7 +39,7 @@ async function office(t) {
   sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'change');
   pushHead(wt, origin); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
   const head = sh(wt, 'rev-parse', 'HEAD');
-  const comments = [{ id: 102, html_url: NEWS, body: 'Please also rename the helper.', created_at: new Date().toISOString(), user: { login: 'someone' } }];
+  const comments = [{ id: 102, html_url: NEWS, body: 'Please also rename the helper.', created_at: new Date().toISOString(), user: { login: 'someone' }, author_association: 'COLLABORATOR' }];
   const answer = (list) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': list } }));
   answer(comments);
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
@@ -104,7 +104,7 @@ test('a new untold comment at the same head brings the Dev back again', async (t
   await told(o, first);
   await o.R.call('POST', '/terminals/' + first.worker.terminal + '/stop', {});
   await until(async () => !(await o.terminals()).some((y) => y.id === first.worker.terminal), 'the Dev to stop again');
-  const again = { id: 103, html_url: PR + '#issuecomment-103', body: 'One more thing.', created_at: new Date().toISOString(), user: { login: 'someone' } };
+  const again = { id: 103, html_url: PR + '#issuecomment-103', body: 'One more thing.', created_at: new Date().toISOString(), user: { login: 'someone' }, author_association: 'COLLABORATOR' };
   edit((a) => { a.prs[PR].mergeStateStatus = 'CLEAN'; a.api['repos/acme/widgets/issues/7/comments'].push(again); });
   const second = await until(async () => { const y = await o.task(); return y.history.filter((h) => h.type === 'resumed' && h.by === 'Autopilot').length >= 2 && y; }, 'a second bring-back for the new comment');
   assert.notStrictEqual(second.state, 'waiting_on_you', 'nothing went to the person');
