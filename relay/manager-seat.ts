@@ -4,12 +4,12 @@
 // again after RETRY_MS, with a longer wait each time, up to MAX_WAIT_MS. A seat that ends within STABLE_MS of
 // starting counts as a failed try. The count clears only after one ran that long. Nothing starts while the relay
 // closes or an update is under way. RELAY_MANAGER_SEAT=0 turns it off.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import path from 'path';
 import * as terminal from './terminal.ts';
 import * as delivery from './delivery.ts';
 import { managerBrief } from './manager-brief.ts';
+import * as skillsModule from './skills.ts';
+import * as rulesModule from './rules.ts';
 
 import * as seatFolder from './seat-folder.ts';
 const CLI = path.join(import.meta.dirname, 'ticket.ts');
@@ -40,7 +40,7 @@ function ensure(channel) {
     if (r.status < 400) {
       startedAt.set(channel, Date.now());
       ctxOf.log('Started the manager on ' + channel + '.');
-      delivery.promptOnce(channel, r.body.id, managerBrief({ cli: CLI, skills: require('./skills.ts').brief('manager') + require('./rules.ts').brief() }), (problem) => { if (problem) ctxOf.log('The manager was not briefed: ' + problem); });
+      delivery.promptOnce(channel, r.body.id, managerBrief({ cli: CLI, skills: skillsModule.brief('manager') + rulesModule.brief() }), (problem) => { if (problem) ctxOf.log('The manager was not briefed: ' + problem); });
       return;
     }
     tries.set(channel, (tries.get(channel) || 0) + 1);

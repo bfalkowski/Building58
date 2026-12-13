@@ -63,15 +63,14 @@
 // restart can keep only output with no prompt mark in it, and then notSafeToType says no_prompt for good.
 // So when a saved message has waited REDRAW_AFTER on a screen with no prompt, the relay asks the session to
 // draw its screen again (terminal.redraw), at most once each REDRAW_EVERY for one session.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
 import * as files from './store.ts';
-const terminal = require('./terminal.ts');
-const pause = require('./pause.ts');
 import * as config from './config.ts';
 import { claim } from './lockfile.ts';
 import { TOLD_CHECK, TOLD_HOLD } from './stop-verdict.ts';
+import * as hooks from './hooks.ts';
+import * as terminal from './terminal.ts';
+import * as pause from './pause.ts';
 
 const FILE = state.file('deliveries.json', 'RELAY_DELIVERIES_FILE');
 const EVERY = Number(process.env.RELAY_DELIVERY_EVERY_MS) >= 1 ? Number(process.env.RELAY_DELIVERY_EVERY_MS) : 500;
@@ -132,8 +131,8 @@ function pending(channel) {
 const PROMPT_TRIES = 3;
 const READY_LIMIT = () => config.get('readyMinutes') * 60 * 1000;
 const watching = new Map();
-const stuckFns = [];
-const onStuck = (fn) => { stuckFns.push(fn); };
+const stuckFns = hooks.deliveryStuck.fns;
+const onStuck = hooks.deliveryStuck;
 const tookUp = (t, at) => (t.turnAt || 0) >= at || t.state === 'working' || t.state === 'waiting';
 const WHY = {
   menu: 'a menu is open on its screen', trust: 'it is asking whether to trust its folder', typing: 'someone has text in its prompt',
@@ -259,7 +258,7 @@ function type(channel, d, t, done) {
   }, how(d));
 }
 setInterval(pump, EVERY).unref();
-pause.onResume((p, heldMs) => {
+hooks.resumed((p, heldMs) => {
   for (const channel of Object.keys(store)) for (const d of listOf(channel)) { d.expiresAt += heldMs; if (d.readyBy) d.readyBy += heldMs; }
   persist();
 });
@@ -289,12 +288,14 @@ function promptOnce(channel, id, text, done, was?) {
     done(what === 'delivered' ? null : why || 'it was not delivered in a day');
   } });
 }
-terminal.onEnd((channel, t, code, closing) => {
+hooks.sessionEnd((channel, t, code, closing) => {
   if (closing) return;
   const d = listOf(channel).find((x) => x.key === PROMPT_KEY(t.id));
   if (!d) return;
   unwatch(t.id); remove(channel, d);
   tell(channel, d.key, 'expired', d.typedAt ? 'the session ended after its prompt was typed, before a hook said a turn began' : 'the session ended first');
 });
+
+hooks.deliveryDropper(dropWhere);
 
 export { save, drop, dropWhere, pending, whyWaits, onStuck, promptOnce, sendNow, WHY, TOLD_CHECK, PROMPT_TRIES, REDRAW_EVERY };

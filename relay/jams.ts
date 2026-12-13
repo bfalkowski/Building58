@@ -9,15 +9,15 @@
 // and never acted (outcome), which the Metrics page's Lead section counts (relay/metrics-plan.ts). They are kept
 // 90 days in RELAY_JAMS_FILE (jams.json in the state folder). Text goes through oneLine, and a jam holds only
 // a kind from KINDS, ids, times and one line about the fix.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
 import * as files from './store.ts';
-import * as terminal from './terminal.ts';
 import { oneLine } from './clean.ts';
 import { claim } from './lockfile.ts';
 import * as config from './config.ts';
 import { rangeOf, RANGES, JAM_KINDS as KINDS } from './metrics-plan.ts';
+import { localOnly } from './local-only.ts';
+import * as hooks from './hooks.ts';
+import * as leadStuckModule from './lead-stuck.ts';
 
 const KEEP_DAYS = 90;
 const DAY = 24 * 60 * 60 * 1000;
@@ -67,7 +67,7 @@ function record(channel, body) {
   save();
   return made.jam;
 }
-terminal.onPromptAnswered((channel, t, known) => {
+hooks.promptAnswered((channel, t, known) => {
   record(channel, { kind: 'news-behind-menu', fix: oneLine('Closed Claude Code\'s own prompt "' + known.label + '" with "' + known.answer + '", so the news held behind its menu can go in.', 200), by: 'the relay' });
 });
 const listOf = (channel) => prune(store[channel] || [], Date.now());
@@ -75,7 +75,7 @@ const sinceRange = (range, now) => now - RANGES[range].days * DAY;
 
 async function handle(req, res, channel, rest, ctx) {
   if (rest !== '/jams') return false;
-  const deny = terminal.localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   const leadWrites = ctx.agent && ctx.agent.lead && req.method === 'POST';
   const managerReads = ctx.agent && ctx.agent.role === 'manager' && req.method === 'GET';
@@ -85,7 +85,7 @@ async function handle(req, res, channel, rest, ctx) {
   if (req.method === 'POST') {
     let body = await ctx.readJson(req);
     if (leadWrites) {
-      const stuck = require('./lead-stuck.ts');
+      const stuck = leadStuckModule;
       body = Object.assign({}, body, { by: 'Lead', outcome: 'fixed' }, body && body.since === undefined && stuck.firstSeen(channel, body || {}) ? { since: new Date(stuck.firstSeen(channel, body)).toISOString() } : {}, { blocked: undefined });
       if (!body || typeof body !== 'object') body = {};
     }
@@ -93,7 +93,7 @@ async function handle(req, res, channel, rest, ctx) {
     if (made.error) { ctx.problem(res, 400, 'bad_param', made.error); return true; }
     store[channel] = prune((store[channel] || []).concat(made.jam), now);
     save();
-    if (leadWrites) require('./lead-stuck.ts').acted(channel, made.jam);
+    if (leadWrites) leadStuckModule.acted(channel, made.jam);
     ctx.send(res, 201, { ok: true, jam: made.jam });
     return true;
   }

@@ -22,13 +22,14 @@
 //                            and sends one alert to RELAY_ALERT_URL (relay/alert.ts), once per failure, never one per session
 //   signInOf()               { at, who } while a sign-in failure is kept, until the room is resumed, or null
 //   onPause(fn) / onResume(fn)  fn(state) runs after a pause starts; fn(state, heldMs) after it ends
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
 import * as files from './store.ts';
 import * as plan from './pause-plan.ts';
 import { oneLine } from './clean.ts';
 import * as alert from './alert.ts';
+import { localOnly } from './local-only.ts';
+import * as hooks from './hooks.ts';
+import * as jamsModule from './jams.ts';
 
 const FILE = state.file('pause.json', 'RELAY_PAUSE_FILE');
 const MAX_WAIT = 24 * 60 * 60 * 1000;
@@ -45,9 +46,9 @@ function keep() {
   } catch (e) { console.error('Could not save the pause to ' + FILE + ': ' + e.message); }
 }
 
-const pauseFns = [], resumeFns = [];
-const onPause = (fn) => { pauseFns.push(fn); };
-const onResume = (fn) => { resumeFns.push(fn); };
+const pauseFns = hooks.paused.fns, resumeFns = hooks.resumed.fns;
+const onPause = hooks.paused;
+const onResume = hooks.resumed;
 const run = (fns, what, ...args) => { for (const fn of fns) { try { fn(...args); } catch (e) { console.error('After ' + what + ': ' + e.message); } } };
 
 function isPaused() { return !!saved.on; }
@@ -65,7 +66,7 @@ function view() {
 
 function jam(channel, fix) {
   if (!channel) return;
-  try { require('./jams.ts').record(channel, { kind: 'other', fix: oneLine('pause: ' + fix, 200), by: 'the relay' }); } catch (e) { console.error('Could not log the pause: ' + e.message); }
+  try { jamsModule.record(channel, { kind: 'other', fix: oneLine('pause: ' + fix, 200), by: 'the relay' }); } catch (e) { console.error('Could not log the pause: ' + e.message); }
 }
 
 let timer = null;
@@ -133,7 +134,7 @@ const signInOf = () => saved.signIn;
 
 async function handle(req, res, channel, rest, ctx) {
   if (rest !== '/pause' && rest !== '/resume') return false;
-  const deny = require('./terminal.ts').localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (ctx.agent) { ctx.problem(res, 403, 'person_only', 'Only the person pauses or resumes the room.'); return true; }
   if (rest === '/pause' && req.method === 'GET') { ctx.send(res, 200, Object.assign({ ok: true }, view())); return true; }

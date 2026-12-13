@@ -5,8 +5,6 @@
 // session is in runningIn at once, so its checkout is kept. If start ever becomes async, await
 // the restore first, or the sweep removes a checkout a reviewer is coming back to.
 // Hooks that queued while the relay was down are replayed after reviews.begin, or reviews would ignore a queued PR or push.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 
 const KEY_GIVEN = process.env.RELAY_KEY_RANDOM === '1' ? '' : process.env.RELAY_KEY || '';
 const KEY_SET = process.env.RELAY_KEY || '';
@@ -14,7 +12,11 @@ delete process.env.RELAY_KEY; delete process.env.RELAY_KEY_RANDOM;
 
 import http from 'http';
 import fs from 'fs';
-const api = require('./api-schemas.ts');
+import * as api from './api-schemas.ts';
+import * as store from './store.ts';
+import * as state from './state.ts';
+import * as websocket from './websocket.ts';
+import * as roundSeats from './round-seats.ts';
 import { tokenReaches } from './token-routes.ts';
 import path from 'path';
 import crypto from 'crypto';
@@ -41,14 +43,8 @@ const ONE = WORLD ? worldIn(WORLD) : null;
 if (WORLD && !ONE) { console.error('RELAY_WORLD is ' + WORLD + ', but ' + path.join(ROOT, WORLD, 'world.json') + ' is missing or has no name and channel.'); process.exit(1); }
 
 const SESSIONS = !ONE || ONE.sessions;
-if (SESSIONS) require('./store.ts').secure(require('./state.ts').dir());
-const office = SESSIONS ? {
-  terminal: require('./terminal.ts'), tasks: require('./tasks.ts'), checkouts: require('./checkouts.ts'), tickets: require('./tickets.ts'),
-  huddles: require('./huddles.ts'), chat: require('./chat.ts'), floor: require('./floor.ts'), prComments: require('./pr-comments.ts'),
-  update: require('./update.ts'), sessions: require('./sessions.ts'), reviews: require('./reviews.ts'), autopilot: require('./autopilot.ts'),
-  config: require('./config.ts'), rules: require('./rules.ts'), coo: require('./coo.ts'), metrics: require('./metrics.ts'), jams: require('./jams.ts'), failures: require('./failures.ts'), flake: require('./flake.ts'), mainRed: require('./main-red.ts'), leadStuck: require('./lead-stuck.ts'), leadCommands: require('./lead-commands.ts'), security: require('./security.ts'), boardPush: require('./board-push.ts'), leadCheck: require('./lead-check.ts'), pmSort: require('./pm-sort.ts'),
-  mainMoves: require('./main-moves.ts'), prWatch: require('./pr-watch.ts'), managerWatch: require('./manager-watch.ts'), games: require('./games.ts'), needsYou: require('./needs-you.ts'), ready: require('./ready.ts'), oldRelays: require('./old-relays.ts'), awake: require('./awake.ts'), pause: require('./pause.ts'), about: require('./about.ts')
-} : null;
+if (SESSIONS) store.secure(state.dir());
+const office = SESSIONS ? await import('./room-modules.ts') : null;
 if (office) {
   const w = (ONE ? [ONE] : worlds()).find((x) => x.sessions && x.roster);
   if (w) {
@@ -130,7 +126,7 @@ function keyToCookie(req, res, url) {
 }
 function signOut(req, res) {
   if (req.method !== 'POST') { nothingHere(req, res); return; }
-  const deny = require('./terminal.ts').localOnly(req, PORT);
+  const deny = localOnly(req, PORT);
   if (deny) { problem(res, 403, 'local_only', deny); return; }
   const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
   send(res, 200, { ok: true }, { 'Set-Cookie': COOKIE + '=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' + secure });
@@ -258,7 +254,7 @@ async function handle(req, res) {
   if (req.method === 'OPTIONS') { res.writeHead(204, cors()); res.end(); return; }
 
   if (url.pathname === '/health') {
-    const restore = office && authorized(req, url) && !office.terminal.localOnly(req, PORT) ? { restore: office.sessions.restored } : {};
+    const restore = office && authorized(req, url) && !localOnly(req, PORT) ? { restore: office.sessions.restored } : {};
     send(res, 200, Object.assign({ ok: true, world: ONE ? ONE.dir : null, channels: [...channels.values()].map((c) => ({ channel: c.name, pages: c.pages.length, pagesVisible: visibleCount(c) })) }, restore));
     return;
   }
@@ -268,7 +264,7 @@ async function handle(req, res) {
   if (!m) { if (req.method === 'GET') serveStatic(req, res, url); else nothingHere(req, res); return; }
   if (office && !hooksOpen && req.method === 'POST' && m[2] === '/commands') {
     const body = await readJson(req).catch(() => null);
-    if (body && body.action === 'hook' && body.event && typeof body.event === 'object' && !office.terminal.localOnly(req, PORT)) {
+    if (body && body.action === 'hook' && body.event && typeof body.event === 'object' && !localOnly(req, PORT)) {
       const h = String(req.headers.authorization || ''), secret = req.headers['x-office-token'] || (h.startsWith('Bearer ') ? h.slice(7) : url.searchParams.get('key') || '');
       earlyHooks.push({ to: 'http://127.0.0.1:' + PORT + '/channels/' + m[1] + '/commands', auth: hookQueue.hash(secret), event: Object.assign({ at: Date.now() }, body.event) });
       send(res, 202, { ok: true, status: 'queued' });
@@ -351,10 +347,10 @@ async function handle(req, res) {
         command.event = Object.assign({}, ev, { terminal: agent.id });
       }
       if (office && command.action === 'hook' && command.event && typeof command.event === 'object' && office.games.isSeat({ id: command.event.terminal }, name)) {
-        command.event = require('./round-seats.ts').quiet(command.event);
+        command.event = roundSeats.quiet(command.event);
       }
       if (command.action === 'hook') {
-        if (office && !office.terminal.localOnly(req, PORT)) {
+        if (office && !localOnly(req, PORT)) {
           if (hookQueue.waiting(stateDir())) replayHooks(hookQueue.take(stateDir()));
           noteHook(name, command.event);
         }
@@ -401,12 +397,13 @@ async function handle(req, res) {
 }
 
 import * as hookQueue from './hook-queue.ts';
-const stateDir = () => require('./state.ts').dir();
+import { localOnly } from './local-only.ts';
+const stateDir = () => state.dir();
 let hooksOpen = false;
 const earlyHooks: any[] = [];
 function noteHook(name, event) {
   for (const k of ['terminal', 'tasks', 'prComments', 'huddles', 'reviews', 'coo', 'security', 'chat']) office[k].noteHook(name, event);
-  if (office) require('./workflow-push.ts').noteHook(name, event);
+  if (office) office.workflowPush.noteHook(name, event);
 }
 const LOCAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
 function replayHooks(entries) {
@@ -434,7 +431,7 @@ function replayHooks(entries) {
 
 const server = http.createServer((req, res) => { handle(req, res).catch((err) => problem(res, 500, 'error', err.message)); });
 async function upgrade(req, socket, head) {
-  const { refuse, wantsSocket } = require('./websocket.ts');
+  const { refuse, wantsSocket } = websocket;
   const url = new URL(req.url, 'http://relay');
   const m = url.pathname.match(/^\/channels\/([^/]+)\/terminals\/([0-9a-f]{12})\/keys$/);
   if (!m || !office) { refuse(socket, 404, 'Not Found', 'not_found', 'There is nothing here.'); return; }
@@ -447,7 +444,7 @@ async function upgrade(req, socket, head) {
   if (!wantsSocket(req)) { refuse(socket, 426, 'Upgrade Required', 'upgrade_required', 'This route is a WebSocket. Send an Upgrade: websocket request.'); return; }
   office.terminal.keys(req, socket, head, name, m[2], PORT);
 }
-server.on('upgrade', (req, socket, head) => { upgrade(req, socket, head).catch((err) => { try { require('./websocket.ts').refuse(socket, 500, 'Internal Server Error', 'error', err.message); } catch (e) { socket.destroy(); } }); });
+server.on('upgrade', (req, socket, head) => { upgrade(req, socket, head).catch((err) => { try { websocket.refuse(socket, 500, 'Internal Server Error', 'error', err.message); } catch (e) { socket.destroy(); } }); });
 server.on('error', (err: any) => {
   if (err.code === 'EADDRINUSE') {
     console.error('Port ' + PORT + ' is already in use, probably by a relay that is still running.');
@@ -482,16 +479,16 @@ server.listen(PORT, HOST, async () => {
     await office.oldRelays.begin({ port: PORT, defaultPort: (ONE && ONE.port) || 8787, host: HOST, world: WORLD, log });
     sessions.restoreAll({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     sessions.startLead(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
-    require('./pm-seat.ts').begin(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
-    require('./manager-seat.ts').begin(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
+    office.pmSeat.begin(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
+    office.managerSeat.begin(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.metrics.start(LEAD_CHANNEL);
     reviews.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
-    require('./workflow-push.ts').begin();
+    office.workflowPush.begin();
     autopilot.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.update.begin({ port: PORT, key: KEY, log });
     office.prWatch.begin({ log });
-    require('./leftovers-watch.ts').begin({ log });
-    require('./stuck-jobs.ts').begin();
+    office.leftoversWatch.begin({ log });
+    office.stuckJobs.begin();
     office.managerWatch.begin({ log });
     office.tasks.begin({ log });
     office.ready.begin({ log });
@@ -503,16 +500,16 @@ server.listen(PORT, HOST, async () => {
     hooksOpen = true;
     replayHooks(hookQueue.take(stateDir()).concat(earlyHooks.splice(0)).sort((a, b) => a.event.at - b.event.at));
     setTimeout(() => replayHooks(hookQueue.take(stateDir())), 3000).unref();
-    require('./stuck.ts').begin();
-    require('./stuck-watch.ts').begin();
-    require('./github-pass.ts').begin();
+    office.stuck.begin();
+    office.stuckWatch.begin();
+    office.githubPass.begin();
     leadCheck.begin();
     pmSort.begin();
     checkouts.sweep().catch((e) => log('Could not tidy the checkouts: ' + e.message));
   });
 
 const stopAll = () => { if (office) { office.awake.release(); office.terminal.close(); } };
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { require('./room-health.ts').stopping(); stopAll(); process.exit(0); });
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, async () => { (await import('./room-health.ts')).stopping(); stopAll(); process.exit(0); });
 process.on('exit', stopAll);
 const supervisor = process.ppid;
 setInterval(() => { if (process.ppid !== supervisor) { log('The supervisor is gone, so the relay stops.'); stopAll(); process.exit(0); } }, 2000).unref();

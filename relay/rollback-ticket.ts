@@ -7,15 +7,14 @@
 // records are kept in RELAY_ROLLBACK_TICKETS_FILE (rollback-tickets.json in the state folder), the newest 50, one per
 // room and failed commit, with the time of each rollback it has seen. A ticket the store refuses is tried again after
 // RETRY_MS. The alert to RELAY_ALERT_URL is its own ticket (1284). Tests: relay/test/rollback-ticket.test.ts.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.ts');
-const tasks = require('./tasks.ts');
-const chat = require('./chat.ts');
 import * as steps from './update-steps.ts';
 import { oneLine } from './clean.ts';
 import { scrub } from './scrub.ts';
+import * as files from './store.ts';
+import * as tasks from './tasks.ts';
+import * as chat from './chat.ts';
+import * as ticketsModule from './tickets.ts';
 
 const FILE = state.file('rollback-tickets.json', 'RELAY_ROLLBACK_TICKETS_FILE');
 const KEEP = 50;
@@ -31,7 +30,7 @@ function save() {
   try { files.save(FILE, recs, { compact: true }); } catch (e) { console.error('Rollback ticket: could not save: ' + e.message); }
 }
 
-const tickets = () => require('./tickets.ts');
+const tickets = () => ticketsModule;
 const short = (sha) => String(sha || '').slice(0, 7);
 const keyOf = (channel, failed) => channel + '\n' + failed;
 

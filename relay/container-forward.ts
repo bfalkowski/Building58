@@ -10,11 +10,11 @@
 // tried again a minute later. Each renewal says in the log when its token runs out. GITHUB_APP_RENEW_MS
 // sets the time between renewals, for tests. With EGRESS_LOG, the egress proxy's log file (relay/egress-proxy.ts),
 // it prints each line the proxy adds, so each host it refuses, or would refuse in log mode, shows in the relay's log.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import net from 'net';
 import path from 'path';
 import { spawn } from 'child_process';
+import * as githubAppModule from './github-app.ts';
+import * as egressTailModule from './egress-tail.ts';
 
 const RELAY_PORT = Number(process.env.PORT || 8787);
 const FORWARD_PORT = Number(process.env.FORWARD_PORT || 8800);
@@ -29,7 +29,7 @@ if (process.env.GITHUB_APP_ID) {
   let next = null;
   const renew = () => {
     clearTimeout(next);
-    require('./github-app.ts').signIn(process.env).then(
+    githubAppModule.signIn(process.env).then(
       (r) => { console.log('GitHub: a new App token for ' + r.login + ', good until ' + r.expiresAt + '.'); next = setTimeout(renew, EVERY); next.unref(); },
       (e) => { console.error('GitHub: the App could not make a new token, so it tries again in a minute: ' + e.message); next = setTimeout(renew, AGAIN); next.unref(); });
   };
@@ -37,7 +37,7 @@ if (process.env.GITHUB_APP_ID) {
   next.unref();
 }
 
-if (process.env.EGRESS_LOG) require('./egress-tail.ts').follow(process.env.EGRESS_LOG, (line) => console.log(line));
+if (process.env.EGRESS_LOG) egressTailModule.follow(process.env.EGRESS_LOG, (line) => console.log(line));
 
 const server = net.createServer((client) => {
   const to = net.connect(RELAY_PORT, '127.0.0.1');

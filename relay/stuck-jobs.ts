@@ -10,16 +10,14 @@
 // /floor/end-job while Let the Lead stop sessions is on, Autopilot on or off. The host ends only a
 // process that is a job of that session. The relay asks only for a job it holds as stuck, and the host checks only
 // that the process is a job of that session.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const delivery = require('./delivery.ts');
-const hostLink = require('./host-link.ts');
-const jams = require('./jams.ts');
-const chat = require('./chat.ts');
-const terminal = require('./terminal.ts');
-const tasks = require('./tasks.ts');
 import { stuckJobsOf, stuckJobWords } from './liveness.ts';
 import { oneLine } from './clean.ts';
+import * as delivery from './delivery.ts';
+import * as hostLink from './host-link.ts';
+import * as jams from './jams.ts';
+import * as chat from './chat.ts';
+import * as terminal from './terminal.ts';
+import * as tasks from './tasks.ts';
 
 const positive = (name, fallback) => (Number(process.env[name]) > 0 ? Number(process.env[name]) : fallback);
 const EVERY = () => positive('RELAY_STUCK_JOB_CHECK_MS', 10000);

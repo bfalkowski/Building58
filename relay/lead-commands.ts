@@ -4,16 +4,16 @@
 // while Autopilot is on too: leadRefusal in relay/autopilot.ts lets them through only with the rung on, and
 // answers 403 with the reason when it is off. Each one that acts writes a jam by: Lead (relay/jams.ts).
 // Autopilot still starts and merges.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const terminal = require('./terminal.ts');
-const delivery = require('./delivery.ts');
-const jams = require('./jams.ts');
-const tasks = require('./tasks.ts');
-const floor = require('./floor.ts');
 import crypto from 'crypto';
 import { oneLine } from './clean.ts';
 import { JAM_KINDS } from './metrics-plan.ts';
+import { localOnly } from './local-only.ts';
+import * as terminal from './terminal.ts';
+import * as delivery from './delivery.ts';
+import * as jams from './jams.ts';
+import * as tasks from './tasks.ts';
+import * as floor from './floor.ts';
+import * as autopilotModule from './autopilot.ts';
 
 const MAY_HAND_BACK = ['stalled', 'dev-gone', 'conflict-dropped', 'main-kept-moving', 'merge-failed'];
 const COMMANDS = ['tell', 'bring-back', 'hand-back', 'stop-command'];
@@ -51,7 +51,7 @@ function bringBack(channel, body, ctx) {
 
 function handBack(channel, body) {
   const task = taskOf(channel, body.task);
-  const autopilot = require('./autopilot.ts');
+  const autopilot = autopilotModule;
   if (!task) return [404, { ok: false, error: 'no_task', message: 'No such task on this channel. ticket.ts tasks lists them.' }];
   if (!autopilot.isOn(channel)) return [409, { ok: false, error: 'autopilot_off', message: 'Autopilot is off, so there is nothing to hand this back to.' }];
   if (task.state !== 'waiting_on_you') return [409, { ok: false, error: 'not_handed', message: 'That task is in ' + task.state + ', not Waiting on you, so Autopilot did not hand it over.' }];
@@ -72,11 +72,11 @@ function stopCommand(channel, body, ctx) {
 async function handle(req, res, channel, rest, ctx) {
   const route = rest.match(/^\/lead\/(tell|bring-back|hand-back|stop-command)$/);
   if (!route) return false;
-  const deny = terminal.localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'The Lead commands answer POST only.'); return true; }
   if (!ctx.agent || !ctx.agent.lead) { ctx.problem(res, 403, 'forbidden', 'Only the Lead uses this route.'); return true; }
-  const refused = require('./autopilot.ts').leadRefusal(channel, '', false, route[1]);
+  const refused = autopilotModule.leadRefusal(channel, '', false, route[1]);
   if (refused) { ctx.send(res, refused[0], refused[1]); return true; }
   const raw = await ctx.readJson(req), body = raw && typeof raw === 'object' ? raw : {};
   const out = route[1] === 'tell' ? tell(channel, body) : route[1] === 'bring-back' ? bringBack(channel, body, ctx) : route[1] === 'hand-back' ? handBack(channel, body) : stopCommand(channel, body, ctx);

@@ -3,16 +3,17 @@
 // when the PM is idle. It never runs while a start is in progress: a ticket starting, Autopilot starting one,
 // or a PM check that Autopilot waits on. A sort that is due then waits, and is tried again every
 // RETRY_MS. What the PM may do is the PM trust rung, which the brief names: at Advise it only writes advice, and at Off nothing is asked.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const config = require('./config.ts');
-const terminal = require('./terminal.ts');
-const delivery = require('./delivery.ts');
-const trust = require('./pm-trust.ts');
 import * as pmCheck from './pm-check.ts';
 import { sortBrief } from './pm-check-brief.ts';
-const skills = require('./skills.ts');
-const CLI = require('path').join(import.meta.dirname, 'ticket.ts');
+import * as config from './config.ts';
+import * as terminal from './terminal.ts';
+import * as delivery from './delivery.ts';
+import * as trust from './pm-trust.ts';
+import * as skills from './skills.ts';
+import * as ticketsModule from './tickets.ts';
+import * as autopilotModule from './autopilot.ts';
+import path from 'path';
+const CLI = path.join(import.meta.dirname, 'ticket.ts');
 
 const UNIT_MS = Number(process.env.RELAY_PM_SORT_UNIT_MS) >= 1 ? Number(process.env.RELAY_PM_SORT_UNIT_MS) : 60 * 60 * 1000;
 const RETRY_MS = Number(process.env.RELAY_PM_SORT_RETRY_MS) >= 1 ? Number(process.env.RELAY_PM_SORT_RETRY_MS) : 5000;
@@ -20,14 +21,14 @@ const KEY = 'pm-sort';
 const due = new Set<any>();
 let timer = null, ticked = Date.now();
 
-const startInProgress = (channel) => require('./tickets.ts').startingNow(channel) || require('./autopilot.ts').starting() || pmCheck.waiting(channel);
+const startInProgress = (channel) => ticketsModule.startingNow(channel) || autopilotModule.starting() || pmCheck.waiting(channel);
 
 async function ask(channel) {
   if (trust.level() < trust.ADVISE) return { done: true, why: 'PM trust is Off.' };
   const pm = pmCheck.seat(channel);
   if (!pm) return { done: true, why: 'No PM is running.' };
   if (startInProgress(channel)) return { done: false, why: 'A start is in progress.' };
-  const all = await require('./tickets.ts').listAll(channel);
+  const all = await ticketsModule.listAll(channel);
   if (!all.some((t) => ['triage', 'ready'].includes(t.status))) return { done: true, why: 'No ticket is in Triage or Ready.' };
   if (startInProgress(channel)) return { done: false, why: 'A start is in progress.' };
   delivery.save(channel, { key: KEY, terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.slash('pm', skills.TRIAGE), sortBrief({ all, rung: trust.level(), cli: CLI })), expiresAt: Date.now() + 60 * 60 * 1000 });

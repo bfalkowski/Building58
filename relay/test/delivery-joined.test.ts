@@ -18,7 +18,7 @@ test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 const sessions = [];
 const typed = [];
 const fake = {
-  all: () => sessions.filter((t) => !t.exited), leadOf: () => null, find: () => null, onWork: () => {}, onEnd: () => {},
+  everyone: () => [], all: () => sessions.filter((t) => !t.exited), leadOf: () => null, find: () => null, onWork: () => {}, onEnd: () => {},
   notSafeToType: (t) => (!t || t.exited ? 'ended' : t.state !== 'idle' ? t.state : null),
   questionOnScreen: () => null, noteShown: () => false,
   typeIfSafe: (t, text, wanted, done) => { typed.push({ id: t.id, text, at: Date.now() }); done(null); },

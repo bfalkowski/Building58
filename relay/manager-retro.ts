@@ -6,8 +6,6 @@
 // follow-up that can mislead gets a ticket of its own, two in one file are merged by a note, and an old one nobody
 // asked for gets a note that it is ready to close. It never closes a ticket, which is the person's, and it starts,
 // moves and merges nothing. It keeps its state in RELAY_MANAGER_RETRO_FILE.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
 import * as files from './store.ts';
 import * as terminal from './terminal.ts';
@@ -21,6 +19,9 @@ import { oneLine } from './clean.ts';
 import { JAM_KINDS } from './metrics-plan.ts';
 import * as plan from './manager-retro-plan.ts';
 import * as skills from './skills.ts';
+import * as metricsModule from './metrics.ts';
+import * as metricsPlanModule from './metrics-plan.ts';
+import * as improvingPlanModule from './improving-plan.ts';
 
 const FILE = state.file('manager-retro.json', 'RELAY_MANAGER_RETRO_FILE');
 const ownsFile = claim(FILE);
@@ -40,7 +41,7 @@ const AGAIN_MS = 10 * 60 * 1000;
 const PAST_KEPT = 40;
 
 function facts(channel, now, stalls) {
-  const metrics = require('./metrics.ts');
+  const metrics = metricsModule;
   const week = metrics.improvingOf(channel, now), input = metrics.inputOf(channel, '7d', now);
   const out: Record<string, any> = { measures: week.measures, problems: [] };
   const top = (week.labels || []).filter((l) => l.fixNowPerPr).sort((a, b) => b.fixNowPerPr - a.fixNowPerPr).slice(0, 2);
@@ -52,7 +53,7 @@ function facts(channel, now, stalls) {
   const get = (key) => (week.measures.find((m) => m.key === key) || {}).now;
   if (get('roundsPerPr') > 1.5) out.problems.push(get('roundsPerPr') + ' review rounds per PR');
   if (get('mainRed')) out.problems.push('main went red ' + get('mainRed') + ' times');
-  const slow = require('./metrics-plan.ts').shipped(input, now - plan.WEEK).sort((a, b) => b.minutes - a.minutes).slice(0, 3).filter((x) => x.ticket);
+  const slow = metricsPlanModule.shipped(input, now - plan.WEEK).sort((a, b) => b.minutes - a.minutes).slice(0, 3).filter((x) => x.ticket);
   if (slow.length) out.problems.push('slowest tickets: ' + slow.map((x) => x.ticket + ' (' + Math.round(x.minutes) + ' minutes)').join(', '));
   out.numbers = week.measures.map((m) => m.line);
   return out;
@@ -63,7 +64,7 @@ function promptText(f, why, typed) {
     'The relay read these for you: ' + f.numbers.join(' ') + (f.problems.length ? ' The biggest: ' + f.problems.join('; ') + '.' : '') +
     ' Also read bun ticket.ts manager (stalls), bun ticket.ts jams 7d and bun ticket.ts metrics 7d. ' +
     'Follow the skill\'s rule: a mechanical problem gets a deterministic check (a lint rule, a test, a CI step) before any written rule; a judgement call is a lesson in CODING_STANDARDS.md, one entry for each, with its label and areas, which the reviewer enforces; CLAUDE.md only gets navigation pointers; nothing goes into a brief. A lesson a check can enforce is a check, not an entry. Propose removing a lesson whose label was not found in the last 60 days. ' +
-    'Propose at most 3 changes, the ones with the most payoff. Each is a ticket for the person to approve; you cannot change code. Post them with bun ticket.ts manager retro --body - <<\'EOF\', then each proposal as its title on one line and its body below with a line "Moves: NAME" (one of: ' + require('./improving-plan.ts').MEASURES.map((m) => m.name).join(', ') + '), proposals split by a line of only ---, then EOF. If there is nothing worth a change, run bun ticket.ts manager retro --none. ' +
+    'Propose at most 3 changes, the ones with the most payoff. Each is a ticket for the person to approve; you cannot change code. Post them with bun ticket.ts manager retro --body - <<\'EOF\', then each proposal as its title on one line and its body below with a line "Moves: NAME" (one of: ' + improvingPlanModule.MEASURES.map((m) => m.name).join(', ') + '), proposals split by a line of only ---, then EOF. If there is nothing worth a change, run bun ticket.ts manager retro --none. ' +
     'The relay checks each one: a change that an open ticket, or one done in the last 30 days, already holds becomes a note on that ticket. It posts the retro note in #office, so do not post one.';
 }
 

@@ -6,8 +6,7 @@
 // route refuses a request that breaks its schema. Each request schema has an example, which the test
 // checks against the schema. Keys are a method and a path under /channels/{channel}.
 
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+import * as metricsPlanModule from './metrics-plan.ts';
 const S = (extra?) => Object.assign({ type: 'string' }, extra);
 const N = (extra?) => Object.assign({ type: 'number' }, extra);
 const B = { type: 'boolean' };
@@ -146,7 +145,7 @@ const SCHEMAS = {
   }, ['terminal', 'name', 'role', 'state', 'safe', 'canStop', 'why']),
   Floor: okWith({ sessions: list(ref('FloorRow')), ended: list(obj({ ticket: orNull(S()), task: S(), pr: S(), title: orNull(S()), mergeHold: orNull(S()) })), pm: obj({ trust: N(), trustName: S(), sortHours: N(), nextSortAt: orNull(S()) }), manager: { type: 'object', description: 'The manager seat: the trust level and its name, when the manager last lowered it, the cause it watches and whether the jam count fell after the fix, and the COO\'s last report.' }, leadEnded: { type: ['object', 'null'] }, mainRed: list(obj({ branch: S(), repo: S(), says: S() })) }, ['sessions']),
   NewJam: obj({
-    kind: S({ enum: Object.keys(require('./metrics-plan.ts').JAM_KINDS) }),
+    kind: S({ enum: Object.keys(metricsPlanModule.JAM_KINDS) }),
     ticket: S({ maxLength: 300, description: 'Optional: the ticket, such as T-5.' }),
     pr: S({ maxLength: 300, description: 'Optional: the PR\'s address.' }),
     since: S({ maxLength: 40, description: 'Optional: when it got stuck, an ISO time.' }),

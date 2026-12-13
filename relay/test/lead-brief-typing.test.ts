@@ -21,7 +21,7 @@ const lead = { id: 'L1', sessionId: 'sess-lead', state: 'idle', lead: true };
 const typing = [];   // { text, finish } held until the test calls finish
 const entered = [];  // the texts Enter was pressed on
 const fake = {
-  all: () => [lead], leadOf: () => lead, find: () => lead, onWork: () => {}, onEnd: () => {},
+  everyone: () => [], all: () => [lead], leadOf: () => lead, find: () => lead, onWork: () => {}, onEnd: () => {},
   notSafeToType: (t) => (t ? null : 'ended'), questionOnScreen: () => null, noteShown: () => false,
   typeIfSafe: (t, text, wanted, done) => typing.push({ text, finish: () => { if (!wanted()) { done('dropped'); return; } entered.push(text); done(null); } }),
   nudge: (t, text, wanted, done) => done('working'),

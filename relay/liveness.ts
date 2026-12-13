@@ -29,9 +29,7 @@
 // last hook or output came, whichever was later, or when it was told. null for gone.
 // delivery's stuck stays decided in relay/delivery.ts, which watches a note it typed and tries once more.
 // This module only reports it, so there is one place to ask.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const config = require('./config.ts');
+import * as config from './config.ts';
 const STALL = () => config.get('stallMinutes') * 60 * 1000;
 
 let jobsSource: Function = () => null;

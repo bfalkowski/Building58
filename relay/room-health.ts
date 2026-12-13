@@ -12,19 +12,20 @@
 // RELAY_CGROUP_DIR and RELAY_PROC_DIR name other folders to read, for the tests.
 // sampleOf(cgroupDir, procDir, checkouts, list) reads one sample from the folders it is given, so the tests run it on made-up
 // files. list is the process list when the caller has read it already.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import * as state from './state.ts';
-const files = require('./store.ts');
 import { claim } from './lockfile.ts';
 import * as plan from './health-plan.ts';
-const metricsPlan = require('./metrics-plan.ts');
 import * as roomMemory from './room-memory.ts';
 import * as procs from './room-procs.ts';
 import * as roomHost from './room-host.ts';
 import * as uptime from './uptime-plan.ts';
+import * as files from './store.ts';
+import * as metricsPlan from './metrics-plan.ts';
+import * as leftoversWatchModule from './leftovers-watch.ts';
+import * as hostLinkModule from './host-link.ts';
+import * as sessionsModule from './sessions.ts';
 
 const FILE = state.file('health.json', 'RELAY_HEALTH_FILE');
 const SAVE_MS = 5 * 60 * 1000;
@@ -57,11 +58,11 @@ function sampleOf(cgroupDir, procDir, checkouts, list?) {
 
 function checkouts() {
   const realOf = (p) => { try { return fs.realpathSync(p); } catch (e) { return p; } };
-  return require('./leftovers-watch.ts').checkouts().map((c) => ({ ...c, folder: realOf(c.folder) }));
+  return leftoversWatchModule.checkouts().map((c) => ({ ...c, folder: realOf(c.folder) }));
 }
 
-const hostLink = () => require('./host-link.ts');
-const sessionsNow = () => require('./sessions.ts');
+const hostLink = () => hostLinkModule;
+const sessionsNow = () => sessionsModule;
 
 function look(list) {
   const link = hostLink();

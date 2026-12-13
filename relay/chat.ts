@@ -27,22 +27,22 @@
 //   7. When the relay starts, it deletes the ticket chat channels that an older relay archived.
 //
 // Like the terminal, this answers only while RELAY_TERMINAL=1.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { oneLine, noHidden } from './clean.ts';
-const gh = require('./gh.ts');
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import * as state from './state.ts';
 import * as files from './store.ts';
-const terminal = require('./terminal.ts');
-const tasks = require('./tasks.ts');
 import * as delivery from './delivery.ts';
 import { claim } from './lockfile.ts';
+import * as gh from './gh.ts';
+import * as terminal from './terminal.ts';
+import * as tasks from './tasks.ts';
 
 const FILE = state.file('chat.json', 'RELAY_CHAT_FILE');
 import * as config from './config.ts';
+import { localOnly } from './local-only.ts';
+import * as hooks from './hooks.ts';
 const KEEP = () => config.get('chatKeep');
 const MAX_TEXT = 500, MAX_FUN = 10, CLOSED_EVERY = 10;
 const GAP = { ticket: 5 * 1000, failure: 5 * 1000, fun: 60 * 1000 };
@@ -161,11 +161,10 @@ function archiveFailureRoom(channel, name, why) {
   log('Archived chat #' + room.name + ': ' + why + '.');
   return true;
 }
-let findTicket = null;
-const onFindTicket = (fn) => { findTicket = fn; };
+const onFindTicket = hooks.findTicket;
 async function openTicketOf(channel, name) {
-  if (!findTicket || !/^T-\d{1,9}$/i.test(name)) return null;
-  const t = await findTicket(channel, name.toUpperCase()).catch(() => null);
+  if (!hooks.findTicket.fn || !/^T-\d{1,9}$/i.test(name)) return null;
+  const t = await hooks.findTicket.fn(channel, name.toUpperCase()).catch(() => null);
   if (!t || !OPEN.includes(t.status)) return null;
   const task = tasks.list(channel).find((x) => x.ticket === t.id && x.ticketAt === t.createdAt);
   return task && task.pr && (tasks.prMerged(channel, task) || prMerged(channel, task.pr)) ? null : t;
@@ -178,13 +177,13 @@ async function roomOrTicket(channel, name, make?) {
 }
 const WELCOME = 'This is the chat channel for ';
 async function sweepWelcomeOnly() {
-  if (!findTicket) return;
+  if (!hooks.findTicket.fn) return;
   for (const channel of Object.keys(store)) {
     const board = boardOf(channel);
     if (board.welcomeSwept) continue;
     let answered = true;
     for (const room of board.rooms.filter((r) => r.kind === 'ticket' && r.posts.length === 1 && r.posts[0].by === 'relay' && r.posts[0].text.startsWith(WELCOME))) {
-      const t = await findTicket(channel, room.ticket).catch(() => { answered = false; return null; });
+      const t = await hooks.findTicket.fn(channel, room.ticket).catch(() => { answered = false; return null; });
       if (t && ['triage', 'ready'].includes(t.status) && t.createdAt === room.ticketAt && board.rooms.includes(room) && room.posts.length === 1) {
         board.rooms = board.rooms.filter((r) => r !== room);
         log('Removed chat #' + room.name + ': it held only the welcome post and its ticket had not started.');
@@ -333,7 +332,7 @@ function noteHook(channel, ev) {
   const work = terminal.workOfTerm(t);
   announce(channel, nameOf(t) + ' raised a hand' + (work && work.ticket ? ' on ' + work.ticket : '') + ': ' + (clean(t.message, 160) || 'needs your OK') + '.', work && work.ticket);
 }
-delivery.onStuck((channel, t) => {
+hooks.deliveryStuck((channel, t) => {
   const work = terminal.workOfTerm(t);
   const first = /^first-prompt /.test((t.stuck && t.stuck.key) || '');
   const what = first ? 'its first prompt' + (t.reviewOf ? ', the review of ' + prName(t.reviewOf) : '') : 'what the room told it';
@@ -342,14 +341,14 @@ delivery.onStuck((channel, t) => {
 const prName = (pr) => 'PR #' + (pr.match(PR_URL) || [])[1];
 const ticketWords = (task) => (task.ticket ? task.ticket + ' ' : '') + clean(task.title, 80);
 
-tasks.events.on('created', (channel, task) => {
+hooks.taskEvents.on('created', (channel, task) => {
   if (task.ticket) openTicketRoom(channel, task);
   announce(channel, (task.ticket ? task.ticket + ' started' : 'Task ' + task.id + ' started') + ' by ' + (task.by === 'Lead' ? 'the Lead' : task.by) + ': ' + clean(task.title, 80) + '.', task.ticket);
 });
-tasks.events.on('pr', (channel, task) => {
+hooks.taskEvents.on('pr', (channel, task) => {
   announce(channel, prName(task.pr) + ' opened for ' + ticketWords(task) + ': ' + task.pr, task.ticket);
 });
-tasks.events.on('state', (channel, task) => {
+hooks.taskEvents.on('state', (channel, task) => {
   if (!task.ticket) return;
   if (task.state === 'done') deleteTicketRoom(channel, task.ticket, task.ticketAt, 'its task moved to Done');
 });
@@ -442,7 +441,7 @@ config.every('chatRetrySeconds', tick);
 async function handle(req, res, channel, rest, ctx) {
   const route = rest.match(/^\/chat(?:\/([\w-]{1,64})(?:\/(delete))?)?$/);
   if (!route) { if (!/^\/chat(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown chat route.'); return true; }
-  const deny = terminal.localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'The chat board needs the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
   const [, name, verb] = route, url = new URL(req.url, 'http://relay');

@@ -1,8 +1,7 @@
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
 import * as files from './store.ts';
-const skills = require('./skills.ts');
+import { localOnly } from './local-only.ts';
+import * as skills from './skill-names.ts';
 
 const FILE = state.file('settings.json', 'RELAY_SETTINGS_FILE');
 
@@ -208,7 +207,7 @@ function set(body) {
 
 async function handle(req, res, channel, rest, rctx) {
   if (rest !== '/settings') return false;
-  const deny = require('./terminal').localOnly(req, rctx.port);
+  const deny = localOnly(req, rctx.port);
   if (deny) { rctx.problem(res, 403, 'local_only', deny); return true; }
   if (rctx.agent) { rctx.problem(res, 401, 'unauthorized', 'Only the person changes the settings.'); return true; }
   if (req.method === 'GET') { rctx.send(res, 200, { ok: true, file: FILE, settings: list() }); return true; }

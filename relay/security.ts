@@ -7,8 +7,8 @@
 // name, is refused, so the report cannot carry a secret the session found.
 //
 // Like the terminal, this answers only the room page on this machine, while RELAY_TERMINAL=1.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+// The secret check (.githooks/check-secrets.js) is loaded with createRequire, not import: the relay may run from a
+// folder with no .githooks, and then the report says the check is missing. An import of a missing file stops the relay.
 import { keepLines } from './clean.ts';
 import os from 'os';
 import path from 'path';
@@ -21,6 +21,12 @@ import * as config from './config.ts';
 import * as access from './access.ts';
 import * as sessionEnv from './session-env.ts';
 import { claim } from './lockfile.ts';
+import { localOnly } from './local-only.ts';
+import * as skillsModule from './skills.ts';
+import * as seatFolderModule from './seat-folder.ts';
+import crypto from 'crypto';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 const secretCheck = () => { try { return require('../.githooks/check-secrets.js'); } catch (e) { return null; } };
 
 const FILE = state.file('security.json', 'RELAY_SECURITY_FILE');
@@ -68,7 +74,7 @@ function securityBrief() {
     'In ' + ROOT + ', read CLAUDE.md and article 7 of docs/constitution.md. Run bun "' + CLI + '" access. It gives names only, and so do you: never print or copy the value of a variable, token or key. ' +
     'Write a one-page Markdown report: the logins sessions inherit, the folders they reach, what the relay takes out of their environment, what the secret check caught, the egress limit, against article 7, which rungs 3 and 4 wait for. ' +
     'Then at most 3 recommendations, each a ticket, limit or constitution change for the person to approve, with evidence. Say what they cannot show. ' +
-    require('./skills.ts').brief('security') +
+    skillsModule.brief('security') +
     'Pipe the report into that command with access-report in place of access, and stop.')
     .replace(/\s+/g, ' ').trim();
 }
@@ -76,7 +82,7 @@ const running = (channel) => terminal.all(channel).find((t) => t.role === 'secur
 function ask(channel, body, ctx) {
   const now = running(channel);
   if (now) return [409, { ok: false, error: 'running', message: 'The security officer is already writing a report.', terminal: now.id }];
-  const r = terminal.start(channel, { cwd: require('./seat-folder.ts').dirOf('security'), title: 'Security report', role: 'security', cols: body.cols, rows: body.rows }, ctx);
+  const r = terminal.start(channel, { cwd: seatFolderModule.dirOf('security'), title: 'Security report', role: 'security', cols: body.cols, rows: body.rows }, ctx);
   if (r.status >= 400) return [r.status, r.body];
   delivery.promptOnce(channel, r.body.id, securityBrief(), (problem) => { if (problem) ctx.log('The security officer was not briefed: ' + problem); });
   return [201, { ok: true, terminal: r.body.id }];
@@ -114,7 +120,7 @@ function saveReport(channel, body, agent, ctx) {
   const found = secretIn(text, secretsOf(channel, ctx.key));
   if (found) return [400, { ok: false, error: 'holds_a_secret', message: 'The report was not saved: line ' + found.line + ' looks like it holds ' + found.what + '. Name it, and leave its value out.' }];
   const { measures } = measuresOf(channel);
-  const s = of(channel), report = { id: require('crypto').randomBytes(4).toString('hex'), at: new Date().toISOString(), by: agent ? nameOf(agent) : 'you', text, measures };
+  const s = of(channel), report = { id: crypto.randomBytes(4).toString('hex'), at: new Date().toISOString(), by: agent ? nameOf(agent) : 'you', text, measures };
   s.reports.push(report);
   if (s.reports.length > MAX_REPORTS) s.reports.splice(0, s.reports.length - MAX_REPORTS);
   save();
@@ -126,7 +132,7 @@ const lastReport = (channel) => { const r = of(channel).reports, x = r[r.length 
 async function handle(req, res, channel, rest, ctx) {
   const route = rest.match(/^\/officers\/security(?:\/(ask|measures|report))?$/);
   if (!route) { if (!/^\/officers\/security(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown security route.'); return true; }
-  const deny = terminal.localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'The security officer needs the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
   const verb = route[1];

@@ -9,9 +9,6 @@
 // code-review the relay waits for); any other kind starts with implement (relay/skills.ts, relay/test/fix-starts-with-tdd.test.ts).
 // The brief's lint and test commands are bun run lint and bun run test: the room has no npm, and Bun runs any package.json script
 // (relay/test/brief-repo.test.ts).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-import { EventEmitter } from 'events';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -20,7 +17,6 @@ import * as files from './store.ts';
 import * as terminal from './terminal.ts';
 import * as delivery from './delivery.ts';
 import { claim } from './lockfile.ts';
-const { serial } = require('./repo-lock.ts');
 import * as pipeline from './pipeline.ts';
 import * as gh from './gh.ts';
 import * as config from './config.ts';
@@ -30,16 +26,22 @@ import * as stubEnv from './stub-env.ts';
 import * as worktrees from './worktrees.ts';
 import * as leftovers from './leftovers.ts';
 import { git, mending, batchSsh } from './ref-mend.ts';
+import { serial } from './repo-lock.ts';
+import * as skillsModule from './skills.ts';
+import * as rulesModule from './rules.ts';
+import * as autopilotModule from './autopilot.ts';
+import * as floorModule from './floor.ts';
+import * as prWatchModule from './pr-watch.ts';
+import * as checkoutsModule from './checkouts.ts';
 
 const FILE = state.file('tasks.json', 'RELAY_TASKS_FILE');
 const STATES = ['building', 'in_review', 'queued', 'changes_requested', 'waiting_on_you', 'done'];
 const WORKTREES = '.worktrees';
-const wipLimit = terminal.wipLimit;
-const events = new EventEmitter();
-let beforeClean = null;
-const onClean = (fn) => { beforeClean = fn; };
-const removers = [];
-const onRemove = (fn) => { removers.push(fn); };
+const events = hooks.taskEvents;
+const onClean = hooks.taskClean;
+const removers = hooks.taskRemoved.fns;
+const onRemove = hooks.taskRemoved;
+const wipLimit = () => terminal.wipLimit();
 const VERIFY_SKILL = '.claude/skills/verify/SKILL.md';
 const MAX_TITLE = 80, MAX_BRIEF = 16000, MAX_HISTORY = 200;
 
@@ -155,12 +157,12 @@ const COMMON_FINDINGS = [
 
 function briefing(task) {
   const brief = task.brief ? ' ' + task.brief : '';
-  const skills = require('./skills.ts');
+  const skills = skillsModule;
   if (!task.skillSet) task.skillSet = skills.setName(task.worktree);
   const fix = skills.FIX_KINDS.includes(task.kind) ? skills.slash('dev', skills.TDD, { repo: task.worktree, set: task.skillSet, always: true, any: true }) : null;
   const first = fix || skills.slash('dev', skills.IMPLEMENT, { repo: task.worktree, set: task.skillSet });
   const keep = fix ? ' Keep to the ticket. Run typechecking regularly, single test files regularly, and the full test suite once at the end. Once done, call the Skill tool with code-review on your own diff: the relay holds the review of your PR until you have.' : '';
-  const note = (task.baseNote ? ' ' + task.baseNote : '') + keep + skills.brief('dev', { repo: task.worktree, set: task.skillSet, started: first, without: fix ? skills.IMPLEMENT : undefined }) + require('./rules.ts').brief();
+  const note = (task.baseNote ? ' ' + task.baseNote : '') + keep + skills.brief('dev', { repo: task.worktree, set: task.skillSet, started: first, without: fix ? skills.IMPLEMENT : undefined }) + rulesModule.brief();
   const title = task.ticket ? ' Start the PR title with ' + task.ticket + ' and a colon, as in "' + task.ticket + ': ' + task.title + '".' : '';
   const lint = lintLine(task.worktree);
   const browserTests = ' Run only the browser test files you changed; CI runs the rest.';
@@ -196,14 +198,16 @@ function baseProblem(base) {
 
 const creating = new Map();
 import { BUILDING } from './building-states.ts';
+import { localOnly } from './local-only.ts';
+import * as hooks from './hooks.ts';
 const counts = (t) => BUILDING.includes(t.state) && !t.movedBackByRelay;
 const building = (channel, except?) => tasksOf(channel).filter((t) => t !== except && counts(t) && (t.bringBack || terminal.find(channel, t.owner && t.owner.terminal))).length + (creating.get(channel) || 0);
-const atLimit = () => [409, { ok: false, error: 'wip_limit', message: wipLimit() + ' tasks are already being built. Finish one first, or raise the WIP limit in Settings.' }];
+const atLimit = () => [409, { ok: false, error: 'wip_limit', message: terminal.wipLimit() + ' tasks are already being built. Finish one first, or raise the WIP limit in Settings.' }];
 const leadRefusal = (channel, lead) => (!lead.lead || lead.exited || !(lead.starts > 0)
   ? [403, { ok: false, error: 'not_allowed', message: 'The person has not let you start tickets, or has taken it back.' }]
-  : require('./autopilot.ts').leadRefusal(channel, 'start', false) || (building(channel) >= lead.starts ? [409, { ok: false, error: 'lead_limit', message: building(channel) + ' tasks are building, and the person lets you start one only while fewer than ' + lead.starts + ' are. Wait for one to finish.' }] : null));
+  : autopilotModule.leadRefusal(channel, 'start', false) || (building(channel) >= lead.starts ? [409, { ok: false, error: 'lead_limit', message: building(channel) + ' tasks are building, and the person lets you start one only while fewer than ' + lead.starts + ' are. Wait for one to finish.' }] : null));
 async function create(channel, body, ctx) {
-  if (building(channel) >= wipLimit()) return atLimit();
+  if (building(channel) >= terminal.wipLimit()) return atLimit();
   const refused = body.lead && leadRefusal(channel, body.lead);
   if (refused) return refused;
   creating.set(channel, (creating.get(channel) || 0) + 1);
@@ -281,7 +285,7 @@ function deliver(channel, task, terminalId) {
     save();
   } });
 }
-terminal.onEnd((channel, t, code, closing) => {
+hooks.sessionEnd((channel, t, code, closing) => {
   const task = !closing && t.task && tasksOf(channel).find((x) => x.id === t.task);
   if (!task || task.briefed !== false || !task.owner || task.owner.terminal !== t.id) return;
   record(task, { type: 'note', note: 'The brief was not delivered: the session ended first. It is saved, and Bring back delivers it.' });
@@ -291,7 +295,7 @@ function resume(channel, task, body, ctx, by, restart?) {
   if (terminal.find(channel, task.owner && task.owner.terminal)) return [409, { ok: false, error: 'running', message: 'This task already has a worker.' }];
   if (!task.owner || !task.owner.sessionId) return [409, { ok: false, error: 'no_session', message: 'This task has no session to resume.' }];
   if (!fs.existsSync(task.worktree)) return [409, { ok: false, error: 'no_worktree', message: 'Its checkout is gone: ' + task.worktree }];
-  if (!restart && counts(task) && building(channel, task) >= wipLimit()) return atLimit();
+  if (!restart && counts(task) && building(channel, task) >= terminal.wipLimit()) return atLimit();
   const fresh = task.briefed === false;
   const r = startWorker(channel, task, ctx, body, fresh ? undefined : task.owner.sessionId);
   if (r.status >= 400) return [r.status, r.body];
@@ -311,7 +315,7 @@ function move(channel, task, body, session?) {
   if (to !== task.state) {
     const worker = terminal.find(channel, task.owner && task.owner.terminal);
     const adds = !BUILDING.includes(task.state) || task.movedBackByRelay;
-    if (BUILDING.includes(to) && adds && worker && building(channel) >= wipLimit()) return atLimit();
+    if (BUILDING.includes(to) && adds && worker && building(channel) >= terminal.wipLimit()) return atLimit();
     setState(channel, task, to, body.by || 'you', body.note, session);
   }
   return [200, { ok: true, task: view(channel, task) }];
@@ -338,7 +342,7 @@ function noteMerged(task, at?) {
   record(task, { type: 'merged', at: when, pr: task.pr }); save();
 }
 const mergedFor = (task) => (task.history || []).some((x) => x.type === 'merged' && x.pr === task.pr);
-const prMerged = (channel, task) => mergedFor(task) || require('./floor.ts').merged(channel, task.pr);
+const prMerged = (channel, task) => mergedFor(task) || floorModule.merged(channel, task.pr);
 async function clean(channel, task, body) {
   if (task.state !== 'done') return [409, { ok: false, error: 'not_done', message: 'Only a finished task can be cleaned up.' }];
   if (terminal.find(channel, task.owner && task.owner.terminal)) return [409, { ok: false, error: 'running', message: 'Stop its worker first.' }];
@@ -353,8 +357,8 @@ async function clean(channel, task, body) {
   };
   const asked = await ask();
   if (asked) return asked;
-  if (beforeClean) {
-    try { await beforeClean(channel, task); } catch (e) { return [502, { ok: false, error: 'store', message: 'The ticket store did not answer, so the task stays for now: ' + e.message }]; }
+  if (hooks.taskClean.fn) {
+    try { await hooks.taskClean.fn(channel, task); } catch (e) { return [502, { ok: false, error: 'store', message: 'The ticket store did not answer, so the task stays for now: ' + e.message }]; }
   }
   const late = await ask();
   if (late) return late;
@@ -380,7 +384,7 @@ function view(channel, task) {
   const t = terminal.find(channel, task.owner && task.owner.terminal);
   const r = task.reviews;
   const reviews = r ? { pending: r.pending ? { pr: r.pending.pr, count: r.pending.count, since: r.pending.since, ended: !!r.pending.ended } : null, problem: r.problem || null, checkedAt: r.checkedAt || null } : null;
-  return Object.assign({}, task, { worker: t ? { terminal: t.id, running: true, state: t.state } : null, sessionId: undefined, reviews, pipeline: pipelineOf(task), prMerged: !!task.pr && prMerged(channel, task), waitsOn: require('./pr-watch.ts').lineOf(channel, task) });
+  return Object.assign({}, task, { worker: t ? { terminal: t.id, running: true, state: t.state } : null, sessionId: undefined, reviews, pipeline: pipelineOf(task), prMerged: !!task.pr && prMerged(channel, task), waitsOn: prWatchModule.lineOf(channel, task) });
 }
 
 function ofHook(channel, ev) {
@@ -389,7 +393,7 @@ function ofHook(channel, ev) {
 }
 async function ofTaskRepo(task, url) {
   if (!task.repo || !fs.existsSync(task.repo)) return true;
-  const remotes = await require('./checkouts.ts').githubRemotes(task.repo);
+  const remotes = await checkoutsModule.githubRemotes(task.repo);
   const [, owner, name] = url.match(/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\//);
   return !remotes.length || remotes.some((r) => r.repo.toLowerCase() === (owner + '/' + name).toLowerCase());
 }
@@ -473,7 +477,7 @@ function followAll() {
     for (const task of tasksOf(channel)) if (task.owner) followSession(channel, task, terminal.find(channel, task.owner.terminal));
   }
 }
-if (terminal.onSessionMoved) terminal.onSessionMoved(followDev);
+hooks.sessionMoved(followDev);
 function workOf(channel, t) {
   const work = (role, task, pr, label) => ({ role, ticket: task ? task.ticket : null, ticketAt: task ? task.ticketAt : null, pr, label });
   if (t.role === 'pm') return work('pm', null, null, t.title);
@@ -490,12 +494,12 @@ function workOf(channel, t) {
   const task = t.task && tasksOf(channel).find((x) => x.id === t.task);
   return task && task.ticket ? work('dev', task, task.pr, task.ticket + ' · ' + task.title) : null;
 }
-terminal.onWork(workOf);
+hooks.workOf(workOf);
 
 async function handle(req, res, channel, rest, ctx) {
   const route = rest.match(/^\/tasks(?:\/([0-9a-f]{6})(?:\/(move|resume|clean))?)?$/);
   if (!route) { if (!/^\/tasks(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown task route.'); return true; }
-  const deny = terminal.localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'Tasks need the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
   const [, id, verb] = route;
@@ -510,7 +514,7 @@ async function handle(req, res, channel, rest, ctx) {
     else if (req.method === 'POST' && verb === 'move') {
       if (ctx.agent) {
         const body = await ctx.readJson(req);
-        out = require('./autopilot.ts').leadRefusal(channel, String(body.to || ''), prMerged(channel, task)) || move(channel, task, Object.assign(body, { by: 'Lead' }), ctx.agent);
+        out = autopilotModule.leadRefusal(channel, String(body.to || ''), prMerged(channel, task)) || move(channel, task, Object.assign(body, { by: 'Lead' }), ctx.agent);
         if (out[1].ok) { out = [out[0], { ok: true, task: { id: task.id, state: task.state, branch: task.branch, pr: task.pr } }]; ctx.log('The Lead moved task ' + task.id + ' to ' + task.state); }
       } else out = move(channel, task, await ctx.readJson(req));
     }

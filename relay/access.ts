@@ -10,11 +10,10 @@
 //   egress       where the room's HTTPS may go: the proxy's mode (log or enforce) and the hosts it allows, in a container
 //   gaps         where that is short of article 7, local with the least access
 // measure() is a plain function of what it is given, so a test can call it with a made-up home.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
 import * as sessionEnv from './session-env.ts';
+import * as worktreesModule from './worktrees.ts';
 const EGRESS_HOSTS = path.join(import.meta.dirname, 'egress-hosts.json');
 
 const word = (v) => String(v).replace(/[^\w.@-]/g, '').slice(0, 64);
@@ -55,7 +54,7 @@ function logins(home, env) {
 }
 
 function whereOf(cwd, root) {
-  if (/[\\/]\.worktrees[\\/]/.test(cwd) || require('./worktrees.ts').isCheckout(cwd)) return 'its own checkout';
+  if (/[\\/]\.worktrees[\\/]/.test(cwd) || worktreesModule.isCheckout(cwd)) return 'its own checkout';
   if (cwd === root || cwd.startsWith(root + path.sep)) return 'the relay\'s own folder';
   return 'another folder';
 }

@@ -9,13 +9,12 @@
 //
 // Tickets from before this was kept show what their ticket and task still say, with no names or
 // sessions guessed.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import * as state from './state.ts';
-const files = require('./store.ts');
-const terminal = require('./terminal.ts');
 import { claim } from './lockfile.ts';
+import * as hooks from './hooks.ts';
+import * as files from './store.ts';
+import * as terminal from './terminal.ts';
 
 const FILE = state.file('ticket-history.json', 'RELAY_TICKET_HISTORY_FILE');
 const MAX_ENTRIES = 100, MAX_NAMES = 1000;
@@ -53,7 +52,7 @@ function nameSession(channel, sessionId, name) {
   for (const id of ids.slice(0, Math.max(0, ids.length - MAX_NAMES))) delete names[id];
   save();
 }
-if (terminal.onNamed) terminal.onNamed((channel, t) => nameSession(channel, t.sessionId, t.who));
+hooks.sessionNamed((channel, t) => nameSession(channel, t.sessionId, t.who));
 
 function add(channel, ticket, entry, session?) {
   const id = ticket && (ticket.ticket || ticket.id), at = ticket && (ticket.ticketAt || ticket.createdAt);
@@ -91,7 +90,7 @@ function followReviewer(channel, t, was) {
     add(channel, { id: key.slice(0, space), createdAt: key.slice(space + 1) || null }, { stage: 'reviewer', role: 'reviewer', by: last.by, task: last.task, pr: last.pr }, t);
   }
 }
-if (terminal.onSessionMoved) terminal.onSessionMoved(followReviewer);
+hooks.sessionMoved(followReviewer);
 
 function sessionView(channel, sessionId, cwd) {
   const live = liveOf(channel, sessionId);

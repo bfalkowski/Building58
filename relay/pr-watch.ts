@@ -18,24 +18,22 @@
 //      board says so once.
 // Each action is kept by PR, head commit and cause in RELAY_PR_WATCH_FILE, so a second look, or a look after a
 // restart, does not do it again. A task that Autopilot moves is left to it. The watch merges nothing.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.ts');
-const terminal = require('./terminal.ts');
-const tasks = require('./tasks.ts');
-const reviews = require('./reviews.ts');
-const autopilot = require('./autopilot.ts');
-const { unpushedIn } = require('./merge-hold.ts');
 import { ciOf } from './autopilot-plan.ts';
-const delivery = require('./delivery.ts');
-const chat = require('./chat.ts');
-const config = require('./config.ts');
 import * as plan from './pr-watch-plan.ts';
 import { livenessOf } from './liveness.ts';
 import { claim } from './lockfile.ts';
-const gh = require('./gh.ts');
-const stuck = require('./stuck.ts');
+import * as files from './store.ts';
+import * as terminal from './terminal.ts';
+import * as tasks from './tasks.ts';
+import * as reviews from './reviews.ts';
+import * as autopilot from './autopilot.ts';
+import { unpushedIn } from './merge-hold.ts';
+import * as delivery from './delivery.ts';
+import * as chat from './chat.ts';
+import * as config from './config.ts';
+import * as gh from './gh.ts';
+import * as stuck from './stuck.ts';
 
 const FILE = state.file('pr-watch.json', 'RELAY_PR_WATCH_FILE');
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/;
@@ -58,6 +56,7 @@ let ctx = null;
 const log = (text) => { if (ctx) ctx.log('PR watch: ' + text); };
 
 import * as conflictText from './conflict-text.ts';
+import { localOnly } from './local-only.ts';
 const TEXT = {
   push: (pr, n) => 'Your checkout has ' + n + ' commit' + (n === 1 ? '' : 's') + ' that your PR ' + pr + ' does not have. Push them with a plain git push, so the PR holds all your work and gets its review.',
   conflict: (pr) => conflictText.first(pr),
@@ -147,7 +146,7 @@ function act(channel, task, move, { head, dev, unpushed, review }) {
   }
 }
 
-function lineOf(channel, task, now) {
+function lineOf(channel, task, now?) {
   if (!ON() || !task || !task.pr) return null;
   const r = store[channel] && store[channel].prs[task.pr];
   if (!r || !r.owner) return null;
@@ -162,7 +161,7 @@ function moveOf(channel, pr) {
 
 async function handle(req, res, channel, rest, rctx) {
   if (rest !== '/pr-watch') return false;
-  const deny = terminal.localOnly(req, rctx.port);
+  const deny = localOnly(req, rctx.port);
   if (deny) { rctx.problem(res, 403, 'local_only', deny); return true; }
   if (req.method !== 'GET') { rctx.problem(res, 404, 'not_found', 'The PR watch answers GET. Turn it on or off in Settings.'); return true; }
   if (rctx.agent) { rctx.problem(res, 401, 'unauthorized', 'Sessions read the PR watch\'s lines on the Floor.'); return true; }

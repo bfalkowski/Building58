@@ -30,20 +30,14 @@
 //
 // It runs git on this computer, so like the terminal it answers only the room page on this machine,
 // and only while RELAY_TERMINAL=1.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import path from 'path';
-const terminal = require('./terminal.ts');
-const tasks = require('./tasks.ts');
 import { batchSsh } from './ref-mend.ts';
 import * as checkouts from './checkouts.ts';
-const huddles = require('./huddles.ts');
 import { RESTART } from './supervisor.ts';
 import { onceWords, onceIn } from './loaded-once.ts';
 import * as coo from './coo.ts';
 import { oneLine } from './clean.ts';
-const hostLink = require('./host-link.ts');
 import * as rollback from './rollback.ts';
 import * as steps from './update-steps.ts';
 import { installIfLockChanged } from './install-deps.ts';
@@ -53,6 +47,15 @@ import * as updates from './updates.ts';
 import * as state from './state.ts';
 import * as files from './store.ts';
 import { livenessOf, jobsOf } from './liveness.ts';
+import { localOnly } from './local-only.ts';
+import * as hooks from './hooks.ts';
+import * as terminal from './terminal.ts';
+import * as tasks from './tasks.ts';
+import * as huddles from './huddles.ts';
+import * as hostLink from './host-link.ts';
+import * as rollbackTicketModule from './rollback-ticket.ts';
+import * as incidentsModule from './incidents.ts';
+import crypto from 'crypto';
 const noteForCoo = (channel, kind, detail) => { if (channel) coo.noteEvent(channel, kind, detail); };
 
 const DIR = path.resolve(process.env.RELAY_UPDATE_DIR || path.join(import.meta.dirname, '..'));
@@ -61,7 +64,7 @@ const pull = async () => ({ timeout: 60000, env: await batchSsh(DIR, process.env
 const SUPERVISED = process.env.RELAY_SUPERVISED === '1';
 const STEPPING = () => SUPERVISED && rollback.ON();
 
-const RUN = require('crypto').randomBytes(6).toString('hex');
+const RUN = crypto.randomBytes(6).toString('hex');
 let LOADED = null;
 try { LOADED = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: DIR, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { /* not a git folder: Update says so when pressed */ }
 function rolledBack() { const r = rollback.read().rollback; return r && LOADED && (r.running === LOADED || r.running === rollback.head()) && !rollback.onBranch() ? r : null; }
@@ -82,7 +85,7 @@ let HOME_CTX = null;
 let lastNote = null, noteAt = null;
 let lastReloads = 0;
 const HOLD = () => config.get('updateHoldMinutes') * 60 * 1000;
-terminal.holdWhileUpdating({
+hooks.updateHold({
   updating: () => !!job,
   restarting: () => !!job && job.state === 'restarting',
   holding: () => !!job && (job.state === 'restarting' || Date.now() - Date.parse(job.startedAt) < HOLD())
@@ -291,7 +294,7 @@ async function pullAndPlan(ctx, channel) {
 
 async function handle(req, res, channel, rest, ctx) {
   if (rest !== '/update') return false;
-  const deny = terminal.localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'Update needs the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
   let out;
@@ -440,14 +443,14 @@ async function pageCheck(port) {
 
 function fileRollbackTicket() {
   const back = rolledBack();
-  if (back) require('./rollback-ticket.ts').look(DIR, back);
+  if (back) rollbackTicketModule.look(DIR, back);
 }
 
 function noteRolledBack() {
   const back = rolledBack();
   if (!back) return;
   fileRollbackTicket();
-  require('./incidents.ts').reportAll({ kind: 'rollback', id: back.failed, commit: back.failed, why: back.why, since: back.at });
+  incidentsModule.reportAll({ kind: 'rollback', id: back.failed, commit: back.failed, why: back.why, since: back.at });
 }
 
 function begin(ctx) {

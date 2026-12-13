@@ -7,13 +7,12 @@
 // GONE_MS leaves the list, and if it was never acted on and never passed on, the jam log gets a jam seen and never
 // acted on. The Metrics page's Lead section counts those (relay/metrics-plan.ts). The list is kept in memory, so
 // a restart empties it.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const config = require('./config.ts');
-const terminal = require('./terminal.ts');
-const jams = require('./jams.ts');
 import { oneLine } from './clean.ts';
-const { JAM_KINDS } = require('./metrics-plan.ts');
+import { localOnly } from './local-only.ts';
+import * as config from './config.ts';
+import * as jams from './jams.ts';
+import { JAM_KINDS } from './metrics-plan.ts';
+import * as failuresModule from './failures.ts';
 
 const PASS_MS = Number(process.env.RELAY_STUCK_PASS_MS) >= 0 && process.env.RELAY_STUCK_PASS_MS !== undefined ? Number(process.env.RELAY_STUCK_PASS_MS) : 2 * 60 * 1000;
 const GONE_MS = 60 * 60 * 1000;
@@ -77,11 +76,11 @@ const passedOf = (channel) => [...items(channel).values()].filter((x) => x.passe
 
 async function handle(req, res, channel, rest, ctx) {
   if (rest !== '/stuck') return false;
-  const deny = terminal.localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'Stuck answers POST only.'); return true; }
   if (ctx.agent && !ctx.agent.lead) { ctx.problem(res, 403, 'forbidden', 'Only the Lead names stuck items.'); return true; }
-  if (!config.get('leadUnstick')) { ctx.problem(res, 403, 'forbidden', require('./failures.ts').NOT_ON); return true; }
+  if (!config.get('leadUnstick')) { ctx.problem(res, 403, 'forbidden', failuresModule.NOT_ON); return true; }
   const out = report(channel, await ctx.readJson(req));
   ctx.send(res, out[0], out[1]);
   return true;

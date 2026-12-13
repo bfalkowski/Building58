@@ -20,10 +20,8 @@
 // It keeps the name and address of each failed check too (failed), for the shared failure channels (relay/failures.ts).
 // It also keeps whether the PR is still open (open: false once it merged or closed), since a review
 // that waits for a PR that is gone never starts.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as config from './config.ts';
-const gh = require('./gh.ts');
+import * as gh from './gh.ts';
 
 const CALM_MS = 10 * 60 * 1000;
 const OK = ['SUCCESS', 'SKIPPED', 'NEUTRAL'];

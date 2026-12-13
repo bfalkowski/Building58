@@ -4,11 +4,9 @@
 // another folder, or one made while the relay was down, still reaches the room. It tries each target once
 // every RETRY_MS. It never starts one for the commit an Update went back from (relay/rollback.ts), even when a person
 // checked out main since, only for a main that moved past it, and it tries again to file that commit's ticket (relay/rollback-ticket.ts).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const tasks = require('./tasks.ts');
-const update = require('./update.ts');
-const rollback = require('./rollback.ts');
+import * as tasks from './tasks.ts';
+import * as update from './update.ts';
+import * as rollback from './rollback.ts';
 
 const BEHIND_MS = 60 * 60 * 1000;
 const RETRY_MS = 10 * 60 * 1000;

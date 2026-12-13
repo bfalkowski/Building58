@@ -18,19 +18,19 @@
 // A second mark at a head already marked posts no second note: it only puts the label back if it is off.
 // A mark whose label gh could not add stays watched, so the Lead's retry adds the label and posts nothing.
 // Marking and the watch take turns on one queue, so a mark made while the watch reads that PR is not undone.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.ts');
-const config = require('./config.ts');
-const chat = require('./chat.ts');
-const terminal = require('./terminal.ts');
-const tasks = require('./tasks.ts');
-const autopilot = require('./autopilot.ts');
 import * as plan from './ready-plan.ts';
 import { oneLine, keepLines } from './clean.ts';
 import { claim } from './lockfile.ts';
-const door = require('./gh.ts');
+import { localOnly } from './local-only.ts';
+import * as files from './store.ts';
+import * as config from './config.ts';
+import * as chat from './chat.ts';
+import * as terminal from './terminal.ts';
+import * as tasks from './tasks.ts';
+import * as autopilot from './autopilot.ts';
+import * as door from './gh.ts';
+import * as floorModule from './floor.ts';
 
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;
 const SHA = /^[0-9a-f]{7,64}$/;
@@ -84,7 +84,7 @@ async function addLabel(pr) {
 
 function holdOf(channel, pr) {
   try {
-    const floor = require('./floor.ts'), now = Date.now();
+    const floor = floorModule, now = Date.now();
     const row = floor.floorOf(channel, now).concat(floor.endedOf(channel, now)).find((s) => s.pr === pr && s.mergeHold);
     return { hold: row ? row.mergeHold : null };
   } catch (e) { return { failed: oneLine(e.message, 200) || 'it failed' }; }
@@ -167,7 +167,7 @@ async function lookAt(channel, pr) {
 async function handle(req, res, channel, rest, rctx) {
   if (rest !== '/ready') return false;
   if (req.method !== 'POST') { rctx.problem(res, 404, 'not_found', 'Ready answers POST.'); return true; }
-  const deny = terminal.localOnly(req, rctx.port);
+  const deny = localOnly(req, rctx.port);
   if (deny) { rctx.problem(res, 403, 'local_only', deny); return true; }
   const [status, out] = await mark(channel, await rctx.readJson(req), rctx.agent);
   rctx.send(res, status, out);

@@ -4,14 +4,15 @@
 // kept once, whoever raises it again, with the owner that the kind has: Autopilot for the mechanical kinds,
 // the Lead for those that need judgment, the person for what only the person can do. The Lead reads this
 // list (relay/lead-check.ts) and is woken when a new item has the Lead as owner.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { EventEmitter } from 'events';
 import * as state from './state.ts';
 import * as files from './store.ts';
 import { claim } from './lockfile.ts';
 import { oneLine } from './clean.ts';
 import { JAM_KINDS } from './metrics-plan.ts';
+import * as deliveryModule from './delivery.ts';
+import * as terminalModule from './terminal.ts';
+import * as tasksModule from './tasks.ts';
 
 const OWNERS = {
   'no-first-review': 'autopilot', 'desks-full': 'autopilot', 'news-untold': 'autopilot', 'merged-not-done': 'autopilot', 'no-new-commit': 'autopilot', 'stale-cache': 'autopilot',
@@ -67,9 +68,9 @@ function untold(channel) { for (const i of list(channel)) i.told = false; save()
 function reset() { open.clear(); save(); }
 
 function begin() {
-  require('./delivery.ts').onStuck((channel, t) => raise(channel, { kind: 'dev-idle', id: 'session ' + t.id, text: (t.name || 'A session') + ' is stuck: ' + ((t.stuck && t.stuck.why) || 'it did not take a message') + '.', since: t.stuck && t.stuck.at }));
-  require('./terminal.ts').onEnd((channel, t) => clear(channel, 'session ' + t.id));
-  require('./tasks.ts').events.on('state', (channel, task) => { if (task.pr && (task.state === 'done' || task.state === 'building')) clear(channel, 'pr ' + task.pr); });
+  deliveryModule.onStuck((channel, t) => raise(channel, { kind: 'dev-idle', id: 'session ' + t.id, text: (t.name || 'A session') + ' is stuck: ' + ((t.stuck && t.stuck.why) || 'it did not take a message') + '.', since: t.stuck && t.stuck.at }));
+  terminalModule.onEnd((channel, t) => clear(channel, 'session ' + t.id));
+  tasksModule.events.on('state', (channel, task) => { if (task.pr && (task.state === 'done' || task.state === 'building')) clear(channel, 'pr ' + task.pr); });
 }
 
 export { begin, raise, clear, list, toTell, told, untold, reset, events, OWNERS };

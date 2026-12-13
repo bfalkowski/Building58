@@ -1,10 +1,8 @@
 // What the Lead's Ready to merge note says, and why the relay refuses to post one (relay/ready.ts, T-107).
 // Plain functions with no side effects, so the tests can load them without starting a relay.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import path from 'path';
-const { stateOf } = require('./pipeline.ts');
 import { PROTECTED } from './autopilot-plan.ts';
+import { stateOf } from './pipeline.ts';
 
 const LABEL = 'ready to merge';
 const LABEL_COLOR = '0E8A16';

@@ -18,28 +18,27 @@
 // in Activity, and walks the manager to the desk it is about. A problem that lasts is one note and one ticket: the
 // next look sees the same key and does nothing. When the sign is gone, the key is forgotten, so a problem that comes
 // back is new, and it is a note on the open alert for that problem, not a second ticket. Answers only the room page on this computer, with the person's key.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.ts');
-const terminal = require('./terminal.ts');
-const pause = require('./pause.ts');
-const tasks = require('./tasks.ts');
-const autopilot = require('./autopilot.ts');
-const tickets = require('./tickets.ts');
-const pipeline = require('./pipeline.ts');
-const config = require('./config.ts');
-const gh = require('./gh.ts');
-const chat = require('./chat.ts');
 import { oneLine, keepLines } from './clean.ts';
-const { livenessOf } = require('./liveness.ts');
 import { claim } from './lockfile.ts';
 import * as plan from './manager-watch-plan.ts';
-const brake = require('./trust-brake.ts');
 import * as brakePlan from './trust-brake-plan.ts';
-const jamReview = require('./manager-jams.ts');
 import * as noteRefs from './manager-note-refs.ts';
-const retro = require('./manager-retro.ts');
+import * as files from './store.ts';
+import * as terminal from './terminal.ts';
+import * as pause from './pause.ts';
+import * as tasks from './tasks.ts';
+import * as autopilot from './autopilot.ts';
+import * as tickets from './tickets.ts';
+import * as pipeline from './pipeline.ts';
+import * as config from './config.ts';
+import * as gh from './gh.ts';
+import * as chat from './chat.ts';
+import { livenessOf } from './liveness.ts';
+import * as brake from './trust-brake.ts';
+import * as jamReview from './manager-jams.ts';
+import * as retro from './manager-retro.ts';
+import * as cooModule from './coo.ts';
 
 const FILE = state.file('manager-watch.json', 'RELAY_MANAGER_WATCH_FILE');
 const NOTES_KEPT = 30;
@@ -49,6 +48,7 @@ const EXPLAIN_MS = 24 * 3600 * 1000;
 const MAX_EXPLAINS = 5;
 const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
 import { BUILDING } from './building-states.ts';
+import { localOnly } from './local-only.ts';
 const OPEN = ['triage', 'ready', 'started'];
 const ON = () => config.get('managerWatchSeconds') > 0;
 
@@ -257,7 +257,7 @@ function levelWords(channel) {
   return { level, name: level === null ? null : brakePlan.NAMES[level] };
 }
 function seatView(channel, now) {
-  const c = chOf(channel), { level, name } = levelWords(channel), last = c.lowered[c.lowered.length - 1] || null, coo = require('./coo.ts');
+  const c = chOf(channel), { level, name } = levelWords(channel), last = c.lowered[c.lowered.length - 1] || null, coo = cooModule;
   return {
     level, levelName: name, lowersTrust: !!config.get('managerLowersTrust'),
     lastLowered: last ? { at: last.at, from: last.from, to: last.to } : null,
@@ -301,7 +301,7 @@ function lowerNow(channel, body) {
 
 async function handle(req, res, channel, rest, rctx) {
   if (!/^\/manager(\/(lower|note|retro))?$/.test(rest)) return false;
-  const deny = terminal.localOnly(req, rctx.port);
+  const deny = localOnly(req, rctx.port);
   if (deny) { rctx.problem(res, 403, 'local_only', deny); return true; }
   const verb = rest.slice('/manager/'.length);
   const mine = !!rctx.agent && rctx.agent.role === 'manager';

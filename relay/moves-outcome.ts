@@ -6,14 +6,14 @@
 // The result is saved before the note is posted, so a post that fails still shows its outcome and is not repeated.
 // listOf() gives the Metrics page its list. When the tickets cannot be read it throws, and relay/metrics.ts answers
 // moves: null. It takes { signal }: aborting it kills the gh read that list started.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
 import * as files from './store.ts';
 import { claim } from './lockfile.ts';
 import * as tickets from './tickets.ts';
 import * as chat from './chat.ts';
 import * as plan from './moves-outcome-plan.ts';
+import * as metricsModule from './metrics.ts';
+import * as metricsPlanModule from './metrics-plan.ts';
 
 const FILE = state.file('moves-outcome.json', 'RELAY_MOVES_OUTCOME_FILE');
 const ownsFile = claim(FILE);
@@ -28,10 +28,10 @@ function save() {
 
 const live = {
   merged: (channel, now) => {
-    const metrics = require('./metrics.ts');
-    return require('./metrics-plan.ts').shipped(metrics.inputOf(channel, '30d', now), now - plan.GIVE_UP_DAYS * plan.DAY);
+    const metrics = metricsModule;
+    return metricsPlanModule.shipped(metrics.inputOf(channel, '30d', now), now - plan.GIVE_UP_DAYS * plan.DAY);
   },
-  measures: (channel, at) => require('./metrics.ts').improvingOf(channel, at).measures,
+  measures: (channel, at) => metricsModule.improvingOf(channel, at).measures,
   listAll: (channel) => tickets.listAll(channel),
   note: (channel, id, text) => tickets.noteAsRelay(channel, id, text),
   announce: (channel, text, id) => chat.announce(channel, text, id)
