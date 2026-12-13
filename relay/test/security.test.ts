@@ -119,6 +119,18 @@ test('the measures say how far the room\'s HTTPS may reach: log mode is a gap, e
   assert.ok(!bare.gaps.some((g) => /egress/.test(g.what)), 'outside a container the person cannot turn the limit on');
 });
 
+test('the measures name sessions that run as the relay\'s own user as a gap, and a session user as none (relay/session-user.ts)', () => {
+  const of = (env) => access.measure({ env, home: '/nowhere-at-all', root: '/repo' });
+  const same = of({});
+  assert.strictEqual(same.sessionUser, null);
+  assert.ok(same.gaps.some((g) => /same user as the relay/.test(g.what) && /read the relay's key/.test(g.what)), 'one user is a gap');
+  assert.match(same.folders.note, /every file the person's user can/);
+  const apart = of({ ROOM_SESSION_USER: 'session' });
+  assert.strictEqual(apart.sessionUser, 'session');
+  assert.ok(!apart.gaps.some((g) => /same user as the relay/.test(g.what)), 'a session user is no gap');
+  assert.match(apart.folders.note, /runs as the user session, not as the relay/);
+});
+
 for (const end of ['Stop', 'StopFailure']) test('Ask security: a session with its brief, whose report is saved and shown, and holds no key, and leaves when its turn ends with ' + end, async (t) => {
   const R = await relay({ RELAY_SECURITY_GRACE_MS: '300', GH_TOKEN: GH, MY_API_SECRET: MADE_UP });
   t.after(() => R.stop());

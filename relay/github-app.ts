@@ -16,7 +16,8 @@
 //     relay/container-forward.ts): makes an installation token and gives it to gh, in its hosts.yml, which
 //     gh reads at each run, so a new token reaches sessions that are already running. git pushes through
 //     gh (gh auth setup-git). With GITHUB_APP_INSTALLATION_ID it uses that installation, or the only one,
-//     or the one for the owner of the first repo in ROOM_REPOS.
+//     or the one for the owner of the first repo in ROOM_REPOS. With a session user (relay/session-user.ts)
+//     the hosts.yml is mode 644 in a folder of mode 755, since sessions run gh and push as the room's bot too.
 import crypto from 'crypto';
 import fs from 'fs';
 import http from 'http';
@@ -24,6 +25,7 @@ import os from 'os';
 import path from 'path';
 import { spawn } from 'child_process';
 import * as files from './store.ts';
+import * as sessionUser from './session-user.ts';
 
 const API = 'https://api.github.com';
 const b64url = (b) => Buffer.from(b).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
@@ -74,6 +76,7 @@ function giveGh(login, token, home?) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const file = path.join(dir, 'hosts.yml');
   files.write(file, hostsYml(login, token));
+  if (sessionUser.on()) { fs.chmodSync(dir, 0o755); fs.chmodSync(file, 0o644); }
 }
 
 async function signIn(env) {

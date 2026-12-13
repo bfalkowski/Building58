@@ -11,13 +11,16 @@
 // for a seat in a round of a game, OFFICE_SEAT and OFFICE_PLAY (relay/games.ts).
 //
 // slotGate adds the test slot gate (relay/test/slot-gate.js) to NODE_OPTIONS, after what the person
-// set there, unless TEST_SLOTS is 0. NODE_OPTIONS names a stub in the room's state folder, and the stub
+// set there, unless TEST_SLOTS is 0. NODE_OPTIONS names a stub in the room's state folder (with a session user,
+// in ROOM_SHARED_DIR, mode 644, since the session user cannot read the state folder), and the stub
 // loads the gate only if it is still there, since a session can outlive the code that started it, as
 // after a rollback, and node does not start when NODE_OPTIONS names a file that is gone. The stub is an ES module
 // that NODE_OPTIONS loads with --import, so a session's node must be 20.6 or later.
+import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
 import * as files from './store.ts';
+import * as sessionUser from './session-user.ts';
 
 const GATE = path.join(import.meta.dirname, 'test', 'slot-gate.js');
 
@@ -37,9 +40,11 @@ function build(base, set) {
 
 function slotGate(base, stateDir) {
   if (String(base.TEST_SLOTS) === '0') return {};
-  const stub = path.join(stateDir, 'slot-gate.mjs');
+  const shared = sessionUser.shared(base);
+  const stub = path.join(shared || stateDir, 'slot-gate.mjs');
   const code = 'try { await import(' + JSON.stringify(pathToFileURL(GATE).href) + "); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }\n";
   files.write(stub, code);
+  if (shared) fs.chmodSync(stub, 0o644);
   return { NODE_OPTIONS: [base.NODE_OPTIONS, '--import=' + JSON.stringify(stub)].filter(Boolean).join(' ') };
 }
 
