@@ -5,11 +5,9 @@
 // is open (office/tickets.js).
 //
 // Like the tickets routes, this is only for the room page on this computer, and only with the terminal on.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const terminal = require('./terminal.ts');
-const tickets = require('./tickets.ts');
-const floor = require('./floor.ts');
+import * as terminal from './terminal.ts';
+import * as tickets from './tickets.ts';
+import * as floor from './floor.ts';
 
 const EVERY_MS = 1000;
 const watched = new Map();
@@ -17,8 +15,7 @@ const watched = new Map();
 async function snapshot(channel) {
   const b = await tickets.board(channel);
   for (const t of b.tickets) if (t.task && t.task.pipeline) { const p = Object.assign({}, t.task.pipeline); delete p.at; t.task.pipeline = p; }
-  b.people = floor.seatsOf(channel);
-  return JSON.stringify(b);
+  return JSON.stringify({ ...b, people: floor.seatsOf(channel) });
 }
 const write = (res, text) => res.write('event: tickets\ndata: ' + text + '\n\n');
 

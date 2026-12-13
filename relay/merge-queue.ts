@@ -8,9 +8,7 @@
 // A PR that is OPEN after its merge call and in the queue is queued: its task waits in the "queued"
 // state, and it counts as merged, for the day's limit and for done, only once GitHub says MERGED. One
 // that is OPEN and no longer in the queue was removed by it. relay/test/autopilot-queue.test.ts checks it.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const door = require('./gh.ts');
+import * as door from './gh.ts';
 
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;
 const QUERY = 'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){isInMergeQueue}}}';

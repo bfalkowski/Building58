@@ -7,12 +7,10 @@
 // line the docs show, so a new group of routes needs its own entry there.
 //   bun relay/openapi.ts           writes docs/openapi.json
 //   bun relay/openapi.ts --check   exits 1 if docs/openapi.json is out of date
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
-const { SCHEMAS, REQUESTS, RESPONSES, ref } = require('./api-schemas.ts');
 import { tokenReaches } from './token-routes.ts';
+import { SCHEMAS, REQUESTS, RESPONSES, ref } from './api-schemas.ts';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const PAGE = path.join(import.meta.dirname, 'api-routes.json');

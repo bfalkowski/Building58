@@ -4,10 +4,8 @@
 // findingsOf(body) reads a posted review: each finding that is blocking or fix now, with the id f1, f2 and so on in
 // the order it appears, its tag (technical unless the line says functional) and whether the line says blocking.
 // A finding marked follow-up is already a follow-up and is not asked.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const { parse } = require('./findings-plan.ts');
 import { oneLine } from './clean.ts';
+import { parse } from './findings-plan.ts';
 
 const GATE_FROM = 3, GATE_MINUTES = 10;
 const FIX = 'fix', FOLLOW = 'follow-up';

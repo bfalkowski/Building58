@@ -41,17 +41,16 @@
 //                                  For the round that runs only under Watch all, and for a past round any time.
 // And with a seat's own token:
 //   POST /play                     { kind, args } one action for that seat. The answer comes back.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const config = require('./config.ts');
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import readline from 'readline';
 import { spawn } from 'child_process';
-const terminal = require('./terminal.ts');
-const tickets = require('./tickets.ts');
-const sessionEnv = require('./session-env.ts');
+import * as config from './config.ts';
+import * as terminal from './terminal.ts';
+import * as tickets from './tickets.ts';
+import * as sessionEnv from './session-env.ts';
+import * as seatSteps from './seat-steps.ts';
 
 const API = 1;
 const NEEDS = ['privateBriefs', 'ask', 'files', 'transcript', 'chat', 'phases', 'votes', 'turns', 'sandboxRepo', 'personSeat', 'gameMaster'];
@@ -63,7 +62,6 @@ const KEEP_PAST = 50;
 
 import * as roundSeats from './round-seats.ts';
 import * as seatBoundary from './seat-boundary.ts';
-const seatSteps = require('./seat-steps.ts');
 const SPEND_EVERY = () => (Number(process.env.RELAY_SEAT_SPEND_MS) >= 50 ? Number(process.env.RELAY_SEAT_SPEND_MS) : 5000);
 
 const repo = () => process.env.GAMES_REPO || '';
@@ -271,7 +269,7 @@ function removeDir(s) {
   try { fs.rmdirSync(path.dirname(s.dir)); } catch (e) { /* another seat is still in it */ }
 }
 
-function isSeat(t, channel) {
+function isSeat(t, channel?) {
   if (!t) return false;
   if (t.round) return true;
   const own = channel && t.id ? terminal.find(channel, t.id) : null;

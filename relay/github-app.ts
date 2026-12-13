@@ -17,15 +17,13 @@
 //     gh reads at each run, so a new token reaches sessions that are already running. git pushes through
 //     gh (gh auth setup-git). With GITHUB_APP_INSTALLATION_ID it uses that installation, or the only one,
 //     or the one for the owner of the first repo in ROOM_REPOS.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import crypto from 'crypto';
 import fs from 'fs';
-const files = require('./store.ts');
 import http from 'http';
 import os from 'os';
 import path from 'path';
 import { spawn } from 'child_process';
+import * as files from './store.ts';
 
 const API = 'https://api.github.com';
 const b64url = (b) => Buffer.from(b).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');

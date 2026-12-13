@@ -5,13 +5,11 @@
 // checks as the button (relay/relay-behind.ts), and that can move the folder.
 // The first answer is where this relay starts from, so it is not news, even if main moved while no
 // relay ran. Each later answer that differs is one post. Other branches are not watched.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const config = require('./config.ts');
-const tasks = require('./tasks.ts');
-const chat = require('./chat.ts');
-const update = require('./update.ts');
-const behind = require('./relay-behind.ts');
+import * as config from './config.ts';
+import * as tasks from './tasks.ts';
+import * as chat from './chat.ts';
+import * as update from './update.ts';
+import * as behind from './relay-behind.ts';
 const { DIR } = update;
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);

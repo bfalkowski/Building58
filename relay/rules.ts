@@ -37,7 +37,7 @@ const view = (r, now?) => ({ id: r.id, text: r.text, reason: r.reason, until: r.
 const list = (now?) => saved.map((r) => view(r, now));
 const inForce = (now) => saved.filter((r) => !ended(r, now));
 
-function brief(now) {
+function brief(now?) {
   const rules = inForce(now);
   if (!rules.length) return '';
   const each = rules.map((r, i) => (i + 1) + '. ' + stop(r.text) + ' Why: ' + stop(r.reason) + (r.until ? ' Holds through ' + r.until + '.' : ' Holds until the person removes it.')).join(' ');

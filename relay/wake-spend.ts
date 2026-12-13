@@ -3,10 +3,8 @@
 // steps after it, up to the next prompt. This file puts each step under the group of the prompt that started
 // its turn, from how the prompt starts.
 // It keeps counts and tokens only, never a prompt's text and never a dollar amount. A step's context is its input, cache write and cache read tokens.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
-const seatSteps = require('./seat-steps.ts');
+import * as seatSteps from './seat-steps.ts';
 
 const STARTS: [RegExp, string][] = [
   [/^PM check from the relay/, 'pm-check'],
