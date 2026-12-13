@@ -279,8 +279,8 @@ test('comments already on the PR when the relay first watches it tell the Dev on
   await t.test('a comment after that moves it back as usual', async () => {
     o.issue(8).push(at(8, 303, new Date().toISOString()));
     o.say();
+    await until(async () => (await o.told(task)).length === 2, 'the second message on the Dev\'s screen');
     await until(async () => (await o.get(task.id)).state === 'changes_requested', 'Changes requested');
-    assert.strictEqual((await o.told(task)).length, 2);
   });
 });
 
@@ -365,8 +365,8 @@ test('a review comment on a task Autopilot handed to the person tells the Dev bu
     await o.R.call('POST', '/tasks/' + task.id + '/move', { to: 'in_review' });
     o.issue(12).push(at(12, 403, new Date().toISOString()));
     o.say();
+    await until(async () => (await o.told(task)).length === 2, 'the second message on the Dev\'s screen');
     await until(async () => (await o.get(task.id)).state === 'changes_requested', 'Changes requested');
-    assert.strictEqual((await o.told(task)).length, 2);
   });
 });
 
