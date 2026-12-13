@@ -120,7 +120,7 @@ async function shared(key, link, fetch) {
   return p;
 }
 const SLOWER = 4;
-const due = (lastAt, everyMs, link) => Date.now() - (lastAt || 0) >= everyMs * (spacing() * (onPerson(link) ? SLOWER : 1) - 0.5);
+const due = (lastAt, everyMs, link?) => Date.now() - (lastAt || 0) >= everyMs * (spacing() * (onPerson(link) ? SLOWER : 1) - 0.5);
 function forget(link) { views.delete(link); }
 function seed(link, value, ttlMs) { views.set(link, { at: Date.now(), value, until: Date.now() + ttlMs }); }
 

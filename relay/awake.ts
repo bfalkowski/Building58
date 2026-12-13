@@ -17,14 +17,12 @@
 // relay looks again and again for a while. Each look before a wake counts the sleep messages on each
 // session's screen, and only a message beyond that count is new, so one from an earlier sleep does not
 // count, whatever else the session prints. A session is noted once for each wake, and not while it is in a turn.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { spawn } from 'child_process';
-const config = require('./config.ts');
-const tasks = require('./tasks.ts');
-const autopilot = require('./autopilot.ts');
-const terminal = require('./terminal.ts');
-const delivery = require('./delivery.ts');
+import * as config from './config.ts';
+import * as tasks from './tasks.ts';
+import * as autopilot from './autopilot.ts';
+import * as terminal from './terminal.ts';
+import * as delivery from './delivery.ts';
 
 const EVERY = Number(process.env.RELAY_AWAKE_EVERY_MS) >= 1 ? Number(process.env.RELAY_AWAKE_EVERY_MS) : 5000;
 const WAKE_GAP = Number(process.env.RELAY_WAKE_GAP_MS) >= 1 ? Number(process.env.RELAY_WAKE_GAP_MS) : 30000;

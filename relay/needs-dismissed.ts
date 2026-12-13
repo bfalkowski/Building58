@@ -2,11 +2,9 @@
 // about, and a cause, which says why it is there now: its words with the counts of time taken out, its task's
 // state and its PR's head. A dismissed item stays hidden while its cause is the same. When the cause changes, or the
 // item leaves the list and comes back, it shows again.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.ts');
 import { claim } from './lockfile.ts';
+import * as files from './store.ts';
 
 const FILE = state.file('needs-dismissed.json', 'RELAY_NEEDS_DISMISSED_FILE');
 const KEPT = 200;

@@ -172,7 +172,7 @@ function slash(role, full, opts?) {
 }
 const startWith = (name, text) => (name ? '/' + name + ' ' : '') + text;
 
-function brief(role, opts) {
+function brief(role, opts?) {
   const { repo, set, started, without } = opts || {};
   const here = repoSkills(repo);
   const have = new Map([...installed().skills, ...here]);

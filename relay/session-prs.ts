@@ -14,11 +14,9 @@
 //   end(channel, id)            stops watching, and gives the watch back, or null
 //   record(w, entry)            adds a line to the watch's short history
 //   save()
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.ts');
 import { claim } from './lockfile.ts';
+import * as files from './store.ts';
 
 const FILE = state.file('session-prs.json', 'RELAY_SESSION_PRS_FILE');
 const MAX_HISTORY = 20;
