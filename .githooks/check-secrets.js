@@ -48,7 +48,7 @@ function looksReal(quote, value) {
 // security officer's report (relay/security.ts).
 function checkLine(line, options) {
   if ((!options || options.allow !== false) && line.includes('secret-check: allow')) return null;
-  for (const [what, re] of RULES) if (re.test(line)) return what;
+  for (const [what, re] of RULES) if (re instanceof RegExp && re.test(line)) return what;
   for (const m of line.matchAll(ASSIGNED)) if (looksReal(m[1], m[2])) return 'a password or key being assigned';
   for (const re of ROOM_KEYS) for (const m of line.matchAll(re)) if (looksLikeRoomKey(m[1])) return 'a room key';
   return null;

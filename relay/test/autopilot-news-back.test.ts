@@ -2,15 +2,13 @@
 // again: it went to the person ("There is review news its Dev was never told, and its session has
 // ended."). Now Autopilot brings the Dev back, and the saved news is told on resume. With no free desk it
 // waits for one, as it does for a start, and hands the PR over only if the resume fails.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.ts');
+import { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } from './helpers.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';

@@ -2,11 +2,9 @@
 // claude: Needs you names it, and the relay makes the session draw its screen again, so the message goes in.
 // FAKE_CLAUDE_NO_PROMPT stands in for a session the relay took back after a restart with only status-line
 // output kept: it draws its prompt only when its terminal is resized, as an idle Claude Code does.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until } = require('./helpers.ts');
+import { relay, makeRepo, until } from './helpers.ts';
 
 const POINTER = /GOT\[[^\]a-z]{0,8}The room chat board has/;
 

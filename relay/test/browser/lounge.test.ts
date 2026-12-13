@@ -1,10 +1,8 @@
 // The arc lamp in the lounge (office/office.js) hangs its shade clear of the couch's seats, so it never
 // hides the head of someone sitting there. Drawn in software, because the room is built only with a scene.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { office, pageTest, SOFTWARE } = require('./page.ts');
+import { office, pageTest, SOFTWARE } from './page.ts';
 
 let o;
 test.before(async () => { o = await office({ webgl: true }); });

@@ -3,15 +3,13 @@
 // session's first line is /mattpocock-skills:code-review, then the prompt and the brief. With it not
 // installed the review starts with the prompt and the brief alone. Both routes are checked: a review of a
 // PR, and Get a review on a session with no PR. The brief keeps its verdict ask.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until } = require('./helpers.ts');
+import { relay, makeRepo, until } from './helpers.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';

@@ -3,11 +3,9 @@
 // the Main floor tab under the scene brings back the first view. Nobody walks through the elevator's wall, and without
 // WebGL there are no buttons. The no-WebGL test counts each person once they have been at their spot: a stay at the
 // fridge lasts 4 seconds of room time, half a second at the speed 8 the test sets, so waiting for everyone at once to be at a spot could never come.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { office, pageTest, SOFTWARE, until, watch, frames } = require('./page.ts');
+import { office, pageTest, SOFTWARE, until, watch, frames } from './page.ts';
 
 const LOFT_HEIGHT = 4.6;
 

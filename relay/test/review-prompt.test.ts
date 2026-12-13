@@ -3,11 +3,9 @@
 // start lost the brief. Now the page sends the brief with the start, and the relay types it once the
 // session shows its prompt (delivery.promptOnce in relay/delivery.ts), as for a review of a PR.
 // The fake claude here takes 3 seconds to draw its prompt and says EARLY[...] for keys typed before.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until } = require('./helpers.ts');
+import { relay, makeRepo, until } from './helpers.ts';
 
 const BRIEF = 'Review the work in this folder for T-278.';
 

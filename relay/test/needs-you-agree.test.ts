@@ -2,14 +2,12 @@
 // (POST /huddle) and the Board's Waiting on you column (GET /tickets with office/board-model.js) must count
 // the same things. relay/needs-you-plan.ts is the one rule for all three.
 import { pageScript } from '../page-script.ts';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep, until } = require('./helpers.ts');
+import { relay, makeRepo, sleep, until } from './helpers.ts';
 const M = pageScript('board-model.js');
 
 test('Needs you, the huddle and the Board agree', async (t) => {

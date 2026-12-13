@@ -1,12 +1,10 @@
 // A StopFailure hook whose transcript ends in Claude Code's authentication error pauses the room with no
 // reset time and puts one sign-in line on Needs you (relay/terminal.ts checkSignInTranscript).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import path from 'path';
-const { relay, until } = require('./helpers.ts');
+import { relay, until } from './helpers.ts';
 
 const CHANNEL = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'office', 'world.json'), 'utf8')).channel;
 const call = async (R, method, p, body?) => {

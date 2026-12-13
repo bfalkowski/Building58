@@ -1,10 +1,8 @@
 // About this room on the page (office/about.js): the Settings tab reads GET /about when it opens and shows
 // each group, and the text it copies for a bug report holds the same lines and no key.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import assert from 'node:assert';
 import test from 'node:test';
-const { office, pageTest } = require('./page.ts');
+import { office, pageTest } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

@@ -2,15 +2,13 @@
 // was denied twice, it stopped as told, and the review never posted. Sessions now carry an allow rule for the room's
 // own tool, the PermissionDenied hook event puts a refusal on Needs you with the session and the command, and
 // Autopilot stops waiting on a reviewer that is idle with no review.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import path from 'path';
-const { relay, makeRepo, until } = require('./helpers.ts');
-const { summarize, hookSettings } = require('../office-hook.ts');
-const { listOf, KINDS } = require('../needs-you-plan.ts');
-const { reviewerIdle } = require('../autopilot-plan.ts');
+import { relay, makeRepo, until } from './helpers.ts';
+import { summarize, hookSettings } from '../office-hook.ts';
+import { listOf, KINDS } from '../needs-you-plan.ts';
+import { reviewerIdle } from '../autopilot-plan.ts';
 
 const denial = (command) => ({ hook_event_name: 'PermissionDenied', session_id: 'abcdef123456789', cwd: '/x/y', tool_name: 'Bash', tool_input: { command }, tool_use_id: 'tu1', reason: 'Auto mode denied the call: it looked destructive.' });
 

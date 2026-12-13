@@ -3,15 +3,13 @@
 // head none read, the Dev told once about findings, a conflict, a failed check and commits it did not push,
 // the Lead told when it is ready, one line on the Floor, the Board and ticket.ts floor, a wait that goes to
 // the person, and each action done once, through a restart.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, ROOT, writeAnswers } = require('./helpers.ts');
+import { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, ROOT, writeAnswers } from './helpers.ts';
 
 const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();

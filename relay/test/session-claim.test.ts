@@ -1,11 +1,9 @@
 // A session's token claims no other session's id: its SessionStart may move its own desk only to an id no other desk holds,
 // and its later hooks move no other desk (relay/server.ts, relay/terminal.ts noteHook).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import crypto from 'node:crypto';
-const H = require('./helpers.ts');
+import * as H from './helpers.ts';
 
 test('a session token cannot take another session\'s id through SessionStart', async (t) => {
   const R = await H.relay({});

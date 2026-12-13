@@ -1,13 +1,11 @@
 // relay/store.ts is the one place a state file is read and written (CLAUDE.md).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-const { relay, removeDir } = require('./helpers.ts');
-const store = require('../store.ts');
+import { relay, removeDir } from './helpers.ts';
+import * as store from '../store.ts';
 
 const dirOf = () => fs.mkdtempSync(path.join(os.tmpdir(), 'store-test-'));
 const mode = (p) => fs.statSync(p).mode & 0o777;

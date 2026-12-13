@@ -1,6 +1,4 @@
 // A Dev's ticket of kind bug, flaky or jam starts with tdd typed in, a feature with implement (ticket 1272).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -17,7 +15,7 @@ for (const n of ['implement', 'tdd', 'code-review']) {
 fs.mkdirSync(path.join(home, 'config', 'plugins'), { recursive: true });
 fs.writeFileSync(path.join(home, 'config', 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: { 'mattpocock-skills@m': [{ scope: 'user', installPath: plugin }] } }));
 process.env.CLAUDE_CONFIG_DIR = path.join(home, 'config');
-const tasks = require('../tasks.ts');
+const tasks = await import('../tasks.ts');
 
 const briefOf = (kind) => tasks.briefing({ title: 'T', worktree: home, branch: 'task/t', base: 'main', ticket: '1', kind });
 

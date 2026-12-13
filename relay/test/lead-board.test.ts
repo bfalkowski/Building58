@@ -1,6 +1,4 @@
 // The Lead's own permission to move the board, through a real relay with a fake `claude`.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFile, execFileSync } from 'child_process';
 import { promisify } from 'util';
 import crypto from 'crypto';
@@ -9,7 +7,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, ROOT, writeAnswers } = require('./helpers.ts');
+import { relay, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, ROOT, writeAnswers } from './helpers.ts';
 
 const tokenFor = (s) => until(() => { try { return { 'X-Office-Token': sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the session');
 const CLI = path.join(ROOT, 'relay', 'ticket.ts');

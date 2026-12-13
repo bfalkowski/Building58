@@ -1,12 +1,10 @@
 // The officers on the org chart (office/orgchart.js, office/officers.js, office/huddle.js; page.js, WebGL
 // off): the Floor bar keeps only what is about the people on the Floor, and the org chart has a fixed
 // row of four officer cards, the Lead, the PM, the COO and security, each in or out, with its buttons.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import assert from 'node:assert';
 import test from 'node:test';
-const { office, pageTest } = require('./page.ts');
-const { until } = require('../helpers.ts');
+import { office, pageTest } from './page.ts';
+import { until } from '../helpers.ts';
 
 let o;
 test.before(async () => { o = await office(); });

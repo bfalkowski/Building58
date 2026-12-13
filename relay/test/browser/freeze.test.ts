@@ -3,12 +3,10 @@
 // the person did not open, and keeps the Board, a session panel and typing working. Live builds the room
 // again. A page loaded frozen never builds the room. No button over the scene covers another, and the room
 // tabs hang under the scene, outside it.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import { makeRepo } from '../helpers.ts';
-const { office, pageTest, SOFTWARE, frames } = require('./page.ts');
+import { office, pageTest, SOFTWARE, frames } from './page.ts';
 
 let o;
 test.before(async () => { o = await office({ webgl: true }); });

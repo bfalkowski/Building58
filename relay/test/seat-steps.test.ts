@@ -1,13 +1,11 @@
 // relay/seat-steps.ts: a seat's steps and spend, read from a Claude Code transcript.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import * as seatSteps from '../seat-steps.ts';
-const { writeTranscript, REQUEST_USD } = require('./transcript.fixture.ts');
+import { writeTranscript, REQUEST_USD } from './transcript.fixture.ts';
 
 function home(t) {
   const h = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seat-steps-')));

@@ -2,14 +2,12 @@
 // (relay/test/fake-claude.sh). A session whose hooks stop while its output goes on is quiet, not stuck.
 // One with neither is stuck after the stall time. One whose process exits is gone. The Floor, the COO's
 // stall count and Autopilot's stall check all ask the same module.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, until, sleep } = require('./helpers.ts');
+import { relay, makeRepo, removeDir, until, sleep } from './helpers.ts';
 
 const STALL = 2000;
 

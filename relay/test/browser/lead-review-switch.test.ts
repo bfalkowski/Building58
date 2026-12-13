@@ -1,10 +1,8 @@
 // T-98: Let the Lead start reviews is a switch in Settings under The Lead, on the room page
 // (relay/test/browser/page.ts, WebGL off). It starts off, and turning it on and off saves it in the relay.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import assert from 'node:assert';
 import test from 'node:test';
-const { office, pageTest } = require('./page.ts');
+import { office, pageTest } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

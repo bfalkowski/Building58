@@ -4,14 +4,12 @@
 // past the per-PR limit the automatic reviews have. While Autopilot is on, the switch is not needed (T-333).
 // Through a real relay with a fake `claude`.
 import { pageScript } from '../page-script.ts';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync, spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.ts');
+import * as H from './helpers.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/42';

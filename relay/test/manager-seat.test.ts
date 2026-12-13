@@ -1,12 +1,10 @@
 // The manager's seat (relay/manager-seat.ts): the room keeps one manager session running and starts it again
 // when it ends, and workers have six of the nine desks, because the Lead, the PM and the manager keep three.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until } = require('./helpers.ts');
+import { relay, makeRepo, until } from './helpers.ts';
 
 const CHANNEL = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'office', 'world.json'), 'utf8')).channel;
 const roomCall = async (R, method, p, body?) => {

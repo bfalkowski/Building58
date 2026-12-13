@@ -1,7 +1,5 @@
 // A sign-in failure while the person has paused the room keeps the person's pause as it is, and the failure
 // still shows on Needs you until the person resumes (relay/pause.ts fromSignIn).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -11,7 +9,7 @@ import assert from 'node:assert';
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-sign-in-person-')));
 Object.assign(process.env, { RELAY_PAUSE_FILE: path.join(home, 'pause.json'), RELAY_JAMS_FILE: path.join(home, 'jams.json'), RELAY_STATE_DIR: home });
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
-const pause = require('../pause.ts');
+const pause = await import('../pause.ts');
 
 test('the person\'s pause stays theirs and the failure is kept', () => {
   assert.strictEqual(pause.pause({}, 'c').status, 200);

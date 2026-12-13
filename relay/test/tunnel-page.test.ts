@@ -1,11 +1,9 @@
 // A room page that came through a tunnel never takes the commands from a page on the room's own
 // computer. It gets them only when no local page is open (T-373).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import http from 'http';
-const { relay, until } = require('./helpers.ts');
+import { relay, until } from './helpers.ts';
 
 function openPage(R, headers) {
   return new Promise<any>((ok, no) => {

@@ -259,7 +259,7 @@ const typeOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : Number
 const fits = (types, v) => [].concat(types).some((t) => t === typeOf(v) || (t === 'number' && typeOf(v) === 'integer'));
 const named = (at) => (at ? '"' + at + '"' : 'The body');
 
-function check(schema, value, options, at) {
+function check(schema, value, options?, at?) {
   const opts = options || {}, s = schema.$ref ? SCHEMAS[schema.$ref.split('/').pop()] : schema, out = [];
   if (s.type && !fits(s.type, value)) return [named(at) + ' is ' + [].concat(s.type).join(' or ') + ', not ' + typeOf(value) + '.'];
   if (!opts.typesOnly) {

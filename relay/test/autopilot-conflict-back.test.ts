@@ -1,15 +1,13 @@
 // 813: A Dev that heard the conflict ask and ended is brought back by Autopilot. This guards the whole bring-back
 // path: the ask reaches the Dev that came back once, each ask has one note, and the task is not handed over.
 // It does not isolate the conflict branch of tellAgain (ticket 838).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { pushHead, relay, makeRepo, removeDir, sleep, until, writeAnswers } = require('./helpers.ts');
+import { pushHead, relay, makeRepo, removeDir, sleep, until, writeAnswers } from './helpers.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';

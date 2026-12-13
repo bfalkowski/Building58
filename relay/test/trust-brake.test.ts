@@ -1,13 +1,11 @@
 // The manager's brake through a real relay (relay/trust-brake.ts): a stall that work cannot get past lowers the trust
 // level by one while the switch is on, never raises it, stops after two a day, and does nothing while it is off.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-const { relay, makeRepo, until, removeDir, writeAnswers } = require('./helpers.ts');
+import { relay, makeRepo, until, removeDir, writeAnswers } from './helpers.ts';
 
 const PR = 'https://github.com/acme/widgets/pull/7';
 

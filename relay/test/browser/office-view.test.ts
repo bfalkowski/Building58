@@ -2,11 +2,9 @@
 // puts the view at the manager's desk, where it turns like a head but never moves off it, and the Main
 // floor tab brings back the first view. With no WebGL there is no scene, so
 // there are no tabs.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { office, pageTest, SOFTWARE, until } = require('./page.ts');
+import { office, pageTest, SOFTWARE, until } from './page.ts';
 
 const STILL_FRAMES = 10, STILL_LIMIT = 1e-6, STAY_FRAMES = 60;
 const frames = (page, n) => page.evaluate((count) => new Promise<void>((done) => {

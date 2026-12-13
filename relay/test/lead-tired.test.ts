@@ -2,15 +2,13 @@
 // line, relay/status-line.ts sends it to the relay with the session's token, and the relay keeps it
 // with the session for the Floor, ticket.ts floor and ticket.ts tired. The levels on their own, then
 // through a real relay with a fake `claude`.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync, spawnSync } from 'child_process';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, sessionToken, ROOT } = require('./helpers.ts');
-const tired = require('../lead-tired.ts');
-const { line } = require('../status-line.ts');
+import { relay, makeRepo, until, sessionToken, ROOT } from './helpers.ts';
+import * as tired from '../lead-tired.ts';
+import { line } from '../status-line.ts';
 
 const CLI = path.join(ROOT, 'relay', 'ticket.ts'), STATUS_LINE = path.join(ROOT, 'relay', 'status-line.ts');
 // What Claude Code 2.1.319 handed a status line, cut to the parts used here: before the first reply,
@@ -89,7 +87,7 @@ test('the relay learns how tired the Lead is from its status line', async (t) =>
   });
   await t.test('only a session\'s own status line sets its number', async () => {
     // Another session's token with the Lead's conversation: it is not that session's conversation.
-    let r = await fetch(R.base + '/terminals/context', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Office-Token': bToken }, body: JSON.stringify({ session_id: a.sessionId, percent: 5 }) });
+    let r: any = await fetch(R.base + '/terminals/context', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Office-Token': bToken }, body: JSON.stringify({ session_id: a.sessionId, percent: 5 }) });
     assert.strictEqual(r.status, 409);
     // The person's key is not a status line.
     r = await R.call('POST', '/terminals/context', { session_id: a.sessionId, percent: 5 });

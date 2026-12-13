@@ -2,8 +2,6 @@
 // red CI comes back when CI is green on a newer head: the task moves, the hand-over clears, one Activity line is
 // written, and the desk that feeds Needs you no longer shows it. The pass is called directly, so no timer decides when.
 // 583 deleted the same check as a whole-room test that timed out on CI.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -24,9 +22,9 @@ const mine = (id) => ({ id, ticket: 'T-' + id, title: 'Task ' + id, state: 'wait
 fs.writeFileSync(path.join(dir, 'autopilot.json'), JSON.stringify({ [CH]: { on: false, only: null, day: new Date().toISOString().slice(0, 10), merged: 0, prs: { [PR]: handed() }, notes: [] } }));
 fs.writeFileSync(path.join(dir, 'tasks.json'), JSON.stringify({ [CH]: [mine('t1')] }));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-const autopilot = require('../autopilot.ts');
-const tasks = require('../tasks.ts');
-const { writeAnswers } = require('./helpers.ts');
+const autopilot = await import('../autopilot.ts');
+const tasks = await import('../tasks.ts');
+const { writeAnswers } = await import('./helpers.ts');
 
 const answer = (head, rollup) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: rollup } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
 const task = () => tasks.list(CH)[0];

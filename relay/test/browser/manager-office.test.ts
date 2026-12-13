@@ -3,11 +3,9 @@
 // takes him out through its door, down in the elevator to the main floor, and back up to his desk, the
 // Lead can ride up and sit, and nobody else goes up or through a wall. A position a test checks is the one the
 // page saw on the frame of the event waited for: at speed 8 he walks on while a later call crosses to the page.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import assert from 'node:assert';
 import test from 'node:test';
-const { office, pageTest, until, watch } = require('./page.ts');
+import { office, pageTest, until, watch } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

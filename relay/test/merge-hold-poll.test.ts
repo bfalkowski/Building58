@@ -7,15 +7,13 @@
 // The comment check reads the PR's reviews, and Autopilot's look for a post the hook never reported does
 // not, so failing that one list stops every check while that look still works. GitHub may also list a
 // new comment late: then the checks work but do not list the review, and the hold must stay until one does.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { pushHead, relay, makeRepo, until, sleep, sessionToken, removeDir, writeAnswers } = require('./helpers.ts');
+import { pushHead, relay, makeRepo, until, sleep, sessionToken, removeDir, writeAnswers } from './helpers.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';

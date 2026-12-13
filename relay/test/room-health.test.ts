@@ -1,8 +1,6 @@
 // The Health floor of Metrics: the sample read from made-up /sys/fs/cgroup and /proc folders
 // (relay/room-health.ts, relay/room-procs.ts), the numbers made from it (relay/health-plan.ts), the Needs you
 // item for memory (relay/needs-you-plan.ts), and the route on a real relay.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
@@ -11,7 +9,7 @@ import path from 'path';
 import * as plan from '../health-plan.ts';
 import { sampleOf } from '../room-health.ts';
 import * as needs from '../needs-you-plan.ts';
-const { relay } = require('./helpers.ts');
+import { relay } from './helpers.ts';
 
 const MB = 1048576, GB = 1024 * MB, SEC = 1000, MIN = 60 * SEC;
 const T0 = Date.parse('2026-12-06T10:00:00Z');

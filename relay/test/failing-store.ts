@@ -4,11 +4,9 @@
 // and one whose title has "no-prs" cannot have its taskPrs written.
 // One whose title has "held" is read slowly, as a tracker across a network is: once the folder
 // FAKE_STORE_HOLD holds a file "armed", the next read of it renames that file to "reading" and waits for a file "go".
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
-const memory = require('./memory-store.ts');
+import * as memory from './memory-store.ts';
 async function hold() {
   const dir = process.env.FAKE_STORE_HOLD;
   try { fs.renameSync(path.join(dir, 'armed'), path.join(dir, 'reading')); } catch (e) { return; }

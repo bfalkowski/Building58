@@ -2,16 +2,14 @@
 // failing in the newest red run goes to Ready, approved, with a note, and Autopilot starts it first. Any other ticket from a
 // session, and any ticket filed while main is green, goes to Triage. Pure part on made-up data, then through a real relay with
 // a fake `claude` and a fake `gh`.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 process.env.RELAY_MAIN_CI_POLL_SECONDS = '0';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
-const { relay, makeRepo, removeDir, until, writeAnswers, sessionToken } = require('./helpers.ts');
-const plan = require('../main-red-plan.ts');
+const { relay, makeRepo, removeDir, until, writeAnswers, sessionToken } = await import('./helpers.ts');
+const plan = await import('../main-red-plan.ts');
 
 const RUN = 'https://github.com/acme/widgets/actions/runs/42';
 const TEST = 'the first coffee after the swap compiles no shader';

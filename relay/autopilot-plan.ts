@@ -68,7 +68,7 @@ const redFor = (pr, devGone) => (devGone && ciOf(pr.statusCheckRollup) === 'red'
 const conflictFor = (base, devGone, owed) => devGone
   ? { act: 'bring-back', for: 'conflict', why: 'It conflicts with ' + base + owed + ', but its Dev is not running, so Autopilot brings it back to merge ' + base + '.' }
   : { act: 'conflict', why: 'It conflicts with ' + base + owed + '.' };
-function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview, base): Step {
+function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit?, noReview?, base?): Step {
   if (!verdict) return pr.mergeStateStatus === 'DIRTY' ? conflictFor(base || 'main', devGone, ', so no review starts until it is merged') : redFor(pr, devGone) || { act: 'wait', why: heldWhy(pr) || WAITS_FOR_REVIEW };
   if (!verdict.posted) return { act: 'wait', why: 'Waiting for the reviewer to post the review.' };
   if (verdict.gateOpen) return { act: 'wait', why: 'Waiting for the Lead and the PM to decide each finding of review ' + rounds + ' (the round-3 gate).' };
@@ -108,7 +108,7 @@ function noCheckStep({ pr, rec, now }) {
 
 const { UNPUSHED } = require('./merge-hold.ts');
 const LEFT_OUT_MS = 5 * 60 * 1000;
-function leftOutStep({ hold, workflow, seen, now, graceMs = LEFT_OUT_MS }) {
+function leftOutStep({ hold, workflow = undefined, seen = undefined, now, graceMs = LEFT_OUT_MS }) {
   const unpushed = UNPUSHED.test(hold.why || '');
   if (!unpushed || workflow) return { act: 'person', seen: null };
   const first = seen && seen.why === hold.why ? seen : { why: hold.why, at: now };

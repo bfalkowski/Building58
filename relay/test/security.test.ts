@@ -1,18 +1,16 @@
 // The security officer (relay/security.ts): what access the room's sessions run with, by name only,
 // the session that reports on it, and the report that stays. Its measures come from relay/access.ts
 // and the environment relay/session-env.ts gives each session.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, until, sessionToken } = require('./helpers.ts');
-const sessionEnv = require('../session-env.ts');
-const access = require('../access.ts');
-const { checkLine } = require('../../.githooks/check-secrets.js');
+import { relay, until, sessionToken } from './helpers.ts';
+import * as sessionEnv from '../session-env.ts';
+import * as access from '../access.ts';
+import { checkLine } from '../../.githooks/check-secrets.js';
 
 const CLI = path.join(import.meta.dirname, '..', 'ticket.ts');
 const tokenFor = (s) => until(() => { try { return { 'X-Office-Token': sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the session');

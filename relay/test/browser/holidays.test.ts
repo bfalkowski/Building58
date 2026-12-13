@@ -2,11 +2,9 @@
 // builds it). The scene is drawn in software here, so each holiday's decorations are built and drawn
 // once with no console errors. The Decorations switch is kept in this browser, and the Holiday preview
 // shows any holiday whatever the date.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { office, pageTest, SOFTWARE } = require('./page.ts');
+import { office, pageTest, SOFTWARE } from './page.ts';
 
 let o;
 test.before(async () => { o = await office({ webgl: true }); });

@@ -2,11 +2,9 @@
 // front office sits under the 3D office with Claude Code beside them, the workers row runs the full width
 // under both, everything stacks in one column on a narrow screen, and with the COO or Security report open
 // (also at 1101 by 700, just above the 1100px breakpoint) the people list keeps three rows and the report keeps room.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { office, pageTest } = require('./page.ts');
+import { office, pageTest } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

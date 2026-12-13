@@ -2,15 +2,13 @@
 // When every desk is taken, it waits for a session that is already ending. With none, it stops the
 // longest idle of its own sessions that the Lead may stop, only one, and starts the ticket. It never
 // stops a session on a task it did not start (article 5). With nothing it may stop, it waits for a desk.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, sleep, until } = require('./helpers.ts');
+import { relay, makeRepo, removeDir, sleep, until } from './helpers.ts';
 
 const DESKS = 6;
 const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();

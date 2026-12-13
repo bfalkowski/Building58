@@ -1,11 +1,9 @@
 // Ping pong through the room's idle action (office/office.js), and the trailer's ping pong shot
 // (office/trailer.js), WebGL off. Someone sent to do something else ends their game, so nobody rallies
 // alone.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import assert from 'node:assert';
 import test from 'node:test';
-const { office, pageTest, until, watch } = require('./page.ts');
+import { office, pageTest, until, watch } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

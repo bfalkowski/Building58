@@ -1,6 +1,4 @@
 // When CI goes red under a merge verdict, the Dev is told once and one jam is logged (relay/autopilot.ts tellRedCi, relay/push-hold.ts).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -11,10 +9,10 @@ import { execFileSync } from 'child_process';
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-red-ci-')));
 Object.assign(process.env, { RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'), RELAY_JAMS_FILE: path.join(home, 'jams.json'), RELAY_SETTINGS_FILE: path.join(home, 'settings.json') });
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
-const autopilot = require('../autopilot.ts');
-const delivery = require('../delivery.ts');
-const jams = require('../jams.ts');
-const hold = require('../push-hold.ts');
+const autopilot = await import('../autopilot.ts');
+const delivery = await import('../delivery.ts');
+const jams = await import('../jams.ts');
+const hold = await import('../push-hold.ts');
 
 test('the Dev is told CI is red once, and one push-hold-red-ci jam is logged', () => {
   const repo = path.join(home, 'repo');

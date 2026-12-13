@@ -1,11 +1,9 @@
 // A room page opened with no relay, as from a plain web server or a copy on a website, says so once,
 // points to Run a demo, and turns off each control that needs the relay, with "Needs a relay" beside
 // it (office/no-relay.js). A page opened through the relay shows none of it.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { office, pageTest } = require('./page.ts');
+import { office, pageTest } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

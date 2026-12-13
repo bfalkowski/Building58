@@ -1,11 +1,9 @@
 // The on-screen pad (shared/nav.js) in each world, drawn in software: holding an arrow takes the
 // camera around, a key does a step, + zooms in, and the house goes back to the first view. With
 // no WebGL there is no scene to move, so there is no pad. Show the camera pad in Settings hides and shows it.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { office, pageTest, SOFTWARE, frames } = require('./page.ts');
+import { office, pageTest, SOFTWARE, frames } from './page.ts';
 
 const WORLDS = { office: '/office/' };
 

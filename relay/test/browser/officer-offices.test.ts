@@ -2,11 +2,9 @@
 // the security officer's glass offices were taken out on 2026-12-06 at the person's request. The manager's
 // office is lit while the manager's session runs. The page learns who runs from the sessions the Floor poll
 // sends in the office:floor event, so this test sends that event itself.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import assert from 'node:assert';
 import test from 'node:test';
-const { office, pageTest } = require('./page.ts');
+import { office, pageTest } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

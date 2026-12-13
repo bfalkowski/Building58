@@ -2,15 +2,13 @@
 // ended their turn to wait for it, and looked idle. Update restarted under two of them and their test runs
 // were lost, and Autopilot parked all three as "its Dev is gone and there is no PR" while they were alive.
 // Through a real relay, with a fake claude (relay/test/fake-claude.sh: /job, /nojob, /helper) and a fake gh.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, until, sleep } = require('./helpers.ts');
+import { relay, makeRepo, removeDir, until, sleep } from './helpers.ts';
 
 // Without relay/jobs.ts nothing here can pass, so each test fails at once and says why, rather than
 // waiting out its limits.

@@ -1,10 +1,8 @@
 // The manager's lines (office/manager-lines.js) on the room page: the page loads all of them, and a
 // line as long as the longest one wraps in its bubble instead of being cut off with "...".
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import assert from 'node:assert';
 import test from 'node:test';
-const { office, pageTest, until } = require('./page.ts');
+import { office, pageTest, until } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

@@ -1,7 +1,5 @@
 // The dismissed list (relay/needs-dismissed.ts) with no relay: ids of items with nothing else to tell them apart,
 // and which dismissal goes first when the list is full.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
@@ -10,7 +8,7 @@ import path from 'path';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dismissed-'));
 process.env.RELAY_NEEDS_DISMISSED_FILE = path.join(dir, 'd.json');
-const d = require('../needs-dismissed.ts');
+const d = await import('../needs-dismissed.ts');
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 test('two items of one kind with no session, task, ticket or PR get different ids, so one dismissal hides one', () => {

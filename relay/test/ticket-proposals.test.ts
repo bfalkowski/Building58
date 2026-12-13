@@ -4,13 +4,11 @@
 // proposal holds the ticket back, so nothing starts it while it waits. No other session proposes,
 // and no session decides.
 import { pageScript } from '../page-script.ts';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync, spawnSync } from 'child_process';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.ts');
+import * as H from './helpers.ts';
 
 const PR = 'https://github.com/o/r/pull/7';
 const CLI = path.join(import.meta.dirname, '..', 'ticket.ts');

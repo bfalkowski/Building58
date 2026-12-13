@@ -1,14 +1,12 @@
 // Update waits for a refresh of the Lead to finish. The refresh lives only in the relay's memory, and
 // the Lead is idle between its steps, so a restart there, say after the notes and before /clear,
 // would lose it. Through a real relay, with a fake claude.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, sleep } = require('./helpers.ts');
+import { relay, makeRepo, until, sleep } from './helpers.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const commit = (cwd, file, text, message) => {

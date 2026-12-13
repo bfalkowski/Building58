@@ -1,12 +1,10 @@
 // The officers' buttons on the org chart's officer cards (office/officers.js, relay/test/browser/page.ts,
 // WebGL off): Ask security starts its session, its report shows on the Floor under the people, and the
 // COO's report and its own take turns.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import assert from 'node:assert';
 import test from 'node:test';
-const { office, pageTest } = require('./page.ts');
-const { until, sessionToken } = require('../helpers.ts');
+import { office, pageTest } from './page.ts';
+import { until, sessionToken } from '../helpers.ts';
 
 let o;
 test.before(async () => { o = await office(); });

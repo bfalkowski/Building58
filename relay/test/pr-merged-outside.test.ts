@@ -2,15 +2,13 @@
 // a fake `gh`, with Watch each open PR off: the card says so, Needs you lists it once with a Done button, the
 // person's Done moves the task and its ticket, the Lead may move the task to Done under Autopilot, and a PR closed
 // with no merge gets its own line and no Done.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, sleep, until, sessionToken, writeAnswers } = require('./helpers.ts');
+import { relay, makeRepo, removeDir, sleep, until, sessionToken, writeAnswers } from './helpers.ts';
 
 const url = (n) => 'https://github.com/acme/widgets/pull/' + n;
 

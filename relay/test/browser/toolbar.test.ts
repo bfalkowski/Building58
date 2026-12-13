@@ -1,10 +1,8 @@
 // The controls under the scene (office/index.html): one panel in three labelled groups, so each
 // control sits with the ones like it. The page needs no WebGL for this.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { office, pageTest } = require('./page.ts');
+import { office, pageTest } from './page.ts';
 
 let o;
 test.before(async () => { o = await office({ webgl: false }); });

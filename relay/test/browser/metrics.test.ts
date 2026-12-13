@@ -3,15 +3,13 @@
 // links to it, and a narrow screen does not scroll sideways. Most tests open the Plain look, the page as it
 // was. The Lobby look (the start) has its own tests at the end: the switch and its Settings twin, the dials
 // and floors, every card of Plain in the Lobby, and no console error in either look.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-const { office, pageTest } = require('./page.ts');
-const runs = require('../../autopilot-runs.ts');
+import { office, pageTest } from './page.ts';
+import * as runs from '../../autopilot-runs.ts';
 
 const HOUR = 3600000, NOW = Date.now();
 const ago = (h) => NOW - h * HOUR;

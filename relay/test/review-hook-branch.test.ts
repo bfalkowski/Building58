@@ -1,14 +1,12 @@
 // A hooked PR link starts a first review only when the PR's head is the task's branch, as it becomes
 // the task's PR only then (757, after 718). A link from another branch or a fork starts no reviewer.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, until, writeAnswers } = require('./helpers.ts');
+import { relay, makeRepo, removeDir, until, writeAnswers } from './helpers.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = (n) => 'https://github.com/acme/widgets/pull/' + n;
