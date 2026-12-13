@@ -8,6 +8,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
+import http from 'http';
 const { relay, sleep, ROOT } = require('./helpers.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -35,7 +36,11 @@ test('a rollback files one ticket per failed commit, and main moving past it bri
   const goodFile = path.join(home, '.office-world', 'good-commit.json');
   const good = () => { try { return JSON.parse(fs.readFileSync(goodFile, 'utf8')); } catch (e) { return {}; } };
 
-  const R = await relay({ RELAY_ROLLBACK: '1', RELAY_ROLLBACK_SECONDS: '15', RELAY_MAIN_POLL_SECONDS: '1' }, home, { root: dir });
+  const hooked = [];
+  const hook = http.createServer((req, res) => { let text = ''; req.on('data', (c) => { text += c; }); req.on('end', () => { hooked.push(text); res.writeHead(200).end('ok'); }); });
+  await new Promise<void>((resolve) => hook.listen(0, '127.0.0.1', () => resolve()));
+  t.after(() => hook.close());
+  const R = await relay({ RELAY_ALERT_URL: 'http://127.0.0.1:' + (hook.address() as any).port + '/topic', RELAY_ROLLBACK: '1', RELAY_ROLLBACK_SECONDS: '15', RELAY_MAIN_POLL_SECONDS: '1' }, home, { root: dir });
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const answered = (fn, what) => waitFor(async () => { const v = await fn(); return v === undefined ? null : { v }; }, what).then((r) => r.v);
   const tickets = () => answered(async () => (await R.call('GET', '/tickets')).body.tickets, 'the ticket list');
@@ -66,6 +71,13 @@ test('a rollback files one ticket per failed commit, and main moving past it bri
     assert.doesNotMatch(full.body + JSON.stringify(good()), /a1B2a1B2|test-key/);
     assert.match(full.body, /room link \?key=\[removed\]/);
     assert.strictEqual((await tickets()).length, 1);
+    await waitFor(() => hooked.length, 'the alert');
+    assert.strictEqual(hooked.length, 1);
+    const a = JSON.parse(hooked[0]);
+    assert.strictEqual(a.room, 'Building58');
+    assert.match(a.what, new RegExp(broken));
+    assert.match(a.link, /^http:\/\/localhost:/);
+    assert.doesNotMatch(hooked[0], /a1B2a1B2|test-key|sk-/);
   });
 
   await t.test('and the relay does not start an Update for the commit that failed', async () => {
@@ -86,6 +98,7 @@ test('a rollback files one ticket per failed commit, and main moving past it bri
     assert.strictEqual((await tickets()).length, 1);
     assert.match(noted.notes[0].text, /went back again from/);
     assert.match(noted.notes[0].text, /no new ticket/);
+    assert.strictEqual(hooked.length, 1, 'no new alert for the same commit');
     assert.doesNotMatch(R.output(), /so the main poll starts an update/, 'the poll did not take the commit that failed again');
   });
 
