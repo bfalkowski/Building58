@@ -1,0 +1,154 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "7f227245d6b0cb6d26980d350a93853fd5cfcb8f9ed44f6b2a0d0df1963b0545"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 526,
+  "base": "aa03500c5306ec7590d8c61431f8bdd3956466c8",
+  "head": "02045a4af1417cab938d25194cdca2419822d553",
+  "classification": {
+    "kinds": [
+      "code",
+      "docs",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": true,
+    "fix_signal": "branch:fix/",
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code"
+      ],
+      "status": "failed",
+      "details": {
+        "base": {
+          "passed": 1658,
+          "failed": 4,
+          "skipped": 3,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 1645,
+          "failed": 4,
+          "skipped": 3,
+          "flaky": 0
+        },
+        "failed_on_head": [
+          "test > relay/test/pr-watch.test.js",
+          "test > relay/test/restart.test.js",
+          "test > relay/test/setup-headless.test.js",
+          "test > removeDir waits out a writer that is still adding files"
+        ]
+      },
+      "author": "builder",
+      "duration_ms": 1752224
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/github-pass.test.js",
+          "relay/test/pipeline.test.js"
+        ],
+        "tests": [
+          {
+            "name": "test > a PR read while its checks ran is read again when they finish, though its updatedAt did not change",
+            "on_base": "failed"
+          },
+          {
+            "name": "test > what the checks on a commit say",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 882143
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "manual",
+        "run": "npm ci --ignore-scripts --no-audit --no-fund && node relay/test/run.js relay/test/manual.test.js"
+      },
+      "kinds": [
+        "docs"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/manual/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 2828
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]js$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; npm ci --ignore-scripts --no-audit --no-fund > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 node relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 218
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "tests-before-after",
+      "status": "failed",
+      "how_to_fix": "4 tests fail on the head, also when run again: test > relay/test/pr-watch.test.js; test > relay/test/restart.test.js; test > relay/test/setup-headless.test.js; test > removeDir waits out a writer that is still adding files. Fix the change so that they pass, and run exhibit check again."
+    }
+  ],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 4,
+    "hidden": 0
+  },
+  "flaky_tests": [
+    "test > the relay makes the session draw its screen again, and the message goes in"
+  ],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-14T20:31:06.496Z"
+}
