@@ -1,7 +1,7 @@
 // The Claude Code panel under the office: terminals running `claude` on this computer, one
 // per worker. The relay runs them (relay/terminal.ts) and keeps them going while you look at
 // another one. Clicking a person shows their session here. Reloading the page reconnects.
-// Needs the page to be opened through the relay with ?channel= (the relay key comes from its cookie).
+// Needs the page to be opened through the relay with ?channel= (shared/key.js sends the relay key).
 (function () {
   'use strict';
   const $ = window.byId;
@@ -44,13 +44,18 @@
   let keys = null, keysFailed = null;
   function openKeys(id) {
     if (!window.WebSocket || keys || keysFailed === id) return;
-    const sock = new WebSocket(url('/' + id + '/keys').replace(/^http/, 'ws')), mine = { id, sock };
-    let opened = false;
+    const mine = { id, sock: null };
     keys = mine;
-    sock.addEventListener('open', () => { opened = true; });
-    sock.addEventListener('close', (ev) => { if (keys === mine) keys = null; if (!opened || ev.code === 1008) keysFailed = id; });
+    api('/' + id + '/keys-ticket', {}).then((r) => {
+      if (keys !== mine) return;
+      if (!r.ok) { keys = null; keysFailed = id; return; }
+      const sock = mine.sock = new WebSocket(url('/' + id + '/keys?ticket=' + encodeURIComponent(r.ticket)).replace(/^http/, 'ws'));
+      let opened = false;
+      sock.addEventListener('open', () => { opened = true; });
+      sock.addEventListener('close', (ev) => { if (keys === mine) keys = null; if (!opened || ev.code === 1008) keysFailed = id; });
+    });
   }
-  function closeKeys() { const k = keys; keys = null; keysFailed = null; if (k) k.sock.close(); }
+  function closeKeys() { const k = keys; keys = null; keysFailed = null; if (k && k.sock) k.sock.close(); }
   function flushKeys() {
     clearTimeout(timer); timer = null;
     if (sending || !chunks.length) return;
@@ -61,7 +66,7 @@
   // While old output replays, xterm answers the questions in it, such as the cursor position. Those answers must not reach the session.
   term.onData((d) => {
     if (!current || !current.running || current.round || replaying) return;
-    if (keys && keys.id === current.id && keys.sock.readyState === WebSocket.OPEN && !sending && !chunks.length) { keys.sock.send(d); return; }
+    if (keys && keys.sock && keys.id === current.id && keys.sock.readyState === WebSocket.OPEN && !sending && !chunks.length) { keys.sock.send(d); return; }
     openKeys(current.id);
     const last = chunks[chunks.length - 1], solo = SOLO.has(d);
     if (last && last.id === current.id && !last.solo && !solo) last.data += d;
@@ -104,7 +109,7 @@
     restored = !!auto;
     current = { id, running: false }; store(sessionStorage, 'office.terminal', id);
     stopAsk.hidden = true;
-    const stream = es = new EventSource(url('/' + id + '/stream'));
+    const stream = es = new window.RelayStream(url('/' + id + '/stream'));
     stream.addEventListener('hello', (m) => {
       const t = JSON.parse(m.data);
       term.reset(); current = t; replaying = t.replay > 0;
@@ -133,7 +138,7 @@
     });
     stream.addEventListener('error', () => {
       if (stream !== es) return;
-      if (stream.readyState === EventSource.CLOSED) { es = null; current = null; show(); say('That session is gone. Click a worker, or add one.', 'off'); }
+      if (stream.readyState === window.RelayStream.CLOSED) { es = null; current = null; show(); say('That session is gone. Click a worker, or add one.', 'off'); }
       else say('Reconnecting', 'wait');
     });
   }
@@ -184,7 +189,7 @@
   settingsBtn.addEventListener('click', () => openSettings());
   $('settings-close').addEventListener('click', () => settingsDlg.close());
   $('settings-signout').addEventListener('click', () => {
-    fetch(location.origin + '/sign-out', { method: 'POST' }).then((r) => r.json()).then((j) => tell(j.ok ? 'Signed out. Open the link with the key again to sign back in.' : (j.message || 'Could not sign out.'), j.ok ? '' : 'off'), () => tell('The relay did not answer.', 'off'));
+    tell(window.relayKey.forget() ? 'Signed out. Open the link with the key again to sign back in.' : 'Could not sign out: this browser does not let the page change its storage.', '');
   });
   let settingsPressed = false;
   settingsDlg.addEventListener('pointerdown', (ev) => { settingsPressed = ev.target === settingsDlg; });

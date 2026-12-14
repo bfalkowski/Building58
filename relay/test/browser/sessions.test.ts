@@ -19,7 +19,7 @@ const get = () => o;
 // The page's WebSocket asks for /keys-refused instead of /keys, which the relay refuses with a 404, as it refuses any stream it will not open.
 const refuseStream = (page) => page.addInitScript(() => {
   const Real = window.WebSocket;
-  window.WebSocket = class extends Real { constructor(u, p) { super(String(u).replace(/\/keys$/, '/keys-refused'), p); } };
+  window.WebSocket = class extends Real { constructor(u, p) { super(String(u).replace(/\/keys(\?|$)/, '/keys-refused$1'), p); } };
 });
 
 // Adds a worker from the panel, and waits until the panel shows that session and its fake claude has drawn its
@@ -60,6 +60,26 @@ pageTest('Add worker starts a session in its own checkout, and the terminal show
   await p.page.keyboard.type('hello there');
   await p.page.keyboard.press('Enter');
   await p.page.locator('#cc-term .xterm-rows', { hasText: 'GOT[hello there]' }).waitFor();
+  assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('the page keeps the relay key out of its address and its cookies, and opens the keys socket with a ticket, not the key (F6)', get, async (p) => {
+  const repo = makeRepo(o.R.home, 'ticket-repo');
+  const sockets = [];
+  p.page.on('websocket', (ws) => sockets.push(ws.url()));
+  await p.open();
+  assert.doesNotMatch(p.page.url(), /key=/, 'the key left the address');
+  assert.deepStrictEqual(await p.context.cookies(), [], 'no cookie at all');
+  assert.strictEqual(await p.page.evaluate(() => localStorage.getItem('relay.key')), 'test-key');
+  const t = await addWorker(p, repo, false);
+  await p.page.click('#cc-term');
+  await p.page.keyboard.type('on a ticket');
+  await p.page.keyboard.press('Enter');
+  await p.page.locator('#cc-term .xterm-rows', { hasText: 'GOT[on a ticket]' }).waitFor();
+  const keys = sockets.filter((u) => u.includes('/terminals/' + t.id + '/keys'));
+  assert.ok(keys.length >= 1, 'the keys went over the socket');
+  for (const u of keys) { assert.match(u, /\/keys\?ticket=[\w-]{32}$/); assert.doesNotMatch(u, /key=test-key/); }
+  await stopAll(t);
   assert.deepStrictEqual(p.errors, []);
 });
 
@@ -320,7 +340,7 @@ pageTest('keys typed in the panel reach the session over the stream, with no POS
     await p.page.keyboard.type('over the socket', { delay: 10 });
     await p.page.keyboard.press('Enter');
     await p.page.locator('#cc-term .xterm-rows', { hasText: 'GOT[over the socket]' }).waitFor();
-    assert.ok(sockets.some((u) => /\/terminals\/[0-9a-f]{12}\/keys$/.test(u)), 'the page opened the stream: ' + JSON.stringify(sockets));
+    assert.ok(sockets.some((u) => /\/terminals\/[0-9a-f]{12}\/keys\?ticket=[\w-]{32}$/.test(u)), 'the page opened the stream: ' + JSON.stringify(sockets));
     assert.deepStrictEqual(posts, [], 'no key went by POST');
     assert.deepStrictEqual(p.errors, []);
   } finally {

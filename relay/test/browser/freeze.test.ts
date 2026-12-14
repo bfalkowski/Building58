@@ -26,8 +26,8 @@ const watch = (p, frozen?) => p.page.addInitScript((startFrozen) => {
   };
   for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const f = C && C.prototype[k]; if (f) C.prototype[k] = function () { (window as any).__draws++; return f.apply(this, arguments); }; }
   (window as any).__streams = [];
-  const ES = window.EventSource;
-  window.EventSource = class extends ES { constructor(u, opt) { super(u, opt); (window as any).__streams.push(this); } };
+  let RS;
+  Object.defineProperty(window, 'RelayStream', { configurable: true, get: () => RS, set: (C) => { RS = class extends C { constructor(u) { super(u); (window as any).__streams.push(this); } }; RS.CLOSED = C.CLOSED; } });
 }, !!frozen);
 
 const screens = (p) => p.page.evaluate(() => (window as any).__streams.filter((s) => s.readyState !== 2 && /\/terminals\/[0-9a-f]+\/stream/.test(s.url)).length);
