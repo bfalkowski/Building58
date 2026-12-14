@@ -23,7 +23,7 @@ test('CODEOWNERS gives the person every file of the room\'s setup and every file
   const setup = ['package.json', 'bun.lock', 'bunfig.toml', 'docker/start.sh', 'Dockerfile', 'compose.yaml', 'setup.sh', '.claude/settings.json', 'plugins.json', 'relay/setup-files.ts', '.github/CODEOWNERS'];
   for (const f of setup.concat(PROTECTED)) assert.deepStrictEqual(ownerOf(f), ['@bfalkowski'], f);
   for (const f of setup) assert.ok(setupFiles.touches([f]).length, 'setup-files.ts holds ' + f + ' too');
-  for (const f of ['relay/worker.ts', 'office/app.js', 'relay/test/x.test.ts', 'docs/spec.md', '.claude/skills/verify/SKILL.md', '.githooks/pre-push']) {
+  for (const f of ['relay/worker.ts', 'office/app.js', 'relay/test/x.test.ts', 'docs/spec.md', '.claude/skills/verify/SKILL.md', 'relay/access.ts']) {
     assert.strictEqual(ownerOf(f), null, f + ' merges by itself');
     assert.deepStrictEqual(setupFiles.touches([f]), [], f);
   }

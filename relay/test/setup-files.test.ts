@@ -14,10 +14,11 @@ const H = 'a'.repeat(40);
 const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
 const PR = { state: 'OPEN', headRefOid: H, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN };
 
-test('the room\'s setup: the packages, the container, Claude Code\'s settings, the plugins and the lock\'s own list, not the rest of the code', () => {
+test('the room\'s setup: the packages, the container, Claude Code\'s settings, the plugins, the room\'s gates and the lock\'s own list, not the rest of the code', () => {
   const setup = ['package.json', 'bun.lock', 'bunfig.toml', 'docker/start.sh', 'Dockerfile', 'compose.yaml', 'setup.sh', '.claude/settings.json',
-    '.claude/settings.local.json', 'plugins.json', 'relay/setup-files.ts', '.github/CODEOWNERS'];
-  const other = ['relay/worker.ts', 'relay/autopilot-plan.ts', 'office/app.js', 'shared/relay.js', 'index.html', '.githooks/pre-commit', '.claude/skills/verify/SKILL.md',
+    '.claude/settings.local.json', 'plugins.json', 'relay/egress-hosts.json', 'relay/cf-access.ts', '.githooks/check-secrets.js', '.githooks/pre-push',
+    'relay/setup-files.ts', '.github/CODEOWNERS'];
+  const other = ['relay/worker.ts', 'relay/autopilot-plan.ts', 'office/app.js', 'shared/relay.js', 'index.html', 'relay/access.ts', 'relay/egress-proxy.ts', '.claude/skills/verify/SKILL.md',
     'relay/test/x.test.ts', 'docs/spec.md', 'README.md', 'a/package.json', 'docker', 'tsconfig.json', '.github/workflows/ci.yml'];
   assert.deepStrictEqual(setupFiles.touches(setup.concat(other)), setup);
   assert.deepStrictEqual(setupFiles.touches(['bun.lock', 'bun.lock']), ['bun.lock'], 'once each');

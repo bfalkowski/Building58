@@ -1,7 +1,9 @@
 // The room's setup: the files in the relay's own repo that say what the room installs and trusts. They are its
 // dependencies (package.json, bun.lock, bunfig.toml), its container (docker/, Dockerfile, compose.yaml, setup.sh),
-// Claude Code's settings for the repo (.claude/settings*.json) and its plugins (plugins.json), and this lock's own
-// list (this file and .github/CODEOWNERS). A change to one is the likeliest way to slip outside code into the
+// Claude Code's settings for the repo (.claude/settings*.json) and its plugins (plugins.json), the room's own gates
+// (relay/egress-hosts.json, the sites the container may reach; relay/cf-access.ts, who comes in through the tunnel;
+// .githooks/, the secret check and the other checks before a commit or push), and this lock's own list (this file
+// and .github/CODEOWNERS). A change to one is the likeliest way to slip outside code into the
 // room, so only a person brings it in. Autopilot hands a PR in the relay's own repo that changes one to the person
 // to merge (relay/autopilot-plan.ts), and an Update that the relay starts by itself, after a merge or when main
 // moves (relay/relay-behind.ts), does not pull one: it waits in Needs you until the person presses Update
@@ -30,7 +32,8 @@ import path from 'path';
 import * as githubRepoModule from './github-repo.ts';
 
 const PATHS = [/^package\.json$/, /^bun\.lock$/, /^bunfig\.toml$/, /^docker\//, /^Dockerfile$/, /^compose\.yaml$/, /^setup\.sh$/,
-  /^\.claude\/settings[^/]*\.json$/, /^plugins\.json$/, /^relay\/setup-files\.ts$/, /^\.github\/CODEOWNERS$/];
+  /^\.claude\/settings[^/]*\.json$/, /^plugins\.json$/, /^relay\/egress-hosts\.json$/, /^relay\/cf-access\.ts$/, /^\.githooks\//,
+  /^relay\/setup-files\.ts$/, /^\.github\/CODEOWNERS$/];
 
 const touches = (files) => [...new Set((files || []).filter((f) => PATHS.some((p) => p.test(String(f)))))];
 const gated = (env?) => String((env || process.env).SETUP_GATE || '').toLowerCase() !== 'off';
