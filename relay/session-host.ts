@@ -10,6 +10,11 @@
 // It loads once and runs until you stop the relay, so a change here or in pty-bridge.py needs a stop
 // and start by hand. Keep it small: it knows nothing of the room, only processes and bytes.
 //
+// With a session user (relay/session-user.ts, in the container), each session's pty-bridge.py and its
+// claude run as that user through setpriv, with no capabilities, so a session cannot open this socket,
+// read this process's environment, or signal it. A host whose code on disk is from before the session user,
+// as after a rollback, starts with no capabilities (relay/session-user.ts behind and bare).
+//
 // The socket is in a folder only you can open, and one connection is served at a time: a new one
 // replaces the last. Each message is one line of JSON.
 // The list reply says the VERSION of these messages the host speaks. A host from before VERSION says
@@ -30,6 +35,7 @@ import net from 'net';
 import os from 'os';
 import path from 'path';
 import * as jobs from './jobs.ts';
+import * as sessionUser from './session-user.ts';
 
 const KEEP = 256 * 1024;
 const BRIDGE = path.join(import.meta.dirname, 'pty-bridge.py');
@@ -44,7 +50,8 @@ function serve(socket) {
 
   function start(m) {
     if (sessions.has(m.id)) return;
-    const child = spawn('python3', [BRIDGE, String(m.cols), String(m.rows)].concat(m.cmd), { cwd: m.cwd, env: m.env, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
+    const run = sessionUser.launch(['python3', BRIDGE, String(m.cols), String(m.rows)].concat(m.cmd), m.env);
+    const child = spawn(run.cmd[0], run.cmd.slice(1), { cwd: m.cwd, env: run.env, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
     const s = { id: m.id, meta: m.meta, cols: m.cols, rows: m.rows, child, out: [], outSize: 0, exited: false, code: null };
     sessions.set(m.id, s);
     const out = (buf) => {
@@ -56,7 +63,7 @@ function serve(socket) {
     child.stdio[3].on('error', () => {});
     child.stdout.on('data', out);
     child.stderr.on('data', out);
-    child.on('error', (err: any) => out(Buffer.from('\r\nCould not start the terminal: ' + (err.code === 'ENOENT' ? 'python3 was not found.' : err.message) + '\r\n')));
+    child.on('error', (err: any) => out(Buffer.from('\r\nCould not start the terminal: ' + (err.code === 'ENOENT' ? run.cmd[0] + ' was not found.' : err.message) + '\r\n')));
     child.on('close', (code) => {
       s.exited = true; s.code = code;
       if (client && !client.destroyed) { send({ op: 'exit', id: s.id, code }); sessions.delete(s.id); }
@@ -117,7 +124,9 @@ function serve(socket) {
 function launch() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-host-'));
   const socket = path.join(dir, 'host.sock');
-  const child = spawn(process.execPath, [import.meta.filename, socket], { stdio: ['pipe', 'pipe', 'inherit'], detached: true });
+  let start = { cmd: [process.execPath, import.meta.filename, socket], env: process.env };
+  if (sessionUser.behind(import.meta.dirname)) start = sessionUser.bare(start.cmd, process.env);
+  const child = spawn(start.cmd[0], start.cmd.slice(1), { env: start.env, stdio: ['pipe', 'pipe', 'inherit'], detached: true });
   child.stdin.on('error', () => {});
   const ready = new Promise((resolve) => {
     child.stdout.once('data', () => resolve(true));

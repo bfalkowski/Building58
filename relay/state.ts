@@ -1,6 +1,8 @@
 // Where the relay keeps its state: one folder, ~/.office-world unless RELAY_STATE_DIR names another.
 // A second room on the same computer needs only its own port and its own folder. A file's own
-// variable, such as RELAY_TICKETS_FILE, still wins over the folder.
+// variable, such as RELAY_TICKETS_FILE, still wins over the folder. shown() writes a path under the home
+// folder as ~/..., for briefs, except when sessions run as their own user (ROOM_SESSION_USER), whose ~ is
+// another folder: then the path stays whole.
 import os from 'os';
 import path from 'path';
 
@@ -13,6 +15,7 @@ function file(name, variable?) {
   return (variable && process.env[variable]) || path.join(dir(), name);
 }
 function shown(p) {
+  if (process.env.ROOM_SESSION_USER) return p;
   const h = os.homedir();
   return p === h || p.startsWith(h + path.sep) ? '~' + p.slice(h.length) : p;
 }
