@@ -54,7 +54,7 @@ jobs:
       prs: ${{ steps.pick.outputs.prs }}
       count: ${{ steps.pick.outputs.count }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -113,7 +113,7 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.prs) }}
     steps:
       # The whole history, so the PR's base commit is in the clone.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -181,7 +181,7 @@ jobs:
           echo "$PR" > "$RUNNER_TEMP/moved/moved"
           echo "moved=true" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         if: ${{ !cancelled() && steps.mark.outputs.moved == 'true' }}
         with:
           name: exhibit-moved-${{ matrix.pr }}
@@ -196,7 +196,7 @@ jobs:
         run: |
           { echo "## PR $PR"; cat .exhibit/summary.md; } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         if: ${{ !cancelled() }}
         with:
           name: exhibit-${{ matrix.pr }}
@@ -229,8 +229,7 @@ jobs:
       # Push the exhibits to the exhibit-data branch. The first run makes the branch.
       contents: write
     steps:
-      - uses: actions/checkout@v7
-
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
       - name: install bun
         run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
 
@@ -244,7 +243,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXHIBIT_COMMIT"
           bun install --production --ignore-scripts --no-save
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
         with:
           pattern: exhibit-*
           path: ${{ runner.temp }}/exhibits

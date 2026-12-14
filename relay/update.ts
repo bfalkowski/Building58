@@ -30,6 +30,12 @@
 //
 // It runs git on this computer, so like the terminal it answers only the room page on this machine,
 // and only while RELAY_TERMINAL=1.
+//
+// An Update the relay starts by itself (run: after Autopilot merges, or the main poll in relay/relay-behind.ts), and
+// a newer main that would join an Update under way, never pulls a change to the room's setup (relay/setup-files.ts):
+// it refuses with needs_person and the files, and the update that waits keeps what it had. Only the person's
+// Update (POST /update, which no session token reaches) pulls it. SETUP_GATE=off turns that off. heldOf() is
+// the last pull held so, for Needs you, until the relay runs that commit or the person presses Update.
 import { execFileSync } from 'child_process';
 import path from 'path';
 import { batchSsh } from './ref-mend.ts';
@@ -42,6 +48,7 @@ import * as rollback from './rollback.ts';
 import * as steps from './update-steps.ts';
 import { installIfLockChanged } from './install-deps.ts';
 import * as typecheck from './typecheck.ts';
+import * as setupFiles from './setup-files.ts';
 import * as config from './config.ts';
 import * as updates from './updates.ts';
 import * as state from './state.ts';
@@ -236,7 +243,7 @@ function restartNow(ctx, channel, forced) {
   }, 300);
 }
 
-async function update(body, ctx, channel?): Promise<Reply> {
+async function update(body, ctx, channel?, auto?): Promise<Reply> {
   if (body.cancel) {
     if (job && job.steps) {
       if (job.state === 'waiting') endLoop(ctx, stoppedBefore('you stopped it.'), null);
@@ -251,9 +258,13 @@ async function update(body, ctx, channel?): Promise<Reply> {
   }
   if (job || pulling) return [409, { ok: false, error: 'updating', message: 'An update is already under way.', update: view() }];
   pulling = true;
-  try { return await pullAndPlan(ctx, channel); } finally { pulling = false; }
+  try { return await pullAndPlan(ctx, channel, auto); } finally { pulling = false; }
 }
-async function pullAndPlan(ctx, channel) {
+let lastHeld = null;
+const heldOf = () => (lastHeld && LOADED !== lastHeld.to ? lastHeld : null);
+const hold = (held, from, to) => { lastHeld = { from, to, files: held, at: new Date().toISOString() }; };
+const heldWords = (held, to) => 'Main at ' + to.slice(0, 7) + ' changes the room\'s setup (' + setupFiles.listed(held) + '), so the relay does not pull it by itself. Read the merges, then press Update.';
+async function pullAndPlan(ctx, channel, auto?) {
   lastNote = null; noteAt = null;
   const startedAt = Date.now();
   const refused = await refusal();
@@ -263,8 +274,18 @@ async function pullAndPlan(ctx, channel) {
   const { from, to } = fetched;
   const diff = async (a) => (a === to ? [] : (await tasks.git(DIR, ['diff', '--name-only', a, to])).split('\n').filter(Boolean));
   const files = await diff(from);
-  const relayFiles = (LOADED ? await diff(LOADED).catch(() => files) : files).filter(isRelayFile);
+  const sinceRun = LOADED ? await diff(LOADED).catch(() => files) : files;
+  const relayFiles = sinceRun.filter(isRelayFile);
   if (from === to && !relayFiles.length) return [200, { ok: true, changed: false, message: 'Already up to date.' }];
+  const held = auto && setupFiles.gated() ? setupFiles.touches(files.concat(sinceRun)) : [];
+  if (!auto) lastHeld = null;
+  if (held.length) {
+    await refusedAt(startedAt, from, to);
+    hold(held, from, to);
+    const message = heldWords(held, to);
+    ctx.log('Update: ' + message);
+    return [409, { ok: false, error: 'needs_person', files: held, from, to, message }];
+  }
   const fetchedWords = from === to ? 'Nothing new to pull, but this relay runs older code than ' + to.slice(0, 7) + '.' : 'Fetched ' + from.slice(0, 7) + '..' + to.slice(0, 7) + '.';
   ctx.log('Update: ' + fetchedWords + ' ' + files.length + ' files changed, ' + relayFiles.length + ' relay files differ from the code this relay runs.');
   const pullNow = async () => {
@@ -306,7 +327,7 @@ async function handle(req, res, channel, rest, ctx) {
 }
 
 const run = (ctx) => (pulling ? Promise.resolve([200, { ok: true, changed: false, message: 'A pull is already under way, and it gets this merge too.' }])
-  : job && job.steps && job.state !== 'restarting' ? pullMoreSteps(ctx) : job && job.state === 'waiting' ? pullMore(ctx) : update({}, ctx));
+  : job && job.steps && job.state !== 'restarting' ? pullMoreSteps(ctx) : job && job.state === 'waiting' ? pullMore(ctx) : update({}, ctx, undefined, true));
 const calledOffAsFetched = () => [200, { ok: true, changed: false, restart: false, message: 'The restart was called off as it fetched, so nothing was pulled. Press Update to pull the new code.' }];
 async function pullMore(ctx): Promise<Reply> {
   pulling = true;
@@ -321,6 +342,14 @@ async function pullMore(ctx): Promise<Reply> {
     if (from === to) return [200, { ok: true, changed: false, restart: true, message: 'Already up to date.' }];
     const words = 'Fetched ' + from.slice(0, 7) + '..' + to.slice(0, 7) + '.';
     const files = job.files;
+    const held = setupFiles.gated() ? setupFiles.touches(await tasks.git(DIR, ['diff', '--name-only', from, to]).then((out) => out.split('\n').filter(Boolean), () => [])) : [];
+    if (!job) return calledOffAsFetched();
+    if (held.length) {
+      hold(held, from, to);
+      const kept = heldWords(held, to) + ' The update that waits keeps ' + from.slice(0, 7) + '.';
+      ctx.log('Update: ' + kept);
+      return [409, { ok: false, error: 'needs_person', files: held, from, to, message: kept, update: view() }];
+    }
     const relayFiles = LOADED ? await tasks.git(DIR, ['diff', '--name-only', LOADED, to]).then((out) => out.split('\n').filter(isRelayFile), () => files) : files;
     if (!job) return calledOffAsFetched();
     const typed = await typeRefusal(to, ctx);
@@ -498,6 +527,14 @@ async function pullMoreSteps(ctx): Promise<Reply> {
     const more = await steps.list(DIR, job.to, fetched.to);
     if (!job || !job.steps) return calledOffAsFetched();
     if (!more.length) return [200, { ok: true, changed: false, restart: true, message: 'Already up to date.' }];
+    const held = setupFiles.gated() ? setupFiles.touches(await tasks.git(DIR, ['diff', '--name-only', job.to, fetched.to]).then((out) => out.split('\n').filter(Boolean), () => [])) : [];
+    if (!job || !job.steps) return calledOffAsFetched();
+    if (held.length) {
+      hold(held, job.to, fetched.to);
+      const kept = heldWords(held, fetched.to) + ' The Update under way keeps its ' + job.steps.length + ' merges.';
+      ctx.log('Update: ' + kept);
+      return [409, { ok: false, error: 'needs_person', files: held, from: job.to, to: fetched.to, message: kept, update: view() }];
+    }
     const take = more.slice(0, Math.max(0, steps.LIMIT() - job.steps.length));
     job.steps.push(...take); job.later = more.length - take.length;
     if (take.length) job.to = take[take.length - 1].sha;
@@ -510,4 +547,4 @@ async function pullMoreSteps(ctx): Promise<Reply> {
 
 const loaded = () => LOADED;
 const ctxOf = () => HOME_CTX;
-export { handle, isRelayFile, run, updating, restarting, waiting, begin, DIR, BRANCH, rolledBack, fileRollbackTicket, loaded, ctxOf };
+export { handle, heldOf, isRelayFile, run, updating, restarting, waiting, begin, DIR, BRANCH, rolledBack, fileRollbackTicket, loaded, ctxOf };

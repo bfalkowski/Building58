@@ -41,13 +41,13 @@ async function office(t, poll?) {
   sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'change');
   pushHead(wt, origin); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
   const head = sh(wt, 'rev-parse', 'HEAD');
-  const comments = [{ id: 102, html_url: NEWS, body: 'Please also rename the helper.', created_at: new Date().toISOString(), user: { login: 'someone' } }];
+  const comments = [{ id: 102, html_url: NEWS, body: 'Please also rename the helper.', created_at: new Date().toISOString(), user: { login: 'someone' }, author_association: 'COLLABORATOR' }];
   const answer = (list) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': list } }));
   answer(comments);
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
   await say(dev, 'Stop');
   const r = await until(async () => (await terminals()).find((y) => y.role === 'reviewer' && y.pr === PR), 'a reviewer');
-  const review = { id: 101, html_url: PR + '#issuecomment-101', body: '## Review of ' + head + '\nVerdict: merge.', created_at: new Date().toISOString(), user: { login: 'reviewer' } };
+  const review = { id: 101, html_url: PR + '#issuecomment-101', body: '## Review of ' + head + '\nVerdict: merge.', created_at: new Date().toISOString(), user: { login: 'office-bot' } };
   return { ticket: ticket.id, wt, R, repo, dev, r, say, task, ap, terminals, ghDir, answer: (...extra) => answer([review].concat(comments, extra)) };
 }
 
@@ -77,7 +77,7 @@ test('news still pending when the Dev is stopped: the brought-back Dev is told t
   await until(async () => /GOT\[There is news on your pull request[^\]]*issuecomment-101\b/.test(await o.R.screen(o.dev.id)), 'the Dev to hear the review');
   await o.say(o.dev, 'UserPromptSubmit');
   await until(async () => !(await o.task()).reviews.pending, 'the review news delivered');
-  const more = { id: 103, html_url: PR + '#issuecomment-103', body: 'One more thing.', created_at: new Date().toISOString(), user: { login: 'someone' } };
+  const more = { id: 103, html_url: PR + '#issuecomment-103', body: 'One more thing.', created_at: new Date().toISOString(), user: { login: 'someone' }, author_association: 'COLLABORATOR' };
   o.answer(more);
   await until(async () => (await o.task()).reviews.pending, 'new news pending');
   await o.R.call('POST', '/terminals/' + o.dev.id + '/stop', {});

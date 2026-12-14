@@ -345,7 +345,7 @@ test('the supervisor says so when the relay cannot start', async () => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-test-')));
   try {
     const r = spawnSync(bun(), ['relay/server.ts'], { cwd: path.join(import.meta.dirname, '..', '..'), encoding: 'utf8', timeout: 20000,
-      env: { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(blocker.address().port), RELAY_KEY: 'k' } });  // the address the blocker holds
+      env: { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(blocker.address().port), RELAY_KEY: 'k'.repeat(24) } });  // the address the blocker holds
     assert.strictEqual(r.status, 1);
     assert.match(r.stderr, /already in use/);
     assert.match(r.stderr, /The relay stopped with exit code 1\./);
@@ -514,7 +514,7 @@ test('an automatic reviewer brought back still ends once its review is posted', 
   const payload = { hook_event_name: 'PostToolUse', session_id: reviewer.sessionId, cwd: back.cwd, tool_name: 'Bash', tool_input: { command: 'gh pr comment 7 --body "Looks right."' },
     tool_response: { stdout: PR + '#issuecomment-42\n', stderr: '', interrupted: false } };
   const r = require('child_process').spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'office-hook.ts')], { input: JSON.stringify(payload),
-    env: { ...withoutRoom(process.env), HOME: home, OFFICE_RELAY_KEY: 'test-key', OFFICE_RELAY_URL: 'http://127.0.0.1:' + R.port, OFFICE_CHANNEL: 't' } });
+    env: { ...withoutRoom(process.env), HOME: home, OFFICE_RELAY_KEY: 'test-key-for-the-relay-tests', OFFICE_RELAY_URL: 'http://127.0.0.1:' + R.port, OFFICE_CHANNEL: 't' } });
   assert.strictEqual(r.status, 0);
   await idle(R, reviewer.sessionId);
   await until(async () => !(await terminals(R)).some((x) => x.running && x.id === back.id), 'the reviewer to leave');
@@ -526,7 +526,7 @@ function postedReview(R, home, s, cwd?) {
   const payload = { hook_event_name: 'PostToolUse', session_id: s.sessionId, cwd: cwd || s.cwd, tool_name: 'Bash', tool_input: { command: 'gh pr comment 7 --body "Looks right."' },
     tool_response: { stdout: PR + '#issuecomment-42\n', stderr: '', interrupted: false } };
   const r = require('child_process').spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'office-hook.ts')], { input: JSON.stringify(payload),
-    env: { ...withoutRoom(process.env), HOME: home, OFFICE_RELAY_KEY: 'test-key', OFFICE_RELAY_URL: 'http://127.0.0.1:' + R.port, OFFICE_CHANNEL: 't' } });
+    env: { ...withoutRoom(process.env), HOME: home, OFFICE_RELAY_KEY: 'test-key-for-the-relay-tests', OFFICE_RELAY_URL: 'http://127.0.0.1:' + R.port, OFFICE_CHANNEL: 't' } });
   assert.strictEqual(r.status, 0);
 }
 // The hook gives up on the relay after a second, which a loaded machine can take, so it sends again
@@ -724,7 +724,7 @@ test('only the question kinds of Notification, or a question message with no kin
 });
 
 // RELAY_ROLLBACK=1 makes the supervisor run git itself, before and after each start of the relay.
-for (const [name, chosen] of [['a random key', ''], ['a chosen key', 'chosen-key-5f3a9c']]) {
+for (const [name, chosen] of [['a random key', ''], ['a chosen key', 'chosen-key-5f3a9c-chosen-key-5f3a9c']]) {
   test('the relay key reaches no git or gh the relay starts, with ' + name, async (t) => {
     const tmp = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-env-')));
     const bin = path.join(tmp, 'bin'), log = path.join(tmp, 'env.log'), gh = path.join(tmp, 'gh');

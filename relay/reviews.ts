@@ -57,6 +57,8 @@
 // given back if the start fails. It takes the place of a first review or a follow-up that waits, so a PR does
 // not get two reviews. The Lead never reviews in its own session.
 //
+// A follow-up on the same commit gives the reviewer the Dev's last reply: the last comment by the room's own
+// login that starts with the Dev mark (self in relay/pr-comments.ts), never one by another account.
 // Like the terminal, the routes answer only the room page and its sessions on this machine, while RELAY_TERMINAL=1.
 import { pageScript } from './page-script.ts';
 import * as state from './state.ts';
@@ -184,10 +186,10 @@ async function replyBrief(pr) {
   let reply = '';
   try {
     const got = await prComments.itemsOf(pr);
-    const mine = got.failed ? [] : got.items.filter((i) => i.body.startsWith(prComments.DEV_MARK)).sort((a, b) => (a.at || 0) - (b.at || 0));
+    const mine = got.failed ? [] : got.items.filter((i) => i.self && i.body.startsWith(prComments.DEV_MARK)).sort((a, b) => (a.at || 0) - (b.at || 0));
     if (mine.length) reply = keepLines(mine[mine.length - 1].body.replace(prComments.DEV_MARK, '').trim(), 3000);
   } catch (e) { reply = ''; }
-  return prBrief(pr) + ' The review of this commit asked for fixes. Its Dev answered with a reply or a new PR description and pushed no new commit, so read the same commit again (gh pr view ' + pr + ' shows the description). Check the Dev\'s reply (gh pr view ' + pr + ' --comments): if it fixes a finding that is not in the code, such as the PR description, say whether that finding is now fixed; if it gives a reason a finding is not a bug, say whether the reason holds. A finding the reply does not answer keeps its kind.' + (reply ? ' The Dev\'s reply:\n' + reply : '');
+  return prBrief(pr) + ' The review of this commit asked for fixes. Its Dev answered with a reply or a new PR description and pushed no new commit, so read the same commit again (gh pr view ' + pr + ' shows the description). Check the Dev\'s reply (gh pr view ' + pr + ' --comments): if it fixes a finding that is not in the code, such as the PR description, say whether that finding is now fixed; if it gives a reason a finding is not a bug, say whether the reason holds. A finding the reply does not answer keeps its kind.' + prComments.DATA + (reply ? ' The Dev\'s reply:\n' + reply : '');
 }
 async function followUp(channel, pr, from) {
   const rec = recOf(channel, pr), p = rec.pending;

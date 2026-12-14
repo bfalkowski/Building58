@@ -12,7 +12,7 @@ import { execFile } from 'child_process';
 import { ROOT } from './helpers.ts';
 import { hookHint, isDefaultOffice } from '../office-hint.ts';
 
-const KEY = 'hint-test-key-' + process.pid;
+const KEY = 'hint-test-key-for-the-relay-tests-' + process.pid;
 const DEFAULT_DIR = path.join(os.homedir(), '.office-world');
 
 // A relay that answers /health and says a page is on screen on every channel.

@@ -56,7 +56,7 @@ async function office(options?) {
   const R = await relay(o.env, o.home);
   let browser;
   try { browser = await chromium.launch({ args: o.webgl ? SOFTWARE_GL : NO_GL }); } catch (e) { await R.stop(); throw e; }
-  const address = 'http://127.0.0.1:' + R.port + '/office/?channel=t&key=test-key';
+  const address = 'http://127.0.0.1:' + R.port + '/office/?channel=t&key=test-key-for-the-relay-tests';
   // A page, with every console message and error it printed, and every outside request it tried.
   async function page() {
     const context = await browser.newContext({ viewport: { width: 1400, height: 1000 } });

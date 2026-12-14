@@ -1,6 +1,7 @@
 // The container smoke test, run inside a container from the image (docker/smoke.sh). With the fake
 // claude as CLAUDE_CMD, it checks that the relay is healthy, that a session starts, and that a hook
-// from that session reaches the relay. It also checks that the image's tools run.
+// from that session reaches the relay. It also checks that the image's tools run, and that the session
+// runs as the session user with no capabilities (relay/session-user.ts). It runs as node.
 import { execFileSync, spawnSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
@@ -56,10 +57,16 @@ function ok(what, cond, detail?) {
   const mine = async () => (await call('GET', '/channels/office/terminals')).body.terminals.find((x) => x.id === id);
   const sessionId = (await until('the session id', async () => (await mine()).sessionId, 30));
   const token = await until('the session\'s token', async () => {
-    const lines = fs.readFileSync(path.join(os.homedir(), '.fake-claude-tokens'), 'utf8').trim().split('\n').map((l) => l.split(' '));
+    const lines = fs.readFileSync(path.join(process.env.ROOM_SESSION_HOME || os.homedir(), '.fake-claude-tokens'), 'utf8').trim().split('\n').map((l) => l.split(' '));
     const found = lines.filter((l) => l[0] === sessionId && l[2]).pop();
     return found ? found[2] : null;
   }, 30);
+  const pid = fs.readFileSync(path.join(process.env.ROOM_SESSION_HOME || os.homedir(), '.fake-claude-tokens'), 'utf8').trim().split('\n').map((l) => l.split(' ')).filter((l) => l[0] === sessionId).pop()[1];
+  const status = fs.readFileSync('/proc/' + pid + '/status', 'utf8');
+  const field = (name) => (new RegExp('^' + name + ':\\s+(\\S+)', 'm').exec(status) || [])[1];
+  ok('the session runs as the session user (uid ' + field('Uid') + ')', field('Uid') === '1001', status);
+  ok('the session holds no capability', field('CapEff') === '0000000000000000' && field('CapPrm') === '0000000000000000' && field('CapAmb') === '0000000000000000', status);
+  ok('the session cannot gain one back (no_new_privs)', field('NoNewPrivs') === '1', status);
   const before = await mine();
   ok('the session is idle before its hook', before.state === 'idle', before.state);
   const hook = spawnSync(process.execPath, [path.join(APP, 'relay', 'office-hook.ts')], {

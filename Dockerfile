@@ -6,7 +6,14 @@
 # repos the sessions work on (Building58 and Exhibit) run on Bun too. The base is plain Debian. The user is
 # still called node, with uid 1000, because the volumes, docker/start.sh and setup.sh's helper name
 # /home/node, and the files in the volumes belong to uid 1000.
-FROM debian:bookworm-slim
+#
+# The relay runs as node, and each session as its own user, session (uid 1001), so a session cannot read
+# the relay's key and secrets, its state, or its process environments, and cannot change its code
+# (relay/session-user.ts). The container starts as root only for docker/start.sh to set who owns what, and
+# the relay then runs as node with the few capabilities it needs to reach the sessions' files.
+# The base is pinned by digest, so a moved tag cannot change what the image is built on. To move it, read the
+# digest with docker pull debian:bookworm-slim, then docker image inspect --format '{{json .RepoDigests}}'.
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 ARG CLAUDE_CODE_VERSION=2.1.330
 
@@ -18,7 +25,12 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends gh \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --gid 1000 node \
- && useradd --uid 1000 --gid node --create-home --shell /bin/bash node
+ && useradd --uid 1000 --gid node --create-home --shell /bin/bash node \
+ && groupadd --gid 1001 session \
+ && useradd --uid 1001 --gid session --create-home --shell /bin/bash session \
+ && chmod 0755 /home/session \
+ && git config --system safe.directory '*' \
+ && git config --system credential.https://github.com.helper '!/usr/bin/gh auth git-credential'
 
 # Bun runs the room and installs its packages (docs/constitution.md article 9), at a pinned version and checksum.
 COPY docker/install-bun.sh /tmp/install-bun.sh
@@ -36,11 +48,19 @@ ENV CLAUDE_CONFIG_DIR=/home/node/.claude
 COPY --chown=node:node . /opt/building58
 COPY docker/start.sh /usr/local/bin/building58
 
-RUN install -d -o node -g node /home/node/building58 /home/node/.office-world /home/node/.claude /home/node/repos /home/node/egress
+RUN install -d -o node -g node /home/node/building58 /home/node/.office-world /home/node/.claude /home/node/repos /home/node/egress \
+ && install -d -o node -g node -m 0755 /home/node/shared /home/node/.config /home/node/.config/gh
+# The relay's git: in the sessions' places it runs git as the session user (docker/git-as-session.sh).
+COPY docker/git-as-session.sh /usr/local/lib/building58/bin/git
+ENV ROOM_SESSION_USER=session ROOM_SESSION_UID=1001 ROOM_SESSION_GID=1001 ROOM_SESSION_HOME=/home/session \
+    ROOM_SHARED_DIR=/home/node/shared GH_CONFIG_DIR=/home/node/.config/gh \
+    PATH=/usr/local/lib/building58/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 USER node
 # The relay's runtime packages (docs/constitution.md article 9), from bun.lock, in the image.
 RUN cd /opt/building58 && bun install --frozen-lockfile --production && rm -rf /home/node/.bun/install/cache
+# docker/start.sh starts as root, sets who owns what, and runs the room as node.
+USER root
 WORKDIR /home/node
 ENV HOST=127.0.0.1 PORT=8787 FORWARD_PORT=8800 RELAY_TERMINAL=1
 EXPOSE 8800

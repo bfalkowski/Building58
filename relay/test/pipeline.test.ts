@@ -317,7 +317,7 @@ test('the Board shows a task in review with a running or failed pipeline as wait
   assert.strictEqual((await task()).pipeline.waits, true);
   assert.strictEqual((await R.call('POST', '/tasks/' + id + '/move', { to: 'waiting_on_you' })).status, 200);
   assert.strictEqual((await task()).pipeline.waits, true, 'not Waiting on you while the pipeline is red');
-  const tickets = await R.call('GET', '/tasks', null, { Authorization: 'Bearer test-key' });
+  const tickets = await R.call('GET', '/tasks', null, { Authorization: 'Bearer test-key-for-the-relay-tests' });
   assert.ok(tickets.body.tasks.find((x) => x.id === id).pipeline.waits);
   answer([PASSED]);
   await until(async () => (await task()).pipeline.state === 'green', 'a green pipeline');

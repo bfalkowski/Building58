@@ -371,7 +371,7 @@ for (const end of ['Stop', 'StopFailure']) test('a fix review, then a Dev reply 
   const reply = 'The description now says what the change does.';
   o.answer({ headRefOid: head });
   const answers = JSON.parse(fs.readFileSync(path.join(o.ghDir, 'answers.json'), 'utf8'));
-  answers.api['repos/acme/widgets/issues/7/comments'] = [{ id: 7, html_url: PR + '#issuecomment-7', body: '<!-- office:dev -->\n' + reply, created_at: new Date().toISOString(), user: { login: 'dev' } }];
+  answers.api['repos/acme/widgets/issues/7/comments'] = [{ id: 7, html_url: PR + '#issuecomment-7', body: '<!-- office:dev -->\n' + reply, created_at: new Date().toISOString(), user: { login: 'office-bot' } }];
   writeAnswers(o.ghDir, JSON.stringify(answers));
   await sleep(1500);
   assert.ok(!(await o.terminals()).some((x) => x.role === 'reviewer' && x.pr === PR), 'no review starts before the Dev answers');

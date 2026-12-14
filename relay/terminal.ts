@@ -12,6 +12,10 @@
 // localhost or 127.0.0.1 (not a tunnel's name), and a browser request must come from the
 // relay's own page (its Origin). Other websites, tunnels and other computers get 403, even
 // with the right key.
+// A browser cannot send a header when it opens a WebSocket, and the relay key is not in a cookie (a cookie goes
+// to every port on localhost). So the room page asks for a ticket with POST /terminals/{id}/keys-ticket, which
+// needs the key, and opens the keys socket with ?ticket=. A ticket works once, for 30 seconds, and only for
+// that session on that channel.
 //
 // Each session gets an allow rule for bun relay/ticket.ts, by the relative path and by this relay's own path (ROOM_TOOLS in
 // --settings), so auto mode's classifier does not refuse the room's own tool (1261: a reviewer's ticket.ts verdict was
@@ -950,8 +954,23 @@ function keys(req, socket, head, channel, id, port) {
 }
 let guarded = null;
 const guard = (fn) => { guarded = fn; };
+const TICKET_MS = 30000;
+const tickets = new Map();
+function newTicket(channel, id) {
+  const now = Date.now();
+  for (const [k, v] of tickets) if (v.until <= now) tickets.delete(k);
+  const ticket = crypto.randomBytes(24).toString('base64url');
+  tickets.set(ticket, { channel, id, until: now + TICKET_MS });
+  return ticket;
+}
+function takeTicket(ticket, channel, id) {
+  const v = ticket ? tickets.get(ticket) : null;
+  if (!v) return false;
+  tickets.delete(ticket);
+  return v.until > Date.now() && v.channel === channel && v.id === id;
+}
 async function handle(req, res, channel, rest, ctx) {
-  const route = rest.match(/^\/terminals(?:\/([0-9a-f]{12})(?:\/(stream|input|keys|resize|stop))?)?$/);
+  const route = rest.match(/^\/terminals(?:\/([0-9a-f]{12})(?:\/(stream|input|keys|keys-ticket|resize|stop))?)?$/);
   const isLead = rest === '/terminals/lead', isFailed = rest === '/terminals/failed', isContext = rest === '/terminals/context';
   if (!route && !isLead && !isFailed && !isContext) { if (!/^\/terminals(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown terminal route.'); return true; }
   const deny = localOnly(req, ctx.port);
@@ -996,6 +1015,10 @@ async function handle(req, res, channel, rest, ctx) {
     const ping = setInterval(() => res.write(': ping\n\n'), 15000);
     req.on('close', () => { clearInterval(ping); t.viewers.delete(res); });
     return true;
+  }
+  if (req.method === 'POST' && verb === 'keys-ticket') {
+    if (t.exited) { ctx.problem(res, 409, 'ended', 'That session has ended.'); return true; }
+    ctx.send(res, 200, { ok: true, ticket: newTicket(channel, id), seconds: TICKET_MS / 1000 }); return true;
   }
   if (req.method === 'GET' && verb === 'keys') { ctx.problem(res, 426, 'upgrade_required', 'This route is a WebSocket. Send an Upgrade: websocket request.'); return true; }
   if (req.method === 'POST' && verb === 'input') {
@@ -1056,10 +1079,14 @@ function noteContext(t, body) {
   return [200, { ok: true, tired: leadTired.tiredOf(t) }];
 }
 
+function sameToken(a, b) {
+  const x = Buffer.from(String(a || '')), y = Buffer.from(String(b));
+  return x.length > 0 && x.length === y.length && crypto.timingSafeEqual(x, y);
+}
 function agentFor(req) {
   const token = req.headers['x-office-token'];
   if (typeof token !== 'string' || !token) return null;
-  for (const terms of channels.values()) for (const t of terms.values()) if (t.token === token && !t.exited) return t;
+  for (const terms of channels.values()) for (const t of terms.values()) if (!t.exited && sameToken(t.token, token)) return t;
   return null;
 }
 
@@ -1068,4 +1095,4 @@ const everyone = () => [...channels.values()].flatMap((terms) => [...terms.value
 
 const isClosing = () => closing;
 const isUpdating = () => updating();
-export { noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, isClosing, isUpdating, MAX_TERMINALS as DESKS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, readRows, noteTyping, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
+export { sameToken, newTicket, takeTicket, noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, isClosing, isUpdating, MAX_TERMINALS as DESKS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, readRows, noteTyping, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };

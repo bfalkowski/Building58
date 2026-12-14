@@ -9,7 +9,7 @@ test('a body over the limit is answered with 413 and the connection closes', asy
   const R = await relay();
   t.after(async () => { await R.stop(); });
   const big = JSON.stringify({ action: 'noop', pad: 'x'.repeat(2 * 1024 * 1024) });
-  const r = await fetch(R.base + '/commands', { method: 'POST', headers: { Authorization: 'Bearer test-key', 'Content-Type': 'application/json' }, body: big, signal: AbortSignal.timeout(30000) });
+  const r = await fetch(R.base + '/commands', { method: 'POST', headers: { Authorization: 'Bearer test-key-for-the-relay-tests', 'Content-Type': 'application/json' }, body: big, signal: AbortSignal.timeout(30000) });
   assert.strictEqual(r.status, 413);
   assert.strictEqual(r.headers.get('connection'), 'close');
   assert.strictEqual((await r.json()).message, 'The body is too large.');
@@ -25,7 +25,7 @@ test('a body that never ends is answered with 413, and the relay then closes the
   c.on('error', () => {});
   c.on('close', () => { closed = true; });
   await new Promise<any>((r) => c.once('connect', r));
-  c.write('POST /channels/t/commands HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer test-key\r\nContent-Type: application/json\r\nContent-Length: 999999999\r\n\r\n');
+  c.write('POST /channels/t/commands HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer test-key-for-the-relay-tests\r\nContent-Type: application/json\r\nContent-Length: 999999999\r\n\r\n');
   const chunk = Buffer.alloc(64 * 1024, 'x');
   const feed = setInterval(() => { if (!c.destroyed) c.write(chunk); }, 1);
   t.after(() => clearInterval(feed));

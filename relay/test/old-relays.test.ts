@@ -40,7 +40,7 @@ test('an old copy of this relay is stopped at start, and another relay on the fo
   assert.deepStrictEqual(items[0].link, { stop: now.child.pid });
   assert.match(items[0].line, new RegExp('^Stop the other relay, pid ' + now.child.pid + ': it runs \\S+relay/server\\.ts on port ' + now.port + ' since '));
 
-  const nobody = await fetch(other.base + '/old-relays/' + now.child.pid + '/stop', { method: 'POST', headers: { Authorization: 'Bearer test-key', Origin: 'https://evil.example' } });
+  const nobody = await fetch(other.base + '/old-relays/' + now.child.pid + '/stop', { method: 'POST', headers: { Authorization: 'Bearer test-key-for-the-relay-tests', Origin: 'https://evil.example' } });
   assert.strictEqual(nobody.status, 403, 'only the room page on this computer stops a relay');
   assert.strictEqual((await other.call('POST', '/old-relays/1/stop')).status, 404, 'a pid that is not on the list is refused');
   assert.ok(alive(now.child.pid));

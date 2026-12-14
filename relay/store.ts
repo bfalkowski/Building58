@@ -11,9 +11,12 @@
 // onSave: a listener told the path of each file save writes, after it is written. A test relay counts its
 // saves with it (relay/test/count-saves.js).
 // secure: the state folder is made (0700 if new) and set to 0700, and each file in it loses its group and other bits (a 0644 file becomes 0600, a script keeps its owner's execute bit), once at start.
+// With a session user (relay/session-user.ts) the folder is 0711 instead: a session can pass through it to its
+// own folders in it (docker/start.sh), but cannot list it, and its files stay 0600.
 // A later move to another kind of store changes only this file.
 import fs from 'fs';
 import path from 'path';
+import * as sessionUser from './session-user.ts';
 
 function load(file, empty, isShape?) {
   try {
@@ -63,7 +66,8 @@ function save(file, value, options?) {
 
 function secure(dir) {
   let names;
-  try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.chmodSync(dir, 0o700); names = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+  const mode = sessionUser.on() ? 0o711 : 0o700;
+  try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.chmodSync(dir, mode); names = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
   for (const d of names) {
     if (!d.isFile()) continue;
     const file = path.join(dir, d.name);

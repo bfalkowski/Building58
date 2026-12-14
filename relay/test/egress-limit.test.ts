@@ -38,7 +38,7 @@ test('a client on HTTPS_PROXY reaches a listed host, cannot reach one off the li
   const upstream = https.createServer({ key: c.key, cert: c.cert }, (req, res) => res.end('listed host answered'));
   await new Promise<void>((r) => upstream.listen(0, '127.0.0.1', r));
   const dialed = [], lines = [];
-  const server = proxy.createProxy({ hosts: new Set(['api.anthropic.com']), enforce: true, write: (l) => lines.push(l), connect: (port, host) => { dialed.push(host + ':' + port); return net.connect((upstream.address() as import('net').AddressInfo).port, '127.0.0.1'); } });
+  const server = proxy.createProxy({ hosts: new Set(['api.anthropic.com']), enforce: true, write: (l) => lines.push(l), lookup: async () => ['203.0.113.10'], connect: (port, address, host) => { dialed.push(host + ':' + port); return net.connect((upstream.address() as import('net').AddressInfo).port, '127.0.0.1'); } });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   t.after(() => { server.close(); server.closeAllConnections(); upstream.close(); upstream.closeAllConnections(); fs.rmSync(c.dir, { recursive: true, force: true }); });
   const env = { HTTPS_PROXY: 'http://127.0.0.1:' + (server.address() as any).port, NODE_EXTRA_CA_CERTS: c.certFile };
@@ -85,8 +85,8 @@ test('compose.yaml puts the room on a network with no other route out, and the f
   assert.match(service('room'), /HTTPS_PROXY: http:\/\/egress:3128/);
 });
 
-test('compose.yaml leaves the switch at log, and the host list in the one file', () => {
-  assert.match(compose, /EGRESS_MODE: \$\{EGRESS_MODE:-log\}/);
+test('compose.yaml sets the switch to enforce, and the host list in the one file', () => {
+  assert.match(compose, /EGRESS_MODE: \$\{EGRESS_MODE:-enforce\}/);
   const hosts = JSON.parse(fs.readFileSync(path.join(ROOT, 'relay', 'egress-hosts.json'), 'utf8'));
   for (const h of hosts) assert.ok(!compose.includes(h), 'compose.yaml does not name ' + h);
 });

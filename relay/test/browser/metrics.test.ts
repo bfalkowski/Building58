@@ -54,13 +54,13 @@ let full, bare, home;
 test.before(async () => { home = seeded(); full = await office({ home }); bare = await office(); });
 test.after(async () => { if (full) await full.stop(); if (bare) await bare.stop(); if (home) fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
-const address = (o, query?) => 'http://127.0.0.1:' + o.R.port + '/office/metrics.html?channel=t&key=test-key' + (query || '');
+const address = (o, query?) => 'http://127.0.0.1:' + o.R.port + '/office/metrics.html?channel=t&key=test-key-for-the-relay-tests' + (query || '');
 const metrics = async (o, p, query?) => {
   await p.page.addInitScript(() => { if (!window.localStorage.getItem('office.metricsLook')) window.localStorage.setItem('office.metricsLook', 'plain'); });
   return p.page.goto(address(o, query));
 };
 
-pageTest('the room page links to Metrics with its channel, and the page reads the room with the cookie', () => bare, async (p) => {
+pageTest('the room page links to Metrics with its channel, and the page reads the room with the key the room page kept', () => bare, async (p) => {
   await p.open();
   const href = await p.page.getAttribute('#metrics-link', 'href');
   assert.strictEqual(href, 'metrics.html?channel=t');
@@ -285,7 +285,7 @@ pageTest('the choice of look survives a reload, as Light and Dark do', () => ful
 });
 
 pageTest('Settings has the same choice, and the Metrics page follows it', () => full, async (p) => {
-  await p.page.goto('http://127.0.0.1:' + full.R.port + '/office/?channel=t&key=test-key');
+  await p.page.goto('http://127.0.0.1:' + full.R.port + '/office/?channel=t&key=test-key-for-the-relay-tests');
   await p.page.waitForSelector('#cc-settings');
   await p.page.click('#cc-settings');
   await p.page.click('#set-tab-room');

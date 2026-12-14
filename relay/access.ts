@@ -8,6 +8,7 @@
 //   rungs        which Lead may merge, start tickets or move the board (article 5)
 //   secretCheck  whether the pre-commit hook is on, and what the check finds in the tracked files
 //   egress       where the room's HTTPS may go: the proxy's mode (log or enforce) and the hosts it allows, in a container
+//   sessionUser  the user sessions run as when it is not the relay's (ROOM_SESSION_USER, relay/session-user.ts), or null
 //   gaps         where that is short of article 7, local with the least access
 // measure() is a plain function of what it is given, so a test can call it with a made-up home.
 import fs from 'fs';
@@ -106,6 +107,8 @@ function measure(input) {
   if (net.limit === 'log') gap('The room\'s egress proxy is in log mode, so a session can still reach any host over HTTPS: it is logged, not refused.', 'the person sets EGRESS_MODE=enforce');
   if (secretCheck.hookOn === false) gap('The secret check\'s pre-commit hook is off in the relay\'s folder: git core.hooksPath is not .githooks. CI still runs the check.', 'article 7');
   if (secretCheck.found.length) gap('The secret check finds ' + secretCheck.found.length + ' line(s) in the tracked files that look like a key.', 'article 7');
+  const apart = (input.env || {}).ROOM_SESSION_USER ? String((input.env || {}).ROOM_SESSION_USER) : null;
+  if (!apart) gap('Every session runs as the same user as the relay, so it can read the relay\'s key, its other secrets and its state folder, and change its code. Only the container runs sessions as a user of their own.', 'the person runs an unattended room in the container (README.md)');
   if (claude.defaultMode === 'bypassPermissions') gap('Claude Code\'s default mode is bypassPermissions, so no session asks before it acts.', 'article 7');
 
   return {
@@ -114,8 +117,11 @@ function measure(input) {
     logins: all,
     folders: {
       sessions, claude,
-      note: 'The relay passes no permission flag, so each session runs with the person\'s Claude Code settings. The operating system lets a session read and change every file the person\'s user can: those settings and their prompts are the only fence.'
+      note: 'The relay passes no permission flag, so each session runs with the person\'s Claude Code settings. ' + (apart
+        ? 'Each session runs as the user ' + apart + ', not as the relay: it can read and change the repos, the checkouts and Claude Code\'s folder, but not the relay\'s code, state, keys or processes.'
+        : 'The operating system lets a session read and change every file the person\'s user can: those settings and their prompts are the only fence.')
     },
+    sessionUser: apart,
     rungs, secretCheck, egress: net, gaps,
     cannotShow: ['logins kept in the macOS keychain or another credential store', 'what each login is allowed to do on its service, such as the scopes of the gh token', 'what a session read or ran: the relay sees hooks, not every command', 'the project settings in each checkout\'s own .claude folder', 'a secret in a saved report that matches none of the secret check\'s patterns and is not a value the relay holds, such as a .netrc password or a key body without its BEGIN line']
   };

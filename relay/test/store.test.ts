@@ -117,6 +117,18 @@ test('secure makes the state folder 0700 and the files in it 0600', () => {
   removeDir(root);
 });
 
+test('with a session user, secure makes the state folder 0711, so a session passes through it but cannot list it', () => {
+  const root = dirOf();
+  fs.writeFileSync(path.join(root, 'tasks.json'), '{}');
+  fs.chmodSync(path.join(root, 'tasks.json'), 0o644);
+  const was = process.env.ROOM_SESSION_USER;
+  process.env.ROOM_SESSION_USER = 'session';
+  try { store.secure(root); } finally { if (was === undefined) delete process.env.ROOM_SESSION_USER; else process.env.ROOM_SESSION_USER = was; }
+  assert.strictEqual(mode(root), 0o711);
+  assert.strictEqual(mode(path.join(root, 'tasks.json')), 0o600);
+  removeDir(root);
+});
+
 test('a relay with no state folder makes it 0700', async () => {
   const home = fs.realpathSync(dirOf());
   const R = await relay({}, home);

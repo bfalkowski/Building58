@@ -4,6 +4,9 @@
 //   { "failApi": { "repos/o/r/issues/7/comments": "message" } }  `gh api` on that path fails with that message
 //   { "prs": { "<branch or PR link>": {...} } }  what `gh pr view` prints. Anything else has no PR.
 //   { "api": { "repos/o/r/issues/7/comments": [...] } }  what `gh api --slurp` prints, as one page. Anything else is empty.
+//                                          An item there with no user is the room's own: it gets the user in "self".
+//   { "self": "login" }                   what `gh config get -h github.com user` prints, the room's own login (office-bot).
+//                                          "self": "" makes that call fail, as gh does when no one is signed in.
 //                                          Without --slurp, such as `gh api user`, it prints the value as it is.
 //                                          `gh api graphql` with no answer says the PR is not in a merge queue and the repo has no open PRs.
 //   { "gateApi": { "repos/o/r/pulls/7/reviews": "/a/file" } }  `gh api` on that path waits until the file exists,
@@ -30,6 +33,13 @@ let answers: Record<string, any> = {};
 try { answers = JSON.parse(fs.readFileSync(path.join(dir, 'answers.json'), 'utf8')); } catch (e) { /* none yet */ }
 if (answers.fail) { console.error(answers.fail); process.exit(1); }
 const [verb, sub] = process.argv.slice(2);
+const SELF = answers.self === undefined ? 'office-bot' : answers.self;
+if (verb === 'config' && sub === 'get') {
+  if (!SELF) { console.error('could not find key "user"'); process.exit(1); }
+  console.log(SELF);
+  process.exit(0);
+}
+const own = (v) => (Array.isArray(v) ? v.map((x) => (x && typeof x === 'object' && x.id != null && !x.user && SELF ? Object.assign({ user: { login: SELF } }, x) : x)) : v);
 if (verb === 'api') {
   const at = process.argv.slice(3).find((a, i, all) => !a.startsWith('-') && all[i - 1] !== '-H').split('?')[0];
   if ((answers.failApi || {})[at]) { console.error(answers.failApi[at]); process.exit(1); }
@@ -37,7 +47,7 @@ if (verb === 'api') {
   while (gate && !fs.existsSync(gate) && fs.existsSync(path.dirname(gate))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
   if (gate && fs.existsSync(path.dirname(gate))) fs.writeFileSync(gate + '.done', '');
   const value = (answers.api || {})[at] || (at === 'graphql' ? { data: { repository: { pullRequest: { isInMergeQueue: false }, pullRequests: { nodes: [] } } } } : undefined);
-  console.log(JSON.stringify(process.argv.includes('--slurp') ? [value || []] : value || {}));
+  console.log(JSON.stringify(process.argv.includes('--slurp') ? [own(value) || []] : value || {}));
   process.exit(0);
 }
 if (verb === 'pr' && sub === 'view' && answers.gatePrView) {
