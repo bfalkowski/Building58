@@ -63,7 +63,7 @@ test('a rollback files one ticket per failed commit, and main moving past it bri
     assert.match(full.body, /PRs it brought in: commit [0-9a-f]{7}/);
     assert.match(full.body, /Why the check failed: .*stopped with exit code 1/);
     assert.match(full.body, /the last printed line/);
-    assert.doesNotMatch(full.body + JSON.stringify(good()), /a1B2a1B2|test-key/);
+    assert.doesNotMatch(full.body + JSON.stringify(good()), /a1B2a1B2|test-key-for-the-relay-tests/);
     assert.match(full.body, /room link \?key=\[removed\]/);
     assert.strictEqual((await tickets()).length, 1);
   });

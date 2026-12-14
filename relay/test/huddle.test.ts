@@ -105,7 +105,7 @@ test('the free report', async (t) => {
     assert.match(rowOf(f, done).line, /no PR/);
   });
   await t.test('it answers the room page only', async () => {
-    const r = await fetch(R.base + '/huddle', { headers: { Authorization: 'Bearer test-key', Host: 'example.com', Origin: 'https://evil.example' } });
+    const r = await fetch(R.base + '/huddle', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests', Host: 'example.com', Origin: 'https://evil.example' } });
     assert.strictEqual(r.status, 403);
     const token = await R.call('GET', '/huddle', null, { 'X-Office-Token': 'nope' });
     assert.strictEqual(token.status, 401);
@@ -116,7 +116,7 @@ test('the free report', async (t) => {
 function viaTunnel(R, body) {
   return new Promise<any>((resolve, reject) => {
     const data = JSON.stringify(body);
-    const req = http.request({ host: '127.0.0.1', port: R.port, path: '/channels/t/commands', method: 'POST', headers: { Host: 'abc.trycloudflare.com', Authorization: 'Bearer test-key', 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+    const req = http.request({ host: '127.0.0.1', port: R.port, path: '/channels/t/commands', method: 'POST', headers: { Host: 'abc.trycloudflare.com', Authorization: 'Bearer test-key-for-the-relay-tests', 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
     req.on('error', reject); req.end(data);
   });
 }
@@ -249,7 +249,7 @@ test('asking idle sessions', async (t) => {
   // It answers from the real hook, reading what Claude Code passes it at the end of a turn.
   const answer = spawnSync(process.execPath, [path.join(ROOT, 'relay', 'office-hook.ts')], {
     input: JSON.stringify({ hook_event_name: 'Stop', session_id: speaker.sessionId, last_assistant_message: 'Fine.\nHUDDLE-' + marker + ': on the pa\u202Erser, next\u200B the tests, waiting on nothing\nSecret other words' }),
-    env: { ...withoutRoom(process.env), OFFICE_RELAY_KEY: 'test-key', OFFICE_RELAY_URL: 'http://127.0.0.1:' + R.port, OFFICE_CHANNEL: 't', OFFICE_SHOW_TITLES: '0' }, encoding: 'utf8'
+    env: { ...withoutRoom(process.env), OFFICE_RELAY_KEY: 'test-key-for-the-relay-tests', OFFICE_RELAY_URL: 'http://127.0.0.1:' + R.port, OFFICE_CHANNEL: 't', OFFICE_SHOW_TITLES: '0' }, encoding: 'utf8'
   });
   assert.strictEqual(answer.status, 0);
   await until(async () => (await now()).waitingFor === 1, 'the answer');

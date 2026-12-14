@@ -56,7 +56,7 @@ test('The static server', async (t) => {
     const at = (headers?) => fetch('http://127.0.0.1:' + R.port + '/health', { headers }).then((r) => r.json());
     assert.deepStrictEqual(await at(), { ok: true });
     assert.deepStrictEqual(await at({ Authorization: 'Bearer wrong' }), { ok: true });
-    const keyed = await at({ Authorization: 'Bearer test-key' });
+    const keyed = await at({ Authorization: 'Bearer test-key-for-the-relay-tests' });
     assert.ok(Array.isArray(keyed.channels) && 'world' in keyed, JSON.stringify(keyed));
   });
   await t.test('answers 404, not 500, to a malformed escape', async () => {
@@ -70,7 +70,7 @@ test('The static server', async (t) => {
     assert.strictEqual(await get('//['), 404);
   });
   await t.test('answers 400 bad_channel, not 500, to a malformed escape in a channel name', async () => {
-    const r = await fetch('http://127.0.0.1:' + R.port + '/channels/%E0%A4%A/tickets', { headers: { Authorization: 'Bearer test-key' } });
+    const r = await fetch('http://127.0.0.1:' + R.port + '/channels/%E0%A4%A/tickets', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' } });
     assert.strictEqual(r.status, 400);
     assert.strictEqual((await r.json()).error, 'bad_channel');
   });

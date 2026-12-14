@@ -126,11 +126,11 @@ test('GET /about: the person reads it, a session token gets 401, another site ge
   assert.ok(r.body.build.relay && r.body.build.relay.commit, 'the relay\'s commit: ' + JSON.stringify(r.body.build));
   assert.strictEqual(typeof r.body.safety.paused, 'boolean');
   assert.ok(!SECRET.test(JSON.stringify(r.body)));
-  assert.ok(!JSON.stringify(r.body).includes('test-key'), 'the relay key is not in it');
+  assert.ok(!JSON.stringify(r.body).includes('test-key-for-the-relay-tests'), 'the relay key is not in it');
   assert.strictEqual((await R.call('POST', '/about')).status, 405);
   const s = (await R.call('POST', '/terminals', { cwd: makeRepo(home) })).body;
   const token = await until(() => { try { return sessionToken(s.sessionId); } catch (e) { return null; } }, 'the token');
   assert.strictEqual((await R.call('GET', '/about', null, { 'X-Office-Token': token })).status, 401);
-  const other = await fetch(R.base + '/about', { headers: { Authorization: 'Bearer test-key', Host: 'example.com', Origin: 'https://evil.example' } });
+  const other = await fetch(R.base + '/about', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests', Host: 'example.com', Origin: 'https://evil.example' } });
   assert.strictEqual(other.status, 403);
 });

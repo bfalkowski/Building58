@@ -103,7 +103,7 @@ test('the Lead never stops a session the verdict calls not safe', async (t) => {
     const otherToken = await o.tokenFor(working);
     assert.strictEqual((await o.stop(name.posted, otherToken)).status, 401, 'another session');
     // The relay key is the person's Stop on the Floor: it names a desk by its id, and asks the same verdict.
-    const key = await o.stop(working.id, { Authorization: 'Bearer test-key' });
+    const key = await o.stop(working.id, { Authorization: 'Bearer test-key-for-the-relay-tests' });
     assert.deepStrictEqual([key.status, key.body.error], [409, 'not_safe'], 'the person\'s Stop asks the same verdict');
     assert.ok(await o.running(working));
     assert.strictEqual((await R.call('POST', '/terminals/lead', { board: false })).body.board, false);
@@ -263,7 +263,7 @@ test('each desk says its ticket, column and next step, and the person stops the 
   // dev() waits for the Dev to settle, so it is moved to Waiting on you afterwards.
   assert.strictEqual((await R.call('POST', '/tasks/' + waiting.task.id + '/move', { to: 'waiting_on_you', note: 'constitution change' })).status, 200);
   const desk = async (s) => (await o.rowOf(s)).desk;
-  const key = { Authorization: 'Bearer test-key' };
+  const key = { Authorization: 'Bearer test-key-for-the-relay-tests' };
   const press = (body) => R.call('POST', '/floor/stop', body, key);
 
   await t.test('each desk on GET /floor', async () => {

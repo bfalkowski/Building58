@@ -23,7 +23,7 @@ test.after(async () => { if (bare) await bare.stop(); });
 
 const open = async (p, look) => {
   await p.page.addInitScript((l) => window.localStorage.setItem('office.metricsLook', l), look);
-  await p.page.goto('http://127.0.0.1:' + bare.R.port + '/office/metrics.html?channel=t&key=test-key');
+  await p.page.goto('http://127.0.0.1:' + bare.R.port + '/office/metrics.html?channel=t&key=test-key-for-the-relay-tests');
   await p.page.waitForSelector('body[data-drawn="7d"]');
 };
 const survey = (p) => p.page.evaluate((selector) => {

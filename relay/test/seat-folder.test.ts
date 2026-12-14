@@ -18,7 +18,7 @@ function walls(out) {
 
 async function seen(R, id) {
   const ctl = new AbortController();
-  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + '/terminals/' + id + '/stream', { headers: { Authorization: 'Bearer test-key' }, signal: ctl.signal });
+  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + '/terminals/' + id + '/stream', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' }, signal: ctl.signal });
   let text = '';
   const reader = r.body.getReader(), dec = new TextDecoder();
   setTimeout(() => ctl.abort(), 300);
@@ -56,7 +56,7 @@ test('the security officer starts outside the relay\'s folder, with the wall, an
 test('the manager starts outside the relay\'s folder, with the wall, and its commands are full paths', async (t) => {
   const R = await relay({ RELAY_MANAGER_SEAT: '1' });
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
-  const list = async () => (await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + '/terminals', { headers: { Authorization: 'Bearer test-key' } }).then((r) => r.json())).terminals.filter((x) => x.role === 'manager' && x.running);
+  const list = async () => (await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + '/terminals', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' } }).then((r) => r.json())).terminals.filter((x) => x.role === 'manager' && x.running);
   const [manager] = await until(async () => { const l = await list(); return l.length && l; }, 'a manager');
   assert.ok(!manager.cwd.startsWith(ROOT + path.sep) && manager.cwd !== ROOT, manager.cwd);
   assert.ok(fs.statSync(manager.cwd).isDirectory(), 'it is a folder that exists');

@@ -6,7 +6,7 @@
 set -eu
 IMAGE="${1:-building58:local}"
 PORT="${SMOKE_PORT:-18787}"
-KEY="smoke-test-key-$$"
+KEY="smoke-test-key-for-the-image-$$"
 NAME="building58-smoke-$$"
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 VERSION=$(docker run --rm --entrypoint claude "$IMAGE" --version | cut -d' ' -f1)

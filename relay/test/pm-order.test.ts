@@ -152,7 +152,7 @@ test('the standing PM sets the order even when a newer PM is running', async (t)
   const repo = H.makeRepo(R.home);
   const channel = JSON.parse(fs.readFileSync(path.join(H.ROOT, 'office', 'world.json'), 'utf8')).channel;
   const call = async (method, p, body?, token?) => {
-    const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + channel + p, { method, headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Office-Token': token } : { Authorization: 'Bearer test-key' }) }, body: body ? JSON.stringify(body) : undefined });
+    const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + channel + p, { method, headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Office-Token': token } : { Authorization: 'Bearer test-key-for-the-relay-tests' }) }, body: body ? JSON.stringify(body) : undefined });
     return { status: r.status, body: await r.json() };
   };
   const id = (await call('POST', '/tickets', { title: 'A', repo, priority: 'normal' })).body.ticket.id;
