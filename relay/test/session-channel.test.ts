@@ -14,12 +14,12 @@ test('a session started from a page reports to that page channel', async (t) => 
   fs.mkdirSync(path.join(R.home, '.claude'), { recursive: true });
   fs.writeFileSync(path.join(R.home, '.claude', 'settings.json'), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'node /x/relay/office-hook.ts' }] }] } }));
   const call = async (channel, method, p, body) => {
-    const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + channel + p, { method, headers: { Authorization: 'Bearer test-key', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + channel + p, { method, headers: { Authorization: 'Bearer test-key-for-the-relay-tests', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     return { status: r.status, body: await r.json() };
   };
   const screen = async (channel, id) => {
     const ctl = new AbortController();
-    const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + channel + '/terminals/' + id + '/stream', { headers: { Authorization: 'Bearer test-key' }, signal: ctl.signal });
+    const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + channel + '/terminals/' + id + '/stream', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' }, signal: ctl.signal });
     let text = '';
     const reader = r.body.getReader(), dec = new TextDecoder();
     setTimeout(() => ctl.abort(), 300);
@@ -40,11 +40,11 @@ test('a session started from a page reports to that page channel', async (t) => 
 // marks its channel with OFFICE_PANEL_CHANNEL, and --install leaves that one out. --channel picks one.
 test('office:hooks run inside a panel session does not pin that session channel', async (t) => {
   const R = await relay(); t.after(R.stop);
-  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/my-project/terminals', { method: 'POST', headers: { Authorization: 'Bearer test-key', 'Content-Type': 'application/json' }, body: JSON.stringify({ cwd: R.home }) });
+  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/my-project/terminals', { method: 'POST', headers: { Authorization: 'Bearer test-key-for-the-relay-tests', 'Content-Type': 'application/json' }, body: JSON.stringify({ cwd: R.home }) });
   const a = await r.json();
   assert.strictEqual(r.status, 201, JSON.stringify(a));
   const ctl = new AbortController();
-  const s = await fetch('http://127.0.0.1:' + R.port + '/channels/my-project/terminals/' + a.id + '/stream', { headers: { Authorization: 'Bearer test-key' }, signal: ctl.signal });
+  const s = await fetch('http://127.0.0.1:' + R.port + '/channels/my-project/terminals/' + a.id + '/stream', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' }, signal: ctl.signal });
   let text = '';
   const reader = s.body.getReader(), dec = new TextDecoder();
   const screenOf = () => [...text.matchAll(/event: out\ndata: "([^"]+)"/g)].map((m) => Buffer.from(m[1], 'base64').toString()).join('');
@@ -110,12 +110,12 @@ test('office:hooks run inside a panel session does not pin that session channel'
 
 test('a session started with no global hooks has no relay key in its --settings', async (t) => {
   const R = await relay(); t.after(R.stop);
-  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/my-project/terminals', { method: 'POST', headers: { Authorization: 'Bearer test-key', 'Content-Type': 'application/json' }, body: JSON.stringify({ cwd: R.home }) });
+  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/my-project/terminals', { method: 'POST', headers: { Authorization: 'Bearer test-key-for-the-relay-tests', 'Content-Type': 'application/json' }, body: JSON.stringify({ cwd: R.home }) });
   const a = await r.json();
   assert.strictEqual(r.status, 201, JSON.stringify(a));
   const screen = async () => {
     const ctl = new AbortController();
-    const s = await fetch('http://127.0.0.1:' + R.port + '/channels/my-project/terminals/' + a.id + '/stream', { headers: { Authorization: 'Bearer test-key' }, signal: ctl.signal });
+    const s = await fetch('http://127.0.0.1:' + R.port + '/channels/my-project/terminals/' + a.id + '/stream', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' }, signal: ctl.signal });
     let text = '';
     const reader = s.body.getReader(), dec = new TextDecoder();
     setTimeout(() => ctl.abort(), 300);
@@ -124,5 +124,5 @@ test('a session started with no global hooks has no relay key in its --settings'
   };
   const out = await until(async () => { const o = await screen(); return o.includes('--settings') && o.includes('SessionEnd') && o; }, 'the session command line');
   assert.ok(out.includes('sessions-use-their-token'), 'the hooks carry the placeholder key');
-  assert.ok(!out.includes('test-key'), 'the relay key is not on the session command line');
+  assert.ok(!out.includes('test-key-for-the-relay-tests'), 'the relay key is not on the session command line');
 });

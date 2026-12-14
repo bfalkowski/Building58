@@ -173,7 +173,7 @@ const freePort = () => new Promise<any>((r) => { const s = net.createServer(); s
 test('the room forwarder prints a line the proxy appends to EGRESS_LOG in its own output', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'egress-'));
   const file = path.join(dir, 'refused.log');
-  const env = Object.assign({}, process.env, { PORT: String(await freePort()), FORWARD_PORT: String(await freePort()), HOST: '127.0.0.1', HOME: dir, RELAY_KEY: 'test-key-for-egress', EGRESS_LOG: file, TEST_SLOTS: '0' });
+  const env = Object.assign({}, process.env, { PORT: String(await freePort()), FORWARD_PORT: String(await freePort()), HOST: '127.0.0.1', HOME: dir, RELAY_KEY: 'test-key-for-the-relay-tests-for-egress', EGRESS_LOG: file, TEST_SLOTS: '0' });
   const child = spawn(process.execPath, [path.join(ROOT, 'relay', 'container-forward.ts')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   const waiting = [];

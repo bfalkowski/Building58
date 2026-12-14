@@ -75,19 +75,20 @@ To work on Building58 itself, run the relay straight from this clone. You need:
 The demo (`bun run office:demo`) needs only Bun, a browser and internet access.
 
 Each world runs on a relay of its own, with its own port and key, so one world's restart or key
-does not touch another:
+does not touch another. A key has 24 characters or more, or the relay does not start. Make
+each one with `openssl rand -hex 16`, for example `KEY_ONE=$(openssl rand -hex 16)`:
 
 ```
-RELAY_KEY=key-one bun run office               # the office, on 8787: starts its relay and opens the page
-RELAY_KEY=key-one bun run office:demo          # the same, with pretend Claude Code sessions
-RELAY_KEY=key-one RELAY_ROOM_NAME='Room C' bun run office   # the link carries the room's name
-RELAY_KEY=key-two bun run world -- <folder>    # another world, on the port in its world.json
+RELAY_KEY=$KEY_ONE bun run office               # the office, on 8787: starts its relay and opens the page
+RELAY_KEY=$KEY_ONE bun run office:demo          # the same, with pretend Claude Code sessions
+RELAY_KEY=$KEY_ONE RELAY_ROOM_NAME='Room C' bun run office   # the link carries the room's name
+RELAY_KEY=$KEY_TWO bun run world -- <folder>    # another world, on the port in its world.json
 ```
 
-Each prints its link, for example `http://localhost:8787/office/?channel=office&key=key-one`.
+Each prints its link, for example `http://localhost:8787/office/?channel=office&key=<KEY_ONE>`.
 A world can live in a repo of its own and be linked in as a folder: the relay finds any folder
 with a `world.json`.
-`RELAY_KEY=pick-a-key bun run relay` still serves every world from one relay on 8787.
+`RELAY_KEY=<your key> bun run relay` still serves every world from one relay on 8787.
 
 To connect Claude Code to the room, see [office/README.md](office/README.md). Without the
 relay, serve the folder (`python3 -m http.server`) and open `office/`. The room works on its own,

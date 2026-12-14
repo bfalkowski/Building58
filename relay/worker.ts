@@ -5,6 +5,9 @@
 // session is in runningIn at once, so its checkout is kept. If start ever becomes async, await
 // the restore first, or the sweep removes a checkout a reviewer is coming back to.
 // Hooks that queued while the relay was down are replayed after reviews.begin, or reviews would ignore a queued PR or push.
+// A web page the person visits can send requests to the relay on localhost (F7). So the relay starts only with a key of
+// MIN_KEY characters or more, sends no CORS headers (its own page needs none, and a page on another site cannot read
+// its answers), and holds an address that sends too many wrong keys (relay/key-guesses.ts).
 
 const KEY_GIVEN = process.env.RELAY_KEY_RANDOM === '1' ? '' : process.env.RELAY_KEY || '';
 const KEY_SET = process.env.RELAY_KEY || '';
@@ -18,6 +21,7 @@ import * as state from './state.ts';
 import * as websocket from './websocket.ts';
 import * as roundSeats from './round-seats.ts';
 import { tokenReaches } from './token-routes.ts';
+import { guesses } from './key-guesses.ts';
 import path from 'path';
 import crypto from 'crypto';
 import * as cfAccess from './cf-access.ts';
@@ -56,7 +60,9 @@ const ROUTES = office ? ['terminal', 'tasks', 'checkouts', 'reviews', 'autopilot
 
 const PORT = Number(process.env.PORT || (ONE && ONE.port) || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
+const MIN_KEY = 24;
 const KEY = KEY_SET || crypto.randomBytes(12).toString('hex');
+if (KEY.length < MIN_KEY) { console.error('RELAY_KEY has ' + KEY.length + ' characters. Use a key of ' + MIN_KEY + ' or more, so a web page cannot guess it. Make one with: openssl rand -hex 16'); process.exit(1); }
 let REMOTE = null;
 try { const cfg = cfAccess.fromEnv(process.env); REMOTE = cfg && cfAccess.gate(cfg); } catch (e) { console.error(e.message); process.exit(1); }
 const WEBHOOK_URL = process.env.RELAY_WEBHOOK_URL || '';
@@ -79,16 +85,8 @@ function send(res, status, body, headers?) {
   res.writeHead(status, Object.assign({
     'Content-Type': typeof body === 'string' ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8',
     'Cache-Control': 'no-store'
-  }, cors(), headers || {}));
+  }, headers || {}));
   res.end(data);
-}
-function cors() {
-  return {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Private-Network': 'true'
-  };
 }
 function problem(res, status, error, message, extra?) { send(res, status, Object.assign({ ok: false, error, message }, extra || {})); }
 const COOKIE = 'relay_key_' + PORT;
@@ -108,6 +106,15 @@ function sameKey(given) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 function authorized(req, url) { return sameKey(givenKey(req, url)); }
+const keyGuesses = guesses();
+const HELD_WORDS = 'Too many wrong relay keys came from this address within a minute, so the relay refuses every key from it for a minute. Try again after the seconds in Retry-After.';
+function held(req, url) {
+  const given = givenKey(req, url), who = req.socket.remoteAddress || '';
+  if (!given || (office && office.terminal.agentFor(req))) return false;
+  if (keyGuesses.heldFor(who)) return true;
+  if (!sameKey(given)) keyGuesses.miss(who);
+  return false;
+}
 function cookieOnly(req, url) { return !(req.headers.authorization || '').startsWith('Bearer ') && !url.searchParams.get('key') && !!cookieKey(req); }
 function foreignOrigin(req, url) {
   if (!cookieOnly(req, url) || !authorized(req, url)) return false;
@@ -184,7 +191,7 @@ let pageSeq = 0;
 const throughTunnel = (req) => cfAccess.CF_HEADERS.some((h) => req.headers[h] !== undefined) || !!(REMOTE && REMOTE.applies(req));
 const visibleCount = (ch) => ch.pages.filter((p) => p.visible).length;
 function openStream(req, res, ch, url) {
-  res.writeHead(200, Object.assign({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' }, cors()));
+  res.writeHead(200, Object.assign({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' }));
   res.write('retry: 2000\n\n');
   const page = { id: ++pageSeq, res, since: new Date().toISOString(), visible: true, tunnel: throughTunnel(req) };
   ch.pages.push(page); ch.lastSeen = page.since;
@@ -251,7 +258,8 @@ async function handle(req, res) {
   if (req.url.startsWith('//')) { nothingHere(req, res); return; }
   if (REMOTE && REMOTE.applies(req) && !await REMOTE.allows(req)) { res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end('Forbidden'); return; }
   const url = new URL(req.url, 'http://relay');
-  if (req.method === 'OPTIONS') { res.writeHead(204, cors()); res.end(); return; }
+  if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
+  if (held(req, url)) { const s = keyGuesses.heldFor(req.socket.remoteAddress || ''); send(res, 429, { ok: false, error: 'too_many_wrong_keys', message: HELD_WORDS, retryAfter: s }, { 'Retry-After': String(s) }); return; }
 
   if (url.pathname === '/health') {
     const restore = office && authorized(req, url) && !localOnly(req, PORT) ? { restore: office.sessions.restored } : {};
@@ -436,6 +444,7 @@ async function upgrade(req, socket, head) {
   const m = url.pathname.match(/^\/channels\/([^/]+)\/terminals\/([0-9a-f]{12})\/keys$/);
   if (!m || !office) { refuse(socket, 404, 'Not Found', 'not_found', 'There is nothing here.'); return; }
   if (REMOTE && REMOTE.applies(req) && !await REMOTE.allows(req)) { refuse(socket, 403, 'Forbidden', 'forbidden', 'Forbidden'); return; }
+  if (held(req, url)) { refuse(socket, 429, 'Too Many Requests', 'too_many_wrong_keys', HELD_WORDS); return; }
   if (foreignOrigin(req, url)) { refuse(socket, 403, 'Forbidden', 'forbidden', 'The cookie works only for the room page on this relay\'s own address.'); return; }
   if (!authorized(req, url)) { refuse(socket, 401, 'Unauthorized', 'unauthorized', 'Send the relay key as "Authorization: Bearer <key>" or ?key=<key>, or open the room page with the key once to get its cookie.'); return; }
   let name = '';

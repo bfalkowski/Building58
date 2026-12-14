@@ -57,7 +57,7 @@ test('a route that calls localOnly answers only the room page on this computer',
     req.end(body);
   });
   const here = { Host: '127.0.0.1:' + R.port };
-  const key = { Authorization: 'Bearer test-key' };
+  const key = { Authorization: 'Bearer test-key-for-the-relay-tests' };
   const refused = {
     'an Origin of another site': { Origin: 'https://example.com' },
     'an Origin on this computer but another port': { Origin: 'http://localhost:' + (R.port + 1) },
@@ -97,7 +97,7 @@ test('a route that runs commands starts nothing for another site, and the room p
   });
   const page = 'http://127.0.0.1:' + R.port;
   const here = { Host: '127.0.0.1:' + R.port };
-  const key = { Authorization: 'Bearer test-key' };
+  const key = { Authorization: 'Bearer test-key-for-the-relay-tests' };
   const sessions = async () => (await R.call('GET', '/terminals')).body.terminals.length;
   const other = await post({ ...here, ...key, Origin: 'https://example.com' });
   assert.strictEqual(other.status, 403, JSON.stringify(other.body));

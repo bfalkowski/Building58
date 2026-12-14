@@ -7,7 +7,7 @@ import { relay, makeRepo, sleep } from './helpers.ts';
 // Opens the channel's stream and keeps every event it sends, as { type, data }.
 function listen(R, query) {
   const ctl = new AbortController(), events = [];
-  const done = fetch(R.base + '/stream?key=test-key' + query, { signal: ctl.signal }).then(async (r) => {
+  const done = fetch(R.base + '/stream?key=test-key-for-the-relay-tests' + query, { signal: ctl.signal }).then(async (r) => {
     const reader = r.body.getReader(), dec = new TextDecoder();
     let text = '';
     for (;;) {

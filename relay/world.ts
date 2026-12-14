@@ -6,7 +6,7 @@
 // <folder> is a world's folder, with a world.json (relay/server.ts). The relay serves that world
 // alone, so another world's restart, crash or key does not touch it. PORT overrides the world's port.
 const dir = process.argv[2];
-if (!dir || dir.startsWith('-')) { console.error('Name a world\'s folder, for example: RELAY_KEY=pick-a-key bun run world -- <folder>'); process.exit(1); }
+if (!dir || dir.startsWith('-')) { console.error('Name a world\'s folder, for example: RELAY_KEY=<your key> bun run world -- <folder>'); process.exit(1); }
 import fs from 'fs';
 import path from 'path';
 process.env.RELAY_WORLD = dir;

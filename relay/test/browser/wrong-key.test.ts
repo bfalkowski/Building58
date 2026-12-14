@@ -10,7 +10,7 @@ test.after(() => o && o.stop());
 
 pageTest('a wrong key in the address is named under the room bar, and Update is hidden', () => o, async (p) => {
   const { page } = p;
-  await page.goto(o.address.replace('key=test-key', 'key=not-the-key'));
+  await page.goto(o.address.replace('key=test-key-for-the-relay-tests', 'key=not-the-key'));
   const warn = page.locator('#key-warn');
   await warn.waitFor();
   assert.match(await warn.innerText(), /^This page's key is not the relay's key, so nothing on this page reaches the relay\. Open the room with the key the relay was started with \(RELAY_KEY\)/);

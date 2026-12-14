@@ -1,8 +1,10 @@
 #!/usr/bin/env bun
 // Opens the room with one command.
 //
-//   RELAY_KEY=pick-a-key bun run office         relay + room page, then leave it running
-//   RELAY_KEY=pick-a-key bun run office:demo    the same, then play pretend Claude Code sessions
+//   RELAY_KEY=<your key> bun run office         relay + room page, then leave it running
+//   RELAY_KEY=<your key> bun run office:demo    the same, then play pretend Claude Code sessions
+//
+// The key has 24 characters or more (the relay refuses a shorter one). Make one with: openssl rand -hex 16
 //
 // 1. It uses the relay at RELAY_URL if one is running there. If none is, it starts one for the
 //    room alone (RELAY_WORLD=office), so other worlds run on relays of their own.
@@ -28,7 +30,7 @@ const CHANNEL = process.env.CHANNEL || 'office';
 const KEY = process.env.RELAY_KEY;
 const DEMO = process.argv.includes('--demo');
 const SPEED = Math.max(0.1, Number(process.env.DEMO_SPEED || 1));
-if (!KEY) { console.error('Set RELAY_KEY to a key, for example: RELAY_KEY=pick-a-key bun run office' + (DEMO ? ':demo' : '')); process.exit(1); }
+if (!KEY || KEY.length < 24) { console.error((KEY ? 'RELAY_KEY has ' + KEY.length + ' characters. Use a key of 24 or more, so a web page cannot guess it.' : 'Set RELAY_KEY to a key of 24 characters or more.') + ' For example: RELAY_KEY=$(openssl rand -hex 16) bun run office' + (DEMO ? ':demo' : '')); process.exit(1); }
 const ROOM_NAME = oneLine(process.env.RELAY_ROOM_NAME, 40).replace(/[\uD800-\uDBFF]$/, '');
 const NAME_PART = ROOM_NAME ? '&name=' + encodeURIComponent(ROOM_NAME) : '';
 const PAGE_BASE = RELAY + '/office/?channel=' + encodeURIComponent(CHANNEL) + '&key=';

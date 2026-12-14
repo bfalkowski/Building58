@@ -24,7 +24,7 @@ test('a page watching when a session ends gets its last output before the end', 
   await until(async () => (await R.screen(a.id)).includes('❯'), 'the prompt');
   await sleep(1000);
   const ctl = new AbortController();
-  const r = await fetch(R.base + '/terminals/' + a.id + '/stream', { headers: { Authorization: 'Bearer test-key' }, signal: ctl.signal });
+  const r = await fetch(R.base + '/terminals/' + a.id + '/stream', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' }, signal: ctl.signal });
   const reader = r.body.getReader(), dec = new TextDecoder();
   const events = [];  // what the page gets, in order, until the end
   const reading = (async () => {

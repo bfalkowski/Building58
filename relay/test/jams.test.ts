@@ -73,7 +73,7 @@ test('a jam posted with the person\'s key is kept and listed, a session\'s token
   const agent = { 'X-Office-Token': token };
   assert.strictEqual((await R.call('POST', '/jams', { kind: 'other', fix: 'x' }, agent)).status, 403);
   assert.strictEqual((await R.call('GET', '/jams', null, agent)).status, 403);
-  const other = await fetch(R.base + '/jams', { headers: { Authorization: 'Bearer test-key', Host: 'example.com', Origin: 'https://evil.example' } });
+  const other = await fetch(R.base + '/jams', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests', Host: 'example.com', Origin: 'https://evil.example' } });
   assert.strictEqual(other.status, 403, 'a page from another site gets nothing');
   assert.strictEqual((await R.call('GET', '/jams', null, { Authorization: 'Bearer wrong' })).status, 401);
 

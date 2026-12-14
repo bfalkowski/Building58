@@ -17,14 +17,14 @@ test('The relay key cookie', async (t) => {
   t.after(async () => { await R.stop(); fs.rmSync(root, { recursive: true, force: true }); });
   const at = (p, headers?) => fetch('http://127.0.0.1:' + R.port + p, { redirect: 'manual', headers });
   const name = 'relay_key_' + R.port;
-  const first = await at('/office/index.html?channel=t&key=test-key');
+  const first = await at('/office/index.html?channel=t&key=test-key-for-the-relay-tests');
   const set = first.headers.get('set-cookie') || '';
   const cookie = set.split(';')[0];
 
   await t.test('a valid key in the address sets the cookie and redirects with no key in the address', () => {
     assert.strictEqual(first.status, 302);
     assert.strictEqual(first.headers.get('location'), '/office/index.html?channel=t');
-    assert.ok(set.startsWith(name + '=test-key'));
+    assert.ok(set.startsWith(name + '=test-key-for-the-relay-tests'));
     assert.ok(/;\s*HttpOnly/.test(set) && /;\s*SameSite=Strict/.test(set));
   });
   await t.test('a wrong key sets no cookie and does not redirect', async () => {
@@ -41,7 +41,7 @@ test('The relay key cookie', async (t) => {
     await s.body.cancel().catch(() => {});
   });
   await t.test('no cookie, a wrong cookie or a cookie from another port gets 401 or 403', async () => {
-    for (const h of [{}, { Cookie: name + '=wrong' }, { Cookie: 'relay_key_1=test-key' }, { Cookie: name + '=%E0%A4%A' }]) {
+    for (const h of [{}, { Cookie: name + '=wrong' }, { Cookie: 'relay_key_1=test-key-for-the-relay-tests' }, { Cookie: name + '=%E0%A4%A' }]) {
       assert.strictEqual((await at('/channels/t', h)).status, 401);
     }
   });
@@ -55,12 +55,12 @@ test('The relay key cookie', async (t) => {
     assert.strictEqual((await at('/office/index.html', { Cookie: 'relay_key_1=old' })).headers.get('set-cookie'), null);
   });
   await t.test('the redirect keeps the other parameters, and only a page gets one', async () => {
-    const r = await at('/office/index.html?a=1&key=test-key&b=2');
+    const r = await at('/office/index.html?a=1&key=test-key-for-the-relay-tests&b=2');
     assert.strictEqual(r.headers.get('location'), '/office/index.html?a=1&b=2');
-    const other = await at('/office/x.js?key=test-key');
+    const other = await at('/office/x.js?key=test-key-for-the-relay-tests');
     assert.strictEqual(other.headers.get('set-cookie'), null);
     // node:http, not fetch: Bun's fetch turns a path that starts with // into one slash before it sends it.
-    const twoSlashes = await new Promise<any>((resolve, reject) => require('http').get({ host: '127.0.0.1', port: R.port, path: '//office/index.html?key=test-key' }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject));
+    const twoSlashes = await new Promise<any>((resolve, reject) => require('http').get({ host: '127.0.0.1', port: R.port, path: '//office/index.html?key=test-key-for-the-relay-tests' }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject));
     assert.strictEqual(twoSlashes, 404);
   });
   await t.test('an empty ?key= with the cookie works', async () => {
@@ -71,8 +71,8 @@ test('The relay key cookie', async (t) => {
     const r = await fetch('http://127.0.0.1:' + R.port + '/channels/t', { method: 'POST', headers: { ...foreign, 'Content-Type': 'text/plain' }, body: '{}' });
     assert.strictEqual(r.status, 403);
     assert.strictEqual((await at('/channels/t', foreign)).status, 403);
-    assert.strictEqual((await at('/channels/t', { ...foreign, Authorization: 'Bearer test-key' })).status, 200);
-    assert.strictEqual((await at('/channels/t?key=test-key', foreign)).status, 200);
+    assert.strictEqual((await at('/channels/t', { ...foreign, Authorization: 'Bearer test-key-for-the-relay-tests' })).status, 200);
+    assert.strictEqual((await at('/channels/t?key=test-key-for-the-relay-tests', foreign)).status, 200);
     assert.strictEqual((await at('/channels/t', { Cookie: cookie, Origin: 'http://127.0.0.1:' + R.port })).status, 200);
   });
   await t.test('POST /sign-out clears the cookie, right or wrong, and needs no key', async () => {
@@ -104,7 +104,7 @@ test('The relay key cookie', async (t) => {
     assert.strictEqual(get.headers.get('set-cookie'), null);
   });
   await t.test('?key= and the Bearer header still work', async () => {
-    assert.strictEqual((await at('/channels/t?key=test-key')).status, 200);
-    assert.strictEqual((await at('/channels/t', { Authorization: 'Bearer test-key' })).status, 200);
+    assert.strictEqual((await at('/channels/t?key=test-key-for-the-relay-tests')).status, 200);
+    assert.strictEqual((await at('/channels/t', { Authorization: 'Bearer test-key-for-the-relay-tests' })).status, 200);
   });
 });

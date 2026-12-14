@@ -13,7 +13,7 @@ const OPEN = (port, path, headers) => new Promise<any>((resolve) => {
   req.on('response', (res) => { let body = ''; res.on('data', (c) => { body += c; }); res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(body) })); });
   req.end();
 });
-const keyed = (id, key?) => '/channels/t/terminals/' + id + '/keys' + (key === undefined ? '?key=test-key' : key ? '?key=' + key : '');
+const keyed = (id, key?) => '/channels/t/terminals/' + id + '/keys' + (key === undefined ? '?key=test-key-for-the-relay-tests' : key ? '?key=' + key : '');
 const closed = (ws) => new Promise<any>((resolve) => ws.addEventListener('close', (ev) => resolve({ code: ev.code, reason: ev.reason }), { once: true }));
 const opened = (ws) => new Promise<any>((resolve, reject) => { ws.addEventListener('open', resolve, { once: true }); ws.addEventListener('error', () => reject(new Error('refused')), { once: true }); });
 
@@ -45,7 +45,7 @@ test('the stream is refused without the relay key, with a wrong one, from anothe
   assert.deepStrictEqual(await got(keyed(a.id), { Host: 'example.com' }), [403, 'local_only'], 'another host name');
   assert.deepStrictEqual(await got(keyed('0'.repeat(12)), {}), [404, 'no_terminal'], 'no such session');
   assert.deepStrictEqual(await got(keyed(a.id), { Upgrade: 'h2c' }), [426, 'upgrade_required'], 'an upgrade that is not a WebSocket');
-  const plain = await fetch(R.base + '/terminals/' + a.id + '/keys', { headers: { Authorization: 'Bearer test-key' } });
+  const plain = await fetch(R.base + '/terminals/' + a.id + '/keys', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' } });
   assert.deepStrictEqual([plain.status, (await plain.json()).error], [426, 'upgrade_required'], 'a plain GET');
   assert.deepStrictEqual(await got(keyed(a.id), {}), [101, undefined], 'the same request, right, is let in');
   await R.call('POST', '/terminals/' + a.id + '/stop', {});

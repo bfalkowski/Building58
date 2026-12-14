@@ -14,7 +14,7 @@ const roster = pageScript('roster.js');
 const CHANNEL = JSON.parse(fs.readFileSync(path.join(ROOT, 'office', 'world.json'), 'utf8')).channel;
 const ON = { RELAY_RESUME: '1', RELAY_LEAD: '1' };
 const roomCall = async (R, method, p, body?) => {
-  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + p, { method, headers: { Authorization: 'Bearer test-key', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30000) });
+  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + p, { method, headers: { Authorization: 'Bearer test-key-for-the-relay-tests', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30000) });
   return { status: r.status, body: await r.json() };
 };
 const room = async (R) => (await roomCall(R, 'GET', '/terminals')).body;
@@ -55,7 +55,7 @@ test('with nothing saved, the relay starts a new Lead called by the Lead desk\'s
 // The test helper's screen reads channel t, so this reads the room's channel.
 async function screenOf(R, id) {
   const ctl = new AbortController();
-  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + '/terminals/' + id + '/stream', { headers: { Authorization: 'Bearer test-key' }, signal: ctl.signal });
+  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + '/terminals/' + id + '/stream', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' }, signal: ctl.signal });
   let text = '';
   const reader = r.body.getReader(), dec = new TextDecoder();
   setTimeout(() => ctl.abort(), 300);

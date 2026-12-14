@@ -19,9 +19,9 @@ test('the start log keeps the relay key out when it is not a terminal', async (t
 });
 
 test('a key you set is not in the log and is not written', async (t) => {
-  const R = await relay({ RELAY_KEY: 'chosen-key-77aa' });
+  const R = await relay({ RELAY_KEY: 'test-chosen-key-77aa-for-the-log' });
   t.after(async () => { await R.stop(); await R.remove(); });
-  assert.ok(!R.output().includes('chosen-key-77aa'), 'the log has no key');
+  assert.ok(!R.output().includes('test-chosen-key-77aa-for-the-log'), 'the log has no key');
   assert.match(R.output(), /Key: hidden \(.*it is the RELAY_KEY you set\)/);
   assert.ok(!fs.existsSync(path.join(R.home, '.office-world', 'relay-key')), 'no key file');
 });

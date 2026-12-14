@@ -91,7 +91,7 @@ test('the relay serves docs/openapi.json, each route in it answers, and a made-u
     : k === 'id' && /terminals\/\{id\}/.test(p) ? '000000000000' : k === 'id' && /rounds\/\{id\}/.test(p) ? '00000000' : sample[k]));
   const ask = async (method, p) => {
     const ac = new AbortController();
-    const r = await fetch(base + p, { method, signal: ac.signal, headers: { Authorization: 'Bearer test-key', 'Content-Type': 'application/json' }, body: method === 'POST' ? '{' : undefined });
+    const r = await fetch(base + p, { method, signal: ac.signal, headers: { Authorization: 'Bearer test-key-for-the-relay-tests', 'Content-Type': 'application/json' }, body: method === 'POST' ? '{' : undefined });
     const type = r.headers.get('content-type') || '';
     const body = type.includes('json') ? await r.json() : null;
     ac.abort();

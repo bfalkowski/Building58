@@ -175,7 +175,7 @@ test('Autopilot runs a ticket from Ready to merged', async (t) => {
     assert.deepStrictEqual(await run(), kept);
     const file = fs.readFileSync(path.join(R.home, '.office-world', 'autopilot.json'), 'utf8');
     const record = JSON.stringify(JSON.parse(file).t.runs);
-    assert.doesNotMatch(record, /said only in the body|test-key|Make a\.txt|Review|verdict merge/);
+    assert.doesNotMatch(record, /said only in the body|test-key-for-the-relay-tests|Make a\.txt|Review|verdict merge/);
   });
 
   await t.test('a bug ticket filed after the merge that names the ticket marks a fix after the merge', async () => {

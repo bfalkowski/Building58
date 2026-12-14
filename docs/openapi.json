@@ -5411,7 +5411,7 @@
       "relayKey": {
         "type": "http",
         "scheme": "bearer",
-        "description": "The relay key, RELAY_KEY: Authorization: Bearer <key>."
+        "description": "The relay key, RELAY_KEY: Authorization: Bearer <key>. It has 24 characters or more. After 10 wrong keys from one address within a minute, every request from that address that carries a key gets 429 with too_many_wrong_keys and Retry-After for a minute, the right key too. A request with a session's own token is not held."
       },
       "relayKeyCookie": {
         "type": "apiKey",

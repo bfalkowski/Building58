@@ -115,7 +115,7 @@ test('the room page links the board tab, and both use one board', () => {
 test('the relay serves the board tab', async (t) => {
   const R = await relay();
   t.after(() => R.stop());
-  const r = await fetch('http://127.0.0.1:' + R.port + '/office/board.html?channel=t&key=test-key');
+  const r = await fetch('http://127.0.0.1:' + R.port + '/office/board.html?channel=t&key=test-key-for-the-relay-tests');
   assert.strictEqual(r.status, 200);
   assert.match(await r.text(), /<title>Board<\/title>/);
 });
