@@ -1,13 +1,11 @@
 // relay/store.ts is the one place a state file is read and written (CLAUDE.md).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-const { relay, removeDir } = require('./helpers.ts');
-const store = require('../store.ts');
+import { relay, removeDir } from './helpers.ts';
+import * as store from '../store.ts';
 
 const dirOf = () => fs.mkdtempSync(path.join(os.tmpdir(), 'store-test-'));
 const mode = (p) => fs.statSync(p).mode & 0o777;
@@ -116,6 +114,18 @@ test('secure makes the state folder 0700 and the files in it 0600', () => {
   assert.strictEqual(mode(path.join(root, 'tool.sh')), 0o700, 'a script keeps its owner execute bit');
   assert.strictEqual(mode(path.join(root, 'sub')), 0o755, 'a folder inside is left as it is');
   store.secure(path.join(root, 'nowhere'));
+  removeDir(root);
+});
+
+test('with a session user, secure makes the state folder 0711, so a session passes through it but cannot list it', () => {
+  const root = dirOf();
+  fs.writeFileSync(path.join(root, 'tasks.json'), '{}');
+  fs.chmodSync(path.join(root, 'tasks.json'), 0o644);
+  const was = process.env.ROOM_SESSION_USER;
+  process.env.ROOM_SESSION_USER = 'session';
+  try { store.secure(root); } finally { if (was === undefined) delete process.env.ROOM_SESSION_USER; else process.env.ROOM_SESSION_USER = was; }
+  assert.strictEqual(mode(root), 0o711);
+  assert.strictEqual(mode(path.join(root, 'tasks.json')), 0o600);
   removeDir(root);
 });
 

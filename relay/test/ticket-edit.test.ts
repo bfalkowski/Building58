@@ -2,13 +2,11 @@
 // or Ready, with the limits of filing one. A worker's or reviewer's token gets 403, and nobody edits a
 // ticket once it has started. Priority still needs the PM's or the Lead's switch. Each edit is in the
 // ticket's history.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync, spawnSync } from 'child_process';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.ts');
+import * as H from './helpers.ts';
 
 const PR = 'https://github.com/o/r/pull/7';
 const CLI = path.join(import.meta.dirname, '..', 'ticket.ts');

@@ -2,14 +2,12 @@
 // opened a PR kept its task in a slot until the stall time, and then Autopilot handed the task to the
 // person without trying to bring the Dev back. Now Autopilot brings the Dev back at once, and when it
 // cannot or the Dev keeps ending, the task goes to the person at once, which frees the slot.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, until } = require('./helpers.ts');
+import { relay, makeRepo, removeDir, until } from './helpers.ts';
 
 const NEVER_STALLS_MS = 600000;
 

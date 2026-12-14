@@ -2,15 +2,13 @@
 // fix. A stopped Dev held no WIP slot, so each freed slot went to a new ticket, and both tasks were handed
 // to the person as stalled and waited 4.5 hours. Now a task owed a fix keeps its slot, Autopilot starts nothing
 // new while a Dev is owed, and the task waits for its turn and is not handed over as stalled.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { pushHead, relay, makeRepo, removeDir, sleep, until, sessionToken, writeAnswers } = require('./helpers.ts');
+import { pushHead, relay, makeRepo, removeDir, sleep, until, sessionToken, writeAnswers } from './helpers.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';

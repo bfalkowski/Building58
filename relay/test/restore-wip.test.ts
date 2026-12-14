@@ -2,11 +2,9 @@
 // allows now (it was lowered in Settings, or a moved-back task was moved on). The limit stops new work,
 // not work that was already running: a refused session failed the supervisor's check and rolled back
 // a good commit.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep, until } = require('./helpers.ts');
+import { relay, makeRepo, sleep, until } from './helpers.ts';
 
 const talk = (R, sid) => R.hook({ hook_event_name: 'UserPromptSubmit', session_id: sid.slice(0, 12) });
 

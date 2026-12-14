@@ -1,14 +1,12 @@
 // Moving a room's open tickets from the local store to GitHub issues (relay/move-tickets.ts), against the
 // fake GitHub the store tests use, so no test talks to GitHub.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const github = require('../ticket-stores/github.ts');
-const { move, refolder, fieldsOf } = require('../move-tickets.ts');
+import * as github from '../ticket-stores/github.ts';
+import { move, refolder, fieldsOf } from '../move-tickets.ts';
 
 const fakeGh = path.join(import.meta.dirname, 'fake-github.ts');
 function setup() {

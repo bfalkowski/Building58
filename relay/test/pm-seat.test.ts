@@ -1,16 +1,14 @@
 // The PM's seat (relay/pm-seat.ts): the room keeps one PM running and starts it again when it ends, and
 // workers have six of the nine desks, because the Lead, the PM and the manager keep three (relay/terminal.ts).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until } = require('./helpers.ts');
+import { relay, makeRepo, until } from './helpers.ts';
 
 const CHANNEL = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'office', 'world.json'), 'utf8')).channel;
 const roomCall = async (R, method, p, body?) => {
-  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + p, { method, headers: { Authorization: 'Bearer test-key', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30000) });
+  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + p, { method, headers: { Authorization: 'Bearer test-key-for-the-relay-tests', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30000) });
   return { status: r.status, body: await r.json() };
 };
 const pms = async (R) => (await roomCall(R, 'GET', '/terminals')).body.terminals.filter((x) => x.running && x.role === 'pm' && x.standing);

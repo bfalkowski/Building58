@@ -6,12 +6,11 @@
 //   bun relay/worktrees.ts clean     removes the finished ones with git worktree remove
 // A checkout is finished when no task that is not done and no checkout of the room has its folder. A folder git
 // does not know is named and left alone. Nothing is ever removed with rm.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import * as stubEnvModule from './stub-env.ts';
 
 const LEGACY = '.worktrees';
 function root(env?) {
@@ -33,13 +32,13 @@ function inLegacy(cwd) {
   const m = String(cwd).match(/^(.*)[\\/]\.worktrees[\\/][^\\/]+(?:[\\/]|$)/);
   return m ? m[1] : null;
 }
-function projectOf(cwd, env) {
+function projectOf(cwd, env?) {
   const legacy = inLegacy(cwd);
   if (legacy) return path.basename(legacy);
   const parts = under(root(env), cwd);
   return parts && parts.length >= 2 ? parts[0] : null;
 }
-const isCheckout = (cwd, env) => projectOf(cwd, env) !== null;
+const isCheckout = (cwd, env?) => projectOf(cwd, env) !== null;
 
 const sh = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000 }).trim();
 function stateFile(name, variable, env) {
@@ -61,7 +60,7 @@ function repoOf(folder) {
 }
 function leftIn(folder) {
   const out = sh(folder, ['status', '--porcelain', '-z', '--ignored']);
-  const stub = require('./stub-env.ts');
+  const stub = stubEnvModule;
   let link = false;
   try { link = fs.lstatSync(path.join(folder, 'node_modules')).isSymbolicLink(); } catch (e) { link = false; }
   return out.split('\0').filter((e) => e && !(link && e === '!! node_modules') && !(stub.ours(folder) && e === '!! ' + stub.NAME));

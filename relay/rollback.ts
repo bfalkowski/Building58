@@ -7,13 +7,12 @@
 // tracked files. It keeps the last lines the failed relay printed (tail), with keys and tokens taken out
 // (relay/scrub.ts), in the record of the rollback. The relay that comes back tells the page (relay/update.ts). The install step loads relay/install-deps.ts only when it runs, and
 // before the checkout, since the commit it goes back to may not have that file. The supervisor does not load relay/tasks.ts with it.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import path from 'path';
 import * as state from './state.ts';
-const files = require('./store.ts');
 import { scrub } from './scrub.ts';
+import * as files from './store.ts';
+import * as installDepsModule from './install-deps.ts';
 
 const TAIL_LINES = 40;
 const TAIL_WIDTH = 300;
@@ -84,7 +83,7 @@ function onBranch() { try { git(['symbolic-ref', '-q', 'HEAD']); return true; } 
 function checkout(commit) { git(['-c', 'advice.detachedHead=false', 'checkout', '-q', '--detach', commit]); }
 async function checkoutAndInstall(commit, from, why, run?, log?) {
   let load = null, installIfLockChanged = null;
-  try { installIfLockChanged = require('./install-deps.ts').installIfLockChanged; } catch (e) { load = e; }
+  try { installIfLockChanged = installDepsModule.installIfLockChanged; } catch (e) { load = e; }
   checkout(commit);
   noteRollback(from, commit, why, log);
   try {

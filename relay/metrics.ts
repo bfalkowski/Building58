@@ -21,34 +21,34 @@
 // The DORA measures come from the Update record (relay/updates.ts), made by relay/dora.ts.
 // It reads the rest from Autopilot's run records (relay/autopilot.ts), the COO's store (relay/coo.ts) and
 // the tasks (relay/tasks.ts). Like the terminal, it answers only the room page on this machine.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import * as state from './state.ts';
-const files = require('./store.ts');
-const terminal = require('./terminal.ts');
-const tasks = require('./tasks.ts');
-const autopilot = require('./autopilot.ts');
 import * as coo from './coo.ts';
-const mainCi = require('./main-ci.ts');
-const { livenessOf } = require('./liveness.ts');
 import { claim } from './lockfile.ts';
 import * as plan from './metrics-plan.ts';
 import * as roomMemory from './room-memory.ts';
 import * as improving from './improving-plan.ts';
 import * as findingsPlan from './findings-plan.ts';
 import { loopDelay, resetLoopDelay } from './loop-delay.ts';
-const jams = require('./jams.ts');
-const seatSteps = require('./seat-steps.ts');
-const wakeSpend = require('./wake-spend.ts');
-const skills = require('./skills.ts');
 import * as skillSteps from './skill-steps.ts';
-const history = require('./ticket-history.ts');
 import { oneLine } from './clean.ts';
-const updates = require('./updates.ts');
 import * as roomHealth from './room-health.ts';
+import { localOnly } from './local-only.ts';
+import * as files from './store.ts';
+import * as terminal from './terminal.ts';
+import * as tasks from './tasks.ts';
+import * as autopilot from './autopilot.ts';
+import * as mainCi from './main-ci.ts';
+import { livenessOf } from './liveness.ts';
+import * as jams from './jams.ts';
+import * as seatSteps from './seat-steps.ts';
+import * as wakeSpend from './wake-spend.ts';
+import * as skills from './skills.ts';
+import * as history from './ticket-history.ts';
+import * as updates from './updates.ts';
+import * as movesOutcomeModule from './moves-outcome.ts';
 
 const FILE = state.file('metrics.json', 'RELAY_METRICS_FILE');
 const IMPROVING_FILE = state.file('improving.json', 'RELAY_IMPROVING_FILE');
@@ -183,7 +183,7 @@ function start(channel) {
   setImmediate(() => backfillTraces(Date.now()));
   setInterval(() => backfillTraces(Date.now()), 24 * 60 * 60 * 1000).unref();
   setInterval(() => { for (const c of channels) noteProgress(c, Date.now()); }, 10 * 60 * 1000).unref();
-  if (channel) require('./moves-outcome.ts').start(channel);
+  if (channel) movesOutcomeModule.start(channel);
 }
 function noteFindings(input) {
   if (plan.noteRounds(store, input)) save();
@@ -215,7 +215,7 @@ function inputOf(channel, range, now) {
 
 async function handle(req, res, channel, rest, ctx) {
   if (rest !== '/metrics') return false;
-  const deny = terminal.localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (req.method !== 'GET') { ctx.problem(res, 404, 'not_found', 'Metrics answers GET only.'); return true; }
   if (ctx.agent && ctx.agent.role !== 'manager') { ctx.problem(res, 401, 'unauthorized', 'Only the person and the manager read the metrics.'); return true; }
@@ -241,7 +241,7 @@ async function movesWithin(channel) {
   let timer;
   const stop = new AbortController();
   const limit = new Promise((resolve, reject) => { timer = setTimeout(() => { stop.abort(); reject(new Error('no answer in ' + movesLimit() + ' ms')); }, movesLimit()); });
-  try { return await Promise.race([require('./moves-outcome.ts').listOf(channel, { signal: stop.signal }), limit]); }
+  try { return await Promise.race([movesOutcomeModule.listOf(channel, { signal: stop.signal }), limit]); }
   catch (e) { console.error('The improvement list could not read the tickets: ' + oneLine(e.message, 300)); return null; }
   finally { clearTimeout(timer); }
 }

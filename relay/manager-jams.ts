@@ -4,20 +4,18 @@
 // board. The next look that sees new jams of the kind adds them to that ticket as a note, and files no second one.
 // Once a day it also types the jam summary to the manager session, so the session can judge what the relay cannot.
 // It starts, moves, merges and closes nothing. It keeps its causes in RELAY_MANAGER_JAMS_FILE. See
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.ts');
-const terminal = require('./terminal.ts');
-const tasks = require('./tasks.ts');
-const tickets = require('./tickets.ts');
-const chat = require('./chat.ts');
-const jams = require('./jams.ts');
-const delivery = require('./delivery.ts');
 import { claim } from './lockfile.ts';
 import { oneLine } from './clean.ts';
 import { JAM_KINDS } from './metrics-plan.ts';
 import * as plan from './manager-jams-plan.ts';
+import * as files from './store.ts';
+import * as terminal from './terminal.ts';
+import * as tasks from './tasks.ts';
+import * as tickets from './tickets.ts';
+import * as chat from './chat.ts';
+import * as jams from './jams.ts';
+import * as delivery from './delivery.ts';
 
 const FILE = state.file('manager-jams.json', 'RELAY_MANAGER_JAMS_FILE');
 const ownsFile = claim(FILE);

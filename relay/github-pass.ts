@@ -4,11 +4,9 @@
 // own, for as long as the cache holds it. A call that asks for a fresh read, such as the one before a merge, still goes to GitHub.
 // It runs on a timer (githubPassSeconds) and at once when a task changes state. Below half the hour's calls it
 // waits spacing() times as long, and under 100 calls it makes none (relay/gh.ts).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const tasks = require('./tasks.ts');
-const config = require('./config.ts');
-const gh = require('./gh.ts');
+import * as tasks from './tasks.ts';
+import * as config from './config.ts';
+import * as gh from './gh.ts';
 
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;
 const PAGE = 100;

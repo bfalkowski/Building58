@@ -46,7 +46,7 @@ const api = {
 writeAnswers(ghDir, JSON.stringify({ api }));
 
 const fake = {
-  all: () => [], leadOf: () => null, notSafeToType: () => 'ended', onWork: () => {}, onEnd: () => {}, find: () => null, typeIfSafe: () => {},
+  everyone: () => [], all: () => [], leadOf: () => null, notSafeToType: () => 'ended', onWork: () => {}, onEnd: () => {}, find: () => null, typeIfSafe: () => {},
 };
 require('./fake-module.ts').plant('terminal.ts', fake);
 const tasks = require('../tasks.ts');

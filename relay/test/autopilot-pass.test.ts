@@ -5,15 +5,13 @@
 // again: it went to the person ("There is review news its Dev was never told, and its session has
 // ended."). Now Autopilot brings the Dev back, and the saved news is told on resume. With no free desk it
 // waits for one, as it does for a start, and hands the PR over only if the resume fails.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, until, sessionToken, writeAnswers } = require('./helpers.ts');
+import { relay, makeRepo, removeDir, until, sessionToken, writeAnswers } from './helpers.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';
@@ -44,7 +42,7 @@ async function office(t) {
   sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'change');
   sh(wt, 'push', '-qf', '--no-verify', origin, 'HEAD:refs/pull/7/head'); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
   const head = sh(wt, 'rev-parse', 'HEAD');
-  const comments = [{ id: 102, html_url: NEWS, body: 'Please also rename the helper.', created_at: new Date().toISOString(), user: { login: 'someone' } }];
+  const comments = [{ id: 102, html_url: NEWS, body: 'Please also rename the helper.', created_at: new Date().toISOString(), user: { login: 'someone' }, author_association: 'COLLABORATOR' }];
   const answer = (list) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': list } }));
   answer(comments);
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });

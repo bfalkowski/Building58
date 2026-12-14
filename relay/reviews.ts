@@ -57,10 +57,10 @@
 // given back if the start fails. It takes the place of a first review or a follow-up that waits, so a PR does
 // not get two reviews. The Lead never reviews in its own session.
 //
+// A follow-up on the same commit gives the reviewer the Dev's last reply: the last comment by the room's own
+// login that starts with the Dev mark (self in relay/pr-comments.ts), never one by another account.
 // Like the terminal, the routes answer only the room page and its sessions on this machine, while RELAY_TERMINAL=1.
 import { pageScript } from './page-script.ts';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
 import * as files from './store.ts';
 import * as terminal from './terminal.ts';
@@ -76,6 +76,7 @@ import * as prComments from './pr-comments.ts';
 import { keepLines, oneLine } from './clean.ts';
 import * as door from './gh.ts';
 import * as conflictText from './conflict-text.ts';
+import * as floorModule from './floor.ts';
 const { PR_URL, prBrief, followBrief, followUps, followUpOwed } = pageScript('reviews.js');
 import * as config from './config.ts';
 import * as pipeline from './pipeline.ts';
@@ -84,6 +85,8 @@ import * as selfReview from './self-review.ts';
 import * as seatSteps from './seat-steps.ts';
 import fs from 'fs';
 import { execFile } from 'child_process';
+import { localOnly } from './local-only.ts';
+import * as hooks from './hooks.ts';
 const MAX_AUTO_REVIEWS = () => config.get('maxAutoReviews');
 
 const FILE = state.file('reviews.json', 'RELAY_REVIEWS_FILE');
@@ -102,9 +105,8 @@ function save() {
   } catch (e) { console.error('Could not save reviews to ' + FILE + ': ' + e.message); }
 }
 const chOf = (channel): Channel => store[channel] || (store[channel] = { prs: {} });
-let autopilot: Record<string, any> = { gateNote: () => '', owed: () => false, follows: () => false, ask: () => '', since: () => null, freed: () => {}, verdictOf: () => null };
-const useAutopilot = (a) => { autopilot = a; checkouts.useAsk((channel) => a.ask(channel)); };
-const followsPushes = (channel) => switchesOf(channel).again || autopilot.follows(channel);
+const useAutopilot = hooks.autopilotView;
+const followsPushes = (channel) => switchesOf(channel).again || hooks.autopilotView.fn.follows(channel);
 const switchesOf = (channel) => { const c = chOf(channel); return { auto: c.auto !== false, again: c.again === true }; };
 const recOf = (channel, pr) => chOf(channel).prs[pr] || null;
 const number = (pr) => '#' + pr.split('/').pop();
@@ -113,7 +115,7 @@ const opened = new Map();
 const starting = new Set<string>();
 const briefing = new Set();
 const news = new Map();
-delivery.dropWhere((key) => key.startsWith('review-start '));
+hooks.deliveryDrop((key) => key.startsWith('review-start '));
 let newsSeq = 0, ctx = null;
 function say(channel, text, state?, id?) {
   const list = news.get(channel) || [];
@@ -148,7 +150,7 @@ async function firstReview(channel, pr, held) {
   const c = chOf(channel);
   c.prs[pr] = { count: 1, head: null, pending: null, waits: false, from: held.from };
   save();
-  const out = await startReview(channel, { from: held.from, pr, prompt: prBrief(pr) + autopilot.ask(channel) });
+  const out = await startReview(channel, { from: held.from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) });
   if (out.ok) { startedNews(channel, out, 'a review of PR ' + number(pr)); return; }
   const rec = c.prs[pr];
   if (!rec) return;
@@ -184,10 +186,10 @@ async function replyBrief(pr) {
   let reply = '';
   try {
     const got = await prComments.itemsOf(pr);
-    const mine = got.failed ? [] : got.items.filter((i) => i.body.startsWith(prComments.DEV_MARK)).sort((a, b) => (a.at || 0) - (b.at || 0));
+    const mine = got.failed ? [] : got.items.filter((i) => i.self && i.body.startsWith(prComments.DEV_MARK)).sort((a, b) => (a.at || 0) - (b.at || 0));
     if (mine.length) reply = keepLines(mine[mine.length - 1].body.replace(prComments.DEV_MARK, '').trim(), 3000);
   } catch (e) { reply = ''; }
-  return prBrief(pr) + ' The review of this commit asked for fixes. Its Dev answered with a reply or a new PR description and pushed no new commit, so read the same commit again (gh pr view ' + pr + ' shows the description). Check the Dev\'s reply (gh pr view ' + pr + ' --comments): if it fixes a finding that is not in the code, such as the PR description, say whether that finding is now fixed; if it gives a reason a finding is not a bug, say whether the reason holds. A finding the reply does not answer keeps its kind.' + (reply ? ' The Dev\'s reply:\n' + reply : '');
+  return prBrief(pr) + ' The review of this commit asked for fixes. Its Dev answered with a reply or a new PR description and pushed no new commit, so read the same commit again (gh pr view ' + pr + ' shows the description). Check the Dev\'s reply (gh pr view ' + pr + ' --comments): if it fixes a finding that is not in the code, such as the PR description, say whether that finding is now fixed; if it gives a reason a finding is not a bug, say whether the reason holds. A finding the reply does not answer keeps its kind.' + prComments.DATA + (reply ? ' The Dev\'s reply:\n' + reply : '');
 }
 async function followUp(channel, pr, from) {
   const rec = recOf(channel, pr), p = rec.pending;
@@ -198,7 +200,7 @@ async function followUp(channel, pr, from) {
   briefing.add(key);
   let base, prompt;
   try {
-    base = (p.same ? await replyBrief(pr) : followBrief(pr, autopilot.since(channel, pr))) + autopilot.ask(channel) + autopilot.gateNote(channel, pr);
+    base = (p.same ? await replyBrief(pr) : followBrief(pr, hooks.autopilotView.fn.since(channel, pr))) + hooks.autopilotView.fn.ask(channel) + hooks.autopilotView.fn.gateNote(channel, pr);
     prompt = base + await history(channel, pr, base.length);
   } finally { briefing.delete(key); }
   const out = await startReview(channel, { from, pr, prompt, unlessAt: p.again || p.same ? undefined : rec.head });
@@ -347,7 +349,7 @@ function firstReviews(channel, c: Channel) {
     if (!r.first || starting.has(channel + ' ' + pr)) continue;
     if (!switchesOf(channel).auto) { delete c.prs[pr]; delivery.drop(channel, 'pipeline ' + pr); save(); continue; }
     if (r.first.desk ? !deskFree(channel) : Date.now() < (r.first.notBefore || 0)) continue;
-    if (deskFree(channel) && autopilot.owed(channel)) continue;
+    if (deskFree(channel) && hooks.autopilotView.fn.owed(channel)) continue;
     if (r.first.desk && !deskTurn(channel, pr, r)) continue;
     if (!passes(channel, pr, r, r.first, null) || !r.first) continue;
     firstReview(channel, pr, r.first);
@@ -393,17 +395,17 @@ function makeRoom(channel, now) {
   for (const t of ending) if (!endingSince.has(t)) endingSince.set(t, now);
   if (ending.some((t) => now - endingSince.get(t) < ENDING_WAIT)) return;
   const pr = queue[0], rec = recOf(channel, pr);
-  const row = require('./floor.ts').freeForReview(channel, now, (p) => owesReview(channel, p), 'for the review of PR ' + number(pr));
+  const row = floorModule.freeForReview(channel, now, (p) => owesReview(channel, p), 'for the review of PR ' + number(pr));
   if (row) {
     deadlocks.delete(channel);
     rec.freed = 'The relay stopped ' + row.name + ' (' + row.role + (row.task ? ', task ' + row.task : '') + ') to free a desk for its review: ' + row.why + '.';
     save();
     say(channel, 'The relay stopped ' + row.name + ' (' + row.role + (row.task ? ', task ' + row.task : '') + ') to free a desk for the review of PR ' + number(pr) + ': ' + row.why + '.', 'wait');
-    autopilot.freed(channel, pr, rec.freed);
+    hooks.autopilotView.fn.freed(channel, pr, rec.freed);
     return;
   }
   if (!deadlocks.has(channel) || deadlocks.get(channel).prs[0] !== pr) {
-    const held = require('./floor.ts').holdersOf(channel, now, (p) => owesReview(channel, p)).map((h) => h.name + ' (' + h.role + (h.task ? ', task ' + h.task : '') + '): ' + h.why).join('; ');
+    const held = floorModule.holdersOf(channel, now, (p) => owesReview(channel, p)).map((h) => h.name + ' (' + h.role + (h.task ? ', task ' + h.task : '') + '): ' + h.why).join('; ');
     say(channel, 'No desk is free for the review of PR ' + number(pr) + ', and the relay may stop no session for it. Stop one yourself. The desks: ' + (held || 'none') + '.', 'off');
   }
   deadlocks.set(channel, { prs: queue, taken: terminal.workersOf(channel) });
@@ -487,7 +489,7 @@ function tick() {
 function oweReply(channel, t) {
   const pr = prOf(channel, t), rec = pr && recOf(channel, pr);
   if (!rec || !rec.replied || !terminal.ENABLED || !ctx) return;
-  const v = autopilot.verdictOf(channel, pr), seen = pipeline.on() ? pipeline.of(pr) : null;
+  const v = hooks.autopilotView.fn.verdictOf(channel, pr), seen = pipeline.on() ? pipeline.of(pr) : null;
   if (rec.replied !== rec.head || !v || v.kind !== 'fix' || v.commit !== rec.head) { delete rec.replied; save(); return; }
   if (seen && seen.head && seen.head !== rec.head) return;
   delete rec.replied;
@@ -540,7 +542,7 @@ function noteHook(channel, ev) {
   tick();
 }
 
-checkouts.onReview((channel, pr, commit) => {
+hooks.reviewSeen((channel, pr, commit) => {
   const c = chOf(channel);
   const rec = c.prs[pr] || (c.prs[pr] = { count: 0, head: null, pending: null, waits: false });
   rec.head = commit; rec.reviewedAt = Date.now(); delete rec.freed;
@@ -549,9 +551,7 @@ checkouts.onReview((channel, pr, commit) => {
   save();
 });
 
-const workOf = tasks.workOf;
-terminal.onWork((channel, t) => {
-  const work = workOf(channel, t);
+hooks.workAdds((channel, t, work) => {
   if (isReviewer(t)) return work;
   const pr = (work && work.pr) || opened.get(t.id);
   const rec = pr && recOf(channel, pr);
@@ -561,7 +561,7 @@ terminal.onWork((channel, t) => {
 
 const refuse = (status, error, message) => [status, { ok: false, error, message }];
 async function leadReview(channel, body, agent) {
-  if (!config.get('leadReviews') && !autopilot.follows(channel)) return refuse(403, 'forbidden', 'The person has not let the Lead start reviews. They turn it on with Let the Lead start reviews in Settings, or turn on Autopilot. Until then, tell them which PR needs a review, so they press Get a review. Never review it in your own session.');
+  if (!config.get('leadReviews') && !hooks.autopilotView.fn.follows(channel)) return refuse(403, 'forbidden', 'The person has not let the Lead start reviews. They turn it on with Let the Lead start reviews in Settings, or turn on Autopilot. Until then, tell them which PR needs a review, so they press Get a review. Never review it in your own session.');
   if (!agent.lead || !terminal.all(channel).includes(agent)) return refuse(403, 'forbidden', 'This session is no longer running as the Lead.');
   const pr = String((body && body.pr) || '').trim();
   if (!PR_URL.test(pr)) return refuse(400, 'bad_pr', 'A PR link looks like https://github.com/owner/repo/pull/1.');
@@ -577,7 +577,7 @@ async function leadReview(channel, body, agent) {
   const held = { first: rec.first, pending: rec.pending };
   delete rec.first; rec.pending = null; rec.why = null;
   save();
-  const out = await startReview(channel, { from, pr, prompt: prBrief(pr) + autopilot.ask(channel), by: 'Lead' });
+  const out = await startReview(channel, { from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel), by: 'Lead' });
   if (!out.ok) {
     if (fresh && !rec.head && c.prs[pr] === rec) delete c.prs[pr];
     rec.count = Math.max(0, rec.count - 1);
@@ -602,7 +602,7 @@ async function handle(req, res, channel, rest, rctx) {
   if (!/^\/reviews(\/|$)/.test(rest)) return false;
   const lead = rest === '/reviews/lead' && req.method === 'POST';
   if (!lead && (rest !== '/reviews' || !['GET', 'POST'].includes(req.method))) { rctx.problem(res, 404, 'not_found', 'Unknown reviews route.'); return true; }
-  const deny = terminal.localOnly(req, rctx.port);
+  const deny = localOnly(req, rctx.port);
   if (deny) { rctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { rctx.problem(res, 404, 'terminal_off', 'Automatic reviews need the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
   if (lead) {
@@ -668,7 +668,7 @@ function owe(channel, pr, { from, dev, head }) {
   return 'a follow-up review';
 }
 
-tasks.events.on('found', (channel, task) => {
+hooks.taskEvents.on('found', (channel, task) => {
   if (recOf(channel, task.pr)) { if (ctx) ctx.log('PR ' + task.pr + ' found by its branch already has a review record.'); return; }
   const dev = terminal.find(channel, task.owner && task.owner.terminal);
   const what = owe(channel, task.pr, { from: (dev && dev.cwd) || task.worktree || task.repo, dev, head: null });

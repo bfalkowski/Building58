@@ -7,10 +7,8 @@
 // relay carries out and notes on the ticket, so no new route is used. The PM cannot set a kind (only the person edits
 // it), so the brief says to leave kind alone. The summary the PM posts lists each ticket it closed or merged with the
 // reason, so the person can move one back to Triage.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { oneLine } from './clean.ts';
-const trust = require('./pm-trust.ts');
+import * as trust from './pm-trust.ts';
 
 const ANSWERS = ['start', 'first', 'not-needed', 'duplicate', 'part-of'];
 const MAX_BOARD = 60;

@@ -1,11 +1,9 @@
 // The baked look (office/look.js) in a real browser, drawn in software. ?look=baked swaps every still
 // part the bake knows for the baked copy, keeps people live, and follows the Light: day, evening and
 // night each have their own bake. No test reads what the scene draws.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { office, pageTest, SOFTWARE } = require('./page.ts');
+import { office, pageTest, SOFTWARE } from './page.ts';
 
 let o;
 test.before(async () => { o = await office({ webgl: true }); });

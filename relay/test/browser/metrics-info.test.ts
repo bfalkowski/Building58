@@ -4,11 +4,9 @@
 // card, dial or tile with no text and not on the list fails here, and a card on the list that gains a text
 // fails too, so the list only gets shorter. The icon opens a panel with the four parts, and Escape, a second click
 // and a click outside close it.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { office, pageTest } = require('./page.ts');
+import { office, pageTest } from './page.ts';
 
 const PENDING = [
   'card:improving', 'card:moves', 'card:wakes', 'card:traces', 'card:dora', 'card:findings', 'card:refused', 'card:leftovers',
@@ -25,7 +23,7 @@ test.after(async () => { if (bare) await bare.stop(); });
 
 const open = async (p, look) => {
   await p.page.addInitScript((l) => window.localStorage.setItem('office.metricsLook', l), look);
-  await p.page.goto('http://127.0.0.1:' + bare.R.port + '/office/metrics.html?channel=t&key=test-key');
+  await p.page.goto('http://127.0.0.1:' + bare.R.port + '/office/metrics.html?channel=t&key=test-key-for-the-relay-tests');
   await p.page.waitForSelector('body[data-drawn="7d"]');
 };
 const survey = (p) => p.page.evaluate((selector) => {

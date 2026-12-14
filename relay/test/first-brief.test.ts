@@ -19,7 +19,7 @@ const sessions = [];
 const typed = [];  // { id, text }
 const session = (id, sessionId) => { const t: Record<string, any> = { id, sessionId, state: 'idle' }; sessions.push(t); return t; };
 const fake = {
-  all: () => sessions.filter((t) => !t.exited), leadOf: () => null, find: () => null, onWork: () => {}, onEnd: () => {},
+  everyone: () => [], all: () => sessions.filter((t) => !t.exited), leadOf: () => null, find: () => null, onWork: () => {}, onEnd: () => {},
   notSafeToType: (t) => (!t || t.exited ? 'ended' : t.state !== 'idle' ? t.state : null),
   questionOnScreen: () => null, noteShown: () => false,
   typeIfSafe: (t, text, wanted, done) => { const p = fake.notSafeToType(t); if (p) { done(p); return; } typed.push({ id: t.id, text }); done(null); },
@@ -100,13 +100,13 @@ function relayRun(file, { sessions: list, act, ms }) {
   const script = `
     const sessions = ${JSON.stringify(list)}, typed = [], told = [];
     const fake = {
-      all: () => sessions, leadOf: () => null, find: () => null, onWork: () => {}, onEnd: () => {},
+      everyone: () => [], all: () => sessions, leadOf: () => null, find: () => null, onWork: () => {}, onEnd: () => {},
       notSafeToType: (t) => (!t ? 'ended' : t.state !== 'idle' ? t.state : null),
       questionOnScreen: () => null, noteShown: () => false,
       typeIfSafe: (t, text, wanted, done) => { typed.push({ id: t.id, text }); done(null); },
       nudge: (t, text, wanted, done) => done('working'),
     };
-    require.cache[require.resolve('./relay/terminal.ts')] = { id: 'terminal', filename: require.resolve('./relay/terminal.ts'), loaded: true, exports: fake };
+    require('bun:test').mock.module(require.resolve('./relay/terminal.ts'), () => fake);
     const delivery = require('./relay/delivery.ts');
     const on = (what) => told.push(what);
     const t = sessions[0];

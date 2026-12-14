@@ -3,14 +3,12 @@
 // after task to the person) lowers the trust level by one. It never raises it, lowers at most twice in 24 hours, and
 // does what pressing Set level does on the page: it changes switches and nothing else. Work under way stays where it
 // is, and it reverts no PR, reopens or rejects no ticket and stops no session.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const config = require('./config.ts');
-const terminal = require('./terminal.ts');
-const reviews = require('./reviews.ts');
-const autopilot = require('./autopilot.ts');
 import { oneLine } from './clean.ts';
 import * as plan from './trust-brake-plan.ts';
+import * as config from './config.ts';
+import * as terminal from './terminal.ts';
+import * as reviews from './reviews.ts';
+import * as autopilot from './autopilot.ts';
 
 const STALLS = new Set(['check', 'handoffs']);
 const DAY = 24 * 3600 * 1000;
@@ -25,13 +23,13 @@ function switchesOf(channel) {
 }
 const levelNow = (channel) => { const s = switchesOf(channel); return plan.levelOf(s.switches, !!s.lead); };
 
-function turn(channel, k, on, lead) {
-  if (k === 'stops' || k === 'exhibit') return config.set({ values: { [k === 'stops' ? 'leadStops' : 'autopilotExhibit']: on } })[0];
+function turn(channel, k, on, lead): number {
+  if (k === 'stops' || k === 'exhibit') return config.set({ values: { [k === 'stops' ? 'leadStops' : 'autopilotExhibit']: on } })[0] as number;
   if (k === 'auto' || k === 'again') { reviews.setSwitch(channel, k, on); return 200; }
   if (k === 'autopilot') { autopilot.turnOff(channel, 'the manager'); return 200; }
-  if (!on) return terminal.setLead(channel, k === 'board' ? { board: false } : k === 'merge' ? { merge: false } : { starts: 0 })[0];
+  if (!on) return terminal.setLead(channel, k === 'board' ? { board: false } : k === 'merge' ? { merge: false } : { starts: 0 })[0] as number;
   if (!lead) return 409;
-  return terminal.setLead(channel, Object.assign({ terminal: lead.id, lead: true }, k === 'merge' ? { merge: true } : LEAD_STARTS))[0];
+  return terminal.setLead(channel, Object.assign({ terminal: lead.id, lead: true }, k === 'merge' ? { merge: true } : LEAD_STARTS))[0] as number;
 }
 
 function lowered(list, now) { return list.filter((x) => now - Date.parse(x.at) < DAY); }

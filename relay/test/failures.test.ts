@@ -1,15 +1,13 @@
 // T-465: one failing check on two PRs gets one shared chat channel, each blocked Dev is told its name, the first fix
 // to merge tells the others and closes the failure's ticket, and the channel is archived once nobody waits on
 // it. Through a real relay with a fake `claude` and a fake `gh` (relay/failures.ts, relay/failures-plan.ts).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, sleep, until, sessionToken, writeAnswers } = require('./helpers.ts');
+import { relay, makeRepo, removeDir, sleep, until, sessionToken, writeAnswers } from './helpers.ts';
 
 const url = (n) => 'https://github.com/acme/widgets/pull/' + n;
 const RUN = 'https://github.com/acme/widgets/actions/runs/777/job/1';

@@ -3,15 +3,13 @@
 // every done task with the call each row's own button uses. A checkout or task that holds files git
 // ignores is deleted too, with no question, and the one line says how many. One that git refuses to remove is
 // named in that line with the relay's reason.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import { makeRepo, until } from '../helpers.ts';
-const { office, pageTest, errorsBut } = require('./page.ts');
+import { office, pageTest, errorsBut } from './page.ts';
 
 let o;
 test.before(async () => { o = await office({ env: { RELAY_WIP_LIMIT: '5' } }); });

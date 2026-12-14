@@ -8,19 +8,18 @@
 // after a run that was not red, the flake note says so and Needs you shows "Main is red on <test> since <time>: <ticket> is the
 // fix" with the run link (needsOf). The records are kept in RELAY_MAIN_RED_FILE (main-red.json in the state folder), the newest
 // 50, so a restart does not rerun a run again. See
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.ts');
-const config = require('./config.ts');
-const tasks = require('./tasks.ts');
-const chat = require('./chat.ts');
-const gh = require('./gh.ts');
-const jams = require('./jams.ts');
-const mainCi = require('./main-ci.ts');
 import { oneLine } from './clean.ts';
 import * as flake from './flake-plan.ts';
 import * as plan from './main-red-plan.ts';
+import * as files from './store.ts';
+import * as config from './config.ts';
+import * as tasks from './tasks.ts';
+import * as chat from './chat.ts';
+import * as gh from './gh.ts';
+import * as jams from './jams.ts';
+import * as mainCi from './main-ci.ts';
+import * as ticketsModule from './tickets.ts';
 
 const FILE = state.file('main-red.json', 'RELAY_MAIN_RED_FILE');
 const MAX_LOG = 400000;
@@ -32,7 +31,7 @@ function save() {
   try { files.save(FILE, recs, { compact: true }); } catch (e) { console.error('Main red: could not save: ' + e.message); }
 }
 
-const tickets = () => require('./tickets.ts');
+const tickets = () => ticketsModule;
 const keyOf = (channel, url) => channel + '\n' + url;
 const short = (url) => '#' + String(url).split('/').pop();
 

@@ -1,22 +1,20 @@
 // Ask the PM (relay/tickets.ts, askPm): with a standing PM seated, the idea goes to that PM and no
 // second PM starts. With none seated, a PM starts for the idea.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import path from 'path';
-const { relay, makeRepo, until } = require('./helpers.ts');
+import { relay, makeRepo, until } from './helpers.ts';
 
 const CHANNEL = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'office', 'world.json'), 'utf8')).channel;
 const roomCall = async (R, method, p, body?) => {
-  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + p, { method, headers: { Authorization: 'Bearer test-key', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30000) });
+  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + p, { method, headers: { Authorization: 'Bearer test-key-for-the-relay-tests', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30000) });
   return { status: r.status, body: await r.json() };
 };
 
 const screenOf = async (R, id) => {
   const ctl = new AbortController();
-  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + '/terminals/' + id + '/stream', { headers: { Authorization: 'Bearer test-key' }, signal: ctl.signal });
+  const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + '/terminals/' + id + '/stream', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' }, signal: ctl.signal });
   let text = '';
   const reader = r.body.getReader(), dec = new TextDecoder();
   setTimeout(() => ctl.abort(), 300);

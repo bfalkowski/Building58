@@ -2,8 +2,6 @@
 // stand-in relay that says a room page is on screen, so the script prints its hint and exits.
 // The default room is told how to add the hooks, without the key. A second room is told not to.
 // When no page is on screen, the link it prints has a placeholder, and only the browser gets the key.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import http from 'http';
 import os from 'os';
@@ -11,10 +9,10 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import { execFile } from 'child_process';
-const { ROOT } = require('./helpers.ts');
-const { hookHint, isDefaultOffice } = require('../office-hint.ts');
+import { ROOT } from './helpers.ts';
+import { hookHint, isDefaultOffice } from '../office-hint.ts';
 
-const KEY = 'hint-test-key-' + process.pid;
+const KEY = 'hint-test-key-for-the-relay-tests-' + process.pid;
 const DEFAULT_DIR = path.join(os.homedir(), '.office-world');
 
 // A relay that answers /health and says a page is on screen on every channel.

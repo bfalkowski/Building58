@@ -2,17 +2,15 @@
 // each push to main. When main's latest run failed, Needs you shows one line that links the run, the Lead's
 // Floor shows it, and Autopilot starts no new ticket but the one that fixes it (relay/main-red.ts). When a run on main passes again, the line clears and
 // Autopilot starts work again.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert';
 process.env.RELAY_MAIN_CI_POLL_SECONDS = '0';
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert');
-const { relay, makeRepo, removeDir, until, writeAnswers } = require('./helpers.ts');
-const { stateOf } = require('../main-ci.ts');
-const { listOf } = require('../needs-you-plan.ts');
+const { relay, makeRepo, removeDir, until, writeAnswers } = await import('./helpers.ts');
+const { stateOf } = await import('../main-ci.ts');
+const { listOf } = await import('../needs-you-plan.ts');
 
 const RUN = 'https://github.com/acme/widgets/actions/runs/42';
 const run = (o?) => Object.assign({ databaseId: 1, workflowName: 'CI', status: 'completed', conclusion: 'success', url: 'https://github.com/acme/widgets/actions/runs/1', headSha: 'a'.repeat(40), event: 'push', createdAt: '2026-11-20T10:00:00Z' }, o);

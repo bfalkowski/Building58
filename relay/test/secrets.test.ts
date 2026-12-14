@@ -66,10 +66,10 @@ const allowed = {
   'a test value': ['a.js', 'const password = "test-password";\n'],
   'a line marked as a false alarm': ['a.js', 'const password = "' + WORD + '"; // secret-check: allow\n'],
   'room key placeholders': ['a.md', 'RELAY_KEY=<your relay key> bun run relay\nRELAY_KEY=$RELAY_KEY\nRELAY_KEY=\nOFFICE_RELAY_KEY=key-one\n'],
-  'links with placeholders or test keys': ['a.md', 'http://localhost:8787/?channel=office&key=<your RELAY_KEY>\nhttp://x/?key=$(get RELAY_KEY)\nhttp://x/?a=1&key=test-key\nhttp://x/?key=\n'],
+  'links with placeholders or test keys': ['a.md', 'http://localhost:8787/?channel=office&key=<your RELAY_KEY>\nhttp://x/?key=$(get RELAY_KEY)\nhttp://x/?a=1&key=test-key-for-the-relay-tests\nhttp://x/?key=\n'],
   'key fields that are not room keys': ['a.js', "save({ key: 'review-limit', key: 'one shared secret', key: 'workflow-push ' + t, key: 'abcdefghijklmnopqrst' });\n"],
   'YAML placeholders': ['a.yml', 'RELAY_KEY: <your relay key>\nRELAY_KEY: ${RELAY_KEY}\nrelay_key: pick-a-key\nRELAY_KEY:\n'],
-  'capital and spaced placeholders': ['a.md', 'http://x/?KEY=<your key>\nkey = "test-key"\nconst o = { key: `review-limit` };\n'],
+  'capital and spaced placeholders': ['a.md', 'http://x/?KEY=<your key>\nkey = "test-key-for-the-relay-tests"\nconst o = { key: `review-limit` };\n'],
   'a .env.example': ['.env.example', 'A=\n'],
   'an .envrc.example': ['.envrc.example', 'export A=\n']
 };

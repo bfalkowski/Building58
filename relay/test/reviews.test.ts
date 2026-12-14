@@ -1,8 +1,6 @@
 // Which review starts, from office/reviews.js: Get a review on the page, and the relay's automatic
 // reviews. Nothing here runs a browser. relay/test/auto-review.test.ts runs the relay's side.
 import { pageScript } from '../page-script.ts';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 const { manualReview, PR_URL } = pageScript('reviews.js');
@@ -44,7 +42,7 @@ test('only a real PR link counts, and a reviewer is not reviewed', () => {
 
 // ---------- a push to a Dev's PR brings a follow-up review (T-54, step 1) ----------
 const { followUps, followBrief, MAX_AUTO_REVIEWS } = pageScript('reviews.js');
-const { pushedIn } = require('../office-hook.ts');
+const { pushedIn } = await import('../office-hook.ts');
 
 test('the hook tells a git push that may have sent commits from one that did not', () => {
   const sent = { stdout: 'To github.com:o/r.git\n   1234567..89abcde  HEAD -> task/a', stderr: '' };

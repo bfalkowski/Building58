@@ -1,14 +1,12 @@
 // The relay and the room stand apart from the worlds (CLAUDE.md, docs/constitution.md article 13).
 // A world is a folder with a world.json (relay/server.ts, worlds()). No code in relay/, office/ or
 // shared/ names another world, and the relay's startup lines come from the world.json files alone.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-const { relay } = require('./helpers.ts');
+import { relay } from './helpers.ts';
 
 const REPO = path.join(import.meta.dirname, '..', '..');
 const isWorld = (dir) => fs.existsSync(path.join(REPO, dir, 'world.json'));

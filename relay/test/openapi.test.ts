@@ -2,16 +2,14 @@
 // relay/api-routes.json by relay/openapi.ts. These tests keep it true: the file is what the build
 // makes, it is well formed, each route in it answers on a real relay, and real answers fit their
 // schemas (docs/constitution.md, article 15).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import path from 'path';
 import { build, render, VERSION, OUT, PAGE } from '../openapi.ts';
-const { relay, makeRepo, until, sessionToken } = require('./helpers.ts');
+import { relay, makeRepo, until, sessionToken } from './helpers.ts';
 const agentHeaders = (token) => ({ 'X-Office-Token': token });
-const api = require('../api-schemas.ts');
+const api = await import('../api-schemas.ts');
 
 const routes = () => JSON.parse(fs.readFileSync(PAGE, 'utf8'));
 const spec = () => JSON.parse(fs.readFileSync(OUT, 'utf8'));
@@ -93,7 +91,7 @@ test('the relay serves docs/openapi.json, each route in it answers, and a made-u
     : k === 'id' && /terminals\/\{id\}/.test(p) ? '000000000000' : k === 'id' && /rounds\/\{id\}/.test(p) ? '00000000' : sample[k]));
   const ask = async (method, p) => {
     const ac = new AbortController();
-    const r = await fetch(base + p, { method, signal: ac.signal, headers: { Authorization: 'Bearer test-key', 'Content-Type': 'application/json' }, body: method === 'POST' ? '{' : undefined });
+    const r = await fetch(base + p, { method, signal: ac.signal, headers: { Authorization: 'Bearer test-key-for-the-relay-tests', 'Content-Type': 'application/json' }, body: method === 'POST' ? '{' : undefined });
     const type = r.headers.get('content-type') || '';
     const body = type.includes('json') ? await r.json() : null;
     ac.abort();
@@ -147,6 +145,7 @@ test('real answers fit their schemas: tickets, tasks, sessions, the Floor, event
   fit('GET /tasks/{id}', await R.call('GET', '/tasks/' + task.id));
   fit('POST /tasks/{id}/move', await R.call('POST', '/tasks/' + task.id + '/move', { to: 'in_review' }));
   fit('GET /terminals', await R.call('GET', '/terminals'));
+  fit('POST /terminals/{id}/keys-ticket', await R.call('POST', '/terminals/' + task.owner.terminal + '/keys-ticket', {}));
   fit('GET /floor', await R.call('GET', '/floor'));
   fit('GET /metrics', await R.call('GET', '/metrics'));
   fit('POST /jams', await R.call('POST', '/jams', { kind: 'other', fix: 'Fixed by hand.' }));
@@ -154,8 +153,6 @@ test('real answers fit their schemas: tickets, tasks, sessions, the Floor, event
   await R.call('POST', '/events', { events: [{ type: 'worker.doing', who: 'sam' }] });
   const events = fit('GET /events', await R.call('GET', '/events'));
   assert.strictEqual(events.events.length, 1, 'the event posted is in the list');
-  const out = await fetch('http://127.0.0.1:' + R.port + '/sign-out', { method: 'POST' });
-  fit('POST /sign-out', { status: out.status, body: await out.json() });
   const sent = await R.call('POST', '/commands', { action: 'state', wait: false });
   assert.deepStrictEqual([sent.status, sent.body.error], [503, 'no_page'], 'no page is open, so a command cannot be sent');
   assert.deepStrictEqual(wrong, [], 'answers that do not fit their schema');

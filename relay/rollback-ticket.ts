@@ -10,16 +10,15 @@
 // and a link, no key or token) to RELAY_ALERT_URL, once per failed commit across all channels: the record keeps
 // alerted, so a second rollback, a restart or another channel sends no new one. With RELAY_ALERT_URL unset nothing is
 // sent and the ticket is still filed. A failed send is not tried again (relay/alert.ts). Tests: relay/test/rollback-ticket.test.ts.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.ts');
-const tasks = require('./tasks.ts');
-const chat = require('./chat.ts');
 import * as steps from './update-steps.ts';
 import { oneLine } from './clean.ts';
 import { scrub } from './scrub.ts';
 import * as alert from './alert.ts';
+import * as files from './store.ts';
+import * as tasks from './tasks.ts';
+import * as chat from './chat.ts';
+import * as ticketsModule from './tickets.ts';
 
 const FILE = state.file('rollback-tickets.json', 'RELAY_ROLLBACK_TICKETS_FILE');
 const KEEP = 50;
@@ -35,7 +34,7 @@ function save() {
   try { files.save(FILE, recs, { compact: true }); } catch (e) { console.error('Rollback ticket: could not save: ' + e.message); }
 }
 
-const tickets = () => require('./tickets.ts');
+const tickets = () => ticketsModule;
 const short = (sha) => String(sha || '').slice(0, 7);
 const keyOf = (channel, failed) => channel + '\n' + failed;
 

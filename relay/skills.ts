@@ -29,101 +29,19 @@
 // skill set. A run is given one set, and the brief, then the task, name it, so runs can be compared.
 // CLAUDE_CONFIG_DIR moves ~/.claude, as it does for Claude Code. The list is kept until one of those two
 // files changes, so a brief costs two stats.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
+import { ROLES, MODEL, SKILL, STEPS, coded, modelOk, names, skillsOk, migrate, claudeDir, readJson, skillDirs, skillOf, installed, aboutOf } from './skill-names.ts';
+import * as configModule from './config.ts';
+import * as pluginsModule from './plugins.ts';
+import * as chatModule from './chat.ts';
 
-const ROLES = ['lead', 'dev', 'reviewer', 'pm', 'manager', 'coo', 'security'];
-const MODEL = /^[A-Za-z0-9][A-Za-z0-9.[\]-]{0,63}$/;
-const SKILL = /^[A-Za-z0-9][\w.-]{0,63}(:[A-Za-z0-9][\w.-]{0,63})?$/;
-const MAX_SKILLS = 12, MAX_SKILLS_TEXT = 400;
 const FOR = { tdd: 'new behavior, or a bug a test can catch', 'diagnosing-bugs': 'a bug', 'codebase-design': 'a change of structure' };
-const RETRO = { skill: 'retro', plugin: 'mattpocock-skills', when: 'For a pattern ticket (the same jam more than once), run', note: ' on the session logs, and end with proposed checks, rules or brief changes, filed as tickets' };
-const STEPS = {
-  dev: [
-    { skill: 'implement', plugin: 'mattpocock-skills', when: 'For the whole build, run', note: ' (it runs tdd at agreed seams, the full suite at the end)' },
-    { skill: 'tdd', plugin: 'mattpocock-skills', optional: true, when: 'Before you write code, run', note: ' (for a code change)' },
-    { skill: 'diagnosing-bugs', plugin: 'mattpocock-skills', when: 'When a test fails and the cause is not clear, run' },
-    { skill: 'code-review', plugin: 'mattpocock-skills', when: 'Before you open the PR, run', note: ' on your own diff against the ticket and CODING_STANDARDS.md' },
-    { skill: 'blast-radius', plugin: 'pstack', when: 'Before you open the PR, run' },
-    { skill: 'pr', plugin: 'mattpocock-skills', when: 'Before you open the PR, run', note: ' for the PR body' }
-  ],
-  reviewer: [
-    { skill: 'code-review', plugin: 'mattpocock-skills', when: 'Start by running', note: ' with the ticket body as its spec (bun ' + path.join(import.meta.dirname, 'ticket.ts') + ' show, then the number the PR title starts with). Give it this room\'s rules to check: a route change needs its row in relay/api-routes.json and its schema in relay/api-schemas.ts, the PR needs evidence from a real run, and one ticket is one PR' },
-    { skill: 'blast-radius', plugin: 'pstack', when: 'Start by running', note: ' on the diff' }
-  ],
-  pm: [
-    { skill: 'sharpen', plugin: 'pstack', when: 'When you check a ticket, run', note: ' on it' },
-    { skill: 'triage', plugin: 'mattpocock-skills', when: 'On every Triage ticket in the board sort, and before a ticket starts, run' },
-    { skill: 'to-tickets', plugin: 'mattpocock-skills', when: 'When an idea becomes tickets, run', note: ' (file each blocking edge with ticket.ts create --blocked-by or ticket.ts blockers)' },
-    { skill: 'grill-with-docs', plugin: 'mattpocock-skills', when: 'For an idea too big for a few tickets, run', note: ' (put what it would write in the ticket body, not in files)' },
-    { skill: 'to-spec', plugin: 'mattpocock-skills', when: 'For an idea too big for a few tickets, run' }
-  ],
-  lead: [{ skill: 'recall', plugin: 'pstack', when: 'At the start of each look, run' }, RETRO],
-  manager: [RETRO]
-};
-const coded = (role) => (STEPS[role] || []).filter((st) => !st.optional).map((st) => st.plugin + ':' + st.skill);
 const LINE = { dev: 'the PR body', reviewer: 'each review comment' };
 const SELF_REVIEW = ' Fix what it finds. Start another PR body line "Self-review: " with what you checked and fixed, or "nothing found".';
 
-const modelOk = (v) => typeof v === 'string' && (v === '' || MODEL.test(v));
-function names(v) {
-  if (typeof v !== 'string' || v.length > MAX_SKILLS_TEXT) return null;
-  const out = v.split(/[\s,]+/).filter(Boolean);
-  if (out.length > MAX_SKILLS || !out.every((n) => SKILL.test(n))) return null;
-  return [...new Set(out)];
-}
-const skillsOk = (v) => names(v) !== null;
-const wanted = (role) => [...new Set([...coded(role), ...(names(require('./config.ts').get(role + 'ExtraSkills')) || [])])];
-function migrate(role, old) {
-  const have = new Set(coded(role));
-  return (names(old) || []).filter((n) => !have.has(n)).join(', ');
-}
+const wanted = (role) => [...new Set([...coded(role), ...(names(configModule.get(role + 'ExtraSkills')) || [])])];
 
-const claudeDir = () => process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
-const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
-const mtime = (f) => { try { return fs.statSync(f).mtimeMs; } catch (e) { return 0; } };
-
-function skillDirs(dir, depth) {
-  let entries;
-  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return []; }
-  if (entries.some((e) => e.isFile() && e.name === 'SKILL.md')) return [dir];
-  if (!depth) return [];
-  return entries.filter((e) => e.isDirectory()).flatMap((e) => skillDirs(path.join(dir, e.name), depth - 1));
-}
-function skillOf(dir) {
-  let head = '';
-  try { head = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8').slice(0, 4000); } catch (e) { /* a folder with no readable SKILL.md */ }
-  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(head);
-  const field = (k) => { const m = front && new RegExp('^' + k + ':\\s*(.+)$', 'm').exec(front[1]); return m ? m[1].trim().replace(/^["']|["']$/g, '') : null; };
-  return { name: field('name') || path.basename(dir), manual: field('disable-model-invocation') === 'true', file: path.resolve(dir, 'SKILL.md') };
-}
-
-let cache = { key: null, skills: new Map(), plugins: new Map() };
-function installed() {
-  const dir = claudeDir(), list = path.join(dir, 'plugins', 'installed_plugins.json'), settings = path.join(dir, 'settings.json');
-  const key = dir + ' ' + mtime(list) + ' ' + mtime(settings);
-  if (cache.key === key) return cache;
-  const skills = new Map(), plugins = new Map();
-  const all = (readJson(list) || {}).plugins || {};
-  const enabled = (readJson(settings) || {}).enabledPlugins || {};
-  for (const [id, raw] of Object.entries(all)) {
-    if (enabled[id] === false) continue;
-    const plugin = id.split('@')[0];
-    for (const at of [].concat(raw)) {
-      if (!at || typeof at.installPath !== 'string') continue;
-      plugins.set(plugin, id);
-      for (const d of skillDirs(path.join(at.installPath, 'skills'), 3)) {
-        const s = skillOf(d);
-        skills.set(plugin + ':' + s.name, { manual: s.manual, file: s.file });
-      }
-    }
-  }
-  cache = { key, skills, plugins };
-  return cache;
-}
 
 function repoSkills(repo) {
   const out = new Map();
@@ -156,8 +74,6 @@ function setFor(repo, want) {
   return { name, steps: name === BUILT_IN ? {} : sets[name] };
 }
 
-const state = (n) => { const s = installed().skills.get(n); return { name: n, installed: !!s || !n.includes(':'), manual: !!(s && s.manual) }; };
-const aboutOf = (role) => (v) => ({ skills: (names(v) || []).map(state), coded: coded(role).map(state) });
 
 const IMPLEMENT = 'mattpocock-skills:implement', TO_TICKETS = 'mattpocock-skills:to-tickets', TRIAGE = 'mattpocock-skills:triage', RETRO_SKILL = 'mattpocock-skills:retro', REVIEW = 'mattpocock-skills:code-review', TDD = 'mattpocock-skills:tdd';
 const FIX_KINDS = ['bug', 'flaky', 'jam'];
@@ -172,7 +88,7 @@ function slash(role, full, opts?) {
 }
 const startWith = (name, text) => (name ? '/' + name + ' ' : '') + text;
 
-function brief(role, opts) {
+function brief(role, opts?) {
   const { repo, set, started, without } = opts || {};
   const here = repoSkills(repo);
   const have = new Map([...installed().skills, ...here]);
@@ -210,14 +126,16 @@ function missingText() {
   const { skills, plugins } = installed();
   const missing = [...new Set(ROLES.flatMap(wanted))].filter((n) => n.includes(':') && !skills.has(n)).sort();
   if (!missing.length) return '';
-  const pins = require('./plugins.ts').list();
-  const how = [...new Set(missing.map((n) => n.includes(':') ? n.split(':')[0] : null).filter((p) => p && !plugins.has(p)))].map((p) => {
+  const pins = pluginsModule.list(), removed = pluginsModule.removedIn(claudeDir()).filter((r) => !plugins.has(r.id.split('@')[0]));
+  const gone = new Set(removed.map((r) => r.id.split('@')[0]));
+  const how = [...new Set(missing.map((n) => n.includes(':') ? n.split(':')[0] : null).filter((p) => p && !plugins.has(p) && !gone.has(p)))].map((p) => {
     const k = pins.plugins.find((x) => x.name === p);
     if (!k) return '/plugin install ' + p;
     const add = k.marketplace !== 'claude-plugins-official' && pins.marketplaces[k.marketplace];
     return (add ? '/plugin marketplace add ' + add + ', then ' : '') + '/plugin install ' + p + '@' + k.marketplace;
   });
-  const fix = how.length ? ' To install, type in Claude Code: ' + how.join('; ') + '.' : ' Their plugins are installed, so update them, or take the names off the list.';
+  const fix = (how.length ? ' To install, type in Claude Code: ' + how.join('; ') + '.' : removed.length ? '' : ' Their plugins are installed, so update them, or take the names off the list.') +
+    (removed.length ? ' The room removed ' + removed.map((r) => r.id).join(', ') + ', since the marketplace serves another commit than plugins.json pins: a pull request that moves the pin brings it back.' : '');
   const head = 'Skills in Settings that are not installed, so briefs leave them out and sessions carry on without them.' + fix + ' Missing: ';
   let shown = missing.join(', ');
   for (let n = missing.length - 1; head.length + shown.length > 490 && n > 0; n--) shown = missing.slice(0, n).join(', ') + ' and ' + (missing.length - n) + ' more';
@@ -227,22 +145,23 @@ const inContainer = () => (process.env.RELAY_IN_CONTAINER ? process.env.RELAY_IN
 
 function lacking() {
   if (process.env.RELAY_NEEDS_SKILLS === '0') return null;
-  const pl = require('./plugins.ts');
+  const pl = pluginsModule;
   const { skills: have, plugins } = installed(), dir = claudeDir();
   const roles = ROLES.map((role) => ({ role, names: wanted(role).filter((n) => n.includes(':') && !have.has(n)) })).filter((r) => r.names.length);
   const pins = pl.list().plugins;
   const need = [...new Set(roles.flatMap((r) => r.names.map((n) => (n.includes(':') ? n.split(':')[0] : null))).filter((p) => p && !plugins.has(p)))]
     .map((p) => { const k = pins.find((x) => x.name === p); return k ? pl.idOf(k) : p; });
-  const differs = pl.differs(pl.installedIn(dir));
-  if (!roles.length && !differs.length) return null;
-  return { roles, commands: pl.commands(need, pl.knownMarkets(dir), inContainer()), differs };
+  const differs = pl.differs(pl.installedIn(dir)), removed = pl.removedIn(dir).filter((r) => !plugins.has(r.id.split('@')[0]));
+  if (!roles.length && !differs.length && !removed.length) return null;
+  const off = new Set(removed.map((r) => r.id));
+  return { roles, commands: pl.commands(need.filter((id) => !off.has(id)), pl.knownMarkets(dir), inContainer()), differs, removed };
 }
 const said = new Map();
 function notice(channel) {
   const text = missingText();
   if (!text || said.get(channel) === text) return;
   said.set(channel, text);
-  try { require('./chat.ts').announce(channel, text); } catch (e) { console.error('Could not say which skills are missing: ' + e.message); }
+  try { chatModule.announce(channel, text); } catch (e) { console.error('Could not say which skills are missing: ' + e.message); }
 }
 
 function roleOf(body, own, lead) {
@@ -253,10 +172,10 @@ function roleOf(body, own, lead) {
 }
 function modelArgs(role) {
   if (!role) return [];
-  const m = require('./config.ts').get(role + 'Model');
+  const m = configModule.get(role + 'Model');
   return m && MODEL.test(m) ? ['--model', m] : [];
 }
 
-const setName = (repo, set) => setFor(repo, set).name;
+const setName = (repo, set?) => setFor(repo, set).name;
 
 export { REVIEW, TDD, FIX_KINDS, IMPLEMENT, TO_TICKETS, TRIAGE, RETRO_SKILL, slash, startWith, BUILT_IN, repoSkills, repoSets, setName, STEPS, coded, wanted, migrate, ROLES, MODEL, modelOk, skillsOk, names, installed, aboutOf, brief, missingText, lacking, notice, roleOf, modelArgs };

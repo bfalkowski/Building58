@@ -139,7 +139,7 @@ test('a PR opened while the relay is down gets its first review once it is back'
   assert.strictEqual((await R.call('POST', '/tickets', { title: 'Work in widgets', repo })).status, 201);
   await R.kill();
   // As the hook queues it for a session started by hand: with the key, for this relay's port.
-  queue.append(path.join(home, '.office-world'), { to: 'http://127.0.0.1:' + port + '/channels/t/commands', auth: queue.hash('test-key'),
+  queue.append(path.join(home, '.office-world'), { to: 'http://127.0.0.1:' + port + '/channels/t/commands', auth: queue.hash('test-key-for-the-relay-tests'),
     event: { hook_event_name: 'PostToolUse', session_id: 'by-hand-0001', tool_name: 'Bash', pr_url: pr, cwd: repo, at: Date.now() } });
   R = await relay({}, home, { autoReview: true, port });
   const reviewer = await until(async () => (await R.call('GET', '/terminals')).body.terminals.find((x) => x.role === 'reviewer' && x.pr === pr), 'the first review');

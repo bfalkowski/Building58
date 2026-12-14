@@ -47,7 +47,7 @@
 // queue removed it: the task goes back to in_review with the reason, its Dev is told which check failed in the group, and the PR is not queued again
 // until it has new commits. When gh cannot say whether it is in the queue, the PR waits queued and is not counted. relay/test/autopilot-queue.test.ts checks it.
 // It merges at most MAX_MERGES_A_DAY PRs a day, and never one that changes CLAUDE.md or the
-// constitution. After a merge it pulls main into the relay's folder (relay/update.ts), which
+// constitution, or, in the relay's own repo, the room's setup (relay/setup-files.ts). After a merge it pulls main into the relay's folder (relay/update.ts), which
 // restarts the relay once no session is busy if relay files changed. While that update waits, Autopilot
 // starts no new task, so the quiet moment comes. Its other work goes on, and it stops all of it once the restart begins.
 // A task whose Dev or reviewer is stuck (stalled below) goes to Waiting on you, its session left running
@@ -58,8 +58,6 @@
 //
 // What it keeps (the switch, the verdicts, the day's merges, and one run record for each ticket it starts,
 // relay/autopilot-runs.ts) is in RELAY_AUTOPILOT_FILE, so a restart keeps it.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import { execFile } from 'child_process';
 import { mergedMain, holdsAll, withHead, headsSince } from './merged-main.ts';
@@ -83,6 +81,7 @@ import * as pause from './pause.ts';
 import * as delivery from './delivery.ts';
 import { claim } from './lockfile.ts';
 import * as plan from './autopilot-plan.ts';
+import * as setupFiles from './setup-files.ts';
 import * as roundGate from './round-gate.ts';
 import * as floor from './floor.ts';
 import * as chat from './chat.ts';
@@ -97,6 +96,8 @@ import * as pipeline from './pipeline.ts';
 import * as noCheckRun from './no-check.ts';
 import { oneLine } from './clean.ts';
 import * as conflictText from './conflict-text.ts';
+import * as pmCheckModule from './pm-check.ts';
+import * as failuresModule from './failures.ts';
 
 const FILE = state.file('autopilot.json', 'RELAY_AUTOPILOT_FILE');
 import * as ghDoor from './gh.ts';
@@ -106,6 +107,8 @@ import * as config from './config.ts';
 import * as exhibit from './exhibit.ts';
 import * as pmCheck from './pm-check.ts';
 import * as jams from './jams.ts';
+import { localOnly } from './local-only.ts';
+import * as hooks from './hooks.ts';
 const AT_ONCE = () => config.get('autopilotAtOnce');
 const MAX_ROUNDS = () => config.get('maxAutoReviews'), MAX_MERGES_A_DAY = () => config.get('autopilotMerges'), MAIN_MERGES = () => config.get('autopilotMainMerges');
 const NOTES_KEPT = 30;
@@ -139,7 +142,7 @@ function track(channel, task) {
   if (changed) save();
   return run;
 }
-tasks.onRemove((channel, task) => {
+hooks.taskRemoved((channel, task) => {
   const run = track(channel, task);
   if (run && runs.keepMoves(run, task)) save();
 });
@@ -167,7 +170,7 @@ const verdictAsk = () => ' Mark each finding blocking, fix now or follow-up. Blo
   'Before you post, run bun ' + JSON.stringify(tickets.CLI) + ' verdict merge only if no finding is blocking or fix now, or verdict fix if one is, so the Dev fixes it in this PR. Then post. ' +
   'Post one comment that starts with the line ## Review of <the commit you read>, says what you checked, and has a line Verdict: merge or Verdict: fix that matches the command. ' +
   'Post it with gh pr comment <PR> --body-file - and the text in a quoted heredoc (<<\'EOF\'), never with --body -, which posts a dash. A comment with no verdict line or no words does not count as a review, and the room starts the review again.';
-reviews.useAutopilot({ owed: (channel) => !!owedFirst.canStart(tasks.list(channel).filter((t) => open(channel, t))), follows: isOn, ask: () => verdictAsk(), verdictOf: (channel, pr) => verdictOf(channel, pr),
+hooks.autopilotView({ owed: (channel) => !!owedFirst.canStart(tasks.list(channel).filter((t) => open(channel, t))), follows: isOn, ask: () => verdictAsk(), verdictOf: (channel, pr) => verdictOf(channel, pr),
   gateNote: (channel, pr) => gateNote(channel, pr), since: (channel, pr) => { const r = isOn(channel) && chOf(channel).prs[pr]; const v = r && postedOf(r).slice(-1)[0]; return v ? v.commit : null; },
   freed: (channel, pr, text) => {
     const task = tasks.list(channel).find((x) => x.pr === pr);
@@ -204,7 +207,7 @@ const gateKey = (pr, id) => 'gate ' + pr + ' ' + id;
 const GATE_KEEP = 12 * 60 * 60 * 1000;
 function askGate(channel, pr, v, f) {
   const text = roundGate.askText(tickets.CLI, pr, f, v.gate.round);
-  const to = f.tag === 'functional' ? require('./pm-check.ts').seat(channel) : { lead: true };
+  const to = f.tag === 'functional' ? pmCheckModule.seat(channel) : { lead: true };
   if (!to) return;
   delivery.save(channel, Object.assign({ key: gateKey(pr, f.id), text, expiresAt: Date.now() + GATE_KEEP }, to.lead ? { to: 'lead' } : { terminal: to.id, sessionId: to.sessionId }));
   v.gate.asked[f.id] = true; save();
@@ -284,8 +287,8 @@ async function judgePost(channel, t) {
   prComments.reviewPosted(channel, pr, url);
   reviews.reviewCounted(channel, pr);
 }
-terminal.onReviewPosted((channel, t) => { checking.set(t.sessionId, judgePost(channel, t).finally(() => checking.delete(t.sessionId))); });
-terminal.onReviewDone(async (channel, t) => {
+hooks.reviewPosted((channel, t) => { checking.set(t.sessionId, judgePost(channel, t).finally(() => checking.delete(t.sessionId))); });
+hooks.reviewDone(async (channel, t) => {
   await checking.get(t.sessionId);
   const rec = chOf(channel).prs[t.reviewOf];
   if (rec && rec.verdicts.some((x) => x.sessionId === t.sessionId && x.posted)) return;
@@ -294,7 +297,7 @@ terminal.onReviewDone(async (channel, t) => {
   faults.delete(t.sessionId);
   note(channel, plan.emptyNote(number(t.reviewOf), fault, again));
 });
-terminal.onReviewBack((channel, t) => {
+hooks.reviewBack((channel, t) => {
   const rec = chOf(channel).prs[t.reviewOf], v = rec && rec.verdicts.find((x) => x.sessionId === t.sessionId && x.posted);
   if (v) terminal.reviewFound(channel, t, v.posted);
 });
@@ -321,7 +324,7 @@ async function findPost(channel, pr, v, t) {
     console.error('Could not look on ' + pr + ' for its review: ' + e.message);
   } finally { looking.delete(v.sessionId); }
 }
-terminal.onReviewTurnEnd((channel, t) => findPost(channel, t.reviewOf, unposted(chOf(channel).prs[t.reviewOf], t), t));
+hooks.reviewTurnEnd((channel, t) => findPost(channel, t.reviewOf, unposted(chOf(channel).prs[t.reviewOf], t), t));
 const LATE_MS = Number(process.env.RELAY_AUTOPILOT_LATE_MS) || 5 * 60 * 1000, LATE_EVERY_MS = Math.min(LATE_MS, 3 * 60 * 1000);
 let lateAt = 0;
 async function findLatePosts() {
@@ -346,7 +349,7 @@ function postOf(channel, v) {
   const t = terminal.all(channel).find((x) => x.sessionId === v.sessionId && x.posted);
   return t ? t.posted.url : null;
 }
-prComments.useVerdicts((channel, pr, items) => {
+hooks.prVerdicts((channel, pr, items) => {
   const r = store[channel] && store[channel].prs[pr];
   if (!r || !items.length) return null;
   const covers = (v, item) => {
@@ -359,26 +362,26 @@ prComments.useVerdicts((channel, pr, items) => {
   const kindOf = (item) => { const v = r.verdicts.slice().reverse().find((x) => covers(x, item)); return v ? roundGate.gatedVerdict(v, Date.now()).kind : null; };
   return items.every((item) => kindOf(item) === 'merge') ? 'merge' : null;
 });
-prComments.useGates((channel, pr) => {
+hooks.prGates((channel, pr) => {
   const r = store[channel] && store[channel].prs[pr], v = r && postedOf(r).slice(-1)[0];
   return !!(v && v.gate && v.kind === 'fix' && !v.gate.settled && gateOfVerdict(v, Date.now()).open.length);
 });
-prComments.useHolds((channel, task, url) => {
+hooks.prHolds((channel, task, url) => {
   if (!mineTask(task) || task.state === 'done' || !task.pr) return;
   const rec = recOf(channel, task.pr);
   if (rec.handedOver) return;
   const v = rec.verdicts.filter((x) => postOf(channel, x)).pop();
   handOver(channel, task, rec, 'Its Dev says a finding the review marked non-blocking is a bug: ' + url, 'dev-says-bug', v ? v.commit : null);
 });
-prComments.useUnlisted((channel, task, why) => {
+hooks.prUnlisted((channel, task, why) => {
   if (!mineTask(task) || task.state === 'done' || !task.pr) return;
   const rec = recOf(channel, task.pr);
   if (rec.handedOver) return;
   const v = rec.verdicts.filter((x) => postOf(channel, x)).pop();
   handOver(channel, task, rec, why, 'review-unlisted', v ? v.commit : null);
 });
-prComments.useHandOvers((channel, task) => !!deskOf(channel, task).handedOver);
-tickets.onFiled((channel, ticket, agent, at) => {
+hooks.prHandOvers((channel, task) => !!deskOf(channel, task).handedOver);
+hooks.ticketFiled((channel, ticket, agent, at) => {
   if (!ticket || ticket.kind !== 'bug' || !store[channel] || !store[channel].runs) return;
   const text = String(ticket.title || '') + '\n' + String(ticket.body || '');
   let changed = false;
@@ -528,7 +531,7 @@ async function follow(channel, task) {
   if (!isOn(channel)) return;
   if (got.pr.state === 'MERGED') { markDone(channel, task); return; }
   if (got.pr.state !== 'OPEN') return;
-  const locked = plan.lockedOf(got.files);
+  const locked = plan.lockedOf(got.files, ownRepo(task));
   if (!locked.length) { giveBackUnlocked(channel, task, rec); return; }
   const f = forPersonMerge(channel, task, rec, got.pr, locked);
   if (f.why !== rec.handedOver) {
@@ -573,7 +576,7 @@ async function lookAtPersons(channel, task) {
   if (!got || !isOn(channel) || got.pr.state !== 'OPEN') return;
   const { pr, files } = got;
   const v = latest(rec);
-  const d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr), plan.baseOf(task)), pr.headRefOid, dev);
+  const d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)), pr.headRefOid, dev);
   if (task.bringBack && !(d.act === 'bring-back' && d.for === 'fix')) { delete task.bringBack; tasks.save(); }
   if (d.act === 'bring-back' && ['fix', 'conflict'].includes(d.for)) await bringBack(channel, task, rec, d, d.for === 'fix' ? v.commit : pr.headRefOid, pr);
 }
@@ -595,10 +598,10 @@ async function lookAt(channel, task) {
   if (pr.state === 'OPEN' && rec.mergedHead === pr.headRefOid) { rec.why = 'Merged, but GitHub still shows the PR open.'; rec.act = 'wait'; return; }
   if (await noCheck(channel, task, rec, pr)) return;
   const v = latest(rec);
-  let d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr), plan.baseOf(task)), pr.headRefOid, dev);
+  let d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)), pr.headRefOid, dev);
   if (d.act === 'merge') {
     const ex = await exhibitOf(task, pr);
-    if (ex !== undefined) d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, ex, reviews.noReview(channel, task.pr), plan.baseOf(task)), pr.headRefOid, dev);
+    if (ex !== undefined) d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, ex, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)), pr.headRefOid, dev);
   }
   rec.why = d.why; rec.act = d.act;
   if (task.bringBack && !(d.act === 'bring-back' && d.for === 'fix')) { delete task.bringBack; tasks.save(); }
@@ -623,7 +626,7 @@ async function lookAt(channel, task) {
     const again = await ghDoor.pr(task.pr, task.repo, { fresh: true, reserve: true }).catch((e) => ({ failed: e.message }));
     if (again.failed) { rec.why = 'Ready to merge, but gh could not read the PR again just before: ' + again.failed; rec.act = 'wait'; return; }
     const lastEx = await exhibitOf(task, again);
-    const last = mergeTest(channel, task, rec, (x, gone) => plan.forPr(again, files, x, roundsOf(rec), MAX_ROUNDS(), gone, lastEx, reviews.noReview(channel, task.pr), plan.baseOf(task)), again.headRefOid);
+    const last = mergeTest(channel, task, rec, (x, gone) => plan.forPr(again, files, x, roundsOf(rec), MAX_ROUNDS(), gone, lastEx, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)), again.headRefOid);
     if (last.act !== 'merge') { rec.why = last.why; rec.act = last.act; return; }
     try { await gh(['pr', 'merge', task.pr, '--merge', '--match-head-commit', pr.headRefOid], task.repo); } catch (e) {
       const now = await ghDoor.pr(task.pr, task.repo, { fresh: true, reserve: true }).catch(() => null);
@@ -637,11 +640,12 @@ async function lookAt(channel, task) {
   } else if (d.act === 'conflict') await askToMergeMain(channel, task, rec, pr, dev);
   else if (d.act === 'bring-back') await bringBack(channel, task, rec, d, d.for === 'fix' ? v.commit : pr.headRefOid, pr);
   else if (d.act === 'person' && d.reason === 'protected-file') {
-    const f = forPersonMerge(channel, task, rec, pr, plan.lockedOf(files));
+    const f = forPersonMerge(channel, task, rec, pr, plan.lockedOf(files, ownRepo(task)));
     handOver(channel, task, rec, f.why, d.reason, pr.headRefOid);
     readyNow(channel, task, rec, f);
   } else if (d.act === 'person') handOver(channel, task, rec, d.why, d.reason, (v && v.commit) || pr.headRefOid);
 }
+const ownRepo = (task) => setupFiles.ownRepo(task.repo);
 const CONFLICT_KEY = (task) => 'autopilot-conflict ' + task.pr;
 const mergeBase = (task) => ' ' + conflictText.STEPS(plan.baseOf(task)) + ' A follow-up review checks how you resolved it.';
 async function conflictAsk(channel, task, rec, pr, dev?) {
@@ -1027,7 +1031,7 @@ function view(channel) {
 }
 async function handle(req, res, channel, rest, rctx) {
   if (!/^\/autopilot(\/|$)/.test(rest)) return false;
-  const deny = terminal.localOnly(req, rctx.port);
+  const deny = localOnly(req, rctx.port);
   if (deny) { rctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { rctx.problem(res, 404, 'terminal_off', 'Autopilot needs the terminal. Start the relay with bun run office.'); return true; }
   if (rest === '/autopilot/verdict' && req.method === 'POST') {
@@ -1127,8 +1131,8 @@ function logRefusals() {
     }
   }
 }
-tasks.events.on('state', (channel, task) => holdPushes(channel, task));
-tasks.events.on('pr', (channel, task) => holdPushes(channel, task));
+hooks.taskEvents.on('state', (channel, task) => holdPushes(channel, task));
+hooks.taskEvents.on('pr', (channel, task) => holdPushes(channel, task));
 pipeline.onClosed((pr) => { for (const channel of tasks.channels()) for (const task of tasks.list(channel)) if (task.pr === pr) holdPushes(channel, task); });
 
 function begin(relayCtx) {
@@ -1161,8 +1165,8 @@ function handedReasonFor(channel, task) {
 }
 
 const LEAD_KEEPS = 'stop a session the Floor calls safe to stop, move a task to Done once its PR has merged, and ask the relay to review a task\'s PR';
-function leadRefusal(channel, to, merged, command) {
-  if (command) return config.get('leadUnstick') ? null : [403, { ok: false, error: 'forbidden', message: require('./failures.ts').NOT_ON + ' Until then ' + command + ' is the person\'s.' }];
+function leadRefusal(channel, to, merged, command?) {
+  if (command) return config.get('leadUnstick') ? null : [403, { ok: false, error: 'forbidden', message: failuresModule.NOT_ON + ' Until then ' + command + ' is the person\'s.' }];
   if (!isOn(channel) || (to === 'done' && merged)) return null;
   return [403, { ok: false, error: 'autopilot', message: 'Autopilot is on, so only the relay starts and merges work. The Lead keeps three rights: ' + LEAD_KEEPS + '. ' +
     (to === 'done' ? 'The relay has not seen this PR merge, so it stays where it is.' : 'Leave this to Autopilot, or tell the person.') }];

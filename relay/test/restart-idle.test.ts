@@ -2,16 +2,14 @@
 // hook (T-236). Before, the new relay set it to the moment of the restart, so an idle Dev looked as if
 // it had just acted: the Floor's minutes since its hook, the liveness time that Autopilot's stall check
 // reads, and the no-PR park reason ("idle for N minutes") all counted from the restart.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep, until } = require('./helpers.ts');
-const { livenessOf } = require('../liveness.ts');
-const { noPrWhy } = require('../nudge.ts');
+import { relay, makeRepo, sleep, until } from './helpers.ts';
+import { livenessOf } from '../liveness.ts';
+import { noPrWhy } from '../nudge.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const commit = (cwd, file, text, message) => {

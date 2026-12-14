@@ -14,30 +14,32 @@
 // error after a move names it too. A copy with no hash and no ref: line is kept. It and any other bad ref are
 // named, with their file, in the error the review gives.
 // Like the terminal, this answers only the room page on this machine, while RELAY_TERMINAL=1.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFile } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import * as state from './state.ts';
 import * as files from './store.ts';
-const terminal = require('./terminal.ts');
 import * as delivery from './delivery.ts';
-const tasks = require('./tasks.ts');
 import { mending, batchSsh } from './ref-mend.ts';
-const { serial } = require('./repo-lock.ts');
-const gh = require('./gh.ts');
 import { oneLine } from './clean.ts';
-const { git, linkModules, writeStubEnv, mainCheckout } = tasks;
+import * as terminal from './terminal.ts';
+import * as tasks from './tasks.ts';
+import { serial } from './repo-lock.ts';
+import * as gh from './gh.ts';
+import * as ticketsModule from './tickets.ts';
+import * as skillsModule from './skills.ts';
+import * as rulesModule from './rules.ts';
 import * as worktrees from './worktrees.ts';
 import * as history from './ticket-history.ts';
 import { claim } from './lockfile.ts';
+import * as hooks from './hooks.ts';
+import { localOnly } from './local-only.ts';
+import { git, linkModules, writeStubEnv, mainCheckout } from './tasks.ts';
 
 const FILE = state.file('checkouts.json', 'RELAY_CHECKOUTS_FILE');
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;
 const OLD_NAME_FOLLOWS = /^[RC]/;
-const { MAX_PROMPT } = terminal;
 
 const ownsFile = claim(FILE);
 let store = {};
@@ -163,7 +165,7 @@ async function sourceFor(folder, owner, name) {
 const ROOM = path.join(import.meta.dirname, '..');
 const isCloneOf = async (top, owner, name) => !!(top && ((await sourceFor(top, owner, name)) || {}).remote);
 async function roomCloneOf(channel, owner, name) {
-  const tickets = await require('./tickets.ts').listAll(channel).catch(() => []);
+  const tickets = await ticketsModule.listAll(channel).catch(() => []);
   for (const folder of new Set([ROOM].concat(tickets.map((t) => t.repo).filter(Boolean)))) {
     const top = fs.existsSync(folder) && await git(folder, ['rev-parse', '--show-toplevel']).catch(() => null);
     if (await isCloneOf(top, owner, name)) return top;
@@ -244,9 +246,8 @@ async function forWorker(c, top) {
   await serial(c.repo, () => git(c.repo, ['worktree', 'add', '-b', c.branch, c.path, c.commit]));
   return null;
 }
-let reviewSeen = null;
-const onReview = (fn) => { reviewSeen = fn; };
-let askOf: Function = () => '';
+const onReview = hooks.reviewSeen;
+let askOf: Function = (channel) => hooks.autopilotView.fn.ask(channel);
 const useAsk = (fn) => { askOf = fn; };
 let making = 0;
 async function create(channel, body, ctx, ask?) {
@@ -258,7 +259,7 @@ async function make(channel, body, ctx, ask?) {
   const prompt = body.prompt ? String(body.prompt) : '';
   const unlessAt = /^[0-9a-f]{40}$/.test(String(body.unlessAt || '')) ? String(body.unlessAt) : null;
   if (pr && !PR_URL.test(pr)) return [400, { ok: false, error: 'bad_pr', message: 'A PR link looks like https://github.com/owner/repo/pull/1.' }];
-  if (prompt.length > MAX_PROMPT) return [400, { ok: false, error: 'bad_prompt', message: 'Keep the prompt to ' + MAX_PROMPT + ' characters.' }];
+  if (prompt.length > terminal.MAX_PROMPT) return [400, { ok: false, error: 'bad_prompt', message: 'Keep the prompt to ' + terminal.MAX_PROMPT + ' characters.' }];
   const size = { cols: body.cols, rows: body.rows };
   const here = await git(from, ['rev-parse', '--show-toplevel']).catch(() => null);
   const top = pr ? await reviewTop(channel, here, from, pr, ctx.log) : here;
@@ -288,11 +289,11 @@ async function make(channel, body, ctx, ask?) {
   }
   listOf(channel).push(c);
   save();
-  if (pr && reviewSeen) reviewSeen(channel, pr, c.commit, started.body.id);
+  if (pr && hooks.reviewSeen.fn) hooks.reviewSeen.fn(channel, pr, c.commit, started.body.id);
   if (pr) noteReviewer(channel, pr, started.body.id, body.by === 'Lead' ? 'Lead' : body.auto ? 'automatic review' : 'you');
-  const skills = require('./skills.ts');
+  const skills = skillsModule;
   const first = pr ? skills.slash('reviewer', skills.REVIEW, { repo: top, any: true }) : null;
-  const typed = prompt && pr ? skills.startWith(first, prompt + skills.brief('reviewer', { repo: top, started: first }).trimEnd() + require('./rules.ts').brief().trimEnd() + (ask ? askOf(channel) : '')) : prompt;
+  const typed = prompt && pr ? skills.startWith(first, prompt + skills.brief('reviewer', { repo: top, started: first }).trimEnd() + rulesModule.brief().trimEnd() + (ask ? askOf(channel) : '')) : prompt;
   if (typed) delivery.promptOnce(channel, started.body.id, typed, (problem) => { if (problem) ctx.log('The review of ' + pr + ' did not get its prompt: ' + problem); });
   return [201, Object.assign({}, started.body, { checkout: view(channel, c) })];
 }
@@ -362,7 +363,7 @@ const clean = (channel, c, body) => inTurn(c, async () => {
 async function handle(req, res, channel, rest, ctx) {
   const route = rest.match(/^\/checkouts(?:\/([0-9a-f]{6})\/(clean))?$/);
   if (!route) { if (!/^\/checkouts(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown checkout route.'); return true; }
-  const deny = terminal.localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'Checkouts need the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
   const [, id] = route;

@@ -13,8 +13,6 @@
 // worker keeps its checkout and branch, so Bring back returns it.
 //
 // Like the terminal, this answers only the room page and the sessions on this machine.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import * as terminal from './terminal.ts';
 import * as tasks from './tasks.ts';
@@ -29,9 +27,20 @@ import { deskOf, pairReviewers, samePr } from './desk.ts';
 import { livenessOf, jobWords, stuckJobsOf, stuckJobWords } from './liveness.ts';
 import { tiredOf } from './lead-tired.ts';
 import * as mergeHold from './merge-hold.ts';
+import * as pipelineModule from './pipeline.ts';
+import * as reviewsModule from './reviews.ts';
+import * as autopilotModule from './autopilot.ts';
+import * as prWatchModule from './pr-watch.ts';
+import * as pmTrustModule from './pm-trust.ts';
+import * as pmSortModule from './pm-sort.ts';
+import * as needsYouModule from './needs-you.ts';
+import * as stuckJobsModule from './stuck-jobs.ts';
+import * as icloudCopiesModule from './icloud-copies.ts';
+import * as managerWatchModule from './manager-watch.ts';
 const { holdOf } = mergeHold;
 
 import * as config from './config.ts';
+import { localOnly } from './local-only.ts';
 const LEAD_STOPS = () => config.get('leadStops');
 const STOP_LIMIT = () => config.get('leadStopLimit');
 const HOUR = 60 * 60 * 1000;
@@ -82,10 +91,10 @@ function deskFor(channel, t, task, work, verdict, now, needs) {
     t, role, work, now, verdict,
     task: shown && Object.assign({}, shown, { pipeline: pipe }, needs ? needs.get(shown.id) || { needsYou: null, reviewRuns: false } : null),
     pipeline: pipe,
-    failed: pipe && pipe.state === 'red' ? ((require('./pipeline.ts').of(pr) || {}).failed || []).map((f) => f.name) : [],
-    review: pr ? require('./reviews.ts').deskOf(channel, pr) : null,
+    failed: pipe && pipe.state === 'red' ? ((pipelineModule.of(pr) || {}).failed || []).map((f) => f.name) : [],
+    review: pr ? reviewsModule.deskOf(channel, pr) : null,
     reviewing: !!reviewer,
-    autopilot: shown ? require('./autopilot.ts').deskOf(channel, shown) : null,
+    autopilot: shown ? autopilotModule.deskOf(channel, shown) : null,
     leadMerges: !!(lead && lead.merge),
     merged: !!pr && merged(channel, pr),
     pmIdle: stuck.list(channel).some((i) => i.id === 'idle-pm ' + t.id),
@@ -118,7 +127,7 @@ function rowOf(channel, t, task, now, needs) {
     desk: deskFor(channel, t, task, work, verdict, now, needs),
     tired: t.lead ? tiredOf(t) : null,
     mergeHold: mergeHoldOf(channel, t, task, now),
-    waitsOn: roleOf(t) === 'Dev' && task ? require('./pr-watch.ts').lineOf(channel, task, now) : null,
+    waitsOn: roleOf(t) === 'Dev' && task ? prWatchModule.lineOf(channel, task, now) : null,
   };
 }
 function mergeHoldOf(channel, t, task, now) {
@@ -137,12 +146,12 @@ function taskFinder(channel) {
   const taskList = tasks.list(channel);
   return (t) => (t.task && taskList.find((x) => x.id === t.task)) || taskList.find((x) => x.owner && x.owner.terminal === t.id) || null;
 }
-function pmOf(now) {
-  const trust = require('./pm-trust.ts'), at = require('./pm-sort.ts').nextAt(now);
+function pmOf() {
+  const trust = pmTrustModule, at = pmSortModule.nextAt();
   return { trust: trust.level(), trustName: trust.nameOf(trust.level()), sortHours: config.get('pmSortHours'), nextSortAt: at ? new Date(at).toISOString() : null };
 }
 function floorOf(channel, now) {
-  const taskOf = taskFinder(channel), needs = require('./needs-you.ts').boardOf(channel, now);
+  const taskOf = taskFinder(channel), needs = needsYouModule.boardOf(channel, now);
   return pairReviewers(terminal.all(channel).map((t) => rowOf(channel, t, taskOf(t), now, needs)));
 }
 
@@ -184,7 +193,7 @@ function stopOne(channel, who, ctx, now) {
 }
 
 function endJob(channel, body, ctx, now, viaRung?) {
-  const stuckJobs = require('./stuck-jobs.ts');
+  const stuckJobs = stuckJobsModule;
   const lead = !!ctx.agent;
   if (lead && !viaRung && !LEAD_STOPS()) return [403, { ok: false, error: 'lead_stops_off', message: 'The person has not let the Lead stop sessions, and ending a stuck job is part of it. They turn it on with Let the Lead stop sessions in Settings. Tell them which job is stuck instead.' }];
   if (lead && (!ctx.agent.lead || (!viaRung && !ctx.agent.board))) return [403, { ok: false, error: 'lead_only', message: 'Only a Lead the person let move the board ends a stuck job this way. The page ends one with End it.' }];
@@ -203,7 +212,7 @@ function endJob(channel, body, ctx, now, viaRung?) {
 function moveCopies(channel, body, ctx) {
   const task = tasks.list(channel).find((t) => t.id === String((body && body.task) || ''));
   if (!task || !task.worktree || !fs.existsSync(task.worktree)) return [404, { ok: false, error: 'no_task', message: 'That task has no checkout here.' }];
-  const icloudCopies = require('./icloud-copies.ts');
+  const icloudCopies = icloudCopiesModule;
   try {
     const out = icloudCopies.moveAway(task.worktree);
     ctx.log('The person moved ' + out.moved.length + ' iCloud copies out of the checkout of task ' + task.id + ' on ' + channel + ' to ' + out.to + '.');
@@ -298,10 +307,10 @@ async function handle(req, res, channel, rest, ctx) {
   if (!/^\/floor(\/|$)/.test(rest)) return false;
   const isRead = rest === '/floor' && req.method === 'GET', isStop = rest === '/floor/stop' && req.method === 'POST', isEnd = rest === '/floor/end-job' && req.method === 'POST', isMove = rest === '/floor/move-copies' && req.method === 'POST';
   if (!isRead && !isStop && !isEnd && !isMove) { ctx.problem(res, 404, 'not_found', 'Unknown floor route.'); return true; }
-  const deny = terminal.localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'The floor needs the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
-  if (isRead) { ctx.send(res, 200, { ok: true, sessions: floorOf(channel, Date.now()), ended: endedOf(channel, Date.now()), pm: pmOf(Date.now()), manager: require('./manager-watch.ts').seatView(channel, Date.now()), leadEnded: terminal.leadEndedOf(channel), mainRed: mainCi.redOf(channel).map((m) => ({ branch: m.branch, repo: m.name, url: m.run.url || null, says: 'Red: ' + redMain(m) })) }); return true; }
+  if (isRead) { ctx.send(res, 200, { ok: true, sessions: floorOf(channel, Date.now()), ended: endedOf(channel, Date.now()), pm: pmOf(), manager: managerWatchModule.seatView(channel, Date.now()), leadEnded: terminal.leadEndedOf(channel), mainRed: mainCi.redOf(channel).map((m) => ({ branch: m.branch, repo: m.name, url: m.run.url || null, says: 'Red: ' + redMain(m) })) }); return true; }
   const body = await ctx.readJson(req);
   if (isMove) {
     if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person moves iCloud copies away.'); return true; }

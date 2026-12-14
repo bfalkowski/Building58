@@ -4,11 +4,11 @@
 // another folder, or one made while the relay was down, still reaches the room. It tries each target once
 // every RETRY_MS. It never starts one for the commit an Update went back from (relay/rollback.ts), even when a person
 // checked out main since, only for a main that moved past it, and it tries again to file that commit's ticket (relay/rollback-ticket.ts).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const tasks = require('./tasks.ts');
-const update = require('./update.ts');
-const rollback = require('./rollback.ts');
+// behindOf is what Needs you says: a relay more than BEHIND_MS behind main, or at once, with held and the files, when an
+// Update the relay started by itself held a change to the room's setup for the person (relay/update.ts heldOf).
+import * as tasks from './tasks.ts';
+import * as update from './update.ts';
+import * as rollback from './rollback.ts';
 
 const BEHIND_MS = 60 * 60 * 1000;
 const RETRY_MS = 10 * 60 * 1000;
@@ -50,6 +50,8 @@ async function check(target, now = Date.now()) {
 }
 
 function behindOf(now = Date.now()) {
+  const held = update.heldOf();
+  if (held && update.loaded()) return { running: update.loaded(), held: held.files, to: held.to, date: (measured && measured.date) || 'an earlier commit', merges: (measured && measured.merges) || 0 };
   return measured && measured.relay !== false && now - measured.since > BEHIND_MS ? { running: measured.running, date: measured.date, merges: measured.merges } : null;
 }
 const reset = () => { seen = null; tried = null; measured = null; };

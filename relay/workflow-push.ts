@@ -12,14 +12,17 @@
 //   open(channel, { task, terminal }) -> item   keeps one item for the task: { task, ticket, pr, title, terminal, sessionId, cwd, branch, commit, since, commits, files, command }
 //   check(channel)              clears each item whose branch on GitHub has the commit
 //   of(channel, id), waits(channel, id), reasonFor(channel, id, fallback), list(channel)
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFile } from 'child_process';
 import * as state from './state.ts';
 import { batchSsh } from './ref-mend.ts';
 import * as files from './store.ts';
 import { oneLine, keepLines } from './clean.ts';
 import { claim } from './lockfile.ts';
+import * as terminalModule from './terminal.ts';
+import * as tasksModule from './tasks.ts';
+import * as deliveryModule from './delivery.ts';
+import * as jamsModule from './jams.ts';
+import * as configModule from './config.ts';
 
 const REFUSAL = /refusing to allow a GitHub App to create or update workflow/i;
 const WAITS = 'waits on the person: push';
@@ -102,7 +105,7 @@ const hooks = { taskOf: null, tell: null, jam: null };
 function use(overrides) { Object.assign(hooks, overrides); }
 function taskOf(channel, ev) {
   if (hooks.taskOf) return hooks.taskOf(channel, ev);
-  const terminal = require('./terminal.ts'), tasks = require('./tasks.ts');
+  const terminal = terminalModule, tasks = tasksModule;
   const sid = String(ev.session_id || '');
   const t = sid && terminal.all(channel).find((x) => x.sessionId && x.sessionId.startsWith(sid));
   if (!t || !t.cwd) return null;
@@ -119,12 +122,12 @@ function noteHook(channel, ev) {
 function tell(channel, item) {
   const text = 'Your commit is on GitHub, no reset: the person pushed ' + item.branch + ' and GitHub now has ' + item.commit.slice(0, 7) + '. Carry on from your checkout as it is.';
   if (hooks.tell) return hooks.tell(channel, item, text);
-  require('./delivery.ts').save(channel, { key: 'workflow-push ' + item.task, terminal: item.terminal, sessionId: item.sessionId, text, expiresAt: Date.now() + 60 * 60 * 1000 });
+  deliveryModule.save(channel, { key: 'workflow-push ' + item.task, terminal: item.terminal, sessionId: item.sessionId, text, expiresAt: Date.now() + 60 * 60 * 1000 });
 }
 function logJam(channel, item) {
   const jam = { kind: 'workflows-push', ticket: item.ticket || undefined, pr: item.pr || undefined, since: item.since, fix: oneLine('The person pushed ' + item.branch + ' as themselves: GitHub refuses the App a workflow file.', 200), by: 'the relay' };
   if (hooks.jam) return hooks.jam(channel, jam);
-  require('./jams.ts').record(channel, jam);
+  jamsModule.record(channel, jam);
 }
 
 async function reached(item) {
@@ -153,11 +156,11 @@ const reasonFor = (channel, id, fallback) => (waits(channel, id) ? WAITS : fallb
 const list = (channel) => Object.values(store[channel] || {});
 function drop(channel, id) { if (store[channel]) { delete store[channel][id]; save(); } }
 function forget(channel) {
-  const tasks = require('./tasks.ts'), open = new Set(tasks.list(channel).filter((t) => t.state !== 'done').map((t) => t.id));
+  const tasks = tasksModule, open = new Set(tasks.list(channel).filter((t) => t.state !== 'done').map((t) => t.id));
   for (const id of Object.keys(chOf(channel))) if (!open.has(id)) drop(channel, id);
 }
 function begin() {
-  require('./config.ts').every('autopilotTickSeconds', () => {
+  configModule.every('autopilotTickSeconds', () => {
     for (const channel of Object.keys(store)) { forget(channel); check(channel).catch((e) => console.error('Could not look at the workflow pushes: ' + e.message)); }
   });
 }

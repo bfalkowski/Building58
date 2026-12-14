@@ -10,7 +10,7 @@ function managerReaches(method, rest) {
   return method === 'GET' ? MANAGER_READS.test(rest) || /^\/tickets\/[\w-]{1,64}$/.test(rest) : method === 'POST' && MANAGER_WRITES.test(rest);
 }
 
-function tokenReaches(agent, method, rest, seat) {
+function tokenReaches(agent, method, rest, seat?) {
   if (agent.role === 'manager' && !agent.lead) return managerReaches(method, rest);
   const proposer = agent.role === 'coo' || agent.role === 'security';
   const plays = method === 'POST' && rest === '/play';

@@ -1,13 +1,11 @@
 // Games are off by default (ticket 623): the relay says so on GET /games, starts no round while it is off,
 // and takes a round once the person turns Games on.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-const { relay } = require('./helpers.ts');
+import { relay } from './helpers.ts';
 
 test('with Games off, no round starts; with it on, the relay takes the ask', async (t) => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-games-off-')));

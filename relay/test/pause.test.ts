@@ -1,13 +1,11 @@
 // The room's Pause through a real relay (relay/pause.ts): the routes are the person's only, the state
 // survives a restart, Autopilot says so, and Pause now sends Esc to a session in a turn.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-const { relay, makeRepo, sessionToken, until, sleep } = require('./helpers.ts');
+import { relay, makeRepo, sessionToken, until, sleep } from './helpers.ts';
 
 test('pause and resume: the person only, kept in the state folder, shown in GET /autopilot, and a restart keeps it', async (t) => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-pause-')));
@@ -24,7 +22,7 @@ test('pause and resume: the person only, kept in the state folder, shown in GET 
   const token = await until(() => { try { return sessionToken(s.sessionId); } catch (e) { return null; } }, 'the token');
   const agent = { 'X-Office-Token': token };
   for (const [method, p] of [['POST', '/pause'], ['POST', '/resume'], ['GET', '/pause']]) assert.strictEqual((await R.call(method, p, null, agent)).status, 401, method + ' ' + p + ' with a session token');
-  const other = await fetch(R.base + '/pause', { method: 'POST', headers: { Authorization: 'Bearer test-key', Host: 'example.com', Origin: 'https://evil.example' } });
+  const other = await fetch(R.base + '/pause', { method: 'POST', headers: { Authorization: 'Bearer test-key-for-the-relay-tests', Host: 'example.com', Origin: 'https://evil.example' } });
   assert.strictEqual(other.status, 403, 'a page from another site cannot pause the room');
 
   const until18 = new Date(Date.now() + 3 * 3600000);

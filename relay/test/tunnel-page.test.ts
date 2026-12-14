@@ -1,15 +1,13 @@
 // A room page that came through a tunnel never takes the commands from a page on the room's own
 // computer. It gets them only when no local page is open (T-373).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import http from 'http';
-const { relay, until } = require('./helpers.ts');
+import { relay, until } from './helpers.ts';
 
 function openPage(R, headers) {
   return new Promise<any>((ok, no) => {
-    const req = http.get({ host: '127.0.0.1', port: R.port, path: '/channels/t/stream', headers: Object.assign({ Authorization: 'Bearer test-key' }, headers) }, (res) => {
+    const req = http.get({ host: '127.0.0.1', port: R.port, path: '/channels/t/stream', headers: Object.assign({ Authorization: 'Bearer test-key-for-the-relay-tests' }, headers) }, (res) => {
       const page: Record<string, any> = { text: '', close: () => req.destroy() };
       res.setEncoding('utf8');
       res.on('data', (c) => {
@@ -35,7 +33,7 @@ test('a page through a tunnel gets commands only when no local page is open', as
   await until(() => got(local, first), 'the local page gets the command');
   assert.ok(!got(tunnel, first), 'the newer page through the tunnel does not');
 
-  const hide = await R.call('POST', '/pages/' + local.id, { visible: false }, { Authorization: 'Bearer test-key', 'Cf-Ray': 'abc123' });
+  const hide = await R.call('POST', '/pages/' + local.id, { visible: false }, { Authorization: 'Bearer test-key-for-the-relay-tests', 'Cf-Ray': 'abc123' });
   assert.strictEqual(hide.status, 200);
   const second = await sent(R);
   await until(() => got(local, second), 'the local page still gets it after the tunnel page marks it hidden');

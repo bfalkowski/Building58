@@ -1,12 +1,12 @@
 // What a follow-up reviewer is given about the PR's earlier rounds (T-297): each earlier review (a comment
 // or review headed "Review of <commit>"), its verdict, its findings, and how the Dev answered each one
-// (the comments that start with the Dev mark, until the next round). A round that does not fit is cut to
+// (the comments that start with the Dev mark, until the next round). Only items by the room's own login
+// (self, from relay/pr-comments.ts itemsOf) count as a round or an answer, since anyone may type a heading
+// or a mark on a public repo. A round that does not fit is cut to
 // its findings, and the text says so. A closed earlier PR of the same ticket is named, with why it closed
 // when the room knows.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { keepLines, oneLine } from './clean.ts';
-const { DEV_MARK } = require('./pr-comments.ts');
+import { DEV_MARK } from './pr-comments.ts';
 
 const HEADING = /^#{1,6}[ \t]+review of[ \t]+`?(?:[0-9a-f]{7,40}\.\.\.?)?([0-9a-f]{7,40})\b/i;
 const FINDING = /^\s*(?:[-*]|\d+[.)])\s|blocking|fix now|follow-up/i;
@@ -20,6 +20,7 @@ function verdictOf(item) {
 function roundsOf(items) {
   const rounds = [];
   for (const item of items.slice().sort((a, b) => (a.at || 0) - (b.at || 0))) {
+    if (!item.self) continue;
     const body = String(item.body || '');
     const named = body.trimStart().match(HEADING);
     if (named) rounds.push({ commit: named[1], verdict: verdictOf(item), body, at: item.at || null, answers: [] });

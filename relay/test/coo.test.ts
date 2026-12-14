@@ -1,14 +1,12 @@
 // The COO (relay/coo.ts): the measures the relay keeps for its report, the session that writes it,
 // and the report that stays after the session has gone.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, until, sleep, sessionToken } = require('./helpers.ts');
+import { relay, until, sleep, sessionToken } from './helpers.ts';
 const GRACE_MS = 1000;
 
 const CLI = path.join(import.meta.dirname, '..', 'ticket.ts');

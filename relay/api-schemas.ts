@@ -6,8 +6,7 @@
 // route refuses a request that breaks its schema. Each request schema has an example, which the test
 // checks against the schema. Keys are a method and a path under /channels/{channel}.
 
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+import * as metricsPlanModule from './metrics-plan.ts';
 const S = (extra?) => Object.assign({ type: 'string' }, extra);
 const N = (extra?) => Object.assign({ type: 'number' }, extra);
 const B = { type: 'boolean' };
@@ -24,7 +23,6 @@ const WORD = '^[a-z][a-z0-9-]{0,23}$';
 
 const SCHEMAS = {
   Ok: okWith({}),
-  SignedOut: okWith({}),
   Problem: obj({ ok: { const: false }, error: S({ description: 'A short code, such as bad_param, forbidden or not_found.' }), message: S({ description: 'What went wrong, in plain words.' }) }, ['ok', 'error', 'message']),
   TicketStep: obj({ at: S(), stage: S(), by: S() }, ['at', 'stage', 'by'], { description: 'One step in a ticket\'s history.' }),
   TicketNote: obj({ by: S({ description: 'Who wrote it, as the relay named them.' }), role: orNull(S({ description: 'dev, reviewer, pm, lead, manager or null for the person.' })), at: S(), text: S({ maxLength: 2000 }) }, ['by', 'at', 'text'], { description: 'A note a session added to a ticket. It is not part of the ticket\'s body.' }),
@@ -127,6 +125,7 @@ const SCHEMAS = {
     state: S({ description: 'working, waiting, idle, quiet or stuck, from its hooks.' }),
     startedAt: S()
   }, ['id', 'cwd', 'sessionId', 'lead', 'running', 'state']),
+  KeysTicket: okWith({ ticket: S({ description: 'Open /terminals/{id}/keys?ticket= with it, once, within seconds.' }), seconds: N() }, ['ticket', 'seconds']),
   SessionList: okWith({ enabled: B, home: S(), cwd: S(), terminals: list(ref('Session')), lead: { type: ['object', 'null'] }, wipLimit: N() }, ['enabled', 'terminals']),
   FloorRow: obj({
     terminal: S(),
@@ -146,7 +145,7 @@ const SCHEMAS = {
   }, ['terminal', 'name', 'role', 'state', 'safe', 'canStop', 'why']),
   Floor: okWith({ sessions: list(ref('FloorRow')), ended: list(obj({ ticket: orNull(S()), task: S(), pr: S(), title: orNull(S()), mergeHold: orNull(S()) })), pm: obj({ trust: N(), trustName: S(), sortHours: N(), nextSortAt: orNull(S()) }), manager: { type: 'object', description: 'The manager seat: the trust level and its name, when the manager last lowered it, the cause it watches and whether the jam count fell after the fix, and the COO\'s last report.' }, leadEnded: { type: ['object', 'null'] }, mainRed: list(obj({ branch: S(), repo: S(), says: S() })) }, ['sessions']),
   NewJam: obj({
-    kind: S({ enum: Object.keys(require('./metrics-plan.ts').JAM_KINDS) }),
+    kind: S({ enum: Object.keys(metricsPlanModule.JAM_KINDS) }),
     ticket: S({ maxLength: 300, description: 'Optional: the ticket, such as T-5.' }),
     pr: S({ maxLength: 300, description: 'Optional: the PR\'s address.' }),
     since: S({ maxLength: 40, description: 'Optional: when it got stuck, an ISO time.' }),
@@ -234,7 +233,6 @@ const REQUESTS = {
   'POST /jams': 'NewJam'
 };
 const RESPONSES = {
-  'POST /sign-out': 'SignedOut',
   'GET /tickets': 'TicketList',
   'POST /tickets': 'TicketOne',
   'GET /tickets/{id}': 'TicketOne',
@@ -247,6 +245,7 @@ const RESPONSES = {
   'GET /tasks/{id}': 'TaskOne',
   'POST /tasks/{id}/move': 'TaskOne',
   'GET /terminals': 'SessionList',
+  'POST /terminals/{id}/keys-ticket': 'KeysTicket',
   'GET /floor': 'Floor',
   'GET /metrics': 'Metrics',
   'POST /jams': 'JamOne',
@@ -259,7 +258,7 @@ const typeOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : Number
 const fits = (types, v) => [].concat(types).some((t) => t === typeOf(v) || (t === 'number' && typeOf(v) === 'integer'));
 const named = (at) => (at ? '"' + at + '"' : 'The body');
 
-function check(schema, value, options, at) {
+function check(schema, value, options?, at?) {
   const opts = options || {}, s = schema.$ref ? SCHEMAS[schema.$ref.split('/').pop()] : schema, out = [];
   if (s.type && !fits(s.type, value)) return [named(at) + ' is ' + [].concat(s.type).join(' or ') + ', not ' + typeOf(value) + '.'];
   if (!opts.typesOnly) {

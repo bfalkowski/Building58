@@ -15,14 +15,14 @@ CLI (`gh`, logged in). Run `bun install` once. The full list, and what each is f
 [the main README](../README.md#without-docker).
 
 ```
-RELAY_KEY=pick-a-key bun run office
+RELAY_KEY=<your key> bun run office
 ```
 
 Open the link it prints if no browser opens. To try it without Claude Code, with three pretend
 sessions:
 
 ```
-RELAY_KEY=pick-a-key bun run office:demo
+RELAY_KEY=<your key> bun run office:demo
 ```
 
 Without the relay, open `office/` from any web server and press **Run a demo**.
@@ -36,7 +36,7 @@ From your own terminal: start the room as above and leave the page open, then ad
 `~/.claude/settings.json` once, and start a new Claude Code session.
 
 ```
-RELAY_KEY=pick-a-key bun run office:hooks
+RELAY_KEY=<your key> bun run office:hooks
 ```
 
 To take them out: `bun relay/office-hook.ts --uninstall`. Add them again if you change the

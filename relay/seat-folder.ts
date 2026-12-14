@@ -2,10 +2,13 @@
 // The manager and the security officer do not work on code, so they start in a small folder of their own
 // under the state folder (not the relay's folder), and their settings deny Edit and Write under the
 // relay's folder. A change there runs at the next reload, and a changed tracked file stops an Update.
-// Part of the Lead's start is its own ticket. The COO still starts in the relay's folder.
+// Part of the Lead's start is its own ticket. The COO still starts in the relay's folder. With a session
+// user (relay/session-user.ts), the seats folder and each seat's folder belong to that user, so the
+// session can start there while the rest of the state folder stays closed to it.
 import fs from 'fs';
 import path from 'path';
 import * as state from './state.ts';
+import * as sessionUser from './session-user.ts';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const ROLES = ['manager', 'security'];
@@ -14,6 +17,8 @@ const real = (p) => { try { return fs.realpathSync(p); } catch (e) { return path
 function dirOf(role) {
   const dir = path.join(state.dir(), 'seats', role);
   fs.mkdirSync(dir, { recursive: true });
+  sessionUser.own(path.dirname(dir));
+  sessionUser.own(dir);
   return dir;
 }
 function deny(role) {

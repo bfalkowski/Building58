@@ -11,12 +11,10 @@
 // Each stop logs how many processes it stopped in which task, and adds the count to Metrics (noteLeftovers).
 // Clean up (relay/tasks.ts) stops them too before it removes the checkout (relay/leftovers.ts stopIn).
 // A sweep that is already running is not started again: the next one runs when it ends.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const tasks = require('./tasks.ts');
-const terminal = require('./terminal.ts');
 import * as metrics from './metrics.ts';
 import * as leftovers from './leftovers.ts';
+import * as tasks from './tasks.ts';
+import * as terminal from './terminal.ts';
 
 const EVERY_MS = 10 * 60 * 1000;
 let running = null, again = false, logging = console.log;

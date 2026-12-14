@@ -2,14 +2,12 @@
 // relay with a fake claude (relay/test/fake-claude.sh: /job starts a job that sleeps) and times cut to
 // seconds: the Floor and Needs you say so, the Dev is told once, the relay ends that one job after the second
 // look and never the session, and the person and the Lead can end it sooner.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, sleep, until, sessionToken } = require('./helpers.ts');
+import { relay, makeRepo, removeDir, sleep, until, sessionToken } from './helpers.ts';
 
 const TIMES = { RELAY_JOB_SCAN_MS: '150', RELAY_JOB_STUCK_MS: '1500', RELAY_JOB_CPU_WINDOW_MS: '300', RELAY_STUCK_JOB_CHECK_MS: '150' };
 const TOLD = /GOT\[Your command .* has done nothing for 30 minutes\. If it waits for a background command, Claude Code tells you when that ends, so end the loop\.\]/;

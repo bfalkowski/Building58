@@ -1,11 +1,9 @@
 // Which PRs the nightly Exhibit run checks (relay/exhibit-nightly-plan.ts).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import { spawnSync } from 'child_process';
 import path from 'path';
-const { plan } = require('../exhibit-nightly-plan');
+import { plan } from '../exhibit-nightly-plan';
 
 const NOW = Date.parse('2026-11-26T03:00:00Z');
 const sha = (c) => c.repeat(40);

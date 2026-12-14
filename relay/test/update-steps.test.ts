@@ -1,16 +1,14 @@
 // Update goes through merges one at a time while RELAY_ROLLBACK=1 (relay/update.ts, relay/update-steps.ts).
 // As in relay/test/rollback.test.ts, the relay here is a copy of this one in a git folder of its own, so
 // each step really changes the code it runs, and a broken merge really breaks it.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, sleep, ROOT } = require('./helpers.ts');
-const steps = require('../update-steps.ts');
+import { relay, sleep, ROOT } from './helpers.ts';
+import * as steps from '../update-steps.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const git = (cwd, ...args) => sh(cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args);

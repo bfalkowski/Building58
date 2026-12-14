@@ -3,13 +3,15 @@
 //   { name, version, api, entry, players: { min, max }, needs }
 // This file never names a game. It knows the calls every game answers, and nothing else.
 //
-// A round runs the game as its own child process (bun <entry>, in the game's folder), and they talk
+// A round runs the game as its own child process (bun <entry>, in the game's folder; with a session user,
+// as that user with no capabilities, relay/session-user.ts, since sessions can change GAMES_REPO), and they talk
 // in JSON lines on its standard input and output. The relay sends:
 //   hello { api }, setup { seed, settings, seats }, action { id, seat, kind, args }, finish, abort
 // The game sends:
 //   hello { api }, brief { seat, text }, ready, answer { id, text }, spend { usd }, done { score, reveal }
 //
-// Each seat is a fresh session at a free desk, in a new folder of its own under the state folder that
+// Each seat is a fresh session at a free desk, in a new folder of its own under the state folder (the session
+// user's, with one) that
 // is not a copy of a repo, with no task. The person may answer its question about trusting that folder,
 // and type nothing else into it. A seat is saved with its round's id, so a relay that restarts brings
 // no seat back (relay/sessions.ts): a round never outlives the relay that ran it. Its brief is typed as its first prompt and kept nowhere: not in a file, a log, a title
@@ -41,17 +43,16 @@
 //                                  For the round that runs only under Watch all, and for a past round any time.
 // And with a seat's own token:
 //   POST /play                     { kind, args } one action for that seat. The answer comes back.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const config = require('./config.ts');
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import readline from 'readline';
 import { spawn } from 'child_process';
-const terminal = require('./terminal.ts');
-const tickets = require('./tickets.ts');
-const sessionEnv = require('./session-env.ts');
+import * as config from './config.ts';
+import * as terminal from './terminal.ts';
+import * as tickets from './tickets.ts';
+import * as sessionEnv from './session-env.ts';
+import * as seatSteps from './seat-steps.ts';
 
 const API = 1;
 const NEEDS = ['privateBriefs', 'ask', 'files', 'transcript', 'chat', 'phases', 'votes', 'turns', 'sandboxRepo', 'personSeat', 'gameMaster'];
@@ -63,7 +64,8 @@ const KEEP_PAST = 50;
 
 import * as roundSeats from './round-seats.ts';
 import * as seatBoundary from './seat-boundary.ts';
-const seatSteps = require('./seat-steps.ts');
+import * as sessionUser from './session-user.ts';
+import { localOnly } from './local-only.ts';
 const SPEND_EVERY = () => (Number(process.env.RELAY_SEAT_SPEND_MS) >= 50 ? Number(process.env.RELAY_SEAT_SPEND_MS) : 5000);
 
 const repo = () => process.env.GAMES_REPO || '';
@@ -143,7 +145,8 @@ function startRound(channel, body, ctx) {
   const r: Record<string, any> = { id: crypto.randomBytes(4).toString('hex'), channel, game: game.folder, name: game.name, watch, cap, isolation, spent: 0, gameSpent: 0, state: 'running',
     startedAt: new Date().toISOString(), seats: [], waiting: new Map<any, any>(), ctx, ready: false, child: null };
   rounds.set(channel, r);
-  r.child = spawn(process.execPath, [path.join(dir, game.entry)], { cwd: dir, env: sessionEnv.build(process.env, {}), stdio: ['pipe', 'pipe', 'pipe'] });
+  const run = sessionUser.launch([process.execPath, path.join(dir, game.entry)], sessionEnv.build(process.env, {}));
+  r.child = spawn(run.cmd[0], run.cmd.slice(1), { cwd: dir, env: run.env, stdio: ['pipe', 'pipe', 'pipe'] });
   r.child.stderr.on('data', () => {});
   r.child.on('error', (e) => endRound(r, 'failed', null, 'The game could not start: ' + e.message));
   r.child.on('close', (code) => { if (r.state === 'running') endRound(r, 'failed', null, 'The game ended by itself (code ' + code + ').'); });
@@ -156,6 +159,8 @@ function startRound(channel, body, ctx) {
     try {
       const folder = path.join(seatsDir(), r.id, seat);
       fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
+      sessionUser.own(path.dirname(folder));
+      sessionUser.own(folder);
       s = { seat, dir: fs.realpathSync(folder), terminal: null };
       got = terminal.start(channel, { cwd: s.dir, title: 'Seat ' + seat }, ctx, () => removeDir(s), { round: r.id });
     } catch (e) {
@@ -271,7 +276,7 @@ function removeDir(s) {
   try { fs.rmdirSync(path.dirname(s.dir)); } catch (e) { /* another seat is still in it */ }
 }
 
-function isSeat(t, channel) {
+function isSeat(t, channel?) {
   if (!t) return false;
   if (t.round) return true;
   const own = channel && t.id ? terminal.find(channel, t.id) : null;
@@ -295,7 +300,7 @@ tickets.holdStarts((channel) => (rounds.has(channel) ? 'A round of ' + rounds.ge
 const ROUTE = /^\/(games|play|rounds(\/current(\/(finish|stop))?)?|rounds\/[0-9a-f]{8}\/seats\/S\d{1,2}\/steps)$/;
 async function handle(req, res, channel, rest, ctx) {
   if (!ROUTE.test(rest)) return false;
-  const deny = terminal.localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (rest === '/games') {
     if (req.method !== 'GET') return false;

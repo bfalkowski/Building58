@@ -2,14 +2,12 @@
 // session's events to the relay, so a session outside the room that opens a PR in another repo reaches
 // it too. That PR is ignored quietly. A review the checkout refuses as unrelated is dropped, not tried
 // again and not handed to the person.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, sleep } = require('./helpers.ts');
+import { relay, makeRepo, until, sleep } from './helpers.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const QUIET = 2500;

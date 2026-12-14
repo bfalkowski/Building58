@@ -1,14 +1,12 @@
 // T-45, T-386: the PM sets the order from PM trust rung 3 (Order). From there, the PM's token sets the priority and
 // place of Triage and Ready tickets, and nothing else. Every other session's token gets 403 either way.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.ts');
+import * as H from './helpers.ts';
 
 const PR = 'https://github.com/o/r/pull/7';
 const switchTo = (R, on) => R.call('POST', '/settings', { values: { pmTrust: on ? 3 : 1 } });
@@ -154,7 +152,7 @@ test('the standing PM sets the order even when a newer PM is running', async (t)
   const repo = H.makeRepo(R.home);
   const channel = JSON.parse(fs.readFileSync(path.join(H.ROOT, 'office', 'world.json'), 'utf8')).channel;
   const call = async (method, p, body?, token?) => {
-    const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + channel + p, { method, headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Office-Token': token } : { Authorization: 'Bearer test-key' }) }, body: body ? JSON.stringify(body) : undefined });
+    const r = await fetch('http://127.0.0.1:' + R.port + '/channels/' + channel + p, { method, headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Office-Token': token } : { Authorization: 'Bearer test-key-for-the-relay-tests' }) }, body: body ? JSON.stringify(body) : undefined });
     return { status: r.status, body: await r.json() };
   };
   const id = (await call('POST', '/tickets', { title: 'A', repo, priority: 'normal' })).body.ticket.id;

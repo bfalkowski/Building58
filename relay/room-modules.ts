@@ -1,0 +1,50 @@
+// The room: every module a relay that runs sessions loads. relay/worker.ts imports this file only when the relay
+// serves the room (RELAY_WORLD unset, or a world whose world.json says sessions: true), so a relay for a world alone
+// loads none of these modules and keeps no room files.
+import * as terminal from './terminal.ts';
+import * as tasks from './tasks.ts';
+import * as checkouts from './checkouts.ts';
+import * as tickets from './tickets.ts';
+import * as huddles from './huddles.ts';
+import * as chat from './chat.ts';
+import * as floor from './floor.ts';
+import * as prComments from './pr-comments.ts';
+import * as update from './update.ts';
+import * as sessions from './sessions.ts';
+import * as reviews from './reviews.ts';
+import * as autopilot from './autopilot.ts';
+import * as config from './config.ts';
+import * as rules from './rules.ts';
+import * as coo from './coo.ts';
+import * as metrics from './metrics.ts';
+import * as jams from './jams.ts';
+import * as failures from './failures.ts';
+import * as flake from './flake.ts';
+import * as mainRed from './main-red.ts';
+import * as leadStuck from './lead-stuck.ts';
+import * as leadCommands from './lead-commands.ts';
+import * as security from './security.ts';
+import * as boardPush from './board-push.ts';
+import * as leadCheck from './lead-check.ts';
+import * as pmSort from './pm-sort.ts';
+import * as mainMoves from './main-moves.ts';
+import * as prWatch from './pr-watch.ts';
+import * as managerWatch from './manager-watch.ts';
+import * as games from './games.ts';
+import * as needsYou from './needs-you.ts';
+import * as ready from './ready.ts';
+import * as oldRelays from './old-relays.ts';
+import * as awake from './awake.ts';
+import * as pause from './pause.ts';
+import * as about from './about.ts';
+import * as roundSeats from './round-seats.ts';
+import * as workflowPush from './workflow-push.ts';
+import * as pmSeat from './pm-seat.ts';
+import * as managerSeat from './manager-seat.ts';
+import * as leftoversWatch from './leftovers-watch.ts';
+import * as stuckJobs from './stuck-jobs.ts';
+import * as stuck from './stuck.ts';
+import * as stuckWatch from './stuck-watch.ts';
+import * as githubPass from './github-pass.ts';
+
+export { terminal, tasks, checkouts, tickets, huddles, chat, floor, prComments, update, sessions, reviews, autopilot, config, rules, coo, metrics, jams, failures, flake, mainRed, leadStuck, leadCommands, security, boardPush, leadCheck, pmSort, mainMoves, prWatch, managerWatch, games, needsYou, ready, oldRelays, awake, pause, about, roundSeats, workflowPush, pmSeat, managerSeat, leftoversWatch, stuckJobs, stuck, stuckWatch, githubPass };

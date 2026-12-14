@@ -1,8 +1,6 @@
 // The room runs on Bun (docs/constitution.md article 9, ticket 1386). Started on Node, the relay says so and stops, as the supervisor
 // or as the relay itself. The relay and its session host run on the supervisor's Bun. A relay on Bun reaches other hosts through the egress proxy,
 // because it asks them with fetch only.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import net from 'net';
 import os from 'os';
@@ -12,13 +10,13 @@ import { execFileSync, spawn } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
 import * as proxy from '../egress-proxy.ts';
-const { relay, withoutRoom, bun, node, ROOT } = require('./helpers.ts');
+import { relay, withoutRoom, bun, node, ROOT } from './helpers.ts';
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-test-')));
 const BUN = bun();
 const freePort = () => new Promise<any>((resolve) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = (s.address() as net.AddressInfo).port; s.close(() => resolve(p)); }); });
 const onNode = (home, port, extra?) => {
-  const env = { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', ...extra };
+  const env = { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key-for-the-relay-tests', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', ...extra };
   const child = spawn(node(), [path.join(ROOT, 'relay', 'server.ts')], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
   const r = { child, out: '', closed: new Promise<any>((resolve) => child.on('close', resolve)) };
   child.stdout.on('data', (d) => { r.out += d; }); child.stderr.on('data', (d) => { r.out += d; });
@@ -58,7 +56,7 @@ test('a fetch on Bun goes through HTTPS_PROXY to the egress proxy, which refuses
   await new Promise<any>((r) => upstream.listen(0, '127.0.0.1', () => r(null)));
   const portOf = (s) => /** @type {net.AddressInfo} */ (s.address()).port;
   const dialed = [], lines = [];
-  const server = proxy.createProxy({ hosts: new Set(['api.github.com']), enforce: true, write: (l) => lines.push(l), connect: (port, host) => { dialed.push(host + ':' + port); return net.connect(portOf(upstream), '127.0.0.1'); } });
+  const server = proxy.createProxy({ hosts: new Set(['api.github.com']), enforce: true, write: (l) => lines.push(l), lookup: async () => ['203.0.113.10'], connect: (port, address, host) => { dialed.push(host + ':' + port); return net.connect(portOf(upstream), '127.0.0.1'); } });
   await new Promise<any>((r) => server.listen(0, '127.0.0.1', () => r(null)));
   t.after(() => { server.close(); server.closeAllConnections(); upstream.close(); upstream.closeAllConnections(); fs.rmSync(dir, { recursive: true, force: true }); });
   const ask = (url) => new Promise<any>((resolve) => {

@@ -1,9 +1,7 @@
 // A session's tickets are refused at 100 in Triage and at 3 for one PR. Each refusal is logged and counted on Metrics.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.ts');
+import * as H from './helpers.ts';
 
 test('Triage takes 100 tickets from sessions, then refuses with a note hint, and Metrics counts it', async (t) => {
   const R = await H.relay({});
@@ -24,7 +22,7 @@ test('Triage takes 100 tickets from sessions, then refuses with a note hint, and
   assert.strictEqual(metrics.refused.total, 1);
   assert.strictEqual(metrics.refused.counts.triage_full, 1);
   assert.strictEqual(metrics.refused.days.reduce((a, d) => a + d.triage_full, 0), 1);
-  assert.match(await (await fetch(R.base + '/metrics?range=1d&format=csv', { headers: { Authorization: 'Bearer test-key' } })).text(), /refused_tickets,[^\n]*,triage_full,1/);
+  assert.match(await (await fetch(R.base + '/metrics?range=1d&format=csv', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' } })).text(), /refused_tickets,[^\n]*,triage_full,1/);
 });
 
 test('the 4th ticket from one PR is refused with the first one\'s id, and other PRs and sessions with no PR are free', async (t) => {

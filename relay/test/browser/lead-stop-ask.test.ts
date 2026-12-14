@@ -1,11 +1,9 @@
 // Stop on the Lead's panel asks first and says what is lost (T-225). Other sessions stop with one click.
 // Once the Lead's session ends, the Floor and the panel say so and offer Bring back as the Lead.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import assert from 'node:assert';
 import { makeRepo, sleep } from '../helpers.ts';
-const { office, pageTest, until } = require('./page.ts');
-const test = require('node:test');
+import { office, pageTest, until } from './page.ts';
+import test from 'node:test';
 
 let o;
 test.before(async () => { o = await office(); });

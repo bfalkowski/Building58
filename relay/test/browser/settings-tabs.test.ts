@@ -1,11 +1,9 @@
 // Settings in tabs on the room page (relay/test/browser/page.ts, WebGL off): it opens on Trust, each tab
 // shows only its settings, search finds a setting on another tab and opens it, a setting changed from its
 // default shows the mark and its tab the count, and the tabs work from the keyboard and on a narrow window.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import assert from 'node:assert';
 import test from 'node:test';
-const { office, pageTest } = require('./page.ts');
+import { office, pageTest } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

@@ -3,15 +3,13 @@
 // hook took the shell's OFFICE_HOOK_URL and OFFICE_TICKET_TOKEN and sent its events to the real room, not
 // the test relay. So the test helpers start each relay, the runner each file, and a test the real hook,
 // without RELAY_*, OFFICE_*, CLAUDE_CODE_* and CLAUDE_CONFIG_DIR from the shell.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import { spawnSync } from 'child_process';
-const { relay, until } = require('./helpers.ts');
+import { relay, until } from './helpers.ts';
 
 const ROOM = { RELAY_ROLLBACK: '1', RELAY_WORLD: 'office', OFFICE_ROOM_TEST: 'from the room', CLAUDE_CODE_ROOM_TEST: 'from the room' };
 const named = (text) => Object.entries(ROOM).filter(([k, v]) => new RegExp('^' + k + '=' + v + '$', 'm').test(text)).map(([k]) => k);

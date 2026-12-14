@@ -1,14 +1,12 @@
 // The relay starts the automatic reviews itself (T-54): the first review of a new PR, and a follow-up
 // review after a push to a reviewed PR. No room page is connected in any of these tests, so the
 // relay alone has to do it.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, sleep } = require('./helpers.ts');
+import { relay, makeRepo, until, sleep } from './helpers.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = (n) => 'https://github.com/acme/widgets/pull/' + n;

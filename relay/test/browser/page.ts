@@ -51,12 +51,12 @@ const NO_GL_ERROR = 'THREE.WebGLRenderer: Error creating WebGL context.';
 const SLOW = 120000, SOFTWARE = { timeout: 300000 };
 
 // Starts a relay and a browser. Each test gets a fresh page from page(). stop() ends both.
-async function office(options) {
+async function office(options?) {
   const o = options || {};
   const R = await relay(o.env, o.home);
   let browser;
   try { browser = await chromium.launch({ args: o.webgl ? SOFTWARE_GL : NO_GL }); } catch (e) { await R.stop(); throw e; }
-  const address = 'http://127.0.0.1:' + R.port + '/office/?channel=t&key=test-key';
+  const address = 'http://127.0.0.1:' + R.port + '/office/?channel=t&key=test-key-for-the-relay-tests';
   // A page, with every console message and error it printed, and every outside request it tried.
   async function page() {
     const context = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
@@ -88,7 +88,7 @@ async function ready(p) {
 
 // One test with its own page. A failure saves a screenshot and the console before the page closes.
 // options go to node's test(), like SOFTWARE.
-function pageTest(name, getOffice, fn, options) {
+function pageTest(name, getOffice, fn, options?) {
   test(name, options || {}, async () => {
     const o = getOffice();
     const p = await o.page();
@@ -106,7 +106,7 @@ function pageTest(name, getOffice, fn, options) {
 const errorsBut = (p, status, route) => p.errors.filter((e) => !(e.startsWith('error: Failed to load resource: the server responded with a status of ' + status + ' ') && pathOf(e) === route));
 const pathOf = (line) => { const m = line.match(/\((http[^)]+)\)$/); return m ? new URL(m[1]).pathname : null; };  // a line with no address is kept, as an error
 // Waits until fn, run in the page, returns something true. Arguments go to fn.
-const until = (p, fn, arg) => p.page.waitForFunction(fn, arg);
+const until = (p, fn, arg?) => p.page.waitForFunction(fn, arg);
 // Runs fn in the page on every animation frame, until it returns { bad } or { done }. Resolves with that
 // answer, so a test checks a thing at each frame of an event and not at a guessed time.
 const watch = async (p, fn, arg, timeout) => (await p.page.waitForFunction(([src, a]) => {

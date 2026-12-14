@@ -1,8 +1,6 @@
 // At level 5 (Autopilot) the Lead keeps three rights (T-161, T-333, article 5): stop a session the Floor
 // calls safe to stop, move a task to Done once its PR has merged, and ask the relay to review a task's PR. Only the relay starts and merges work.
 // Through a real relay with a fake `claude` and a fake `gh`.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFile, execFileSync } from 'child_process';
 import { promisify } from 'util';
 import fs from 'fs';
@@ -10,8 +8,8 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers } = require('./helpers.ts');
-const { leadBrief, AUTOPILOT } = require('../lead-brief.ts');
+import { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers } from './helpers.ts';
+import { leadBrief, AUTOPILOT } from '../lead-brief.ts';
 
 const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 const KEEPS = 'stop a session the Floor calls safe to stop, move a task to Done once its PR has merged, and ask the relay to review a task\'s PR';

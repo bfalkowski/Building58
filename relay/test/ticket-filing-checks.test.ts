@@ -2,14 +2,12 @@
 // brief asks for: What to build, Acceptance criteria, Blocked by and Out of scope. Other sessions and the
 // person file any body. A --blocked-by id that no ticket has is refused, and so is a blocker list written
 // with spaces, where the second id would join the title. Each refusal says what to fix, and files nothing.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import path from 'path';
 import fs from 'fs';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.ts');
+import * as H from './helpers.ts';
 
 const CLI = path.join(import.meta.dirname, '..', 'ticket.ts');
 const FOUR = 'What to build: a thing.\n\nAcceptance criteria:\n- it works\n\nBlocked by: none\n\nOut of scope: the rest.';

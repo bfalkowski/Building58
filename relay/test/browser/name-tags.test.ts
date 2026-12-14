@@ -1,10 +1,8 @@
 // The name tags over each person start off, and the choice is kept in this browser. The Lead, the PM and
 // the Manager show their name and role, and a reviewer shows the ticket number and title.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { office, pageTest, SOFTWARE } = require('./page.ts');
+import { office, pageTest, SOFTWARE } from './page.ts';
 
 let o;
 test.before(async () => { o = await office({ webgl: true }); });

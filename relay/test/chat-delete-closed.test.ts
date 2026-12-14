@@ -1,12 +1,10 @@
 // The first run of a relay that deletes closed tickets' chat channels removes the ones an older relay archived.
 // The test writes the old kind of chat file between two runs of the relay, which is also how a restart keeps the board.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo } = require('./helpers.ts');
+import { relay, makeRepo } from './helpers.ts';
 
 const LINE = 'Deleted 2 chat channels of closed tickets that an older relay had archived.';
 

@@ -1,11 +1,9 @@
 // Throw a party (office/office.js, WebGL off): everyone wears a hat, the free people gather round the
 // cake, and anyone working or waiting on you stays at their desk with their state as it was. The party
 // ends by itself, or on a second press, and everyone goes back to their desk.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { office, pageTest, until, watch } = require('./page.ts');
+import { office, pageTest, until, watch } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

@@ -1,15 +1,13 @@
 // The relay pushes the Board on the room page's stream (relay/board-push.ts): at once when the page
 // opens it, again only when the Board changed, and only to a page that asks for it with board=1.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep } = require('./helpers.ts');
+import { relay, makeRepo, sleep } from './helpers.ts';
 
 // Opens the channel's stream and keeps every event it sends, as { type, data }.
 function listen(R, query) {
   const ctl = new AbortController(), events = [];
-  const done = fetch(R.base + '/stream?key=test-key' + query, { signal: ctl.signal }).then(async (r) => {
+  const done = fetch(R.base + '/stream?key=test-key-for-the-relay-tests' + query, { signal: ctl.signal }).then(async (r) => {
     const reader = r.body.getReader(), dec = new TextDecoder();
     let text = '';
     for (;;) {

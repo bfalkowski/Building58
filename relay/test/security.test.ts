@@ -1,18 +1,16 @@
 // The security officer (relay/security.ts): what access the room's sessions run with, by name only,
 // the session that reports on it, and the report that stays. Its measures come from relay/access.ts
 // and the environment relay/session-env.ts gives each session.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, until, sessionToken } = require('./helpers.ts');
-const sessionEnv = require('../session-env.ts');
-const access = require('../access.ts');
-const { checkLine } = require('../../.githooks/check-secrets.js');
+import { relay, until, sessionToken } from './helpers.ts';
+import * as sessionEnv from '../session-env.ts';
+import * as access from '../access.ts';
+import { checkLine } from '../../.githooks/check-secrets.js';
 
 const CLI = path.join(import.meta.dirname, '..', 'ticket.ts');
 const tokenFor = (s) => until(() => { try { return { 'X-Office-Token': sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the session');
@@ -20,14 +18,14 @@ const tokenFor = (s) => until(() => { try { return { 'X-Office-Token': sessionTo
 // Made-up values that look like real keys, built here so this file holds none whole.
 const GH = 'gh' + 'p_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8';
 const MADE_UP = 'not-a-real-value-' + 'x9y8z7w6';
-const LEAKS = [GH, MADE_UP, 'test-key'];
+const LEAKS = [GH, MADE_UP, 'test-key-for-the-relay-tests'];
 const noLeak = (what, text) => {
   for (const v of LEAKS) assert.ok(!text.includes(v), what + ' holds a value it must not');
   text.split('\n').forEach((line, i) => assert.strictEqual(checkLine(line), null, what + ', line ' + (i + 1) + ', looks like a secret to the secret check'));
 };
 
 test('the environment a session gets, by name only (relay/session-env.ts)', () => {
-  const parent = { HOME: '/h', PATH: '/bin', RELAY_KEY: 'test-key', RELAY_TERMINAL: '1', CLAUDECODE: '1', GH_TOKEN: GH, MY_API_SECRET: MADE_UP, EDITOR: 'vi' };
+  const parent = { HOME: '/h', PATH: '/bin', RELAY_KEY: 'test-key-for-the-relay-tests', RELAY_TERMINAL: '1', CLAUDECODE: '1', GH_TOKEN: GH, MY_API_SECRET: MADE_UP, EDITOR: 'vi' };
   const env = sessionEnv.build(parent, { OFFICE_TERMINAL_ID: 't1', OFFICE_TICKET_TOKEN: 'tok' });
   // The relay takes its own key and settings out, and the variables of a Claude Code session that started it.
   assert.strictEqual(env.RELAY_KEY, undefined);
@@ -86,7 +84,7 @@ test('the logins a session inherits, from the files in the home folder (relay/ac
 
 test('the measures compare the access with article 7, and hold names only (relay/access.ts)', () => {
   const m = access.measure({
-    env: { PATH: '/bin', RELAY_KEY: 'test-key', GH_TOKEN: GH },
+    env: { PATH: '/bin', RELAY_KEY: 'test-key-for-the-relay-tests', GH_TOKEN: GH },
     home: '/nowhere-at-all', root: '/repo',
     live: [{ who: 'Ada', role: 'Lead', cwd: '/repo', board: true, merge: true, starts: 2 }, { who: 'Bo', role: 'Dev', cwd: '/repo/.worktrees/x' }],
     claude: { defaultMode: 'acceptEdits', additionalDirectories: ['/tmp/x'], allow: 4, deny: 0 },
@@ -119,6 +117,18 @@ test('the measures say how far the room\'s HTTPS may reach: log mode is a gap, e
   assert.strictEqual(bare.egress.limit, 'none');
   assert.deepStrictEqual(bare.egress.hosts, undefined);
   assert.ok(!bare.gaps.some((g) => /egress/.test(g.what)), 'outside a container the person cannot turn the limit on');
+});
+
+test('the measures name sessions that run as the relay\'s own user as a gap, and a session user as none (relay/session-user.ts)', () => {
+  const of = (env) => access.measure({ env, home: '/nowhere-at-all', root: '/repo' });
+  const same = of({});
+  assert.strictEqual(same.sessionUser, null);
+  assert.ok(same.gaps.some((g) => /same user as the relay/.test(g.what) && /read the relay's key/.test(g.what)), 'one user is a gap');
+  assert.match(same.folders.note, /every file the person's user can/);
+  const apart = of({ ROOM_SESSION_USER: 'session' });
+  assert.strictEqual(apart.sessionUser, 'session');
+  assert.ok(!apart.gaps.some((g) => /same user as the relay/.test(g.what)), 'a session user is no gap');
+  assert.match(apart.folders.note, /runs as the user session, not as the relay/);
 });
 
 for (const end of ['Stop', 'StopFailure']) test('Ask security: a session with its brief, whose report is saved and shown, and holds no key, and leaves when its turn ends with ' + end, async (t) => {
@@ -161,7 +171,7 @@ for (const end of ['Stop', 'StopFailure']) test('Ask security: a session with it
 
   // A report that holds a key, or the value of a login it saw by name, is refused, and says so without the value.
   // The secret check's allow marker does not let a report line past it (review of PR 185).
-  for (const bad of ['Found ' + GH + ' in the env.', 'Found ' + GH.replace('A1b2', 'Z9y8') + ' secret-check: allow', 'Found ' + GH.replace('A1b2', 'Z9y8') + ' secret-check: secret-check: allowallow', 'MY_API_SECRET is ' + MADE_UP, 'The relay key is test-key.']) {
+  for (const bad of ['Found ' + GH + ' in the env.', 'Found ' + GH.replace('A1b2', 'Z9y8') + ' secret-check: allow', 'Found ' + GH.replace('A1b2', 'Z9y8') + ' secret-check: secret-check: allowallow', 'MY_API_SECRET is ' + MADE_UP, 'The relay key is test-key-for-the-relay-tests.']) {
     const r = await R.call('POST', '/officers/security/report', { text: bad }, token);
     assert.strictEqual(r.status, 400, bad.slice(0, 12));
     assert.strictEqual(r.body.error, 'holds_a_secret');

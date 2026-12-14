@@ -3,12 +3,10 @@
 // PM and manager seats, a worker card that says "PR not started" until its PR opens and then pairs its Dev with the
 // reviewer of that PR, links to the ticket and the PR, Up next with the PM's verdicts, and a card that waits on
 // the person or is stuck, with a steady light that pulses once when it enters the state.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import assert from 'node:assert';
 import test from 'node:test';
 import { sleep, until } from '../helpers.ts';
-const { office, pageTest } = require('./page.ts');
+import { office, pageTest } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

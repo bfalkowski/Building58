@@ -25,6 +25,9 @@
 // The relay and the session host moved from .js to .ts, so it starts whichever of the two names the folder has:
 // a rollback to a commit from before the move still finds its relay.
 //
+// In the container it holds the relay's capabilities (docker/start.sh). When the code on disk is from before the
+// session user, as after a rollback, it starts that relay and its session host with none (relay/session-user.ts).
+//
 // It loads once and runs until you stop the relay, so a change here needs a stop and start by hand.
 // Keep it small.
 import type { Writable } from 'node:stream';
@@ -34,6 +37,7 @@ import fs from 'fs';
 import path from 'path';
 import * as rollback from './rollback.ts';
 import * as sessionHost from './session-host.ts';
+import * as sessionUser from './session-user.ts';
 
 const RESTART = 75;
 
@@ -56,7 +60,9 @@ function supervise(file) {
     if (env.RELAY_TERMINAL !== '1' || !hostOnDisk()) delete env.RELAY_HOST_SOCKET;
     else if (hostGone()) { host = sessionHost.launch(); env.RELAY_HOST_SOCKET = host.socket; }
     env.RELAY_STARTS = String((Number(env.RELAY_STARTS) || 0) + 1);
-    const me = child = spawn(process.execPath, [onDisk(file)].concat(process.argv.slice(2)), { env, stdio: guard ? ['inherit', 'pipe', 'pipe'] : 'inherit', detached: true });
+    let start = { cmd: [process.execPath, onDisk(file)].concat(process.argv.slice(2)), env };
+    if (sessionUser.behind(path.dirname(file))) start = sessionUser.bare(start.cmd, env);
+    const me = child = spawn(start.cmd[0], start.cmd.slice(1), { env: start.env, stdio: guard ? ['inherit', 'pipe', 'pipe'] : 'inherit', detached: true });
     const log = rollback.tail();
     if (guard) for (const [from, to] of [[me.stdout, process.stdout], [me.stderr, process.stderr]]) { from.setEncoding('utf8'); from.on('data', (d) => { log.push(d); (to as Writable).write(d); }); }
     let checking = guard, back = null;

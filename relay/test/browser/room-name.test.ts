@@ -1,11 +1,9 @@
 // The room's name shows on the page title, the heading, the top-left label and the sign on the back
 // wall. It is Building58 unless the page address gives another with ?name=, so two rooms side by
 // side can be told apart (office/roster.js).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { office, pageTest } = require('./page.ts');
+import { office, pageTest } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

@@ -5,12 +5,11 @@
 // heading. A rule past its date leaves new briefs by itself and shows as ended in the list. A session can
 // read the list, and only the person adds, changes or removes a rule. Rules reach no session that is
 // already running. The list is kept in rules.json in the state folder.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import crypto from 'crypto';
 import * as state from './state.ts';
 import * as files from './store.ts';
 import { oneLine } from './clean.ts';
+import { localOnly } from './local-only.ts';
 
 const FILE = state.file('rules.json', 'RELAY_RULES_FILE');
 const MAX_RULES = 10, MAX_TEXT = 200, MAX_REASON = 200;
@@ -37,7 +36,7 @@ const view = (r, now?) => ({ id: r.id, text: r.text, reason: r.reason, until: r.
 const list = (now?) => saved.map((r) => view(r, now));
 const inForce = (now) => saved.filter((r) => !ended(r, now));
 
-function brief(now) {
+function brief(now?) {
   const rules = inForce(now);
   if (!rules.length) return '';
   const each = rules.map((r, i) => (i + 1) + '. ' + stop(r.text) + ' Why: ' + stop(r.reason) + (r.until ? ' Holds through ' + r.until + '.' : ' Holds until the person removes it.')).join(' ');
@@ -91,7 +90,7 @@ function remove(id) {
 async function handle(req, res, channel, rest, ctx) {
   const route = rest.match(/^\/rules(?:\/([\w-]{1,64})(\/remove)?)?$/);
   if (!route) return false;
-  const deny = require('./terminal').localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   const [, id, verb] = route;
   let out;

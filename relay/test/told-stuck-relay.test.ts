@@ -1,12 +1,10 @@
 // A session told something that never starts a turn, through a real relay with a fake `claude`: the
 // relay tries once more, then the Floor, ticket.ts floor and #office say it is stuck, with why.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep, until, sessionToken, ROOT } = require('./helpers.ts');
+import { relay, makeRepo, sleep, until, sessionToken, ROOT } from './helpers.ts';
 
 const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 const POINTER = /GOT\[[^\]a-z]{0,8}The room chat board has/g;  // what the fake claude got, not the echo of typing

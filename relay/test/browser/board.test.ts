@@ -1,15 +1,13 @@
 // The room page in a browser (relay/test/browser/page.ts), with WebGL off: the Board moves a ticket
 // through every column a person moves it to, the Tasks dropdown moves its card, a raised hand shows,
 // and How work moves links to the docs.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import { execFileSync } from 'child_process';
 import path from 'path';
 import * as H from '../helpers.ts';
 const { makeRepo, sessionToken, ROOT } = H;
-const { office, pageTest, until } = require('./page.ts');
+const { office, pageTest, until } = await import('./page.ts');
 
 let o;
 test.before(async () => { o = await office(); });

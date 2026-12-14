@@ -38,7 +38,7 @@ const sessions = [dev('t1', 'session-one-0000')];
 const typing = [];
 const entered = [];
 const fake = {
-  all: () => sessions, leadOf: () => null, notSafeToType: (t) => (t ? null : 'ended'), onWork: () => {}, onEnd: () => {}, find: () => null,
+  everyone: () => [], all: () => sessions, leadOf: () => null, notSafeToType: (t) => (t ? null : 'ended'), onWork: () => {}, onEnd: () => {}, find: () => null,
   typeIfSafe: (t, text, wanted, done) => typing.push({ t, text, finish: () => { if (!wanted()) { done('dropped'); return; } entered.push({ t, text }); done(null); } }),
 };
 require('./fake-module.ts').plant('terminal.ts', fake);

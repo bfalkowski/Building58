@@ -68,8 +68,8 @@ test('the folders the room works in are trusted, so a new checkout under one ask
 function fakeRun(dir, log, options?) {
   const o = options || {};
   const pins = require('../plugins.ts').list().plugins;
-  return (cmd, args) => {
-    log.push(args.join(' '));
+  return (cmd, args, ms?, cwd?) => {
+    log.push(args.join(' ') + (cwd ? ' in ' + cwd : ''));
     if (cmd !== 'claude') throw new Error('only claude');
     if (args[1] === 'marketplace') {
       const known = path.join(dir, 'plugins', 'known_marketplaces.json');
@@ -81,12 +81,22 @@ function fakeRun(dir, log, options?) {
       return '';
     }
     const id = args[2];
-    if (o.fail === id) { const e: any = new Error('Command failed'); e.stderr = 'network down\n'; throw e; }
-    const pin = pins.find((p) => p.name + '@' + p.marketplace === id);
     const file = path.join(dir, 'plugins', 'installed_plugins.json');
+    if (args[1] === 'uninstall') {
+      if (o.failUninstall) { const e: any = new Error('Command failed'); e.stderr = 'disk full\n'; throw e; }
+      const all = read(file), scope = args[args.indexOf('--scope') + 1];
+      const here = (x) => (x.scope || 'user') === scope && (scope === 'user' || x.projectPath === cwd);
+      if (!(all.plugins[id] || []).some(here)) throw Object.assign(new Error('Command failed'), { stderr: 'not installed in ' + scope + ' scope\n' });
+      all.plugins[id] = all.plugins[id].filter((x) => !here(x));
+      if (!all.plugins[id].length) delete all.plugins[id];
+      fs.writeFileSync(file, JSON.stringify(all));
+      return '';
+    }
+    if (o.fail === id) { const e: any = new Error('Command failed'); e.stderr = 'network down\n'; throw e; }
+    const pin = pins.find((p) => p.name + '@' + p.marketplace === id) || { version: '1.0.0', commit: 'd'.repeat(40) };
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const all = fs.existsSync(file) ? read(file) : { version: 2, plugins: {} };
-    all.plugins[id] = [{ installPath: path.join(dir, 'x'), version: o.version || pin.version, gitCommitSha: o.version ? 'c'.repeat(40) : pin.commit }];
+    all.plugins[id] = [{ installPath: path.join(dir, 'x'), version: o.version || pin.version, gitCommitSha: o.commit || pin.commit }];
     fs.writeFileSync(file, JSON.stringify(all));
     return '';
   };
@@ -110,10 +120,53 @@ test('a failed install is named and does not stop the others or the start', () =
   fs.rmSync(d, { recursive: true });
 });
 
-test('an installed version other than the list\'s is said, with both', () => {
+const installedIds = (d) => Object.keys(read(path.join(d, 'plugins', 'installed_plugins.json')).plugins);
+
+test('a marketplace that serves another commit than the pin ends with the plugin not installed, and the line says why', () => {
+  const d = dir(), log = [], env = { CLAUDE_CONFIG_DIR: d, ROOM_PLUGINS: 'pstack@cursor-plugins mattpocock-skills@claude-plugins-official' };
+  const [line] = skills(env, fakeRun(d, log, { version: '9.9.9', commit: 'c'.repeat(40) }));
+  assert.deepStrictEqual(installedIds(d), [], 'neither plugin stays installed, so no session runs either');
+  assert.ok(log.includes('plugin uninstall pstack@cursor-plugins --keep-data --scope user'), log.join('; '));
+  assert.match(line, /removed, so no session runs it: pstack@cursor-plugins \(it is 9\.9\.9 \(ccccccc\), and the pin is 0\.\d+\.\d+ \(41e4009\)\);/);
+  assert.match(line, /a pull request that moves the pin brings it back\.$/);
+  fs.rmSync(d, { recursive: true });
+});
+
+test('a plugin at its pin stays, one with no pin is removed, and one installed before at another commit is removed at the next start', () => {
+  const d = dir(), env = { CLAUDE_CONFIG_DIR: d, ROOM_PLUGINS: 'pstack@cursor-plugins unpinned@cursor-plugins' };
+  const [line] = skills(env, fakeRun(d, []));
+  assert.deepStrictEqual(installedIds(d), ['pstack@cursor-plugins']);
+  assert.match(line, /removed, so no session runs it: unpinned@cursor-plugins \(plugins\.json has no commit for it\)/);
+  const file = path.join(d, 'plugins', 'installed_plugins.json'), all = read(file);
+  all.plugins['pstack@cursor-plugins'][0].gitCommitSha = 'e'.repeat(40);
+  fs.writeFileSync(file, JSON.stringify(all));
+  const [again] = skills({ CLAUDE_CONFIG_DIR: d, ROOM_PLUGINS: 'pstack@cursor-plugins' }, fakeRun(d, []));
+  assert.deepStrictEqual(installedIds(d), []);
+  assert.match(again, /^Skills: already there pstack@cursor-plugins\. removed, so no session runs it: pstack@cursor-plugins \(it is 0\.\d+\.\d+ \(eeeeeee\)/);
+  fs.rmSync(d, { recursive: true });
+});
+
+test('every install off the pin goes: the user one by Claude Code\'s command, and each project one from the list, with no repo file edited', () => {
+  const d = dir(), log = [], here = fs.mkdtempSync(path.join(os.tmpdir(), 'office-project-')), gone = path.join(here, 'old-checkout');
+  const file = path.join(d, 'plugins', 'installed_plugins.json'), at = (scope, projectPath?, commit?) => ({ scope, projectPath, installPath: path.join(d, 'x'), version: '0.15.51', gitCommitSha: commit || '0a7e681' + '0'.repeat(33) });
+  const settings = path.join(here, '.claude', 'settings.json'), was = '{ "enabledPlugins": { "pstack@cursor-plugins": true } }\n';
+  fs.mkdirSync(path.dirname(settings));
+  fs.writeFileSync(settings, was);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ version: 2, plugins: { 'pstack@cursor-plugins': [at('user'), at('project', here), at('project', gone)], 'mattpocock-skills@claude-plugins-official': [at('user', undefined, '49dd158d1076134a641b33efb035946536778336')] } }));
+  const [line] = skills({ CLAUDE_CONFIG_DIR: d, ROOM_PLUGINS: 'pstack@cursor-plugins mattpocock-skills@claude-plugins-official' }, fakeRun(d, log));
+  assert.deepStrictEqual(log, ['plugin uninstall pstack@cursor-plugins --keep-data --scope user'], 'no command runs in a project folder, so its .claude/settings.json is not edited');
+  assert.deepStrictEqual(installedIds(d), ['mattpocock-skills@claude-plugins-official'], 'both project installs are taken out of the list');
+  assert.strictEqual(fs.readFileSync(settings, 'utf8'), was, 'the repo\'s settings file is as it was');
+  assert.match(line, /removed, so no session runs it: pstack@cursor-plugins \(it is 0\.15\.51 \(0a7e681\)/);
+  fs.rmSync(d, { recursive: true }); fs.rmSync(here, { recursive: true });
+});
+
+test('a removal that fails is named, so the next start tries again', () => {
   const d = dir(), env = { CLAUDE_CONFIG_DIR: d, ROOM_PLUGINS: 'pstack@cursor-plugins' };
-  const [line] = skills(env, fakeRun(d, [], { version: '9.9.9' }));
-  assert.match(line, /^Skills: installed pstack@cursor-plugins\. at another version than plugins\.json: pstack@cursor-plugins is 9\.9\.9 \(ccccccc\), the list says 0\.\d+\.\d+ \(41e4009\)\.$/);
+  const [line] = skills(env, fakeRun(d, [], { commit: 'c'.repeat(40), failUninstall: true }));
+  assert.match(line, /failed removing pstack@cursor-plugins \(disk full\); removing pstack@cursor-plugins \(1 install is still there\), so the next start tries again\.$/);
+  assert.doesNotMatch(line, /removed, so no session runs it/);
   fs.rmSync(d, { recursive: true });
 });
 

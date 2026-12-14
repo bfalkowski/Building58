@@ -19,12 +19,8 @@
 // on you column holds the tickets the list names.
 //
 // Like the terminal, this answers only the room page on this machine, with the person's key.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as terminal from './terminal.ts';
 import * as tasks from './tasks.ts';
-const autopilot = require('./autopilot.ts');
-const reviews = require('./reviews.ts');
 import * as prWatch from './pr-watch.ts';
 import * as huddles from './huddles.ts';
 import * as pipeline from './pipeline.ts';
@@ -39,6 +35,22 @@ import * as claudeVersion from './claude-version.ts';
 import * as mainCi from './main-ci.ts';
 import * as stuck from './stuck.ts';
 import * as dismissed from './needs-dismissed.ts';
+import { localOnly } from './local-only.ts';
+import * as autopilot from './autopilot.ts';
+import * as reviews from './reviews.ts';
+import * as workflowPushModule from './workflow-push.ts';
+import * as icloudCopiesModule from './icloud-copies.ts';
+import * as mainRedModule from './main-red.ts';
+import * as relayBehindModule from './relay-behind.ts';
+import * as ticketsModule from './tickets.ts';
+import * as metricsModule from './metrics.ts';
+import * as roomHealthModule from './room-health.ts';
+import * as pauseModule from './pause.ts';
+import * as skillsModule from './skills.ts';
+import * as leadStuckModule from './lead-stuck.ts';
+import * as flakeModule from './flake.ts';
+import * as managerWatchModule from './manager-watch.ts';
+import * as incidentsModule from './incidents.ts';
 
 const FRESH_MS = 60 * 1000;
 const UNDELIVERED = Number(process.env.RELAY_UNDELIVERED_MS) > 0 ? Number(process.env.RELAY_UNDELIVERED_MS) : 15 * 60 * 1000;
@@ -98,8 +110,8 @@ function stateOf(channel, now, lastReport) {
     owner: task.owner && terminal.find(channel, task.owner.terminal) ? task.owner.terminal : null,
     note: noteOf(task), reviewRuns: !!task.pr && reviewing(task.pr), pipelineWaits: !!(tasks.pipelineOf(task) || {}).waits,
     ...handedOf(channel, task),
-    workflowPush: require('./workflow-push.ts').of(channel, task.id),
-    copies: require('./icloud-copies.ts').seen(task.worktree),
+    workflowPush: workflowPushModule.of(channel, task.id),
+    copies: icloudCopiesModule.seen(task.worktree),
     bringBackWhy: autopilot.bringBackLate(task),
     reviewOwed: !!task.pr && !!(reviews.deskOf(channel, task.pr) || {}).followUp,
     reviewFailed: task.pr ? reviews.failedOf(channel, task.pr) : null,
@@ -109,7 +121,7 @@ function stateOf(channel, now, lastReport) {
     .filter((d) => d.target && !d.typed && d.blocked && !NOT_STUCK.has(d.blocked) && d.savedAt && now - d.savedAt > UNDELIVERED)
     .sort((a, b) => a.savedAt - b.savedAt)
     .map((d) => ({ terminal: d.target, who: chat.nameOf(terminal.find(channel, d.target)), minutes: Math.floor((now - d.savedAt) / 60000), why: delivery.whyWaits(d.blocked) }));
-  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), mainFixes: require('./main-red.ts').needsOf(channel), behind: require('./relay-behind.ts').behindOf(now), writes: require('./tickets.ts').writeErrors(channel, now), unread: require('./tickets.ts').unreadNotes(channel), changed: require('./tickets.ts').changedOnGitHub(channel), triage: require('./tickets.ts').triagedOf(channel), oomKills: require('./metrics.ts').oomKills(now), memory: require('./room-health.ts').needsOf(now), claude: claudeVersion.current(), signIn: require('./pause.ts').signInOf(), skills: require('./skills.ts').lacking(), leadStuck: require('./lead-stuck.ts').passedOf(channel), flakes: require('./flake.ts').waitingOf(channel), managerNotes: require('./manager-watch.ts').needsItems(channel), incidents: require('./incidents.ts').needsOf(channel, now) };
+  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), mainFixes: mainRedModule.needsOf(channel), behind: relayBehindModule.behindOf(now), writes: ticketsModule.writeErrors(channel, now), unread: ticketsModule.unreadNotes(channel), changed: ticketsModule.changedOnGitHub(channel), triage: ticketsModule.triagedOf(channel), oomKills: metricsModule.oomKills(now), memory: roomHealthModule.needsOf(now), claude: claudeVersion.current(), signIn: pauseModule.signInOf(), skills: skillsModule.lacking(), leadStuck: leadStuckModule.passedOf(channel), flakes: flakeModule.waitingOf(channel), managerNotes: managerWatchModule.needsItems(channel), incidents: incidentsModule.needsOf(channel, now) };
 }
 
 function itemsOf(channel, now, lastReport?) {
@@ -132,7 +144,7 @@ function dismissIt(channel, body) {
 
 async function handle(req, res, channel, rest, ctx) {
   if (rest === '/needs-you/dismiss') {
-    const deny = terminal.localOnly(req, ctx.port);
+    const deny = localOnly(req, ctx.port);
     if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
     if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'Dismiss answers POST only.'); return true; }
     if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person dismisses an item on Needs you.'); return true; }
@@ -141,7 +153,7 @@ async function handle(req, res, channel, rest, ctx) {
     return true;
   }
   if (rest !== '/needs-you') return false;
-  const deny = terminal.localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (req.method !== 'GET') { ctx.problem(res, 404, 'not_found', 'Needs you answers GET only.'); return true; }
   if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person reads Needs you.'); return true; }

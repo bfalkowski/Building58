@@ -22,13 +22,13 @@
 // it shows its prompt mark, and dropped if a turn begins first. One taken back still running goes on in
 // its turn and gets none. While the prompt waits, Needs you does not list the Dev as idle (owesContinue). A worker or reviewer in its own checkout keeps the checkout's
 // clean-up for when it ends (relay/checkouts.ts).
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
-const terminal = require('./terminal.ts');
-const delivery = require('./delivery.ts');
-const tasks = require('./tasks.ts');
-const checkouts = require('./checkouts.ts');
+import * as terminal from './terminal.ts';
+import * as delivery from './delivery.ts';
+import * as tasks from './tasks.ts';
+import * as checkouts from './checkouts.ts';
+import * as roundSeatsModule from './round-seats.ts';
+import * as repoFolderModule from './repo-folder.ts';
 
 const GONE = 'its task is gone';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -75,7 +75,7 @@ function restoreOne(channel, s, ctx, still) {
 
 const restored = { done: false, saved: 0, back: 0, failed: [] };
 
-const SEATS = () => require('./round-seats.ts').dir();
+const SEATS = () => roundSeatsModule.dir();
 function dropSeats(channel, list, ctx) {
   const seats = list.filter((s) => s && typeof s === 'object' && s.round);
   for (const s of seats) ctx.log('Did not bring back ' + (s.title || 'a seat') + ' on ' + channel + ': a round of a game ends with the relay that ran it.');
@@ -110,7 +110,7 @@ function restoreAll(ctx) {
 
 function startLead(channel, ctx) {
   if (!terminal.ENABLED || !channel || process.env.RELAY_RESUME === '0' || process.env.RELAY_LEAD === '0') return;
-  try { terminal.startLead(channel, require('./repo-folder.ts').repoFolder(), ctx); } catch (e) { ctx.log('Could not start a Lead on ' + channel + ': ' + e.message); }
+  try { terminal.startLead(channel, repoFolderModule.repoFolder(), ctx); } catch (e) { ctx.log('Could not start a Lead on ' + channel + ': ' + e.message); }
 }
 
 export { restoreAll, restored, startLead, owesContinue };

@@ -1,14 +1,12 @@
 // A push waiting for its follow-up review still gets it after the relay restarts and brings its Dev back
 // at a new desk (T-61). The relay keeps the push in RELAY_REVIEWS_FILE with the Dev's session id, so the
 // review still waits for that Dev's turn to end, and starts once.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, sleep } = require('./helpers.ts');
+import { relay, makeRepo, until, sleep } from './helpers.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/12';

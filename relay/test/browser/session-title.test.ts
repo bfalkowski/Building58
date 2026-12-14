@@ -2,12 +2,10 @@
 // on the name tag in the scene, on their row in the people list, and in the Claude Code panel's header
 // (relay/test/browser/page.ts). Drawn in software, since the tags follow the scene. A long title is cut
 // with an ellipsis, the whole of it is the tooltip, and it is text, never HTML.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import { makeRepo, sleep } from '../helpers.ts';
-const { office, pageTest, SOFTWARE } = require('./page.ts');
+import { office, pageTest, SOFTWARE } from './page.ts';
 
 let o;
 test.before(async () => { o = await office({ webgl: true }); });

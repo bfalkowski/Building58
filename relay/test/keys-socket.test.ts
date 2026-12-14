@@ -1,13 +1,13 @@
 // The stream for keys, GET /terminals/{id}/keys (T-648): keys sent over a WebSocket reach the session, and the
-// route keeps the checks of the others: the relay key, this computer, the room page's own origin.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+// route keeps the checks of the others: the relay key, this computer, the room page's own origin. The room
+// page opens it with a ticket from POST /terminals/{id}/keys-ticket, since a browser cannot send the key
+// as a header on a WebSocket and the key is not in a cookie (F6).
 import test from 'node:test';
 import assert from 'node:assert';
 import http from 'http';
 import crypto from 'crypto';
 import net from 'net';
-const { relay, until } = require('./helpers.ts');
+import { relay, until } from './helpers.ts';
 
 const OPEN = (port, path, headers) => new Promise<any>((resolve) => {
   const req = http.request({ host: '127.0.0.1', port, path, headers: { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': crypto.randomBytes(16).toString('base64'), ...headers } });
@@ -15,7 +15,7 @@ const OPEN = (port, path, headers) => new Promise<any>((resolve) => {
   req.on('response', (res) => { let body = ''; res.on('data', (c) => { body += c; }); res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(body) })); });
   req.end();
 });
-const keyed = (id, key?) => '/channels/t/terminals/' + id + '/keys' + (key === undefined ? '?key=test-key' : key ? '?key=' + key : '');
+const keyed = (id, key?) => '/channels/t/terminals/' + id + '/keys' + (key === undefined ? '?key=test-key-for-the-relay-tests' : key ? '?key=' + key : '');
 const closed = (ws) => new Promise<any>((resolve) => ws.addEventListener('close', (ev) => resolve({ code: ev.code, reason: ev.reason }), { once: true }));
 const opened = (ws) => new Promise<any>((resolve, reject) => { ws.addEventListener('open', resolve, { once: true }); ws.addEventListener('error', () => reject(new Error('refused')), { once: true }); });
 
@@ -47,11 +47,31 @@ test('the stream is refused without the relay key, with a wrong one, from anothe
   assert.deepStrictEqual(await got(keyed(a.id), { Host: 'example.com' }), [403, 'local_only'], 'another host name');
   assert.deepStrictEqual(await got(keyed('0'.repeat(12)), {}), [404, 'no_terminal'], 'no such session');
   assert.deepStrictEqual(await got(keyed(a.id), { Upgrade: 'h2c' }), [426, 'upgrade_required'], 'an upgrade that is not a WebSocket');
-  const plain = await fetch(R.base + '/terminals/' + a.id + '/keys', { headers: { Authorization: 'Bearer test-key' } });
+  const plain = await fetch(R.base + '/terminals/' + a.id + '/keys', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' } });
   assert.deepStrictEqual([plain.status, (await plain.json()).error], [426, 'upgrade_required'], 'a plain GET');
   assert.deepStrictEqual(await got(keyed(a.id), {}), [101, undefined], 'the same request, right, is let in');
   await R.call('POST', '/terminals/' + a.id + '/stop', {});
   await until(async () => (await got(keyed(a.id), {}))[0] === 404, 'the ended session to be gone');
+});
+
+test('a ticket opens the stream once, only for its own session, and only for the person', async (t) => {
+  const { R, a } = await room(t);
+  const b = (await R.call('POST', '/terminals', { cwd: R.home })).body;
+  const ticket = async (id) => (await R.call('POST', '/terminals/' + id + '/keys-ticket', {})).body;
+  const got = async (id, q) => { const r = await OPEN(R.port, '/channels/t/terminals/' + id + '/keys' + q, {}); if (r.socket) r.socket.destroy(); return [r.status, r.body && r.body.error]; };
+  const one = await ticket(a.id);
+  assert.strictEqual(one.ok, true); assert.strictEqual(one.seconds, 30); assert.match(one.ticket, /^[\w-]{32}$/);
+  assert.deepStrictEqual(await got(a.id, '?ticket=' + one.ticket), [101, undefined], 'the ticket opens the stream');
+  assert.deepStrictEqual(await got(a.id, '?ticket=' + one.ticket), [401, 'unauthorized'], 'the same ticket again');
+  assert.deepStrictEqual(await got(b.id, '?ticket=' + (await ticket(a.id)).ticket), [401, 'unauthorized'], 'a ticket for another session');
+  assert.deepStrictEqual(await got(a.id, '?ticket=made-up'), [401, 'unauthorized'], 'a made-up ticket');
+  const bare = await fetch(R.base + '/terminals/' + a.id + '/keys-ticket', { method: 'POST' });
+  assert.strictEqual(bare.status, 401, 'a ticket needs the relay key');
+  const ws = new WebSocket('ws://127.0.0.1:' + R.port + '/channels/t/terminals/' + a.id + '/keys?ticket=' + (await ticket(a.id)).ticket);
+  await opened(ws);
+  for (const part of ['by-', 'ticket', '\r']) ws.send(part);
+  await until(async () => (await R.screen(a.id)).includes('GOT[by-ticket]'), 'the keys sent on a ticket on the session\'s screen');
+  ws.close();
 });
 
 test('when the session ends, its open stream is closed with "ended", and keys sent after that go nowhere', async (t) => {

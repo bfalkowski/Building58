@@ -1,13 +1,11 @@
 // Likely duplicates (T-202): when a ticket is filed, the open tickets of its repo that look like the
 // same work, by the words of the title and the body. Filing still goes ahead.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const H = require('./helpers.ts');
-const { likelyTwins } = require('../ticket-twins.ts');
+import * as H from './helpers.ts';
+import { likelyTwins } from '../ticket-twins.ts';
 
 const t = (id, title, body, extra?) => Object.assign({ id, title, body: body || '', status: 'triage', repo: '/r' }, extra);
 

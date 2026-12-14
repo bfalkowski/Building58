@@ -4,15 +4,13 @@
 // update that waits joins it only when it passes; one that fails leaves the update on the commit it had.
 // One merge at a time checks each merge and stops at the first that fails, with the merges before it in.
 // Through a real relay.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, until, sleep, ROOT } = require('./helpers.ts');
+import { relay, makeRepo, until, sleep, ROOT } from './helpers.ts';
 
 const MODULES = path.join(import.meta.dirname, '..', '..', 'node_modules');
 const LINK = process.platform === 'win32' ? 'junction' : 'dir';

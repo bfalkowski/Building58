@@ -2,11 +2,9 @@
 // idle, and nothing tells it to go on (T-348). So the relay types one short continue prompt into a Dev that
 // was in a turn when it stopped and whose task has no PR, once it shows its prompt mark. A Dev that was idle,
 // or whose task has a PR, gets nothing. If the Dev is still idle with no PR after that, Needs you says so.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep, until } = require('./helpers.ts');
+import { relay, makeRepo, sleep, until } from './helpers.ts';
 
 const CONTINUE = /GOT\[The relay restarted while you were in a turn/;
 const times = (screen) => screen.split('GOT[The relay restarted while you were in a turn').length - 1;

@@ -7,19 +7,18 @@
 // board is on, and to Needs you otherwise. A new head starts over. A rerun that gh refuses is kept for that head and not
 // tried again, and a log that names no test file gets no rerun, since the PR's own changes could not be checked. The records are kept in RELAY_FLAKE_FILE
 // (flake-reruns.json in the state folder), so a restart does not rerun a head again. See
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.ts');
-const config = require('./config.ts');
-const tasks = require('./tasks.ts');
-const chat = require('./chat.ts');
-const gh = require('./gh.ts');
-const jams = require('./jams.ts');
-const pipeline = require('./pipeline.ts');
-const failures = require('./failures.ts');
 import { oneLine } from './clean.ts';
 import * as plan from './flake-plan.ts';
+import * as files from './store.ts';
+import * as config from './config.ts';
+import * as tasks from './tasks.ts';
+import * as chat from './chat.ts';
+import * as gh from './gh.ts';
+import * as jams from './jams.ts';
+import * as pipeline from './pipeline.ts';
+import * as failures from './failures.ts';
+import * as ticketsModule from './tickets.ts';
 
 const FILE = state.file('flake-reruns.json', 'RELAY_FLAKE_FILE');
 const MAX_LOG = 400000;
@@ -47,7 +46,7 @@ async function knownTicket(channel, pr, p) {
     const task = tasks.list(channel).find((t) => t.pr === pr);
     const changed = (await gh.files(pr, p.head, task && task.repo)).map((f) => f.split('/').pop());
     if (tests.files.some((f) => changed.includes(f))) return null;
-    const found = plan.knownBy(await require('./tickets.ts').listAll(channel), tests);
+    const found = plan.knownBy(await ticketsModule.listAll(channel), tests);
     return found ? { id: found.id, tests: tests.names.slice(0, 3) } : null;
   })().catch((e) => { console.error('Flake check of ' + pr + ': ' + e.message); checked.delete(key); return null; });
   checked.set(key, asked);
@@ -60,11 +59,11 @@ async function rerun(channel, pr, p, found) {
   recs[pr] = { head: p.head, ticket: found.id, at: new Date().toISOString(), checks: p.failed.map((f) => f.name), seenNotRed: false, second: false };
   save();
   const got = await failures.rerunFailed(pr, p, p.failed);
-  if (got.error) { recs[pr].refused = true; save(); console.error('Flake rerun of ' + pr + ' refused: ' + got.error[1].message); return; }
+  if (got.error) { recs[pr].refused = true; save(); console.error('Flake rerun of ' + pr + ' refused: ' + (got.error[1] as { message: string }).message); return; }
   if (!got.done.length) return;
   pipeline.soon(pr);
   const checks = got.done.join(', '), test = found.tests.length ? ' (' + found.tests.map((t) => oneLine(t, 100)).join('; ') + ')' : '';
-  const tickets = require('./tickets.ts');
+  const tickets = ticketsModule;
   await tickets.noteAsRelay(channel, found.id, 'PR ' + numberOf(pr) + ' went red on ' + short(p.head) + ' only on this known flake: check ' + checks + test + '. The relay reran the failed job once. A second failure on the same commit is not rerun.');
   jams.record(channel, { kind: 'flake-blocks', ticket: found.id, pr, by: 'the relay', fix: oneLine('Reran the failed job of ' + numberOf(pr) + ' once: ' + checks + '. Known flake, ticket ' + found.id + '.', 200) });
   chat.announce(channel, 'The relay reran the failed job of PR ' + numberOf(pr) + ' once: ' + checks + '. It is the known flake on ticket ' + found.id + '.');
@@ -74,7 +73,7 @@ async function second(channel, pr, p, rec) {
   if (rec.second) return;
   rec.second = true; save();
   const checks = rec.checks.join(', ');
-  await require('./tickets.ts').noteAsRelay(channel, rec.ticket, 'PR ' + numberOf(pr) + ' failed again on ' + short(p.head) + ' after the relay reran it once: check ' + checks + '. The relay does not rerun it again.');
+  await ticketsModule.noteAsRelay(channel, rec.ticket, 'PR ' + numberOf(pr) + ' failed again on ' + short(p.head) + ' after the relay reran it once: check ' + checks + '. The relay does not rerun it again.');
   if (config.get('leadUnstick') && failures.shareFailure(channel, pr, rec.checks)) rec.shared = true;
   save();
   chat.announce(channel, 'PR ' + numberOf(pr) + ' failed again on ' + short(p.head) + ' after one rerun: ' + checks + '. ' + (rec.shared ? 'It went to the shared failure channel.' : 'It is on Needs you.'));

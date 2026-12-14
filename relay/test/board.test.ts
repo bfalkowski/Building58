@@ -1,13 +1,11 @@
 // The Board in its own tab (T-13): the rules both pages draw with (office/board-model.js), and the
 // page itself, which must poll and never hold a stream, since the room page already holds them.
 import { pageScript } from '../page-script.ts';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import path from 'path';
-const { relay } = require('./helpers.ts');
+import { relay } from './helpers.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -103,7 +101,7 @@ test('the board tab polls: it opens no event stream', () => {
   const html = read('office/board.html');
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => path.join('office', m[1]));
   assert.ok(['tickets.js', 'board-model.js', 'ticket-history.js'].every((f) => scripts.some((s) => s.endsWith(f))), 'it uses the same board code as the room page, with who has each ticket (T-24)');
-  for (const s of scripts) assert.doesNotMatch(read(s), /EventSource|text\/event-stream/, s + ' opens no stream');
+  for (const s of scripts) assert.doesNotMatch(read(s), /new (window\.)?(EventSource|RelayStream)\b/, s + ' opens no stream');
   assert.doesNotMatch(html, /EventSource/);
 });
 
@@ -117,7 +115,7 @@ test('the room page links the board tab, and both use one board', () => {
 test('the relay serves the board tab', async (t) => {
   const R = await relay();
   t.after(() => R.stop());
-  const r = await fetch('http://127.0.0.1:' + R.port + '/office/board.html?channel=t&key=test-key');
+  const r = await fetch('http://127.0.0.1:' + R.port + '/office/board.html?channel=t&key=test-key-for-the-relay-tests');
   assert.strictEqual(r.status, 200);
   assert.match(await r.text(), /<title>Board<\/title>/);
 });

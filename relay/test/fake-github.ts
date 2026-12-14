@@ -4,10 +4,8 @@
 // Write { "fail": "message" } to fail.json to make every call fail, and add "match": "text" to fail
 // only the calls whose arguments hold that text. Write { "number": 1, "when": "before" or "after", "edit": {...}
 // fields to set, "text": new body text above the note } to race.json to edit that issue once around its next PATCH.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const fs = require('fs');
-const path = require('path');
+import fs from 'fs';
+import path from 'path';
 
 const dir = process.env.FAKE_GITHUB_DIR;
 const args = process.argv.slice(2);

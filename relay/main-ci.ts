@@ -18,13 +18,13 @@
 // Lead's Floor shows it (relay/floor.ts), and Autopilot starts no new ticket on that base branch (relay/autopilot.ts), except the one that fixes the red (relay/main-red.ts).
 // Below half the hour's calls it asks spacing() times less often, and under 100 calls it does not ask, and keeps the
 // last answer (relay/gh.ts). A run that is still going changes nothing, so main stays red until a run passes.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import * as config from './config.ts';
 import { oneLine } from './clean.ts';
+import * as incidentsModule from './incidents.ts';
+import * as tasksModule from './tasks.ts';
 
 import * as door from './gh.ts';
 import * as tasks from './tasks.ts';
@@ -75,7 +75,7 @@ function ask(repo, branch) {
     }
     updates.noteMain(repo, branch, now);
     const long = now.state === 'red' ? updates.longRed(repo, branch, Date.now()) : null;
-    if (long) require('./incidents.ts').reportAll({ kind: 'main-red-long', id: long.sha, commit: long.sha, pr: updates.prOf(long.sha), minutes: long.minutes, since: long.since });
+    if (long) incidentsModule.reportAll({ kind: 'main-red-long', id: long.sha, commit: long.sha, pr: updates.prOf(long.sha), minutes: long.minutes, since: long.since });
     seen.set(key, Object.assign(now, { repo, branch, at: Date.now() }));
     return seen.get(key);
   }).finally(() => asking.delete(key));
@@ -86,7 +86,7 @@ function ask(repo, branch) {
 const lived = (entry, intervals) => Date.now() - entry.at <= config.get('mainCiPollSeconds') * 1000 * intervals;
 function reposOf(channel) {
   const out = new Map();
-  for (const t of require('./tasks.ts').list(channel)) {
+  for (const t of tasksModule.list(channel)) {
     if (!t.repo || !t.base) continue;
     const key = keyOf(t.repo, t.base);
     if (t.state !== 'done' || (afterDone.has(key) && lived(afterDone.get(key), AFTER_DONE_INTERVALS))) out.set(key, [t.repo, t.base]);

@@ -20,16 +20,27 @@
 // volume. One already there is left as it is: the room fetches what it needs.
 //
 // Skills: with ROOM_PLUGINS (plugin@marketplace, by spaces or commas), each plugin not installed yet is installed
-// into the claude volume, once the person has listed it, since a plugin is code every session runs. The line
-// says what was installed, what was there, what failed and any plugin at another version than plugins.json.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+// into the claude volume, once the person has listed it, since a plugin is code every session runs. A marketplace
+// serves its newest release, so then each listed plugin is held to its pin: one whose installed commit is not the
+// commit plugins.json pins, or that has no pin, is uninstalled (its data is kept) before any session starts. Turning
+// it off is not enough, since the repo's .claude/settings.json turns it on again in every session in the repo.
+// Claude Code keeps one install per scope, and one per folder at project scope. The user one is uninstalled with
+// Claude Code's own command. One at project or local scope is taken out of plugins/installed_plugins.json, since
+// Claude Code's uninstall at that scope also edits the folder's .claude/settings.json, a file the repo tracks, in
+// the room's checkout and in every task's. Any install still there is named as a failure. A
+// session then runs without it (Claude Code only warns), and each start tries again, so the plugin is back once
+// plugins.json pins the commit the marketplace serves. The line says what was installed, what was there, what failed,
+// and what was removed and why. What was removed is kept in plugins/room-removed.json (relay/plugins.ts removedIn),
+// so Needs you says why and does not say to install it.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import { oneLine } from './clean.ts';
-const files = require('./store.ts');
+import * as files from './store.ts';
+import * as githubAppModule from './github-app.ts';
+import * as pluginsModule from './plugins.ts';
+import * as worktreesModule from './worktrees.ts';
 
 const run = (cmd, args, ms?) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: ms || 20000 }).trim();
 const said = (e) => oneLine((e && (e.stderr || e.message)) || e, 200);
@@ -67,7 +78,7 @@ function claudeSignIn() {
 
 async function gitHubApp(env) {
   let r;
-  try { r = await require('./github-app.ts').signIn(env); } catch (e) { return 'GitHub: the App could not sign in: ' + said(e); }
+  try { r = await githubAppModule.signIn(env); } catch (e) { return 'GitHub: the App could not sign in: ' + said(e); }
   try { run('gh', ['auth', 'setup-git']); } catch (e) { return 'GitHub: signed in as ' + r.login + ', but git cannot push with it: ' + said(e); }
   run('git', ['config', '--global', 'user.name', r.login]);
   run('git', ['config', '--global', 'user.email', r.botId + '+' + r.login + '@users.noreply.github.com']);
@@ -122,7 +133,7 @@ function repos(env, home) {
 }
 
 function skills(env, run) {
-  const pl = require('./plugins.ts'), dir = pl.claudeDir(env), want = pl.ids(env.ROOM_PLUGINS), pins = pl.list();
+  const pl = pluginsModule, dir = pl.claudeDir(env), want = pl.ids(env.ROOM_PLUGINS), pins = pl.list();
   const lines = want.bad.map((b) => 'Skills: ' + b + ' is not plugin@marketplace or owner/repo, so it is left out.');
   if (!want.plugins.length && !want.sources.length) return lines.concat('Skills: none in ROOM_PLUGINS, so briefs name no skills. Add plugin@marketplace for each plugin to install.');
   const did: any[] = [], had: any[] = [], failed: any[] = [];
@@ -140,17 +151,42 @@ function skills(env, run) {
     }
     if (attempt(id, ['plugin', 'install', id])) did.push(id);
   }
-  const now = pl.installedIn(dir);
-  const off = pl.differs(now).filter((d) => want.plugins.includes(d.id));
+  const removed = hold(dir, want.plugins, run, failed);
+  try { files.write(pl.removedFile(dir), JSON.stringify(removed) + '\n'); } catch (e) { failed.push('saving what was removed (' + said(e) + ')'); }
   const parts: any[] = [];
   if (did.length) parts.push('installed ' + did.join(', '));
   if (had.length) parts.push('already there ' + had.join(', '));
   if (failed.length) parts.push('failed ' + failed.join('; ') + ', so the next start tries again');
-  if (off.length) parts.push('at another version than plugins.json: ' + off.map((d) => d.id + ' is ' + pl.label(d.have) + ', the list says ' + pl.label(d.want)).join('; '));
+  if (removed.length) parts.push('removed, so no session runs it: ' + removed.map((r) => r.id + ' (' + r.why + ')').join('; ') + '. The marketplace serves another commit than plugins.json pins: a pull request that moves the pin brings it back');
   return lines.concat('Skills: ' + parts.join('. ') + '.');
 }
 
-const trustedFolders = (home, env) => [path.join(home, 'building58'), require('./worktrees.ts').root(env)].concat(repoList(env.ROOM_REPOS).ok.map((r) => path.join(home, 'repos', r.name)));
+function hold(dir, wanted, run, failed) {
+  const pl = pluginsModule, out: { id: string, why: string }[] = [];
+  for (const id of wanted) {
+    const off = pl.entriesIn(dir, id).filter((e) => pl.offPin(id, e));
+    if (!off.length) continue;
+    if (off.some((e) => e.scope === 'user')) {
+      try { run('claude', ['plugin', 'uninstall', id, '--keep-data', '--scope', 'user'], 120000); } catch (err) { failed.push('removing ' + id + ' (' + said(err) + ')'); }
+    }
+    dropFolders(dir, id, failed);
+    const left = pl.entriesIn(dir, id).filter((e) => pl.offPin(id, e));
+    if (left.length) failed.push('removing ' + id + ' (' + left.length + ' install' + (left.length === 1 ? ' is' : 's are') + ' still there)');
+    else out.push({ id, why: pl.offPin(id, off[0]) });
+  }
+  return out;
+}
+
+function dropFolders(dir, id, failed) {
+  const pl = pluginsModule, file = path.join(dir, 'plugins', 'installed_plugins.json'), all = pl.readJson(file);
+  if (!all || !all.plugins || !Array.isArray(all.plugins[id])) return;
+  const keep = all.plugins[id].filter((x) => !(x && (x.scope || 'user') !== 'user' && pl.offPin(id, { commit: String(x.gitCommitSha || '') })));
+  if (keep.length === all.plugins[id].length) return;
+  if (keep.length) all.plugins[id] = keep; else delete all.plugins[id];
+  try { files.write(file, JSON.stringify(all, null, 2) + '\n'); } catch (e) { failed.push('removing ' + id + ' from ' + file + ' (' + said(e) + ')'); }
+}
+
+const trustedFolders = (home, env) => [path.join(home, 'building58'), worktreesModule.root(env)].concat(repoList(env.ROOM_REPOS).ok.map((r) => path.join(home, 'repos', r.name)));
 async function main(env) {
   const home = os.homedir();
   const trusted = trustedFolders(home, env);

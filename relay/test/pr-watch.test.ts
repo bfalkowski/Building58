@@ -3,15 +3,13 @@
 // head none read, the Dev told once about findings, a conflict, a failed check and commits it did not push,
 // the Lead told when it is ready, one line on the Floor, the Board and ticket.ts floor, a wait that goes to
 // the person, and each action done once, through a restart.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, ROOT, writeAnswers } = require('./helpers.ts');
+import { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, ROOT, writeAnswers } from './helpers.ts';
 
 const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -373,7 +371,7 @@ for (const end of ['Stop', 'StopFailure']) test('a fix review, then a Dev reply 
   const reply = 'The description now says what the change does.';
   o.answer({ headRefOid: head });
   const answers = JSON.parse(fs.readFileSync(path.join(o.ghDir, 'answers.json'), 'utf8'));
-  answers.api['repos/acme/widgets/issues/7/comments'] = [{ id: 7, html_url: PR + '#issuecomment-7', body: '<!-- office:dev -->\n' + reply, created_at: new Date().toISOString(), user: { login: 'dev' } }];
+  answers.api['repos/acme/widgets/issues/7/comments'] = [{ id: 7, html_url: PR + '#issuecomment-7', body: '<!-- office:dev -->\n' + reply, created_at: new Date().toISOString(), user: { login: 'office-bot' } }];
   writeAnswers(o.ghDir, JSON.stringify(answers));
   await sleep(1500);
   assert.ok(!(await o.terminals()).some((x) => x.role === 'reviewer' && x.pr === PR), 'no review starts before the Dev answers');

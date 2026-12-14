@@ -1,10 +1,8 @@
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep, until } = require('./helpers.ts');
+import { relay, makeRepo, sleep, until } from './helpers.ts';
 
 test('the saved Lead', async (t) => {
   let R = await relay();

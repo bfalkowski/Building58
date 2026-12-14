@@ -1,14 +1,14 @@
 // Stub env: a task checkout's own .env, with the names the project uses, placeholder values, no real
 // keys, and ports no other checkout of the repo holds. So tests in two checkouts do not
 // collide, and a tool that looks for .env finds this one, not the main checkout's. The main
-// checkout's .env gives only its names, never a value.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+// checkout's .env gives only its names, never a value. With a session user (relay/session-user.ts), the
+// file belongs to that user, since the relay writes it and the checkout's session reads it.
 import crypto from 'crypto';
 import fs from 'fs';
 import net from 'net';
 import path from 'path';
-const { LOGIN_LIKE } = require('./session-env.ts');
+import { LOGIN_LIKE } from './session-env.ts';
+import * as sessionUser from './session-user.ts';
 
 const NAME = '.env';
 const EXAMPLES = ['.env.example', '.env.sample', '.env.template'];
@@ -95,6 +95,7 @@ async function writeNow(top, folder, worktrees) {
   const own = [...names.keys()].filter(ownPort).length;
   const ports = await pick(held(top, worktrees, folder), Math.max(2, own));
   fs.writeFileSync(file, text(names, ports), { mode: 0o600 });
+  sessionUser.own(file);
   return { file: NAME, ports };
 }
 let queue: Promise<any> = Promise.resolve();

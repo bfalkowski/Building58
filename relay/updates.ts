@@ -9,13 +9,13 @@
 //   commits, prs        the first-parent commits it brought in, and for each merged PR its number, merge
 //                       commit, merge time, its first commit's time, and the PR it reverts, if it is a revert
 // A step of the one-merge-at-a-time Update (RELAY_ROLLBACK=1) is an entry of its own.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import * as state from './state.ts';
-const files = require('./store.ts');
-const tasks = require('./tasks.ts');
 import * as dora from './dora.ts';
 import { claim } from './lockfile.ts';
+import * as files from './store.ts';
+import * as tasks from './tasks.ts';
+import * as incidentsModule from './incidents.ts';
+import * as incidentPlanModule from './incident-plan.ts';
 
 const KEEP_DAYS = 90;
 const DAY = 24 * 60 * 60 * 1000;
@@ -80,7 +80,7 @@ async function note(dir, info) {
   }
 }
 function failuresOf(entry) {
-  const incidents = require('./incidents.ts');
+  const incidents = incidentsModule;
   if (entry.result === 'rolled_back' && entry.to) incidents.reportAll({ kind: 'rollback', id: entry.to, commit: entry.to, pr: entry.prs[0] && String(entry.prs[0].pr), since: entry.startedAt });
   if (entry.result !== 'done') return;
   for (const p of entry.prs) {
@@ -95,7 +95,7 @@ function noteMain(repo, branch, now) {
   if (store.reds !== was) { prune(Date.now()); save(); }
 }
 function longRed(repo, branch, now) {
-  return require('./incident-plan.ts').longRed(store.reds, repo, branch, now);
+  return incidentPlanModule.longRed(store.reds, repo, branch, now);
 }
 function prOf(sha) {
   const found = sha && store.updates.flatMap((u) => u.prs).find((p) => p.sha === sha);

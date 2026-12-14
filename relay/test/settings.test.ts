@@ -1,11 +1,9 @@
 // Settings the person changes on the page while the relay runs (relay/config.ts): GET and POST /settings.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, until, sessionToken, makeRepo } = require('./helpers.ts');
+import { relay, until, sessionToken, makeRepo } from './helpers.ts';
 
 const value = (body, name) => body.settings.find((s) => s.name === name);
 
@@ -65,7 +63,7 @@ test('a bad value changes nothing, and no session can read or change the setting
   assert.strictEqual((await R.call('GET', '/settings', undefined, token)).status, 403);
   assert.strictEqual((await R.call('POST', '/settings', { values: { leadStopLimit: 60 } }, token)).status, 403);
   // From another site, refused.
-  assert.strictEqual((await R.call('GET', '/settings', undefined, { Authorization: 'Bearer test-key', Origin: 'https://example.com' })).status, 403);
+  assert.strictEqual((await R.call('GET', '/settings', undefined, { Authorization: 'Bearer test-key-for-the-relay-tests', Origin: 'https://example.com' })).status, 403);
 });
 
 test('Merges a day takes 1 to 200 and keeps its default of 10', async (t) => {

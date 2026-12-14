@@ -3,12 +3,10 @@
 // changes relay files ends the relay, and the next relay carries the loop on once its check passes
 // (relay/rollback.ts). A record for another folder reads as none. resume is pure, so its rules are
 // tested on their own.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import * as state from './state.ts';
-const files = require('./store.ts');
-const tasks = require('./tasks.ts');
+import * as files from './store.ts';
+import * as tasks from './tasks.ts';
 
 const FILE = () => state.file('update-steps.json', 'RELAY_UPDATE_STEPS_FILE');
 const LIMIT = () => Math.min(100, Math.max(1, Math.floor(Number(process.env.RELAY_UPDATE_STEPS)) || 20));
@@ -38,7 +36,7 @@ function write(loop) {
 }
 function clear() { try { fs.unlinkSync(FILE()); return true; } catch (e) { return false; } }
 
-function resume(loop, { loaded, back, now }) {
+function resume(loop, { loaded, back = undefined, now }) {
   if (!loop) return { go: 'none' };
   const step = loop.steps[loop.at];
   if (!step) return { go: 'drop', why: 'it had no step left' };

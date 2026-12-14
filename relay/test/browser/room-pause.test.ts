@@ -1,10 +1,8 @@
 // The Pause button in the room bar (office/pause.js, relay/pause.ts): it reads Pause or Resume to match the
 // room, also after a reload, and a pause shows a banner that says why. WebGL off.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { office, pageTest, frames } = require('./page.ts');
+import { office, pageTest, frames } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

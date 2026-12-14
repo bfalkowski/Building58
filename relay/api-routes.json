@@ -57,17 +57,10 @@
  },
  {
   "section": "calls",
-  "name": "signOut",
-  "method": "POST",
-  "path": "/sign-out",
-  "about": "Sign out of the room page: the answer clears the relay key cookie (relay_key_<port>, with Max-Age=0), whether the cookie is right, wrong or missing. No key needed. It answers only the room page on this computer, so a request from another site or address gets 403 with local_only, and a GET gets 404. It does not stop a script that sends the key in a header or in the address. The room page's Sign out button in Settings calls it."
- },
- {
-  "section": "calls",
   "name": "getHealth",
   "method": "GET",
   "path": "/health",
-  "about": "The relay is up, and which channels have pages. No key needed. With the key, from this computer, it also has restore: whether bringing back the saved sessions is done, and which could not come back, for the rollback check."
+  "about": "The relay is up. No key needed, and without the key it answers {\"ok\": true} alone. With the key it also says which world it serves and which channels have pages, and from this computer it also has restore: whether bringing back the saved sessions is done, and which could not come back, for the rollback check."
  },
  {
   "section": "routes",
@@ -396,7 +389,14 @@
   "name": "openKeyStream",
   "method": "GET",
   "path": "/channels/{channel}/terminals/{id}/keys",
-  "about": "A WebSocket for keys, used by the room page: each text message you send is typed into the session as keys, in the order sent, with the same effect as POST /terminals/{id}/input. It has the same checks as the other session routes: the relay key, this computer, and for a browser the room page's own origin. A request that is refused is answered as an ordinary HTTP error before the connection switches: 400 with bad_channel, 401 without the key, 403 with local_only, held or forbidden (a foreign origin for the cookie, or remote mode refusing), 404 with no_terminal or terminal_off, 409 with ended for a session that has ended, and 426 with upgrade_required for a request that is not a WebSocket one. A session that ends closes the connection with code 1000 and the reason ended; a session that becomes read-only (a seat in a round) closes it with 1008. The relay reads text messages of up to 1 MB and closes the connection on a binary one (1003), a bad frame (1002), text that is not UTF-8 (1007) or a longer message (1009). It pings every 15 seconds and closes a connection that stays silent for two. It sends no message of its own. The page falls back to typeIntoSession when the connection is refused or drops."
+  "about": "A WebSocket for keys, used by the room page: each text message you send is typed into the session as keys, in the order sent, with the same effect as POST /terminals/{id}/input. It has the same checks as the other session routes: the relay key (or a ticket) and this computer. A browser cannot send a header when it opens a WebSocket, so the room page first gets a ticket from POST /terminals/{id}/keys-ticket and opens the socket with ?ticket=. A request that is refused is answered as an ordinary HTTP error before the connection switches: 400 with bad_channel, 401 without the key, 403 with local_only, held or forbidden (remote mode refusing), 404 with no_terminal or terminal_off, 409 with ended for a session that has ended, and 426 with upgrade_required for a request that is not a WebSocket one. A session that ends closes the connection with code 1000 and the reason ended; a session that becomes read-only (a seat in a round) closes it with 1008. The relay reads text messages of up to 1 MB and closes the connection on a binary one (1003), a bad frame (1002), text that is not UTF-8 (1007) or a longer message (1009). It pings every 15 seconds and closes a connection that stays silent for two. It sends no message of its own. The page falls back to typeIntoSession when the connection is refused or drops."
+ },
+ {
+  "section": "routes",
+  "name": "keysTicket",
+  "method": "POST",
+  "path": "/channels/{channel}/terminals/{id}/keys-ticket",
+  "about": "Used by the room page: a ticket for the keys WebSocket, {\"ticket\", \"seconds\"}. Open /terminals/{id}/keys?ticket=<ticket> within that many seconds (30). A ticket works once, and only for that session on that channel, so the relay key never goes in the socket's address. A session that has ended answers 409 with ended."
  },
  {
   "section": "routes",

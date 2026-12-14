@@ -27,8 +27,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { localOnly } from './local-only.ts';
+import * as configModule from './config.ts';
+import * as trustBrakeModule from './trust-brake.ts';
+import * as trustBrakePlanModule from './trust-brake-plan.ts';
+import * as rollbackModule from './rollback.ts';
+import * as updateModule from './update.ts';
+import * as claudeVersionModule from './claude-version.ts';
+import * as containerSetupModule from './container-setup.ts';
+import * as pauseModule from './pause.ts';
 
 type Claude = { version: string; oldest: string; newest: string; ok: boolean };
 type Repo = { full: string; name: string };
@@ -44,7 +52,6 @@ export type Live = {
 type Code = { dir: string; commit: string | null; date: string | null; tag: string | null; branch: string | null };
 type Plugin = { id: string; versions: string[]; pinned: string | null; ok: boolean };
 
-const relayRequire = createRequire(import.meta.url);
 const SEED = '/opt/building58';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GB = 1024 * 1024 * 1024;
@@ -179,23 +186,23 @@ function collect(io: Io, live: Live) {
 }
 
 function liveViews(channel: string): Live {
-  const config = relayRequire('./config.ts');
-  const trust = relayRequire('./trust-brake.ts');
-  const plan = relayRequire('./trust-brake-plan.ts');
-  const rollback = relayRequire('./rollback.ts');
-  const update = relayRequire('./update.ts');
+  const config = configModule;
+  const trust = trustBrakeModule;
+  const plan = trustBrakePlanModule;
+  const rollback = rollbackModule;
+  const update = updateModule;
   let level: number | null = null;
   try { level = trust.levelNow(channel); } catch (e) { level = null; }
   return {
     relayDir: rollback.DIR(),
-    claude: relayRequire('./claude-version.ts').current(),
+    claude: claudeVersionModule.current(),
     update: update.waiting() ? 'waiting' : update.updating() ? 'running' : null,
-    repos: relayRequire('./container-setup.ts').repoList(process.env.ROOM_REPOS).ok,
+    repos: containerSetupModule.repoList(process.env.ROOM_REPOS).ok,
     rollback: rollback.ON(),
     goodCommit: rollback.ON() ? rollback.read().commit : null,
     safety: {
       trustLevel: level, trustName: level === null ? null : plan.NAMES[level],
-      paused: relayRequire('./pause.ts').view().paused,
+      paused: pauseModule.view().paused,
       ticketsAtOnce: config.get('autopilotAtOnce'), wipLimit: config.get('wipLimit'), mergesADay: config.get('autopilotMerges')
     }
   };
@@ -203,7 +210,7 @@ function liveViews(channel: string): Live {
 
 async function handle(req: any, res: any, channel: string, rest: string, ctx: any): Promise<boolean> {
   if (rest !== '/about') return false;
-  const deny = relayRequire('./terminal.ts').localOnly(req, ctx.port);
+  const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (ctx.agent) { ctx.problem(res, 401, 'person_only', 'Only the person reads About this room.'); return true; }
   if (req.method !== 'GET') { ctx.problem(res, 405, 'method', 'GET reads About this room.'); return true; }

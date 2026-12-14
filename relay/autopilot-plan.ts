@@ -6,16 +6,19 @@
 // finding that quotes "verdict fix" earlier does not change it. It must be the one the reviewer kept. When
 // a review does not count, the log line and the channel note say which part failed: no verdict line, a
 // verdict that differs from the one kept, or too few words.
+// A PR that changes CLAUDE.md, the constitution or the lint rules (PROTECTED) goes to the person to merge. So does one in
+// the relay's own repo (own) that changes the room's setup (relay/setup-files.ts), unless SETUP_GATE=off.
 // At level 6 a PR that waits only for the nightly Exhibit verdict (waitsForExhibit) is not stalled: the Dev is idle and
 // no reviewer runs by design, so the stall check leaves it, and the verdict, when it comes, lets the merge go on.
 
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
+import { stateOf, failedOf } from './pipeline.ts';
+import { UNPUSHED } from './merge-hold.ts';
+import * as githubRepoModule from './github-repo.ts';
+import * as setupFiles from './setup-files.ts';
 const PROTECTED = ['CLAUDE.md', 'docs/constitution.md', 'eslint.config.js', 'eslint-local.js'];
 const WORDING_TICKET = 'CLAUDE.md and constitution updates';
 import fs from 'fs';
 import path from 'path';
-const { stateOf, failedOf } = require('./pipeline.ts');
 import { heldBy } from './held-words.ts';
 import { boardOrder } from './ticket-order.ts';
 
@@ -33,17 +36,18 @@ function lookOrder(list, tickets, owedAt) {
 
 const baseOf = (task) => (task && task.base) || 'main';
 type Step = { act: string; why?: string; for?: string; reason?: string; [more: string]: any };
-function forPr(pr, files, verdict, rounds, maxRounds, devGone?, exhibit?, noReview?, base?): Step {
+function forPr(pr, files, verdict, rounds, maxRounds, devGone?, exhibit?, noReview?, base?, own?): Step {
   if (!pr) return { act: 'wait', why: 'GitHub has not answered about the PR yet.' };
   if (pr.state === 'MERGED') return { act: 'done', why: 'The PR merged.' };
   if (pr.state === 'CLOSED') return { act: 'person', reason: 'pr-closed', why: 'The PR was closed without merging.' };
   if (!files) return { act: 'wait', why: 'Waiting for the list of files the PR changes.' };
-  const locked = lockedOf(files);
+  const locked = lockedOf(files, own);
   if (locked.length) return { act: 'person', reason: 'protected-file', why: onlyAPerson(locked) };
   return forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview, base);
 }
-const lockedOf = (files) => [...new Set((files || []).filter((f) => PROTECTED.includes(f)))];
-const onlyAPerson = (locked) => 'It changes ' + locked.join(' and ') + ', which only a person merges.';
+const lockedOf = (files, own?) => [...new Set((files || []).filter((f) => PROTECTED.includes(f)).concat(own && setupFiles.gated() ? setupFiles.touches(files) : []))];
+const onlyAPerson = (locked) => 'It changes ' + (locked.length <= 2 ? locked.join(' and ') : setupFiles.listed(locked) + ' files') + ', which only a person merges' +
+  (setupFiles.touches(locked).length ? ', since it changes what the room installs or trusts.' : '.');
 const NEXT = ': start one with Get a review, or merge or close it.';
 const WAITS_FOR_REVIEW = 'Waiting for the review.';
 const EXHIBIT_WAITS = /^(Level 6 waits for the nightly Exhibit run|Exhibit's verdict is for )/;
@@ -68,7 +72,7 @@ const redFor = (pr, devGone) => (devGone && ciOf(pr.statusCheckRollup) === 'red'
 const conflictFor = (base, devGone, owed) => devGone
   ? { act: 'bring-back', for: 'conflict', why: 'It conflicts with ' + base + owed + ', but its Dev is not running, so Autopilot brings it back to merge ' + base + '.' }
   : { act: 'conflict', why: 'It conflicts with ' + base + owed + '.' };
-function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview, base): Step {
+function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit?, noReview?, base?): Step {
   if (!verdict) return pr.mergeStateStatus === 'DIRTY' ? conflictFor(base || 'main', devGone, ', so no review starts until it is merged') : redFor(pr, devGone) || { act: 'wait', why: heldWhy(pr) || WAITS_FOR_REVIEW };
   if (!verdict.posted) return { act: 'wait', why: 'Waiting for the reviewer to post the review.' };
   if (verdict.gateOpen) return { act: 'wait', why: 'Waiting for the Lead and the PM to decide each finding of review ' + rounds + ' (the round-3 gate).' };
@@ -106,9 +110,8 @@ function noCheckStep({ pr, rec, now }) {
   return { act: 'person', track, reason: 'no-ci', why: 'The head ' + at + ' still has no check ' + mins + ' min after a close and reopen, so CI did not start.' };
 }
 
-const { UNPUSHED } = require('./merge-hold.ts');
 const LEFT_OUT_MS = 5 * 60 * 1000;
-function leftOutStep({ hold, workflow, seen, now, graceMs = LEFT_OUT_MS }) {
+function leftOutStep({ hold, workflow = undefined, seen = undefined, now, graceMs = LEFT_OUT_MS }) {
   const unpushed = UNPUSHED.test(hold.why || '');
   if (!unpushed || workflow) return { act: 'person', seen: null };
   const first = seen && seen.why === hold.why ? seen : { why: hold.why, at: now };
@@ -257,7 +260,7 @@ const realOf = (f) => { try { return fs.realpathSync(f); } catch (e) { return pa
 const pullsRelay = (taskRepo, relayDir, taskBase, relayBranch) => {
   if (!taskRepo) return false;
   if (realOf(taskRepo) === realOf(relayDir)) return true;
-  const { githubOf } = require('./github-repo.ts'), mine = githubOf(relayDir);
+  const { githubOf } = githubRepoModule, mine = githubOf(relayDir);
   return !!mine && githubOf(taskRepo) === mine && (taskBase || 'main') === (relayBranch || 'main');
 };
 

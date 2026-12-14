@@ -3,15 +3,13 @@
 // never a session the Floor calls not safe, and only the two kinds its brief names: an automatic
 // reviewer that has posted, and a Dev whose PR merged or whose task is Done, with its work pushed.
 import { pageScript } from '../page-script.ts';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers } = require('./helpers.ts');
+import { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers } from './helpers.ts';
 
 const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 const PR = 'https://github.com/acme/widgets/pull/7';
@@ -105,7 +103,7 @@ test('the Lead never stops a session the verdict calls not safe', async (t) => {
     const otherToken = await o.tokenFor(working);
     assert.strictEqual((await o.stop(name.posted, otherToken)).status, 401, 'another session');
     // The relay key is the person's Stop on the Floor: it names a desk by its id, and asks the same verdict.
-    const key = await o.stop(working.id, { Authorization: 'Bearer test-key' });
+    const key = await o.stop(working.id, { Authorization: 'Bearer test-key-for-the-relay-tests' });
     assert.deepStrictEqual([key.status, key.body.error], [409, 'not_safe'], 'the person\'s Stop asks the same verdict');
     assert.ok(await o.running(working));
     assert.strictEqual((await R.call('POST', '/terminals/lead', { board: false })).body.board, false);
@@ -265,7 +263,7 @@ test('each desk says its ticket, column and next step, and the person stops the 
   // dev() waits for the Dev to settle, so it is moved to Waiting on you afterwards.
   assert.strictEqual((await R.call('POST', '/tasks/' + waiting.task.id + '/move', { to: 'waiting_on_you', note: 'constitution change' })).status, 200);
   const desk = async (s) => (await o.rowOf(s)).desk;
-  const key = { Authorization: 'Bearer test-key' };
+  const key = { Authorization: 'Bearer test-key-for-the-relay-tests' };
   const press = (body) => R.call('POST', '/floor/stop', body, key);
 
   await t.test('each desk on GET /floor', async () => {

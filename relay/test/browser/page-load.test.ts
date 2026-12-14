@@ -1,11 +1,9 @@
 // The room page loads with no console errors, both with the scene drawn in software and with no
 // WebGL at all (relay/test/browser/page.ts). Without WebGL the scene shows its fallback, and the
 // panels still work.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-const { office, pageTest, SOFTWARE } = require('./page.ts');
+import { office, pageTest, SOFTWARE } from './page.ts';
 
 for (const webgl of [true, false]) {
   test.describe(webgl ? 'with WebGL, in software' : 'with no WebGL', () => {

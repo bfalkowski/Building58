@@ -1,13 +1,11 @@
 // The warning under the room bar when the global hooks run office-hook.ts from another checkout than the
 // relay's own (T-57). It shows the command to run, never the key, and goes away once they match.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import path from 'path';
 import assert from 'node:assert';
 import test from 'node:test';
 import { ROOT } from '../helpers.ts';
-const { office, pageTest, until } = require('./page.ts');
+import { office, pageTest, until } from './page.ts';
 
 let o;
 test.before(async () => { o = await office(); });

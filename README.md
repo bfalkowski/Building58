@@ -38,13 +38,15 @@ Then, in a clone of this repo:
 
 It asks only for what it cannot make itself (the Claude sign-in, the repos, and whether to install the Claude Code plugins the briefs use), makes the room's GitHub App, starts the room, and opens its page. It is safe to run again. See the [quickstart](https://docs.building58.ai/quickstart).
 
-**Skills.** The briefs name skills from Claude Code plugins, which are installed per machine, not in the repo. `plugins.json` pins the plugins (version and commit), `.claude/settings.json` makes Claude Code offer them when you trust a clone of this repo, and a container installs the ones in `ROOM_PLUGINS`. A missing skill leaves the brief without it, and Needs you says so.
+**Skills.** The briefs name skills from Claude Code plugins, which are installed per machine, not in the repo. `plugins.json` pins the plugins (version and commit), `.claude/settings.json` makes Claude Code offer them when you trust a clone of this repo, and a container installs the ones in `ROOM_PLUGINS`. A container keeps a plugin only at the commit `plugins.json` pins: it removes one that the marketplace serves at another commit, or that has no pin, since a plugin is code every session runs. A missing skill leaves the brief without it, and Needs you says so.
 
 ### What the room can reach
 
+In the container, the relay runs as the user `node` (the container's account, uid 1000, not Node.js) and each session as its own user, `session` (uid 1001). So a session cannot read the relay's key, the GitHub App's private key, the relay's state folder or its process environments, cannot use the session host's socket, and cannot change the relay's code. The repos, the checkouts and Claude Code's folder belong to `session`. The relay keeps a few Linux capabilities to reach them and to start sessions as `session`; each session starts with none. An image with this change runs the code in the `building58` volume as before until that code has the change too: after the Update that brings it, restart the container once (`docker compose up -d --force-recreate room`). That start gives the repos and the checkouts to `session`, once, which may take a minute on a large repos volume. A rollback to code from before the change runs with no capabilities, so it cannot reach what is now `session`'s: roll back the image too. Without Docker (below), sessions run as you, the same user as the relay, so a session can read the relay's key: run an unattended room in the container.
+
 The room runs on a network with no route out except one: the egress proxy, a second container. Its tools send their HTTPS through it, on port 443 only, and it allows the hosts in [`relay/egress-hosts.json`](relay/egress-hosts.json), plus the Cloudflare Access team host in remote mode. Plain HTTP, SSH and any other port have no route.
 
-The proxy starts in log mode (`EGRESS_MODE=log`): it lets every host through and writes each one off the list as `would refuse` to the room's log (`docker compose logs room`, or `docker compose logs egress`). Read that log for a day. To enforce the list, add each host the log shows the room needs, set `EGRESS_MODE=enforce` in `.env`, and run `docker compose up -d --build`. A refused host then gets a 403 and shows as `refused <host>:443` in the same log.
+The proxy starts in enforce mode (`EGRESS_MODE=enforce`): a host off the list gets a 403 and shows as `refused <host>:443` in the room's log (`docker compose logs room`, or `docker compose logs egress`). To learn which hosts a new room needs, set `EGRESS_MODE=log` in `.env` and run `docker compose up -d`: the proxy then lets every host through and writes each one off the list as `would refuse`. Add the hosts the room needs to the list, then remove the line to enforce again. In both modes the proxy refuses any port but 443, an address in place of a host name, and a name that leads only to a private network, such as the server's metadata address `169.254.169.254`. GitHub and npm stay on the list, so a steered session could still send data out through them: the limit lowers that risk and does not remove it.
 
 To add a host, add its name to `relay/egress-hosts.json`, the one list, and rebuild with `docker compose up -d --build`. The proxy reads the list at start. If you set `RELAY_ALERT_URL` in `.env` (an ntfy topic or a Slack webhook), the room sends its alerts, one about a Claude sign-in failure and one for each commit that made an Update go back, to that host, so add the host to the same list, such as `ntfy.sh` or `hooks.slack.com`, and rebuild. In enforce mode an alert to a host not on the list is refused and logged as a failed send; the pause still happens.
 
@@ -75,19 +77,20 @@ To work on Building58 itself, run the relay straight from this clone. You need:
 The demo (`bun run office:demo`) needs only Bun, a browser and internet access.
 
 Each world runs on a relay of its own, with its own port and key, so one world's restart or key
-does not touch another:
+does not touch another. A key has 24 characters or more, or the relay does not start. Make
+each one with `openssl rand -hex 16`, for example `KEY_ONE=$(openssl rand -hex 16)`:
 
 ```
-RELAY_KEY=key-one bun run office               # the office, on 8787: starts its relay and opens the page
-RELAY_KEY=key-one bun run office:demo          # the same, with pretend Claude Code sessions
-RELAY_KEY=key-one RELAY_ROOM_NAME='Room C' bun run office   # the link carries the room's name
-RELAY_KEY=key-two bun run world -- <folder>    # another world, on the port in its world.json
+RELAY_KEY=$KEY_ONE bun run office               # the office, on 8787: starts its relay and opens the page
+RELAY_KEY=$KEY_ONE bun run office:demo          # the same, with pretend Claude Code sessions
+RELAY_KEY=$KEY_ONE RELAY_ROOM_NAME='Room C' bun run office   # the link carries the room's name
+RELAY_KEY=$KEY_TWO bun run world -- <folder>    # another world, on the port in its world.json
 ```
 
-Each prints its link, for example `http://localhost:8787/office/?channel=office&key=key-one`.
+Each prints its link, for example `http://localhost:8787/office/?channel=office&key=<KEY_ONE>`.
 A world can live in a repo of its own and be linked in as a folder: the relay finds any folder
 with a `world.json`.
-`RELAY_KEY=pick-a-key bun run relay` still serves every world from one relay on 8787.
+`RELAY_KEY=<your key> bun run relay` still serves every world from one relay on 8787.
 
 To connect Claude Code to the room, see [office/README.md](office/README.md). Without the
 relay, serve the folder (`python3 -m http.server`) and open `office/`. The room works on its own,

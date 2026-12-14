@@ -1,13 +1,11 @@
 // The chat board (relay/chat.ts): a real relay, a fake claude and a fake gh.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, sleep, until, sessionToken, sessionTokens, ROOT, writeAnswers, bun } = require('./helpers.ts');
+import { relay, makeRepo, sleep, until, sessionToken, sessionTokens, ROOT, writeAnswers, bun } from './helpers.ts';
 
 const PR = 'https://github.com/o/r/pull/7';
 const POINTER = /GOT\[[^\]a-z]{0,8}The room chat board has/g;  // what the fake claude got, not the echo of typing
@@ -98,8 +96,8 @@ test('the chat board', async (t) => {
     assert.strictEqual(r.body.post.text, 'safetxtokx');
   });
   await t.test('only a page on this computer gets an answer', async () => {
-    assert.strictEqual((await call('GET', '/chat', null, { Authorization: 'Bearer test-key', Origin: 'https://example.com' })).status, 403);
-    assert.strictEqual((await call('POST', '/chat/office', { text: 'hi' }, { Authorization: 'Bearer test-key', 'Sec-Fetch-Site': 'cross-site' })).status, 403);
+    assert.strictEqual((await call('GET', '/chat', null, { Authorization: 'Bearer test-key-for-the-relay-tests', Origin: 'https://example.com' })).status, 403);
+    assert.strictEqual((await call('POST', '/chat/office', { text: 'hi' }, { Authorization: 'Bearer test-key-for-the-relay-tests', 'Sec-Fetch-Site': 'cross-site' })).status, 403);
   });
 
   let other, a, b;
