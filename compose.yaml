@@ -29,6 +29,13 @@ services:
     restart: unless-stopped
     cpus: ${ROOM_CPUS:-4}
     mem_limit: ${ROOM_MEMORY:-8g}
+    # The room keeps only the capabilities docker/start.sh hands the relay to start sessions as their own user and to
+    # reach their files (chown, dac_override, fowner, setuid, setgid, kill), and nothing in it gains more:
+    # no-new-privileges stops setuid programs. pids_limit stops a runaway session from filling the machine.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    cap_add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETUID", "SETGID", "KILL"]
+    pids_limit: ${ROOM_PIDS:-4096}
     depends_on:
       egress:
         condition: service_healthy
@@ -47,6 +54,13 @@ services:
     image: ghcr.io/bfalkowski/building58:${BUILDING58_VERSION:-latest}
     build: .
     entrypoint: ["/usr/bin/tini", "--", "bun", "/opt/building58/relay/egress-proxy.ts"]
+    # It runs as node with no capabilities, on a read-only file system with only /tmp to write (and the egress volume for its log).
+    user: node
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    pids_limit: 256
     environment:
       EGRESS_MODE: ${EGRESS_MODE:-log}
       EGRESS_LOG: /home/node/egress/refused.log
@@ -70,6 +84,13 @@ services:
     image: ghcr.io/bfalkowski/building58:${BUILDING58_VERSION:-latest}
     build: .
     entrypoint: ["/usr/bin/tini", "--", "bun", "/opt/building58/relay/front-forward.ts"]
+    # It runs as node with no capabilities, on a read-only file system with only /tmp to write.
+    user: node
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    pids_limit: 256
     ports:
       - "127.0.0.1:${ROOM_PORT:-8787}:8800"
     restart: unless-stopped

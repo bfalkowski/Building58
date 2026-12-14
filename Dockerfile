@@ -6,7 +6,9 @@
 # repos the sessions work on (Building58 and Exhibit) run on Bun too. The base is plain Debian. The user is
 # still called node, with uid 1000, because the volumes, docker/start.sh and setup.sh's helper name
 # /home/node, and the files in the volumes belong to uid 1000.
-FROM debian:bookworm-slim
+# The base is pinned by digest, so a moved tag cannot change what the image is built on. To move it, read the
+# digest with docker pull debian:bookworm-slim, then docker image inspect --format '{{json .RepoDigests}}'.
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 ARG CLAUDE_CODE_VERSION=2.1.330
 
