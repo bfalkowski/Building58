@@ -8,6 +8,10 @@
 // A web page the person visits can send requests to the relay on localhost (F7). So the relay starts only with a key of
 // MIN_KEY characters or more, sends no CORS headers (its own page needs none, and a page on another site cannot read
 // its answers), and holds an address that sends too many wrong keys (relay/key-guesses.ts).
+// The relay key is never put in a cookie: a browser sends a cookie for localhost to every port on localhost, so any
+// server a session starts there could read it. The room page keeps the key in its own storage (shared/key.js) and
+// sends it as Authorization: Bearer. OLD_COOKIE is the name older relays used: a page load clears it, and the relay
+// no longer reads it.
 
 const KEY_GIVEN = process.env.RELAY_KEY_RANDOM === '1' ? '' : process.env.RELAY_KEY || '';
 const KEY_SET = process.env.RELAY_KEY || '';
@@ -89,17 +93,10 @@ function send(res, status, body, headers?) {
   res.end(data);
 }
 function problem(res, status, error, message, extra?) { send(res, status, Object.assign({ ok: false, error, message }, extra || {})); }
-const COOKIE = 'relay_key_' + PORT;
-function cookieKey(req) {
-  for (const part of String(req.headers.cookie || '').split(';')) {
-    const i = part.indexOf('=');
-    if (i > 0 && part.slice(0, i).trim() === COOKIE) { try { return decodeURIComponent(part.slice(i + 1).trim()); } catch { return ''; } }
-  }
-  return '';
-}
+const OLD_COOKIE = 'relay_key_' + PORT;
 function givenKey(req, url) {
   const h = req.headers.authorization || '';
-  return h.startsWith('Bearer ') ? h.slice(7) : (url.searchParams.get('key') || cookieKey(req));
+  return h.startsWith('Bearer ') ? h.slice(7) : (url.searchParams.get('key') || '');
 }
 function sameKey(given) {
   const a = Buffer.from(given), b = Buffer.from(KEY);
@@ -112,32 +109,10 @@ function held(req, url) {
   const given = givenKey(req, url), who = req.socket.remoteAddress || '';
   if (!given || (office && office.terminal.agentFor(req))) return false;
   if (keyGuesses.heldFor(who)) return true;
-  if (!sameKey(given)) keyGuesses.miss(who);
+  if (!sameKey(given)) keyGuesses.miss(who, crypto.createHash('sha256').update(given).digest('hex'));
   return false;
 }
-function cookieOnly(req, url) { return !(req.headers.authorization || '').startsWith('Bearer ') && !url.searchParams.get('key') && !!cookieKey(req); }
-function foreignOrigin(req, url) {
-  if (!cookieOnly(req, url) || !authorized(req, url)) return false;
-  const origin = req.headers.origin;
-  if (!origin) return false;
-  try { return new URL(origin).host !== req.headers.host; } catch { return true; }
-}
-function keyToCookie(req, res, url) {
-  const given = url.searchParams.get('key');
-  if (!given || !sameKey(given)) return false;
-  url.searchParams.delete('key');
-  const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
-  res.writeHead(302, { Location: url.pathname + url.search, 'Set-Cookie': COOKIE + '=' + encodeURIComponent(given) + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000' + secure, 'Cache-Control': 'no-store' });
-  res.end();
-  return true;
-}
-function signOut(req, res) {
-  if (req.method !== 'POST') { nothingHere(req, res); return; }
-  const deny = localOnly(req, PORT);
-  if (deny) { problem(res, 403, 'local_only', deny); return; }
-  const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
-  send(res, 200, { ok: true }, { 'Set-Cookie': COOKIE + '=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' + secure });
-}
+function hasOldCookie(req) { return String(req.headers.cookie || '').split(';').some((part) => part.split('=')[0].trim() === OLD_COOKIE); }
 function readJson(req): Promise<any> {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks: any[] = [];
@@ -162,7 +137,6 @@ function serveStatic(req, res, url) {
   let rel;
   try { rel = decodeURIComponent(url.pathname); } catch { send(res, 404, 'Not found'); return; }
   if (rel.endsWith('/')) rel += 'index.html';
-  if (rel.endsWith('.html') && keyToCookie(req, res, url)) return;
   const file = path.resolve(ROOT, '.' + rel);
   const parts = rel.split('/');
   const refused = (p) => p.startsWith('.') || /[^\x20-\x7e]/.test(p) || ['node_modules', 'relay'].includes(p.toLowerCase());
@@ -180,8 +154,7 @@ function serveStatic(req, res, url) {
     }
     if (err || !st.isFile()) { send(res, 404, 'Not found'); return; }
     const head = { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' };
-    const old = rel.endsWith('.html') ? cookieKey(req) : '';
-    if (old && !sameKey(old)) head['Set-Cookie'] = COOKIE + '=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0';
+    if (rel.endsWith('.html') && hasOldCookie(req)) head['Set-Cookie'] = OLD_COOKIE + '=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0';
     res.writeHead(200, head);
     fs.createReadStream(file).pipe(res);
   });
@@ -266,8 +239,6 @@ async function handle(req, res) {
     send(res, 200, Object.assign({ ok: true, world: ONE ? ONE.dir : null, channels: [...channels.values()].map((c) => ({ channel: c.name, pages: c.pages.length, pagesVisible: visibleCount(c) })) }, restore));
     return;
   }
-  if (url.pathname === '/sign-out') { signOut(req, res); return; }
-  if (foreignOrigin(req, url)) { problem(res, 403, 'forbidden', 'The cookie works only for the room page on this relay\'s own address. From a script, send the key as "Authorization: Bearer <key>".'); return; }
   const m = url.pathname.match(/^\/channels\/([^/]+)(\/[^?]*)?$/);
   if (!m) { if (req.method === 'GET') serveStatic(req, res, url); else nothingHere(req, res); return; }
   if (office && !hooksOpen && req.method === 'POST' && m[2] === '/commands') {
@@ -295,7 +266,7 @@ async function handle(req, res) {
   if (!authorized(req, url) && !tokenMay && agent && agent.role === 'manager' && agent.channel === m[1]) { problem(res, 403, 'forbidden', 'The manager\'s token reaches only what the watch and the brake need: its notes, lowering the trust level, the jam log, the metrics, filing and noting tickets, and the chat board. It cannot start, move, merge or close work, or change a setting.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && m[2] === '/jams') { problem(res, 403, 'person_only', 'Only the person writes or reads the jam log.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && m[2] === '/floor') { problem(res, 401, 'unauthorized', 'Only the Lead can read the floor.'); return; }
-  if (!authorized(req, url) && !tokenMay) { problem(res, 401, 'unauthorized', agent ? 'This session can only list and file tickets, and read and post on the chat board. Only a Lead you have let move the board can do that, and only one you have let start tickets can start one.' : (givenKey(req, url) ? 'That key is not this relay\'s key. Use the key the relay was started with (RELAY_KEY): the link bun run office prints has it, after key=.' : 'Send the relay key as "Authorization: Bearer <key>" or ?key=<key>, or open the room page with the key once to get its cookie.')); return; }
+  if (!authorized(req, url) && !tokenMay) { problem(res, 401, 'unauthorized', agent ? 'This session can only list and file tickets, and read and post on the chat board. Only a Lead you have let move the board can do that, and only one you have let start tickets can start one.' : (givenKey(req, url) ? 'That key is not this relay\'s key. Use the key the relay was started with (RELAY_KEY): the link bun run office prints has it, after key=.' : 'Send the relay key as "Authorization: Bearer <key>" or ?key=<key>.')); return; }
   let name = '';
   try { name = decodeURIComponent(m[1]); } catch { name = ''; }
   const rest = m[2] || '';
@@ -445,10 +416,9 @@ async function upgrade(req, socket, head) {
   if (!m || !office) { refuse(socket, 404, 'Not Found', 'not_found', 'There is nothing here.'); return; }
   if (REMOTE && REMOTE.applies(req) && !await REMOTE.allows(req)) { refuse(socket, 403, 'Forbidden', 'forbidden', 'Forbidden'); return; }
   if (held(req, url)) { refuse(socket, 429, 'Too Many Requests', 'too_many_wrong_keys', HELD_WORDS); return; }
-  if (foreignOrigin(req, url)) { refuse(socket, 403, 'Forbidden', 'forbidden', 'The cookie works only for the room page on this relay\'s own address.'); return; }
-  if (!authorized(req, url)) { refuse(socket, 401, 'Unauthorized', 'unauthorized', 'Send the relay key as "Authorization: Bearer <key>" or ?key=<key>, or open the room page with the key once to get its cookie.'); return; }
   let name = '';
   try { name = decodeURIComponent(m[1]); } catch { name = ''; }
+  if (!authorized(req, url) && !office.terminal.takeTicket(url.searchParams.get('ticket'), name, m[2])) { refuse(socket, 401, 'Unauthorized', 'unauthorized', 'Send the relay key as "Authorization: Bearer <key>" or ?key=<key>, or a ticket from POST /terminals/{id}/keys-ticket as ?ticket=.'); return; }
   if (!CHANNEL_RE.test(name)) { refuse(socket, 400, 'Bad Request', 'bad_channel', 'A channel name is 1 to 64 letters, numbers, dashes or underscores.'); return; }
   if (!wantsSocket(req)) { refuse(socket, 426, 'Upgrade Required', 'upgrade_required', 'This route is a WebSocket. Send an Upgrade: websocket request.'); return; }
   office.terminal.keys(req, socket, head, name, m[2], PORT);

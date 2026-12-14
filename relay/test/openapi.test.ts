@@ -145,6 +145,7 @@ test('real answers fit their schemas: tickets, tasks, sessions, the Floor, event
   fit('GET /tasks/{id}', await R.call('GET', '/tasks/' + task.id));
   fit('POST /tasks/{id}/move', await R.call('POST', '/tasks/' + task.id + '/move', { to: 'in_review' }));
   fit('GET /terminals', await R.call('GET', '/terminals'));
+  fit('POST /terminals/{id}/keys-ticket', await R.call('POST', '/terminals/' + task.owner.terminal + '/keys-ticket', {}));
   fit('GET /floor', await R.call('GET', '/floor'));
   fit('GET /metrics', await R.call('GET', '/metrics'));
   fit('POST /jams', await R.call('POST', '/jams', { kind: 'other', fix: 'Fixed by hand.' }));
@@ -152,8 +153,6 @@ test('real answers fit their schemas: tickets, tasks, sessions, the Floor, event
   await R.call('POST', '/events', { events: [{ type: 'worker.doing', who: 'sam' }] });
   const events = fit('GET /events', await R.call('GET', '/events'));
   assert.strictEqual(events.events.length, 1, 'the event posted is in the list');
-  const out = await fetch('http://127.0.0.1:' + R.port + '/sign-out', { method: 'POST' });
-  fit('POST /sign-out', { status: out.status, body: await out.json() });
   const sent = await R.call('POST', '/commands', { action: 'state', wait: false });
   assert.deepStrictEqual([sent.status, sent.body.error], [503, 'no_page'], 'no page is open, so a command cannot be sent');
   assert.deepStrictEqual(wrong, [], 'answers that do not fit their schema');

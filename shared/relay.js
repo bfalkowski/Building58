@@ -5,7 +5,7 @@
   'use strict';
   const params = new URLSearchParams(location.search);
   const channel = params.get('channel');
-  if (!channel || !window.run || !window.EventSource) return;
+  if (!channel || !window.run || !window.RelayStream) return;
   const run = window.run;
   const base = location.origin;
   const url = (p) => base + '/channels/' + encodeURIComponent(channel) + p;
@@ -37,7 +37,7 @@
   document.addEventListener('visibilitychange', reportVisibility);
 
   status('Relay: connecting', 'wait');
-  const es = new EventSource(url('/stream' + (document.getElementById('board') ? '?board=1' : '')));
+  const es = new window.RelayStream(url('/stream' + (document.getElementById('board') ? '?board=1' : '')));
   const board = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }));
   es.addEventListener('hello', (m) => {
     status('Relay: ' + channel, 'on');

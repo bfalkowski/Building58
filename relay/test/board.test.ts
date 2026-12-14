@@ -101,7 +101,7 @@ test('the board tab polls: it opens no event stream', () => {
   const html = read('office/board.html');
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => path.join('office', m[1]));
   assert.ok(['tickets.js', 'board-model.js', 'ticket-history.js'].every((f) => scripts.some((s) => s.endsWith(f))), 'it uses the same board code as the room page, with who has each ticket (T-24)');
-  for (const s of scripts) assert.doesNotMatch(read(s), /EventSource|text\/event-stream/, s + ' opens no stream');
+  for (const s of scripts) assert.doesNotMatch(read(s), /new (window\.)?(EventSource|RelayStream)\b/, s + ' opens no stream');
   assert.doesNotMatch(html, /EventSource/);
 });
 

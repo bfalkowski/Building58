@@ -1,6 +1,6 @@
 // F7: a web page the person visits can send requests to the relay on localhost. The relay starts only with a key
 // of 24 characters or more, answers with no CORS headers, so a page on another site cannot read its answers,
-// and after 10 wrong keys from one address within a minute refuses every key from that address for a minute.
+// and after 10 different wrong keys from one address within a minute refuses every key from that address for a minute.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
@@ -13,16 +13,18 @@ const { guesses, LIMIT, WINDOW_MS, HOLD_MS } = require('../key-guesses.ts');
 test('the count: 10 misses within a minute hold the address for a minute, and only that address', () => {
   let now = 0;
   const g = guesses(() => now);
-  for (let i = 0; i < LIMIT - 1; i++) g.miss('a');
+  for (let i = 0; i < LIMIT - 1; i++) g.miss('a', 'k' + i);
   assert.strictEqual(g.heldFor('a'), 0, '9 misses do not hold');
-  g.miss('a');
+  g.miss('a', 'k9');
   assert.strictEqual(g.heldFor('a'), 60);
   assert.strictEqual(g.heldFor('b'), 0, 'another address is not held');
   now += HOLD_MS - 1000; assert.strictEqual(g.heldFor('a'), 1);
   now += 1000; assert.strictEqual(g.heldFor('a'), 0, 'free after a minute');
-  for (let i = 0; i < LIMIT - 1; i++) { g.miss('c'); now += WINDOW_MS / (LIMIT - 1) + 1; }
-  g.miss('c');
+  for (let i = 0; i < LIMIT - 1; i++) { g.miss('c', 'k' + i); now += WINDOW_MS / (LIMIT - 1) + 1; }
+  g.miss('c', 'k9');
   assert.strictEqual(g.heldFor('c'), 0, 'misses spread over more than a minute do not hold');
+  for (let i = 0; i < 50; i++) g.miss('d', 'the same wrong key');
+  assert.strictEqual(g.heldFor('d'), 0, 'one wrong key sent again and again is one miss');
 });
 
 test('the relay does not start with a key under 24 characters, and says how to make one', () => {
@@ -78,4 +80,11 @@ test('after 10 wrong keys from one address, every key from it gets 429 for a min
     q.end();
   });
   assert.strictEqual(ws, 429, 'the keys WebSocket too');
+});
+
+test('a page opened with a wrong key sends it again and again, and is not held: the right key still works', async (t) => {
+  const R = await relay();
+  t.after(async () => { await R.stop(); await R.remove(); });
+  for (let i = 0; i < 30; i++) assert.strictEqual((await fetch(R.base + '/tickets', { headers: { Authorization: 'Bearer not-the-key' } })).status, 401);
+  assert.strictEqual((await fetch(R.base + '/tickets', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' } })).status, 200);
 });

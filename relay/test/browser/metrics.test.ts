@@ -60,7 +60,7 @@ const metrics = async (o, p, query?) => {
   return p.page.goto(address(o, query));
 };
 
-pageTest('the room page links to Metrics with its channel, and the page reads the room with the cookie', () => bare, async (p) => {
+pageTest('the room page links to Metrics with its channel, and the page reads the room with the key the room page kept', () => bare, async (p) => {
   await p.open();
   const href = await p.page.getAttribute('#metrics-link', 'href');
   assert.strictEqual(href, 'metrics.html?channel=t');

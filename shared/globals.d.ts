@@ -37,6 +37,8 @@ interface Window {
   officeTicketHistory: any;
   officeView3d: any;
   pageTheme: any;
+  RelayStream: any;
+  relayKey: { forget(): boolean };
   run: any;
   settingsTabs: any;
   trailer: any;
