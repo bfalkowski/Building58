@@ -1,0 +1,43 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": null
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 429,
+  "base": "2d115336c5024e2d8af90d5d8a5ec9c10ea4d309",
+  "head": "8f856243249db172249c857aba484072bd0b7b30",
+  "classification": {
+    "kinds": [],
+    "risk": "high",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": true,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "no-rule",
+      "status": "missing",
+      "how_to_fix": "No kind in evidence.yml matches the changed files, and evidence.yml has no default, so the policy says nothing about this change. Add a default, or a kind that matches these files, or ask a person to review it."
+    }
+  ],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 0,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-14T20:01:46.869Z"
+}
