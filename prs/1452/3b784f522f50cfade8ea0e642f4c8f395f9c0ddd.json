@@ -1,0 +1,199 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "77fab7080cfcf3230004073a130381db0c38112e816be54e36f9e745b0f9aeb2"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1452,
+  "base": "d19ddb91e02ff6f9a0af22af74f5ed30d9494824",
+  "head": "3b784f522f50cfade8ea0e642f4c8f395f9c0ddd",
+  "classification": {
+    "kinds": [
+      "code",
+      "needs-you",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 1997,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 2004,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 1214558
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "missing",
+      "details": {
+        "test_files": [
+          "relay/test/base-fetch-mend.test.ts",
+          "relay/test/delivery-before-turn.test.ts",
+          "relay/test/delivery-joined.test.ts",
+          "relay/test/delivery-redraw.test.ts",
+          "relay/test/delivery-typed-at.test.ts",
+          "relay/test/first-brief.test.ts",
+          "relay/test/hooks.test.ts",
+          "relay/test/lead-brief-typing.test.ts",
+          "relay/test/lead-commands.test.ts",
+          "relay/test/load-alone.test.ts",
+          "relay/test/review-clock.test.ts",
+          "relay/test/review-gaps.test.ts",
+          "relay/test/review-typing.test.ts",
+          "relay/test/stuck-watch.test.ts",
+          "relay/test/stuck.test.ts",
+          "relay/test/told-hold.test.ts",
+          "relay/test/told-stuck.test.ts",
+          "relay/test/unlisted-review.test.ts"
+        ],
+        "tests": [],
+        "passed_on_base": [
+          "relay/test/base-fetch-mend.test.ts > a copy of a ref does not stop the base fetch when a task starts (T-261)",
+          "relay/test/delivery-joined.test.ts > a newer note with the same key goes in at once when a turn began after the older one",
+          "relay/test/delivery-joined.test.ts > a newer note with the same key waits out the hold after the older one went in",
+          "relay/test/delivery-joined.test.ts > a note dropped while it waits behind the hold is never typed",
+          "relay/test/delivery-redraw.test.ts > a session in a turn, or one with no message waiting, is left alone",
+          "relay/test/delivery-redraw.test.ts > an idle session with no prompt and a message waiting is asked to draw its screen again, once",
+          "relay/test/delivery-redraw.test.ts > the wait starts again when the screen shows something else for a moment",
+          "relay/test/first-brief.test.ts > a first brief is delivered only once a turn begins after it",
+          "relay/test/first-brief.test.ts > a relay restart between saving and typing still delivers the brief",
+          "relay/test/first-brief.test.ts > a relay restart between typing and the turn: the same session is not told twice, and one brought back is",
+          "relay/test/first-brief.test.ts > a worker that ends before its brief lands gets it when brought back with the same session id",
+          "relay/test/first-brief.test.ts > nothing else goes into a session before its first brief lands",
+          "relay/test/first-brief.test.ts > saving the same brief again keeps its place, and only listens again",
+          "relay/test/lead-brief-typing.test.ts > a press that comes after Enter gets its own brief",
+          "relay/test/lead-brief-typing.test.ts > a press that says what the brief being typed says changes nothing",
+          "relay/test/lead-brief-typing.test.ts > a press while the brief is being typed takes the half-typed one out, and the new one goes in once",
+          "relay/test/lead-commands.test.ts > hand-back takes only a task Autopilot handed over for a reason the Lead may give back",
+          "relay/test/lead-commands.test.ts > the Lead's brief opens with keeping work moving, files stuck work as a jam ticket, and keeps its rules",
+          "relay/test/lead-commands.test.ts > with Autopilot on and the rung off, each command answers 403 with the reason and changes nothing",
+          "relay/test/lead-commands.test.ts > with Autopilot on and the rung on, tell, stop-command, bring-back and rerun work, and hand-back refuses a task the person moved, each logged by Lead",
+          "relay/test/load-alone.test.ts > a module that reads another one in the loop while it loads is found",
+          "relay/test/load-alone.test.ts > each relay module loads when it is the first one loaded",
+          "relay/test/review-clock.test.ts > only the relay's own move back marks a card, and only when it adds to Building",
+          "relay/test/review-clock.test.ts > review times from GitHub against the start of the watch",
+          "relay/test/review-clock.test.ts > the watch starts when the hook gives the task its PR, not at the first check",
+          "relay/test/review-gaps.test.ts > a link told again still brings what it says",
+          "relay/test/review-gaps.test.ts > a link told twice counts once, so the count matches the links after the Dev's own comment comes out",
+          "relay/test/review-gaps.test.ts > a note on the PR still owed when the task is Done is posted once, and not kept",
+          "relay/test/review-gaps.test.ts > a note that cannot be posted when the task is Done is dropped, with a note on the task",
+          "relay/test/review-gaps.test.ts > news saved for a session that Bring back replaced goes to the new session",
+          "relay/test/review-typing.test.ts > news that comes while older news is being typed reaches the Dev with each link once",
+          "relay/test/review-typing.test.ts > the Dev's own comment, reported while news is being typed, is taken out of it",
+          "relay/test/stuck-watch.test.ts > a PM that was talked to lately, or has tickets waiting, is not raised",
+          "relay/test/stuck-watch.test.ts > a board that cannot be read raises no idle PM, and the other cases are still watched and cleared",
+          "relay/test/stuck-watch.test.ts > a menu is raised once it has held, wakes no Lead, and clears when it closes",
+          "relay/test/stuck-watch.test.ts > a stuck job is raised for the Lead, wakes it, and clears when the job ends",
+          "relay/test/stuck-watch.test.ts > a trust question is raised the same way",
+          "relay/test/stuck-watch.test.ts > an idle PM with an empty Triage and Ready is raised for the person, wakes no Lead, and clears when a ticket arrives",
+          "relay/test/stuck.test.ts > a file with junk loads what is good and drops the rest",
+          "relay/test/stuck.test.ts > a new item the Lead owns prompts the Lead at once, and one Autopilot or the person owns does not",
+          "relay/test/stuck.test.ts > a prompt that still waits is replaced by one with every open item",
+          "relay/test/stuck.test.ts > a second new item prompts about itself, not the first one again",
+          "relay/test/stuck.test.ts > a session item is not saved, since the session may end while the relay is down",
+          "relay/test/stuck.test.ts > an open failure channel with no stuck item prompts on the heartbeat and is kept by the sweep",
+          "relay/test/stuck.test.ts > every jam kind has one owner",
+          "relay/test/stuck.test.ts > one stuck task is reported once, with one owner, whoever finds it",
+          "relay/test/stuck.test.ts > open items are kept in the state folder, and a restart brings them back with their told mark",
+          "relay/test/stuck.test.ts > the heartbeat prompts again only while an item is open, and a cleared one is not listed",
+          "relay/test/stuck.test.ts > with nothing stuck, the heartbeat and a sweep prompt no one",
+          "relay/test/told-hold.test.ts > with no turn after the first note, the second goes in once the hold has passed",
+          "relay/test/unlisted-review.test.ts > a session PR whose posted review no check lists goes to the person, but not before its minimum age"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1187923
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]ts$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 119
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "failing-before",
+      "status": "missing",
+      "how_to_fix": "51 tests that the change adds or changes pass on the base too, so they do not show the problem: relay/test/base-fetch-mend.test.ts > a copy of a ref does not stop the base fetch when a task starts (T-261); relay/test/delivery-joined.test.ts > a newer note with the same key goes in at once when a turn began after the older one; relay/test/delivery-joined.test.ts > a newer note with the same key waits out the hold after the older one went in; relay/test/delivery-joined.test.ts > a note dropped while it waits behind the hold is never typed; relay/test/delivery-redraw.test.ts > a session in a turn, or one with no message waiting, is left alone; relay/test/delivery-redraw.test.ts > an idle session with no prompt and a message waiting is asked to draw its screen again, once; relay/test/delivery-redraw.test.ts > the wait starts again when the screen shows something else for a moment; relay/test/first-brief.test.ts > a first brief is delivered only once a turn begins after it; relay/test/first-brief.test.ts > a relay restart between saving and typing still delivers the brief; relay/test/first-brief.test.ts > a relay restart between typing and the turn: the same session is not told twice, and one brought back is; relay/test/first-brief.test.ts > a worker that ends before its brief lands gets it when brought back with the same session id; relay/test/first-brief.test.ts > nothing else goes into a session before its first brief lands; relay/test/first-brief.test.ts > saving the same brief again keeps its place, and only listens again; relay/test/lead-brief-typing.test.ts > a press that comes after Enter gets its own brief; relay/test/lead-brief-typing.test.ts > a press that says what the brief being typed says changes nothing; relay/test/lead-brief-typing.test.ts > a press while the brief is being typed takes the half-typed one out, and the new one goes in once; relay/test/lead-commands.test.ts > hand-back takes only a task Autopilot handed over for a reason the Lead may give back; relay/test/lead-commands.test.ts > the Lead's brief opens with keeping work moving, files stuck work as a jam ticket, and keeps its rules; relay/test/lead-commands.test.ts > with Autopilot on and the rung off, each command answers 403 with the reason and changes nothing; relay/test/lead-commands.test.ts > with Autopilot on and the rung on, tell, stop-command, bring-back and rerun work, and hand-back refuses a task the person moved, each logged by Lead; and 31 more. Add a test that fails without the change and passes with it, and run exhibit check again. A flaky test never counts."
+    }
+  ],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 3,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-14T19:12:14.926Z"
+}
