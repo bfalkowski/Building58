@@ -1,0 +1,22 @@
+# The room's setup, and the files that set its rules, need a review from the person before they merge
+# (relay/setup-files.ts, and the ruleset on main). Keep this list the same as PATHS in relay/setup-files.ts and
+# PROTECTED in relay/autopilot-plan.ts (relay/test/codeowners.test.ts checks it).
+/package.json @bfalkowski
+/bun.lock @bfalkowski
+/bunfig.toml @bfalkowski
+/docker/ @bfalkowski
+/Dockerfile @bfalkowski
+/compose.yaml @bfalkowski
+/setup.sh @bfalkowski
+/.claude/settings.json @bfalkowski
+/.claude/settings.local.json @bfalkowski
+/plugins.json @bfalkowski
+/relay/egress-hosts.json @bfalkowski
+/relay/cf-access.ts @bfalkowski
+/.githooks/ @bfalkowski
+/relay/setup-files.ts @bfalkowski
+/.github/CODEOWNERS @bfalkowski
+/CLAUDE.md @bfalkowski
+/docs/constitution.md @bfalkowski
+/eslint.config.js @bfalkowski
+/eslint-local.js @bfalkowski

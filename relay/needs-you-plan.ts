@@ -57,7 +57,8 @@
 //   merged       a task's PR merged on GitHub, whoever merged it, and its task is not Done: the line has a Done button
 //   closed       a task's PR was closed on GitHub without a merge: the line has no Done button
 //   merge        an open PR that only the person may merge
-//   relay-behind the relay runs code more than an hour behind main (relay/relay-behind.ts)
+//   relay-behind the relay runs code more than an hour behind main, or at once when main changes the room's setup,
+//                which only the person's Update pulls (relay/relay-behind.ts, relay/setup-files.ts)
 //   lead-stuck   an item the Lead named on three passes in a row and did not act on, with the Lead's reason
 //                (relay/lead-stuck.ts), while Let the Lead unstick the board is on
 //   workflow-push a task's Dev committed a workflow file that GitHub refuses the room's App to push: Push this as you, with the
@@ -236,7 +237,11 @@ function listOf(input) {
     items.push({ kind: 'main', who: 'CI', terminal: null, task: null, ticket: null, pr: null, line: 'Look at the failed CI run on ' + redMain(m), link: url ? { url } : {} });
   }
   const behind = input && input.behind;
-  if (behind && behind.running) {
+  if (behind && behind.running && behind.held) {
+    const files = (Array.isArray(behind.held) ? behind.held : []).map((f) => oneLine(f, 120));
+    const shown = files.length <= 3 ? files.join(', ') : files.slice(0, 3).join(', ') + ' and ' + (files.length - 3) + ' more';
+    items.push({ kind: 'relay-behind', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: 'Main at ' + oneLine(behind.to, 40).slice(0, 7) + ' changes the room\'s setup (' + shown + '), which the relay does not pull by itself. Read those merges, then press Update in the room bar.', link: {} });
+  } else if (behind && behind.running) {
     const merges = Number(behind.merges) > 0 ? ', ' + Number(behind.merges) + (Number(behind.merges) === 1 ? ' merge' : ' merges') + ' behind main' : ', behind main';
     items.push({ kind: 'relay-behind', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: 'The relay runs ' + oneLine(behind.running, 40).slice(0, 7) + ' from ' + oneLine(behind.date, 40) + merges + '. Press Update in the room bar.', link: {} });
   }

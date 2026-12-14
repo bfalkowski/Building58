@@ -324,6 +324,11 @@ test('a PR handed over because no review can start offers Get a review', () => {
   assert.deepStrictEqual(item.link, { url: PR, review: { pr: PR, from: '/work/repo' } });
 });
 
+test('a held change to the relay\'s own code asks the person at once, with the files (relay/setup-files.ts)', () => {
+  const items = listOf({ behind: { running: '4996344abcdef', held: ['package.json', 'docker/start.sh'], to: '1234567890abcdef', date: 'an earlier commit', merges: 0 } }).filter((i) => i.kind === 'relay-behind');
+  assert.deepStrictEqual(items.map((i) => i.line), ['Main at 1234567 changes the room\'s setup (package.json, docker/start.sh), which the relay does not pull by itself. Read those merges, then press Update in the room bar.']);
+});
+
 test('a relay behind main says what it runs and how far behind, and a relay that is not behind says nothing', () => {
   const line = (behind) => listOf({ behind }).filter((i) => i.kind === 'relay-behind').map((i) => i.line);
   assert.deepStrictEqual(line({ running: '4996344abcdef', date: '2026-11-29 19:12 UTC', merges: 7 }), ['The relay runs 4996344 from 2026-11-29 19:12 UTC, 7 merges behind main. Press Update in the room bar.']);
