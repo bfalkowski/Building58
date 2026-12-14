@@ -5,6 +5,9 @@
 // session is in runningIn at once, so its checkout is kept. If start ever becomes async, await
 // the restore first, or the sweep removes a checkout a reviewer is coming back to.
 // Hooks that queued while the relay was down are replayed after reviews.begin, or reviews would ignore a queued PR or push.
+// Files are served by an allow-list (F8), with no key: the top index.html, the files in a world's folder and in shared/,
+// and the docs in DOCS, each with a type in TYPES. Anything else, such as a note or an export left in the relay's
+// folder, gets 404. /health answers { ok: true } alone without the key, and its channels and world with it.
 
 const KEY_GIVEN = process.env.RELAY_KEY_RANDOM === '1' ? '' : process.env.RELAY_KEY || '';
 const KEY_SET = process.env.RELAY_KEY || '';
@@ -150,7 +153,8 @@ function readJson(req): Promise<any> {
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json', '.md': 'text/markdown; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml' };
+  '.json': 'application/json', '.md': 'text/markdown; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary' };
+const DOCS = ['/docs/openapi.json'];
 function serveStatic(req, res, url) {
   let rel;
   try { rel = decodeURIComponent(url.pathname); } catch { send(res, 404, 'Not found'); return; }
@@ -162,11 +166,11 @@ function serveStatic(req, res, url) {
   if (!file.startsWith(ROOT + path.sep) || parts.some(refused)) {
     send(res, 404, 'Not found'); return;
   }
-  if (ONE) {
-    if (rel === '/index.html') { res.writeHead(302, { Location: '/' + ONE.dir + '/' + url.search + url.hash }); res.end(); return; }
-    if (parts.length > 2 && ![ONE.dir, 'shared', 'docs'].includes(parts[1])) { send(res, 404, 'Not found'); return; }
-    if (parts.length === 2 && ![ONE.dir, 'shared', 'docs'].includes(parts[1]) && fs.existsSync(file) && fs.statSync(file).isDirectory()) { send(res, 404, 'Not found'); return; }
-  }
+  if (ONE && rel === '/index.html') { res.writeHead(302, { Location: '/' + ONE.dir + '/' + url.search + url.hash }); res.end(); return; }
+  const folders = new Set(['shared', ...(ONE ? [ONE] : worlds()).map((w) => w.dir)]);
+  if (parts.length === 2 && folders.has(parts[1])) { res.writeHead(301, { Location: url.pathname + '/' + url.search }); res.end(); return; }
+  const listed = rel === '/index.html' || DOCS.includes(rel) || (parts.length > 2 && folders.has(parts[1]));
+  if (!listed || !TYPES[path.extname(file).toLowerCase()]) { send(res, 404, 'Not found'); return; }
   fs.stat(file, (err, st) => {
     if (!err && st.isDirectory()) {
       res.writeHead(301, { Location: url.pathname + '/' + url.search }); res.end(); return;
@@ -254,7 +258,8 @@ async function handle(req, res) {
   if (req.method === 'OPTIONS') { res.writeHead(204, cors()); res.end(); return; }
 
   if (url.pathname === '/health') {
-    const restore = office && authorized(req, url) && !localOnly(req, PORT) ? { restore: office.sessions.restored } : {};
+    if (!authorized(req, url)) { send(res, 200, { ok: true }); return; }
+    const restore = office && !localOnly(req, PORT) ? { restore: office.sessions.restored } : {};
     send(res, 200, Object.assign({ ok: true, world: ONE ? ONE.dir : null, channels: [...channels.values()].map((c) => ({ channel: c.name, pages: c.pages.length, pagesVisible: visibleCount(c) })) }, restore));
     return;
   }

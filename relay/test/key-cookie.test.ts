@@ -13,6 +13,7 @@ test('The relay key cookie', async (t) => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-root-')));
   fs.mkdirSync(path.join(root, 'office'), { recursive: true });
   fs.writeFileSync(path.join(root, 'office', 'index.html'), 'x');
+  fs.writeFileSync(path.join(root, 'office', 'world.json'), JSON.stringify({ name: 'Office', channel: 'office' }));
   const R = await relay({ RELAY_ROOT: root });
   t.after(async () => { await R.stop(); fs.rmSync(root, { recursive: true, force: true }); });
   const at = (p, headers?) => fetch('http://127.0.0.1:' + R.port + p, { redirect: 'manual', headers });

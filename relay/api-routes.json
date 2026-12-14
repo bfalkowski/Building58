@@ -67,7 +67,7 @@
   "name": "getHealth",
   "method": "GET",
   "path": "/health",
-  "about": "The relay is up, and which channels have pages. No key needed. With the key, from this computer, it also has restore: whether bringing back the saved sessions is done, and which could not come back, for the rollback check."
+  "about": "The relay is up. No key needed, and without the key it answers {\"ok\": true} alone. With the key it also says which world it serves and which channels have pages, and from this computer it also has restore: whether bringing back the saved sessions is done, and which could not come back, for the rollback check."
  },
  {
   "section": "routes",

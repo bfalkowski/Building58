@@ -42,7 +42,7 @@ test('a relay for a world without sessions serves it alone, and loads none of th
   assert.strictEqual((await get(R, '/shared/relay.js')).status, 200, 'what every page shares');
   assert.strictEqual((await get(R, '/hq/')).status, 404, 'another world is not here');
   assert.strictEqual((await get(R, '/hq/index.html')).status, 404);
-  assert.strictEqual((await get(R, '/README.md')).status, 200, 'a file at the top, such as the README');
+  assert.strictEqual((await get(R, '/README.md')).status, 404, 'a file at the top, such as the README, is not on the allow-list (F8)');
   for (const p of ['/hq', '/HQ/', '/Hq/index.html']) assert.strictEqual((await get(R, p)).status, 404, p + ' does not reach another world');
   // The relay's new URL() tidies away a .. or %2e%2e segment, as fetch does, so only a .. with an
   // encoded slash (%2f) reaches serveStatic. These go as they are, as curl --path-as-is sends them.
@@ -127,5 +127,5 @@ test('relay/world.ts starts the world on its own port', async (t) => {
   }
   assert.strictEqual(run.state, 'up', run.out());
   assert.match(run.out(), new RegExp('Relay on http://127\\.0\\.0\\.1:' + run.port + '\\b'), run.out());
-  assert.strictEqual((await fetch('http://127.0.0.1:' + run.port + '/health').then((x) => x.json())).world, 'garden');
+  assert.strictEqual((await fetch('http://127.0.0.1:' + run.port + '/health', { headers: { Authorization: 'Bearer test-key' } }).then((x) => x.json())).world, 'garden');
 });
