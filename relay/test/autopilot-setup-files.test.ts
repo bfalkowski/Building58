@@ -1,6 +1,8 @@
 // Autopilot with the merge rung does not merge a PR in the relay's own repo that changes the room's setup
 // (relay/setup-files.ts), such as package.json: it hands it to the person. It still merges one that changes the
 // rest of the relay's code, such as relay/worker.ts.
+// A pass that runs before the reviewer's verdict lands hands the task over with "Waiting for its review." first, so
+// the test waits for the note that comes once the verdict is in, not for the first hand-over.
 // Through a real relay with a fake claude and a fake gh, where the relay's folder is the repo of PR 7, as in
 // relay/test/autopilot-stuck.test.ts.
 import { execFileSync } from 'child_process';
@@ -60,9 +62,8 @@ async function mergeAsked(t, file) {
 
 test('Autopilot with the merge rung does not merge a PR that changes package.json: the person merges it', async (t) => {
   const { R, task, merged } = await mergeAsked(t, 'package.json');
-  await until(async () => (await R.call('GET', '/tasks/' + task.id)).body.task.state === 'waiting_on_you', 'the task to wait on the person');
-  const note = (await R.call('GET', '/tasks/' + task.id)).body.task.history.slice(-1)[0].note;
-  assert.match(note, /^Autopilot: Ready for your merge/);
+  const last = async () => { const x = (await R.call('GET', '/tasks/' + task.id)).body.task; return x.state === 'waiting_on_you' ? x.history.slice(-1)[0].note : ''; };
+  await until(async () => /^Autopilot: Ready for your merge/.test(await last()), 'the task to wait on the person, ready for the merge');
   assert.strictEqual(merged(), '', 'Autopilot did not merge it');
   const run = (await R.call('GET', '/autopilot')).body.runs.recent.find((y) => y.task === task.id);
   assert.strictEqual(run.handed && run.handed.reason, 'protected-file');
