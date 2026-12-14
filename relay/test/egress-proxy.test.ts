@@ -1,6 +1,8 @@
 // The egress proxy (relay/egress-proxy.ts): CONNECT to a listed host on 443 is tunneled; any other host is
-// tunneled and logged "would refuse" in log mode, and answered 403 and logged in enforce mode. Its lines reach
-// the relay's log (relay/egress-tail.ts), and compose.yaml sends the room's HTTPS through it.
+// tunneled and logged "would refuse" in log mode, and answered 403 and logged in enforce mode, the default. In
+// both modes another port, an address as the target, and a name with no public address get 403, and the proxy
+// dials the address it checked. Its lines reach the relay's log (relay/egress-tail.ts), and compose.yaml sends
+// the room's HTTPS through it.
 import fs from 'fs';
 import net from 'net';
 import { spawn } from 'child_process';
@@ -12,7 +14,17 @@ import * as proxy from '../egress-proxy.ts';
 import * as tail from '../egress-tail.ts';
 
 const ROOT = path.join(import.meta.dirname, '..', '..');
-const HOSTS = new Set(['api.anthropic.com', 'github.com']);
+const HOSTS = new Set(['api.anthropic.com', 'github.com', 'inside.example', 'metadata.example', 'mapped.example', 'local6.example', 'mixed.example', 'nowhere.example']);
+const DNS = {
+  'inside.example': ['10.0.0.5'],
+  'metadata.example': ['169.254.169.254'],
+  'mapped.example': ['::ffff:127.0.0.1'],
+  'local6.example': ['fd00::1'],
+  'mixed.example': ['192.168.1.9', '203.0.113.7'],
+  'nowhere.example': []
+};
+const freePort = () => new Promise<any>((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = (s.address() as import('net').AddressInfo).port; s.close(() => r(p)); }); });
+const fakeLookup = async (host) => (host in DNS ? DNS[host] : ['203.0.113.10']);
 const open = new Set<any>();
 const track = (s) => { open.add(s); s.on('close', () => open.delete(s)); return s; };
 const closeAll = (...servers) => { for (const s of open) s.destroy(); for (const s of servers) s.close(); };
@@ -21,8 +33,8 @@ async function start(opts) {
   const lines = [], dialed = [];
   const echo = net.createServer((s) => { track(s); s.pipe(s); });
   await new Promise<void>((r) => echo.listen(0, '127.0.0.1', r));
-  const connect = (port, host) => { dialed.push(host + ':' + port); return net.connect((echo.address() as import('net').AddressInfo).port, '127.0.0.1'); };
-  const server = proxy.createProxy(Object.assign({ hosts: HOSTS, connect, write: (l) => lines.push(l) }, opts));
+  const connect = (port, address, host) => { dialed.push(host + ':' + port + ' at ' + address); return net.connect((echo.address() as import('net').AddressInfo).port, '127.0.0.1'); };
+  const server = proxy.createProxy(Object.assign({ hosts: HOSTS, connect, lookup: fakeLookup, write: (l) => lines.push(l) }, opts));
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const close = () => closeAll(server, echo);
   return { port: (server.address() as any).port, lines, dialed, close };
@@ -50,7 +62,7 @@ test('a listed host on 443 is tunneled and not logged', async () => {
   const r = await connectVia(p.port, 'api.anthropic.com:443');
   assert.strictEqual(r.status, 200);
   assert.strictEqual(r.echoed, 'ping');
-  assert.deepStrictEqual(p.dialed, ['api.anthropic.com:443']);
+  assert.deepStrictEqual(p.dialed, ['api.anthropic.com:443 at 203.0.113.10']);
   assert.deepStrictEqual(p.lines, []);
   r.s.destroy(); p.close();
 });
@@ -87,6 +99,53 @@ test('a listed host on another port, and a malformed target, count as off the li
   p.close();
 });
 
+for (const enforce of [true, false]) {
+  const mode = enforce ? 'enforce' : 'log';
+  test('in ' + mode + ' mode another port, an address as the target, and a name with no public address get 403 and are never dialed', async () => {
+    const p = await start({ enforce });
+    for (const [authority, why] of [['169.254.169.254:80', 'only port 443'], ['example.com:22', 'only port 443'], ['10.0.0.1:443', 'an address, not a name'],
+      ['127.0.0.1:443', 'an address, not a name'], ['[::1]:443', 'an address, not a name'], ['169.254.169.254:443', 'an address, not a name'],
+      ['inside.example:443', 'no public address'], ['metadata.example:443', 'no public address'], ['mapped.example:443', 'no public address'],
+      ['local6.example:443', 'no public address']]) {
+      assert.strictEqual((await connectVia(p.port, authority)).status, 403, authority);
+      const logged = authority.replace(/^\[([^\]]+)\]/, '$1');
+      assert.ok(p.lines.some((l) => l.endsWith('Egress: refused ' + logged + ' (' + why + ')')), authority + ' is logged as refused, ' + why);
+    }
+    assert.deepStrictEqual(p.dialed, []);
+    p.close();
+  });
+}
+
+test('a name with a private and a public address is dialed at the public one, and a name with no address gets 502', async () => {
+  const p = await start({ enforce: true });
+  const r = await connectVia(p.port, 'mixed.example:443');
+  assert.strictEqual(r.status, 200);
+  assert.deepStrictEqual(p.dialed, ['mixed.example:443 at 203.0.113.7']);
+  assert.strictEqual((await connectVia(p.port, 'nowhere.example:443')).status, 502);
+  r.s.destroy(); p.close();
+});
+
+test('the public address check', () => {
+  for (const a of ['0.0.0.0', '10.1.2.3', '100.64.0.1', '127.0.0.1', '169.254.169.254', '172.16.0.1', '172.31.255.255', '192.168.0.1', '198.18.0.1',
+    '224.0.0.1', '255.255.255.255', '::', '::1', 'fc00::1', 'fd12:3456::1', 'fe80::1', 'ff02::1', '::ffff:10.0.0.1', '::ffff:a9fe:a9fe', '64:ff9b::7f00:1', '2002:a00:1::1', 'not-an-address']) assert.strictEqual(proxy.isPublic(a), false, a);
+  for (const a of ['8.8.8.8', '1.1.1.1', '172.32.0.1', '203.0.113.7', '2606:4700::1111', '::ffff:8.8.8.8', '64:ff9b::808:808']) assert.strictEqual(proxy.isPublic(a), true, a);
+});
+
+test('the proxy starts in enforce mode when EGRESS_MODE is not set', async () => {
+  const env = { PATH: process.env.PATH, EGRESS_PORT: String(await freePort()) };
+  const child = spawn(process.execPath, [path.join(ROOT, 'relay', 'egress-proxy.ts')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '';
+  try {
+    await new Promise<void>((resolve, reject) => {
+      child.stdout.on('data', (d) => { out += d; if (out.includes('mode, port')) resolve(); });
+      child.once('exit', () => reject(new Error('the proxy exited: ' + out)));
+    });
+  } finally {
+    child.kill('SIGTERM');
+  }
+  assert.match(out, /Egress: enforce mode, port /);
+});
+
 test('a plain request gets 405', async () => {
   const p = await start({ enforce: true });
   const r = await fetch('http://127.0.0.1:' + p.port + '/', { signal: AbortSignal.timeout(5000) });
@@ -95,7 +154,7 @@ test('a plain request gets 405', async () => {
 });
 
 test('an upstream that cannot be reached gives 502, not a hang', async () => {
-  const server = proxy.createProxy({ hosts: HOSTS, enforce: true, connect: () => net.connect(1, '127.0.0.1') });
+  const server = proxy.createProxy({ hosts: HOSTS, enforce: true, lookup: fakeLookup, connect: () => net.connect(1, '127.0.0.1') });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   assert.strictEqual((await connectVia((server.address() as any).port, 'github.com:443')).status, 502);
   closeAll(server);
@@ -153,7 +212,7 @@ test('a line that no file system event announces still reaches the follower', as
   assert.strictEqual(await line, 'a refusal the folder never hears of');
 });
 
-test('compose.yaml sends the room through the egress service, which holds no token and starts in log mode', () => {
+test('compose.yaml sends the room through the egress service, which holds no token and starts in enforce mode', () => {
   const text = fs.readFileSync(path.join(ROOT, 'compose.yaml'), 'utf8');
   const block = (name) => new RegExp('^  ' + name + ':\\n((?:    .*\\n|\\n)+)', 'm').exec(text)[1];
   const room = block('room'), egress = block('egress');
@@ -162,13 +221,13 @@ test('compose.yaml sends the room through the egress service, which holds no tok
   assert.match(room, /EGRESS_LOG: \/home\/node\/egress\/refused\.log/);
   assert.match(room, /CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"/);
   assert.match(room, /condition: service_healthy/);
-  assert.match(egress, /EGRESS_MODE: \$\{EGRESS_MODE:-log\}/);
+  assert.match(egress, /EGRESS_MODE: \$\{EGRESS_MODE:-enforce\}/);
+  assert.match(room, /EGRESS_MODE: \$\{EGRESS_MODE:-enforce\}/, 'the room reports the same mode as the proxy (relay/access.ts)');
   assert.match(egress, /relay\/egress-proxy\.ts/);
   assert.doesNotMatch(egress, /env_file/, 'the proxy must not receive .env, where the tokens are');
   assert.match(fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8'), /install -d -o node -g node [^\n]*\/home\/node\/egress/);
 });
 
-const freePort = () => new Promise<any>((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = (s.address() as import('net').AddressInfo).port; s.close(() => r(p)); }); });
 
 test('the room forwarder prints a line the proxy appends to EGRESS_LOG in its own output', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'egress-'));
