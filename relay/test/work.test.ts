@@ -77,7 +77,7 @@ test('what each session is working on', async (t) => {
   await t.test('a page that reloads can get every label from the relay, using only its address', async () => {
     // Only what the page's own address holds: the key in the query, no header and no stored state.
     // This covers the relay's half. Whether the page draws `work` needs a browser, which is T-23.
-    const page = await (await fetch(R.base + '/terminals?key=test-key')).json();
+    const page = await (await fetch(R.base + '/terminals?key=test-key-for-the-relay-tests')).json();
     const labels = page.terminals.map((s) => s.work && s.work.label);
     assert.ok(labels.includes(ticket.id + ' · Review comments reach the Dev'));
     assert.ok(labels.includes('reviewing ' + ticket.id + ' · Review comments reach the Dev'));
@@ -86,7 +86,7 @@ test('what each session is working on', async (t) => {
     assert.deepStrictEqual(page.terminals.map((s) => [s.id, s.work]), (await sessions()).map((s) => [s.id, s.work]));
   });
   await t.test('the stream a page attaches to says the same', async () => {
-    const r = await fetch(R.base + '/terminals/' + dev + '/stream', { headers: { Authorization: 'Bearer test-key' }, signal: AbortSignal.timeout(300) });
+    const r = await fetch(R.base + '/terminals/' + dev + '/stream', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' }, signal: AbortSignal.timeout(300) });
     let text = '';
     const reader = r.body.getReader(), dec = new TextDecoder();
     try { for (;;) { const { value, done } = await reader.read(); if (done) break; text += dec.decode(value); if (text.includes('event: hello') && text.includes('\n\n', text.indexOf('event: hello'))) break; } } catch (e) { /* cut off */ }

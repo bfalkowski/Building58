@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'share
 
 function load(search) {
   const streams = [];
-  class EventSource {
+  class RelayStream {
     url: any;
     constructor(u) { this.url = u; streams.push(u); }
     addEventListener() {}
@@ -21,10 +21,9 @@ function load(search) {
     document: { getElementById: () => null, addEventListener() {}, hidden: false },
     window: {
       run: { events: () => [], on() {}, do: async () => ({ ok: true }) },
-      EventSource,
+      RelayStream,
       dispatchEvent() {},
     },
-    EventSource,
     CustomEvent: class {},
     fetch: async () => ({ status: 200 }),
     setInterval: (f) => { timers.push(f); return 0; },

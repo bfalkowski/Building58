@@ -55,7 +55,7 @@ test('the route answers each chart\'s numbers for 1, 7 and 30 days, and the CSV,
   assert.strictEqual((await R.call('GET', '/metrics?range=2d')).status, 400);
   assert.strictEqual((await R.call('GET', '/metrics?format=xml')).status, 400);
 
-  const csv = await fetch(R.base + '/metrics?range=7d&format=csv', { headers: { Authorization: 'Bearer test-key' } });
+  const csv = await fetch(R.base + '/metrics?range=7d&format=csv', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' } });
   assert.strictEqual(csv.status, 200);
   assert.match(csv.headers.get('content-type'), /^text\/csv/);
   assert.match(csv.headers.get('content-disposition'), /attachment; filename="building58-metrics-7d\.csv"/);
@@ -65,7 +65,7 @@ test('the route answers each chart\'s numbers for 1, 7 and 30 days, and the CSV,
 
   assert.ok(!/SECRET/.test(JSON.stringify(week.body) + text), 'no ticket title, brief or session name in the answer or the CSV');
 
-  const other = await fetch(R.base + '/metrics', { headers: { Authorization: 'Bearer test-key', Host: 'example.com', Origin: 'https://evil.example' } });
+  const other = await fetch(R.base + '/metrics', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests', Host: 'example.com', Origin: 'https://evil.example' } });
   assert.strictEqual(other.status, 403, 'a page from another site gets nothing');
   const s = (await R.call('POST', '/terminals', { cwd: home })).body;
   const token = await until(() => { try { return sessionToken(s.sessionId); } catch (e) { return null; } }, 'the token');
@@ -96,7 +96,7 @@ test('the route answers the four DORA measures, and the CSV has them, with the s
   assert.strictEqual(week.restore.medianMinutes, 60);
   const day = (await R.call('GET', '/metrics?range=1d')).body.dora;
   assert.strictEqual(day.deployment.count, 2, 'the Updates 19 and 9 hours ago are in a day, the one 29 hours ago is not');
-  const csv = await (await fetch(R.base + '/metrics?range=7d&format=csv', { headers: { Authorization: 'Bearer test-key' } })).text();
+  const csv = await (await fetch(R.base + '/metrics?range=7d&format=csv', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' } })).text();
   assert.ok(csv.includes('dora,,deployment_frequency,updates,3'));
   assert.ok(csv.includes('dora,,time_to_restore,median_minutes,60'));
   assert.ok(csv.includes('dora,,change_failure_rate,percent,33.3'));
@@ -113,7 +113,7 @@ test('with fewer than three Updates kept, the route says there is not enough dat
   const dora = (await R.call('GET', '/metrics')).body.dora;
   assert.strictEqual(dora.enough, false);
   assert.strictEqual(dora.deployment.available, false);
-  const csv = await (await fetch(R.base + '/metrics?range=7d&format=csv', { headers: { Authorization: 'Bearer test-key' } })).text();
+  const csv = await (await fetch(R.base + '/metrics?range=7d&format=csv', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' } })).text();
   assert.ok(csv.includes('dora,,deployment_frequency,updates,not enough data'));
 });
 
@@ -122,7 +122,7 @@ test('the relay delay of each room sample comes back on load.delay and in the CS
   const R = await relay({}, home);
   t.after(async () => { await R.kill(); await R.remove(); });
   assert.deepStrictEqual((await R.call('GET', '/metrics?range=1d')).body.load.delay.points.map((p) => p.delayMs), [30]);
-  const csv = await (await fetch(R.base + '/metrics?range=1d&format=csv', { headers: { Authorization: 'Bearer test-key' } })).text();
+  const csv = await (await fetch(R.base + '/metrics?range=1d&format=csv', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' } })).text();
   assert.ok(csv.includes('relay_delay,') && csv.includes(',p99_ms,30'));
 });
 
@@ -149,7 +149,7 @@ test('the route lists every ticket with a Moves line and its outcome, kept in th
   const list = (await R.call('GET', '/metrics')).body.moves;
   assert.deepStrictEqual(list.map((x) => [x.title, x.outcome]), [['Later one', 'not yet'], ['Fewer rounds', 'kept']]);
   assert.deepStrictEqual([list[1].was, list[1].now], [3, 1]);
-  const csv = await fetch(R.base + '/metrics?range=7d&format=csv', { headers: { Authorization: 'Bearer test-key' } });
+  const csv = await fetch(R.base + '/metrics?range=7d&format=csv', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' } });
   const lines = (await csv.text()).split('\n');
   assert.ok(lines.includes('improvement_tickets,' + list[1].ticket + ',Review rounds per PR,kept,1'));
   assert.ok(lines.includes('improvement_tickets,' + list[0].ticket + ',Tickets merged,not yet,'));

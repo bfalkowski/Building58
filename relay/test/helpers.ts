@@ -124,7 +124,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   // anything else fails the test.
   // HOST is set here, so a HOST of your own (0.0.0.0, say) cannot move it off the address the test checks.
   // Nor does the room of the shell that runs the test reach the relay: see withoutRoom.
-  const env = { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key', RELAY_TERMINAL: '1', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', RELAY_REVIEW_POLL_SECONDS: '0', RELAY_CHAT_POLL_SECONDS: '0', RELAY_MAIN_POLL_SECONDS: '0', RELAY_MAIN_CI_POLL_SECONDS: '0', RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_GH_FRESH_MS: '0', RELAY_LEAD_CHECK_MS: '0', RELAY_TOLD_CHECK_MS: '3600000', RELAY_TOLD_HOLD_MS: '1', CLAUDE_CMD: path.join(import.meta.dirname, 'fake-claude.sh'), RELAY_NEEDS_SKILLS: '0', RELAY_EXIT_WITH_STDIN: '1', ...(extraEnv || {}) };
+  const env = { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key-for-the-relay-tests', RELAY_TERMINAL: '1', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', RELAY_REVIEW_POLL_SECONDS: '0', RELAY_CHAT_POLL_SECONDS: '0', RELAY_MAIN_POLL_SECONDS: '0', RELAY_MAIN_CI_POLL_SECONDS: '0', RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_GH_FRESH_MS: '0', RELAY_LEAD_CHECK_MS: '0', RELAY_TOLD_CHECK_MS: '3600000', RELAY_TOLD_HOLD_MS: '1', CLAUDE_CMD: path.join(import.meta.dirname, 'fake-claude.sh'), RELAY_NEEDS_SKILLS: '0', RELAY_EXIT_WITH_STDIN: '1', ...(extraEnv || {}) };
   let output = '', stopping = false;
   // options.root runs a copy of the relay from another folder (relay/test/rollback.test.ts).
   if (options && options.root && !fs.existsSync(path.join(options.root, 'node_modules'))) fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(options.root, 'node_modules'), 'dir');
@@ -139,7 +139,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   child.on('exit', (code, signal) => { if (!stopping) process.stderr.write('The test relay on port ' + port + ' ended by itself (' + (signal || 'code ' + code) + '). It said:\n' + output + '\n'); });
   // No request waits forever: a relay that stopped answering fails the test, and does not hang it.
   const call = async (method, p, body?, headers?) => {
-    const r = await send(base + p, { method, headers: { ...(headers || { Authorization: 'Bearer test-key' }), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30000) });
+    const r = await send(base + p, { method, headers: { ...(headers || { Authorization: 'Bearer test-key-for-the-relay-tests' }), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30000) });
     return { status: r.status, body: await r.json() };
   };
   const health = () => send('http://127.0.0.1:' + port + '/health', { signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false);
@@ -166,7 +166,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   if (env.RELAY_TERMINAL === '1' && !(options && options.autoReview)) await call('POST', '/reviews', { auto: false });
   const screen = async (id, ms?) => {  // what a page that opens this session now sees in ms (300) of reading
     const ctl = new AbortController();
-    const r = await send(base + '/terminals/' + id + '/stream', { headers: { Authorization: 'Bearer test-key' }, signal: ctl.signal });
+    const r = await send(base + '/terminals/' + id + '/stream', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' }, signal: ctl.signal });
     let text = '';
     const reader = r.body.getReader(), dec = new TextDecoder();
     setTimeout(() => ctl.abort(), ms || 300);

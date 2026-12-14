@@ -1,7 +1,6 @@
 // Requests from another site to a route that calls localOnly: the key alone is not enough. One route
 // from each module that calls it gets the same five refused requests. A module that calls localOnly
-// and is not in ROUTES fails the last test here. The one exception is server.js: POST /sign-out is
-// outside /channels, and relay/test/key-cookie.test.ts sends it the same refused requests.
+// and is not in ROUTES fails the last test here.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import fs from 'fs';
@@ -57,7 +56,7 @@ test('a route that calls localOnly answers only the room page on this computer',
     req.end(body);
   });
   const here = { Host: '127.0.0.1:' + R.port };
-  const key = { Authorization: 'Bearer test-key' };
+  const key = { Authorization: 'Bearer test-key-for-the-relay-tests' };
   const refused = {
     'an Origin of another site': { Origin: 'https://example.com' },
     'an Origin on this computer but another port': { Origin: 'http://localhost:' + (R.port + 1) },
@@ -97,7 +96,7 @@ test('a route that runs commands starts nothing for another site, and the room p
   });
   const page = 'http://127.0.0.1:' + R.port;
   const here = { Host: '127.0.0.1:' + R.port };
-  const key = { Authorization: 'Bearer test-key' };
+  const key = { Authorization: 'Bearer test-key-for-the-relay-tests' };
   const sessions = async () => (await R.call('GET', '/terminals')).body.terminals.length;
   const other = await post({ ...here, ...key, Origin: 'https://example.com' });
   assert.strictEqual(other.status, 403, JSON.stringify(other.body));

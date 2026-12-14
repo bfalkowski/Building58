@@ -96,8 +96,8 @@ test('the chat board', async (t) => {
     assert.strictEqual(r.body.post.text, 'safetxtokx');
   });
   await t.test('only a page on this computer gets an answer', async () => {
-    assert.strictEqual((await call('GET', '/chat', null, { Authorization: 'Bearer test-key', Origin: 'https://example.com' })).status, 403);
-    assert.strictEqual((await call('POST', '/chat/office', { text: 'hi' }, { Authorization: 'Bearer test-key', 'Sec-Fetch-Site': 'cross-site' })).status, 403);
+    assert.strictEqual((await call('GET', '/chat', null, { Authorization: 'Bearer test-key-for-the-relay-tests', Origin: 'https://example.com' })).status, 403);
+    assert.strictEqual((await call('POST', '/chat/office', { text: 'hi' }, { Authorization: 'Bearer test-key-for-the-relay-tests', 'Sec-Fetch-Site': 'cross-site' })).status, 403);
   });
 
   let other, a, b;

@@ -63,7 +63,7 @@ test('a bad value changes nothing, and no session can read or change the setting
   assert.strictEqual((await R.call('GET', '/settings', undefined, token)).status, 403);
   assert.strictEqual((await R.call('POST', '/settings', { values: { leadStopLimit: 60 } }, token)).status, 403);
   // From another site, refused.
-  assert.strictEqual((await R.call('GET', '/settings', undefined, { Authorization: 'Bearer test-key', Origin: 'https://example.com' })).status, 403);
+  assert.strictEqual((await R.call('GET', '/settings', undefined, { Authorization: 'Bearer test-key-for-the-relay-tests', Origin: 'https://example.com' })).status, 403);
 });
 
 test('Merges a day takes 1 to 200 and keeps its default of 10', async (t) => {

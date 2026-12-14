@@ -52,7 +52,7 @@ test('the Needs you route', async (t) => {
   });
 
   await t.test('it answers the person on the room page only', async () => {
-    const r = await fetch(R.base + '/needs-you', { headers: { Authorization: 'Bearer test-key', Host: 'example.com', Origin: 'https://evil.example' } });
+    const r = await fetch(R.base + '/needs-you', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests', Host: 'example.com', Origin: 'https://evil.example' } });
     assert.strictEqual(r.status, 403);
     assert.strictEqual((await R.call('GET', '/needs-you', null, { 'X-Office-Token': 'nope' })).status, 401);
     const token = await until(() => { try { return sessionToken(asker.sessionId); } catch (e) { return null; } }, 'the token');

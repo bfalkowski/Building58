@@ -1,5 +1,7 @@
-// The relay serves the pages from its root, and refuses what is not a page: dot folders, relay/
-// and node_modules/. It answers a malformed escape with 404, and in a channel name, under the
+// The relay serves the pages from its root by an allow-list (F8): the top index.html, a world's folder (one with a
+// world.json), shared/ and docs/openapi.json, each with a known type. It refuses everything else, such as a file left
+// at the top, a folder that is not a world, dot folders, relay/ and node_modules/. /health without the key says only
+// that the relay is up. It answers a malformed escape with 404, and in a channel name, under the
 // API's /channels/ route, with 400 bad_channel, so this file also holds that one API case.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -12,8 +14,11 @@ const { relay } = require('./helpers.ts');
 
 test('The static server', async (t) => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-root-')));
-  const put = (rel) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), 'x'); };
-  ['office/index.html', 'node_modules/eslint/package.json', 'office/node_modules/x/index.js', '.git/config', 'relay/server.ts'].forEach(put);
+  const put = (rel, text = 'x') => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
+  ['office/index.html', 'node_modules/eslint/package.json', 'office/node_modules/x/index.js', '.git/config', 'relay/server.ts',
+    'index.html', 'shared/theme.js', 'docs/openapi.json', 'docs/notes.md', 'notes.md', 'backup.env.txt', 'export.json', 'office/data.bin', 'office/deep/page.js', 'office/baked/room.glb',
+    'scratch/index.html', 'scratch/notes.md'].forEach((f) => put(f));
+  put('office/world.json', JSON.stringify({ name: 'Office', channel: 'office' }));
   const R = await relay({ RELAY_ROOT: root });
   t.after(async () => { await R.stop(); fs.rmSync(root, { recursive: true, force: true }); });
   // node:http, not fetch: Bun's fetch turns a path that starts with // into one slash before it sends it.
@@ -40,6 +45,20 @@ test('The static server', async (t) => {
     assert.strictEqual(await get('/%72elay/server.js'), 404);
     assert.strictEqual(await get('/relay'), 404);
   });
+  await t.test('serves the allow-list: the top page, a world\'s files, shared/ and docs/openapi.json', async () => {
+    for (const p of ['/', '/index.html', '/office/', '/office/deep/page.js', '/office/baked/room.glb', '/shared/theme.js', '/docs/openapi.json']) assert.strictEqual(await get(p), 200, p);
+    assert.strictEqual(await get('/office'), 301);
+  });
+  await t.test('refuses a file left at the top, a folder that is not a world, other docs, and an unknown type', async () => {
+    for (const p of ['/notes.md', '/backup.env.txt', '/export.json', '/scratch/index.html', '/scratch/notes.md', '/scratch', '/docs/notes.md', '/docs/', '/office/data.bin']) assert.strictEqual(await get(p), 404, p);
+  });
+  await t.test('/health without the key says only that the relay is up; with the key it names the channels', async () => {
+    const at = (headers?) => fetch('http://127.0.0.1:' + R.port + '/health', { headers }).then((r) => r.json());
+    assert.deepStrictEqual(await at(), { ok: true });
+    assert.deepStrictEqual(await at({ Authorization: 'Bearer wrong' }), { ok: true });
+    const keyed = await at({ Authorization: 'Bearer test-key-for-the-relay-tests' });
+    assert.ok(Array.isArray(keyed.channels) && 'world' in keyed, JSON.stringify(keyed));
+  });
   await t.test('answers 404, not 500, to a malformed escape', async () => {
     assert.strictEqual(await get('/%E0%A4%A'), 404);
     assert.strictEqual(await get('/office/%'), 404);
@@ -51,7 +70,7 @@ test('The static server', async (t) => {
     assert.strictEqual(await get('//['), 404);
   });
   await t.test('answers 400 bad_channel, not 500, to a malformed escape in a channel name', async () => {
-    const r = await fetch('http://127.0.0.1:' + R.port + '/channels/%E0%A4%A/tickets', { headers: { Authorization: 'Bearer test-key' } });
+    const r = await fetch('http://127.0.0.1:' + R.port + '/channels/%E0%A4%A/tickets', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' } });
     assert.strictEqual(r.status, 400);
     assert.strictEqual((await r.json()).error, 'bad_channel');
   });

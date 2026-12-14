@@ -26,6 +26,10 @@ if [ -z "${RELAY_KEY:-}" ]; then
   echo "Set RELAY_KEY in .env. The room page needs it." >&2
   exit 1
 fi
+if [ "${#RELAY_KEY}" -lt 24 ]; then
+  echo "RELAY_KEY in .env has ${#RELAY_KEY} characters. Use a key of 24 or more, so a web page cannot guess it: openssl rand -hex 16" >&2
+  exit 1
+fi
 
 cd "$APP"
 # With a GitHub App, gh reads the App's token from its hosts.yml, which is renewed. A GH_TOKEN would win over it.

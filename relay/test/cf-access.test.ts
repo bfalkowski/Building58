@@ -101,7 +101,7 @@ test('a valid token with Origin null gets 403', async (t) => {
 });
 test('the room\'s terminal routes refuse a request with a Cf- header, even under a localhost Host', async (t) => {
   const R = await remote(t);
-  const r = await raw(R, '/channels/t/terminals?key=test-key', { Host: 'localhost:' + R.port, 'Cf-Access-Jwt-Assertion': token() });
+  const r = await raw(R, '/channels/t/terminals?key=test-key-for-the-relay-tests', { Host: 'localhost:' + R.port, 'Cf-Access-Jwt-Assertion': token() });
   assert.strictEqual(r.status, 403);
   assert.match(r.body, /local_only/);
 });
@@ -155,7 +155,7 @@ test('RELAY_ACCESS_MFA is amr unless set, and any other value stops the relay', 
 
 test('with RELAY_REMOTE_FULL=1 the owner uses a local-only route through the tunnel, and only the owner', async (t) => {
   const R = await remote(t, { RELAY_REMOTE_FULL: '1' });
-  const KEYED = { Authorization: 'Bearer test-key' };
+  const KEYED = { Authorization: 'Bearer test-key-for-the-relay-tests' };
   const ok = await raw(R, '/channels/t/terminals', Object.assign({ 'Cf-Access-Jwt-Assertion': token(), 'Cf-Ray': 'r1', 'Sec-Fetch-Site': 'same-origin', Origin: 'https://' + HOST }, KEYED));
   assert.strictEqual(ok.status, 200, ok.body);
   const noToken = await raw(R, '/channels/t/terminals', Object.assign({ 'Cf-Ray': 'r1' }, KEYED));
@@ -174,7 +174,7 @@ test('with RELAY_REMOTE_FULL=1 the owner uses a local-only route through the tun
 
 test('with RELAY_REMOTE_FULL=1 a sibling site and a POST from another site are refused', async (t) => {
   const R = await remote(t, { RELAY_REMOTE_FULL: '1' });
-  const KEYED = { Authorization: 'Bearer test-key' };
+  const KEYED = { Authorization: 'Bearer test-key-for-the-relay-tests' };
   const sameSite = await raw(R, '/channels/t/terminals', Object.assign({ 'Cf-Access-Jwt-Assertion': token(), 'Sec-Fetch-Site': 'same-site' }, KEYED));
   assert.strictEqual(sameSite.status, 403);
   assert.match(sameSite.body, /local_only/);
@@ -205,7 +205,7 @@ test('with RELAY_REMOTE_FULL=1 a request that passed but came from another addre
 
 test('without RELAY_REMOTE_FULL a valid token still gets 403 local_only on a local-only route', async (t) => {
   const R = await remote(t);
-  const r = await raw(R, '/channels/t/terminals', { 'Cf-Access-Jwt-Assertion': token(), Authorization: 'Bearer test-key' });
+  const r = await raw(R, '/channels/t/terminals', { 'Cf-Access-Jwt-Assertion': token(), Authorization: 'Bearer test-key-for-the-relay-tests' });
   assert.strictEqual(r.status, 403);
   assert.match(r.body, /local_only/);
 });

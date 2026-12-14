@@ -25,6 +25,6 @@ pageTest('the About this room tab shows each group, and the copied text has the 
     return (window as any).OfficeAbout.text(await r.json());
   });
   for (const g of groups) assert.ok(copied.includes('\n' + g + '\n'), 'the copied text has ' + g);
-  assert.ok(!copied.includes('test-key'), 'the relay key is not in the copied text');
+  assert.ok(!copied.includes('test-key-for-the-relay-tests'), 'the relay key is not in the copied text');
   assert.deepStrictEqual(p.errors, []);
 });
