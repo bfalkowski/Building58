@@ -7,8 +7,15 @@
 //   list() -> { marketplaces: { name: 'owner/repo' }, plugins: [{ name, marketplace, version, commit }] }
 //   ids(text) -> the name@marketplace items and owner/repo items in a ROOM_PLUGINS value, split by spaces or commas
 //   installedIn(dir) -> Map of name@marketplace -> { version, commit } from Claude Code's installed_plugins.json
+//   entriesIn(dir, id) -> each install of one plugin: [{ scope, projectPath, version, commit }]. Claude Code keeps one per
+//                       scope, and one per project folder for project and local scope
 //   differs(have) -> the pinned plugins installed at another version or commit: [{ id, want, have }]
 //   commands(names, known, inContainer) -> the commands that install the plugins named, in Claude Code's own CLI
+//   offPin(id, have) -> why an installed plugin may not run, or null: it has no pin with a commit in plugins.json, its
+//                       installed commit is unknown, or it is another commit. The container uninstalls such a plugin
+//                       (relay/container-setup.ts), since a plugin is code every session runs.
+//   removedIn(dir) -> [{ id, why }], the plugins the container removed at its last start, from
+//                       plugins/room-removed.json in Claude Code's folder, so Needs you does not say to install them
 //
 // A commit matches when one is the start of the other, so a short commit is enough to compare.
 import fs from 'fs';
@@ -44,6 +51,12 @@ function installedIn(dir) {
   return out;
 }
 
+function entriesIn(dir, id) {
+  const all = (readJson(path.join(dir, 'plugins', 'installed_plugins.json')) || {}).plugins || {};
+  return [].concat(all[id] || []).filter((x) => x && typeof x.installPath === 'string')
+    .map((x) => ({ scope: String(x.scope || 'user'), projectPath: typeof x.projectPath === 'string' ? x.projectPath : '', version: String(x.version || ''), commit: String(x.gitCommitSha || '') }));
+}
+
 const sameCommit = (a, b) => !!a && !!b && a.length >= 7 && b.length >= 7 && (a.startsWith(b) || b.startsWith(a));
 const short = (c) => String(c || '').slice(0, 7);
 const label = (v) => (v.version || 'unknown version') + (v.commit ? ' (' + short(v.commit) + ')' : '');
@@ -72,6 +85,17 @@ function commands(names, knownMarkets, inContainer) {
   return out;
 }
 
+function offPin(id, have) {
+  const pin = list().plugins.find((p) => idOf(p) === id);
+  if (!pin || !pin.commit) return 'plugins.json has no commit for it';
+  if (!have || !have.commit) return 'its installed commit is unknown, and the pin is ' + short(pin.commit);
+  if (!sameCommit(pin.commit, have.commit)) return 'it is ' + label(have) + ', and the pin is ' + label({ version: pin.version, commit: pin.commit });
+  return null;
+}
+
+const removedFile = (dir) => path.join(dir, 'plugins', 'room-removed.json');
+const removedIn = (dir) => [].concat(readJson(removedFile(dir)) || []).filter((r) => r && typeof r.id === 'string' && ID.test(r.id)).map((r) => ({ id: r.id, why: String(r.why || '') }));
+
 const knownMarkets = (dir) => Object.keys(readJson(path.join(dir, 'plugins', 'known_marketplaces.json')) || {});
 
-export { list, ids, idOf, installedIn, differs, commands, knownMarkets, claudeDir, sameCommit, label, short, readJson, ID, SOURCE, BUILT_IN };
+export { list, ids, idOf, installedIn, entriesIn, differs, offPin, removedIn, removedFile, commands, knownMarkets, claudeDir, sameCommit, label, short, readJson, ID, SOURCE, BUILT_IN };

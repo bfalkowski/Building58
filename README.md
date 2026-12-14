@@ -38,7 +38,7 @@ Then, in a clone of this repo:
 
 It asks only for what it cannot make itself (the Claude sign-in, the repos, and whether to install the Claude Code plugins the briefs use), makes the room's GitHub App, starts the room, and opens its page. It is safe to run again. See the [quickstart](https://docs.building58.ai/quickstart).
 
-**Skills.** The briefs name skills from Claude Code plugins, which are installed per machine, not in the repo. `plugins.json` pins the plugins (version and commit), `.claude/settings.json` makes Claude Code offer them when you trust a clone of this repo, and a container installs the ones in `ROOM_PLUGINS`. A missing skill leaves the brief without it, and Needs you says so.
+**Skills.** The briefs name skills from Claude Code plugins, which are installed per machine, not in the repo. `plugins.json` pins the plugins (version and commit), `.claude/settings.json` makes Claude Code offer them when you trust a clone of this repo, and a container installs the ones in `ROOM_PLUGINS`. A container keeps a plugin only at the commit `plugins.json` pins: it removes one that the marketplace serves at another commit, or that has no pin, since a plugin is code every session runs. A missing skill leaves the brief without it, and Needs you says so.
 
 ### What the room can reach
 
