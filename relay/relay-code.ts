@@ -10,6 +10,9 @@
 // has its own gate on GitHub (relay/workflow-push.ts), and CLAUDE.md and the constitution have theirs
 // (PROTECTED in relay/autopilot-plan.ts).
 //
+// .github/CODEOWNERS names the person as owner of the same paths, and the ruleset on main asks for their review,
+// so the rule holds on GitHub too (relay/test/codeowners.test.ts keeps the two lists in step).
+//
 // RELAY_CODE_GATE=off in the relay's environment (.env in a container) turns both gates off, so the office
 // builds itself again. A session cannot change it: it is not a setting the API reaches.
 //

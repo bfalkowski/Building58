@@ -1,0 +1,23 @@
+# The relay's own code, and the files that set its rules, need a review from the person before they merge
+# (relay/relay-code.ts, and the ruleset on main). A path listed with no owner has none: the tests may merge
+# with no review. Keep this list the same as PATHS in relay/relay-code.ts and PROTECTED in relay/autopilot-plan.ts.
+/relay/ @bfalkowski
+/relay/test/
+/office/ @bfalkowski
+/shared/ @bfalkowski
+/index.html @bfalkowski
+/docker/ @bfalkowski
+/Dockerfile @bfalkowski
+/compose.yaml @bfalkowski
+/setup.sh @bfalkowski
+/.githooks/ @bfalkowski
+/.claude/ @bfalkowski
+/plugins.json @bfalkowski
+/package.json @bfalkowski
+/bun.lock @bfalkowski
+/bunfig.toml @bfalkowski
+/.github/ @bfalkowski
+/CLAUDE.md @bfalkowski
+/docs/constitution.md @bfalkowski
+/eslint.config.js @bfalkowski
+/eslint-local.js @bfalkowski
