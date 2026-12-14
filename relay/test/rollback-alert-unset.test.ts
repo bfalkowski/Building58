@@ -1,5 +1,5 @@
 // With RELAY_ALERT_URL unset a rollback still files its ticket and sends no alert (relay/rollback-ticket.ts).
-// Another test in the same folder shows the alert when it is set (relay/test/rollback-ticket.test.ts).
+// The chat post, which the code makes after the alert step, is waited for, so the check runs after the step. Another test in the same folder shows the alert when it is set (relay/test/rollback-ticket.test.ts).
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
@@ -40,5 +40,7 @@ test('a rollback with RELAY_ALERT_URL unset files the ticket and sends no alert'
   await waitFor(() => good().rollback && good().rollback.failed === broken, 'the rollback');
   const [ticket] = await waitFor(async () => { const l = (await R.call('GET', '/tickets')).body.tickets; return l.length && l; }, 'the ticket');
   assert.match(ticket.title, new RegExp(broken.slice(0, 7)));
+  await waitFor(async () => ((await R.call('GET', '/chat/office')).body.posts || []).some((x) => /so the relay filed/.test(x.text)), 'the relay\'s chat post, which comes after the alert step');
   assert.doesNotMatch(R.output(), /Alert:/);
+  assert.strictEqual((await R.call('GET', '/tickets')).body.tickets.length, 1, 'the ticket is filed once');
 });
