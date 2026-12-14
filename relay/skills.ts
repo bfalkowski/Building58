@@ -126,14 +126,16 @@ function missingText() {
   const { skills, plugins } = installed();
   const missing = [...new Set(ROLES.flatMap(wanted))].filter((n) => n.includes(':') && !skills.has(n)).sort();
   if (!missing.length) return '';
-  const pins = pluginsModule.list();
-  const how = [...new Set(missing.map((n) => n.includes(':') ? n.split(':')[0] : null).filter((p) => p && !plugins.has(p)))].map((p) => {
+  const pins = pluginsModule.list(), removed = pluginsModule.removedIn(claudeDir()).filter((r) => !plugins.has(r.id.split('@')[0]));
+  const gone = new Set(removed.map((r) => r.id.split('@')[0]));
+  const how = [...new Set(missing.map((n) => n.includes(':') ? n.split(':')[0] : null).filter((p) => p && !plugins.has(p) && !gone.has(p)))].map((p) => {
     const k = pins.plugins.find((x) => x.name === p);
     if (!k) return '/plugin install ' + p;
     const add = k.marketplace !== 'claude-plugins-official' && pins.marketplaces[k.marketplace];
     return (add ? '/plugin marketplace add ' + add + ', then ' : '') + '/plugin install ' + p + '@' + k.marketplace;
   });
-  const fix = how.length ? ' To install, type in Claude Code: ' + how.join('; ') + '.' : ' Their plugins are installed, so update them, or take the names off the list.';
+  const fix = (how.length ? ' To install, type in Claude Code: ' + how.join('; ') + '.' : removed.length ? '' : ' Their plugins are installed, so update them, or take the names off the list.') +
+    (removed.length ? ' The room removed ' + removed.map((r) => r.id).join(', ') + ', since the marketplace serves another commit than plugins.json pins: a pull request that moves the pin brings it back.' : '');
   const head = 'Skills in Settings that are not installed, so briefs leave them out and sessions carry on without them.' + fix + ' Missing: ';
   let shown = missing.join(', ');
   for (let n = missing.length - 1; head.length + shown.length > 490 && n > 0; n--) shown = missing.slice(0, n).join(', ') + ' and ' + (missing.length - n) + ' more';
@@ -149,9 +151,10 @@ function lacking() {
   const pins = pl.list().plugins;
   const need = [...new Set(roles.flatMap((r) => r.names.map((n) => (n.includes(':') ? n.split(':')[0] : null))).filter((p) => p && !plugins.has(p)))]
     .map((p) => { const k = pins.find((x) => x.name === p); return k ? pl.idOf(k) : p; });
-  const differs = pl.differs(pl.installedIn(dir));
-  if (!roles.length && !differs.length) return null;
-  return { roles, commands: pl.commands(need, pl.knownMarkets(dir), inContainer()), differs };
+  const differs = pl.differs(pl.installedIn(dir)), removed = pl.removedIn(dir).filter((r) => !plugins.has(r.id.split('@')[0]));
+  if (!roles.length && !differs.length && !removed.length) return null;
+  const off = new Set(removed.map((r) => r.id));
+  return { roles, commands: pl.commands(need.filter((id) => !off.has(id)), pl.knownMarkets(dir), inContainer()), differs, removed };
 }
 const said = new Map();
 function notice(channel) {
