@@ -1,8 +1,6 @@
 // An update that waits for a quiet moment restarts the relay anyway after a limit, at most once in a
 // batch window, and still goes back to the last good commit when the new code fails (relay/update.ts).
 // Through a real relay, with a fake claude, so the session process is a real one.
-// These tests pull relay code by themselves, so they run with RELAY_CODE_GATE=off: who may pull it is
-// relay/test/relay-code-update.test.ts's to check.
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
@@ -38,7 +36,7 @@ async function room(t, env) {
   commit(src, 'relay/x.js', '1\n', 'relay file');
   sh(home, 'clone', '-q', '--bare', src, origin); sh(home, 'clone', '-q', origin, dir); sh(src, 'remote', 'add', 'origin', origin);
   const repo = makeRepo(home);
-  const R = await relay(Object.assign({ RELAY_CODE_GATE: 'off', RELAY_UPDATE_DIR: dir, RELAY_RESUME: '1' }, env), home);
+  const R = await relay(Object.assign({ RELAY_UPDATE_DIR: dir, RELAY_RESUME: '1' }, env), home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const say = (sessionId, event) => R.hook({ hook_event_name: event, session_id: sessionId.slice(0, 12) });
   const session = async () => {

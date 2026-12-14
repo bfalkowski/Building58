@@ -2,8 +2,6 @@
 // started just before the restart, which called the update off, and the fix reached the room only when
 // a person pressed Update again at 04:39. While an update waits, Autopilot starts no new task, and a restart
 // called off that way waits again by itself, from the same first wait.
-// These tests pull relay code by themselves, so they run with RELAY_CODE_GATE=off: who may pull it is
-// relay/test/relay-code-update.test.ts's to check.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
@@ -31,7 +29,7 @@ test('an update that waits restarts first, and the ticket ready to start starts 
   commit(src, 'relay/x.js', '1\n', 'relay file');
   sh(home, 'clone', '-q', '--bare', src, relayOrigin); sh(home, 'clone', '-q', relayOrigin, dir); sh(src, 'remote', 'add', 'origin', relayOrigin);
   const repo = makeRepo(home);
-  const R = await relay({ RELAY_CODE_GATE: 'off', RELAY_UPDATE_DIR: dir, RELAY_RESUME: '1', RELAY_AUTOPILOT_TICK_MS: '300' }, home);
+  const R = await relay({ RELAY_UPDATE_DIR: dir, RELAY_RESUME: '1', RELAY_AUTOPILOT_TICK_MS: '300' }, home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const say = (sid, event) => R.hook({ hook_event_name: event, session_id: sid.slice(0, 12) });
   const tasksNow = async () => (await R.call('GET', '/tasks')).body.tasks;
@@ -63,7 +61,7 @@ test('a restart called off by a start waits again by itself, counting from its f
   const src = makeRepo(home, 'src'), relayOrigin = path.join(home, 'relay-origin.git'), dir = path.join(home, 'relay-folder');
   commit(src, 'relay/x.js', '1\n', 'relay file');
   sh(home, 'clone', '-q', '--bare', src, relayOrigin); sh(home, 'clone', '-q', relayOrigin, dir); sh(src, 'remote', 'add', 'origin', relayOrigin);
-  Object.assign(process.env, { HOME: home, RELAY_STATE_DIR: path.join(home, 'state'), RELAY_TERMINAL: '1', RELAY_SUPERVISED: '1', RELAY_CODE_GATE: 'off', RELAY_UPDATE_DIR: dir, RELAY_UPDATE_WAIT_MS: '3600000' });
+  Object.assign(process.env, { HOME: home, RELAY_STATE_DIR: path.join(home, 'state'), RELAY_TERMINAL: '1', RELAY_SUPERVISED: '1', RELAY_UPDATE_DIR: dir, RELAY_UPDATE_WAIT_MS: '3600000' });
   const tasks = require('./fake-module.ts').swappable('tasks.ts');
   const update = require('../update.ts');
   const { RESTART } = require('../supervisor.ts');

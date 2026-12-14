@@ -2,8 +2,6 @@
 // from 06:40 to 08:52: Autopilot counted it as busy, so its task kept the only slot, and the update
 // after a merge waited for that session, so Autopilot started nothing at all.
 // Through a real relay, with a fake claude and a fake gh.
-// These tests pull relay code by themselves, so they run with RELAY_CODE_GATE=off: who may pull it is
-// relay/test/relay-code-update.test.ts's to check.
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
@@ -119,7 +117,7 @@ test('an update waits on a session in a turn, Autopilot still merges a task it s
   fs.writeFileSync(path.join(home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
   sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/main');
-  const R = await relay({ RELAY_CODE_GATE: 'off', RELAY_UPDATE_DIR: dir, GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, home, { autoReview: true });
+  const R = await relay({ RELAY_UPDATE_DIR: dir, GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, home, { autoReview: true });
   t.after(async () => { try { await R.kill(); await R.remove(); } finally { removeDir(gh); } });
   await R.call('POST', '/reviews', { auto: true });  // the first relay in this home turned it off
   const { terminals, say, taskOf, ap } = helpers(R);
@@ -183,7 +181,7 @@ test('a merge in the relay\'s own repo joins the waiting update, so the update g
   // The relay's folder is the repo of PR 7 on the fake GitHub, which here is the relay's own origin.
   fs.writeFileSync(path.join(home, '.gitconfig'), '[url "' + relayOrigin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
   sh(dir, 'remote', 'set-url', 'origin', 'https://github.com/acme/widgets.git');
-  const R = await relay({ RELAY_CODE_GATE: 'off', RELAY_UPDATE_DIR: dir, GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, home, { autoReview: true });
+  const R = await relay({ RELAY_UPDATE_DIR: dir, GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' }, home, { autoReview: true });
   t.after(async () => { try { await R.kill(); await R.remove(); } finally { removeDir(gh); } });
   await R.call('POST', '/reviews', { auto: true });
   const { terminals, say, taskOf, ap } = helpers(R);
@@ -237,7 +235,7 @@ test('an update does not wait for a session at a question, and the session comes
   commit(src, 'relay/x.js', '1\n', 'relay file');
   sh(home, 'clone', '-q', '--bare', src, relayOrigin); sh(home, 'clone', '-q', relayOrigin, dir); sh(src, 'remote', 'add', 'origin', relayOrigin);
   // RELAY_RESUME brings the session back after the restart.
-  const R = await relay({ RELAY_CODE_GATE: 'off', RELAY_UPDATE_DIR: dir, RELAY_RESUME: '1' }, home);
+  const R = await relay({ RELAY_UPDATE_DIR: dir, RELAY_RESUME: '1' }, home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const { say } = helpers(R);
   const asking = (await R.call('POST', '/terminals', { cwd: dir })).body;

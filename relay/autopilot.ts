@@ -47,7 +47,7 @@
 // queue removed it: the task goes back to in_review with the reason, its Dev is told which check failed in the group, and the PR is not queued again
 // until it has new commits. When gh cannot say whether it is in the queue, the PR waits queued and is not counted. relay/test/autopilot-queue.test.ts checks it.
 // It merges at most MAX_MERGES_A_DAY PRs a day, and never one that changes CLAUDE.md or the
-// constitution, or, in the relay's own repo, the relay's code (relay/relay-code.ts). After a merge it pulls main into the relay's folder (relay/update.ts), which
+// constitution, or, in the relay's own repo, the room's setup (relay/setup-files.ts). After a merge it pulls main into the relay's folder (relay/update.ts), which
 // restarts the relay once no session is busy if relay files changed. While that update waits, Autopilot
 // starts no new task, so the quiet moment comes. Its other work goes on, and it stops all of it once the restart begins.
 // A task whose Dev or reviewer is stuck (stalled below) goes to Waiting on you, its session left running
@@ -81,7 +81,7 @@ import * as pause from './pause.ts';
 import * as delivery from './delivery.ts';
 import { claim } from './lockfile.ts';
 import * as plan from './autopilot-plan.ts';
-import * as relayCode from './relay-code.ts';
+import * as setupFiles from './setup-files.ts';
 import * as roundGate from './round-gate.ts';
 import * as floor from './floor.ts';
 import * as chat from './chat.ts';
@@ -645,7 +645,7 @@ async function lookAt(channel, task) {
     readyNow(channel, task, rec, f);
   } else if (d.act === 'person') handOver(channel, task, rec, d.why, d.reason, (v && v.commit) || pr.headRefOid);
 }
-const ownRepo = (task) => relayCode.ownRepo(task.repo);
+const ownRepo = (task) => setupFiles.ownRepo(task.repo);
 const CONFLICT_KEY = (task) => 'autopilot-conflict ' + task.pr;
 const mergeBase = (task) => ' ' + conflictText.STEPS(plan.baseOf(task)) + ' A follow-up review checks how you resolved it.';
 async function conflictAsk(channel, task, rec, pr, dev?) {

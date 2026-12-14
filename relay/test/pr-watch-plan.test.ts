@@ -67,11 +67,12 @@ test('reviewed at the head, green and clean: it tells the Lead', () => {
   assert.deepStrictEqual(pick(nextMove(base({ pr: pr({ mergeStateStatus: 'BEHIND' }) }))), ['Lead', 'ready', 'tell-lead'], 'behind main still merges');
 });
 
-test('one in the relay\'s own repo that changes the relay\'s code waits on you, not the Lead (relay/relay-code.ts)', () => {
-  const m = nextMove(base({ files: ['office/app.js'], own: true }));
+test('one in the relay\'s own repo that changes the room\'s setup waits on you, not the Lead (relay/setup-files.ts)', () => {
+  const m = nextMove(base({ files: ['package.json'], own: true }));
   assert.deepStrictEqual(pick(m), ['you', 'protected', null]);
-  assert.match(m.why, /office\/app\.js, which only you merge/);
-  assert.deepStrictEqual(pick(nextMove(base({ files: ['office/app.js'], own: false }))), ['Lead', 'ready', 'tell-lead'], 'in another repo the Lead may merge it');
+  assert.match(m.why, /package\.json, which only you merge/);
+  assert.deepStrictEqual(pick(nextMove(base({ files: ['package.json'], own: false }))), ['Lead', 'ready', 'tell-lead'], 'in another repo the Lead may merge it');
+  assert.deepStrictEqual(pick(nextMove(base({ files: ['office/app.js'], own: true }))), ['Lead', 'ready', 'tell-lead'], 'the rest of the relay\'s code the Lead may merge');
 });
 
 test('one that changes the constitution or CLAUDE.md waits on you', () => {

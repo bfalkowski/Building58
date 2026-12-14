@@ -5,7 +5,7 @@
 // every RETRY_MS. It never starts one for the commit an Update went back from (relay/rollback.ts), even when a person
 // checked out main since, only for a main that moved past it, and it tries again to file that commit's ticket (relay/rollback-ticket.ts).
 // behindOf is what Needs you says: a relay more than BEHIND_MS behind main, or at once, with held and the files, when an
-// Update the relay started by itself held a change to the relay's code for the person (relay/update.ts heldOf).
+// Update the relay started by itself held a change to the room's setup for the person (relay/update.ts heldOf).
 import * as tasks from './tasks.ts';
 import * as update from './update.ts';
 import * as rollback from './rollback.ts';

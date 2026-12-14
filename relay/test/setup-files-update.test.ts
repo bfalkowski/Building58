@@ -1,7 +1,7 @@
-// An Update the relay starts by itself does not pull a change to the relay's own code (relay/relay-code.ts,
+// An Update the relay starts by itself does not pull a change to the room's setup (relay/setup-files.ts,
 // relay/update.ts): through a real relay whose Update folder is a clone of a fake origin, as in
 // relay/test/main-moves.test.ts. The main poll holds it and Needs you asks the person, who pulls it with Update.
-// A change to other files is still pulled by itself, and RELAY_CODE_GATE=off pulls relay code by itself too.
+// A change to the rest of the relay's code is still pulled by itself, and SETUP_GATE=off pulls the setup by itself too.
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
@@ -31,14 +31,14 @@ async function room(t, env = {}) {
   return { R, src, dir, start };
 }
 
-test('the main poll holds a change to the relay\'s code for the person, Needs you says so, and the person\'s Update pulls it', async (t) => {
+test('the main poll holds a change to package.json for the person, Needs you says so, and the person\'s Update pulls it', async (t) => {
   const { R, src, dir, start } = await room(t);
-  const next = push(src, 'relay/worker.ts', 'planted');
+  const next = push(src, 'package.json', 'planted');
   await until(() => R.output().includes('so the main poll starts an update.'), 'the poll to start an update');
-  await until(() => R.output().includes('changes the relay\'s code (relay/worker.ts), so the relay does not pull it by itself'), 'the update to be held');
+  await until(() => R.output().includes('changes the room\'s setup (package.json), so the relay does not pull it by itself'), 'the update to be held');
   assert.strictEqual(sh(dir, 'rev-parse', 'HEAD'), start, 'the relay\'s folder did not take it');
   const item = await until(async () => (await R.call('GET', '/needs-you')).body.items.find((i) => i.kind === 'relay-behind'), 'a Needs you item');
-  assert.match(item.line, new RegExp('Main at ' + next.slice(0, 7) + ' changes the relay\'s own code \\(relay/worker\\.ts\\)'));
+  assert.match(item.line, new RegExp('Main at ' + next.slice(0, 7) + ' changes the room\'s setup \\(package\\.json\\)'));
   assert.match(item.line, /press Update in the room bar/);
 
   const pressed = await R.call('POST', '/update', {});
@@ -46,19 +46,19 @@ test('the main poll holds a change to the relay\'s code for the person, Needs yo
   await until(() => sh(dir, 'rev-parse', 'HEAD') === next, 'the person\'s Update to pull it: ' + JSON.stringify(pressed.body));
 });
 
-test('the main poll holds a change to the room page, and still pulls a change to other files by itself', async (t) => {
+test('the main poll holds a change to the container, and still pulls a change to the relay\'s code by itself', async (t) => {
   const { R, src, dir, start } = await room(t);
-  push(src, 'office/app.js', 'page');
-  await until(() => R.output().includes('changes the relay\'s code (office/app.js)'), 'the page change to be held');
+  push(src, 'docker/start.sh', 'container');
+  await until(() => R.output().includes('changes the room\'s setup (docker/start.sh)'), 'the container change to be held');
   assert.strictEqual(sh(dir, 'rev-parse', 'HEAD'), start);
   const { R: R2, src: src2, dir: dir2 } = await room(t);
-  const docs = push(src2, 'docs/notes.md', 'notes');
-  await until(() => sh(dir2, 'rev-parse', 'HEAD') === docs, 'the relay\'s folder to take a docs change by itself');
+  const code = push(src2, 'relay/worker.ts', 'code');
+  await until(() => sh(dir2, 'rev-parse', 'HEAD') === code, 'the relay\'s folder to take a relay code change by itself');
   assert.ok(!R2.output().includes('so the relay does not pull it by itself'));
 });
 
-test('with RELAY_CODE_GATE=off the main poll pulls a change to the relay\'s code by itself', async (t) => {
-  const { src, dir } = await room(t, { RELAY_CODE_GATE: 'off' });
-  const next = push(src, 'relay/worker.ts', 'trusted');
+test('with SETUP_GATE=off the main poll pulls a change to package.json by itself', async (t) => {
+  const { src, dir } = await room(t, { SETUP_GATE: 'off' });
+  const next = push(src, 'package.json', 'trusted');
   await until(() => sh(dir, 'rev-parse', 'HEAD') === next, 'the relay\'s folder to take it');
 });

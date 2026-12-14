@@ -20,7 +20,7 @@
 // Marking and the watch take turns on one queue, so a mark made while the watch reads that PR is not undone.
 import * as state from './state.ts';
 import * as plan from './ready-plan.ts';
-import * as relayCode from './relay-code.ts';
+import * as setupFiles from './setup-files.ts';
 import { oneLine, keepLines } from './clean.ts';
 import { claim } from './lockfile.ts';
 import { localOnly } from './local-only.ts';
@@ -96,7 +96,7 @@ function whoOf(channel, pr, files) {
   return plan.whoMerges(files, {
     autopilot: !!(task && autopilot.movesIt(channel, task)),
     leadMerges: !!(lead && lead.merge && !autopilot.isOn(channel)),
-    own: relayCode.ownPr(pr),
+    own: setupFiles.ownPr(pr),
   });
 }
 

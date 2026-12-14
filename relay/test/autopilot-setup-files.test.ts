@@ -1,5 +1,6 @@
-// Autopilot with the merge rung does not merge a PR in the relay's own repo that changes the relay's code
-// (relay/relay-code.ts): it hands it to the person. It still merges one that changes only other files.
+// Autopilot with the merge rung does not merge a PR in the relay's own repo that changes the room's setup
+// (relay/setup-files.ts), such as package.json: it hands it to the person. It still merges one that changes the
+// rest of the relay's code, such as relay/worker.ts.
 // Through a real relay with a fake claude and a fake gh, where the relay's folder is the repo of PR 7, as in
 // relay/test/autopilot-stuck.test.ts.
 import { execFileSync } from 'child_process';
@@ -57,17 +58,17 @@ async function mergeAsked(t, file) {
   return { R, task, head, merged };
 }
 
-test('Autopilot with the merge rung does not merge a PR that changes relay/worker.ts: the person merges it', async (t) => {
-  const { R, task, merged } = await mergeAsked(t, 'relay/worker.ts');
+test('Autopilot with the merge rung does not merge a PR that changes package.json: the person merges it', async (t) => {
+  const { R, task, merged } = await mergeAsked(t, 'package.json');
   await until(async () => (await R.call('GET', '/tasks/' + task.id)).body.task.state === 'waiting_on_you', 'the task to wait on the person');
-  const why = (await R.call('GET', '/tasks/' + task.id)).body.task.history.slice(-1)[0].note;
-  assert.match(why, /relay\/worker\.ts, which only a person merges, since the relay's own code runs with every secret the room holds/);
+  const note = (await R.call('GET', '/tasks/' + task.id)).body.task.history.slice(-1)[0].note;
+  assert.match(note, /^Autopilot: Ready for your merge/);
   assert.strictEqual(merged(), '', 'Autopilot did not merge it');
   const run = (await R.call('GET', '/autopilot')).body.runs.recent.find((y) => y.task === task.id);
   assert.strictEqual(run.handed && run.handed.reason, 'protected-file');
 });
 
-test('Autopilot with the merge rung merges a PR in the relay\'s own repo that changes only docs', async (t) => {
-  const { head, merged } = await mergeAsked(t, 'docs/notes.md');
+test('Autopilot with the merge rung merges a PR in the relay\'s own repo that changes the relay\'s code by itself', async (t) => {
+  const { head, merged } = await mergeAsked(t, 'relay/worker.ts');
   await until(() => merged().includes(PR + ' --merge --match-head-commit ' + head), 'Autopilot to merge it');
 });

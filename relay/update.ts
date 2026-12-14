@@ -32,9 +32,9 @@
 // and only while RELAY_TERMINAL=1.
 //
 // An Update the relay starts by itself (run: after Autopilot merges, or the main poll in relay/relay-behind.ts), and
-// a newer main that would join an Update under way, never pulls a change to the relay's code (relay/relay-code.ts):
+// a newer main that would join an Update under way, never pulls a change to the room's setup (relay/setup-files.ts):
 // it refuses with needs_person and the files, and the update that waits keeps what it had. Only the person's
-// Update (POST /update, which no session token reaches) pulls it. RELAY_CODE_GATE=off turns that off. heldOf() is
+// Update (POST /update, which no session token reaches) pulls it. SETUP_GATE=off turns that off. heldOf() is
 // the last pull held so, for Needs you, until the relay runs that commit or the person presses Update.
 import { execFileSync } from 'child_process';
 import path from 'path';
@@ -48,7 +48,7 @@ import * as rollback from './rollback.ts';
 import * as steps from './update-steps.ts';
 import { installIfLockChanged } from './install-deps.ts';
 import * as typecheck from './typecheck.ts';
-import * as relayCode from './relay-code.ts';
+import * as setupFiles from './setup-files.ts';
 import * as config from './config.ts';
 import * as updates from './updates.ts';
 import * as state from './state.ts';
@@ -263,7 +263,7 @@ async function update(body, ctx, channel?, auto?): Promise<Reply> {
 let lastHeld = null;
 const heldOf = () => (lastHeld && LOADED !== lastHeld.to ? lastHeld : null);
 const hold = (held, from, to) => { lastHeld = { from, to, files: held, at: new Date().toISOString() }; };
-const heldWords = (held, to) => 'Main at ' + to.slice(0, 7) + ' changes the relay\'s code (' + relayCode.listed(held) + '), so the relay does not pull it by itself. Read the merges, then press Update.';
+const heldWords = (held, to) => 'Main at ' + to.slice(0, 7) + ' changes the room\'s setup (' + setupFiles.listed(held) + '), so the relay does not pull it by itself. Read the merges, then press Update.';
 async function pullAndPlan(ctx, channel, auto?) {
   lastNote = null; noteAt = null;
   const startedAt = Date.now();
@@ -277,7 +277,7 @@ async function pullAndPlan(ctx, channel, auto?) {
   const sinceRun = LOADED ? await diff(LOADED).catch(() => files) : files;
   const relayFiles = sinceRun.filter(isRelayFile);
   if (from === to && !relayFiles.length) return [200, { ok: true, changed: false, message: 'Already up to date.' }];
-  const held = auto && relayCode.gated() ? relayCode.touches(files.concat(sinceRun)) : [];
+  const held = auto && setupFiles.gated() ? setupFiles.touches(files.concat(sinceRun)) : [];
   if (!auto) lastHeld = null;
   if (held.length) {
     await refusedAt(startedAt, from, to);
@@ -342,7 +342,7 @@ async function pullMore(ctx): Promise<Reply> {
     if (from === to) return [200, { ok: true, changed: false, restart: true, message: 'Already up to date.' }];
     const words = 'Fetched ' + from.slice(0, 7) + '..' + to.slice(0, 7) + '.';
     const files = job.files;
-    const held = relayCode.gated() ? relayCode.touches(await tasks.git(DIR, ['diff', '--name-only', from, to]).then((out) => out.split('\n').filter(Boolean), () => [])) : [];
+    const held = setupFiles.gated() ? setupFiles.touches(await tasks.git(DIR, ['diff', '--name-only', from, to]).then((out) => out.split('\n').filter(Boolean), () => [])) : [];
     if (!job) return calledOffAsFetched();
     if (held.length) {
       hold(held, from, to);
@@ -527,7 +527,7 @@ async function pullMoreSteps(ctx): Promise<Reply> {
     const more = await steps.list(DIR, job.to, fetched.to);
     if (!job || !job.steps) return calledOffAsFetched();
     if (!more.length) return [200, { ok: true, changed: false, restart: true, message: 'Already up to date.' }];
-    const held = relayCode.gated() ? relayCode.touches(await tasks.git(DIR, ['diff', '--name-only', job.to, fetched.to]).then((out) => out.split('\n').filter(Boolean), () => [])) : [];
+    const held = setupFiles.gated() ? setupFiles.touches(await tasks.git(DIR, ['diff', '--name-only', job.to, fetched.to]).then((out) => out.split('\n').filter(Boolean), () => [])) : [];
     if (!job || !job.steps) return calledOffAsFetched();
     if (held.length) {
       hold(held, job.to, fetched.to);

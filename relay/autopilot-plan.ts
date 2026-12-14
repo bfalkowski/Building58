@@ -7,14 +7,14 @@
 // a review does not count, the log line and the channel note say which part failed: no verdict line, a
 // verdict that differs from the one kept, or too few words.
 // A PR that changes CLAUDE.md, the constitution or the lint rules (PROTECTED) goes to the person to merge. So does one in
-// the relay's own repo (own) that changes the relay's code (relay/relay-code.ts), unless RELAY_CODE_GATE=off.
+// the relay's own repo (own) that changes the room's setup (relay/setup-files.ts), unless SETUP_GATE=off.
 // At level 6 a PR that waits only for the nightly Exhibit verdict (waitsForExhibit) is not stalled: the Dev is idle and
 // no reviewer runs by design, so the stall check leaves it, and the verdict, when it comes, lets the merge go on.
 
 import { stateOf, failedOf } from './pipeline.ts';
 import { UNPUSHED } from './merge-hold.ts';
 import * as githubRepoModule from './github-repo.ts';
-import * as relayCode from './relay-code.ts';
+import * as setupFiles from './setup-files.ts';
 const PROTECTED = ['CLAUDE.md', 'docs/constitution.md', 'eslint.config.js', 'eslint-local.js'];
 const WORDING_TICKET = 'CLAUDE.md and constitution updates';
 import fs from 'fs';
@@ -45,9 +45,9 @@ function forPr(pr, files, verdict, rounds, maxRounds, devGone?, exhibit?, noRevi
   if (locked.length) return { act: 'person', reason: 'protected-file', why: onlyAPerson(locked) };
   return forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview, base);
 }
-const lockedOf = (files, own?) => [...new Set((files || []).filter((f) => PROTECTED.includes(f)).concat(own && relayCode.gated() ? relayCode.touches(files) : []))];
-const onlyAPerson = (locked) => 'It changes ' + (locked.length <= 2 ? locked.join(' and ') : relayCode.listed(locked) + ' files') + ', which only a person merges' +
-  (relayCode.touches(locked).length ? ', since the relay\'s own code runs with every secret the room holds.' : '.');
+const lockedOf = (files, own?) => [...new Set((files || []).filter((f) => PROTECTED.includes(f)).concat(own && setupFiles.gated() ? setupFiles.touches(files) : []))];
+const onlyAPerson = (locked) => 'It changes ' + (locked.length <= 2 ? locked.join(' and ') : setupFiles.listed(locked) + ' files') + ', which only a person merges' +
+  (setupFiles.touches(locked).length ? ', since it changes what the room installs or trusts.' : '.');
 const NEXT = ': start one with Get a review, or merge or close it.';
 const WAITS_FOR_REVIEW = 'Waiting for the review.';
 const EXHIBIT_WAITS = /^(Level 6 waits for the nightly Exhibit run|Exhibit's verdict is for )/;
