@@ -6,6 +6,7 @@ import { execFileSync, spawnSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import * as plugins from '../../plugins.ts';
 
 const PORT = process.env.PORT || '8787';
 const BASE = 'http://127.0.0.1:' + PORT;
@@ -47,6 +48,18 @@ function ok(what, cond, detail?) {
   ok('the key is not in ~/.claude/settings.json', !settings.includes(process.env.RELAY_KEY));
   const config = JSON.parse(fs.readFileSync(path.join(process.env.CLAUDE_CONFIG_DIR, '.claude.json'), 'utf8'));
   ok('Claude Code\'s first run is marked done, so no text style question blocks a session', config.hasCompletedOnboarding === true);
+
+  const store = process.env.CLAUDE_CODE_PLUGIN_CACHE_DIR;
+  ok('the plugins are in a folder outside the claude volume (' + store + ')', !!store && !path.resolve(store).startsWith(path.resolve(process.env.CLAUDE_CONFIG_DIR)));
+  const held = plugins.installedIn(store);
+  for (const p of plugins.list().plugins) {
+    const id = plugins.idOf(p), have = held.get(id);
+    ok('the image holds ' + id + ' at its pin (' + p.version + ', ' + plugins.short(p.commit) + ')', !!have && plugins.offPin(id, have) === null, JSON.stringify(have));
+    ok(id + ' has its skills in the image', fs.readdirSync(path.join(store, 'cache', p.marketplace, p.name, have.version)).length > 0);
+  }
+  const shown = execFileSync('claude', ['plugin', 'list'], { encoding: 'utf8' });
+  for (const p of plugins.list().plugins) ok(p.name + ' is enabled for Claude Code', new RegExp(plugins.idOf(p).replace(/[.]/g, '\\.') + '\\s+Version: ' + p.version.replace(/[.]/g, '\\.') + '\\s+Scope: user\\s+Status: \u2714 enabled').test(shown), shown);
+  try { fs.writeFileSync(path.join(store, 'planted'), 'x'); ok('no session can write into the plugins folder', false); } catch (e) { ok('the plugins folder is not writable by the relay or a session', true); }
 
   const list = await call('GET', '/channels/office/terminals');
   ok('the Claude Code panel is on', list.status === 200 && list.body.enabled === true, JSON.stringify(list.body));

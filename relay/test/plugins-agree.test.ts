@@ -72,3 +72,18 @@ test('the weekly workflow runs the update check and opens or updates one pull re
   const live = path.join(root, '.github', 'workflows', 'plugin-updates.yml');
   if (fs.existsSync(live)) assert.strictEqual(fs.readFileSync(live, 'utf8'), text, 'the workflow in .github is the copy in docs');
 });
+
+test('Claude Code\'s plugins folder is CLAUDE_CODE_PLUGIN_CACHE_DIR when set, else plugins/ in its own folder', () => {
+  assert.strictEqual(plugins.pluginsDir({ CLAUDE_CODE_PLUGIN_CACHE_DIR: '/opt/claude-plugins', CLAUDE_CONFIG_DIR: '/c' }), '/opt/claude-plugins');
+  assert.strictEqual(plugins.pluginsDir({ CLAUDE_CONFIG_DIR: '/c' }), '/c/plugins');
+});
+
+test('the Dockerfile installs the pins into the folder it points Claude Code at, and the image build is checked from the smoke test', () => {
+  const docker = read('Dockerfile');
+  assert.match(docker, /^ENV CLAUDE_CODE_PLUGIN_CACHE_DIR=(\S+)$/m);
+  const folder = /^ENV CLAUDE_CODE_PLUGIN_CACHE_DIR=(\S+)$/m.exec(docker)[1];
+  assert.ok(!folder.startsWith('/home/node/.claude'), 'outside the claude volume');
+  assert.match(docker, /^RUN bun \/opt\/plugins-pin\/relay\/install-plugins\.ts /m);
+  assert.match(read('relay/test/container/smoke.ts'), /plugins\.offPin\(id, have\) === null/);
+  assert.match(read('docker/smoke.sh'), /ROOM_PLUGINS=/);
+});
