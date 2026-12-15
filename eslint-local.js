@@ -33,4 +33,40 @@ const noComments = {
   }
 };
 
-export default { meta: { name: 'local' }, rules: { 'no-comments': noComments } };
+const CLOCK_MESSAGE = 'Do not read the wall clock in a test. Inject a clock with mock.timers.enable, or pass the time in.';
+const isName = (node, name) => node && node.type === 'Identifier' && node.name === name;
+const isGlobalObject = (node) => isName(node, 'global') || isName(node, 'globalThis');
+const isMember = (node, object, property) => node && node.type === 'MemberExpression' && !node.computed && isName(node.object, object) && isName(node.property, property);
+
+const noWallClock = {
+  meta: {
+    type: 'problem',
+    docs: { description: 'Disallow Date.now(), new Date() and setTimeout in a test that does not inject its clock' },
+    schema: [],
+    messages: { clock: CLOCK_MESSAGE }
+  },
+  create(context) {
+    const found = [];
+    let injected = false;
+    return {
+      CallExpression(node) {
+        const c = node.callee;
+        if (isMember(c, 'Date', 'now') || isName(c, 'setTimeout') || (c.type === 'MemberExpression' && !c.computed && isGlobalObject(c.object) && isName(c.property, 'setTimeout'))) found.push(node);
+        if (c.type === 'MemberExpression' && !c.computed && isName(c.property, 'enable') && c.object.type === 'MemberExpression' && isName(c.object.property, 'timers')) injected = true;
+      },
+      NewExpression(node) {
+        if (isName(node.callee, 'Date') && node.arguments.length === 0) found.push(node);
+      },
+      AssignmentExpression(node) {
+        const l = node.left;
+        if (l.type === 'MemberExpression' && !l.computed && isGlobalObject(l.object) && isName(l.property, 'Date')) injected = true;
+      },
+      'Program:exit'() {
+        if (injected) return;
+        for (const node of found) context.report({ node, messageId: 'clock' });
+      }
+    };
+  }
+};
+
+export default { meta: { name: 'local' }, rules: { 'no-comments': noComments, 'no-wall-clock': noWallClock } };
