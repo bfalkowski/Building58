@@ -12,7 +12,7 @@
 //     caller to keep: setup.sh runs it this way inside the image, with --host 0.0.0.0 and a --port it
 //     publishes, when the computer has no Node.
 //
-//   signIn(env) -> { login, botId, expiresAt }, in the container (relay/container-setup.ts and
+//   signIn(env, only?) -> { login, botId, expiresAt, app, roleErrors }, in the container (relay/container-setup.ts and
 //     relay/container-forward.ts): makes an installation token and gives it to gh, in its hosts.yml, which
 //     gh reads at each run, so a new token reaches sessions that are already running. git pushes through
 //     gh (gh auth setup-git). With GITHUB_APP_INSTALLATION_ID it uses that installation, or the only one,
@@ -22,7 +22,8 @@
 //     get two more tokens, each asked for with fewer permissions and only the repos in ROOM_REPOS, in their own gh
 //     folders (relay/gh-roles.ts, GH_CONFIG_DIR in relay/session-env.ts), made on the same clock. If one of those
 //     cannot be made, signIn still returns, with the reason in roleErrors, and the old role token runs out
-//     within the hour, so a session fails closed. signIn(env, 'roles') makes only the role tokens, for the retry. GITHUB_API_URL points the calls somewhere else, for tests.
+//     within the hour, so a session fails closed. signIn(env, 'roles') makes only the role tokens, for the retry, and
+//     then botId and expiresAt are null. GITHUB_API_URL points the calls somewhere else, for tests.
 import crypto from 'crypto';
 import fs from 'fs';
 import http from 'http';
