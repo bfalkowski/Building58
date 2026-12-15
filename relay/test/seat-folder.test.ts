@@ -121,3 +121,37 @@ test('a Dev whose checkout is inside the main one keeps it open and still loses 
     assert.deepStrictEqual(rules, ['Read(/' + base + '/.env)']);
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
+
+function repoWith(base) {
+  const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
+  const main = path.join(base, 'main'), mine = path.join(base, 'wt', 'mine'), live = path.join(base, 'wt', 'live'), gone = path.join(base, 'wt', 'gone');
+  fs.mkdirSync(main);
+  git(main, 'init', '-q'); git(main, 'commit', '-q', '--allow-empty', '-m', 'x');
+  for (const [b, p] of [['a', mine], ['b', live], ['c', gone]]) git(main, 'worktree', 'add', '-q', '-b', b, p);
+  fs.rmSync(gone, { recursive: true, force: true });
+  return { git, main, mine, live, gone };
+}
+
+test('a Dev gets no rule for a checkout git marks prunable, and still one for a live checkout', () => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seat-dev-')));
+  try {
+    const { git, main, mine, live, gone } = repoWith(base);
+    assert.match(git(main, 'worktree', 'list', '--porcelain'), /prunable/);
+    const rules = seat.deny('dev', mine);
+    assert.ok(rules.includes('Edit(/' + live + '/**)'), 'the live checkout is walled: ' + rules.join(' '));
+    assert.ok(!rules.some((r) => r.includes(gone)), 'the prunable one is not: ' + rules.join(' '));
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
+
+test('a prune at start removes only the checkouts whose folder is gone', async () => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seat-dev-')));
+  try {
+    const { git, main, mine, live, gone } = repoWith(base);
+    const { pruneGone } = await import('../prune-checkouts.ts');
+    await pruneGone([main, main, path.join(base, 'nowhere')]);
+    const list = git(main, 'worktree', 'list', '--porcelain');
+    assert.ok(!list.includes(gone) && !/prunable/.test(list), list);
+    assert.ok(list.includes(mine) && list.includes(live), list);
+    assert.ok(fs.existsSync(live));
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
