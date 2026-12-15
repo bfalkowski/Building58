@@ -140,7 +140,7 @@
     },
     'tile:PRs with no self-review': {
       measures: 'The share of Dev sessions that opened a PR without first running the code-review skill on their own diff.',
-      counted: 'From each Dev transcript, for the sessions that ran gh pr create: the session had a self-review when it called code-review, read its whole SKILL.md, started it with an Agent call, or the relay typed it as the first message, before the first gh pr create. A session that opened no PR is not counted. A session counts once, even if it opened more than one PR.',
+      counted: 'From each Dev transcript, for the sessions that ran gh pr create: the session had a self-review when it called code-review, read its whole SKILL.md, started it with an Agent call, or the relay typed it as the first message, before the first gh pr create. A session that opened no PR is not counted. A session counts once, even if it opened more than one PR. A session whose task Autopilot handed to you with the reason no-self-review, after 30 minutes with no code-review call, counts as without one.',
       good: 'Close to 0%, and 0% is the target.',
       bad: 'The Dev brief asks for code-review before the PR (relay/skills.ts). If the share is high, the brief is not followed: check the Dev\'s skills in Settings and file a ticket with the sessions.'
     },

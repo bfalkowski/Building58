@@ -124,3 +124,13 @@ test('a skill named like an Object.prototype key is counted by name, in the read
   assert.strictEqual(Object.getOwnPropertyDescriptor(s, '__proto__').value, 4);
   assert.match(plan.csv(plan.build({ now, range: '7d', skills: store.skills })), /skill_calls_by_name,,dev constructor,calls,6/);
 });
+
+test('1329: a PR whose task was handed over with no-self-review counts under PRs with no self-review, though its session ran the skill', () => {
+  const store = plan.blank(), now = Date.now(), ago = (h) => now - h * 3600 * 1000;
+  const ok = { asked: [], ran: ['mattpocock-skills:code-review'], pr: true, review: true };
+  plan.noteSkills(store, 'd1', 'dev', ago(2), 1, ok, '1');
+  plan.noteSkills(store, 'd2', 'dev', ago(2), 1, ok, '2');
+  const run = (ticket, reason) => ({ task: 't' + ticket, ticket, startedAt: new Date(ago(3)).toISOString(), handed: { reason, at: new Date(ago(1)).toISOString() }, verdicts: [] });
+  const d = plan.build({ now, range: '7d', skills: store.skills, runs: [run('2', 'no-self-review'), run('1', 'protected-file')] });
+  assert.deepStrictEqual(d.skills.selfReview, { prs: 2, without: 1, share: 50 });
+});

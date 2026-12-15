@@ -1,6 +1,8 @@
 // Autopilot's run records (relay/autopilot-runs.ts): each step adds its time once, the outcome follows
 // the four rules article 5 names for rung evidence, and the day's counts. The relay's own use of them is
 // in relay/test/autopilot.test.ts.
+import fs from 'fs';
+import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import * as runs from '../autopilot-runs.ts';
@@ -150,4 +152,13 @@ test('a merge of an earlier PR does not count for the PR the task has now', () =
   history.push({ type: 'merged', pr: PR2, at: at(40) });
   runs.fromTask(open, { pr: PR2, history }, true);
   assert.deepStrictEqual([open.mergedAt, open.mergedBy], [at(40), 'Autopilot']);
+});
+
+test('1329: every reason Autopilot hands a task over with is in the manual or the blocked list', () => {
+  const src = fs.readFileSync(path.join(import.meta.dirname, '..', 'autopilot.ts'), 'utf8');
+  const used = new Set([...src.matchAll(/handOver\([^\n]*?, '([a-z-]+)'(?:, [^)\n]*)?\)/g)].map((m) => m[1]));
+  assert.ok(used.has('no-self-review') && used.has('stalled'), [...used].join(' '));
+  for (const reason of used) assert.ok(runs.REASONS[reason], reason + ' is not in REASONS');
+  assert.match(runs.MANUAL['no-self-review'], /code-review/);
+  assert.strictEqual(runs.hand(runs.start({ task: 't', ticket: '1', kind: 'feature', at: 0 }), 'no-self-review', 1), true);
 });
