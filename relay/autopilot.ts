@@ -45,7 +45,8 @@
 // Through a merge queue (relay/merge-queue.ts): when gh pr merge adds the PR to GitHub's queue and does not merge it, the task moves to
 // "queued" and waits. It is done, and counts toward Merges a day, only once GitHub says MERGED. If the PR is open and no longer in the queue, the
 // queue removed it: the task goes back to in_review with the reason, its Dev is told which check failed in the group, and the PR is not queued again
-// until it has new commits. When gh cannot say whether it is in the queue, the PR waits queued and is not counted. relay/test/autopilot-queue.test.ts checks it.
+// until it has new commits. The Dev's message holds the last 20 lines of the failed job's log, keys taken out. A PR removed a second time in a row
+// for the same check goes to the person ('queue-removed-twice'). When gh cannot say whether it is in the queue, the PR waits queued and is not counted. relay/test/autopilot-queue.test.ts checks it.
 // It merges at most MAX_MERGES_A_DAY PRs a day, and never one that changes CLAUDE.md or the
 // constitution, or, in the relay's own repo, the room's setup (relay/setup-files.ts). After a merge it pulls main into the relay's folder (relay/update.ts), which
 // restarts the relay once no session is busy if relay files changed. While that update waits, Autopilot
@@ -95,7 +96,8 @@ import * as pushHold from './push-hold.ts';
 import * as baseRefOf from './base-ref.ts';
 import * as pipeline from './pipeline.ts';
 import * as noCheckRun from './no-check.ts';
-import { oneLine } from './clean.ts';
+import { oneLine, keepLines } from './clean.ts';
+import { scrub } from './scrub.ts';
 import * as conflictText from './conflict-text.ts';
 import * as pmCheckModule from './pm-check.ts';
 import * as failuresModule from './failures.ts';
@@ -767,28 +769,35 @@ function enqueued(channel, task, rec, head) {
   tasks.setState(channel, task, 'queued', BY, 'Autopilot: PR ' + number(task.pr) + ' is in the merge queue.');
   note(channel, 'PR ' + number(task.pr) + ' (' + (task.ticket || task.title) + ') is in the merge queue.');
 }
+const LOG_LINES = 20;
 async function failedInGroup(task) {
   const n = task.pr.split('/').pop();
   try {
     const list = JSON.parse(await ghDoor.run(['run', 'list', '--event', 'merge_group', '--limit', '30', '--json', 'databaseId,workflowName,conclusion,url,headBranch'], { cwd: task.repo }));
     const run = list.find((r) => new RegExp('/pr-' + n + '-').test(r.headBranch || '') && ['failure', 'timed_out', 'startup_failure'].includes(String(r.conclusion || '').toLowerCase()));
     if (!run) return null;
+    let tail = '';
+    try { tail = keepLines(scrub(await ghDoor.run(['run', 'view', String(run.databaseId), '--log-failed'], { cwd: task.repo, timeout: 60000 })).trim().split('\n').slice(-LOG_LINES).join('\n'), 4000); } catch (e) { tail = ''; }
     let jobs = [];
     try { jobs = JSON.parse(await ghDoor.run(['run', 'view', String(run.databaseId), '--json', 'jobs'], { cwd: task.repo })).jobs.filter((j) => String(j.conclusion).toLowerCase() === 'failure').map((j) => j.name); } catch (e) { jobs = []; }
-    return oneLine(run.workflowName + (jobs.length ? ', ' + jobs.join(', ') : '') + ' (' + run.url + ')');
+    return { line: oneLine(run.workflowName + (jobs.length ? ', ' + jobs.join(', ') : '') + ' (' + run.url + ')'), check: oneLine(run.workflowName + (jobs.length ? ', ' + jobs.join(', ') : '')), tail };
   } catch (e) { return null; }
 }
 async function whileQueued(channel, task, rec, pr) {
   if (pr.state === 'MERGED') { counted(channel, task, rec, rec.queuedHead || pr.headRefOid); markDone(channel, task); return true; }
   const queued = pr.state === 'OPEN' ? await mergeQueue.inQueue(task.pr, task.repo) : false;
   if (queued !== false) { rec.act = 'wait'; rec.why = queued ? 'In the merge queue. It counts as merged once GitHub says MERGED.' : 'In the merge queue, but gh could not say whether it still is.'; return true; }
-  const failed = pr.state === 'OPEN' ? await failedInGroup(task) : null;
+  const found = pr.state === 'OPEN' ? await failedInGroup(task) : null;
+  const failed = found && found.line;
   const why = pr.state === 'OPEN' ? 'The merge queue removed PR ' + number(task.pr) + (failed ? ': its group failed at ' + failed : ', and no failed check was found for its group') + '.' : 'PR ' + number(task.pr) + ' was closed while in the merge queue.';
-  rec.removedHead = rec.queuedHead || pr.headRefOid; rec.queuedHead = null; rec.act = 'wait'; rec.why = why; save();
+  rec.removedHead = rec.queuedHead || pr.headRefOid; rec.queuedHead = null; rec.act = 'wait'; rec.why = why;
+  const again = pr.state === 'OPEN' && found && rec.removedFor === found.check;
+  rec.removedFor = pr.state === 'OPEN' && found ? found.check : null; save();
+  if (again) { handOver(channel, task, rec, why + ' It was removed twice in a row for the same check, so it waits on you.', 'queue-removed-twice', rec.removedHead); return true; }
   tasks.setState(channel, task, 'in_review', BY, 'Autopilot: ' + why);
   note(channel, (task.ticket || 'Task ' + task.id) + ' is back in review: ' + why);
   if (pr.state === 'OPEN') delivery.save(channel, { key: QUEUE_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
-    text: 'The merge queue removed your PR ' + task.pr + ': its group, tested with the PRs ahead of it, failed' + (failed ? ' at ' + failed : '') + '. Run gh pr checks ' + task.pr + ' and the failed run to see why, fix it in this PR, and push. Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' });
+    text: 'The merge queue removed your PR ' + task.pr + ': its group, tested with the PRs ahead of it, failed' + (failed ? ' at ' + failed : '') + '.' + (found && found.tail ? ' The last lines of its log:\n' + found.tail + '\n' : '') + ' Run gh pr checks ' + task.pr + ' and the failed run to see why, fix it in this PR, and push. Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' });
   return pr.state !== 'CLOSED';
 }
 function markDone(channel, task) {

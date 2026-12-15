@@ -47,16 +47,19 @@ async function rig(t, asked: any = queue(true)) {
   const head = sh(wt, 'rev-parse', 'HEAD');
   answer({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], graphql: asked } });
   await say(s, 'PostToolUse', { pr_url: PR, cwd: wt });
-  const r = await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: prBrief(PR) });
-  assert.strictEqual(r.status, 201, JSON.stringify(r.body));
-  const token = { 'X-Office-Token': await until(() => { try { return sessionToken(r.body.sessionId); } catch (e) { return null; } }, 'its token') };
-  assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind: 'merge' }, token)).status, 200);
-  await say(r.body, 'UserPromptSubmit');
-  await say(r.body, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-101' } });
-  await say(r.body, 'Stop');
+  const review = async (from, n) => {
+    const r = await R.call('POST', '/checkouts', { from, pr: PR, prompt: prBrief(PR) });
+    assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+    const token = { 'X-Office-Token': await until(() => { try { return sessionToken(r.body.sessionId); } catch (e) { return null; } }, 'its token') };
+    assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind: 'merge' }, token)).status, 200);
+    await say(r.body, 'UserPromptSubmit');
+    await say(r.body, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-' + n } });
+    await say(r.body, 'Stop');
+  };
+  await review(wt, 101);
   await until(() => merged().includes(PR + ' --merge --match-head-commit ' + head), 'the merge call');
   await until(async () => (await taskOf()).state === 'queued', 'the task to wait in queued');
-  return { R, ap, taskOf, answer, answers: () => answers, head, s, merged };
+  return { R, ap, taskOf, answer, answers: () => answers, head, s, merged, review };
 }
 
 test('a PR in the merge queue is queued, and done and counted only once GitHub says MERGED', async (t) => {
@@ -72,13 +75,43 @@ test('a PR in the merge queue is queued, and done and counted only once GitHub s
 test('a PR the merge queue removes goes back to in_review with the reason, and its Dev is told which check failed', async (t) => {
   const { R, ap, taskOf, answer, s, merged } = await rig(t);
   const failedJobs = JSON.stringify({ jobs: [{ name: 'pipeline', conclusion: 'failure' }, { name: 'secret-scan', conclusion: 'success' }] });
-  answer({ api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], graphql: queue(false) }, runs: [{ databaseId: 55, workflowName: 'CI', conclusion: 'failure', url: 'https://github.com/acme/widgets/actions/runs/55', headBranch: 'gh-readonly-queue/main/pr-7-abc' }], logs: { 55: failedJobs } });
+  answer({ api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], graphql: queue(false) }, runs: [{ databaseId: 55, workflowName: 'CI', conclusion: 'failure', url: 'https://github.com/acme/widgets/actions/runs/55', headBranch: 'gh-readonly-queue/main/pr-7-abc' }], jobs: { 55: failedJobs }, logs: { 55: Array.from({ length: 30 }, (x, i) => 'line ' + (i + 1)).join('\n') + '\nGITHUB_TOKEN=' + 'ghp' + '_abcdefghijklmnopqrstuvwxyz0123456789\n' } });
   await until(async () => (await taskOf()).state === 'in_review', 'the task to go back to in_review');
   const why = (await ap()).prs.find((x) => x.pr === PR).why;
   assert.ok(/removed PR #7: its group failed at CI, pipeline/.test(why), why);
   await until(async () => /GOT\[The merge queue removed your PR .*failed at CI, pipeline/.test(await R.screen(s.id)), 'its Dev to be told the failed check');
   assert.strictEqual((await ap()).mergedToday, 0);
   assert.strictEqual(merged().trim().split('\n').length, 1, 'the PR is not queued again at the same commit');
+  const screen = await R.screen(s.id);
+  assert.ok(/line 30/.test(screen) && /line 12\b/.test(screen) && !/line 11\b/.test(screen), 'the last 20 lines of the log');
+  assert.ok(!screen.includes('ghp_abcdefghij'), 'keys are taken out');
+  assert.strictEqual(screen.split('GOT[The merge queue removed').length, 2, 'the Dev is told once');
+});
+
+test('a PR the merge queue removes twice in a row for the same check goes to the person with the reason', async (t) => {
+  const { R, ap, taskOf, answer, answers, s, review, merged } = await rig(t);
+  const run = { databaseId: 55, workflowName: 'CI', conclusion: 'failure', url: 'https://github.com/acme/widgets/actions/runs/55', headBranch: 'gh-readonly-queue/main/pr-7-abc' };
+  const jobs = JSON.stringify({ jobs: [{ name: 'pipeline', conclusion: 'failure' }] });
+  answer({ api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], graphql: queue(false) }, runs: [run], jobs: { 55: jobs }, logs: { 55: 'boom' } });
+  await until(async () => (await taskOf()).state === 'in_review', 'the first removal');
+  await until(async () => /GOT\[The merge queue removed your PR/.test(await R.screen(s.id)), 'its Dev to be told');
+  const wt = (await taskOf()).worktree;
+  fs.writeFileSync(path.join(wt, 'b.txt'), 'more\n');
+  sh(wt, 'add', '.');
+  sh(wt, 'commit', '-qm', 'fix');
+  const head = sh(wt, 'rev-parse', 'HEAD');
+  const origin = path.join(R.home, 'origin.git');
+  pushHead(wt, origin, 7);
+  sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
+  answer({ prs: { [PR]: Object.assign({}, answers().prs[PR], { headRefOid: head }) }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], graphql: queue(true) } });
+  await review(wt, 102);
+  await until(() => merged().includes('--match-head-commit ' + head), 'the merge call at the new commit').catch(async (e) => { throw new Error(e.message + JSON.stringify((await ap()).prs) + JSON.stringify((await taskOf()).state)); });
+  await until(async () => (await taskOf()).state === 'queued', 'the task to be queued again', 60000);
+  answer({ api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], graphql: queue(false) } });
+  await until(async () => (await taskOf()).state === 'waiting_on_you', 'the second removal to go to the person');
+  assert.ok(/removed twice in a row/.test((await ap()).prs.find((x) => x.pr === PR).why), JSON.stringify((await ap()).prs));
+  assert.strictEqual((await ap()).mergedToday, 0);
+  assert.strictEqual((await R.screen(s.id)).split('GOT[The merge queue removed').length, 2, 'the Dev is told only once');
 });
 
 test('when gh cannot say whether the PR is in the queue, it waits queued and is not counted, and counts once GitHub says MERGED', async (t) => {
