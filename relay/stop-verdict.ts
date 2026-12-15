@@ -4,6 +4,7 @@
 // an idle one open. forReview picks the one session a review that waits for a desk stops (relay/reviews.ts).
 import * as config from './config.ts';
 import { jobsOf, jobWords } from './liveness.ts';
+import { liveCount } from './subagents.ts';
 const PM_TALK = () => config.get('pmTalkMinutes') * 60 * 1000;
 const ENTER_SETTLES = 3000;
 const TOLD_CHECK = Number(process.env.RELAY_TOLD_CHECK_MS) > 0 ? Number(process.env.RELAY_TOLD_CHECK_MS) : 60 * 1000;
@@ -17,7 +18,7 @@ function stopVerdict(t, task, now, question) {
   if (t.lead) return no('it is the Lead');
   if (t.state === 'working') return no('it is working');
   if (t.state === 'waiting') return no('it is waiting on the person' + (t.message ? ': ' + t.message : ''));
-  if ((jobsOf(t) || {}).count > 0) return no(jobWords(t) + ', and a stop would end it');
+  if ((jobsOf(t) || {}).count > 0 || liveCount(t, now) > 0) return no(jobWords(t) + ', and a stop would end it');
   if (t.drafting) return no('the person has text typed in its prompt');
   const unanswered = (t.lastEnterAt || 0) > (t.lastActAt || 0);
   if (unanswered && t.hooked && now - t.lastEnterAt >= ENTER_SETTLES + TOLD_CHECK) {

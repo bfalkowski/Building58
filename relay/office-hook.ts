@@ -160,6 +160,7 @@ function summarize(p) {
   if (p.cwd) out.project = cut(projectOf(p.cwd), 40);
   for (const k of ['agent_id', 'agent_type', 'tool_name', 'notification_type', 'source', 'reason']) if (p[k]) out[k] = cut(p[k], 80);
   if (p.message) out.message = cut(p.message, 120);
+  if (p.hook_event_name === 'SubagentStart' && typeof p.transcript_path === 'string') out.transcript_path = cut(p.transcript_path, 400);
   if (process.env.OFFICE_TERMINAL_ID) {
     out.terminal = cut(process.env.OFFICE_TERMINAL_ID, 40);
     if (p.hook_event_name === 'SessionStart') out.full_session_id = cut(p.session_id, 36);
