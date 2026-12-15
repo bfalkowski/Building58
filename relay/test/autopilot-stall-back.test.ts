@@ -288,7 +288,6 @@ test('an on-main hand-over comes back once its Dev opens a PR instead', async (t
   const { dev, taskOf, say, parked, openPr, lastMove } = await rig(t);
   await say(dev, 'Stop', { on_main: '7db2737' });
   await parked();
-  await say(dev, 'UserPromptSubmit');
   await openPr();
   const back = await until(async () => { const x = await taskOf(); return x.state === 'building' && x; }, 'the task to go back to Building');
   assert.strictEqual(lastMove(back).note, 'Autopilot: its Dev opened PR #7, so the task is back.');
