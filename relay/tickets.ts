@@ -60,6 +60,7 @@ import * as rulesModule from './rules.ts';
 import * as chatModule from './chat.ts';
 import * as autopilotModule from './autopilot.ts';
 import * as floorModule from './floor.ts';
+import * as headToHead from './head-to-head.ts';
 
 const STATUSES = ['triage', 'ready', 'parked', 'started', 'done', 'rejected'];
 const PRIORITIES = ['high', 'normal', 'low'];
@@ -762,8 +763,17 @@ async function start(channel, ticket, body, ctx) {
   leadStarting.add(channel);
   try { return await startTicket(channel, ticket, body, ctx, agent); } finally { leadStarting.delete(channel); }
 }
+const pairSide = (p, n) => headToHead.sideOf(p, n);
 async function startTicket(channel, ticket, body, ctx, agent?, by?) {
   const key = channel + '/' + ticket.id;
+  let pair = null;
+  if (body.headToHead !== undefined) {
+    if (agent) return [403, { ok: false, error: 'forbidden', message: 'Only the person starts a head-to-head: it costs two Devs and two reviews for one ticket.' }];
+    const p = headToHead.plan(body.headToHead);
+    if (!p.ok) return [p.status, { ok: false, error: p.error, message: p.message }];
+    if (tasks.building(channel) + 2 > tasks.wipLimit()) return [409, { ok: false, error: 'wip_limit', message: 'A head-to-head starts two Devs, and the WIP limit of ' + tasks.wipLimit() + ' leaves room for fewer. Finish a task first, or raise the limit in Settings.' }];
+    pair = p;
+  }
   if (tasks.ofTicket(channel, ticket)) return [409, { ok: false, error: 'started', message: 'This ticket already has a task.' }];
   if (ticket.status !== 'ready' && ticket.status !== 'started') return [409, { ok: false, error: 'not_ready', message: 'Only a Ready ticket can start. This one is ' + ticket.status + '.' }];
   if (!ticket.repo) return [409, { ok: false, error: 'no_repo', message: 'This ticket names no repo to work in.' }];
@@ -785,13 +795,23 @@ async function startTicket(channel, ticket, body, ctx, agent?, by?) {
       return [list, now, null];
     });
     if (refused) return refused;
-    const [status, out] = await tasks.create(channel, { title: ticket.title, brief: notes.withNotes(ticket.body, ticket.notes) + (store.name === 'github' ? '\n\n' + notes.COMMENTS : ''), repo: ticket.repo, base: ticket.base, ticket: ticket.id, ticketAt: ticket.createdAt, kind: ticket.kind, by: by || (agent ? 'Lead' : 'you'), lead: agent || undefined, cols: body.cols, rows: body.rows }, ctx);
+    const made = (extra) => tasks.create(channel, { title: ticket.title, brief: notes.withNotes(ticket.body, ticket.notes) + (store.name === 'github' ? '\n\n' + notes.COMMENTS : ''), repo: ticket.repo, base: ticket.base, ticket: ticket.id, ticketAt: ticket.createdAt, kind: ticket.kind, by: by || (agent ? 'Lead' : 'you'), lead: agent || undefined, cols: body.cols, rows: body.rows, ...extra }, ctx);
+    let [status, out] = await made(pair ? { skillSet: pair.sets[0], headToHead: pairSide(pair, 0) } : {});
+    let second = null;
+    if (pair && status < 400) {
+      [status, second] = await made({ skillSet: pair.sets[1], headToHead: pairSide(pair, 1) });
+      if (status >= 400) {
+        const first = tasks.list(channel).find((t) => t.id === out.task.id);
+        await tasks.abandon(channel, first).catch((e) => ctx.log('Could not take back the first head-to-head task ' + first.id + ': ' + e.message));
+        out = { ...second, message: 'The second Dev did not start, so the first was taken back: ' + second.message };
+      }
+    }
     if (status >= 400) {
       const baseGone = out.error === 'no_base' && ticket.base;
       await store.update(channel, ticket.id, { status: baseGone ? 'ready' : ticket.status });
       return [status, baseGone ? { ...out, message: out.message + ' Change this ticket\'s base on the Board, then press Start again.' } : out];
     }
-    return [200, { ok: true, ticket: await view(channel, await store.get(channel, ticket.id), all), task: out.task }];
+    return [200, { ok: true, ticket: await view(channel, await store.get(channel, ticket.id), all), task: out.task, ...(second ? { tasks: [out.task, second.task] } : {}) }];
   } finally { starting.delete(key); }
 }
 

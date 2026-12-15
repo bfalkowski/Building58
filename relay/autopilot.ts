@@ -6,6 +6,8 @@
 //
 // While it is on, every RELAY_AUTOPILOT_TICK_MS (20 seconds):
 //   0. A task the person started gets only its Dev back, for a fix or a conflict (lookAtPersons), never a merge or a move.
+//      A side of a head-to-head (task.headToHead, relay/head-to-head.ts) is the person's start, and decideFor hands its merge to
+//      the person even if one asks the relay to merge it as the Lead.
 //   1. Each task's PR is read with gh pr view, and relay/autopilot-plan.ts says what to do with it:
 //      merge it, mark its task done, tell its Dev to merge main for a conflict (once more if a turn ends at
 //      the same head, then the person decides: askToMergeMain), bring back its Dev when
@@ -66,6 +68,7 @@
 //
 // What it keeps (the switch, the verdicts, the day's merges, and one run record for each ticket it starts,
 // relay/autopilot-runs.ts) is in RELAY_AUTOPILOT_FILE, so a restart keeps it.
+import * as headToHead from './head-to-head.ts';
 import fs from 'fs';
 import { execFile } from 'child_process';
 import { mergedMain, holdsAll, withHead, headsSince } from './merged-main.ts';
@@ -675,7 +678,7 @@ async function lastChecks(channel, task, rec, pr, files, byPerson): Promise<{ co
   if (last.act !== 'merge') return no(last.cond || 'not-ready', last.why, { act: last.act });
   return null;
 }
-const decideFor = (byPerson, pr, files, v, gone, exhibit, channel, task, rec) => (byPerson
+const decideFor = (byPerson, pr, files, v, gone, exhibit, channel, task, rec) => (!byPerson && headToHead.step(task)) || (byPerson
   ? plan.forReviewed(pr, v, roundsOf(rec), MAX_ROUNDS(), gone, exhibit, reviews.noReview(channel, task.pr), plan.baseOf(task))
   : plan.forPr(pr, files, v, roundsOf(rec), MAX_ROUNDS(), gone, exhibit, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)));
 async function mergeNow(channel, task, rec, head, by) {
@@ -1290,4 +1293,4 @@ function turnOff(channel, by) {
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { look, bringBackLate, HAND_BACK, handedReasonFor, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns };
+export { decideFor, look, bringBackLate, HAND_BACK, handedReasonFor, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns };
