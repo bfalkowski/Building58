@@ -58,6 +58,7 @@
 // review marked non-blocking must be fixed, as Fix it on Needs you does. It lifts the push hold on the task's checkout,
 // moves the task to Changes requested, and tells its Dev:
 //   bun relay/ticket.ts fix T-12              (a ticket id, a task id or the PR link)
+//   bun relay/ticket.ts merge-pr 7 --why 'Reviewed on the head, green'   (the relay's checks, then the relay merges; the Lead with Let the Lead merge on)
 // Only a session you made the Lead and let start tickets can start one. The relay refuses past your limit:
 //   bun relay/ticket.ts start T-1             (from Ready, one at a time, in Board order, while few enough are building)
 // And, while the person runs the relay with RELAY_LEAD_STOPS=1, stop a session the floor calls safe to stop:
@@ -241,6 +242,14 @@ async function main() {
   }
   if (cmd === 'gate' && args[0] && args[1] && ['fix', 'follow-up'].includes(args[2])) {
     const r = await (await fetch(URL_.replace(/\/tickets$/, '/autopilot/gate'), { method: 'POST', headers, body: JSON.stringify({ pr: args[0], id: args[1], answer: args[2] }) })).json();
+    if (!r.ok) { console.error(r.message); return 1; }
+    console.log(r.message);
+    return 0;
+  }
+  if (cmd === 'merge-pr') {
+    const f = flags(args.slice(1));
+    if (!args[0] || f.rest.length || !f.why) { console.error('Use: ticket.ts merge-pr <PR number or link> --why \'One line\''); return 1; }
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/merge'), { method: 'POST', headers, body: JSON.stringify({ pr: args[0], why: f.why }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     console.log(r.message);
     return 0;
@@ -566,7 +575,7 @@ async function main() {
     console.log('Moved: ' + moved.id + '  ' + (r.ticket ? moved.status : moved.state) + (r.ticket && r.ticket.pr ? '  ' + r.ticket.pr : ''));
     return 0;
   }
-  console.error('Use: ticket.ts create "Title" [--body text | --body - | --body-file path] [--priority high|normal|low] [--blocked-by ID,ID] [--shapes ID,ID], or: ticket.ts gate <PR> <finding> fix|follow-up, ticket.ts list, ticket.ts show T-1, ticket.ts note T-1 --body -, ticket.ts not-needed T-1 --commit <sha> --why text, ticket.ts chat [T-1], ticket.ts post T-1 "text", or for a reviewer: ticket.ts verdict merge|fix, or for the Lead: ticket.ts floor, ticket.ts tired, ticket.ts move T-1 ready, ticket.ts tasks, ticket.ts task 63e175 in_review, ticket.ts start T-1, ticket.ts stop Theo, ticket.ts end-job Theo [pid], ticket.ts ready (run it bare to see how), ticket.ts review <PR link>, ticket.ts fix T-1 (with Let the Lead merge on), or for the PM or Lead: ticket.ts edit T-1 [--title text] [--body text | --body - | --body-file path] [--priority high|normal|low], ticket.ts replace T-10 --by T-18,T-19, ticket.ts merge T-24 --into T-8, ticket.ts close T-5, ticket.ts blockers T-19 --blocked-by T-18, each with --why text, or for a PM or Lead the person let set the order: ticket.ts priority T-5 high, ticket.ts order T-5 --before T-4 (or --after T-4), or for the Lead while the person lets it unstick the board: ticket.ts stuck <PR> --why text --kind <jam kind>, ticket.ts jam <kind> --fix text, ticket.ts rerun <PR>, ticket.ts tell <name> "text" [--kind <jam kind>], ticket.ts bring-back <task>, ticket.ts hand-back <task>, ticket.ts stop-command <name> [pid], ticket.ts failures, ticket.ts failure <check> <PR>,<PR>, ticket.ts failure-ticket <channel> <ticket>, or for the COO: ticket.ts measures, ticket.ts report < report.md, or for the security officer: ticket.ts access, ticket.ts access-report < report.md');
+  console.error('Use: ticket.ts create "Title" [--body text | --body - | --body-file path] [--priority high|normal|low] [--blocked-by ID,ID] [--shapes ID,ID], or: ticket.ts gate <PR> <finding> fix|follow-up, ticket.ts list, ticket.ts show T-1, ticket.ts note T-1 --body -, ticket.ts not-needed T-1 --commit <sha> --why text, ticket.ts chat [T-1], ticket.ts post T-1 "text", or for a reviewer: ticket.ts verdict merge|fix, or for the Lead: ticket.ts floor, ticket.ts tired, ticket.ts move T-1 ready, ticket.ts tasks, ticket.ts task 63e175 in_review, ticket.ts start T-1, ticket.ts stop Theo, ticket.ts end-job Theo [pid], ticket.ts ready (run it bare to see how), ticket.ts review <PR link>, ticket.ts fix T-1 and ticket.ts merge-pr <PR> --why text (with Let the Lead merge on), or for the PM or Lead: ticket.ts edit T-1 [--title text] [--body text | --body - | --body-file path] [--priority high|normal|low], ticket.ts replace T-10 --by T-18,T-19, ticket.ts merge T-24 --into T-8, ticket.ts close T-5, ticket.ts blockers T-19 --blocked-by T-18, each with --why text, or for a PM or Lead the person let set the order: ticket.ts priority T-5 high, ticket.ts order T-5 --before T-4 (or --after T-4), or for the Lead while the person lets it unstick the board: ticket.ts stuck <PR> --why text --kind <jam kind>, ticket.ts jam <kind> --fix text, ticket.ts rerun <PR>, ticket.ts tell <name> "text" [--kind <jam kind>], ticket.ts bring-back <task>, ticket.ts hand-back <task>, ticket.ts stop-command <name> [pid], ticket.ts failures, ticket.ts failure <check> <PR>,<PR>, ticket.ts failure-ticket <channel> <ticket>, or for the COO: ticket.ts measures, ticket.ts report < report.md, or for the security officer: ticket.ts access, ticket.ts access-report < report.md');
   return 1;
 }
 main().then((code) => { process.exitCode = code; }, (e) => { console.error('The relay did not answer: ' + e.message); process.exitCode = 1; });

@@ -60,7 +60,7 @@ const TAGS = {
   tickets: ['Tickets', 'The Board: file, edit, move, order, approve and start tickets, and proposals and questions about them.'],
   update: ['Update', 'Updating the relay\'s own folder, and rolling a bad update back.']
 };
-const SEGMENT_TAG = { rounds: 'games', play: 'games', resume: 'pause', rerun: 'failures', stuck: 'failures', lead: 'failures' };
+const SEGMENT_TAG = { merge: 'autopilot', rounds: 'games', play: 'games', resume: 'pause', rerun: 'failures', stuck: 'failures', lead: 'failures' };
 function tagOf(r) {
   const part = r.section === 'calls' ? 'calls' : r.path.split('/')[3];
   const key = SEGMENT_TAG[part] || part;
@@ -78,7 +78,7 @@ function paramOf(name, full) {
 
 const ROLES = [
   ['any session', { role: null }], ['a PM', { role: 'pm' }], ['a reviewer', { role: 'reviewer', reviewOf: 'pr' }],
-  ['the Lead', { lead: true }], ['a Lead you let move the board', { lead: true, board: true }], ['a Lead you let start tickets', { lead: true, starts: 1 }],
+  ['the Lead', { lead: true }], ['a Lead you let merge', { lead: true, merge: true }], ['a Lead you let move the board', { lead: true, board: true }], ['a Lead you let start tickets', { lead: true, starts: 1 }],
   ['the COO', { role: 'coo' }], ['the security officer', { role: 'security' }], ['the manager', { role: 'manager' }]
 ];
 const SAMPLE = { channel: 'c', page: '1', name: 'general', seat: 'S1', pid: '1' };

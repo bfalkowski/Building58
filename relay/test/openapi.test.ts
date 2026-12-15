@@ -175,7 +175,7 @@ test('the relay refuses each request that breaks its schema: a wrong type with b
     'POST /tickets/{id}/move': ['/tickets/' + moving + '/move', { to: 'rejected' }],
     'POST /tickets/{id}/proposal': ['/tickets/' + deciding + '/proposal', { decision: 'decline' }],
     'POST /tasks': ['/tasks', { title: 'Fine', repo }], 'POST /tasks/{id}/move': ['/tasks/' + task.id + '/move', { to: 'building' }],
-    'POST /commands': ['/commands', { action: 'state', wait: false }], 'POST /autopilot/verdict': ['/autopilot/verdict', { kind: 'merge' }], 'POST /jams': ['/jams', { kind: 'other', fix: 'Fine' }] };
+    'POST /commands': ['/commands', { action: 'state', wait: false }], 'POST /autopilot/verdict': ['/autopilot/verdict', { kind: 'merge' }], 'POST /jams': ['/jams', { kind: 'other', fix: 'Fine' }], 'POST /merge': ['/merge', { pr: '7', why: 'Fine' }] };
   assert.deepStrictEqual(Object.keys(routes).sort(), Object.keys(api.REQUESTS).sort(), 'each request schema is checked here');
   const refused = [];
   for (const [key, [p, good]] of Object.entries<any>(routes)) {

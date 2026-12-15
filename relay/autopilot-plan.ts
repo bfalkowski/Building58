@@ -39,10 +39,10 @@ type Step = { act: string; why?: string; for?: string; reason?: string; [more: s
 function forPr(pr, files, verdict, rounds, maxRounds, devGone?, exhibit?, noReview?, base?, own?): Step {
   if (!pr) return { act: 'wait', why: 'GitHub has not answered about the PR yet.' };
   if (pr.state === 'MERGED') return { act: 'done', why: 'The PR merged.' };
-  if (pr.state === 'CLOSED') return { act: 'person', reason: 'pr-closed', why: 'The PR was closed without merging.' };
+  if (pr.state === 'CLOSED') return { act: 'person', reason: 'pr-closed', cond: 'pr-closed', why: 'The PR was closed without merging.' };
   if (!files) return { act: 'wait', why: 'Waiting for the list of files the PR changes.' };
   const locked = lockedOf(files, own);
-  if (locked.length) return { act: 'person', reason: 'protected-file', why: onlyAPerson(locked) };
+  if (locked.length) return { act: 'person', reason: 'protected-file', cond: 'protected-file', why: onlyAPerson(locked) };
   return forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview, base);
 }
 const lockedOf = (files, own?) => [...new Set((files || []).filter((f) => PROTECTED.includes(f)).concat(own && setupFiles.gated() ? setupFiles.touches(files) : []))];
@@ -54,12 +54,12 @@ const EXHIBIT_WAITS = /^(Level 6 waits for the nightly Exhibit run|Exhibit's ver
 const waitsForExhibit = (why) => EXHIBIT_WAITS.test(why || '');
 function exhibitStep(pr, exhibit) {
   if (exhibit === undefined) return null;
-  if (exhibit && exhibit.failed) return { act: 'wait', why: 'Level 6 needs Exhibit\'s verdict, and ' + exhibit.failed + '.' };
-  if (!exhibit) return { act: 'wait', why: 'Level 6 waits for the nightly Exhibit run to store a verdict for this head.' };
+  if (exhibit && exhibit.failed) return { act: 'wait', cond: 'exhibit', why: 'Level 6 needs Exhibit\'s verdict, and ' + exhibit.failed + '.' };
+  if (!exhibit) return { act: 'wait', cond: 'exhibit', why: 'Level 6 waits for the nightly Exhibit run to store a verdict for this head.' };
   const head = String(pr.headRefOid || '');
-  if (!head.startsWith(exhibit.commit)) return { act: 'wait', why: 'Exhibit\'s verdict is for ' + exhibit.commit.slice(0, 7) + ', not the head ' + head.slice(0, 7) + ', so Autopilot waits for its next run.' };
+  if (!head.startsWith(exhibit.commit)) return { act: 'wait', cond: 'exhibit', why: 'Exhibit\'s verdict is for ' + exhibit.commit.slice(0, 7) + ', not the head ' + head.slice(0, 7) + ', so Autopilot waits for its next run.' };
   if (exhibit.verdict === 'meets_policy') return null;
-  return { act: 'person', reason: 'exhibit', why: 'Exhibit says ' + exhibit.verdict + ' at ' + exhibit.commit.slice(0, 7) + ', so its evidence does not pass. Level 6 leaves the merge to a person.' };
+  return { act: 'person', reason: 'exhibit', cond: 'exhibit', why: 'Exhibit says ' + exhibit.verdict + ' at ' + exhibit.commit.slice(0, 7) + ', so its evidence does not pass. Level 6 leaves the merge to a person.' };
 }
 function heldWhy(pr) {
   if (ciOf(pr.statusCheckRollup) !== 'red') return null;
@@ -67,31 +67,31 @@ function heldWhy(pr) {
   return heldBy(names.length ? names : ['pipeline']) + '.';
 }
 const redFor = (pr, devGone) => (devGone && ciOf(pr.statusCheckRollup) === 'red'
-  ? { act: 'bring-back', for: 'red', why: 'A check failed on the PR (' + heldWhy(pr).replace(/^held: /, '').replace(/\.$/, '') + '), but its Dev is not running, so Autopilot brings it back to fix it.' }
+  ? { act: 'bring-back', for: 'red', cond: 'ci-red', why: 'A check failed on the PR (' + heldWhy(pr).replace(/^held: /, '').replace(/\.$/, '') + '), but its Dev is not running, so Autopilot brings it back to fix it.' }
   : null);
 const conflictFor = (base, devGone, owed) => devGone
-  ? { act: 'bring-back', for: 'conflict', why: 'It conflicts with ' + base + owed + ', but its Dev is not running, so Autopilot brings it back to merge ' + base + '.' }
-  : { act: 'conflict', why: 'It conflicts with ' + base + owed + '.' };
+  ? { act: 'bring-back', for: 'conflict', cond: 'conflict', why: 'It conflicts with ' + base + owed + ', but its Dev is not running, so Autopilot brings it back to merge ' + base + '.' }
+  : { act: 'conflict', cond: 'conflict', why: 'It conflicts with ' + base + owed + '.' };
 function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit?, noReview?, base?): Step {
-  if (!verdict) return pr.mergeStateStatus === 'DIRTY' ? conflictFor(base || 'main', devGone, ', so no review starts until it is merged') : redFor(pr, devGone) || { act: 'wait', why: heldWhy(pr) || WAITS_FOR_REVIEW };
-  if (!verdict.posted) return { act: 'wait', why: 'Waiting for the reviewer to post the review.' };
-  if (verdict.gateOpen) return { act: 'wait', why: 'Waiting for the Lead and the PM to decide each finding of review ' + rounds + ' (the round-3 gate).' };
+  if (!verdict) return pr.mergeStateStatus === 'DIRTY' ? conflictFor(base || 'main', devGone, ', so no review starts until it is merged') : redFor(pr, devGone) || { act: 'wait', cond: 'no-review', why: heldWhy(pr) || WAITS_FOR_REVIEW };
+  if (!verdict.posted) return { act: 'wait', cond: 'review-not-posted', why: 'Waiting for the reviewer to post the review.' };
+  if (verdict.gateOpen) return { act: 'wait', cond: 'gate-open', why: 'Waiting for the Lead and the PM to decide each finding of review ' + rounds + ' (the round-3 gate).' };
   if (verdict.kind === 'fix') {
-    if (rounds >= maxRounds) return { act: 'person', reason: 'rounds', why: 'Review ' + rounds + ' still asks for fixes, and Autopilot stops at ' + maxRounds + ' rounds.' };
+    if (rounds >= maxRounds) return { act: 'person', reason: 'rounds', cond: 'review-says-fix', why: 'Review ' + rounds + ' still asks for fixes, and Autopilot stops at ' + maxRounds + ' rounds.' };
     if (verdict.commit !== pr.headRefOid && pr.mergeStateStatus === 'DIRTY') return conflictFor(base || 'main', devGone, ', so no follow-up review starts until it is merged');
-    if (noReview && (!devGone || verdict.commit !== pr.headRefOid)) return { act: 'person', reason: 'rounds', why: 'The last review asks for fixes, but ' + noReview + NEXT };
-    if (devGone && verdict.commit !== pr.headRefOid) return redFor(pr, devGone) || { act: 'wait', why: 'There are commits after the review asked for fixes, so a follow-up review checks them.' };
-    if (devGone) return { act: 'bring-back', for: 'fix', why: 'The last review asks for fixes, but its Dev is not running, so Autopilot brings it back to fix them.' };
-    return { act: 'wait', why: 'The Dev is fixing what the last review found. A follow-up review checks the fixes after the push.' };
+    if (noReview && (!devGone || verdict.commit !== pr.headRefOid)) return { act: 'person', reason: 'rounds', cond: 'review-says-fix', why: 'The last review asks for fixes, but ' + noReview + NEXT };
+    if (devGone && verdict.commit !== pr.headRefOid) return redFor(pr, devGone) || { act: 'wait', cond: 'review-says-fix', why: 'There are commits after the review asked for fixes, so a follow-up review checks them.' };
+    if (devGone) return { act: 'bring-back', for: 'fix', cond: 'review-says-fix', why: 'The last review asks for fixes, but its Dev is not running, so Autopilot brings it back to fix them.' };
+    return { act: 'wait', cond: 'review-says-fix', why: 'The Dev is fixing what the last review found. A follow-up review checks the fixes after the push.' };
   }
   if (verdict.commit !== pr.headRefOid && pr.mergeStateStatus === 'DIRTY') return conflictFor(base || 'main', devGone, ', so no follow-up review starts until it is merged');
-  if (verdict.commit !== pr.headRefOid && noReview) return { act: 'person', reason: 'rounds', why: 'There are commits after the review said merge, but ' + noReview + NEXT };
-  if (verdict.commit !== pr.headRefOid) return redFor(pr, devGone) || { act: 'wait', why: 'There are commits after the review said merge, so a follow-up review checks them first.' };
+  if (verdict.commit !== pr.headRefOid && noReview) return { act: 'person', reason: 'rounds', cond: 'review-not-on-head', why: 'There are commits after the review said merge, but ' + noReview + NEXT };
+  if (verdict.commit !== pr.headRefOid) return redFor(pr, devGone) || { act: 'wait', cond: 'review-not-on-head', why: 'There are commits after the review said merge, so a follow-up review checks them first.' };
   if (pr.mergeStateStatus === 'DIRTY') return conflictFor(base || 'main', devGone, '');
   const ci = ciOf(pr.statusCheckRollup);
-  if (ci === 'red') return redFor(pr, devGone) || { act: 'person', reason: 'ci-red', why: 'CI failed on the reviewed commit.' };
-  if (ci === 'pending') return { act: 'wait', why: 'Waiting for CI.' };
-  if (!['CLEAN', 'BEHIND', 'HAS_HOOKS'].includes(pr.mergeStateStatus)) return { act: 'wait', why: 'GitHub says the PR is ' + String(pr.mergeStateStatus || 'not ready').toLowerCase() + '.' };
+  if (ci === 'red') return redFor(pr, devGone) || { act: 'person', reason: 'ci-red', cond: 'ci-red', why: 'CI failed on the reviewed commit.' };
+  if (ci === 'pending') return { act: 'wait', cond: 'ci-pending', why: 'Waiting for CI.' };
+  if (!['CLEAN', 'BEHIND', 'HAS_HOOKS'].includes(pr.mergeStateStatus)) return { act: 'wait', cond: 'github-cannot-merge', why: 'GitHub says the PR is ' + String(pr.mergeStateStatus || 'not ready').toLowerCase() + '.' };
   const held = exhibitStep(pr, exhibit);
   if (held) return held;
   return { act: 'merge', why: 'Reviewed with no blocking findings, CI is green, and GitHub can merge it' + (exhibit ? ', and Exhibit says meets_policy.' : '.') };
