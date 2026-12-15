@@ -6,11 +6,15 @@
 // a rollback (relay/update.ts, relay/relay-behind.ts), may be called again and again, and does each thing once: the
 // records are kept in RELAY_ROLLBACK_TICKETS_FILE (rollback-tickets.json in the state folder), the newest 50, one per
 // room and failed commit, with the time of each rollback it has seen. A ticket the store refuses is tried again after
-// RETRY_MS. The alert to RELAY_ALERT_URL is its own ticket (1284). Tests: relay/test/rollback-ticket.test.ts.
+// RETRY_MS. When it files a ticket it also sends one alert through relay/alert.ts (the room's name, the failed commit
+// and a link, no key or token) to RELAY_ALERT_URL, once per failed commit across all channels: the record keeps
+// alerted, so a second rollback, a restart or another channel sends no new one. With RELAY_ALERT_URL unset nothing is
+// sent and the ticket is still filed. A failed send is not tried again (relay/alert.ts). Tests: relay/test/rollback-ticket.test.ts.
 import * as state from './state.ts';
 import * as steps from './update-steps.ts';
 import { oneLine } from './clean.ts';
 import { scrub } from './scrub.ts';
+import * as alert from './alert.ts';
 import * as files from './store.ts';
 import * as tasks from './tasks.ts';
 import * as chat from './chat.ts';
@@ -88,8 +92,11 @@ async function one(channel, dir, back) {
   const [status, out] = await tickets().fileAsRelay(channel, made);
   if (status >= 400) throw new Error('could not file the ticket: ' + oneLine(out.message, 200));
   recs[key] = { channel, failed: back.failed, ticket: out.ticket.id, ats: [back.at], filedAt: new Date().toISOString() };
+  const first = !Object.values(recs).some((r) => r.failed === back.failed && r.alerted);
+  if (first && !out.duplicate) recs[key].alerted = true;
   save();
   if (out.duplicate) return;
+  if (first) await alert.send('Main fails the relay\'s check at ' + back.failed + ', so Update went back to ' + short(back.running) + '. Ticket ' + out.ticket.id + '.');
   chat.announce(channel, 'Update went back to ' + short(back.running) + ' since ' + short(back.failed) + ' failed its check, so the relay filed ' + out.ticket.id + ' in Triage, priority high.');
 }
 
