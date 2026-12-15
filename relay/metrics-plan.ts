@@ -5,6 +5,9 @@
 // here by name. The Lead section's failure channels are the room's jams of the kinds relay/failures-plan.ts
 // signs for a shared failure (main-red, flake-blocks, check-blocks); other jams the room signs, such as a
 // stuck job, show only in the stall table.
+// A room sample row is [at, cpu, memory, limit, delayMs, anon, file, oomKill, max, memoryPressure, cpuPressure, cpus,
+// memoryShare, cpuShare] (989): the last five come from relay/room-pressure.ts, pressure is the share of time work waited,
+// and the shares are program memory over the limit and CPU over the CPUs. Shorter rows from before still read.
 import * as runsOf from './autopilot-runs.ts';
 import * as dora from './dora.ts';
 import * as findings from './findings-plan.ts';
@@ -89,11 +92,18 @@ function prune(store, now) {
   store.traces = keep(store.traces, (x) => x.at);
   return changed;
 }
+function roomRow(now, room) {
+  const base = [now, room.cpu, room.memory, room.limit, room.delayMs];
+  const parts = room.parts ? [room.parts.anon, room.parts.file, room.parts.oomKill, room.parts.max] : [null, null, null, null];
+  if (!Number.isFinite(room.cpus)) return room.parts ? [...base, ...parts] : base;
+  const n = (v) => (Number.isFinite(v) ? v : null);
+  return [...base, ...parts, n(room.memoryPressure), n(room.cpuPressure), room.cpus, n(room.memoryShare), n(room.cpuShare)];
+}
 function take(store, now, desks, room) {
   if (now - store.at < EVERY_MS) return false;
   store.at = now;
   for (const [channel, row] of Object.entries<any>(desks)) (store.desks[channel] || (store.desks[channel] = [])).push([now, ...row]);
-  if (room) store.room.push(room.parts ? [now, room.cpu, room.memory, room.limit, room.delayMs, room.parts.anon, room.parts.file, room.parts.oomKill, room.parts.max] : [now, room.cpu, room.memory, room.limit, room.delayMs]);
+  if (room) store.room.push(roomRow(now, room));
   prune(store, now);
   return true;
 }
@@ -352,6 +362,7 @@ function oomKillsOf(room, from) {
   for (let i = 1; i < rows.length; i++) if (rows[i][0] >= from && rows[i][7] > rows[i - 1][7]) out.push(rows[i][0]);
   return out;
 }
+const mean4 = (list) => (list.length ? Math.round((list.reduce((a, b) => a + b, 0) / list.length) * 10000) / 10000 : null);
 function memoryPoints(room, from, bucket) {
   const groups = new Map<any, any>();
   let last = null;
@@ -359,15 +370,17 @@ function memoryPoints(room, from, bucket) {
     const was = last;
     if (kills(r) !== null) last = kills(r);
     if (r[0] < from) continue;
-    const at = Math.floor(r[0] / bucket) * bucket, g = groups.get(at) || { n: 0, mem: 0, lim: 0, parts: 0, anon: 0, file: 0, killed: false };
+    const at = Math.floor(r[0] / bucket) * bucket, g = groups.get(at) || { n: 0, mem: 0, lim: 0, parts: 0, anon: 0, file: 0, killed: false, mp: [], cp: [], ms: [], cs: [] };
     g.n++; g.mem += r[2] / MB; g.lim += r[3] / MB;
     if (Number.isFinite(r[5]) && Number.isFinite(r[6])) { g.parts++; g.anon += r[5] / MB; g.file += r[6] / MB; }
+    for (const [list, i] of [[g.mp, 9], [g.cp, 10], [g.ms, 12], [g.cs, 13]] as const) if (Number.isFinite(r[i])) list.push(r[i]);
     if (was !== null && kills(r) !== null && kills(r) > was) g.killed = true;
     groups.set(at, g);
   }
   return [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([at, g]) => ({
     at: iso(at), memoryMb: round1(g.mem / g.n), limitMb: round1(g.lim / g.n),
     programMb: g.parts ? round1(g.anon / g.parts) : null, cacheMb: g.parts ? round1(g.file / g.parts) : null, killed: g.killed,
+    memoryShare: mean4(g.ms), cpuShare: mean4(g.cs), memoryPressure: mean4(g.mp), cpuPressure: mean4(g.cp),
   }));
 }
 
@@ -627,7 +640,7 @@ function csv(data) {
   for (const w of data.waits.items) add('wait_minutes', w.at, w.reason, 'minutes', w.minutes);
   for (const r of data.rounds.prs) add('review_rounds', '', r.rounds, 'prs', r.count);
   for (const p of data.desks.points) for (const s of ['working', 'idle', 'waiting', 'stuck', 'free']) add('desks', p.at, '', s, p[s]);
-  for (const p of data.load.points) { add('room_load', p.at, '', 'cpu_percent_of_one_core', p.cpu); add('room_load', p.at, '', 'memory_mb', p.memoryMb); if (p.programMb !== null) add('room_load', p.at, '', 'program_memory_mb', p.programMb); }
+  for (const p of data.load.points) { add('room_load', p.at, '', 'cpu_percent_of_one_core', p.cpu); add('room_load', p.at, '', 'memory_mb', p.memoryMb); if (p.programMb !== null) add('room_load', p.at, '', 'program_memory_mb', p.programMb); for (const [k, v] of [['memory_share_of_limit', p.memoryShare], ['cpu_share_of_limit', p.cpuShare], ['memory_pressure_share', p.memoryPressure], ['cpu_pressure_share', p.cpuPressure]]) if (v !== null && v !== undefined) add('room_load', p.at, '', k, v); }
   for (const p of data.load.delay.points) add('relay_delay', p.at, '', 'p99_ms', p.delayMs);
   for (const m of data.improving ? data.improving.measures : []) for (const w of ['first', 'last', 'now']) add('improving', w, m.name, m.key, m[w]);
   for (const t of data.moves || []) add('improvement_tickets', t.ticket, t.measure, t.outcome, t.now);
