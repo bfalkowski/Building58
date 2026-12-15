@@ -7,7 +7,16 @@
 // Lead and for a restored one (relay/terminal.ts start). The COO still starts in the relay's folder. With a session
 // user (relay/session-user.ts), the seats folder and each seat's folder belong to that user, so the
 // session can start there while the rest of the state folder stays closed to it.
+// A reviewer's settings deny the Edit and Write tools everywhere. A Dev's settings deny Edit and Write in the
+// main checkout of its repo and in every other checkout git lists for it (git worktree list), and deny Read of
+// the main checkout's .env, so its own checkout is the one place it can write. The paths are read when the
+// session starts, so a checkout made later is not covered until that Dev starts again. A deny rule beats an
+// allow rule, so when a Dev's own checkout is inside the main one (a legacy .worktrees folder), the main
+// checkout is not denied as a whole and only the other checkouts and the .env are.
+// Bash gets past all of these rules (cat > file, sed -i, git checkout), so they stop a mistake, not a session
+// that means to get round them.
 import fs from 'fs';
+import { execFileSync } from 'child_process';
 import path from 'path';
 import * as state from './state.ts';
 import * as sessionUser from './session-user.ts';
@@ -23,10 +32,34 @@ function dirOf(role) {
   sessionUser.own(dir);
   return dir;
 }
-function deny(role) {
+const rule = (tool, p) => tool + '(/' + p.replace(/\\/g, '/') + ')';
+const variants = (p) => [...new Set([path.resolve(p), real(p)])];
+const inside = (base, p) => { const rel = path.relative(base, p); return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel)); };
+function checkoutsOf(cwd) {
+  try {
+    const out = execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 });
+    return out.split('\n').filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9));
+  } catch (e) { return []; }
+}
+function devDeny(cwd) {
+  const all = checkoutsOf(cwd);
+  if (!all.length) return [];
+  const [main, ...rest] = all;
+  const own = real(cwd);
+  const others = rest.filter((c) => !inside(real(c), own) && !inside(own, real(c)));
+  const rules = [];
+  for (const c of others) for (const v of variants(c)) rules.push(rule('Edit', v + '/**'), rule('Write', v + '/**'));
+  for (const v of variants(main)) {
+    if (!inside(real(main), own)) rules.push(rule('Edit', v + '/**'), rule('Write', v + '/**'));
+    rules.push(rule('Read', v + '/.env'));
+  }
+  return rules;
+}
+function deny(role, cwd?) {
+  if (role === 'reviewer') return ['Edit', 'Write'];
+  if (role === 'dev') return cwd ? devDeny(cwd) : [];
   if (!ROLES.includes(role)) return [];
-  const roots = [...new Set([path.resolve(ROOT), real(ROOT)])];
-  return roots.flatMap((r) => ['Edit', 'Write'].map((tool) => tool + '(/' + r.replace(/\\/g, '/') + '/**)'));
+  return variants(ROOT).flatMap((r) => [rule('Edit', r + '/**'), rule('Write', r + '/**')]);
 }
 
 function outside(role, cwd) {
