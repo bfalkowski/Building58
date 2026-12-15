@@ -19,6 +19,7 @@ test('the brief names how to read the commit, the bar for a blocking finding, an
   for (const b of [prBrief(PR), followBrief(PR), followBrief(PR, HEAD)]) {
     assert.match(b, /read the diff from this checkout, not with gh pr diff/);
     assert.match(b, /changed line, an input that reaches it, the real consequence, and why no existing guard stops it/);
+    assert.match(b, /git diff origin\/<base>\.\.\.HEAD with three dots/);
     assert.match(b, /look for a counterexample/);
     assert.match(b, /A review with no findings is a valid answer/);
     assert.match(b, /"for now", "not yet", "a later PR", "TODO"\), that is a blocking finding unless the description names the ticket/);
