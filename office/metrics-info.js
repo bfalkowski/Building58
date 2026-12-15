@@ -152,7 +152,7 @@
     },
     'tile:Tokens per merged ticket': {
       measures: 'How many tokens the room used for each ticket it merged.',
-      counted: 'From the transcripts of the sessions that worked on the tickets merged in the range: input, cache and output tokens added up, divided by the number of those merged tickets that have a session record. No dollar amount is shown.',
+      counted: 'From the transcripts of the sessions that worked on the tickets merged in the range: input, cache and output tokens added up, divided by the number of those merged tickets that have a session record. The subagents of a session count under it. Dollars are in the two Dollars per merged PR cards.',
       good: 'A steady number. There is no fixed limit.',
       bad: 'Open Tokens by role and Tokens per merged ticket, by day to see the day or role that grew, and look for sessions that reread a big context.'
     },

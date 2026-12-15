@@ -8,7 +8,7 @@
 // The Tokens floor's cards (tokens per merged ticket, tokens by role, cache hit rate by role as a dial in Lobby
 // and as bars in Plain, cache writes, tokens by role and day, biggest sessions, tokens with no ticket) are in
 // both looks, each with a Good looks like line. Two cards above them show dollars per merged PR, by role and by day
-// (usd-roles, usd-day), each labeled "estimated at API prices": a plan with a flat fee is not a bill. A figure of a model not in the
+// (usd-roles, usd-day). Every token card counts a session's subagent transcripts under the session. The dollar cards are each labeled "estimated at API prices": a plan with a flat fee is not a bill. A figure of a model not in the
 // price table is marked as a guess, and a session with no model reads "unpriced", never $0 (shared/prices.js, 1354).
 // Each card, dial and tile carries data-info-id, and when office/metrics-info.js has a text for that key it also has an
 // info icon: a button that opens one shared panel (role dialog, aria-describedby from the button) with what the
