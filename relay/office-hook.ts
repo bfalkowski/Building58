@@ -18,8 +18,10 @@
 // An event the relay did not take waits in hook-queue.jsonl in the room's state folder
 // (RELAY_STATE_DIR, or ~/.office-world), and the relay applies it when it is back. A hook installed
 // from a room with its own state folder (RELAY_STATE_DIR set when --install or --settings runs) has
-// that folder in its command, so a session you start by hand queues in that room's folder, which
-// that room reads, and not in ~/.office-world. A room on the default folder leaves it out.
+// that folder in its command, used only when the session's own environment has no RELAY_STATE_DIR (a
+// session another room started keeps its own room's folder), so a session you start by hand queues in that room's folder, which
+// that room reads, and not in ~/.office-world. A room on the default folder leaves it out. The hooks are global, so the last room to run --install
+// is the one hand-started sessions queue for.
 //
 // Where it sends, in this order:
 //   1. OFFICE_HOOK_URL with OFFICE_TICKET_TOKEN: a relay sets both on each session it starts, so
@@ -356,7 +358,7 @@ function command(o) {
   o = o || {};
   const key = o.key || KEY || 'pick-a-key', url = o.url || RELAY, channel = o.channel || INSTALL_CHANNEL;
   const folder = o.stateDir || '';
-  const env = (folder ? 'RELAY_STATE_DIR=' + shellQuote(folder) + ' ' : '') + 'OFFICE_RELAY_KEY=' + shellQuote(key) + (url !== 'http://localhost:8787' ? ' OFFICE_RELAY_URL=' + shellQuote(url) : '') + (channel !== 'office' ? ' OFFICE_CHANNEL=' + shellQuote(channel) : '');
+  const env = (folder ? 'RELAY_STATE_DIR=${RELAY_STATE_DIR:-' + shellQuote(folder) + '} ' : '') + 'OFFICE_RELAY_KEY=' + shellQuote(key) + (url !== 'http://localhost:8787' ? ' OFFICE_RELAY_URL=' + shellQuote(url) : '') + (channel !== 'office' ? ' OFFICE_CHANNEL=' + shellQuote(channel) : '');
   return env + (TITLES ? '' : ' OFFICE_SHOW_TITLES=0') + ' ' + shellQuote(process.execPath) + ' ' + shellQuote(path.resolve(import.meta.filename));
 }
 function ownStateDir() {

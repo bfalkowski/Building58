@@ -169,6 +169,22 @@ test('a hook installed for a room with its own state folder queues there, and th
     assert.ok(!fs.existsSync(path.join(own, '.office-world', 'hook-queue.jsonl')), 'nothing in the default folder');
   });
 
+  await t.test('a session that has its own RELAY_STATE_DIR keeps it, and a folder with a space and a quote works', () => {
+    const mine = path.join(own, 'second room');
+    const odd = path.join(own, "it's a room");
+    fs.mkdirSync(mine); fs.mkdirSync(odd);
+    const oddInstall = spawnSync(process.execPath, [HOOK, '--install'], { env: { ...clean(), HOME: own, OFFICE_RELAY_KEY: key, OFFICE_RELAY_URL: 'http://127.0.0.1:' + port, RELAY_STATE_DIR: odd }, encoding: 'utf8', timeout: 10000 });
+    assert.strictEqual(oddInstall.status, 0, oddInstall.stderr);
+    const oddCommand = JSON.parse(fs.readFileSync(path.join(own, '.claude', 'settings.json'), 'utf8')).hooks.Stop[0].hooks[0].command;
+    const input = JSON.stringify({ hook_event_name: 'Stop', session_id: 'other-room-1' });
+    spawnSync('sh', ['-c', oddCommand], { input, env: { ...clean(), HOME: own, RELAY_STATE_DIR: mine }, encoding: 'utf8', timeout: 10000 });
+    assert.ok(fs.existsSync(path.join(mine, 'hook-queue.jsonl')), 'queued in the session\'s own folder');
+    assert.ok(!fs.existsSync(path.join(odd, 'hook-queue.jsonl')));
+    spawnSync('sh', ['-c', oddCommand], { input, env: { ...clean(), HOME: own }, encoding: 'utf8', timeout: 10000 });
+    assert.ok(fs.existsSync(path.join(odd, 'hook-queue.jsonl')), 'a hand-started session queues in the folder the hook names');
+    spawnSync(process.execPath, [HOOK, '--install'], { env: { ...clean(), HOME: own, OFFICE_RELAY_KEY: key, OFFICE_RELAY_URL: 'http://127.0.0.1:' + port, RELAY_STATE_DIR: room }, encoding: 'utf8', timeout: 10000 });
+  });
+
   await t.test('the room that owns the folder takes the queue when it starts', async () => {
     const R = await relay({ RELAY_STATE_DIR: room }, own, { port });
     t.after(async () => { await R.kill().catch(() => {}); });
