@@ -4,7 +4,7 @@
 // such as a priority without its switch. rest is the path under /channels/{channel}, and seat is true
 // for a session that is a seat in a game round.
 
-const MANAGER_READS = /^\/(manager|jams|metrics|tickets|rules|chat(\/[\w-]{1,64})?)$/;
+const MANAGER_READS = /^\/(manager|jams|metrics|tickets|rules|lessons|chat(\/[\w-]{1,64})?)$/;
 const MANAGER_WRITES = /^\/(manager\/(lower|note|retro)|tickets|chat(\/[\w-]{1,64})?|tickets\/[\w-]{1,64}\/note|commands|terminals\/context)$/;
 function managerReaches(method, rest) {
   return method === 'GET' ? MANAGER_READS.test(rest) || /^\/tickets\/[\w-]{1,64}$/.test(rest) : method === 'POST' && MANAGER_WRITES.test(rest);
@@ -14,7 +14,7 @@ function tokenReaches(agent, method, rest, seat?) {
   if (agent.role === 'manager' && !agent.lead) return managerReaches(method, rest);
   const proposer = agent.role === 'coo' || agent.role === 'security';
   const plays = method === 'POST' && rest === '/play';
-  return !!((plays || (seat ? method === 'POST' && (rest === '/commands' || rest === '/terminals/context') : ((rest === '/tickets' && !(proposer && method !== 'GET')) || (!proposer && /^\/chat(\/[\w-]{1,64})?$/.test(rest)) || (agent.lead && method === 'GET' && rest === '/floor') || (method === 'GET' && rest === '/rules') ||
+  return !!((plays || (seat ? method === 'POST' && (rest === '/commands' || rest === '/terminals/context') : ((rest === '/tickets' && !(proposer && method !== 'GET')) || (!proposer && /^\/chat(\/[\w-]{1,64})?$/.test(rest)) || (agent.lead && method === 'GET' && rest === '/floor') || (method === 'GET' && rest === '/rules') || (method === 'GET' && rest === '/lessons') || (!proposer && method === 'POST' && rest === '/lessons') ||
     (agent.board && ((method === 'GET' && rest === '/tasks') || (method === 'POST' && (rest === '/floor/stop' || rest === '/floor/end-job' || /^\/(tasks|tickets)\/[^/]+\/move$/.test(rest))))) ||
     (agent.lead && agent.starts > 0 && method === 'POST' && /^\/tickets\/[^/]+\/start$/.test(rest)) ||
     (agent.lead && method === 'POST' && rest === '/ready') ||

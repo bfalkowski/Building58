@@ -32,6 +32,11 @@
 // Any session can read the person's standing rules: what holds for a while, with its reason and end date.
 // They are already in the brief. Only the person adds, changes or removes one:
 //   bun relay/ticket.ts rules
+// Any session can read the room's lessons, the open ones with how often each was seen, and post a finding: a mistake
+// the relay does not yet check. A session's lesson is always a finding, and only the person makes a rule or changes a
+// lesson. A second post of the same text adds a sighting. A line that looks like a key is refused:
+//   bun relay/ticket.ts lessons
+//   bun relay/ticket.ts lesson 'what went wrong, and what to do' --about T-1 [--pr <PR link>] [--quote 'the words it came from']
 // The manager's session reads what its watch saw, lowers the trust level one step (never raises it), puts a short
 // note on Needs you, and reads the jam log and the day's numbers:
 //   bun relay/ticket.ts manager
@@ -163,6 +168,8 @@ function flags(args) {
     else if (args[i] === '--fix') out.fix = args[++i];
     else if (args[i] === '--ticket') out.ticket = args[++i];
     else if (args[i] === '--pr') out.pr = args[++i];
+    else if (args[i] === '--about') out.about = args[++i];
+    else if (args[i] === '--quote') out.quote = args[++i];
     else out.rest.push(args[i]);
   }
   return out;
@@ -388,6 +395,21 @@ async function main() {
     if (!r.ok) { console.error(r.message); return 1; }
     if (!r.rules.length) console.log('The person has set no standing rules.');
     for (const x of r.rules) console.log(x.id + '  ' + (x.ended ? 'ended' : 'in force') + '  ' + x.text + ' Why: ' + x.reason + (x.until ? ' Through ' + x.until + '.' : ' Until the person removes it.'));
+    return 0;
+  }
+  if (cmd === 'lessons') {
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/lessons') + '?retired=false', { headers })).json();
+    if (!r.ok) { console.error(r.message); return 1; }
+    if (!r.lessons.length) console.log('The room has no open lessons.');
+    for (const x of r.lessons) console.log(x.id + '  ' + x.tier + '  ' + x.repo + '  ' + x.roles.join(',') + '  seen ' + x.seen.length + '  ' + (x.check ? 'check ' + x.check : x.cannotCheck ? 'cannot check' : 'no check yet') + '  ' + x.text);
+    return 0;
+  }
+  if (cmd === 'lesson' && args[0]) {
+    const f = flags(args.slice(1));
+    if (f.rest.length || !f.about) { console.error('Use: ticket.ts lesson \'what went wrong, and what to do\' --about T-1 [--pr <PR link>] [--quote \'the words it came from\']'); return 1; }
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/lessons'), { method: 'POST', headers, body: JSON.stringify({ text: args[0], ticket: f.about, pr: f.pr, quote: f.quote }) })).json();
+    if (!r.ok) { console.error(r.message); return 1; }
+    console.log((r.repeated ? 'Seen again, ' + r.lesson.seen.length + ' times: ' : 'Kept as a ' + r.lesson.tier + ': ') + r.lesson.id + ' ' + r.lesson.text);
     return 0;
   }
   if (cmd === 'tired') {

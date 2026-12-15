@@ -22,6 +22,7 @@ const PARAMS = {
   page: { pattern: '^\\d+$', description: 'The page\'s id, from the stream.' },
   'commands/id': { pattern: '^[0-9a-f-]{36}$', description: 'The command\'s id, from the reply to a command sent with wait: false.' },
   'tickets/id': { pattern: '^[\\w-]{1,64}$', description: 'The ticket\'s id, such as T-5.' },
+  'lessons/id': { pattern: '^[\\w-]{1,64}$', description: 'The lesson\'s id, such as L-3.' },
   'rules/id': { pattern: '^[\\w-]{1,64}$', description: 'The standing rule\'s id, such as R-1a2b3c.' },
   'tasks/id': { pattern: '^[0-9a-f]{6}$', description: 'The task\'s id.' },
   'checkouts/id': { pattern: '^[0-9a-f]{6}$', description: 'The checkout\'s id.' },
@@ -43,6 +44,7 @@ const TAGS = {
   games: ['Games', 'The games there are, their rounds, and each seat\'s actions.'],
   huddle: ['Huddle', 'A question to the idle sessions, and the report of their answers.'],
   manager: ['Manager watch', 'What the manager notices about stuck work, and the limits he uses.'],
+  lessons: ['Lessons', 'The room\'s record of its mistakes: lessons that hold a mistake until a relay check for it merges.'],
   jams: ['Jams', 'The jam log: stalls the person fixed by hand, which the Metrics page counts.'],
   metrics: ['Metrics', 'The numbers behind the Metrics page: how the room works over time.'],
   'needs-you': ['Needs you', 'The things that wait on the person, most urgent first.'],
@@ -114,7 +116,7 @@ function operation(r) {
   const params = [...r.path.matchAll(/\{(\w+)\}/g)].map((m) => paramOf(m[1], r.path));
   if (params.length) op.parameters = params;
   if (r.path === '/health') op.security = [];
-  if (r.method === 'POST') op.requestBody = REQUESTS[key] ? { required: true, content: { 'application/json': { schema: ref(REQUESTS[key]) } } } : { required: false, description: 'JSON. The fields are in the description.', content: { 'application/json': { schema: { type: 'object' } } } };
+  if (r.method === 'POST' || r.method === 'PATCH') op.requestBody = REQUESTS[key] ? { required: true, content: { 'application/json': { schema: ref(REQUESTS[key]) } } } : { required: false, description: 'JSON. The fields are in the description.', content: { 'application/json': { schema: { type: 'object' } } } };
   return op;
 }
 

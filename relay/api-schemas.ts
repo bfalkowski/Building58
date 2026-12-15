@@ -157,6 +157,33 @@ const SCHEMAS = {
   Jam: obj({ at: S(), kind: S(), ticket: orNull(S()), pr: orNull(S()), since: orNull(S()), fix: S(), by: S(), outcome: S({ enum: ['fixed', 'passed', 'seen'] }), blocked: N() }, ['at', 'kind', 'fix', 'by']),
   JamOne: okWith({ jam: ref('Jam') }, ['jam']),
   JamList: okWith({ range: S({ enum: ['1d', '7d', '30d'] }), keptDays: N(), kinds: { type: 'object' }, jams: list(ref('Jam')) }, ['range', 'jams']),
+  NewLesson: obj({
+    text: S({ minLength: 1, maxLength: 300, description: 'One line: the mistake, and what to do instead.' }),
+    tier: S({ enum: ['rule', 'finding'], description: 'Optional: finding by default. A session\'s lesson is always a finding; only the person makes a rule.' }),
+    repo: S({ maxLength: 201, description: 'Optional: owner/name, or all (the default).' }),
+    roles: list(S({ enum: ['dev', 'reviewer', 'pm', 'lead', 'all'] })),
+    check: orNull(S({ maxLength: 64, description: 'Optional: the ticket for the relay check that would enforce it.' })),
+    ticket: S({ maxLength: 300, description: 'Optional: the ticket where the mistake was seen.' }),
+    pr: S({ maxLength: 300, description: 'Optional: the PR where the mistake was seen.' }),
+    quote: S({ maxLength: 300, description: 'Optional: the words it came from.' })
+  }, ['text'], { examples: [{ text: 'Run bun run lint before the push.', roles: ['dev'], ticket: 'T-5', quote: 'lint failed in CI' }] }),
+  LessonChange: obj({
+    text: S({ minLength: 1, maxLength: 300 }),
+    tier: S({ enum: ['rule', 'finding'] }),
+    repo: S({ maxLength: 201 }),
+    roles: list(S({ enum: ['dev', 'reviewer', 'pm', 'lead', 'all'] })),
+    check: orNull(S({ maxLength: 64 })),
+    cannotCheck: B,
+    seen: obj({ ticket: S({ maxLength: 300 }), pr: S({ maxLength: 300 }), quote: S({ maxLength: 300 }) }),
+    retire: S({ minLength: 1, maxLength: 100, description: 'The reason the lesson is retired.' })
+  }, [], { examples: [{ tier: 'rule', check: 'T-9' }] }),
+  Lesson: obj({
+    id: S(), text: S(), tier: S({ enum: ['rule', 'finding'] }), repo: S(), roles: list(S()), source: S({ enum: ['person', 'session'] }),
+    seen: list(obj({ at: S(), ticket: orNull(S()), pr: orNull(S()), quote: orNull(S()) }, ['at'])),
+    check: orNull(S()), cannotCheck: B, retired: orNull(obj({ at: S(), reason: S() }, ['at', 'reason']))
+  }, ['id', 'text', 'tier', 'repo', 'roles', 'source', 'seen', 'check', 'cannotCheck', 'retired']),
+  LessonOne: okWith({ lesson: ref('Lesson'), repeated: B }, ['lesson']),
+  LessonList: okWith({ file: S(), on: B, lessons: list(ref('Lesson')) }, ['lessons']),
   Metrics: okWith({
     at: S(), range: S({ enum: ['1d', '7d', '30d'] }), days: N(), since: S(), keptDays: N(), bucketMinutes: N(),
     numbers: obj({ merged: N(), medianMinutes: orNull(N()), waitingOnYouHours: N(), stalledHours: N(), noHelpShare: orNull(N()), noPersonShare: orNull(N()), jamsFixedByHand: N() }, ['merged', 'waitingOnYouHours', 'stalledHours', 'jamsFixedByHand']),
@@ -232,7 +259,9 @@ const REQUESTS = {
   'POST /commands': 'Command',
   'POST /autopilot/verdict': 'Verdict',
   'POST /merge': 'MergeRequest',
-  'POST /jams': 'NewJam'
+  'POST /jams': 'NewJam',
+  'POST /lessons': 'NewLesson',
+  'PATCH /lessons/{id}': 'LessonChange'
 };
 const RESPONSES = {
   'GET /tickets': 'TicketList',
@@ -252,6 +281,9 @@ const RESPONSES = {
   'GET /metrics': 'Metrics',
   'POST /jams': 'JamOne',
   'GET /jams': 'JamList',
+  'GET /lessons': 'LessonList',
+  'POST /lessons': 'LessonOne',
+  'PATCH /lessons/{id}': 'LessonOne',
   'GET /events': 'EventList',
   'GET /commands/{id}': 'CommandResult'
 };

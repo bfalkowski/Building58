@@ -23,6 +23,7 @@ const ROUTES: Record<string, any[]> = {
   games: ['POST', '/play', {}],
   huddles: ['POST', '/huddle', {}],
   jams: ['POST', '/jams', {}],
+  lessons: ['POST', '/lessons', {}],
   'lead-commands': ['POST', '/lead/tell', { text: 'hi' }],
   'lead-stuck': ['POST', '/stuck', {}],
   'manager-watch': ['POST', '/manager/note', { text: 'hi' }],

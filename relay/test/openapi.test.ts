@@ -150,6 +150,9 @@ test('real answers fit their schemas: tickets, tasks, sessions, the Floor, event
   fit('GET /metrics', await R.call('GET', '/metrics'));
   fit('POST /jams', await R.call('POST', '/jams', { kind: 'other', fix: 'Fixed by hand.' }));
   fit('GET /jams', await R.call('GET', '/jams'));
+  const lesson = fit('POST /lessons', await R.call('POST', '/lessons', { text: 'Run lint before the push.', roles: ['dev'], ticket: made.ticket.id, quote: 'lint failed' })).lesson;
+  fit('PATCH /lessons/{id}', await R.call('PATCH', '/lessons/' + lesson.id, { tier: 'rule', check: made.ticket.id }));
+  fit('GET /lessons', await R.call('GET', '/lessons'));
   await R.call('POST', '/events', { events: [{ type: 'worker.doing', who: 'sam' }] });
   const events = fit('GET /events', await R.call('GET', '/events'));
   assert.strictEqual(events.events.length, 1, 'the event posted is in the list');
@@ -167,6 +170,7 @@ test('the relay refuses each request that breaks its schema: a wrong type with b
   const task = (await R.call('POST', '/tasks', { title: 'To move', repo })).body.task;
   const moving = (await R.call('POST', '/tickets', { title: 'To reject', repo })).body.ticket.id;
   const deciding = (await R.call('POST', '/tickets', { title: 'To decide', repo })).body.ticket.id;
+  const lessonId = (await R.call('POST', '/lessons', { text: 'To change.' })).body.lesson.id;
   const reviewer = (await R.call('POST', '/terminals', { cwd: repo, role: 'reviewer', pr: 'https://github.com/o/r/pull/7', title: 'Review' })).body;
   const reviewerT = agentHeaders(await until(() => { try { return sessionToken(reviewer.sessionId); } catch (e) { return null; } }, 'the reviewer\'s token'));
   const who = { 'POST /autopilot/verdict': reviewerT };
@@ -175,7 +179,8 @@ test('the relay refuses each request that breaks its schema: a wrong type with b
     'POST /tickets/{id}/move': ['/tickets/' + moving + '/move', { to: 'rejected' }],
     'POST /tickets/{id}/proposal': ['/tickets/' + deciding + '/proposal', { decision: 'decline' }],
     'POST /tasks': ['/tasks', { title: 'Fine', repo }], 'POST /tasks/{id}/move': ['/tasks/' + task.id + '/move', { to: 'building' }],
-    'POST /commands': ['/commands', { action: 'state', wait: false }], 'POST /autopilot/verdict': ['/autopilot/verdict', { kind: 'merge' }], 'POST /jams': ['/jams', { kind: 'other', fix: 'Fine' }], 'POST /merge': ['/merge', { pr: '7', why: 'Fine' }] };
+    'POST /commands': ['/commands', { action: 'state', wait: false }], 'POST /autopilot/verdict': ['/autopilot/verdict', { kind: 'merge' }], 'POST /jams': ['/jams', { kind: 'other', fix: 'Fine' }], 'POST /merge': ['/merge', { pr: '7', why: 'Fine' }],
+    'POST /lessons': ['/lessons', { text: 'Fine' }], 'PATCH /lessons/{id}': ['/lessons/' + lessonId, { text: 'Fine' }] };
   assert.deepStrictEqual(Object.keys(routes).sort(), Object.keys(api.REQUESTS).sort(), 'each request schema is checked here');
   const refused = [];
   for (const [key, [p, good]] of Object.entries<any>(routes)) {
@@ -184,7 +189,8 @@ test('the relay refuses each request that breaks its schema: a wrong type with b
     for (const [field, sub] of Object.entries<any>(schema.properties)) {
       const types = [].concat(sub.type || []);
       const bad = types.includes('number') || types.includes('array') ? { x: 1 } : 12345;
-      const r = await R.call('POST', p, { ...good, [field]: types.includes('number') && types.includes('string') ? true : bad }, who[key]);
+      const method = key.split(' ')[0];
+      const r = await R.call(method, p, { ...good, [field]: types.includes('number') && types.includes('string') ? true : bad }, who[key]);
       if (r.status !== 400 || r.body.error !== 'bad_type') refused.push(key + ' ' + field + ' of the wrong type: ' + r.status + ' ' + JSON.stringify(r.body));
     }
     const values = [];
@@ -198,7 +204,7 @@ test('the relay refuses each request that breaks its schema: a wrong type with b
       const body = { ...good, [field]: value };
       if (value === undefined) delete body[field];
       assert.ok(api.check(schema, body).length, key + ' ' + field + ' = ' + JSON.stringify(value) + ' breaks the schema');
-      const r = await R.call('POST', p, body, who[key]);
+      const r = await R.call(key.split(' ')[0], p, body, who[key]);
       if (r.status === 403 || r.status === 401) refused.push(key + ' ' + field + ': refused for who sent it, not for the value: ' + r.status);
       else if (!(r.status >= 400 && r.status < 500) || r.body.ok !== false) refused.push(key + ' ' + field + ' = ' + JSON.stringify(value) + ' was not refused: ' + r.status + ' ' + JSON.stringify(r.body));
     }

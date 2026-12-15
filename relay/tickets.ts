@@ -101,6 +101,12 @@ function openStore() {
   return require(spec === 'local' ? './ticket-stores/local.ts' : storeFile(path.resolve(spec))).open();
 }
 const store = openStore();
+const updateOf = store.update.bind(store);
+store.update = async (project, id, changes, options?) => {
+  const now = await updateOf(project, id, changes, options);
+  if (now && changes && changes.status === 'done' && now.status === 'done' && now.closedAs !== 'replaced') for (const fn of hooks.ticketDone.fns) { try { fn(project, now, null, Date.now()); } catch (e) { console.error('A ticket done callback failed: ' + e.message); } }
+  return now;
+};
 
 const notNeededOf = (t) => !!(t && t.proposal && t.proposal.commit);
 
