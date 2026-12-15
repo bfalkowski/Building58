@@ -29,7 +29,7 @@ async function seen(R, id) {
 test('only the watching roles get a deny rule, for Edit and Write under the relay\'s folder', () => {
   assert.deepStrictEqual(seat.deny('dev'), []);
   assert.deepStrictEqual(seat.deny(null), []);
-  for (const role of ['manager', 'security']) {
+  for (const role of ['manager', 'security', 'lead']) {
     const rules = seat.deny(role);
     assert.ok(rules.includes('Edit(/' + ROOT + '/**)') && rules.includes('Write(/' + ROOT + '/**)'), rules.join(' '));
   }
@@ -63,4 +63,19 @@ test('the manager starts outside the relay\'s folder, with the wall, and its com
   const screen = await until(async () => { const s = await seen(R, manager.id); return /--settings/.test(s) && /GOT\[You are the manager[^\]]*\]/.test(s) && s; }, 'the start');
   assert.ok(walls(screen).permissions.deny.includes('Edit(/' + ROOT + '/**)'));
   assert.ok(!/ node relay\//.test(screen), 'no command relative to the relay\'s folder');
+});
+
+test('the Lead starts outside the relay\'s folder, with the wall, and keeps a repo folder that is elsewhere', async (t) => {
+  assert.strictEqual(seat.outside('lead', '/tmp'), '/tmp');
+  const R = await relay({ RELAY_RESUME: '1', RELAY_LEAD: '1' });
+  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
+  const list = async () => (await fetch('http://127.0.0.1:' + R.port + '/channels/' + CHANNEL + '/terminals', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' } }).then((r) => r.json())).terminals.filter((x) => x.lead && x.running);
+  const [lead] = await until(async () => { const l = await list(); return l.length && l; }, 'a Lead');
+  assert.ok(!lead.cwd.startsWith(ROOT + path.sep) && lead.cwd !== ROOT, lead.cwd);
+  const screen = await until(async () => { const s = await seen(R, lead.id); return /--settings/.test(s) && /GOT\[You are the Lead[^\]]*\]/.test(s) && s; }, 'the start');
+  const settings = walls(screen);
+  assert.ok(settings.statusLine, 'the status line stays');
+  assert.ok(settings.permissions.deny.includes('Edit(/' + ROOT + '/**)'));
+  assert.ok(settings.permissions.deny.includes('Write(/' + ROOT + '/**)'));
+    assert.ok(!/ node relay\//.test(screen) && !/ bun relay\//.test(screen), 'no command relative to the relay\'s folder');
 });

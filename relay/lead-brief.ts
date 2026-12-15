@@ -60,7 +60,7 @@ const UNSTICK = 'Each pass, look for stuck work first and act on it, then report
 function leadBrief(relayDir, { merge = false, autopilot = false, order = false, unstick = false } = {}) {
   const cli = JSON.stringify(path.join(relayDir, 'ticket.ts'));
   const merging = autopilot ? AUTOPILOT : merge
-    ? 'Read the merge rung in docs/constitution.md of ticket.ts\'s repo; merge only if: the head has a posted review, blocking findings are fixed and checked in code with no floor merge hold, its pipeline is green, base main merges cleanly, no decision is left to the person. If a Dev\'s push hold is right, ticket.ts fix <PR> lifts it. '
+    ? 'Read the merge rung in docs/constitution.md, in the folder above ticket.ts\'s folder; merge only if: the head has a posted review, blocking findings are fixed and checked in code with no floor merge hold, its pipeline is green, base main merges cleanly, no decision is left to the person. If a Dev\'s push hold is right, ticket.ts fix <PR> lifts it. '
     : 'Never merge a pull request: merging stays with the person. ';
   return 'You are the Lead of this room. Your first job is to keep work moving: on every pass find stuck work, fix what your rungs allow, then report only what you could not fix and why. ' +
     'You take no ticket work. File stuck work with ticket.ts create --kind jam. ' +

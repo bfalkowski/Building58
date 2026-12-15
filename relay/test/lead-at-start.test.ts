@@ -32,7 +32,7 @@ test('with nothing saved, the relay starts a new Lead called by the Lead desk\'s
   const home = R.home;
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const [lead] = await until(async () => { const l = await leads(R); return l.length && l; }, 'a Lead');
-  assert.strictEqual(lead.cwd, fs.realpathSync(ROOT), 'it starts in the folder the relay runs in');
+  assert.strictEqual(lead.cwd, path.join(home, '.office-world', 'seats', 'lead'), 'the relay runs in the folder, and the Lead starts outside it');
   assert.deepStrictEqual([lead.board, lead.merge, lead.starts], [false, false, 0], 'every permission off');
   assert.deepStrictEqual([lead.seat, lead.who], ['lead', roster.lead.name], 'it sits at the Lead\'s desk, with its name');
   assert.strictEqual(roster.lead.name, 'Paul');
@@ -82,13 +82,25 @@ test('a saved Lead that cannot come back gives way to a new Lead, with no permis
   const R = await relay(Object.assign({ FAKE_CLAUDE_FAIL_RESUME: '1' }, ON), home);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const [lead] = await until(async () => { const l = (await leads(R)).filter((x) => x.sessionId !== sid); return l.length && l; }, 'a new Lead');
-  assert.strictEqual(lead.cwd, fs.realpathSync(ROOT));
+  assert.strictEqual(lead.cwd, path.join(R.home, '.office-world', 'seats', 'lead'));
   assert.deepStrictEqual([lead.board, lead.merge, lead.starts], [false, false, 0]);
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'))[CHANNEL];
   assert.deepStrictEqual([saved.board, saved.merge, saved.starts], [false, false, 0], 'the old grants are not kept for the next Lead');
   assert.strictEqual((await leads(R)).length, 1);
   await until(async () => !(await room(R)).terminals.some((x) => x.sessionId === sid), 'the failed session to leave the list');
   assert.strictEqual((await room(R)).restore, null, 'a new Lead runs, so the one that failed is not offered back (T-225)');
+});
+
+test('a saved Lead whose folder is the relay\'s folder comes back outside it', async (t) => {
+  const home = newHome();
+  const sid = '33333333-4444-4555-8666-777777777777';
+  saveLead(home, { sessionId: sid, cwd: ROOT, title: 'Lead work', board: true, merge: false, starts: 0, startsLeft: 0 });
+  const R = await relay(ON, home);
+  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
+  const [lead] = await until(async () => { const l = await leads(R); return l.length && l; }, 'the saved Lead');
+  assert.strictEqual(lead.sessionId, sid);
+  assert.strictEqual(lead.cwd, path.join(home, '.office-world', 'seats', 'lead'));
+  assert.strictEqual(lead.board, true, 'it keeps its grants');
 });
 
 test('RELAY_LEAD=0 and RELAY_RESUME=0 start no Lead', async (t) => {

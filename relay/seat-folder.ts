@@ -2,7 +2,9 @@
 // The manager and the security officer do not work on code, so they start in a small folder of their own
 // under the state folder (not the relay's folder), and their settings deny Edit and Write under the
 // relay's folder. A change there runs at the next reload, and a changed tracked file stops an Update.
-// Part of the Lead's start is its own ticket. The COO still starts in the relay's folder. With a session
+// The Lead has the same wall. It starts in the room's repo folder (relay/repo-folder.ts), and only when that
+// is the relay's folder or inside it does outside() move it to a folder of its own in seats, for a new
+// Lead and for a restored one (relay/terminal.ts start). The COO still starts in the relay's folder. With a session
 // user (relay/session-user.ts), the seats folder and each seat's folder belong to that user, so the
 // session can start there while the rest of the state folder stays closed to it.
 import fs from 'fs';
@@ -11,7 +13,7 @@ import * as state from './state.ts';
 import * as sessionUser from './session-user.ts';
 
 const ROOT = path.join(import.meta.dirname, '..');
-const ROLES = ['manager', 'security'];
+const ROLES = ['manager', 'security', 'lead'];
 const real = (p) => { try { return fs.realpathSync(p); } catch (e) { return path.resolve(p); } };
 
 function dirOf(role) {
@@ -27,4 +29,9 @@ function deny(role) {
   return roots.flatMap((r) => ['Edit', 'Write'].map((tool) => tool + '(/' + r.replace(/\\/g, '/') + '/**)'));
 }
 
-export { dirOf, deny, ROOT, ROLES };
+function outside(role, cwd) {
+  const here = real(cwd), root = real(ROOT);
+  return here === root || here.startsWith(root + path.sep) ? dirOf(role) : cwd;
+}
+
+export { dirOf, deny, outside, ROOT, ROLES };

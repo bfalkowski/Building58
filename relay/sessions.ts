@@ -23,12 +23,14 @@
 // its turn and gets none. While the prompt waits, Needs you does not list the Dev as idle (owesContinue). A worker or reviewer in its own checkout keeps the checkout's
 // clean-up for when it ends (relay/checkouts.ts).
 import fs from 'fs';
+import path from 'path';
 import * as terminal from './terminal.ts';
 import * as delivery from './delivery.ts';
 import * as tasks from './tasks.ts';
 import * as checkouts from './checkouts.ts';
 import * as roundSeatsModule from './round-seats.ts';
 import * as repoFolderModule from './repo-folder.ts';
+import * as seatFolderModule from './seat-folder.ts';
 
 const GONE = 'its task is gone';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -82,7 +84,11 @@ function dropSeats(channel, list, ctx) {
   return list.filter((s) => !seats.includes(s));
 }
 function restoreAll(ctx) {
-  try { fs.rmSync(SEATS(), { recursive: true, force: true }); } catch (e) { ctx.log('Could not remove the old seat folders: ' + e.message); }
+  try {
+    for (const name of fs.existsSync(SEATS()) ? fs.readdirSync(SEATS()) : []) {
+      if (!seatFolderModule.ROLES.includes(name)) fs.rmSync(path.join(SEATS(), name), { recursive: true, force: true });
+    }
+  } catch (e) { ctx.log('Could not remove the old seat folders: ' + e.message); }
   if (!terminal.ENABLED || process.env.RELAY_RESUME === '0') { terminal.takeLastRun(); if (terminal.ENABLED) terminal.dropUnclaimed(ctx.log); restored.done = true; return; }
   const last = terminal.takeLastRun();
   for (const channel of Object.keys(last)) {
