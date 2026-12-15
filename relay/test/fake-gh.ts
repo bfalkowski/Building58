@@ -18,6 +18,7 @@
 //   { "gatePrViewOf": { "<PR link>": "/a/file" } }  the same, for `gh pr view` of that PR only
 // `gh pr comment <link> --body-file -` appends its link and body to posted.log, and prints a comment link.
 //   { "logs": { "<run id>": "text" } }  what `gh run view <id> --log-failed` prints. Anything else is empty.
+//   { "jobs": { "<run id>": "text" } }  what `gh run view <id> --json jobs` prints. Anything else is empty.
 // `gh run rerun <id> ...` appends its arguments to rerun.log, or fails with answers.failRerun[<id>].
 // `gh pr merge <link> --merge` appends `<link> --merge` to merged.log.
 // `gh pr edit <link> ...` appends its arguments to edited.log, and adds or removes the label on that PR in answers.json. With "labels": [...] in answers.json, adding a
@@ -64,7 +65,7 @@ if (verb === 'run' && sub === 'rerun') {  // appends its arguments to rerun.log
   process.exit(0);
 }
 if (verb === 'run' && sub === 'view') {
-  process.stdout.write((answers.logs || {})[process.argv[4]] || '');
+  process.stdout.write(((process.argv.includes('--json') ? answers.jobs : answers.logs) || {})[process.argv[4]] || '');
   process.exit(0);
 }
 if (verb === 'run' && sub === 'list') {

@@ -29,6 +29,7 @@ const MANUAL = {
   'review-unlisted': 'the review it posted was never listed on the PR',
   'dev-says-bug': 'its Dev said a non-blocking finding is a bug',
   'main-kept-moving': 'main kept moving: its Dev merged it as asked and the PR conflicted again each time',
+  'queue-removed-twice': 'the merge queue removed it twice in a row for the same check',
   'merged-by-person': 'a person merged it'
 };
 const REASONS = Object.assign({}, BLOCKED, MANUAL);
