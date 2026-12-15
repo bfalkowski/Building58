@@ -43,7 +43,7 @@
     '1': ['improving', 'moves', 'merged', 'per-ticket', 'where'],
     '2': ['stalls', 'waits', 'findings', 'traces', 'refused', 'leftovers'],
     '3': ['desks', 'lead', 'pm'],
-    '4': ['wakes', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'],
+    '4': ['wakes', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'],
     h: ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts'],
     b: ['cpu', 'delay', 'memory', 'dora']
   };

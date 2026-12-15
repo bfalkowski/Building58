@@ -7,7 +7,9 @@
 // elevator panel and the outcomes as a directory, and the other cards on floors 1 to 4, Health and the Plant room.
 // The Tokens floor's cards (tokens per merged ticket, tokens by role, cache hit rate by role as a dial in Lobby
 // and as bars in Plain, cache writes, tokens by role and day, biggest sessions, tokens with no ticket) are in
-// both looks, each with a Good looks like line. No dollar amount is shown in either look.
+// both looks, each with a Good looks like line. Two cards above them show dollars per merged PR, by role and by day
+// (usd-roles, usd-day). Every token card counts a session's subagent transcripts under the session. The dollar cards are each labeled "estimated at API prices": a plan with a flat fee is not a bill. A figure of a model not in the
+// price table is marked as a guess, and a session with no model reads "unpriced", never $0 (shared/prices.js, 1354).
 // Each card, dial and tile carries data-info-id, and when office/metrics-info.js has a text for that key it also has an
 // info icon: a button that opens one shared panel (role dialog, aria-describedby from the button) with what the
 // number measures, how it is counted, a good value and what to do. A click on the icon, or Enter or Space on it, opens
@@ -773,6 +775,34 @@
     return g;
   }
 
+  function note(c, text) { var p = document.createElement('p'); p.className = 'tokens-note'; p.textContent = text; c.appendChild(p); }
+  var USD_LABEL = 'Estimated at API prices. A plan with a flat fee is not a bill.';
+  function usdText(n) { return n >= 100 ? '$' + Math.round(n) : '$' + (Math.round(n * 100) / 100).toFixed(2); }
+  function costText(cost, n) {
+    if (!cost || (!cost.usd && cost.unpriced)) return 'unpriced';
+    if (!cost.usd) return 'none';
+    return usdText(n === undefined ? cost.usd : n) + (cost.guess ? ' (guess)' : '') + (cost.unpriced ? ' + unpriced' : '');
+  }
+  function drawUsdDay(d) {
+    var c = card('usd-day', 'Dollars per merged PR, by day', USD_LABEL + ' All the dollars the room spent each day, divided by the PRs merged that day.', true);
+    var days = d.spend.days;
+    if (!days.some(function (x) { return x.cost.usd || x.cost.unpriced; })) return empty(c);
+    goodLine(c, 'a steady line. A spike is a day of big sessions, or of little merged.');
+    legend(c, ['Dollars per merged PR']);
+    stackedBars(c, days.map(function (x) { return dayText(x.day); }), [{ name: 'Dollars per merged PR', vals: days.map(function (x) { return x.usdPerMerged || 0; }) }], usdText, { extra: function (i) { return [{ k: 'All the day', v: costText(days[i].cost) }, { k: 'Merged', v: String(days[i].merged) }]; } });
+    table(c, ['Day', 'Dollars', 'Merged', 'Dollars per merged'], days.map(function (x) { return [x.day, costText(x.cost), x.merged, x.usdPerMerged === null ? '' : costText(x.cost, x.usdPerMerged)]; }));
+    note(c, 'Prices version ' + d.spend.prices.version + ', checked ' + d.spend.prices.checked + '.');
+  }
+  function drawUsdRoles(d) {
+    var c = card('usd-roles', 'Dollars per merged PR, by role', USD_LABEL + ' What each kind of session spent on the PRs merged in the range, divided by those PRs.', true);
+    var roles = d.spend.roles, names = { dev: 'Dev', reviewer: 'Reviewer', lead: 'Lead', pm: 'PM', manager: 'Manager' };
+    var rows = Object.keys(roles).map(function (r, k) { return { k: names[r] || r, v: roles[r].usdPerMerged || 0, c: SERIES[k % SERIES.length], unit: 'Dollars per merged PR', extra: [{ k: 'Of merged PRs', v: costText(roles[r].costMerged) }, { k: 'All in range', v: costText(roles[r].cost) }] }; });
+    if (!Object.keys(roles).some(function (r) { return roles[r].cost.usd || roles[r].cost.unpriced; })) return empty(c);
+    goodLine(c, 'most of the dollars on the Dev and reviewer sessions that make the merges.');
+    hBars(c, rows, usdText);
+    table(c, ['Role', 'Per merged PR', 'Of merged PRs', 'All in range'], Object.keys(roles).map(function (r) { return [names[r] || r, roles[r].usdPerMerged === null ? '' : costText(roles[r].costMerged, roles[r].usdPerMerged), costText(roles[r].costMerged), costText(roles[r].cost)]; }));
+    note(c, 'All PRs merged: ' + (d.spend.usdPerMerged === null ? 'none yet' : costText(d.spend.costMerged, d.spend.usdPerMerged) + ' each') + '. Prices version ' + d.spend.prices.version + ', checked ' + d.spend.prices.checked + '.');
+  }
   function drawTokensDay(d) {
     var c = card('tokens-day', 'Tokens per merged ticket, by day', 'All the tokens the room used each day, divided by the tickets merged that day.', true);
     var days = d.spend.days;
@@ -864,7 +894,7 @@
   var DRAW = {
     improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, merged: drawMerged, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
     stalls: drawStalls, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
-    memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, lead: drawLead, pm: drawPm, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles,
+    memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, lead: drawLead, pm: drawPm, 'usd-day': drawUsdDay, 'usd-roles': drawUsdRoles, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles,
     'tokens-cache': drawTokensCache, 'tokens-writes': drawTokensWrites, 'tokens-role-day': drawTokensRoleDay, 'tokens-biggest': drawTokensBiggest, 'tokens-none': drawTokensNone
   };
   function drawCards(ids, target, d) {
@@ -934,7 +964,7 @@
     if (lobbyOn()) drawLobby(data);
     else {
       drawTiles(data);
-      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
+      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
     }
     document.body.dataset.drawn = range;
     document.body.dataset.look = lobbyOn() ? 'lobby' : 'plain';

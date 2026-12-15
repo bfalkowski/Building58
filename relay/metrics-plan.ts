@@ -9,6 +9,7 @@ import * as runsOf from './autopilot-runs.ts';
 import * as dora from './dora.ts';
 import * as findings from './findings-plan.ts';
 import * as traceModes from './trace-modes.ts';
+import * as prices from './prices.ts';
 import * as skillSteps from './skill-steps.ts';
 import * as failuresPlan from './failures-plan.ts';
 
@@ -151,20 +152,36 @@ function noteRounds(store, input) {
 const TOKEN_KINDS = ['input', 'cacheWrite', 'cacheRead', 'output'];
 const SPEND_TOP = 5;
 const tokenTotal = (t) => TOKEN_KINDS.reduce((a, k) => a + (Number(t && t[k]) || 0), 0);
-function noteSpend(store, session, role, ticket, at, tokens, turns) {
+const MAX_MODELS = 8, MODEL_ID = /^[\w.:[\]-]{1,100}$/;
+function cleanModels(models) {
+  const out: Record<string, any> = {};
+  const whole = (v) => Math.max(0, Math.floor(Number(v) || 0));
+  for (const [model, row] of Object.entries(models && typeof models === 'object' ? models : {}).slice(0, MAX_MODELS)) {
+    if (!MODEL_ID.test(model) || !row) continue;
+    const tiers: Record<string, any> = {};
+    for (const tier of ['std', 'long']) {
+      tiers[tier] = {};
+      for (const k of prices.KINDS) tiers[tier][k] = whole(row[tier] && row[tier][k]);
+    }
+    out[model] = tiers;
+  }
+  return out;
+}
+function noteSpend(store, session, role, ticket, at, tokens, turns, models?) {
   const id = idOf(session);
   if (!id || !SKILL_ROLES.includes(role) || !Number.isFinite(at)) return false;
   const t: Record<string, any> = {};
   for (const k of TOKEN_KINDS) t[k] = Math.max(0, Math.floor(Number(tokens && tokens[k]) || 0));
   const n = Math.max(0, Math.floor(Number(turns) || 0));
+  const m = cleanModels(models);
   const was = store.spend.find((x) => x.id === id);
   const tk = idOf(ticket) || (was ? was.ticket : null);
   if (was) {
-    if (was.role === role && was.ticket === tk && was.turns === n && TOKEN_KINDS.every((k) => was.tokens[k] === t[k])) return false;
-    Object.assign(was, { role, ticket: tk, tokens: t, turns: n });
+    if (was.role === role && was.ticket === tk && was.turns === n && TOKEN_KINDS.every((k) => was.tokens[k] === t[k]) && JSON.stringify(was.models || {}) === JSON.stringify(m)) return false;
+    Object.assign(was, { role, ticket: tk, tokens: t, turns: n, models: m });
     return true;
   }
-  store.spend.push({ id, at, role, ticket: tk, tokens: t, turns: n });
+  store.spend.push({ id, at, role, ticket: tk, tokens: t, turns: n, models: m });
   return true;
 }
 function noteTrace(store, session, ticket, task, at, counts) {
@@ -258,32 +275,52 @@ function wakesOf(list, from) {
 }
 const zeroKinds = () => ({ tokens: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0 });
 const addKinds = (to, t) => { for (const k of TOKEN_KINDS) { const n = Number(t && t[k]) || 0; to[k] += n; to.tokens += n; } return to; };
-function spendOf(list, from, now, mergedTickets, mergedCounts) {
+const noCost = () => ({ usd: 0, guess: false, unpriced: 0 });
+function addCost(to, p) { to.usd += p.usd; if (p.guess) to.guess = true; if (p.unpriced) to.unpriced++; return to; }
+const SPEND_LABEL = 'estimated at API prices';
+function spendOf(list, from, now, mergedTickets, mergedCounts, table = prices.TABLE) {
   const mine = (list || []).filter((x) => x.at >= from && SKILL_ROLES.includes(x.role));
   const roles: Record<string, any> = {};
-  for (const r of SKILL_ROLES) roles[r] = Object.assign({ sessions: 0, turns: 0 }, zeroKinds());
-  const byTicket = new Map<any, any>(), byDay = new Map<any, any>(), none = zeroKinds();
+  for (const r of SKILL_ROLES) roles[r] = Object.assign({ sessions: 0, turns: 0, cost: noCost() }, zeroKinds());
+  const byTicket = new Map<any, any>(), byDay = new Map<any, any>(), none = zeroKinds(), all = noCost();
   for (const x of mine) {
-    const n = tokenTotal(x.tokens);
-    roles[x.role].sessions++; roles[x.role].turns += Number(x.turns) || 0; addKinds(roles[x.role], x.tokens);
-    const day = byDay.get(dayOf(x.at)) || Object.assign({ roles: {} }, zeroKinds());
-    addKinds(day, x.tokens); addKinds(day.roles[x.role] || (day.roles[x.role] = zeroKinds()), x.tokens); byDay.set(dayOf(x.at), day);
+    const n = tokenTotal(x.tokens), p = prices.priceModels(x.models, table);
+    addCost(all, p);
+    roles[x.role].sessions++; roles[x.role].turns += Number(x.turns) || 0; addKinds(roles[x.role], x.tokens); addCost(roles[x.role].cost, p);
+    const day = byDay.get(dayOf(x.at)) || Object.assign({ roles: {}, costByRole: {}, cost: noCost() }, zeroKinds());
+    addKinds(day, x.tokens); addCost(day.cost, p);
+    addKinds(day.roles[x.role] || (day.roles[x.role] = zeroKinds()), x.tokens);
+    addCost(day.costByRole[x.role] || (day.costByRole[x.role] = noCost()), p);
+    byDay.set(dayOf(x.at), day);
     if (!x.ticket) { addKinds(none, x.tokens); continue; }
-    const row = byTicket.get(x.ticket) || { ticket: x.ticket, tokens: 0 };
+    const row = byTicket.get(x.ticket) || { ticket: x.ticket, tokens: 0, cost: noCost(), roles: {} };
     row.tokens += n;
+    addCost(row.cost, p); addCost(row.roles[x.role] || (row.roles[x.role] = noCost()), p);
     byTicket.set(x.ticket, row);
   }
   const merged = [...byTicket.values()].filter((t) => mergedTickets.has(t.ticket));
   const mergedTokens = merged.reduce((a, t) => a + t.tokens, 0);
+  const mergedCost = noCost();
+  for (const r of SKILL_ROLES) roles[r].costMerged = noCost();
+  for (const t of merged) {
+    mergedCost.usd += t.cost.usd; mergedCost.unpriced += t.cost.unpriced; mergedCost.guess = mergedCost.guess || t.cost.guess;
+    for (const [r, c] of Object.entries<any>(t.roles)) { const to = roles[r].costMerged; to.usd += c.usd; to.unpriced += c.unpriced; to.guess = to.guess || c.guess; }
+  }
+  const per = (usd) => (merged.length ? usd / merged.length : null);
+  for (const r of SKILL_ROLES) roles[r].usdPerMerged = per(roles[r].costMerged.usd);
   const biggest = mine.map((x) => Object.assign({ role: x.role, ticket: x.ticket || null, turns: Number(x.turns) || 0 }, addKinds(zeroKinds(), x.tokens))).sort((a, b) => b.tokens - a.tokens).slice(0, SPEND_TOP);
   return {
     estimate: true,
+    prices: { version: table.version, checked: table.checked, label: SPEND_LABEL },
     roles,
     tokens: SKILL_ROLES.reduce((a, r) => a + roles[r].tokens, 0),
+    cost: all,
+    costMerged: mergedCost,
+    usdPerMerged: per(mergedCost.usd),
     noTicket: none,
     days: perDay(from, now, (day) => {
-      const d = byDay.get(day) || Object.assign({ roles: {} }, zeroKinds()), m = mergedCounts.get(day) || 0;
-      return Object.assign({ day }, { tokens: d.tokens, input: d.input, cacheWrite: d.cacheWrite, cacheRead: d.cacheRead, output: d.output, roles: d.roles, merged: m, tokensPerMerged: m ? Math.round(d.tokens / m) : null });
+      const d = byDay.get(day) || Object.assign({ roles: {}, costByRole: {}, cost: noCost() }, zeroKinds()), m = mergedCounts.get(day) || 0;
+      return Object.assign({ day }, { tokens: d.tokens, input: d.input, cacheWrite: d.cacheWrite, cacheRead: d.cacheRead, output: d.output, roles: d.roles, cost: d.cost, costByRole: d.costByRole, usdPerMerged: m ? d.cost.usd / m : null, merged: m, tokensPerMerged: m ? Math.round(d.tokens / m) : null });
     }),
     biggest,
     mergedTickets: merged.length,
@@ -561,7 +598,7 @@ function build(input) {
     refused: refusedOf(input.refused, from, now),
     leftovers: leftoversOf(input.leftovers, from, now),
     traces: tracesOf(input.traces, from, now),
-    spend: spendOf(input.spend, from, now, new Set(items.map((x) => x.ticket).filter(Boolean)), items.reduce((m, x) => m.set(dayOf(x.at), (m.get(dayOf(x.at)) || 0) + 1), new Map())),
+    spend: spendOf(input.spend, from, now, new Set(items.map((x) => x.ticket).filter(Boolean)), items.reduce((m, x) => m.set(dayOf(x.at), (m.get(dayOf(x.at)) || 0) + 1), new Map()), input.prices),
     dora: dora.build({ now, from, days: size.days, updates: input.updates, reds: input.reds, tickets }),
     briefEval: briefEvalOf(input.briefEval),
     pm: { available: pmDays.some((d) => d.checked || d.held || d.closed || d.merged || d.moved), days: pmDays }
@@ -626,6 +663,10 @@ function csv(data) {
     add('tokens_per_merged', d.day, '', 'tokens', d.tokensPerMerged);
     for (const r of Object.keys(d.roles)) for (const k of ['tokens', ...TOKEN_KINDS]) add('tokens_by_role_and_day', d.day, r, k, d.roles[r][k]);
   }
+  const money = (kind, day, who, c) => { add(kind, day, who, 'usd', c.usd); add(kind, day, who, 'unpriced_sessions', c.unpriced); add(kind, day, who, 'guess', c.guess ? 1 : 0); };
+  for (const r of Object.keys(data.spend.roles)) { money('usd_by_role', '', r, data.spend.roles[r].cost); add('usd_per_merged_by_role', '', r, 'usd', data.spend.roles[r].usdPerMerged); }
+  add('usd_per_merged', '', '', 'usd', data.spend.usdPerMerged);
+  for (const d of data.spend.days) { money('usd_by_day', d.day, '', d.cost); add('usd_per_merged', d.day, '', 'usd', d.usdPerMerged); }
   for (const k of ['tokens', ...TOKEN_KINDS]) add('tokens_no_ticket', '', '', k, data.spend.noTicket[k]);
   for (const x of data.spend.biggest) for (const k of ['tokens', 'turns', ...TOKEN_KINDS]) add('biggest_sessions', '', x.role + ' ' + (x.ticket || 'no ticket'), k, x[k]);
   for (const d of data.traces.days) for (const k of Object.keys(data.traces.keys)) { add('trace_failure_modes', d.day, k, 'sessions', d[k]); add('trace_failure_modes', d.day, k, 'share_percent', d[k + 'Share']); }

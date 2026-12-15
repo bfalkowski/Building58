@@ -102,3 +102,24 @@ test('a skill counts once per session however it was run: a Skill call, a read o
   assert.deepStrictEqual(names(turn(use('Skill', { skill: 'pstack:recall' })), turn(use('Skill', { skill: 'pstack:recall' }))).names, { 'pstack:recall': 2 }, 'a repeated Skill call counts as before');
   assert.deepStrictEqual(names(turn(use('Read', { file_path: '/repo/docs/SKILL.md' }))), { names: {}, skills: 0 }, 'a SKILL.md outside a skills folder is not a skill');
 });
+
+test('a subagent transcript adds to its parent session, with its own model, and not to its steps or turns', (t) => {
+  const h = home(t);
+  const file = writeTranscript(h, '/x/S1', ID, { brief: 'Do it.', requests: 1 });
+  const alone = seatSteps.read(file);
+  const dir = path.join(file.replace(/\.jsonl$/, ''), 'subagents');
+  fs.mkdirSync(dir, { recursive: true });
+  const usage = { input_tokens: 1000000, output_tokens: 1000000 };
+  const line = (id, model) => JSON.stringify({ type: 'assistant', isSidechain: true, message: { id, role: 'assistant', model, usage, content: [{ type: 'text', text: 'SUB-MARK' }] } });
+  fs.writeFileSync(path.join(dir, 'agent-a1.jsonl'), [line('m1', 'claude-sonnet-5-5'), line('m1', 'claude-sonnet-5-5')].join('\n') + '\n');
+  fs.writeFileSync(path.join(dir, 'agent-a2.jsonl'), line('m1', 'claude-haiku-5-5') + '\nnot json\n');
+  fs.writeFileSync(path.join(dir, 'notes.txt'), 'ignored');
+  const r = seatSteps.read(file);
+  assert.strictEqual(r.subagents, 2);
+  assert.ok(Math.abs(r.usd - (alone.usd + (2 + 10) + (0.5 + 2.5))) < 1e-9, 'sonnet and haiku (over its long-context limit) at their own rates, a repeated message once');
+  assert.strictEqual(r.tokens.input, alone.tokens.input + 2000000);
+  assert.deepStrictEqual(Object.keys(r.byModel).sort(), ['claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5']);
+  assert.deepStrictEqual(r.steps, alone.steps);
+  assert.strictEqual(r.turns, alone.turns);
+  assert.ok(!JSON.stringify(r.steps).includes('SUB-MARK'));
+});

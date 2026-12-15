@@ -1,6 +1,6 @@
 // The Lobby look of the Metrics page (office/metrics-dials.js): the zone limits, where the needle points
 // at the minimum, the maximum and inside each zone, the arcs that draw the zones, the 8 readings made from
-// a GET /metrics answer, and that the floors hold every card of the Plain page and no dollar amount is shown.
+// a GET /metrics answer, and that the floors hold every card of the Plain page and that a dollar amount shows only in the cards labeled as estimates.
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
@@ -157,8 +157,10 @@ test('the cache hit dial reads cache reads over input, cache writes and cache re
   assert.ok(D.CACHE_GOOD.length && D.ZONES.cache.reads.length);
 });
 
-test('the page shows no dollar amount', () => {
-  for (const f of ['metrics.js', 'metrics-dials.js', 'metrics.html']) assert.ok(!/\busd\b|Est\. cost|'\$'|\\\$/i.test(read(f)), f + ' has no dollar amount');
+test('a dollar amount shows only in the two cards labeled as estimated at API prices', () => {
+  for (const f of ['metrics-dials.js', 'metrics.html']) assert.ok(!/\busd\b(?!-)|Est\. cost|'\$'|\\\$/i.test(read(f)), f + ' has no dollar amount');
+  const text = read('metrics.js');
+  assert.match(text, /Estimated at API prices\. A plan with a flat fee is not a bill\./);
 });
 
 test('flip letters split a reading into one tile for each character', () => {
