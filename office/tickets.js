@@ -7,6 +7,13 @@
 // no room around it, so it gets names from the Floor, not from window.run, and polls: the room page
 // already holds the streams a browser allows to one server. Either way a draw replaces only the cards
 // whose content changed.
+//
+// The first load. Until the Board has its first data, #board-cols is empty, so the page shows Loading there
+// (shared/loading.js) and takes it away when the first Board arrives, from the stream or from GET /tickets, and not
+// after a time. With the GitHub store the relay's first read after it starts can take a while: it reads each ticket's
+// comments and blockers, several at a time (relay/ticket-stores/github.ts). If the relay cannot build its first Board it
+// sends { ok: false, message } on the stream (relay/board-push.ts), and a GET /tickets that fails answers the same way. The
+// page then hides Loading and says that in #board-status, with what to do. The line clears when the next Board arrives.
 (function () {
   'use strict';
   const $ = window.byId;
@@ -35,6 +42,7 @@
     return;
   }
 
+  window.Loading.show(cols);
   const tab = $('board-tab');
   if (tab) tab.href = 'board.html?channel=' + encodeURIComponent(channel);
 
@@ -401,6 +409,7 @@
   const using = () => { const a = document.activeElement; return !!a && cols.contains(a) && /^(SELECT|INPUT|TEXTAREA)$/.test(a.tagName); };
   cols.addEventListener('focusout', () => setTimeout(() => { if (!using()) redraw(); }));
   function draw(r) {
+    window.Loading.hide(cols);
     const f = filters();
     const text = JSON.stringify([r.tickets, r.leadStarts, r.leadStartsLeft, [...people], f, doneAll, groupBy()]);
     if (text === last || using()) return;
@@ -471,7 +480,12 @@
   window.addEventListener('office:stream', (ev) => { pushed = !!(ev.detail && ev.detail.tickets); });
   window.addEventListener('office:tickets', (ev) => {
     const r = ev.detail;
-    if (!r || !r.ok) return;
+    if (!r) return;
+    if (!r.ok) {
+      window.Loading.hide(cols);
+      problem((r.message || 'The relay could not list the tickets.') + (lastR ? ' What you see is from ' + new Date(lastSeen).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.' : ''));
+      return;
+    }
     pushed = true;
     if (section.hidden && !full) section.hidden = false;
     problem('');
@@ -484,7 +498,8 @@
     const r = await api('');
     if (pushed) return;
     if (!r.ok) {
-      if (!full) { if (r.error === 'terminal_off') section.hidden = true; return; }
+      if (!full && r.error === 'terminal_off') { section.hidden = true; return; }
+      window.Loading.hide(cols);
       problem(why(r) + (lastR ? ' What you see is from ' + new Date(lastSeen).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.' : ''));
       return;
     }

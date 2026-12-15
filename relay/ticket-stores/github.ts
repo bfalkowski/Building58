@@ -65,6 +65,10 @@
 //
 // A ticket's blockers cost one request each, so the store keeps what it read for each issue and reads
 // them again only when the issue's updated time or GitHub's blocker counts in the list have changed.
+// The first list after the relay starts has none of those copies, so it reads the comments and the blockers of
+// every ticket that has any. A refresh does that for up to 8 tickets at once (options.readsAtOnce), not one by one, so
+// a cold start of several hundred tickets takes a fraction of the time. The Board is built when all of them are in: until
+// then the room page shows Loading (office/tickets.js), and a read that fails shows its words on the Board (relay/board-push.ts).
 // An update reads them fresh before it writes, so it never changes blockers from an old copy.
 // What the relay writes is kept the same way, with the time GitHub gave the write.
 //
@@ -118,6 +122,7 @@ function open(options) {
   const ttl = Number(o.cacheMs !== undefined ? o.cacheMs : process.env.RELAY_TICKET_CACHE_MS || 10000);
   const BASE_TTL = Number.isFinite(ttl) && ttl >= 0 ? ttl : 10000;
   const TTL_NOW = () => (door.paused() ? Infinity : BASE_TTL * door.spacing());
+  const READ_AT_ONCE = Math.max(1, Math.floor(Number(o.readsAtOnce)) || 8);
   const FULL_EVERY_MS = msOf(o.fullReadMs, 'RELAY_TICKET_FULL_READ_MS', 5 * 60 * 1000);
   const repoOf = (project) => map.get(project) || null;
   const RETRY = msOf(o.retryMs, 'RELAY_TICKET_RETRY_MS', 15000), CAP = msOf(o.retryCapMs, 'RELAY_TICKET_RETRY_CAP_MS', 300000);
@@ -327,6 +332,20 @@ function open(options) {
     });
   }
 
+  async function atOnce(items, limit, fn) {
+    const out = new Array(items.length);
+    let next = 0, failed = null;
+    const lane = async () => {
+      while (!failed && next < items.length) {
+        const i = next++;
+        try { out[i] = await fn(items[i]); } catch (e) { failed = failed || e; }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+    if (failed) throw failed;
+    return out;
+  }
+
   function begin(project, repo) {
     const c = cacheOf(project);
     c.readers = 0;
@@ -343,8 +362,9 @@ function open(options) {
       for (const issue of issues) {
         if (unreadIssue(issue)) unread.add(String(issue.number)); else unread.delete(String(issue.number));
         dbIds.set(repo + ' #' + issue.number, issue.id);
-        fresh.set(String(issue.number), ticketOf(issue, await blockersOf(repo, issue), await notesOf(repo, issue)));
       }
+      const built = await atOnce(issues, READ_AT_ONCE, async (issue) => ticketOf(issue, await blockersOf(repo, issue), await notesOf(repo, issue)));
+      issues.forEach((issue, i) => fresh.set(String(issue.number), built[i]));
       const newest = all.reduce((m, i) => (i.updated_at && i.updated_at > m ? i.updated_at : m), full ? '' : c.sinceAt);
       c.sinceAt = newest || null;
       if (full) c.fullAt = began;

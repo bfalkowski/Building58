@@ -9,6 +9,7 @@
 <script src="../shared/theme.js"></script>
 <script src="../shared/key.js"></script>
 <script src="../shared/by-id.js"></script>
+<script src="../shared/loading.js"></script>
 <script src="metrics-look.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -751,6 +752,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
       <a class="help-link" id="board-tab" href="board.html" target="_blank" rel="noopener">Open in its own tab</a>
       <a class="help-link" href="https://docs.building58.ai/concepts/roles" target="_blank" rel="noopener">How work moves</a>
     </header>
+    <p id="board-status" role="alert" hidden></p>
     <form id="ticket-form" autocomplete="off">
       <input id="ticket-title" type="text" maxlength="80" placeholder="Title, or an idea for the PM to split up" aria-label="Ticket title">
       <input id="ticket-repo" type="text" spellcheck="false" placeholder="Repo folder, like ~/Documents/repo/my-project" aria-label="Repo folder" required>

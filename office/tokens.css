@@ -32,3 +32,8 @@
   --work: #8fd19e; --wait: #f0c25e; --idle: #5d6b75; --err: #f08c7e; --c-mix: 100%;
   color-scheme: dark;
 }
+
+.loading { margin: 0; display: flex; align-items: center; gap: 8px; color: var(--pane-dim); font: 500 12px/1.3 var(--mono); }
+.loading .spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--pane-line); border-top-color: var(--link); animation: loading-turn 0.8s linear infinite; }
+@keyframes loading-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .loading .spinner { animation: none; } }

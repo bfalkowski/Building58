@@ -13,6 +13,7 @@ interface Window {
   Terminal: typeof import('@xterm/xterm').Terminal;
   FitAddon: typeof import('@xterm/addon-fit');
   BoardModel: any;
+  Loading: any;
   byId: { <K extends keyof PageIds>(id: K): PageIds[K]; (id: string): HTMLElement };
   MANAGER_LINES: any;
   MetricsDials: any;
