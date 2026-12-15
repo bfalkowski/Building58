@@ -77,5 +77,5 @@ test('the Lead starts outside the relay\'s folder, with the wall, and keeps a re
   assert.ok(settings.statusLine, 'the status line stays');
   assert.ok(settings.permissions.deny.includes('Edit(/' + ROOT + '/**)'));
   assert.ok(settings.permissions.deny.includes('Write(/' + ROOT + '/**)'));
-    assert.ok(!/ node relay\//.test(screen) && !/ bun relay\//.test(screen), 'no command relative to the relay\'s folder');
+  assert.ok(!/ node relay\//.test(screen) && !/ bun relay\//.test(screen), 'no command relative to the relay\'s folder');
 });

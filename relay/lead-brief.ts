@@ -4,6 +4,7 @@
 // this long as one paste, which arrives whole however long the root is (relay/typed.ts, T-85).
 // relay/test/lead-brief.test.ts runs a relay from a root of 250 characters and checks the end arrives.
 // Keep it short all the same: every Lead reads it again after each /clear and compact.
+// With merging on, the brief points to docs/constitution.md as the folder above ticket.ts's folder, so the path holds from the Lead's own folder (relay/seat-folder.ts).
 //
 // Reviews are not the Lead's to carry: the relay gives a Dev the reviews on its PR (relay/pr-comments.ts,
 // T-17), so the Lead only checks that the Dev acts on them, and is not a second messenger (T-76). It
