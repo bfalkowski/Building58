@@ -18,6 +18,11 @@
 //   review, of the latest commit. The reviewer is told to check each finding of the earlier review.
 //   With the pipeline off (pipelinePollSeconds 0) the relay knows no heads, so only the push hook
 //   queues a follow-up, as before.
+//   What the reviewer reads (the brief is office/reviews.js, and relay/checkouts.ts adds the part that needs the checkout):
+//   the ticket the PR is for, its title and body cleaned with keepLines and fenced as data, or a line that the PR has no
+//   ticket; the diff of the commit its checkout holds, which the relay recorded when it started the review, not the
+//   branch's newest head, so a push during the review changes nothing it reads; and the bar for a blocking finding.
+//   Every brief here (first, follow-up, reply, the Lead's) gets that part, since the checkout adds it to each prompt.
 //   Either review waits for the pipeline. While it waits, no desk is used: the relay asks gh. A red
 //   pipeline starts no review, and the Dev is told once for each commit. A push that turns it green
 //   starts the review then.

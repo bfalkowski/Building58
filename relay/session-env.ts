@@ -7,7 +7,8 @@
 //   the GitHub App's private key in a container, so a session gets only the App's one-hour token
 //   the variables of a Claude Code session that started the relay. A child session saves no
 //   conversation, so it could never be brought back.
-// and the room's own variables added: its desk, channel, ticket token and where to send its hooks, and
+// and the room's own variables added: for a Dev or a reviewer in a room that is a GitHub App, GH_CONFIG_DIR, the
+// folder of its own gh login, a token with fewer permissions than the App has (relay/gh-roles.ts), and its desk, channel, ticket token and where to send its hooks, and
 // for a seat in a round of a game, OFFICE_SEAT and OFFICE_PLAY (relay/games.ts).
 //
 // slotGate adds the test slot gate (relay/test/slot-gate.js) to NODE_OPTIONS, after what the person
@@ -21,6 +22,7 @@ import path from 'path';
 import { pathToFileURL } from 'url';
 import * as files from './store.ts';
 import * as sessionUser from './session-user.ts';
+import * as ghRoles from './gh-roles.ts';
 
 const GATE = path.join(import.meta.dirname, 'test', 'slot-gate.js');
 
@@ -29,7 +31,7 @@ const RELAY = ['RELAY_KEY', 'OFFICE_RELAY_KEY', 'GITHUB_APP_PRIVATE_KEY', 'RELAY
 const INHERITED = ['CLAUDECODE', 'CLAUDE_PID', 'CLAUDE_EFFORT', 'AI_AGENT', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EXECPATH', 'CLAUDE_CODE_SESSION_ID',
   'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN'];
 const REMOVED = RELAY.concat(INHERITED);
-const ADDED = ['NODE_OPTIONS', 'OFFICE_CHANNEL', 'OFFICE_HOOK_URL', 'OFFICE_PANEL_CHANNEL', 'OFFICE_PLAY', 'OFFICE_SEAT', 'OFFICE_TERMINAL_ID', 'OFFICE_TICKET_TOKEN', 'OFFICE_TICKET_URL'];
+const ADDED = ['GH_CONFIG_DIR', 'NODE_OPTIONS', 'OFFICE_CHANNEL', 'OFFICE_HOOK_URL', 'OFFICE_PANEL_CHANNEL', 'OFFICE_PLAY', 'OFFICE_SEAT', 'OFFICE_TERMINAL_ID', 'OFFICE_TICKET_TOKEN', 'OFFICE_TICKET_URL'];
 const LOGIN_LIKE = /TOKEN|SECRET|PASSW|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|CREDENTIAL|_AUTH|AUTH_|SESSION_?KEY|_PAT$/i;
 
 function build(base, set) {
@@ -48,6 +50,8 @@ function slotGate(base, stateDir) {
   return { NODE_OPTIONS: [base.NODE_OPTIONS, '--import=' + JSON.stringify(stub)].filter(Boolean).join(' ') };
 }
 
+const ghEnv = ghRoles.ghEnv;
+
 function names(base) {
   const has = Object.keys(base || {});
   const passedOn = has.filter((n) => !REMOVED.includes(n) && !ADDED.includes(n)).sort();
@@ -59,4 +63,4 @@ function names(base) {
   };
 }
 
-export { build, names, slotGate, REMOVED, ADDED, LOGIN_LIKE };
+export { ghEnv, build, names, slotGate, REMOVED, ADDED, LOGIN_LIKE };

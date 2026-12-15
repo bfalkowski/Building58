@@ -3,7 +3,9 @@
 // one at the PR's latest commit. Tasks have their own (relay/tasks.ts).
 //
 // A review of a PR types the reviewer's first step (mattpocock-skills:code-review) as the first line, then the
-// prompt and the reviewer brief. With that skill not installed it types the prompt and brief alone.
+// prompt and the reviewer brief. With that skill not installed it types the prompt and brief alone. After the prompt it
+// adds readBlock of office/reviews.js: the commit the checkout holds, and the title and cleaned body of the PR's ticket (a
+// line that there is none when the ticket store has none), so a push during the review changes what the reviewer reads.
 //
 // A checkout nobody can miss goes when its session ends. The rest wait in the panel for Clean up.
 //
@@ -22,7 +24,8 @@ import * as state from './state.ts';
 import * as files from './store.ts';
 import * as delivery from './delivery.ts';
 import { mending, batchSsh } from './ref-mend.ts';
-import { oneLine } from './clean.ts';
+import { oneLine, keepLines } from './clean.ts';
+import { pageScript } from './page-script.ts';
 import * as terminal from './terminal.ts';
 import * as tasks from './tasks.ts';
 import { serial } from './repo-lock.ts';
@@ -293,7 +296,8 @@ async function make(channel, body, ctx, ask?) {
   if (pr) noteReviewer(channel, pr, started.body.id, body.by === 'Lead' ? 'Lead' : body.auto ? 'automatic review' : 'you');
   const skills = skillsModule;
   const first = pr ? skills.slash('reviewer', skills.REVIEW, { repo: top, any: true }) : null;
-  const typed = prompt && pr ? skills.startWith(first, prompt + skills.brief('reviewer', { repo: top, started: first }).trimEnd() + rulesModule.brief().trimEnd() + (ask ? askOf(channel) : '')) : prompt;
+  const read = prompt && pr ? await readBlockOf(channel, pr, c.commit) : '';
+  const typed = prompt && pr ? skills.startWith(first, prompt + read + skills.brief('reviewer', { repo: top, started: first }).trimEnd() + rulesModule.brief().trimEnd() + (ask ? askOf(channel) : '')) : prompt;
   if (typed) delivery.promptOnce(channel, started.body.id, typed, (problem) => { if (problem) ctx.log('The review of ' + pr + ' did not get its prompt: ' + problem); });
   return [201, Object.assign({}, started.body, { checkout: view(channel, c) })];
 }
@@ -335,6 +339,21 @@ async function forPm(channel, { top, base, title, cols = undefined, rows = undef
 function pmBaseOf(channel, cwd) {
   const c = cwd && listOf(channel).find((x) => x.kind === 'pm' && (cwd === x.path || cwd.startsWith(x.path + path.sep)));
   return c ? c.base : null;
+}
+const MAX_TICKET_TEXT = 3000;
+async function ticketOf(channel, pr) {
+  const task = tasks.list(channel).find((x) => x.ticket && (x.pr === pr || x.history.some((h) => h.type === 'pr' && h.pr === pr)));
+  const filed = task ? null : history.ticketOfPr(channel, pr);
+  const on = task ? { id: task.ticket, at: task.ticketAt } : filed && { id: filed.id, at: filed.createdAt };
+  if (!on || !hooks.findTicket.fn) return null;
+  const t = await hooks.findTicket.fn(channel, on.id).catch(() => null);
+  if (!t || (on.at && t.createdAt && on.at !== t.createdAt)) return null;
+  return cleanTicket(t);
+}
+const cleanTicket = (t) => ({ id: oneLine(t.id, 40), title: oneLine(t.title, 200), body: keepLines(t.body, MAX_TICKET_TEXT).trim() });
+async function readBlockOf(channel, pr, commit) {
+  const ticket = await ticketOf(channel, pr).catch(() => null);
+  return pageScript('reviews.js').readBlock({ ticket, head: commit });
 }
 function noteReviewer(channel, pr, id, by) {
   const task = tasks.list(channel).find((x) => x.ticket && (x.pr === pr || x.history.some((h) => h.type === 'pr' && h.pr === pr)));
@@ -388,4 +407,4 @@ async function handle(req, res, channel, rest, ctx) {
 }
 
 const busy = () => making;
-export { forPm, pmBaseOf, parseRemote, roomKnows, githubRemotes, unsecret, quietEnv, handle, create, sweep, onExitFor, onReview, useAsk, busy };
+export { cleanTicket, forPm, pmBaseOf, parseRemote, roomKnows, githubRemotes, unsecret, quietEnv, handle, create, sweep, onExitFor, onReview, useAsk, busy };

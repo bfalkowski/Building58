@@ -7,7 +7,7 @@
 // It starts the relay as its child and ends with it, so the container stops when either one stops.
 // With GITHUB_APP_ID, it makes a new GitHub App token every 10 minutes (relay/github-app.ts). Each lasts one
 // hour, so a renewal that fails, or a timer held up, still leaves a token that works. A failed renewal is
-// tried again a minute later. Each renewal says in the log when its token runs out. GITHUB_APP_RENEW_MS
+// tried again a minute later. If only the Dev and reviewer tokens (relay/gh-roles.ts) fail, the relay's own token stands and only those are tried again. Each renewal says in the log when its token runs out. GITHUB_APP_RENEW_MS
 // sets the time between renewals, for tests. With EGRESS_LOG, the egress proxy's log file (relay/egress-proxy.ts),
 // it prints each line the proxy adds, so each host it refuses, or would refuse in log mode, shows in the relay's log.
 import net from 'net';
@@ -27,10 +27,17 @@ for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => relay.ki
 if (process.env.GITHUB_APP_ID) {
   const EVERY = Number(process.env.GITHUB_APP_RENEW_MS) > 0 ? Number(process.env.GITHUB_APP_RENEW_MS) : 10 * 60 * 1000, AGAIN = Math.min(EVERY, 60 * 1000);
   let next = null;
-  const renew = () => {
+  const renew = (only?) => {
     clearTimeout(next);
-    githubAppModule.signIn(process.env).then(
-      (r) => { console.log('GitHub: a new App token for ' + r.login + ', good until ' + r.expiresAt + '.'); next = setTimeout(renew, EVERY); next.unref(); },
+    githubAppModule.signIn(process.env, only).then(
+      (r) => {
+        if (only !== 'roles') console.log('GitHub: a new App token for ' + r.login + ', good until ' + r.expiresAt + '.');
+        if (r.roleErrors.length) {
+          console.error('GitHub: Dev and reviewer tokens could not be made, so it tries them again in a minute: ' + r.roleErrors.join('; '));
+          next = setTimeout(() => renew('roles'), AGAIN);
+        } else next = setTimeout(renew, EVERY);
+        next.unref();
+      },
       (e) => { console.error('GitHub: the App could not make a new token, so it tries again in a minute: ' + e.message); next = setTimeout(renew, AGAIN); next.unref(); });
   };
   next = setTimeout(renew, EVERY);

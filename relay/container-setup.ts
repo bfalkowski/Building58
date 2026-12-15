@@ -82,7 +82,8 @@ async function gitHubApp(env) {
   try { run('gh', ['auth', 'setup-git']); } catch (e) { return 'GitHub: signed in as ' + r.login + ', but git cannot push with it: ' + said(e); }
   run('git', ['config', '--global', 'user.name', r.login]);
   run('git', ['config', '--global', 'user.email', r.botId + '+' + r.login + '@users.noreply.github.com']);
-  return 'GitHub: signed in as the App ' + r.login + '. Its token is made again every 10 minutes. git pushes with it.';
+  const lost = r.roleErrors && r.roleErrors.length ? ' Dev and reviewer sessions have no GitHub login until it works: ' + r.roleErrors.map((m) => oneLine(m, 200)).join('; ') + '.' : '';
+  return 'GitHub: signed in as the App ' + r.login + '. Its token is made again every 10 minutes. git pushes with it.' + lost;
 }
 
 function gitHub(env) {
@@ -198,4 +199,4 @@ async function main(env) {
 }
 
 if (import.meta.main) main(process.env).catch((e) => console.log('Setup: ' + said(e)));
-export { claudeConfig, repoList, skills, trustedFolders };
+export { claudeConfig, gitHubApp, repoList, skills, trustedFolders };
