@@ -102,12 +102,20 @@ test('the narrow tokens are asked for with the role permissions and only the roo
   } finally { s.done(); }
 });
 
-test('a narrow token that cannot be made fails the sign-in and leaves the role folder without a token', async () => {
+test('a narrow token that cannot be made leaves the relay sign-in whole, names the role, and the retry makes only the roles', async () => {
   const s = await signedIn({ refuseNarrow: true });
   try {
-    await assert.rejects(signIn(s.env), /the dev token: GitHub answered 422/);
+    const r = await signIn(s.env);
+    assert.strictEqual(r.login, 'room[bot]');
+    assert.strictEqual(r.botId, 99);
+    assert.strictEqual(r.roleErrors.length, 2);
+    assert.match(r.roleErrors[0], /the dev token: GitHub answered 422/);
     assert.ok(tokenIn(s.own));
     assert.ok(!fs.existsSync(dirOf('dev', s.env)));
+    const before = s.gh.asked.length;
+    const again = await signIn(s.env, 'roles');
+    assert.strictEqual(again.roleErrors.length, 2);
+    assert.ok(s.gh.asked.slice(before).every((b) => b.permissions));
   } finally { s.done(); }
 });
 
@@ -126,4 +134,21 @@ test('with a session user the role folders are in the shared folder', () => {
   const env = { ROOM_SESSION_USER: 'sess', ROOM_SHARED_DIR: '/home/node/shared' };
   assert.strictEqual(dirOf('dev', env), '/home/node/shared/gh-dev');
   assert.deepStrictEqual(repoNames({ ROOM_REPOS: 'acme/app, acme/web.git acme/app' }), ['app', 'web']);
+});
+
+test('the container setup still sets up git when a Dev or reviewer token cannot be made, and says so', async () => {
+  const { gitHubApp } = await import('../container-setup.ts');
+  const s = await signedIn({ refuseNarrow: true });
+  const bin = path.join(s.home, 'bin'), log = path.join(s.home, 'calls.log'), path0 = process.env.PATH;
+  fs.mkdirSync(bin);
+  for (const name of ['gh', 'git']) { fs.writeFileSync(path.join(bin, name), '#!/bin/sh\necho "' + name + ' $*" >> ' + log + '\n', { mode: 0o755 }); }
+  process.env.PATH = bin + path.delimiter + path0;
+  try {
+    const said = await gitHubApp(s.env);
+    const calls = fs.readFileSync(log, 'utf8');
+    assert.match(calls, /gh auth setup-git/);
+    assert.match(calls, /git config --global user\.name room\[bot\]/);
+    assert.match(said, /signed in as the App room\[bot\]/);
+    assert.match(said, /Dev and reviewer sessions have no GitHub login.*the dev token/);
+  } finally { process.env.PATH = path0; s.done(); }
 });

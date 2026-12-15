@@ -21,8 +21,8 @@
 //     That token, for the relay and for Leads, PMs and managers, has all the App's permissions. Devs and reviewers
 //     get two more tokens, each asked for with fewer permissions and only the repos in ROOM_REPOS, in their own gh
 //     folders (relay/gh-roles.ts, GH_CONFIG_DIR in relay/session-env.ts), made on the same clock. If one of those
-//     cannot be made, signIn throws after the relay's own token is written, and the old role token runs out
-//     within the hour, so a session fails closed. GITHUB_API_URL points the calls somewhere else, for tests.
+//     cannot be made, signIn still returns, with the reason in roleErrors, and the old role token runs out
+//     within the hour, so a session fails closed. signIn(env, 'roles') makes only the role tokens, for the retry. GITHUB_API_URL points the calls somewhere else, for tests.
 import crypto from 'crypto';
 import fs from 'fs';
 import http from 'http';
@@ -85,24 +85,29 @@ function giveGh(login, token, home?, folder?) {
   if (sessionUser.on()) { fs.chmodSync(dir, 0o755); fs.chmodSync(file, 0o644); }
 }
 
-async function signIn(env) {
+async function signIn(env, only?) {
   const base = env.GITHUB_API_URL || API;
   const appJwt = jwt(env.GITHUB_APP_ID, keyOf(env));
   const app = await api('GET', '/app', 'Bearer ' + appJwt, undefined, base);
   const id = await installationOf(env, appJwt, base);
-  const tok = await api('POST', '/app/installations/' + id + '/access_tokens', 'Bearer ' + appJwt, undefined, base);
   const login = app.slug + '[bot]';
-  const bot = await api('GET', '/users/' + encodeURIComponent(login), 'Bearer ' + tok.token, undefined, base);
-  giveGh(login, tok.token);
-  const repositories = roles.repoNames(env);
+  let botId = null, expiresAt = null;
+  if (only !== 'roles') {
+    const tok = await api('POST', '/app/installations/' + id + '/access_tokens', 'Bearer ' + appJwt, undefined, base);
+    const bot = await api('GET', '/users/' + encodeURIComponent(login), 'Bearer ' + tok.token, undefined, base);
+    giveGh(login, tok.token);
+    botId = bot.id; expiresAt = tok.expires_at;
+  }
+  const repositories = roles.repoNames(env), roleErrors: string[] = [];
   for (const role of roles.ROLES) {
     const body: Record<string, any> = { permissions: roles.PERMISSIONS[role] };
     if (repositories.length) body.repositories = repositories;
-    let narrow;
-    try { narrow = await api('POST', '/app/installations/' + id + '/access_tokens', 'Bearer ' + appJwt, body, base); } catch (e) { throw new Error('the ' + role + ' token: ' + e.message); }
-    giveGh(login, narrow.token, undefined, roles.dirOf(role, env));
+    try {
+      const narrow = await api('POST', '/app/installations/' + id + '/access_tokens', 'Bearer ' + appJwt, body, base);
+      giveGh(login, narrow.token, undefined, roles.dirOf(role, env));
+    } catch (e) { roleErrors.push('the ' + role + ' token: ' + e.message); }
   }
-  return { login, botId: bot.id, expiresAt: tok.expires_at, app: app.slug };
+  return { login, botId, expiresAt, app: app.slug, roleErrors };
 }
 
 function manifest(name, redirect, workflows) {
