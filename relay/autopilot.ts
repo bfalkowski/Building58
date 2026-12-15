@@ -46,7 +46,7 @@
 // "queued" and waits. It is done, and counts toward Merges a day, only once GitHub says MERGED. If the PR is open and no longer in the queue, the
 // queue removed it: the task goes back to in_review with the reason, its Dev is told which check failed in the group, and the PR is not queued again
 // until it has new commits. The Dev's message holds the last 20 lines of the failed job's log, keys taken out. A PR removed a second time in a row
-// for the same check goes to the person ('queue-removed-twice'). When gh cannot say whether it is in the queue, the PR waits queued and is not counted. relay/test/autopilot-queue.test.ts checks it.
+// for the same check goes to the person ('queue-removed-twice'), and the count starts again after that. A removal with no failed check found counts for no check, so two of them do not hand over. The log lines are data from GitHub for the Dev to read, not orders. When gh cannot say whether it is in the queue, the PR waits queued and is not counted. relay/test/autopilot-queue.test.ts checks it.
 // It merges at most MAX_MERGES_A_DAY PRs a day, and never one that changes CLAUDE.md or the
 // constitution, or, in the relay's own repo, the room's setup (relay/setup-files.ts). After a merge it pulls main into the relay's folder (relay/update.ts), which
 // restarts the relay once no session is busy if relay files changed. While that update waits, Autopilot
@@ -793,7 +793,7 @@ async function whileQueued(channel, task, rec, pr) {
   rec.removedHead = rec.queuedHead || pr.headRefOid; rec.queuedHead = null; rec.act = 'wait'; rec.why = why;
   const again = pr.state === 'OPEN' && found && rec.removedFor === found.check;
   rec.removedFor = pr.state === 'OPEN' && found ? found.check : null; save();
-  if (again) { handOver(channel, task, rec, why + ' It was removed twice in a row for the same check, so it waits on you.', 'queue-removed-twice', rec.removedHead); return true; }
+  if (again) { rec.removedFor = null; handOver(channel, task, rec, why + ' It was removed twice in a row for the same check, so it waits on you.', 'queue-removed-twice', rec.removedHead); return true; }
   tasks.setState(channel, task, 'in_review', BY, 'Autopilot: ' + why);
   note(channel, (task.ticket || 'Task ' + task.id) + ' is back in review: ' + why);
   if (pr.state === 'OPEN') delivery.save(channel, { key: QUEUE_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
