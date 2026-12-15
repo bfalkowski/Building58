@@ -344,6 +344,27 @@
  },
  {
   "section": "routes",
+  "name": "listLessons",
+  "method": "GET",
+  "path": "/channels/{channel}/lessons",
+  "about": "The room's lessons: a lesson holds a mistake until a relay check for it merges, and only the person makes a rule. Each has id, text, tier (rule or finding), repo (owner/name or all), roles (dev, reviewer, pm, lead or all), source (person or session), seen (each sighting: at, ticket, pr, quote), check (the ticket for the relay check, or null), cannotCheck and retired (at and reason, or null). Filters: ?repo=owner/name (that repo's and all), ?role=dev, ?tier=rule, ?retired=true|false, ?check=true|false or a ticket id; anything else is 400 bad_param. The relay key, and any session's token (ticket.ts lessons). Still answers while Use lessons is off. See Lessons."
+ },
+ {
+  "section": "routes",
+  "name": "addLesson",
+  "method": "POST",
+  "path": "/channels/{channel}/lessons",
+  "about": "Keeps a lesson: {\"text\", \"tier\", \"repo\", \"roles\", \"check\", \"ticket\", \"pr\", \"quote\"}. text is 1 to 300 characters. The person's tier rule is stored as a rule; a session's token always stores a finding, whatever tier it sends. The COO's and the security officer's tokens get 403, and the manager's too. The same text for the same repo as an open lesson adds a sighting to it and answers 200 with repeated true (201 for a new lesson). Text that looks like a key or a password is 400 holds_a_secret. 409 lessons_off while Use lessons is off, and nothing is written. See Lessons."
+ },
+ {
+  "section": "routes",
+  "name": "changeLesson",
+  "method": "PATCH",
+  "path": "/channels/{channel}/lessons/{id}",
+  "about": "Changes a lesson, as a new line in lessons.jsonl: any of text, tier, repo, roles, check (a ticket id or null), cannotCheck, seen ({\"ticket\", \"pr\", \"quote\"}, adds a sighting) and retire (a reason of 1 to 100 characters, which retires it). A field left out stays. Only the person's key: any session's token gets 403 person_only. 404 no_lesson for an unknown id, 409 retired for a retired lesson, 409 lessons_off while Use lessons is off. The relay itself retires a lesson with the reason \"check merged in ticket N\" when its check ticket is done; a rejected check ticket leaves it as it was. See Lessons."
+ },
+ {
+  "section": "routes",
   "name": "getSettings",
   "method": "GET",
   "path": "/channels/{channel}/settings",

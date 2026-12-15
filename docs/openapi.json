@@ -64,6 +64,10 @@
       "description": "What the manager notices about stuck work, and the limits he uses."
     },
     {
+      "name": "Lessons",
+      "description": "The room's record of its mistakes: lessons that hold a mistake until a relay check for it merges."
+    },
+    {
       "name": "Jams",
       "description": "The jam log: stalls the person fixed by hand, which the Metrics page counts."
     },
@@ -1782,6 +1786,154 @@
             "application/json": {
               "schema": {
                 "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/channels/{channel}/lessons": {
+      "get": {
+        "tags": [
+          "Lessons"
+        ],
+        "summary": "List lessons",
+        "description": "The room's lessons: a lesson holds a mistake until a relay check for it merges, and only the person makes a rule. Each has id, text, tier (rule or finding), repo (owner/name or all), roles (dev, reviewer, pm, lead or all), source (person or session), seen (each sighting: at, ticket, pr, quote), check (the ticket for the relay check, or null), cannotCheck and retired (at and reason, or null). Filters: ?repo=owner/name (that repo's and all), ?role=dev, ?tier=rule, ?retired=true|false, ?check=true|false or a ticket id; anything else is 400 bad_param. The relay key, and any session's token (ticket.ts lessons). Still answers while Use lessons is off. See Lessons.\n\nTokens: the relay key, and the token of any session, the COO, the security officer. A route a token reaches can still refuse it, as the description says.",
+        "operationId": "listLessons",
+        "x-tokens": [
+          "any session",
+          "the COO",
+          "the security officer"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Lessons"
+        ],
+        "summary": "Add lesson",
+        "description": "Keeps a lesson: {\"text\", \"tier\", \"repo\", \"roles\", \"check\", \"ticket\", \"pr\", \"quote\"}. text is 1 to 300 characters. The person's tier rule is stored as a rule; a session's token always stores a finding, whatever tier it sends. The COO's and the security officer's tokens get 403, and the manager's too. The same text for the same repo as an open lesson adds a sighting to it and answers 200 with repeated true (201 for a new lesson). Text that looks like a key or a password is 400 holds_a_secret. 409 lessons_off while Use lessons is off, and nothing is written. See Lessons.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.",
+        "operationId": "addLesson",
+        "x-tokens": [
+          "any session"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonOne"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLesson"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/channels/{channel}/lessons/{id}": {
+      "patch": {
+        "tags": [
+          "Lessons"
+        ],
+        "summary": "Change lesson",
+        "description": "Changes a lesson, as a new line in lessons.jsonl: any of text, tier, repo, roles, check (a ticket id or null), cannotCheck, seen ({\"ticket\", \"pr\", \"quote\"}, adds a sighting) and retire (a reason of 1 to 100 characters, which retires it). A field left out stays. Only the person's key: any session's token gets 403 person_only. 404 no_lesson for an unknown id, 409 retired for a retired lesson, 409 lessons_off while Use lessons is off. The relay itself retires a lesson with the reason \"check merged in ticket N\" when its check ticket is done; a rejected check ticket leaves it as it was. See Lessons.\n\nTokens: the relay key only.",
+        "operationId": "changeLesson",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonOne"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The lesson's id, such as L-3.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LessonChange"
               }
             }
           }
@@ -6888,6 +7040,309 @@
           "ok",
           "range",
           "jams"
+        ],
+        "additionalProperties": true
+      },
+      "NewLesson": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "One line: the mistake, and what to do instead."
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "rule",
+              "finding"
+            ],
+            "description": "Optional: finding by default. A session's lesson is always a finding; only the person makes a rule."
+          },
+          "repo": {
+            "type": "string",
+            "maxLength": 201,
+            "description": "Optional: owner/name, or all (the default)."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "dev",
+                "reviewer",
+                "pm",
+                "lead",
+                "all"
+              ]
+            }
+          },
+          "check": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Optional: the ticket for the relay check that would enforce it."
+          },
+          "ticket": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Optional: the ticket where the mistake was seen."
+          },
+          "pr": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Optional: the PR where the mistake was seen."
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Optional: the words it came from."
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": true,
+        "examples": [
+          {
+            "text": "Run bun run lint before the push.",
+            "roles": [
+              "dev"
+            ],
+            "ticket": "T-5",
+            "quote": "lint failed in CI"
+          }
+        ]
+      },
+      "LessonChange": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "rule",
+              "finding"
+            ]
+          },
+          "repo": {
+            "type": "string",
+            "maxLength": 201
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "dev",
+                "reviewer",
+                "pm",
+                "lead",
+                "all"
+              ]
+            }
+          },
+          "check": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64
+          },
+          "cannotCheck": {
+            "type": "boolean"
+          },
+          "seen": {
+            "type": "object",
+            "properties": {
+              "ticket": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "pr": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "quote": {
+                "type": "string",
+                "maxLength": 300
+              }
+            },
+            "required": [],
+            "additionalProperties": true
+          },
+          "retire": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The reason the lesson is retired."
+          }
+        },
+        "required": [],
+        "additionalProperties": true,
+        "examples": [
+          {
+            "tier": "rule",
+            "check": "T-9"
+          }
+        ]
+      },
+      "Lesson": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "rule",
+              "finding"
+            ]
+          },
+          "repo": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "person",
+              "session"
+            ]
+          },
+          "seen": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "ticket": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "pr": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "quote": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "at"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "check": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cannotCheck": {
+            "type": "boolean"
+          },
+          "retired": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "at",
+              "reason"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "tier",
+          "repo",
+          "roles",
+          "source",
+          "seen",
+          "check",
+          "cannotCheck",
+          "retired"
+        ],
+        "additionalProperties": true
+      },
+      "LessonOne": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "lesson": {
+            "$ref": "#/components/schemas/Lesson"
+          },
+          "repeated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "lesson"
+        ],
+        "additionalProperties": true
+      },
+      "LessonList": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "file": {
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "lessons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Lesson"
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "lessons"
         ],
         "additionalProperties": true
       },

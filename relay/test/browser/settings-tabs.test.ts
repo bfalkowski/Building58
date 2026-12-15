@@ -108,3 +108,20 @@ pageTest('the arrow keys move between tabs, the last tab is kept, and a narrow w
   assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scroll');
   assert.deepStrictEqual(p.errors, []);
 });
+
+pageTest('the Lessons tab shows Use lessons on by default, and turning it off is kept', get, async (p) => {
+  await p.open();
+  await openSettings(p);
+  const page = p.page;
+  await page.click('#set-tab-lessons');
+  const box = page.locator('#set-cfg-lessons .set-row', { hasText: 'Use lessons' }).locator('input[type="checkbox"]');
+  await box.waitFor();
+  assert.strictEqual(await box.isChecked(), true, 'on by default');
+  assert.strictEqual(await page.locator('#set-tab-lessons .set-count').isVisible(), false, 'the default is not a change');
+  await box.uncheck();
+  await page.waitForFunction(() => document.querySelector('#set-tab-lessons .set-count').textContent === '1');
+  assert.strictEqual((await o.R.call('GET', '/settings')).body.settings.find((s) => s.name === 'lessons').value, false);
+  assert.strictEqual((await o.R.call('POST', '/lessons', { text: 'A lesson.' })).body.error, 'lessons_off');
+  await o.R.call('POST', '/settings', { reset: ['lessons'] });
+  assert.deepStrictEqual(p.errors, []);
+});

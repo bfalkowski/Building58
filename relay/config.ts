@@ -12,6 +12,7 @@ const TABS = [
   { id: 'roles', label: 'Roles', about: 'Models, skills, the PM and the officers.' },
   { id: 'room', label: 'Room', about: 'Sessions and updates.' },
   { id: 'chat', label: 'Chat', about: 'Channels and huddles.' },
+  { id: 'lessons', label: 'Lessons', about: 'What the room learned from its mistakes.' },
   { id: 'advanced', label: 'Advanced', about: 'How often the relay checks GitHub and the Lead.' },
   { id: 'about', label: 'About this room', about: 'What the room runs: code, image, runtime, limits. Read only.' }
 ];
@@ -33,6 +34,8 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'The most often an update restarts the relay before the room is quiet. A merge that comes in sooner waits for this time to pass, and goes in with the other merges since, in one restart. A restart at a quiet moment is never held back by this.' },
   { name: 'stallMinutes', group: 'Work', tab: 'room', label: 'A session is stuck after', unit: 'minutes', env: 'RELAY_STALL_MS', scale: 1 / 60000, def: 30, min: 5, max: 600,
     what: 'A session in a turn that sends no hook and prints nothing for this long is stuck. If it still prints, it is quiet instead, since Claude Code\'s spinner prints while it thinks. The Floor, Autopilot and the COO all use this time (relay/liveness.ts).' },
+  { name: 'lessons', group: 'Lessons', tab: 'lessons', label: 'Use lessons', kind: 'bool', env: 'RELAY_LESSONS', def: true,
+    what: 'The room keeps a record of its mistakes: a lesson holds a mistake until a relay check for it merges, and only the person makes a rule. Off: no lesson is written and none goes into a brief, and POST and PATCH on /lessons answer 409 lessons_off. The list still shows.' },
   { name: 'keepAwake', group: 'Work', tab: 'room', label: 'Keep the computer awake', kind: 'bool', env: 'RELAY_KEEP_AWAKE', def: true,
     what: 'While a task is building, has changes requested or is in review with its worker session running, or Autopilot is on, the relay keeps the Mac from sleeping, with its own caffeinate tool. It stops when the room has no work left, and when the relay stops. After the Mac wakes from a sleep, each session whose turn the sleep cut off is told once to carry on. The display may still sleep. On a computer that is not a Mac, this does nothing.' },
   { name: 'games', group: 'Work', tab: 'room', label: 'Games', kind: 'bool', env: 'RELAY_GAMES', def: false,
