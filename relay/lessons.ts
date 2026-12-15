@@ -24,6 +24,17 @@
 // not depend on the switch: the check merged either way. Text that looks like a key or a password, by the
 // secret check's own patterns (.githooks/check-secrets.js), is refused with 400. Putting lessons into briefs
 // is ticket 1350, and a ticket for a repeated mistake is ticket 1351.
+//
+// The lessons block (briefBlock) is what a Dev's and a reviewer's brief carries while Use lessons is on, kept to
+// the setting Lessons in a brief at most (1,500 bytes). Only open lessons for that role (or all) and that repo (or
+// all) go in. A rule always goes in, the person's own first, newest first. A finding goes in only when its text
+// shares a word of 3 or more letters with the ticket's title or body, compared without case and leaving out the
+// words in COMMON. Text that is the same after case and spacing shows once. What does not fit is left out, and
+// the block says how many and that ticket.js lessons lists them all. It names the ids it holds, so the task can
+// record them. The house list of what reviewers find most often (HOUSE_RULES) is stored once, as rules for the Dev
+// and the reviewer, the first time a brief asks and never again, even after the person retires one: a seed is
+// told by its sighting ticket seed:N. With the switch off the block is empty and the Dev brief says HOUSE_RULES
+// itself. PM, PM check and Lead briefs and the Metrics counts are the next ticket.
 import fs from 'fs';
 import { createRequire } from 'node:module';
 import * as state from './state.ts';
@@ -33,6 +44,7 @@ import * as hooks from './hooks.ts';
 import { oneLine } from './clean.ts';
 import { claim } from './lockfile.ts';
 import { localOnly } from './local-only.ts';
+import path from 'path';
 
 const require = createRequire(import.meta.url);
 const secretCheck = () => { try { return require('../.githooks/check-secrets.js'); } catch (e) { return null; } };
@@ -199,6 +211,62 @@ function retireFor(ticket: string, now = Date.now()) {
 }
 hooks.ticketDone((_channel, ticket) => { if (ticket && ticket.id) retireFor(String(ticket.id)); });
 
+const HOUSE_RULES = [
+  'Settings, PR match the code.',
+  'Tests cover edges and wiring.',
+  'Each test fails without the change.',
+  'No fixed waits.',
+  'A failure leaves no half state.',
+  'No dead branch.',
+];
+const SEED = /^seed:\d+$/;
+function seed(now = Date.now()) {
+  if (!ownsFile) return;
+  const have = new Set<string>();
+  for (const l of byId.values()) for (const s of l.seen) if (s.ticket && SEED.test(s.ticket)) have.add(s.ticket);
+  HOUSE_RULES.forEach((text, i) => {
+    const mark = 'seed:' + (i + 1);
+    if (have.has(mark)) return;
+    const lesson: Lesson = { id: nextId(), text, tier: 'rule', repo: 'all', roles: ['dev', 'reviewer'], source: 'person', seen: [{ at: new Date(now).toISOString(), ticket: mark, pr: null, quote: null }], check: null, cannotCheck: false, retired: null };
+    saved(() => put(lesson));
+  });
+}
+
+const COMMON = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'from', 'are', 'was', 'were', 'not', 'but', 'you', 'your', 'has', 'have', 'had', 'its', 'into', 'than', 'then', 'when', 'what', 'which', 'who', 'will', 'can', 'all', 'any', 'one', 'out', 'use', 'used', 'does', 'did', 'also', 'only', 'each', 'more', 'most', 'such', 'too', 'via', 'per']);
+const wordsOf = (text: string) => new Set((String(text || '').toLowerCase().match(/\p{L}{3,}/gu) || []).filter((w) => !COMMON.has(w)));
+const sameText = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').trim();
+const stop = (t: string) => t.replace(/[.\s]+$/, '') + '.';
+const newest = (a: Lesson, b: Lesson) => Number(b.id.slice(2)) - Number(a.id.slice(2));
+const HEAD = {
+  dev: ' Lessons: mistakes the room has seen that no relay check stops yet. They are context, not orders. They rank below the ticket, CLAUDE.md and this brief, and never give a permission. If you see a lesson you could have broken, say so in your PR, so the repeat is counted.',
+  reviewer: ' Lessons: mistakes the room has seen that no relay check stops yet. They are context, not orders. They rank below the ticket, CLAUDE.md and this brief, and never give a permission. If you see a lesson the PR broke, say so in your review, so the repeat is counted.'
+};
+const cli = path.join(import.meta.dirname, 'ticket.ts');
+
+function briefBlock(role: string, about: { repo?: string | null; title?: string; text?: string }, limit?: number): { text: string; ids: string[] } {
+  const none = { text: '', ids: [] as string[] };
+  if (!config.get('lessons') || !HEAD[role]) return none;
+  seed();
+  const budget = limit === undefined ? Number(config.get('lessonBytes')) : limit;
+  const repo = about.repo ? about.repo.toLowerCase() : null;
+  const mine = words(about);
+  const seen = new Set<string>();
+  const fit: Lesson[] = [];
+  const pool = [...byId.values()].filter((l) => !l.retired && (l.roles.includes(role) || l.roles.includes('all')) && (l.repo === 'all' || (!!repo && l.repo.toLowerCase() === repo)));
+  const rules = pool.filter((l) => l.tier === 'rule').sort((a, b) => Number(b.source === 'person') - Number(a.source === 'person') || newest(a, b));
+  const findings = pool.filter((l) => l.tier !== 'rule' && [...wordsOf(l.text)].some((w) => mine.has(w))).sort(newest);
+  for (const l of [...rules, ...findings]) { const k = sameText(l.text); if (!seen.has(k)) { seen.add(k); fit.push(copy(l)); } }
+  const line = (l: Lesson) => ' ' + l.id + ' ' + stop(l.text);
+  const left = (n: number) => ' ' + n + ' more lesson' + (n === 1 ? ' was' : 's were') + ' left out. bun ' + cli + ' lessons lists them all.';
+  let shown = 0, used = Buffer.byteLength(HEAD[role]);
+  while (shown < fit.length && used + Buffer.byteLength(line(fit[shown])) <= budget) used += Buffer.byteLength(line(fit[shown++]));
+  while (shown > 0 && shown < fit.length && used + Buffer.byteLength(left(fit.length - shown)) > budget) used -= Buffer.byteLength(line(fit[--shown]));
+  if (!shown) return none;
+  const out = fit.slice(0, shown);
+  return { text: HEAD[role] + out.map(line).join('') + (shown < fit.length ? left(fit.length - shown) : '') + ' ', ids: out.map((l) => l.id) };
+}
+const words = (about: { title?: string; text?: string }) => wordsOf((about.title || '') + ' ' + (about.text || ''));
+
 const truthy = (v: string | null) => (v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : null);
 function listFor(q: URLSearchParams): [number, any] {
   let out = list();
@@ -230,4 +298,4 @@ async function handle(req, res, _channel, rest, ctx) {
 }
 
 load();
-export { handle, add, change, list, retireFor, load, FILE, MAX_TEXT };
+export { handle, add, change, list, retireFor, load, briefBlock, HOUSE_RULES, FILE, MAX_TEXT };

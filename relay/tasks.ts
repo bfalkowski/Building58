@@ -7,6 +7,9 @@
 // A task keeps its ticket's kind (task.kind, given by the ticket's Start in relay/tickets.ts). The brief of a bug, flaky
 // or jam task starts with tdd typed in and carries implement's lines (keep to the ticket, the full suite at the end, then the
 // code-review the relay waits for); any other kind starts with implement (relay/skills.ts, relay/test/fix-starts-with-tdd.test.ts).
+// While Use lessons is on, the brief carries the lessons block for the Dev role and the ticket's repo in the
+// place of the list of what reviewers find most often (relay/lessons.ts), and each block's lesson ids are kept
+// in task.lessonBriefs. With the switch off the brief carries that list as it was.
 // The brief's lint and test commands are bun run lint and bun run test: the room has no npm, and Bun runs any package.json script
 // (relay/test/brief-repo.test.ts).
 import crypto from 'crypto';
@@ -33,6 +36,8 @@ import * as autopilotModule from './autopilot.ts';
 import * as floorModule from './floor.ts';
 import * as prWatchModule from './pr-watch.ts';
 import * as checkoutsModule from './checkouts.ts';
+import * as lessonsModule from './lessons.ts';
+import { githubOf } from './github-repo.ts';
 
 const FILE = state.file('tasks.json', 'RELAY_TASKS_FILE');
 const STATES = ['building', 'in_review', 'queued', 'changes_requested', 'waiting_on_you', 'done'];
@@ -146,14 +151,14 @@ function lintLine(folder) {
   return ' Run bun run lint before you push, and do what its messages say.' + never;
 }
 
-const COMMON_FINDINGS = [
-  'Settings, PR match the code.',
-  'Tests cover edges and wiring.',
-  'Each test fails without the change.',
-  'No fixed waits.',
-  'A failure leaves no half state.',
-  'No dead branch.',
-];
+const MAX_LESSON_BRIEFS = 20;
+function lessonsOf(task) {
+  const got = lessonsModule.briefBlock('dev', { repo: githubOf(task.repo), title: task.title, text: task.brief });
+  if (got.ids.length) {
+    task.lessonBriefs = (task.lessonBriefs || []).concat({ at: now(), brief: 'dev', ids: got.ids }).slice(-MAX_LESSON_BRIEFS);
+  }
+  return got.text;
+}
 
 function briefing(task) {
   const brief = task.brief ? ' ' + task.brief : '';
@@ -177,7 +182,7 @@ function briefing(task) {
     ' If none is open, run bun ' + cli + ' create "' + WORDING_TICKET + '" --body - <<\'EOF\' with a body naming ' + (task.ticket ? 'this ticket, ' : '') + 'the PR and the exact change.' +
     ' If it says Already filed with (triage) or (ready), post on that ticket as above. If it says (started) or (rejected), file the change as its own ticket titled "' + WORDING_TICKET + ' for ' + (task.ticket || task.branch) + '", with --blocked-by and that ticket\'s id if it started.' +
     ' Only if the code cannot ship without the wording, because the constitution must describe what the code does, put it in this PR and say why there: the PR then waits on the person.';
-  const common = ' Check what reviewers find most often: ' + COMMON_FINDINGS.map((f, i) => (i + 1) + '. ' + f).join(' ');
+  const common = config.get('lessons') ? lessonsOf(task) : ' Check what reviewers find most often: ' + lessonsModule.HOUSE_RULES.map((f, i) => (i + 1) + '. ' + f).join(' ');
   const bake = task.ticket ? ' If your change adds, moves or removes a solid part of the main floor, it needs a Blender bake no session can run (office/baked/README.md). Before you build, run bun ' + cli + ' post ' + task.ticket + ' with a text in single quotes that starts with @Lead and says the ticket needs a bake. Start the PR body with "Needs a bake".' : '';
   const notHere = ' File work your PR calls "not here" or "needs its own ticket" first, and link it. Write "part N of M" in a split PR\'s title.';
   const already = task.ticket ? ' If the work of this ticket is already on ' + task.base + ', do not ask the person or open a PR. Find the commit that did it, run the test that proves it, and run bun ' + cli + ' not-needed ' + task.ticket + ' --commit <sha> --why \'one line\'. The relay checks the commit is on ' + task.base + ' and asks the person to approve closing the ticket.' : '';
@@ -561,4 +566,4 @@ const channels = () => Object.keys(store);
 
 const linking = (channel, task) => hooking.has(channel + '/' + task.id);
 const busy = () => [...creating.values()].reduce((a, b) => a + b, 0);
-export { COMMON_FINDINGS, briefing, begin, followAll, findPrs, handle, checkRemote, askRemote, noteHook, headOf, linking, noteMerged, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, pipelineOf, busy, building, leadRefusal, list, ofTicket, workOf, mainCheckout, writeStubEnv, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, onRemove, wipLimit, WORKTREES, STATES };
+export { briefing, begin, followAll, findPrs, handle, checkRemote, askRemote, noteHook, headOf, linking, noteMerged, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, pipelineOf, busy, building, leadRefusal, list, ofTicket, workOf, mainCheckout, writeStubEnv, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, onRemove, wipLimit, WORKTREES, STATES };
