@@ -1,7 +1,9 @@
 // The manager and the security officer start outside the relay's own folder (relay/seat-folder.ts), and
 // their settings deny Edit and Write under it. The briefs name the commands by full path, so they run from there.
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
+import { execFileSync } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
 import { relay, until } from './helpers.ts';
@@ -78,4 +80,44 @@ test('the Lead starts outside the relay\'s folder, with the wall, and keeps a re
   assert.ok(settings.permissions.deny.includes('Edit(/' + ROOT + '/**)'));
   assert.ok(settings.permissions.deny.includes('Write(/' + ROOT + '/**)'));
   assert.ok(!/ node relay\//.test(screen) && !/ bun relay\//.test(screen), 'no command relative to the relay\'s folder');
+});
+
+test('a reviewer\'s settings deny the Edit and Write tools everywhere', () => {
+  assert.deepStrictEqual(seat.deny('reviewer', '/tmp'), ['Edit', 'Write']);
+});
+
+test('a Dev\'s settings deny the main checkout, the other checkouts and the main .env, and leave its own checkout open', () => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seat-dev-')));
+  try {
+    const git = (cwd, ...a) => execFileSync('git', a, { cwd, stdio: 'ignore', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
+    const main = path.join(base, 'main'), mine = path.join(base, 'wt', 'mine'), other = path.join(base, 'wt', 'other');
+    fs.mkdirSync(main);
+    git(main, 'init', '-q'); git(main, 'commit', '-q', '--allow-empty', '-m', 'x');
+    git(main, 'worktree', 'add', '-q', '-b', 'a', mine);
+    git(main, 'worktree', 'add', '-q', '-b', 'b', other);
+    const rules = seat.deny('dev', mine);
+    for (const tool of ['Edit', 'Write']) {
+      assert.ok(rules.includes(tool + '(/' + main + '/**)'), 'main: ' + rules.join(' '));
+      assert.ok(rules.includes(tool + '(/' + other + '/**)'), 'other: ' + rules.join(' '));
+    }
+    assert.ok(rules.includes('Read(/' + main + '/.env)'));
+    assert.ok(!rules.some((r) => r.includes(mine)), 'its own checkout stays open: ' + rules.join(' '));
+    const later = path.join(base, 'wt', 'later');
+    git(main, 'worktree', 'add', '-q', '-b', 'c', later);
+    assert.ok(seat.deny('dev', mine).includes('Edit(/' + later + '/**)'), 'a checkout made before the start is covered');
+    assert.deepStrictEqual(seat.deny('dev', base), [], 'outside a repo there is nothing to name');
+    assert.deepStrictEqual(seat.deny('dev'), []);
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
+
+test('a Dev whose checkout is inside the main one keeps it open and still loses the .env', () => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seat-dev-')));
+  try {
+    const git = (cwd, ...a) => execFileSync('git', a, { cwd, stdio: 'ignore', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
+    git(base, 'init', '-q'); git(base, 'commit', '-q', '--allow-empty', '-m', 'x');
+    const mine = path.join(base, '.worktrees', 'mine');
+    git(base, 'worktree', 'add', '-q', '-b', 'a', mine);
+    const rules = seat.deny('dev', mine);
+    assert.deepStrictEqual(rules, ['Read(/' + base + '/.env)']);
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
