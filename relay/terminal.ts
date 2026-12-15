@@ -250,7 +250,7 @@ let closing = false, savedText = null;
 function keepOf(t) {
   return { sessionId: t.sessionId, seat: t.seat || undefined, who: t.who || undefined, talked: !!t.talked, cwd: t.cwd, from: t.from, title: t.title, customTitle: t.customTitle || undefined, task: t.task, role: t.role, pr: t.pr,
     lead: !!t.lead, standing: t.standing || undefined, board: !!t.board, merge: !!t.merge, starts: t.starts || 0, startsLeft: t.startsLeft || 0, owesBrief: !!t.owesBrief, owesPrompt: t.owesPrompt || undefined, reviewOf: t.reviewOf || undefined, round: t.round || undefined, posted: t.posted || undefined, cols: t.cols, rows: t.rows,
-    terminal: t.id, state: t.state, message: t.message || undefined, waitingAt: t.state === 'waiting' ? t.waitingAt : undefined, hooked: !!t.hooked, heard: !!t.heard, spoke: !!t.spoke, hookAt: t.hookAt || undefined, actAt: actTime.savedActAt(t) };
+    terminal: t.id, state: t.state, message: t.message || undefined, waitingAt: t.state === 'waiting' ? t.waitingAt : undefined, hooked: !!t.hooked, heard: !!t.heard, spoke: !!t.spoke, hookAt: t.hookAt || undefined, actAt: actTime.savedActAt(t), subagents: t.subagents };
 }
 const FAIL_WITHIN = 10 * 1000, MAX_TRIES = 3;
 const failed = new Map();
@@ -278,7 +278,7 @@ function failedIn(dir) {
 let restoring = null;
 function bringingBack(saved, fn) { restoring = saved; try { return fn(); } finally { restoring = null; } }
 
-const LAZY_KEYS = ['state', 'message', 'waitingAt', 'hookAt', 'actAt'];
+const LAZY_KEYS = ['state', 'message', 'waitingAt', 'hookAt', 'actAt', 'subagents'];
 const LAZY_MS = Number.isFinite(Number(process.env.RELAY_SESSIONS_SAVE_MS || 2000)) ? Math.max(0, Number(process.env.RELAY_SESSIONS_SAVE_MS || 2000)) : 2000;
 let savedSteady = null, lazyTimer = null;
 function saveSessions(now?) {
@@ -409,7 +409,7 @@ function start(channel, body, ctx, onExit?, own?): any {
   if (fresh) clearSavedGrants(channel);
   if (resume) forgetFailed(channel, resume);
   const talked = adopted ? !!adopted.talked : !!resume;
-  const t: Record<string, any> = { id, channel, cwd, from: body.from || null, title: body.title ? String(body.title).slice(0, 80) : null, task: body.task || null, role: body.role || null, pr: body.pr || null, token, lead, standing: !!(own && own.standing) || !!(kept && kept.standing), board, merge, starts, startsLeft, talked, spoke: adopted ? !!(adopted.spoke || adopted.talked) : talked, state: 'idle', message: null, drafting: false, sinceKey: null, screen: screens.open(cols, rows), shown: '', shownAt: 0, fed: 0, hiddenAt: 0, lastEnterAt: 0, lastActAt: Date.now(), lastOutAt: 0, tail: '', sessionId, startedAt: new Date().toISOString(), hooks: global ? 'global' : 'session', cols, rows,
+  const t: Record<string, any> = { id, channel, cwd, from: body.from || null, title: body.title ? String(body.title).slice(0, 80) : null, task: body.task || null, role: body.role || null, pr: body.pr || null, token, lead, standing: !!(own && own.standing) || !!(kept && kept.standing), board, merge, starts, startsLeft, talked, spoke: adopted ? !!(adopted.spoke || adopted.talked) : talked, subagents: adopted ? adopted.subagents : undefined, state: 'idle', message: null, drafting: false, sinceKey: null, screen: screens.open(cols, rows), shown: '', shownAt: 0, fed: 0, hiddenAt: 0, lastEnterAt: 0, lastActAt: Date.now(), lastOutAt: 0, tail: '', sessionId, startedAt: new Date().toISOString(), hooks: global ? 'global' : 'session', cols, rows,
     io: null, out: [], outSize: 0, viewers: new Set(), keySockets: new Set(), exited: false, exitCode: null, pendingOut: [], flush: null, reviewOf: (own && own.reviewOf) || null, round: (own && own.round) || null, posted: null, ending: null };
   if (restoring && resume && !adopted) { t.restoredAt = Date.now(); t.tries = restoring.tries || 0; }
   if (restoring) {
@@ -739,7 +739,7 @@ function noteHook(channel, ev) {
       const was = moved.sessionId;
       moved.sessionId = UUID.test(ev.full_session_id || '') ? ev.full_session_id : sid; moved.talked = ev.source === 'resume' || (ev.source === 'compact' && moved.sessionId === was && moved.talked); if (!moved.task && !moved.role && !(ev.source === 'compact' && moved.sessionId === was)) moved.title = null;
       if ((moved.board || moved.starts || moved.merge) && moved.sessionId !== was) { try { clearSavedGrants(channel); } catch (e) { console.error('Could not save the Lead: ' + e.message); } }
-      if (moved.sessionId !== was) { moved.state = 'idle'; moved.message = null; moved.customTitle = null; }
+      if (moved.sessionId !== was) { moved.state = 'idle'; moved.message = null; moved.customTitle = null; subagents.clear(moved); }
       if (moved.who && hooks.sessionNamed.fn) hooks.sessionNamed.fn(channel, moved);
       if (moved.sessionId !== was) for (const fn of movers) { try { fn(channel, moved, was); } catch (e) { console.error('Could not follow a new session: ' + e.message); } }
       if (moved.lead && (moved.sessionId !== was || ev.source === 'compact')) briefLead(channel, moved);
@@ -753,6 +753,10 @@ function noteHook(channel, ev) {
   t.hooked = true; t.lastActAt = Date.now();
   if (ev.title && !t.task && !t.role) t.title = ev.title;
   if (typeof ev.customTitle === 'string') t.customTitle = customTitleOf(ev.customTitle);
+  if (name === 'SubagentStart') subagents.noteStart(t, ev, Date.now());
+  else if (name === 'SubagentStop') subagents.noteStop(t, ev);
+  else if (name === 'SessionEnd') subagents.clear(t);
+  else if (ev.agent_id) subagents.noteActivity(t, ev, Date.now());
   if (name === 'UserPromptSubmit') { t.talked = t.spoke = t.heard = true; t.denied = null; }
   if (name === 'PermissionDenied' && ev.denied) t.denied = { tool: String(ev.denied.tool || ''), command: String(ev.denied.command || ''), reason: String(ev.denied.reason || ''), at: Date.now() };
   if (['PreToolUse', 'PostToolUse', 'Stop'].includes(name)) t.talked = t.spoke = true;
@@ -772,6 +776,7 @@ function noteHook(channel, ev) {
 import * as leadRefresh from './lead-refresh.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
+import * as subagents from './subagents.ts';
 const refreshView = (t) => t && { lead: !!t.lead, running: !t.exited && !t.stopped, state: t.state, owesBrief: !!t.owesBrief, sessionId: t.sessionId };
 let refreshRuns = 0;
 const NOT_NOW = { paused: 'The room is paused. Resume it first.', typing: 'You have text typed in the Lead\'s prompt. Send it or clear it first.', menu: 'A menu is open in the Lead\'s session. Close it first.', no_hooks: 'No hooks reach this relay from the Lead, so it cannot tell when a turn ends.', settling: 'The Lead\'s screen is still changing. Try again in a few seconds.', working: 'The Lead is busy. Try again when its turn ends.' };
