@@ -18,6 +18,8 @@
 // key says which problem it is, so a problem that lasts is one problem: the same key on the next look is the
 // same finding. reason is the full words for Activity and the ticket, say is the short line in the manager's bubble.
 
+import { classify } from './ci-conclusion.ts';
+
 const minutes = (ms) => Math.max(1, Math.round(ms / 60000));
 const who = (t) => t.ticket || 'Task ' + t.id;
 const finding = (key, kind, t, reason, say, about?) => ({
@@ -81,8 +83,7 @@ function findings(board) {
   return [].concat(quiet(board).filter((f) => !heldTasks.has(f.task)), checks(board), unbriefed(board), held, handoffs(board), skipped(board));
 }
 
-const PASSED = ['SUCCESS', 'SKIPPED', 'NEUTRAL'];
-const green = (rollup, failing, head) => !!head && failing === 0 && rollup.length > 0 && rollup.every((x) => PASSED.includes(String(x.conclusion || x.state || '').toUpperCase()));
+const green = (rollup, failing, head) => !!head && failing === 0 && rollup.length > 0 && rollup.every((x) => ['pass', 'skipped'].includes(classify(x)));
 const DONE_WORDS = (ids) => (ids.length === 1 ? ids[0] + ' is done' : ids.join(', ') + ' are done');
 function whyCleared(board, a) {
   const named = a.alert, done = new Set(board.done || []), tasksNamed = named.tasks || [];

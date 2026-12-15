@@ -9,6 +9,7 @@
   const COLUMNS = [
     { id: 'triage', label: 'Triage', holds: ['triage'] },
     { id: 'ready', label: 'Ready', holds: ['ready'] },
+    { id: 'parked', label: 'Parked', holds: ['parked'] },
     { id: 'building', label: 'Building', holds: ['building'] },
     { id: 'in_review', label: 'In review', holds: ['in_review', 'queued'] },
     { id: 'changes_requested', label: 'Changes requested', holds: ['changes_requested'] },

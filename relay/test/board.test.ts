@@ -19,6 +19,13 @@ test('Changes requested has its own column, apart from Building', () => {
   assert.strictEqual(columnOf(ticket({ status: 'started', task: { state: 'building' } })), 'building');
 });
 
+test('a parked ticket has its own column, apart from Ready', () => {
+  const { columnOf, COLUMNS } = model();
+  assert.ok(COLUMNS.some((c) => c.id === 'parked'));
+  assert.strictEqual(columnOf(ticket({ status: 'parked' })), 'parked');
+  assert.strictEqual(columnOf(ticket({ status: 'ready' })), 'ready');
+});
+
 test('each ticket lands in one column, or none if rejected', () => {
   const { columnOf } = model();
   assert.strictEqual(columnOf(ticket({ status: 'triage' })), 'triage');

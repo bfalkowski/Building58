@@ -25,7 +25,8 @@ test('a Dev that fixes only the PR body owes a follow-up review; a title edit ow
   sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
-  const started = async () => ((await R.call('GET', '/reviews')).body.prs[0] || {}).count;
+  const record = async () => (await R.call('GET', '/reviews')).body.prs[0] || {};
+  const started = async () => (await record()).count;
   const say = (s, event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
   const ticket = (await R.call('POST', '/tickets', { title: 'Make a.txt say hello', repo })).body.ticket;
   await R.call('POST', '/autopilot', { on: true, only: ticket.id });
@@ -44,6 +45,7 @@ test('a Dev that fixes only the PR body owes a follow-up review; a title edit ow
   const others = async () => (await terminals()).filter((y) => y.id !== dev.id);
   for (const y of await others()) await R.call('POST', '/terminals/' + y.id + '/stop', {});
   await until(async () => (await others()).length === 0, 'the reviewers to stop');
+  await until(async () => { const p = await record(); return p.head && !p.held && !p.pending && !p.waits && !p.failed; }, 'the review of the PR to settle: no review held back or waiting for a desk');
   const before = await started();
 
   const edit = (command) => say(dev, 'PostToolUse', { tool_name: 'Bash', cwd: wt, tool_input: { command }, tool_response: { stdout: PR + '\n' }, edited: /--body/.test(command) ? { pr: 7, repo: 'acme/widgets', marked: !/unmarked/.test(command) } : undefined });

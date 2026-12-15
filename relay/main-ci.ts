@@ -28,23 +28,22 @@ import * as tasksModule from './tasks.ts';
 
 import * as door from './gh.ts';
 import * as tasks from './tasks.ts';
+import { classifyWord } from './ci-conclusion.ts';
 import * as stuck from './stuck.ts';
 import * as updates from './updates.ts';
-const RED = ['FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE'];
-const OK = ['SUCCESS', 'SKIPPED', 'NEUTRAL'];
 const FIELDS = 'databaseId,workflowName,status,conclusion,url,headSha,event,createdAt';
 const up = (x) => String(x || '').toUpperCase();
 
 function stateOf(runs) {
   if (!Array.isArray(runs)) return { state: 'unknown', error: 'gh sent something unreadable' };
   const newest = new Map();
-  const done = runs.filter((r) => r && r.event === 'push' && up(r.status) === 'COMPLETED' && (RED.includes(up(r.conclusion)) || OK.includes(up(r.conclusion))))
+  const done = runs.filter((r) => r && r.event === 'push' && up(r.status) === 'COMPLETED' && ['fail', 'pass', 'skipped'].includes(classifyWord(r.conclusion)))
     .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
   for (const r of done) if (!newest.has(r.workflowName || '')) newest.set(r.workflowName || '', r);
   if (!newest.size) return { state: 'none' };
-  const failed = [...newest.values()].find((r) => RED.includes(up(r.conclusion)));
+  const failed = [...newest.values()].find((r) => classifyWord(r.conclusion) === 'fail');
   if (!failed) return { state: 'green', at: new Date(Math.max(...[...newest.values()].map((r) => Date.parse(r.createdAt) || 0)) || Date.now()).toISOString() };
-  return { state: 'red', run: { at: oneLine(failed.createdAt, 40), workflow: oneLine(failed.workflowName, 80) || 'CI', sha: oneLine(failed.headSha, 64), url: oneLine(failed.url, 300), conclusion: String(failed.conclusion || '').toLowerCase() } };
+  return { state: 'red', run: { at: oneLine(failed.createdAt, 40), workflow: oneLine(failed.workflowName, 80) || 'CI', sha: oneLine(failed.headSha, 64), url: oneLine(failed.url, 300), conclusion: oneLine(failed.conclusion, 40).toLowerCase() } };
 }
 
 const keyOf = (repo, branch) => repo + '\n' + branch;

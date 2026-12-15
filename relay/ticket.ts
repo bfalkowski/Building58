@@ -50,7 +50,7 @@
 // The Lead asks the relay how tired it is: how full its context is, from its status line (relay/lead-tired.ts):
 //   bun relay/ticket.ts tired
 // Only a session you made the Lead can also move things on the board:
-//   bun relay/ticket.ts move T-1 ready        (ready or rejected from Triage, rejected from Ready, triage from Rejected)
+//   bun relay/ticket.ts move T-1 ready        (ready or rejected from Triage, rejected from Ready, triage from Rejected; no session moves a ticket into or out of Parked)
 //   bun relay/ticket.ts move T-1 done https://github.com/owner/repo/pull/12
 //                                              (from Triage or Ready, for work that merged without a task)
 //   bun relay/ticket.ts tasks                 (every task's id, including those with no ticket)
@@ -210,7 +210,7 @@ async function main() {
   if (cmd === 'list') {
     const r = await (await fetch(URL_, { headers })).json();
     if (!r.ok) { console.error(r.message); return 1; }
-    for (const t of r.tickets) console.log(t.id + '  ' + t.status + '  ' + t.priority + '  ' + t.title + (t.kind ? '  (kind ' + t.kind + ')' : '') + (t.labels && t.labels.length ? '  (labels ' + t.labels.join(', ') + ')' : '') + (t.task ? '  (task ' + t.task.id + ', ' + t.task.state + ')' : '') + (t.orderedBy === 'you' ? '  (set by the person)' : '') + (t.heldBack ? '  (' + t.heldBack + ')' : ''));
+    for (const t of r.tickets) console.log(t.id + '  ' + t.status + '  ' + t.priority + '  ' + t.title + (t.kind ? '  (kind ' + t.kind + ')' : '') + (t.labels && t.labels.length ? '  (labels ' + t.labels.join(', ') + ')' : '') + (t.task ? '  (task ' + t.task.id + ', ' + t.task.state + ')' : '') + (t.orderedBy === 'you' ? '  (set by the person)' : '') + (t.heldBack ? '  (' + t.heldBack + ')' : '') + (t.status === 'parked' && t.parkedReason ? '  (parked: ' + t.parkedReason + ')' : ''));
     return 0;
   }
   if (cmd === 'show' && args[0]) {

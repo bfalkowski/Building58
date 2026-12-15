@@ -12,6 +12,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import * as terminal from './terminal.ts';
 import * as tasks from './tasks.ts';
+import { lookOf } from './ci-conclusion.ts';
 import * as delivery from './delivery.ts';
 import { livenessOf } from './liveness.ts';
 import * as autopilotModule from './autopilot.ts';
@@ -48,14 +49,7 @@ async function gitState(cwd) {
   const ahead = (head.match(/ahead (\d+)/) || [])[1];
   return { branch: branch.startsWith('HEAD ') ? null : branch, pushed: !!upstream, changed: files.length, ahead: Number(ahead) || 0 };
 }
-function pipelineOf(checks) {
-  const list = Array.isArray(checks) ? checks : [];
-  if (!list.length) return 'none';
-  const said = list.map((c) => String(c.conclusion || c.state || c.status || '').toUpperCase());
-  if (said.some((s) => ['FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE'].includes(s))) return 'failing';
-  if (said.some((s) => !['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(s))) return 'running';
-  return 'passing';
-}
+const pipelineOf = (checks) => { const look = lookOf(checks); return look === 'cancelled' ? 'failing' : look; };
 const NO_PR = /no pull requests found|no git remotes|none of the git remotes|not a git repository|no default remote/i;
 async function prOf(cwd, known) {
   if (!fs.existsSync(cwd)) return { failed: 'its folder is gone' };
@@ -313,4 +307,4 @@ async function handle(req, res, channel, rest, ctx) {
 
 const reportOfExport = (channel) => latest.get(channel) || null;
 const busyExport = () => open.size;
-export { needsOf, lineOf, waitingOn, handle, noteHook, reportOfExport as reportOf, busyExport as busy };
+export { pipelineOf, needsOf, lineOf, waitingOn, handle, noteHook, reportOfExport as reportOf, busyExport as busy };

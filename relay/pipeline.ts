@@ -22,10 +22,9 @@
 // that waits for a PR that is gone never starts.
 import * as config from './config.ts';
 import * as gh from './gh.ts';
+import { classify, isBad } from './ci-conclusion.ts';
 
 const CALM_MS = 10 * 60 * 1000;
-const OK = ['SUCCESS', 'SKIPPED', 'NEUTRAL'];
-const NOT_DONE = ['PENDING', 'EXPECTED', 'QUEUED', 'IN_PROGRESS', 'WAITING', 'REQUESTED'];
 
 function newestRuns(rollup) {
   const all = Array.isArray(rollup) ? rollup : [];
@@ -44,16 +43,14 @@ function newestRuns(rollup) {
 function stateOf(rollup) {
   const checks = newestRuns(rollup);
   if (!checks.length) return 'none';
-  const result = (c) => String(c.conclusion || c.state || '').toUpperCase();
-  if (checks.some((c) => result(c) && !OK.includes(result(c)) && !NOT_DONE.includes(result(c)))) return 'red';
-  if (checks.some((c) => (c.status && String(c.status).toUpperCase() !== 'COMPLETED' && !c.conclusion) || !OK.includes(result(c)))) return 'pending';
+  if (checks.some(isBad)) return 'red';
+  if (checks.some((c) => !['pass', 'skipped'].includes(classify(c)))) return 'pending';
   return 'green';
 }
 
-const BAD = ['FAILURE', 'ERROR', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'];
 const AGGREGATE = 'pipeline';
 function failingOf(rollup) {
-  return newestRuns(rollup).some((c) => BAD.includes(String(c.conclusion || c.state || '').toUpperCase()));
+  return newestRuns(rollup).some((c) => classify(c) === 'fail');
 }
 function hasAggregate(rollup) {
   return newestRuns(rollup).some((c) => String(c.name || c.context || '') === AGGREGATE);
@@ -61,8 +58,8 @@ function hasAggregate(rollup) {
 function failedOf(rollup) {
   const out = [];
   for (const c of newestRuns(rollup)) {
-    const result = String(c.conclusion || c.state || '').toUpperCase(), name = String(c.name || c.context || '').slice(0, 80);
-    if (name && name !== AGGREGATE && BAD.includes(result)) out.push({ name, url: String(c.detailsUrl || c.targetUrl || '').slice(0, 300) });
+    const name = String(c.name || c.context || '').slice(0, 80);
+    if (name && name !== AGGREGATE && classify(c) === 'fail') out.push({ name, url: String(c.detailsUrl || c.targetUrl || '').slice(0, 300) });
   }
   return out;
 }

@@ -39,7 +39,7 @@
 //              origin is that repo. A note from before that names a folder this computer does not have is
 //              read the same way, by the folder's name. A folder whose origin is not on GitHub is kept as
 //              a folder.
-//   status     triage, ready and started are the labels office:triage, office:ready, office:started.
+//   status     triage, ready, parked and started are the labels office:triage, office:ready, office:parked, office:started.
 //              done is closed as completed, and rejected is closed as not planned.
 //   priority   the label office:priority-high, -normal or -low
 //   blockedBy  GitHub's issue dependencies. A blocker that is not an issue in the repo stays in the note.
@@ -87,10 +87,10 @@ import path from 'path';
 import * as state from '../state.ts';
 import { likelyTwins } from '../ticket-twins.ts';
 
-const STATUS_LABELS = { triage: 'office:triage', ready: 'office:ready', started: 'office:started' };
+const STATUS_LABELS = { triage: 'office:triage', ready: 'office:ready', parked: 'office:parked', started: 'office:started' };
 const PRIORITIES = ['high', 'normal', 'low'];
 const KIND_PREFIX = 'kind:';
-const COLORS = { 'office:triage': 'fbca04', 'office:ready': '0e8a16', 'office:started': '1d76db', 'office:priority-high': 'd93f0b', 'office:priority-normal': 'c5def5', 'office:priority-low': 'ededed' };
+const COLORS = { 'office:triage': 'fbca04', 'office:ready': '0e8a16', 'office:parked': 'bfd4f2', 'office:started': '1d76db', 'office:priority-high': 'd93f0b', 'office:priority-normal': 'c5def5', 'office:priority-low': 'ededed' };
 const MAX_TITLE = 80, MAX_BODY = 8000;
 const LABEL_EXISTS = 422;
 const ISSUE_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+$/;
