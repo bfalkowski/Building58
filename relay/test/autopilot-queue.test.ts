@@ -96,9 +96,7 @@ function removals(rigged) {
   let n = 0;
   const push = async () => {
     const wt = (await taskOf()).worktree, origin = path.join(R.home, 'origin.git');
-    fs.writeFileSync(path.join(wt, 'b' + (++n) + '.txt'), 'more\n');
-    sh(wt, 'add', '.');
-    sh(wt, 'commit', '-qm', 'fix ' + n);
+    sh(wt, 'commit', '-q', '--allow-empty', '-m', 'fix ' + (++n));
     const head = sh(wt, 'rev-parse', 'HEAD');
     pushHead(wt, origin, 7);
     sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
