@@ -10,6 +10,9 @@
 // same pass also counts a Dev's failure modes (relay/trace-modes.ts), so a transcript is read once.
 // The names and skills it returns count a skill once per session (by its name after the last colon) when the seat
 // called it with the Skill tool, read its SKILL.md, or named it on a 'Skills run:' line of its own words or a command.
+// A session's subagents have their own transcripts in <session id>/subagents/agent-*.jsonl (Claude Code names that path as
+// agent_transcript_path on SubagentStop). Their requests count in tokens, usd and byModel under this session, each with its
+// own model, and not in steps or turns. byModel holds each model's tokens by kind (shared/prices.js), for pricing at read time.
 // turns counts the seat's prompts, the brief included, and not a tool result.
 import fs from 'fs';
 import os from 'os';
@@ -17,32 +20,9 @@ import path from 'path';
 import * as seatBoundary from './seat-boundary.ts';
 import * as skillSteps from './skill-steps.ts';
 import * as traceModes from './trace-modes.ts';
+import * as prices from './prices.ts';
 
-const PRICES = [
-  { model: 'claude-fable-5-1', input: 10, output: 50, cacheRead: 0.25 },
-  { model: 'claude-mythos-5-1', input: 10, output: 50, cacheRead: 0.25 },
-  { model: 'claude-fable-5', input: 10, output: 50, cacheRead: 1 },
-  { model: 'claude-mythos-5', input: 10, output: 50, cacheRead: 1 },
-  { model: 'claude-opus-5-5', input: 4, output: 20, cacheRead: 0.2 },
-  { model: 'claude-opus-5', input: 5, output: 25, cacheRead: 0.5 },
-  { model: 'claude-sonnet-5-5', input: 2, output: 10, cacheRead: 0.2 },
-  { model: 'claude-haiku-5-5', input: 0.1, output: 0.5, cacheRead: 0.01, over: { tokens: 100000, input: 0.5, output: 2.5, cacheRead: 0.05 } },
-];
-function priceOf(model) {
-  const id = String(model || '').toLowerCase();
-  let best = null;
-  for (const p of PRICES) if ((id === p.model || id.startsWith(p.model + '-') || id.startsWith(p.model + '[')) && (!best || p.model.length > best.model.length)) best = p;
-  return best;
-}
-function costOf(model, u) {
-  const p = priceOf(model);
-  if (!p) return null;
-  const write5 = u.cache_creation ? Number(u.cache_creation.ephemeral_5m_input_tokens) || 0 : Number(u.cache_creation_input_tokens) || 0;
-  const write1h = u.cache_creation ? Number(u.cache_creation.ephemeral_1h_input_tokens) || 0 : 0;
-  const input = Number(u.input_tokens) || 0, read = Number(u.cache_read_input_tokens) || 0, out = Number(u.output_tokens) || 0;
-  const r = p.over && input + read + write5 + write1h > p.over.tokens ? p.over : p;
-  return (input * r.input + write5 * r.input * 1.25 + write1h * r.input * 2 + read * r.cacheRead + out * r.output) / 1e6;
-}
+const { PRICES, priceOf, costOf } = prices;
 
 const STEP = { brief: 4000, prompt: 2000, says: 4000, runs: 1000, result: 1500 };
 const MAX_NAMES = 30;
@@ -58,9 +38,26 @@ function fileOf(cwd, sessionId, configDir?) {
   return path.join(configDir || path.join(os.homedir(), '.claude'), 'projects', seatBoundary.projectFolder(cwd), sessionId + '.jsonl');
 }
 
+function addSubagents(file, usageByMessage) {
+  const dir = path.join(file.replace(/\.jsonl$/, ''), 'subagents');
+  let names;
+  try { names = fs.readdirSync(dir).filter((n) => /^agent-[\w.-]+\.jsonl$/.test(n)).sort(); } catch (e) { return 0; }
+  for (const name of names) {
+    let text;
+    try { text = fs.readFileSync(path.join(dir, name), 'utf8'); } catch (e) { continue; }
+    for (const line of text.split('\n')) {
+      let e;
+      try { e = JSON.parse(line); } catch (err) { continue; }
+      const m = e && e.type === 'assistant' && e.message;
+      if (m && m.usage && m.model && m.model !== '<synthetic>') usageByMessage.set(name + ':' + (m.id || e.uuid || usageByMessage.size), [m.model, m.usage]);
+    }
+  }
+  return names.length;
+}
+
 function read(file, opts?) {
   const withSteps = !(opts && opts.steps === false), withCalls = !!(opts && opts.calls);
-  const out: Record<string, any> = { found: false, steps: [], truncated: false, worked: false, skills: 0, names: {}, events: [], first: '', tokens: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, usd: 0, unpriced: [], turns: 0 };
+  const out: Record<string, any> = { found: false, steps: [], truncated: false, worked: false, skills: 0, names: {}, events: [], first: '', tokens: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, usd: 0, unpriced: [], turns: 0, byModel: {}, subagents: 0 };
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return out; }
   out.found = true;
@@ -124,8 +121,10 @@ function read(file, opts?) {
       }
     }
   }
+  out.subagents = addSubagents(file, usageByMessage);
   const unpriced = new Set();
   for (const [model, u] of usageByMessage.values()) {
+    prices.addUsage(out.byModel, model, u);
     out.tokens.input += Number(u.input_tokens) || 0;
     out.tokens.cacheWrite += Number(u.cache_creation_input_tokens) || 0;
     out.tokens.cacheRead += Number(u.cache_read_input_tokens) || 0;

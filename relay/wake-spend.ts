@@ -2,7 +2,8 @@
 // Claude Code's transcript of a session holds each prompt and each model step. A turn is one prompt and the
 // steps after it, up to the next prompt. This file puts each step under the group of the prompt that started
 // its turn, from how the prompt starts.
-// It keeps counts and tokens only, never a prompt's text and never a dollar amount. A step's context is its input, cache write and cache read tokens.
+// It keeps counts and tokens only, never a prompt's text, and no price. A dollar figure is added at read time by
+// relay/metrics-plan.ts, from shared/prices.js and the models on a session's spend row, and a wake row has no model. A step's context is its input, cache write and cache read tokens.
 import fs from 'fs';
 import * as seatSteps from './seat-steps.ts';
 
