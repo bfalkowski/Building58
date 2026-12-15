@@ -19,6 +19,7 @@
 // next look sees the same key and does nothing. When the sign is gone, the key is forgotten, so a problem that comes
 // back is new, and it is a note on the open alert for that problem, not a second ticket. Answers only the room page on this computer, with the person's key.
 import * as state from './state.ts';
+import { classify, isBad } from './ci-conclusion.ts';
 import { oneLine, keepLines } from './clean.ts';
 import { claim } from './lockfile.ts';
 import * as plan from './manager-watch-plan.ts';
@@ -85,13 +86,13 @@ async function failedChecks(channel, task) {
   const present = new Set(((view && view.statusCheckRollup) || []).map(checkName));
   if (present.size) for (const name of Object.keys(mine)) if (head && !present.has(name)) delete mine[name];
   for (const check of (view && view.statusCheckRollup) || []) {
-    const name = checkName(check), result = String(check.conclusion || check.state || '').toUpperCase();
+    const name = checkName(check), result = classify(check);
     if (!name || !head) continue;
-    if (['FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED', 'STARTUP_FAILURE', 'ACTION_REQUIRED'].includes(result)) {
+    if (isBad(check)) {
       const heads = mine[name] || (mine[name] = []);
       if (!heads.includes(head)) heads.push(head);
       if (heads.length > MAX_FAILED_HEADS) heads.splice(0, heads.length - MAX_FAILED_HEADS);
-    } else if (result === 'SUCCESS') delete mine[name];
+    } else if (result === 'pass') delete mine[name];
   }
   const rollup = (view && view.statusCheckRollup) || [];
   return { failing: Object.entries<any>(mine).map(([name, heads]) => ({ name, heads: heads.length })), green: plan.green(rollup, Object.keys(mine).length, head) };

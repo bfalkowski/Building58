@@ -41,6 +41,7 @@ import * as tasks from './tasks.ts';
 
 const FILE = state.file('chat.json', 'RELAY_CHAT_FILE');
 import * as config from './config.ts';
+import { lookOf } from './ci-conclusion.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 const KEEP = () => config.get('chatKeep');
@@ -359,8 +360,7 @@ function reviewNews(channel, task, count) {
 async function prState(task) {
   try {
     const p = await gh.pr(task.pr, fs.existsSync(task.repo) ? task.repo : os.homedir()), checks = Array.isArray(p.statusCheckRollup) ? p.statusCheckRollup : [];
-    const said = checks.map((c) => String(c.conclusion || c.state || c.status || '').toUpperCase());
-    const pipeline = said.some((s) => ['FAILURE', 'ERROR', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'].includes(s)) ? 'failing' : 'other';
+    const pipeline = lookOf(checks) === 'failing' ? 'failing' : 'other';
     return { state: String(p.state || ''), pipeline, mergedAt: p.mergedAt || null };
   } catch (e) { return null; }
 }
