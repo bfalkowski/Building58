@@ -38,7 +38,7 @@ const inside = (base, p) => { const rel = path.relative(base, p); return rel ===
 function checkoutsOf(cwd) {
   try {
     const out = execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 });
-    return out.split('\n').filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9));
+    return out.split('\n\n').filter((b) => !/^prunable\b/m.test(b)).map((b) => /^worktree (.+)$/m.exec(b)).filter((m) => m && fs.existsSync(m[1])).map((m) => m[1]);
   } catch (e) { return []; }
 }
 function devDeny(cwd) {
