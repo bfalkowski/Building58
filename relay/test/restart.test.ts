@@ -394,7 +394,9 @@ test('a first prompt still waiting when the relay restarts goes in after it', as
   await sleep(2500);  // past the moment the screen settles
   await t.test('it waits at the question, saved with its session, and does not hold the update', async () => {
     assert.doesNotMatch(await R.screen(reviewer.id), /GOT\[Please review it/);
-    assert.strictEqual(saved(home).find((s) => s.sessionId === reviewer.sessionId).owesPrompt.split(' Mark each finding')[0], 'Please review it.', 'the brief, then the verdict ask that the route adds to a review of a PR');
+    const owed = saved(home).find((s) => s.sessionId === reviewer.sessionId).owesPrompt.split(' Mark each finding')[0];
+    assert.ok(owed.startsWith('Please review it. '), 'the brief, then what the checkout adds, then the verdict ask that the route adds to a review of a PR');
+    assert.match(owed, /This PR has no ticket/);
     assert.doesNotMatch(R.output(), /did not get its prompt/);
     const waitingOn = (await R.call('GET', '/update')).body.update.waitingOn.map((w) => w.terminal);
     assert.deepStrictEqual(waitingOn, [other.id]);
