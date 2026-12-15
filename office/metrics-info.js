@@ -213,9 +213,9 @@
     },
 
     'card:improving': {
-      measures: 'Whether the room is getting better: seven numbers (tickets merged, minutes to merge, review rounds per PR, fix-now findings per PR, merged on the first try, jams fixed by hand, times main went red), this week against the week before and the first week recorded.',
-      counted: 'From a row the relay keeps for each UTC day (relay/improving-plan.ts), never pruned. A week is the last 7 days. Counts (merged, jams, red main) show only when the week has all 7 days kept. First try is the share of merged PRs that took 1 review round. The verdict compares this week with the week before: better, worse or same.',
-      good: 'Each tile reads better, or the same when it is already low. The first week recorded stays as the baseline.',
+      measures: 'Whether the room is getting better: ten numbers (tickets merged, minutes to merge, review rounds per PR, fix-now findings per PR, merged on the first try, jams fixed by hand, times main went red, minutes building, minutes in review, PRs with no self-review), this week against the week before and the first week recorded.',
+      counted: 'From a row the relay keeps for each UTC day (relay/improving-plan.ts), never pruned, so a day recorded before a number existed has none of it. A week is the last 7 days. Counts show only when the week has all 7 days kept. First try is the share of merged PRs that took 1 review round. In review is the wait for a review plus the review. PRs with no self-review counts Dev PRs opened with no code-review run first. Missed by self-review counts fix-now findings on a ticket whose Dev ran it.',
+      good: 'Each tile reads better. Three have a target and a Moves line to copy: review rounds per PR at 1.3 or fewer (it was 2.1), merged on the first try over 60% (it was about 34%), and minutes in review at or under minutes building.',
       bad: 'Pick the tile that reads worse. Open its card (Review rounds per PR, Review findings by label, Stalls by kind) to find the cause, and file a ticket for it with a Moves line naming the tile.'
     },
     'card:moves': {
