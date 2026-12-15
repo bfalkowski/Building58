@@ -32,6 +32,7 @@ function tokenReaches(agent, method, rest, seat?) {
     (!proposer && method === 'POST' && /^\/tickets\/[\w-]{1,64}\/note$/.test(rest)) ||
     (agent.lead && method === 'POST' && rest === '/reviews/lead') ||
     (agent.lead && method === 'POST' && rest === '/autopilot/fix') ||
+    (agent.lead && agent.merge && method === 'POST' && rest === '/merge') ||
     ((agent.role === 'pm' || agent.lead) && method === 'POST' && rest === '/autopilot/gate') ||
     (method === 'POST' && rest === '/terminals/context') ||
     (method === 'POST' && rest === '/commands')))));
