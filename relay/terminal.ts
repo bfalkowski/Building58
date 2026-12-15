@@ -481,6 +481,7 @@ function start(channel, body, ctx, onExit?, own?): any {
     args.push('--settings', JSON.stringify(settings));
     const env = sessionEnv.build(process.env, {
       ...sessionEnv.slotGate(process.env, state.dir()),
+      ...sessionEnv.ghEnv(role, process.env),
       OFFICE_TERMINAL_ID: id,
       OFFICE_CHANNEL: channel,
       OFFICE_PANEL_CHANNEL: channel,
