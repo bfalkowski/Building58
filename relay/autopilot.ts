@@ -73,6 +73,7 @@ import { redMain } from './needs-you-plan.ts';
 import * as mainRed from './main-red.ts';
 import * as mainRedPlan from './main-red-plan.ts';
 import * as reviews from './reviews.ts';
+import * as selfReview from './self-review.ts';
 import * as mainMerge from './main-merge.ts';
 import * as owedFirst from './owed-first.ts';
 import * as prComments from './pr-comments.ts';
@@ -444,6 +445,7 @@ async function handBackWhenClear(channel, task) {
   if (!rec || !rec.handedOver || task.state !== 'waiting_on_you') return;
   const reason = handedReasonOf(rec);
   if (reason === 'work-left-out' && UNPUSHED.test(rec.handedOver)) return handBackWhenPushed(channel, task, rec);
+  if (reason === 'no-self-review') return handBackWhenReviewed(channel, task, rec);
   if (!plan.BACK_REASONS.includes(reason)) return;
   let pr;
   try { pr = await ghDoor.pr(task.pr, task.repo); } catch (e) { return; }
@@ -453,12 +455,22 @@ async function handBackWhenClear(channel, task) {
   const since = rec.verdicts.find((x) => Date.parse(x.at) > Date.parse(rec.handedOverAt) && postOf(channel, x));
   const why = plan.handedStillHolds({ reason, head: rec.handedOverHead, pr: { ...pr, url: task.pr }, devRunning: !!dev && !dev.exited, review: since ? since.kind : null });
   if (!why) return;
+  giveBack(channel, task, rec, why);
+}
+function giveBack(channel, task, rec, why) {
   const c = chOf(channel), s = c.stuck && c.stuck[task.id];
   if (s) delete c.stuck[task.id];
   dropHandOver(rec); save(); reviews.giveReview(channel, task.pr);
   stuckLog.clear(channel, 'pr ' + task.pr);
   tasks.setState(channel, task, (s && s.from) || 'in_review', BY, 'Autopilot: ' + why + ', so the task is back.');
   note(channel, (task.ticket || 'Task ' + task.id) + ' is back from Waiting on you: ' + why + '.');
+}
+async function handBackWhenReviewed(channel, task, rec) {
+  let pr;
+  try { pr = await ghDoor.pr(task.pr, task.repo); } catch (e) { return; }
+  if (!rec.handedOver || task.state !== 'waiting_on_you' || pr.state !== 'OPEN') return;
+  if (!reviews.selfReviewCalledSince(channel, task.pr, Date.parse(rec.handedOverAt))) return;
+  giveBack(channel, task, rec, 'its Dev ran the code-review after the hand-over');
 }
 const open = (channel, task) => mineTask(task) && task.state !== 'done' && !held(channel, task);
 let ticking = false, starting = false;
@@ -602,6 +614,10 @@ async function lookAt(channel, task) {
   if (d.act === 'merge') {
     const ex = await exhibitOf(task, pr);
     if (ex !== undefined) d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, ex, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)), pr.headRefOid, dev);
+  }
+  if (d.act === 'wait' && reviews.selfReviewOverdue(channel, task.pr, pr.headRefOid)) {
+    handOver(channel, task, rec, 'Its Dev has not run the code-review on its own diff in ' + Math.round(selfReview.HAND_OVER_MS / 60000) + ' minutes since the PR\'s head ' + pr.headRefOid.slice(0, 7) + ', so no review of PR ' + number(task.pr) + ' starts. Ask it to run mattpocock-skills:code-review. The task comes back by itself once it does.', 'no-self-review', pr.headRefOid);
+    return;
   }
   rec.why = d.why; rec.act = d.act;
   if (task.bringBack && !(d.act === 'bring-back' && d.for === 'fix')) { delete task.bringBack; tasks.save(); }
@@ -928,7 +944,7 @@ function stalled(channel) {
     const devBusy = dev && ['working', 'quiet', 'waiting', 'job'].includes(livenessOf(dev, Date.now()).state);
     const reviewers = reviewersOf(channel, task), idleReviewer = idleOnly(reviewers);
     const reviewing = reviewers.length > 0 && !idleReviewer;
-    const waitsOnCi = rec && (/CI|GitHub says|PRs today/.test(rec.why || '') || plan.waitsForExhibit(rec.why));
+    const waitsOnCi = rec && (/CI|GitHub says|PRs today/.test(rec.why || '') || plan.waitsForExhibit(rec.why) || (!!task.pr && reviews.selfReviewWaits(channel, task.pr)));
     const waitsForDesk = !!task.pr && !idleReviewer && reviews.owes(channel, task.pr);
     const stuck = plan.stalls({ devBusy, reviewing, waitsOnCi, waitsForDesk, waitsOnPerson: workflowPush.waits(channel, task.id), bringBack: !!task.bringBack });
     const key = channel + ' ' + task.id;

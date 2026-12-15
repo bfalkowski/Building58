@@ -282,16 +282,31 @@ function callsFile(file) {
   transcripts.set(file, { size: st.size, mtime: st.mtimeMs, calls });
   return calls;
 }
-function selfReviewHolds(channel, pr, rec, held, head, o: Record<string, any> = {}) {
+function selfReviewFacts(channel, pr, held, head, o: Record<string, any> = {}) {
   const dev = o.dev || (held.dev && terminal.find(channel, held.dev)) || devOf(channel, pr);
-  if (!dev || dev.exited || isReviewer(dev) || dev.role !== 'dev' || !head) return false;
+  if (!dev || dev.exited || isReviewer(dev) || dev.role !== 'dev' || !head) return null;
   const file = seatSteps.fileOf(dev.cwd, dev.sessionId, process.env.CLAUDE_CONFIG_DIR);
   const calls = file && callsFile(file);
-  if (!calls) return false;
-  const commitAt = o.commitAt === undefined ? ownCommitAt(held.from || dev.cwd, head) : o.commitAt;
+  if (!calls) return null;
+  return { dev, calls, idle: dev.state === 'idle', commitAt: o.commitAt === undefined ? ownCommitAt(held.from || dev.cwd, head) : o.commitAt };
+}
+function selfReviewOverdue(channel, pr, head, now = Date.now(), o: Record<string, any> = {}) {
+  const rec = recOf(channel, pr), f = rec && rec.selfReview && selfReviewFacts(channel, pr, rec.pending || rec.first || {}, head, o);
+  if (!f || !f.commitAt) return false;
+  return selfReview.overdue({ calls: f.calls, commitAt: f.commitAt, idle: f.idle, record: rec.selfReview, head, now, ms: o.ms });
+}
+function selfReviewCalledSince(channel, pr, at, o: Record<string, any> = {}) {
+  const rec = recOf(channel, pr), f = selfReviewFacts(channel, pr, (rec && (rec.pending || rec.first)) || {}, 'head', o);
+  return !!f && selfReview.calledSince({ calls: f.calls, at, idle: f.idle });
+}
+const selfReviewWaits = (channel, pr) => { const rec = recOf(channel, pr); return !!rec && !!rec.selfReview && !!devOf(channel, pr); };
+function selfReviewHolds(channel, pr, rec, held, head, o: Record<string, any> = {}) {
+  const f = selfReviewFacts(channel, pr, held, head, o);
+  if (!f) return false;
+  const { dev, calls, commitAt } = f;
   if (commitAt === undefined) { rec.why = selfReview.WAITING; return true; }
   if (!commitAt) return false;
-  const r = selfReview.check({ calls, commitAt, idle: dev.state === 'idle', record: rec.selfReview, head });
+  const r = selfReview.check({ calls, commitAt, idle: f.idle, record: rec.selfReview, head });
   if (r.ok) { if (rec.selfReview) { delete rec.selfReview; save(); } return false; }
   rec.why = selfReview.WAITING;
   if (r.type) {
@@ -711,4 +726,4 @@ function setSwitch(channel, k, on) {
 
 const coveredHeadExport = (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit);
 const ownChangedAtExport = (pr) => ownChanged.get(pr);
-export { devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, owedFollowUps, selfReviewHolds, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt };
+export { devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt };

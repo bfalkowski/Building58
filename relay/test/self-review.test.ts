@@ -147,3 +147,45 @@ test('passes() holds a green head with no call, types the skill once, and lets t
     assert.strictEqual(s.rec.why, null);
   } finally { [terminal.find] = was; fake('pipeline.ts', {}); delivery.drop('c', 'self-review ' + PR); }
 });
+
+const MIN = 60000;
+const overdueAt = (s, min, record, extra?) => selfReview.overdue({ calls: selfReview.callsOf(s), commitAt: T0, idle: true, record, head: 'h1', now: T0 + min * MIN, ...extra });
+
+test('1329: 30 minutes with no call hands the task over, 29 do not', () => {
+  const record = { head: 'h1', at: T0 };
+  assert.strictEqual(overdueAt(lines(says(1)), 29, record), false);
+  assert.strictEqual(overdueAt(lines(says(1)), 30, record), true);
+  assert.strictEqual(overdueAt(lines(says(1)), 29.99, record), false);
+  assert.strictEqual(overdueAt(lines(says(1)), 90, null), false, 'no hold on this head, nothing to hand over');
+  assert.strictEqual(overdueAt(lines(says(1)), 90, { head: 'old', at: T0 }), false, 'a hold on another head does not count');
+});
+
+test('1329: a call after the head\'s commit, before the hand-over, cancels it', () => {
+  assert.strictEqual(overdueAt(lines(says(1), call(20)), 31, { head: 'h1', at: T0 }), false);
+  assert.strictEqual(overdueAt(lines(call(-5), says(1)), 31, { head: 'h1', at: T0 }), true, 'a call before the commit does not count');
+  assert.strictEqual(overdueAt(lines(typed(20), says(21)), 31, { head: 'h1', at: T0 }), false, 'a typed command the Dev answered counts');
+  assert.strictEqual(overdueAt(lines(typed(20), says(21)), 31, { head: 'h1', at: T0 }, { idle: false }), true, 'not while the Dev is at work');
+});
+
+test('1329: a call after the hand-over returns the task, a call before it does not', () => {
+  const handedAt = T0 + 30 * MIN, calls = (s) => selfReview.callsOf(s);
+  assert.strictEqual(selfReview.calledSince({ calls: calls(lines(says(1), call(29))), at: handedAt, idle: true }), false);
+  assert.strictEqual(selfReview.calledSince({ calls: calls(lines(says(1), call(31))), at: handedAt, idle: true }), true);
+  assert.strictEqual(selfReview.calledSince({ calls: calls(lines(typed(31), says(32))), at: handedAt, idle: true }), true);
+  assert.strictEqual(selfReview.calledSince({ calls: calls(lines(typed(31))), at: handedAt, idle: true }), false);
+});
+
+test('1329: reviews reads the Dev\'s transcript for the hand-over and for the return', () => {
+  const s = setup(lines(says(1)));
+  s.rec.selfReview = { head: 'h1', at: T0 };
+  const o = { dev: s.dev, commitAt: T0, ms: undefined };
+  assert.strictEqual(reviews.selfReviewOverdue('c', PR, 'h1', T0 + 29 * MIN, o), false);
+  assert.strictEqual(reviews.selfReviewOverdue('c', PR, 'h1', T0 + 30 * MIN, o), true);
+  assert.strictEqual(reviews.selfReviewWaits('c', PR), false, 'no Dev running, so the stall check still applies');
+  assert.strictEqual(reviews.selfReviewCalledSince('c', PR, T0 + 30 * MIN, { dev: s.dev }), false);
+  fs.appendFileSync(seatSteps.fileOf(cwd, s.dev.sessionId, process.env.CLAUDE_CONFIG_DIR), '\n' + call(31));
+  assert.strictEqual(reviews.selfReviewCalledSince('c', PR, T0 + 30 * MIN, { dev: s.dev }), true);
+  assert.strictEqual(reviews.selfReviewOverdue('c', PR, 'h1', T0 + 40 * MIN, o), false, 'the call cancels it');
+  s.rec.selfReview = undefined;
+  assert.strictEqual(reviews.selfReviewWaits('c', PR), false);
+});

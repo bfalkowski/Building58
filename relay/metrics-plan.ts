@@ -115,7 +115,7 @@ function noteSkills(store, session, role, at, calls, steps?, ticket?, names?) {
   store.skills.push({ id, at, role, calls: n, names: by, steps: got || undefined, ticket: keep });
   return true;
 }
-function skillsOf(list, from) {
+function skillsOf(list, from, handed = new Set()) {
   const roles: Record<string, any> = {};
   for (const r of SKILL_ROLES) roles[r] = { sessions: 0, calls: 0 };
   const selfReview = { prs: 0, without: 0, share: null };
@@ -126,7 +126,7 @@ function skillsOf(list, from) {
     roles[x.role].sessions++; roles[x.role].calls += x.calls;
     for (const k of Object.keys(x.names || {})) skillSteps.bump(names[x.role], k, x.names[k]);
     if (x.role === 'dev' && x.steps) { owed.sessions++; if (x.steps.owes) { owed.owed++; if (x.steps.verify) owed.ran++; } }
-    if (x.steps && x.steps.pr) { selfReview.prs++; if (!x.steps.review) selfReview.without++; }
+    if (x.steps && x.steps.pr) { selfReview.prs++; if (!x.steps.review || (x.ticket && handed.has(x.ticket))) selfReview.without++; }
   }
   if (selfReview.prs) selfReview.share = Math.round(1000 * selfReview.without / selfReview.prs) / 10;
   return { roles, calls: SKILL_ROLES.reduce((a, r) => a + roles[r].calls, 0), sessions: SKILL_ROLES.reduce((a, r) => a + roles[r].sessions, 0), selfReview, names, verifyOwed: owed };
@@ -555,7 +555,7 @@ function build(input) {
     desks: { points: bucketed(desks, from, size.bucket, ['working', 'idle', 'waiting', 'stuck', 'free']) },
     load: { points: mergePoints(bucketed((input.room || []).map((r) => [r[0], r[1]]), from, size.bucket, ['cpu']), memoryPoints(input.room, from, size.bucket)), delay: { points: bucketed((input.room || []).filter((r) => Number.isFinite(r[4])).map((r) => [r[0], r[4]]), from, size.bucket, ['delayMs']) } },
     lead: leadOf(input.jams, from),
-    skills: skillsOf(input.skills, from),
+    skills: skillsOf(input.skills, from, new Set((input.runs || []).filter((r) => r.handed && r.handed.reason === 'no-self-review' && r.ticket).map((r) => r.ticket))),
     findings: findings.summary(input.findings || [], from),
     wakes: wakesOf(input.wakes, from),
     refused: refusedOf(input.refused, from, now),

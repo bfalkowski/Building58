@@ -7,8 +7,12 @@
 // The Dev may run it and push a fix: a head that is new since the typed one, with a call after the typed time, passes,
 // and the record is cleared so the next head needs its own call.
 // With the pipeline off (pipelinePollSeconds 0) no head is known and nothing is held.
-// A Dev with no readable transcript, or a commit time git cannot give, holds nothing. The 30 minute hand-over to the person is
-// ticket 1329. Transcript lines are read for the time, the skill name and the role of the line only; no words are kept.
+// A Dev with no readable transcript, or a commit time git cannot give, holds nothing.
+// Autopilot hands the task to the person with the reason no-self-review once the hold has lasted HAND_OVER_MS, 30 minutes,
+// counted from the time the relay first held that head (rec.selfReview.at) and with no call after the head's commit
+// (overdue). A call made before the hand-over cancels it, since the record is cleared. A call after the hand-over
+// returns the task to its review (calledSince, read by relay/autopilot.ts).
+// Transcript lines are read for the time, the skill name and the role of the line only; no words are kept.
 import * as skillSteps from './skill-steps.ts';
 
 const SKILL = skillSteps.SELF_REVIEW;
@@ -45,6 +49,13 @@ function check({ calls, commitAt, idle, record, head }) {
   return { ok: false, type: !record || record.head !== head };
 }
 
-const typedText = (pr, number) => '/' + SKILL + ' Review your own diff on PR ' + number + ' against the ticket and CODING_STANDARDS.md, fix what it finds, push, and add a Self-review line to the PR body. (' + pr + ')';
+const HAND_OVER_MS = 30 * 60 * 1000;
+function overdue({ calls, commitAt, idle, record, head, now, ms = HAND_OVER_MS }) {
+  if (!record || record.head !== head || !(now - record.at >= ms)) return false;
+  return !check({ calls, commitAt, idle, record, head }).ok;
+}
+const calledSince = ({ calls, at, idle }) => check({ calls, commitAt: at, idle, record: null, head: null }).ok;
 
-export { callsOf, check, typedText, WAITING, SKILL };
+const typedText =(pr, number) => '/' + SKILL + ' Review your own diff on PR ' + number + ' against the ticket and CODING_STANDARDS.md, fix what it finds, push, and add a Self-review line to the PR body. (' + pr + ')';
+
+export { callsOf, check, overdue, calledSince, typedText, WAITING, SKILL, HAND_OVER_MS };
