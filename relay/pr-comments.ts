@@ -123,9 +123,7 @@ async function itemsOf(pr) {
 async function ownReviewListed(items, sent) {
   const later = items.filter((i) => i.kind === 'r' && i.by && i.at !== null && i.at >= sent);
   if (!later.length) return false;
-  const me = await gh(['api', 'user']);
-  let login = null;
-  try { login = me.failed ? null : String(JSON.parse(me.out).login || '').toLowerCase() || null; } catch (e) { login = null; }
+  const login = await selfLogin();
   return !!login && later.some((i) => i.by === login);
 }
 function isNews(r, item) {
