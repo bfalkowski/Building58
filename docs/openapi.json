@@ -1981,6 +1981,56 @@
         }
       }
     },
+    "/channels/{channel}/merge": {
+      "post": {
+        "tags": [
+          "Autopilot"
+        ],
+        "summary": "Merge pr",
+        "description": "The one door for a merge that is not Autopilot's own: {\"pr\", \"why\"}, a PR number or link and one line on why it merges now, as ticket.ts merge-pr sends it. It runs the checks Autopilot's merge runs (a merge verdict on the PR's current head with its comment linked, no blocking finding left, the pipeline green, GitHub can merge it, its comments read once more, under Merges a day, no merge hold, main not red), then merges with the relay's own gh and records who asked and why. A refusal is 409 with condition naming the check that failed, such as review-not-on-head, ci-pending or merges-a-day. The person, or the Lead while Let the Lead merge is on; any other session's token gets 403. A PR that changes CLAUDE.md, the constitution or the lint rules is refused with 403 protected-file for the Lead, and only the person merges it.\n\nTokens: the relay key, and the token of a Lead you let merge. A route a token reaches can still refuse it, as the description says.",
+        "operationId": "mergePr",
+        "x-tokens": [
+          "a Lead you let merge"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeRequest"
+              }
+            }
+          }
+        }
+      }
+    },
     "/channels/{channel}/metrics": {
       "get": {
         "tags": [
@@ -8729,6 +8779,30 @@
         "examples": [
           {
             "kind": "merge"
+          }
+        ]
+      },
+      "MergeRequest": {
+        "type": "object",
+        "properties": {
+          "pr": {
+            "type": "string",
+            "description": "The PR number or link."
+          },
+          "why": {
+            "type": "string",
+            "description": "One line on why this PR merges now."
+          }
+        },
+        "required": [
+          "pr",
+          "why"
+        ],
+        "additionalProperties": true,
+        "examples": [
+          {
+            "pr": "7",
+            "why": "Reviewed, green, no hold."
           }
         ]
       }

@@ -302,6 +302,13 @@
  },
  {
   "section": "routes",
+  "name": "mergePr",
+  "method": "POST",
+  "path": "/channels/{channel}/merge",
+  "about": "The one door for a merge that is not Autopilot's own: {\"pr\", \"why\"}, a PR number or link and one line on why it merges now, as ticket.ts merge-pr sends it. It runs the checks Autopilot's merge runs (a merge verdict on the PR's current head with its comment linked, no blocking finding left, the pipeline green, GitHub can merge it, its comments read once more, under Merges a day, no merge hold, main not red), then merges with the relay's own gh and records who asked and why. A refusal is 409 with condition naming the check that failed, such as review-not-on-head, ci-pending or merges-a-day. The person, or the Lead while Let the Lead merge is on; any other session's token gets 403. A PR that changes CLAUDE.md, the constitution or the lint rules is refused with 403 protected-file for the Lead, and only the person merges it."
+ },
+ {
+  "section": "routes",
   "name": "fixFindings",
   "method": "POST",
   "path": "/channels/{channel}/autopilot/fix",

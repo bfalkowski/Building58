@@ -217,7 +217,8 @@ const SCHEMAS = {
   CommandResult: obj({ id: S(), channel: S(), action: S(), status: S({ enum: ['pending', 'done'] }), ok: B }, ['id']),
   Event: obj({ rseq: N({ description: 'The relay\'s number for it, for ?since=.' }), receivedAt: S(), type: S() }, ['rseq', 'type']),
   EventList: okWith({ channel: S(), events: list(ref('Event')), lastEventSeq: N() }, ['events', 'lastEventSeq']),
-  Verdict: obj({ kind: S({ enum: ['merge', 'fix'] }) }, ['kind'], { examples: [{ kind: 'merge' }] })
+  Verdict: obj({ kind: S({ enum: ['merge', 'fix'] }) }, ['kind'], { examples: [{ kind: 'merge' }] }),
+  MergeRequest: obj({ pr: S({ description: 'The PR number or link.' }), why: S({ description: 'One line on why this PR merges now.' }) }, ['pr', 'why'], { examples: [{ pr: '7', why: 'Reviewed, green, no hold.' }] })
 };
 
 const REQUESTS = {
@@ -230,6 +231,7 @@ const REQUESTS = {
   'POST /tasks/{id}/move': 'TaskMove',
   'POST /commands': 'Command',
   'POST /autopilot/verdict': 'Verdict',
+  'POST /merge': 'MergeRequest',
   'POST /jams': 'NewJam'
 };
 const RESPONSES = {
