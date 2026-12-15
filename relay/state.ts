@@ -3,6 +3,8 @@
 // variable, such as RELAY_TICKETS_FILE, still wins over the folder. shown() writes a path under the home
 // folder as ~/..., for briefs, except when sessions run as their own user (ROOM_SESSION_USER), whose ~ is
 // another folder: then the path stays whole.
+// The state is kept in JSON files in this folder, through the files store of relay/store.ts, the only store so far.
+// A Postgres store (tickets 1526, 1527) will need Bun and a setting, and will say here how to switch to it.
 import os from 'os';
 import path from 'path';
 

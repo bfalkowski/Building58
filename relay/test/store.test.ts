@@ -200,3 +200,16 @@ test('every state file read in relay/ passes a shape check, except the files tha
   }
   assert.deepStrictEqual([...bare].sort(), own);
 });
+
+test('a store put in use takes the saves and loads of every caller, and use gives back the one it replaced', () => {
+  const kept = new Map();
+  const mine: store.Store = { load: (f, empty) => (kept.has(f) ? kept.get(f) : empty), save: (f, v) => { kept.set(f, v); }, write: () => {}, secure: () => {} };
+  const before = store.use(mine);
+  try {
+    store.save('/nowhere/x.json', { a: 1 });
+    assert.deepStrictEqual(store.load('/nowhere/x.json', {}), { a: 1 });
+    assert.ok(!fs.existsSync('/nowhere'), 'the files store was not reached');
+    assert.strictEqual(store.inUse(), mine);
+  } finally { assert.strictEqual(store.use(before), mine); }
+  assert.deepStrictEqual(store.load('/nowhere/x.json', { none: 1 }), { none: 1 });
+});
