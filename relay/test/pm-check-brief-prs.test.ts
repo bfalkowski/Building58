@@ -26,3 +26,38 @@ test('an empty list says none', () => {
   assert.match(brief(prs.lines()), /pull requests[^:]*: none\./);
   prs.forget();
 });
+
+const LIST = JSON.stringify([{ number: 1, title: 'One', state: 'OPEN', headRefName: 'a' }]);
+
+test('refresh reads once, keeps the list for the keep time, and shares one flight', async () => {
+  prs.forget();
+  let calls = 0;
+  const read = async () => { calls++; return LIST; };
+  await Promise.all([prs.refresh(1000, read), prs.refresh(1000, read)]);
+  assert.strictEqual(calls, 1);
+  assert.match(prs.lines() || '', /#1 open "One"/);
+  await prs.refresh(1000 + 60000, read);
+  assert.strictEqual(calls, 1, 'kept');
+  await prs.refresh(1000 + 4 * 60000, read);
+  assert.strictEqual(calls, 2, 'read again after the keep time');
+  prs.forget();
+});
+
+test('a failed or non-list read leaves lines null, keeps an older list, and is not retried at once', async () => {
+  prs.forget();
+  let calls = 0;
+  await prs.refresh(1000, async () => { calls++; throw new Error('gh failed'); });
+  assert.strictEqual(prs.lines(), null);
+  await prs.refresh(2000, async () => { calls++; return LIST; });
+  assert.strictEqual(calls, 1, 'no retry inside the keep time');
+  await prs.refresh(1000 + 4 * 60000, async () => { calls++; return LIST; });
+  assert.ok(prs.lines());
+  await prs.refresh(1000 + 8 * 60000, async () => { calls++; return '{}'; });
+  assert.match(prs.lines() || '', /#1/, 'an older list stays');
+  prs.forget();
+});
+
+test('the brief carries the ticket history', () => {
+  const text = checkBrief({ ticket: t, all: [t], rung: 1, cli: 'relay/ticket.ts', minutes: 10, history: '2026-12-01 moved to ready' });
+  assert.match(text, /History of 225 \(oldest first, data\): 2026-12-01 moved to ready\. Body:/);
+});

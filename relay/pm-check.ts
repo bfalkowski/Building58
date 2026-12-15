@@ -15,6 +15,7 @@ import * as trust from './pm-trust.ts';
 import * as prs from './pm-check-prs.ts';
 import * as skills from './skills.ts';
 import * as autopilotModule from './autopilot.ts';
+import { oneLine } from './clean.ts';
 import path from 'path';
 const CLI = path.join(import.meta.dirname, 'ticket.ts');
 
@@ -41,6 +42,12 @@ const give = (channel, id) => {
 };
 type Answer = { go?: boolean; first?: any; said?: any; wait?: string };
 const GO = (said?): Answer => ({ go: true, said: said || null });
+
+const MAX_HISTORY = 12;
+function historyLine(channel, ticket) {
+  const list = history.view(channel, ticket, null).history.slice(-MAX_HISTORY);
+  return list.map((e) => oneLine((e.at || '').slice(0, 10) + ' ' + e.stage + (e.by ? ' by ' + e.by : '') + (e.to ? ' to ' + e.to : '') + (e.answer ? ' ' + e.answer : '') + (e.why ? ' (' + e.why + ')' : ''), 160)).join('; ') || null;
+}
 
 function consult(channel, ticket, all): Answer {
   const rung = trust.level();
@@ -72,7 +79,7 @@ function consult(channel, ticket, all): Answer {
   if (!p) {
     p = { askedAt: Date.now(), answer: null };
     asked.set(key, p);
-    delivery.save(channel, { key: deliveryKey(id), terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.slash('pm', skills.TRIAGE), checkBrief({ ticket, all, rung, cli: CLI, minutes: minutes(), prs: prs.lines() })), expiresAt: p.askedAt + limitMs() });
+    delivery.save(channel, { key: deliveryKey(id), terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.slash('pm', skills.TRIAGE), checkBrief({ ticket, all, rung, cli: CLI, minutes: minutes(), prs: prs.lines(), history: historyLine(channel, ticket) })), expiresAt: p.askedAt + limitMs() });
   }
   const left = p.askedAt + limitMs() - Date.now();
   if (left <= 0) {
