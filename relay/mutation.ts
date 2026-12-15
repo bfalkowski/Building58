@@ -23,7 +23,7 @@
 //
 //   bun relay/mutation.ts                 every plan module, compared with mutation-baseline.json (exit 1 on a lower score,
 //                                         a red positive control, or a module the baseline does not name)
-//   bun relay/mutation.ts relay/a-plan.ts ...   only those modules
+//   bun relay/mutation.ts <plan module> ...   only those modules
 //   bun relay/mutation.ts --update        writes the scores found, and refuses (exit 1) to write a lower one
 //   bun relay/mutation.ts --survivors     also prints each mutant that survived, with its line
 // MUTATION_JOBS sets how many mutants run at once (the cores minus one).
