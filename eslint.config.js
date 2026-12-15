@@ -92,5 +92,12 @@ export default [
         message: 'Wait for the event, or use delivery.promptOnce in the relay. Do not wait a fixed time.'
       }]
     }
+  },
+  {
+    // A test that reads the wall clock passes on its PR and fails on main later (the Merges today dial, the review desk timeout).
+    // eslint-suppressions.json holds the ones that exist now.
+    files: ['relay/test/**/*.js', 'relay/test/**/*.ts'],
+    plugins: { local },
+    rules: { 'local/no-wall-clock': 'error' }
   }
 ];

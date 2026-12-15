@@ -165,6 +165,7 @@ installed, it lets the commit through and says so.
 - `prefer-const`, everywhere: a variable that is never reassigned is declared with `const`.
   `bun x eslint --fix` fixes most hits.
 - `local/no-comments`: see below.
+- `local/no-wall-clock`, in `relay/test/`: a test does not read the wall clock (`Date.now()`, `new Date()` with no argument, `setTimeout`) unless the file injects its clock with `mock.timers.enable` or assigns `Date` on `global` or `globalThis`.
 
 To suppress a rule on one line, in `relay/test/` or `office/`, write `// eslint-disable-next-line <rule> -- <reason>`.
 The reason after ` -- ` is required. Code in `relay/` outside the tests cannot switch a rule off for a line.
