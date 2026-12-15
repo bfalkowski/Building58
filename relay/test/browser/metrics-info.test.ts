@@ -9,8 +9,6 @@ import assert from 'node:assert';
 import { office, pageTest } from './page.ts';
 
 const PENDING = [
-  'card:improving', 'card:moves', 'card:wakes', 'card:traces', 'card:dora', 'card:findings', 'card:refused', 'card:leftovers',
-  'card:desks', 'card:cpu', 'card:delay', 'card:memory', 'card:lead', 'card:pm',
   'card:health-memory', 'card:health-events', 'card:health-processes', 'card:health-uptime', 'card:health-restarts',
   'card:tokens-day', 'card:tokens-roles', 'card:tokens-writes', 'card:tokens-role-day', 'card:tokens-biggest', 'card:tokens-none', 'card:dial-guide', 'notice:stall', 'notice:waits'
 ];

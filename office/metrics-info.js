@@ -210,6 +210,91 @@
       counted: 'From the COO\'s questions and from the task history: each move into Waiting on you counts once on its day, with the reason Merge, Review rounds, Protected file, Question or Other. A wait that Autopilot took back by itself is left out. The tooltip adds how long.',
       good: 'Few waits, and none that a setting could have avoided.',
       bad: 'Answer or merge what waits. If one reason repeats, look for the setting or the brief that causes it, for example the rounds limit for Review rounds.'
+    },
+
+    'card:improving': {
+      measures: 'Whether the room is getting better: seven numbers (tickets merged, minutes to merge, review rounds per PR, fix-now findings per PR, merged on the first try, jams fixed by hand, times main went red), this week against the week before and the first week recorded.',
+      counted: 'From a row the relay keeps for each UTC day (relay/improving-plan.ts), never pruned. A week is the last 7 days. Counts (merged, jams, red main) show only when the week has all 7 days kept. First try is the share of merged PRs that took 1 review round. The verdict compares this week with the week before: better, worse or same.',
+      good: 'Each tile reads better, or the same when it is already low. The first week recorded stays as the baseline.',
+      bad: 'Pick the tile that reads worse. Open its card (Review rounds per PR, Review findings by label, Stalls by kind) to find the cause, and file a ticket for it with a Moves line naming the tile.'
+    },
+    'card:moves': {
+      measures: 'Whether a ticket that said which number it would move did move it.',
+      counted: 'From the tickets: each one with a Moves line that names a tile of the Improving card, except a rejected one, newest first. 14 days after the merge the relay compares that tile for the week before the merge with the last week: kept when it got better, no change otherwise, no number when one week had none. Not yet means no post was made, because the ticket merged less than 14 days ago or more than 28 days ago.',
+      good: 'Mostly kept.',
+      bad: 'A ticket with no change did not do what it promised. Read its PR, and file a new ticket for the real cause. Many no numbers mean the Improving card has too few days kept.'
+    },
+    'card:wakes': {
+      measures: 'What woke the Lead and the PM, and what each wake cost in tokens. It is an estimate.',
+      counted: 'From the transcripts of the Lead and PM sessions (relay/wake-spend.ts). A turn is one prompt and the model steps after it. Each step goes under the group of the prompt that started its turn: PM check, PM sort, heartbeat, chat, stuck (with its first kind), a person, or other. The rows are sorted by cache read, the most first. Per session: the median and largest context of a step, and the compactions.',
+      good: 'Cache read mostly under heartbeat and stuck, not under one chat or person prompt. A context that stays small and few compactions.',
+      bad: 'A group with a big cache read wakes the session too often or on too large a context. Cut what sends that prompt, or file a ticket to shorten the conversation.'
+    },
+    'card:traces': {
+      measures: 'How many Dev sessions made each known mistake, per day.',
+      counted: 'From each Dev session transcript (relay/trace-modes.ts), counted with plain patterns, for example npm install calls, package not found, blocked sleep and tickets refused for no priority. A row is the share of that day\'s Dev sessions, by the day the session started, that had the mistake at least once. A daily pass reads sessions finished before the room saw them. Only counts are kept, never the text.',
+      good: 'Every row at 0% or falling. A fix should show as a drop.',
+      bad: 'A row that stays up is a mistake the brief does not stop. Fix the brief, or file a ticket for a check in the relay that blocks it.'
+    },
+    'card:dora': {
+      measures: 'How fast and how safely changes reach the room: deployment frequency, lead time, change failure rate and time to restore.',
+      counted: 'From the Update record (relay/updates.ts), by relay/dora.ts, for the range. Frequency counts the Updates that brought new code in. Lead time is the median from a PR\'s first commit to the Update that carried it. Failure rate is the share of Updates followed by a red main, a rollback or a revert PR. Time to restore is the median until main is green, the rollback is done or the revert merged. Each tile says not enough data until the record holds 3 Updates.',
+      good: 'The same ranges as the DORA dials: Updates over 3 a day, lead time under 8 hours, failures under 15%, restore under 15 minutes.',
+      bad: 'Read the Slowest PRs and the failure kinds on the tiles. Fix the cause of a red main first, then the slow PRs.'
+    },
+    'card:findings': {
+      measures: 'What reviewers found in PRs, by label, with the share to fix now and the false alarms.',
+      counted: 'From the review comments the relay keeps (relay/findings-plan.ts): each list line with a label in square brackets counts once, on the day of the review. Fix now is the share not marked follow-up. A finding is a false alarm or fixed when the next review does not repeat it, by the rule in the relay. The chart shows the top 5 labels and the rest, and the tables the files named most.',
+      good: 'Few findings per PR, a falling fix-now share, and few false alarms.',
+      bad: 'Take the top label and fix its cause in the Dev brief or with a check in the lint rules. Many false alarms mean the reviewer brief is too strict.'
+    },
+    'card:refused': {
+      measures: 'How many tickets the relay refused to file, by the limit that stopped them.',
+      counted: 'Each time the relay answers a ticket create with a refusal for a full Triage or for too many tickets on one PR (relay/tickets.ts), the relay adds one to that limit, on the day it happened.',
+      good: 'None in the range, which is the usual case.',
+      bad: 'Each one is a finding no session could file. Clear Triage, or merge the PR with too many tickets, and ask the session to file the finding again.'
+    },
+    'card:leftovers': {
+      measures: 'How many processes a test run left running in the checkout of a done task.',
+      counted: 'From the relay\'s sweep (relay/leftovers-watch.ts): when a task is done, and every 10 minutes, it stops the processes still running in done checkouts and adds the count to the day. The chart shows the processes stopped, not those still running.',
+      good: 'None, or a few. The relay stops them, but they hold memory until then.',
+      bad: 'A test or script that leaves a server running is a bug. Find the test that does it and file a ticket to stop it at the end.'
+    },
+    'card:desks': {
+      measures: 'What the desks were doing over the range: working, idle, waiting on you, stuck or free.',
+      counted: 'From a sample the relay takes every 5 minutes (relay/metrics.ts): each session\'s state counts one desk, and free is the desks that have no session. The chart averages the samples of each bucket: 5 minutes for 1 day, 1 hour for 7 days, 6 hours for 30 days. Times are UTC.',
+      good: 'Working fills most of the desks while work is ready. Stuck and waiting are thin.',
+      bad: 'Stuck or waiting that lasts is a stall: open Stalls by kind. Free desks with ready tickets mean Autopilot is off or at a cap.'
+    },
+    'card:cpu': {
+      measures: 'How much CPU the room used, as a percent of one core. 100 is one full core.',
+      counted: 'From the container\'s CPU counter (cgroup cpu.stat), or the host counters when there is none: the change since the last sample, every 5 minutes, divided by the time between them. The chart averages the samples of each bucket.',
+      good: 'Well under 100% most of the time, with short peaks while sessions run tests.',
+      bad: 'CPU held at 100% or more slows the relay: see Relay delay. Find what runs, in Processes on the Health floor, and stop or limit it.'
+    },
+    'card:delay': {
+      measures: 'How late the relay\'s own work runs, in milliseconds. It is the sign of a slow room.',
+      counted: 'From the relay\'s event loop timer (relay/loop-delay.ts): the 99th percentile of the lateness over the last 5 minutes, then reset. The chart averages the samples of each bucket.',
+      good: 'Under 50 ms. An idle relay reads about 0.',
+      bad: 'High values mean the relay is busy or the CPU is full. Look at Room CPU at the same time, and at what runs then.'
+    },
+    'card:memory': {
+      measures: 'How much memory the room holds, against the most it may use.',
+      counted: 'From the container\'s memory files (cgroup), or the host when there is none, sampled every 5 minutes and averaged in each bucket. The line is program memory (anon). The shade above it is the file cache, which the system frees when programs need room. The limit is the container limit, or the host memory. A red mark is a bucket where the count of killed programs went up.',
+      good: 'Program memory well under the limit and no red mark. A full file cache is normal.',
+      bad: 'A red mark means the system killed a program. Find what grew in Processes on the Health floor, and stop it, or lower the number of sessions.'
+    },
+    'card:lead': {
+      measures: 'How fast the Lead acts on stuck work, and what it fixed, passed to you or never acted on.',
+      counted: 'From the jam log in the state folder (relay/metrics-plan.ts): each entry the Lead wrote in the range, by its outcome fixed, passed or seen. Time to act is the median from when a jam was first seen to when the Lead fixed it. Shared failure channels are the ones the room opened for a failure, with the PRs they blocked and the median hours to the fix. It shows only once the Lead writes the jam log, with Let the Lead unstick the board on.',
+      good: 'Most jams fixed by the Lead, a short time to act, and few passed or never acted on.',
+      bad: 'Passed or never acted on shows the kinds the Lead cannot fix. File a ticket for the top kind, or change the setting that stops it.'
+    },
+    'card:pm': {
+      measures: 'How many tickets the PM checked, what it did with them (held, closed, merged, moved), and the hours of building it saved.',
+      counted: 'From the PM\'s verdicts that the relay keeps (notePm in relay/metrics.ts), added up by day. Today nothing writes a verdict, so the card says no data.',
+      good: 'Many checked, and hours saved above zero.',
+      bad: 'If the card stays empty, the PM verdicts are not being kept: this is a known gap and has its own ticket.'
     }
   };
 
