@@ -41,6 +41,11 @@
 // the PR, the commit the reviewer reads, and the reviewer's name. The relay names each session as it
 // starts it (relay/seats.ts). With no roster there is no name, and the message says A reviewer.
 //
+// While Use lessons is on, each reviewer's prompt, first, follow-up or the Lead's, ends with the lessons block for the
+// reviewer role and the PR's repo (relay/lessons.ts), and the lesson ids that went in are kept on the PR's task
+// (task.lessonBriefs) once the reviewer has started. Get a review from the page builds its prompt in the page and
+// carries no block.
+//
 // A push that is only a merge of main, with the PR's own changes the same as at the last review, starts no review and
 // is no round: relay/main-merge.ts checks it, and the PR's record counts it in mainMerges.
 //
@@ -92,6 +97,7 @@ import fs from 'fs';
 import { execFile } from 'child_process';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
+import * as lessonsModule from './lessons.ts';
 const MAX_AUTO_REVIEWS = () => config.get('maxAutoReviews');
 
 const FILE = state.file('reviews.json', 'RELAY_REVIEWS_FILE');
@@ -139,6 +145,18 @@ function prOf(channel, t) {
   return (w && w.pr) || opened.get(t.id) || null;
 }
 
+const PR_REPO = /github\.com\/([\w.-]+)\/([\w.-]+)\/pull\//i;
+function lessonsFor(channel, pr) {
+  const task = tasks.list(channel).find((t) => t.pr === pr);
+  const m = PR_REPO.exec(String(pr));
+  return lessonsModule.briefBlock('reviewer', { repo: m ? (m[1] + '/' + m[2]).toLowerCase() : null, title: task && task.title, text: task && task.brief });
+}
+function noteLessons(channel, pr, brief, ids) {
+  const task = ids.length && tasks.list(channel).find((t) => t.pr === pr);
+  if (!task) return;
+  task.lessonBriefs = (task.lessonBriefs || []).concat({ at: new Date().toISOString(), brief, ids }).slice(-20);
+  tasks.save();
+}
 async function startReview(channel, body) {
   const key = channel + ' ' + body.pr;
   starting.add(key);
@@ -155,7 +173,9 @@ async function firstReview(channel, pr, held) {
   const c = chOf(channel);
   c.prs[pr] = { count: 1, head: null, pending: null, waits: false, from: held.from };
   save();
-  const out = await startReview(channel, { from: held.from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) });
+  const lessons = lessonsFor(channel, pr);
+  const out = await startReview(channel, { from: held.from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text });
+  if (out.ok) noteLessons(channel, pr, 'review', lessons.ids);
   if (out.ok) { startedNews(channel, out, 'a review of PR ' + number(pr)); return; }
   const rec = c.prs[pr];
   if (!rec) return;
@@ -204,11 +224,13 @@ async function followUp(channel, pr, from) {
   const key = channel + ' ' + pr;
   briefing.add(key);
   let base, prompt;
+  const lessons = lessonsFor(channel, pr);
   try {
-    base = (p.same ? await replyBrief(pr) : followBrief(pr, hooks.autopilotView.fn.since(channel, pr))) + hooks.autopilotView.fn.ask(channel) + hooks.autopilotView.fn.gateNote(channel, pr);
-    prompt = base + await history(channel, pr, base.length);
+    base = (p.same ? await replyBrief(pr) : followBrief(pr, hooks.autopilotView.fn.since(channel, pr))) + hooks.autopilotView.fn.ask(channel) + hooks.autopilotView.fn.gateNote(channel, pr) + lessons.text;
+    prompt = base + await history(channel, pr, base.length - lessons.text.length);
   } finally { briefing.delete(key); }
   const out = await startReview(channel, { from, pr, prompt, unlessAt: p.again || p.same ? undefined : rec.head });
+  if (out.ok && !out.unchanged) noteLessons(channel, pr, 'follow-up review', lessons.ids);
   if (out.ok && !out.unchanged) { startedNews(channel, out, 'a follow-up review of PR ' + number(pr)); return; }
   if (!p.again) rec.count = Math.max(0, rec.count - 1);
   if (out.ok) { save(); say(channel, 'PR ' + number(pr) + ' has no new commits since its last review, so no follow-up review started.'); return; }
@@ -597,7 +619,9 @@ async function leadReview(channel, body, agent) {
   const held = { first: rec.first, pending: rec.pending };
   delete rec.first; rec.pending = null; rec.why = null;
   save();
-  const out = await startReview(channel, { from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel), by: 'Lead' });
+  const lessons = lessonsFor(channel, pr);
+  const out = await startReview(channel, { from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text, by: 'Lead' });
+  if (out.ok) noteLessons(channel, pr, 'review', lessons.ids);
   if (!out.ok) {
     if (fresh && !rec.head && c.prs[pr] === rec) delete c.prs[pr];
     rec.count = Math.max(0, rec.count - 1);
