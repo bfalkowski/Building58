@@ -386,7 +386,7 @@ function start(channel, body, ctx, onExit?, own?): any {
   const resume = body.resume ? String(body.resume).trim() : '';
   if (resume && !UUID.test(resume)) return { status: 400, body: { ok: false, error: 'bad_session', message: 'A session id looks like b299ee24-0c4c-4507-afb7-bb2625eeb192.' } };
   if (resume && running.some((t) => t.sessionId === resume)) return { status: 409, body: { ok: false, error: 'running', message: 'That session is already running here.' } };
-  const cwd = expand(body.cwd);
+  let cwd = expand(body.cwd);
   try { if (!fs.statSync(cwd).isDirectory()) throw new Error(); } catch (e) {
     return { status: 400, body: { ok: false, error: 'bad_folder', message: 'There is no folder ' + cwd + '.' } };
   }
@@ -402,6 +402,7 @@ function start(channel, body, ctx, onExit?, own?): any {
   const fresh = !!(own && own.newLead && !resume && !body.task && !body.role && !running.some((x) => x.lead));
   const lead = fresh || (kept ? !!(kept.lead && !body.task && !body.role && !running.some((x) => x.lead))
     : !!(body.lead === true && resume && !body.task && !body.role && saved && saved.sessionId === resume && !running.some((x) => x.lead)));
+  if (lead && !adopted) cwd = seatFolderModule.outside('lead', cwd);
   const board = !!(lead && !fresh && (kept ? kept.board : saved.board)), merge = !!(lead && !fresh && (kept ? kept.merge : saved.merge));
   const { starts, startsLeft } = lead && !fresh ? keptStarts(kept || saved) : keptStarts(null);
   if (lead && kept) offered.delete(channel);

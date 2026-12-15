@@ -35,7 +35,7 @@ test('the Lead\'s brief goes in as one paste, whatever the length of the checkou
     }
   }
   // With merging on, it points to the constitution beside ticket.ts rather than naming another full path.
-  assert.ok(leadBrief('/r/relay', { merge: true }).includes('the merge rung in docs/constitution.md of ticket.ts\'s repo'), 'it points to the constitution');
+  assert.ok(leadBrief('/r/relay', { merge: true }).includes('the merge rung in docs/constitution.md, in the folder above ticket.ts\'s folder'), 'it points to the constitution');
   // Short text is typed as keys, and bytes count, not characters: 700 letters of two bytes are 1400.
   assert.strictEqual(asTyped('/clear'), '/clear');
   assert.ok(pasted('/home/node/repo ' + 'a'.repeat(900)) && pasted('/clear ' + 'a'.repeat(900)), 'a path or a built-in command is not split: only a plugin skill command is');

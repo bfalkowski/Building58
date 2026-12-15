@@ -24,6 +24,7 @@ const MANUAL = {
   exhibit: 'Exhibit\'s evidence did not pass',
   'merge-failed': 'gh pr merge failed',
   'work-left-out': 'its Dev left work out of the PR',
+  'no-self-review': 'its Dev ran no code-review on its own diff within 30 minutes',
   'news-untold': 'its Dev never heard the latest review',
   'review-unlisted': 'the review it posted was never listed on the PR',
   'dev-says-bug': 'its Dev said a non-blocking finding is a bug',

@@ -181,7 +181,7 @@ test('the token rule: the Lead reaches the route only with its merge switch on, 
   assert.strictEqual(tokenReaches({ role: 'reviewer', reviewOf: PR }, 'POST', '/merge'), false);
   assert.strictEqual(tokenReaches({ merge: true }, 'POST', '/merge'), false);
   assert.strictEqual(tokenReaches({ lead: true, merge: true }, 'GET', '/merge'), false);
-  const line = 'Merge only with ticket.ts merge-pr --why text, not gh';
+  const line = 'Merge with ticket.ts merge-pr --why, not gh';
   assert.ok(leadBrief('/r/relay', { merge: true }).includes(line));
   assert.ok(!leadBrief('/r/relay', {}).includes('merge-pr'));
   assert.ok(!leadBrief('/r/relay', { autopilot: true, merge: true }).includes('merge-pr'));
