@@ -251,7 +251,7 @@ pageTest('a download the relay refuses shows its message and saves no file', () 
   assert.strictEqual(saved, false);
 });
 
-const PLAIN_CARDS = ['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
+const PLAIN_CARDS = ['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
 const lobby = (o, p) => p.page.goto(address(o));
 const ids = (p) => p.page.evaluate(() => [...document.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart));
 
@@ -352,7 +352,7 @@ pageTest('every card of the Plain page is in the Lobby, on its floor, with its q
   assert.deepStrictEqual(floors['floor-2'], ['stalls', 'waits', 'findings', 'traces', 'refused', 'leftovers']);
   assert.deepStrictEqual(floors['floor-3'], ['desks', 'lead', 'pm']);
   assert.deepStrictEqual(floors['floor-h'], ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts']);
-  assert.deepStrictEqual(floors['floor-4'], ['wakes', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none']);
+  assert.deepStrictEqual(floors['floor-4'], ['wakes', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none']);
   assert.deepStrictEqual(floors['floor-b'], ['cpu', 'delay', 'memory', 'dora']);
   assert.deepStrictEqual(floors['floor-lobby'], ['rounds', 'outcomes']);
   for (const id of PLAIN_CARDS) {

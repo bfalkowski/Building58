@@ -10,7 +10,7 @@ import { office, pageTest } from './page.ts';
 
 const PENDING = [
   'card:health-memory', 'card:health-events', 'card:health-processes', 'card:health-uptime', 'card:health-restarts',
-  'card:tokens-day', 'card:tokens-roles', 'card:tokens-writes', 'card:tokens-role-day', 'card:tokens-biggest', 'card:tokens-none', 'card:dial-guide', 'notice:stall', 'notice:waits'
+  'card:usd-day', 'card:usd-roles', 'card:tokens-day', 'card:tokens-roles', 'card:tokens-writes', 'card:tokens-role-day', 'card:tokens-biggest', 'card:tokens-none', 'card:dial-guide', 'notice:stall', 'notice:waits'
 ];
 const SELECTOR = '.card, .dial, .board-tile, .notice, .tile';
 const HEADINGS = ['What it measures', 'How it is counted', 'A good value', 'When it is bad'];

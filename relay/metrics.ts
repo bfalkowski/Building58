@@ -14,7 +14,8 @@
 //   each day's numbers for the Improving card, in RELAY_IMPROVING_FILE (improving.json), never pruned
 //     (relay/improving-plan.ts)
 //   each session's tokens by kind and its turns, with its role and its ticket
-//     if it had one, so a ticket's tokens stay after its task is cleaned up
+//     if it had one, so a ticket's tokens stay after its task is cleaned up, and its tokens by model and kind (subagents'
+//     included, from relay/seat-steps.ts), never a dollar amount: a figure is priced from shared/prices.js when the answer is made (1354)
 // The list of improvement tickets and their outcomes (moves in the answer, improvement_tickets in the CSV) comes from
 // relay/moves-outcome.ts, and is null when the tickets cannot be read, or are not read within 5 seconds
 // (RELAY_METRICS_MOVES_LIMIT_MS), at which Metrics gives up and aborts the read it started, so the other numbers still come back and a hung ticket store never holds a load.
@@ -153,7 +154,7 @@ function watchSkills() {
     seen.set(file, size);
     const at = Date.parse(t.startedAt) || Date.now(), got = seatSteps.read(file, { steps: false, calls: role === 'dev', trace: role === 'dev', cwd: t.cwd });
     changed = plan.noteSkills(store, t.sessionId, role, at, got.skills, role === 'dev' ? skillSteps.measure(got.events, got.first, skills.wanted('dev')) : null, ticketOf(t), got.names) || changed;
-    changed = plan.noteSpend(store, t.sessionId, role, ticketOf(t), at, got.tokens, got.turns) || changed;
+    changed = plan.noteSpend(store, t.sessionId, role, ticketOf(t), at, got.tokens, got.turns, got.byModel) || changed;
     if (got.trace) changed = plan.noteTrace(store, t.sessionId, ticketOf(t), t.task, at, got.trace) || changed;
     if (role === 'lead' || role === 'pm') changed = plan.noteWakes(store, t.sessionId, role, at, wakeSpend.read(file)) || changed;
   }
