@@ -11,7 +11,7 @@ const { relay, makeRepo, until, sessionToken } = require('./helpers.ts');
 
 const NEVER = 'Never merge a pull request: merging stays with the person.';
 // The second condition asks for no merge hold on the floor too (relay/merge-hold.ts, T-203).
-const RUNG = 'Read the merge rung in docs/constitution.md of ticket.ts\'s repo; merge only if: ' +
+const RUNG = 'Read the merge rung in docs/constitution.md, in the folder above ticket.ts\'s folder; merge only if: ' +
   'the head has a posted review, blocking findings are fixed and checked in code with no floor merge hold, its pipeline is green, ' +
   'base main merges cleanly, no decision is left to the person.';
 // Each brief the fake echoed, in order, from the screen.
