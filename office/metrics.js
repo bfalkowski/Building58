@@ -779,8 +779,8 @@
   var USD_LABEL = 'Estimated at API prices. A plan with a flat fee is not a bill.';
   function usdText(n) { return n >= 100 ? '$' + Math.round(n) : '$' + (Math.round(n * 100) / 100).toFixed(2); }
   function costText(cost, n) {
-    if (!cost) return 'unpriced';
-    if (!cost.usd && cost.unpriced) return 'unpriced';
+    if (!cost || (!cost.usd && cost.unpriced)) return 'unpriced';
+    if (!cost.usd) return 'none';
     return usdText(n === undefined ? cost.usd : n) + (cost.guess ? ' (guess)' : '') + (cost.unpriced ? ' + unpriced' : '');
   }
   function drawUsdDay(d) {
