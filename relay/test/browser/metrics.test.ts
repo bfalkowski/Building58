@@ -369,7 +369,7 @@ pageTest('every card of the Plain page is in the Lobby, on its floor, with its q
   assert.ok(await p.page.locator('#chart-outcomes .directory').isHidden());
 });
 
-const outsideUsd = (p) => p.page.evaluate(() => { const b = document.body.cloneNode(true); b.querySelectorAll('#chart-usd-day, #chart-usd-roles').forEach((e) => e.remove()); return b.textContent; });
+const outsideUsd = (p: any) => p.page.evaluate(() => { const b = document.body.cloneNode(true) as HTMLElement; b.querySelectorAll('#chart-usd-day, #chart-usd-roles').forEach((e) => e.remove()); return b.textContent; });
 
 pageTest('the Tokens floor draws the cache and session cards in both looks from made-up spend, with no dollar amount outside the dollar cards', () => full, async (p) => {
   const NEW = ['tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
