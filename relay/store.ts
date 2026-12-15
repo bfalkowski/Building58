@@ -8,8 +8,11 @@
 // is fsynced, so a power loss leaves the old file or the new one, never an empty one. A new folder is 0700.
 // It throws when the save fails: the caller says what could not be saved.
 // write: the same for text that is not JSON.
-// onSave: a listener told the path of each file save writes, after it is written. A test relay counts its
-// saves with it (relay/test/count-saves.js).
+// Store: the interface callers and tests are given: load, save, write and secure, as above. files() is the store
+// that keeps the JSON files, and the only one so far. The exports load, save, write and secure pass to the store in
+// use. inUse() gives the store in use, and use(store) puts another in its place; a test relay counts its saves by
+// wrapping the store in use (relay/test/count-saves.js), and does not overwrite save. A store that keeps its
+// state elsewhere (tickets 1526, 1527) is another Store behind use.
 // secure: the state folder is made (0700 if new) and set to 0700, and each file in it loses its group and other bits (a 0644 file becomes 0600, a script keeps its owner's execute bit), once at start.
 // With a session user (relay/session-user.ts) the folder is 0711 instead: a session can pass through it to its
 // own folders in it (docker/start.sh), but cannot list it, and its files stay 0600.
@@ -18,7 +21,7 @@ import fs from 'fs';
 import path from 'path';
 import * as sessionUser from './session-user.ts';
 
-function load(file, empty, isShape?) {
+function loadFile(file, empty, isShape?) {
   try {
     const value = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (value === null) return empty;
@@ -41,7 +44,7 @@ function syncFolder(dir) {
   fs.closeSync(fd);
 }
 
-function write(file, text) {
+function writeFile(file, text) {
   const dir = path.dirname(file);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const tmp = file + '.' + process.pid + '.tmp';
@@ -56,15 +59,11 @@ function write(file, text) {
   quietly(() => syncFolder(dir));
 }
 
-const listeners: Function[] = [];
-function onSave(listener: Function) { listeners.push(listener); }
-
-function save(file, value, options?) {
-  write(file, (options && options.compact ? JSON.stringify(value) : JSON.stringify(value, null, 2)) + '\n');
-  for (const listener of listeners) listener(file);
+function saveFile(file, value, options?) {
+  writeFile(file, (options && options.compact ? JSON.stringify(value) : JSON.stringify(value, null, 2)) + '\n');
 }
 
-function secure(dir) {
+function secureDir(dir) {
   let names;
   const mode = sessionUser.on() ? 0o711 : 0o700;
   try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.chmodSync(dir, mode); names = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
@@ -75,8 +74,21 @@ function secure(dir) {
   }
 }
 
+type Store = { load: typeof loadFile; save: typeof saveFile; write: typeof writeFile; secure: typeof secureDir };
+
+const files = (): Store => ({ load: loadFile, save: saveFile, write: writeFile, secure: secureDir });
+let current: Store = files();
+const inUse = (): Store => current;
+function use(store: Store): Store { const before = current; current = store; return before; }
+
+const load: Store['load'] = (file, empty, isShape?) => current.load(file, empty, isShape);
+const save: Store['save'] = (file, value, options?) => current.save(file, value, options);
+const write: Store['write'] = (file, text) => current.write(file, text);
+const secure: Store['secure'] = (dir) => current.secure(dir);
+
 const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isRecordOfRecords = (v) => isRecord(v) && Object.values(v).every(isRecord);
 
 const isRecordOfLists = (v) => isRecord(v) && Object.values(v).every((list) => Array.isArray(list) && list.every(isRecord));
-export { isRecord, isRecordOfRecords, isRecordOfLists, load, save, write, secure, onSave };
+export type { Store };
+export { isRecord, isRecordOfRecords, isRecordOfLists, load, save, write, secure, files, use, inUse };
