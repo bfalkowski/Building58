@@ -17,7 +17,7 @@ const ref = (name) => ({ $ref: '#/components/schemas/' + name });
 const okWith = (properties, required?) => obj(Object.assign({ ok: { const: true } }, properties), ['ok'].concat(required || []));
 
 const PRIORITIES = ['high', 'normal', 'low'];
-const STATUSES = ['triage', 'ready', 'started', 'done', 'rejected'];
+const STATUSES = ['triage', 'ready', 'parked', 'started', 'done', 'rejected'];
 const STATES = ['building', 'in_review', 'queued', 'changes_requested', 'waiting_on_you', 'done'];
 const WORD = '^[a-z][a-z0-9-]{0,23}$';
 
@@ -43,6 +43,7 @@ const SCHEMAS = {
     rejectedBlockers: list(S()),
     approved: B,
     approvedBy: orNull(S()),
+    parkedReason: orNull(S({ description: 'Only in Parked: why the ticket waits.' })),
     createdBy: orNull(S()),
     heldBack: orNull(S({ description: 'Why nothing starts it by itself: a hold, a design ticket or a proposal.' })),
     mark: orNull(S({ enum: ['hold'] })),
@@ -69,6 +70,7 @@ const SCHEMAS = {
   }, ['title'], { examples: [{ title: 'Flaky test in tasks.test.ts', body: 'It fails about one run in ten on CI.', priority: 'normal', kind: 'bug', labels: ['flaky'] }] }),
   TicketMove: obj({
     to: S({ enum: STATUSES }),
+    reason: S({ description: 'The person only. With "to": "parked": why the ticket waits, cut to 300 characters. Required.' }),
     pr: S({ description: 'With "to": "done": the link of the PR that merged it.' }),
     replacedBy: S({ description: 'The person only. With "to": "rejected": the ticket that replaces it, so it is rejected as replaced.' }),
     moveBlockers: { type: 'boolean', description: 'With replacedBy: make the Triage and Ready tickets that wait for it wait for replacedBy instead.' }

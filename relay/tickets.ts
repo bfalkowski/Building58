@@ -5,6 +5,10 @@
 // red run on the ticket's repo and base failed is Ready and approved, with a note that says so, and Autopilot starts it first.
 // See relay/test/main-red-rule.test.ts.
 //
+// Parked: a ticket that waits, from Triage or Ready, with a reason (parkedReason, one line). It keeps its approval, priority, order
+// and blockers, still blocks what waits for it, and nothing starts it: the start routes take a Ready ticket only. Only the person
+// parks a ticket or takes it out (to triage, ready or rejected); a session's token gets 403. See relay/test/parked.test.ts.
+//
 // In the GitHub store a started ticket has builtFrom: { at, changed }, the time of the text its Dev was briefed
 // with and which of title and body the issue has changed since. POST /tickets/{id}/send-change (the person only)
 // reads the issue again, keeps that text as the one built from, and saves a message with it for the Dev's session.
@@ -57,7 +61,7 @@ import * as chatModule from './chat.ts';
 import * as autopilotModule from './autopilot.ts';
 import * as floorModule from './floor.ts';
 
-const STATUSES = ['triage', 'ready', 'started', 'done', 'rejected'];
+const STATUSES = ['triage', 'ready', 'parked', 'started', 'done', 'rejected'];
 const PRIORITIES = ['high', 'normal', 'low'];
 const KINDS = ['docs', 'tests', 'bug', 'feature', 'jam'];
 const JAM = 'jam';
@@ -87,7 +91,8 @@ function labelsFrom(value, all, agent) {
   if (agent && unknown.length) return { error: [400, { ok: false, error: 'bad_label', message: 'No ticket has the label ' + unknown.join(', ') + ' yet. ' + (known.length ? 'Labels are: ' + known.join(', ') + '. ' : '') + 'Only the person adds a new label.' }] };
   return { labels };
 }
-const MOVES = { triage: ['ready', 'rejected', 'done'], ready: ['rejected', 'done'], started: ['ready'], rejected: ['triage'] };
+const MOVES = { triage: ['ready', 'parked', 'rejected', 'done'], ready: ['parked', 'rejected', 'done'], parked: ['triage', 'ready', 'rejected'], started: ['ready'], rejected: ['triage'] };
+const MAX_REASON = 300;
 const PR_LINK = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d{0,9}$/;
 const MAX_TITLE = 80, MAX_BODY = 8000, MAX_TRIAGE = 100, MAX_PER_PR = 3;
 const PM_PARTS = ['What to build', 'Acceptance criteria', 'Blocked by', 'Out of scope'];
@@ -159,7 +164,7 @@ function inTurn(channel, fn) {
 const clean = (v) => noHidden(keepLines(v)).trim();
 
 const blockersOf = (ticket, all, statuses) => (ticket.blockedBy || []).filter((id) => { const b = all.find((x) => x.id === id); return b && statuses.includes(b.status); });
-const waitingFor = (ticket, all) => blockersOf(ticket, all, ['triage', 'ready', 'started']);
+const waitingFor = (ticket, all) => blockersOf(ticket, all, ['triage', 'ready', 'parked', 'started']);
 const startedBy = (task) => task.by || ((task.history || []).find((h) => h.type === 'created') || {}).by || 'you';
 const changedOnGitHub = (channel) => (typeof store.changedTickets === 'function' ? store.changedTickets(channel) : []);
 const triagedOf = (channel) => (typeof store.triaged === 'function' ? store.triaged(channel) : []);
@@ -353,16 +358,20 @@ async function move(channel, ticket, body, agent) {
       if (replacedBy === now.id || !target || target.status === 'rejected') return [400, { ok: false, error: 'bad_replaced', message: replacedBy === now.id ? 'A ticket cannot replace itself.' : !target ? 'No such ticket: ' + replacedBy + '.' : replacedBy + ' was rejected, so it cannot replace ' + now.id + '.' }];
     }
     if ((to === 'done' || now.status === 'started') && tasks.ofTicket(channel, now)) return [409, { ok: false, error: 'started', message: now.status === 'started' ? 'This ticket has a task. Move its task instead.' : 'This ticket has a task. It is done when its task is.' }];
+    if (agent && (to === 'parked' || now.status === 'parked')) return [403, { ok: false, error: 'forbidden', message: 'Only the person parks a ticket or takes it out of Parked.' }];
     if (agent && now.status === 'started' && to === 'ready') return [403, { ok: false, error: 'forbidden', message: 'Only the person moves a started ticket back to Ready.' }];
     if (!(MOVES[now.status] || []).includes(to)) return [409, { ok: false, error: 'bad_move', message: 'A ' + now.status + ' ticket cannot move to ' + (to || 'nothing') + ' from here.' }];
     if (to === 'done' && !PR_LINK.test(pr)) return [400, { ok: false, error: 'bad_pr', message: 'To mark a ticket done without a task, give the link of the PR that merged it, such as https://github.com/owner/repo/pull/12.' }];
     if (agent && to === 'done' && !asked) return [409, { ok: false, error: 'changed', message: now.id + ' changed while this move waited, so the relay did not check ' + pr + ' with gh. Move it again.' }];
     const owner = to === 'done' && prOwner(channel, pr, now, all);
     if (owner) return [409, { ok: false, error: 'pr_taken', message: pr + ' is already the PR of ' + owner + ', so it cannot mark ' + now.id + ' done. Give the PR that delivered ' + now.id + '.' }];
-    const changes = Object.assign({ status: to }, now.proposal && (to === 'rejected' || to === 'done') ? { proposal: null } : {}, now.closedAs && to === 'triage' ? { closedAs: null, closedFor: null } : {}, replacedBy ? { closedAs: 'replaced', closedFor: [replacedBy] } : {}, to === 'done' ? { pr } : {}, to === 'ready' && now.status === 'started' ? {} : to === 'ready' ? { approvedBy: agent ? 'Lead' : 'you' } : now.status === 'ready' ? { approvedBy: 'none' } : {});
+    const reason = to === 'parked' ? oneLine(body.reason, MAX_REASON) : '';
+    if (to === 'parked' && !reason) return [400, { ok: false, error: 'bad_reason', message: 'To park a ticket, say why it waits, in "reason".' }];
+    const keepsApproval = to === 'parked' || (now.status === 'parked' && to === 'ready');
+    const changes = Object.assign({ status: to }, to === 'parked' ? { parkedReason: reason } : now.status === 'parked' ? { parkedReason: null } : {}, now.proposal && (to === 'rejected' || to === 'done') ? { proposal: null } : {}, now.closedAs && to === 'triage' ? { closedAs: null, closedFor: null } : {}, replacedBy ? { closedAs: 'replaced', closedFor: [replacedBy] } : {}, to === 'done' ? { pr } : {}, to === 'ready' && now.status === 'started' ? {} : keepsApproval ? (to === 'ready' && !personApproved(now) ? { approvedBy: 'you' } : {}) : to === 'ready' ? { approvedBy: agent ? 'Lead' : 'you' } : now.status === 'ready' || now.status === 'parked' ? { approvedBy: 'none' } : {});
     const moved = await store.update(channel, now.id, changes, { person: !agent });
     if (to === 'done' || to === 'rejected') chat.deleteTicketRoom(channel, now.id, now.createdAt, to === 'done' ? 'the ticket moved to Done' : 'the ticket was rejected');
-    history.add(channel, now, to === 'ready' && now.status !== 'started' ? { stage: 'approved', by: agent ? 'Lead' : 'you' } : { stage: 'moved', from: now.status, to, by: agent ? 'Lead' : 'you' }, agent || null);
+    history.add(channel, now, to === 'ready' && now.status !== 'started' && now.status !== 'parked' ? { stage: 'approved', by: agent ? 'Lead' : 'you' } : { stage: 'moved', from: now.status, to, by: agent ? 'Lead' : 'you' }, agent || null);
     const movedBlockers = replacedBy && body.moveBlockers === true ? await moveBlockers(channel, all, now.id, [replacedBy]) : [];
     const fresh = movedBlockers.length ? await listAll(channel) : all;
     return [200, Object.assign({ ok: true, ticket: await view(channel, moved, fresh) }, replacedBy ? { movedBlockers } : {})];

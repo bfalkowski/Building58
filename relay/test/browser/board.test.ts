@@ -21,13 +21,13 @@ async function unfold(p, ...ids) {
   }
 }
 
-pageTest('the Board has its seven columns, in order', get, async (p) => {
+pageTest('the Board has its eight columns, in order', get, async (p) => {
   await p.open(); await unfold(p, 'board');
   const cols = p.page.locator('#board-cols > section');
   await cols.first().waitFor();
-  assert.deepStrictEqual(await cols.evaluateAll((s) => s.map((x) => x.dataset.col)), ['triage', 'ready', 'building', 'in_review', 'changes_requested', 'waiting_on_you', 'done']);
+  assert.deepStrictEqual(await cols.evaluateAll((s) => s.map((x) => x.dataset.col)), ['triage', 'ready', 'parked', 'building', 'in_review', 'changes_requested', 'waiting_on_you', 'done']);
   const heads = await p.page.locator('#board-cols h3').allInnerTexts();
-  assert.deepStrictEqual(heads.map((h) => h.replace(/ \(\d+\)$/, '')), ['Triage', 'Ready', 'Building', 'In review', 'Changes requested', 'Waiting on you', 'Done']);
+  assert.deepStrictEqual(heads.map((h) => h.replace(/ \(\d+\)$/, '')), ['Triage', 'Ready', 'Parked', 'Building', 'In review', 'Changes requested', 'Waiting on you', 'Done']);
 });
 
 pageTest('the note for a filed ticket with likely duplicates is a warning, not an error', get, async (p) => {

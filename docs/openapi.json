@@ -5001,7 +5001,7 @@
           "Tickets"
         ],
         "summary": "Move ticket",
-        "description": "{\"to\": ...}: move a ticket that has no task, as Approve, Reject, Back to Triage and Merged elsewhere do (with pr for done). Only the person can send ready for a started ticket, as Back to Ready does. It is refused while the ticket has a task or is starting, and it keeps the ticket's approval, priority and order. With to rejected, the person may add replacedBy, the id of another ticket that is not rejected: the ticket is rejected as replaced, with closedAs replaced and closedFor that id (400 bad_replaced otherwise, 403 for a session's token). With \"moveBlockers\": true as well, each ticket in Triage or Ready that waits for it waits for replacedBy instead, and the answer's movedBlockers lists them.\n\nTokens: the relay key, and the token of a Lead you let move the board. A route a token reaches can still refuse it, as the description says.",
+        "description": "{\"to\": ...}: move a ticket that has no task, as Approve, Reject, Back to Triage and Merged elsewhere do (with pr for done). Only the person can send ready for a started ticket, as Back to Ready does. Only the person parks a ticket (\"to\": \"parked\", with a \"reason\", from Triage or Ready) or takes it out of Parked (to triage, ready or rejected); a session's token gets 403 for either move. A parked ticket keeps its approval, priority, order and blockers, and nothing starts it. It is refused while the ticket has a task or is starting, and it keeps the ticket's approval, priority and order. With to rejected, the person may add replacedBy, the id of another ticket that is not rejected: the ticket is rejected as replaced, with closedAs replaced and closedFor that id (400 bad_replaced otherwise, 403 for a session's token). With \"moveBlockers\": true as well, each ticket in Triage or Ready that waits for it waits for replacedBy instead, and the answer's movedBlockers lists them.\n\nTokens: the relay key, and the token of a Lead you let move the board. A route a token reaches can still refuse it, as the description says.",
         "operationId": "moveTicket",
         "x-tokens": [
           "a Lead you let move the board"
@@ -5752,6 +5752,7 @@
             "enum": [
               "triage",
               "ready",
+              "parked",
               "started",
               "done",
               "rejected"
@@ -5827,6 +5828,13 @@
               "null"
             ]
           },
+          "parkedReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only in Parked: why the ticket waits."
+          },
           "createdBy": {
             "type": [
               "string",
@@ -5865,6 +5873,7 @@
                   "enum": [
                     "triage",
                     "ready",
+                    "parked",
                     "started",
                     "done",
                     "rejected"
@@ -5973,6 +5982,7 @@
               "enum": [
                 "triage",
                 "ready",
+                "parked",
                 "started",
                 "done",
                 "rejected"
@@ -6109,10 +6119,15 @@
             "enum": [
               "triage",
               "ready",
+              "parked",
               "started",
               "done",
               "rejected"
             ]
+          },
+          "reason": {
+            "type": "string",
+            "description": "The person only. With \"to\": \"parked\": why the ticket waits, cut to 300 characters. Required."
           },
           "pr": {
             "type": "string",
