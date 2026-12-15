@@ -53,6 +53,7 @@ import * as deliveryModule from './delivery.ts';
 import * as autopilotModule from './autopilot.ts';
 import * as rulesModule from './rules.ts';
 import * as seatFolderModule from './seat-folder.ts';
+import * as sessionSettings from './session-settings.ts';
 import * as stateModule from './state.ts';
 import * as skillsModule from './skills.ts';
 import * as tasksModule from './tasks.ts';
@@ -453,6 +454,7 @@ function start(channel, body, ctx, onExit?, own?): any {
       for (const v of t.viewers) sse(v, 'exit', { code: t.exitCode, stopped: !!t.stopped });
       for (const c of [...t.keySockets]) c.close(1000, 'ended');
       terms.delete(id);
+      sessionSettings.forget(id, stateModule.dir());
       screens.close(t.screen); t.screen = null;
     }, 30);
     ctx.log('Claude Code in ' + cwd + (t.stopped ? ' was stopped' : ' ended (' + code + ')'));
@@ -478,7 +480,7 @@ function start(channel, body, ctx, onExit?, own?): any {
     const walls = seatFolderModule.deny(role, cwd);
     if (walls.length) settings.permissions.deny = walls;
     if (!global) settings.hooks = hook.hookSettings({ key: HOOK_KEY, url: 'http://localhost:' + ctx.port, channel });
-    args.push('--settings', JSON.stringify(settings));
+    args.push('--settings', sessionSettings.arg(settings, id, stateModule.dir()));
     const env = sessionEnv.build(process.env, {
       ...sessionEnv.slotGate(process.env, state.dir()),
       ...sessionEnv.ghEnv(role, process.env),
