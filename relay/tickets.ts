@@ -8,6 +8,12 @@
 // to Ready through POST /tickets/{id}/pm-approve, as the person approves it (approvedBy you) with approvedVia PM, a note and a history step.
 // relay/pm-approve.ts holds the refusals. Sending the ticket back to Rejected or Triage clears approvedVia. See relay/test/pm-approve.test.ts.
 //
+// A session's create is not a filing: for a Dev, a reviewer or the Lead, file() adds a proposal to relay/proposals.ts and answers 202 with
+// "Proposed to the PM as P<n>". The PM decides it through POST /proposals/{id} (decideProposal): file (Ready for a kind The PM may approve allows,
+// Triage otherwise, as the PM, with a note), note (on a named ticket) or drop, each with a reason, and the relay tells the proposing session (delivery).
+// Not proposed: the person's own create, the PM's, the manager's, the relay's, a jam, and a ticket the red-main rule files. RELAY_PROPOSALS=0 turns it off for the tests.
+// See relay/test/proposals.test.ts.
+//
 // Parked: a ticket that waits, from Triage or Ready, with a reason (parkedReason, one line). It keeps its approval, priority, order
 // and blockers, still blocks what waits for it, and nothing starts it: the start routes take a Ready ticket only. Only the person
 // parks a ticket or takes it out (to triage, ready or rejected); a session's token gets 403. See relay/test/parked.test.ts.
@@ -278,7 +284,7 @@ async function closeAlert(channel, id, why) {
 }
 const MANAGER = { role: 'manager', cwd: '' };
 const noteAsManager = (channel, id, text) => addNote(channel, { id }, { text }, MANAGER);
-async function file(channel, { title, text, priority, repo, base, blockedBy: asked, shapes: askedShapes, kind: askedKind, labels: askedLabels, fromPr: givenPr, decided }: Record<string, any>, agent) {
+async function file(channel, { title, text, priority, repo, base, blockedBy: asked, shapes: askedShapes, kind: askedKind, labels: askedLabels, fromPr: givenPr, direct }: Record<string, any>, agent) {
   const all = await listAll(channel);
   const { kind, error } = kindFrom(askedKind, all, agent);
   if (error) return error;
@@ -303,12 +309,12 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   const fromPr = givenPr !== undefined ? givenPr : prOfAgent(channel, agent);
   const redTest = agent ? redMainTest(channel, { title, text, kind, repo, base }) : null;
   const sameSource = fromPr ? all.filter((t) => t.fromPr === fromPr && t.status !== 'rejected') : [];
-  const proposing = !decided && proposes(agent) && !redTest && kind !== JAM;
+  const proposing = !direct && proposes(agent) && !redTest && kind !== JAM;
   if (proposing && fromPr && sameSource.length + proposals.waiting(channel).filter((p) => p.fromPr === fromPr).length >= MAX_PER_PR) {
     return refused(channel, agent, title, 'pr_tickets_full', { ok: false, error: 'pr_tickets_full', message: 'PR ' + fromPr + ' already has ' + MAX_PER_PR + ' tickets or proposals from its sessions. Add this as a note on one of them: ticket.ts note <id> --body - <<\'EOF\'.' });
   }
   if (proposing) return addProposal(channel, { title, text, priority, repo, base, blockedBy, shapes, kind, labels, fromPr }, agent);
-  if (sameSource.length >= MAX_PER_PR) {
+  if (!direct && sameSource.length >= MAX_PER_PR) {
     return refused(channel, agent, title, 'pr_tickets_full', { ok: false, error: 'pr_tickets_full', ticket: sameSource[0].id, message: 'PR ' + fromPr + ' already has ' + MAX_PER_PR + ' tickets from its sessions. Add this as a note on the first of them: ticket.ts note ' + sameSource[0].id + ' --body - <<\'EOF\'.' });
   }
   if (agent && !redTest && all.filter((t) => t.status === 'triage').length >= MAX_TRIAGE) {
@@ -1053,19 +1059,23 @@ async function decideProposal(channel, p, body, agent) {
       outcome = 'noted'; ticketId = on.id; said = 'It was added as a note on ' + on.id + '. Why: ' + why;
     } else {
       const made = await inTurn(channel, async () => {
-        const filed = await file(channel, { title: p.title, text: p.text, priority: p.priority, repo: p.repo, base: p.base, blockedBy: p.blockedBy, shapes: p.shapes, kind: p.kind, labels: p.labels, fromPr: p.fromPr || null, decided: true }, agent);
+        const filed = await file(channel, { title: p.title, text: p.text, priority: p.priority, repo: p.repo, base: p.base, blockedBy: p.blockedBy, shapes: p.shapes, kind: p.kind, labels: p.labels, fromPr: p.fromPr || null, direct: true }, agent);
         if (filed[0] !== 201) return filed[0] === 200 && filed[1].duplicate ? [409, { ok: false, error: 'duplicate', ticket: filed[1].ticket.id, message: 'Ticket ' + filed[1].ticket.id + ' has this title already. Add the proposal to it as a note, or drop it.' }] : filed;
         const all = await listAll(channel), now = all.find((t) => t.id === filed[1].ticket.id) || filed[1].ticket;
-        await appendNote(channel, now.id, agent, 'Proposed by ' + p.by + ' as ' + p.id + ', filed by the PM. Why: ' + why);
-        const ready = pmApproveModule.refusal(now) === null;
-        if (ready) await approveAsPm(channel, now, why, agent);
-        return [201, { ok: true, ready, ticket: await view(channel, ready ? (await store.get(channel, now.id)) || now : now, all) }];
+        let ready = false;
+        try {
+          await appendNote(channel, now.id, agent, 'Proposed by ' + p.by + ' as ' + p.id + ', filed by the PM. Why: ' + why);
+          ready = pmApproveModule.refusal(now) === null;
+          if (ready) await approveAsPm(channel, now, why, agent);
+        } catch (e) { ready = false; console.error('Ticket ' + now.id + ' was filed from ' + p.id + ' but the note or the approval failed, so it waits in Triage: ' + e.message); }
+        return [201, { ok: true, ready, ticket: await view(channel, now, all) }];
       });
       if (made[0] !== 201) return made;
       outcome = made[1].ready ? 'filed-ready' : 'filed-triage'; ticketId = made[1].ticket.id;
       said = 'It was filed as ' + ticketId + ', in ' + (made[1].ready ? 'Ready' : 'Triage') + '. Why: ' + why;
     }
     const done = proposals.decide(channel, p.id, { outcome, why, ticket: ticketId });
+    if (!done) return [409, { ok: false, error: 'decided', message: p.id + ' was decided already.' }];
     try { tellProposer(channel, p, said); } catch (e) { console.error('The proposer of ' + p.id + ' was not told: ' + e.message); }
     return [200, { ok: true, proposal: proposals.view(done), message: p.id + ': ' + outcome + (ticketId ? ' ' + ticketId : '') + '.' }];
   } finally { deciding.delete(key); }
