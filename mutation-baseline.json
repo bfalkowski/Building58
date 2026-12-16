@@ -60,8 +60,8 @@
     "caught": 85
   },
   "relay/needs-you-plan.ts": {
-    "made": 924,
-    "caught": 568
+    "made": 947,
+    "caught": 591
   },
   "relay/old-relays-plan.ts": {
     "made": 94,
@@ -70,6 +70,10 @@
   "relay/pause-plan.ts": {
     "made": 196,
     "caught": 131
+  },
+  "relay/pm-sort-plan.ts": {
+    "made": 26,
+    "caught": 26
   },
   "relay/pr-watch-plan.ts": {
     "made": 219,
