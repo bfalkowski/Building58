@@ -10,6 +10,7 @@
 //                                 channel leave a summary on its ticket (relay/chat.ts).
 //   list(project)                 every ticket, oldest first
 //   triaged(project)              optional, not a promise: { id, title } of each ticket in Triage, for Needs you
+//   readyCount(project)           optional, not a promise: how many tickets are in Ready, for Needs you
 //   get(project, id)              one ticket, or null
 //   create(project, fields)       a new ticket; the store picks its id, which can be any short text
 //   update(project, id, changes)  the changed ticket, or null if there is no such ticket
@@ -36,6 +37,7 @@ function open(options) {
     local: true,
     async list(project) { return projectOf(project).tickets.map(copy); },
     triaged(project) { return projectOf(project).tickets.filter((t) => t.status === 'triage').map((t) => ({ id: t.id, title: t.title })); },
+    readyCount(project) { return projectOf(project).tickets.filter((t) => t.status === 'ready').length; },
     async get(project, id) { return copy(projectOf(project).tickets.find((t) => t.id === id)); },
     async create(project, fields) {
       const p = projectOf(project), at = new Date().toISOString();
