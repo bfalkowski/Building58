@@ -14,7 +14,7 @@ import * as trust from './pm-trust.ts';
 import * as skills from './skills.ts';
 import * as ticketsModule from './tickets.ts';
 import * as autopilotModule from './autopilot.ts';
-import { growthOf } from './pm-sort-plan.ts';
+import { growthOf, lowered } from './pm-sort-plan.ts';
 import path from 'path';
 const CLI = path.join(import.meta.dirname, 'ticket.ts');
 
@@ -38,16 +38,22 @@ async function ask(channel) {
   if (!all.some((t) => ['triage', 'ready'].includes(t.status))) return { done: true, why: 'No ticket is in Triage or Ready.' };
   if (startInProgress(channel)) return { done: false, why: 'A start is in progress.' };
   delivery.save(channel, { key: KEY, terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.slash('pm', skills.TRIAGE), sortBrief({ all, rung: trust.level(), cli: CLI })), expiresAt: Date.now() + 60 * 60 * 1000 });
-  last.set(channel, { at: Date.now(), count: all.filter((t) => t.status === 'triage').length });
+  noteSent(channel, all.filter((t) => t.status === 'triage').length);
   return { done: true, sent: true };
 }
 
-async function askGrown(channel, now = Date.now()) {
+function noteSent(channel, count, at = Date.now()) { last.set(channel, { at, count }); }
+
+async function askGrown(channel, now = Date.now(), deps: { count?: number, inTurn?: boolean, send?: Function } = {}) {
   const pm = pmCheck.seat(channel);
-  const g = growthOf({ count: ticketsModule.triagedOf(channel).length, last: last.get(channel) || null, now, inTurn: !!pm && (pm.state === 'working' || pm.state === 'waiting') });
+  const count = deps.count ?? ticketsModule.triagedOf(channel).length;
+  const inTurn = deps.inTurn ?? (!!pm && (pm.state === 'working' || pm.state === 'waiting'));
+  const before = lowered(last.get(channel) || null, count);
+  if (before) last.set(channel, before);
+  const g = growthOf({ count, last: before, now, inTurn });
   if (g.act === 'wait') return { done: false, why: 'The PM is in a turn.' };
   if (g.act === 'none') return { done: true, why: 'Triage has not grown enough.', retryIn: g.retryIn };
-  return ask(channel);
+  return (deps.send || ask)(channel);
 }
 
 async function flushGrown() {
@@ -96,4 +102,4 @@ function begin() {
 }
 const nextAt = () => (config.get('pmSortHours') > 0 ? ticked + config.get('pmSortHours') * UNIT_MS : null);
 
-export { begin, ask, askGrown, nextAt, KEY };
+export { begin, ask, askGrown, noteSent, nextAt, KEY };
