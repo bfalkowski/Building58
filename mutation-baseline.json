@@ -95,6 +95,10 @@
     "made": 96,
     "caught": 57
   },
+  "relay/rollback-signals-plan.ts": {
+    "made": 75,
+    "caught": 58
+  },
   "relay/shadow-plan.ts": {
     "made": 107,
     "caught": 92

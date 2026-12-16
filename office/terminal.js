@@ -93,6 +93,7 @@
   function show() {
     const t = current, running = !!(t && t.running);
     stopBtn.hidden = !running; if (typeof reviewBtn !== 'undefined') reviewBtn.hidden = !running;
+    if (typeof receiptBtn !== 'undefined') { receiptBtn.hidden = !running; if (!running) receiptBox.hidden = true; }
     const w = t && workerOf(t.id);
     const named = window.OfficeSeats.titleBeside(w && w.session && w.session.customTitle);
     title.textContent = w ? 'Claude Code · ' + w.name + named.text : 'Claude Code';
@@ -177,6 +178,29 @@
     } finally { reviewBtn.disabled = false; }
   });
   stopBtn.before(reviewBtn);
+  const receiptBtn = document.createElement('button'), receiptBox = document.createElement('div');
+  receiptBtn.type = 'button'; receiptBtn.className = 'btn'; receiptBtn.id = 'cc-receipt-btn'; receiptBtn.hidden = true; receiptBtn.textContent = 'Receipt';
+  receiptBtn.title = 'What this session was given, by size and hash. No text is kept.';
+  receiptBox.id = 'cc-receipt'; receiptBox.className = 'cc-note'; receiptBox.hidden = true;
+  stopBtn.before(receiptBtn); note.after(receiptBox);
+  function receiptRows(r) {
+    const head = document.createElement('p');
+    head.textContent = 'Model ' + r.model + ', Claude Code ' + (r.claudeVersion || 'unknown') + ', ' + r.parts.length + ' parts. Loaded means delivered and readable, not read by the model.';
+    const table = document.createElement('table');
+    for (const p of r.parts) {
+      const row = table.insertRow();
+      for (const text of [p.kind, p.name, p.bytes + ' bytes', p.sha256.slice(0, 12), p.how, p.loaded ? 'loaded' : 'NOT loaded: ' + (p.why || '')]) row.insertCell().textContent = text;
+      if (!p.loaded) row.dataset.state = 'off';
+    }
+    return [head, table];
+  }
+  receiptBtn.addEventListener('click', async () => {
+    if (!receiptBox.hidden) { receiptBox.hidden = true; return; }
+    if (!current || !current.running) return;
+    const r = await api('/' + current.id + '/receipt');
+    receiptBox.replaceChildren(...(r.ok && r.receipt ? receiptRows(r.receipt) : [Object.assign(document.createElement('p'), { textContent: r.message || 'This session has no receipt.' })]));
+    receiptBox.hidden = false;
+  });
   const settingsDlg = $('settings'), settingsBtn = document.createElement('button');
   settingsBtn.type = 'button'; settingsBtn.className = 'btn'; settingsBtn.id = 'cc-settings'; settingsBtn.textContent = 'Settings';
   settingsBtn.setAttribute('aria-haspopup', 'dialog');

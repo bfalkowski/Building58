@@ -35,7 +35,7 @@ test('the manager\'s token reaches the watch and the brake, and gets 403 for the
     const refused = [
       [POST, '/tickets/' + ticket.id + '/start', {}], [POST, '/tickets/' + ticket.id + '/move', { to: 'rejected' }], [POST, '/tickets/' + ticket.id + '/edit', { title: 'B' }],
       [POST, '/tickets/' + ticket.id + '/order', { before: ticket.id }], [POST, '/tickets/' + ticket.id + '/propose', { action: 'close' }], [POST, '/tickets/' + ticket.id + '/proposal', { decision: 'approve' }],
-      [POST, '/tasks', {}], [GET, '/tasks'], [GET, '/floor'], [POST, '/floor/stop', { who: 'x' }], [POST, '/settings', { values: { managerLowersTrust: true } }], [GET, '/settings'],
+      [POST, '/tasks', {}], [GET, '/tasks'], [GET, '/floor'], [POST, '/floor/stop', { who: 'x' }], [POST, '/settings', { values: { managerLowersTrust: true } }], [POST, '/settings', { values: { rollbackSignals: true } }], [GET, '/settings'],
       [POST, '/reviews', { auto: true }], [POST, '/reviews/lead', { pr: 'x' }], [POST, '/autopilot', { on: true }], [POST, '/autopilot/fix', { task: 'x' }], [POST, '/ready', {}],
       [POST, '/jams', { kind: 'other', fix: 'x' }], [POST, '/terminals', { cwd: repo }], [POST, '/rules', { text: 'x' }], [GET, '/needs-you'], [POST, '/manager/raise', {}]
     ];
