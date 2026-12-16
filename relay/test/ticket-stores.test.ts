@@ -465,7 +465,7 @@ test('github: only an issue with comments costs a request to read them, and a wr
   const a = await s.create('p', { ...f, title: 'A' });
   await s.create('p', { ...f, title: 'B' });
   await s.addNote('p', a.id, { by: 'Dev', text: 'one' });
-  const reads = () => fs.readFileSync(path.join(s.dir, 'calls.log'), 'utf8').split('\n').filter((l) => /GET \S+\/comments/.test(l)).length;
+  const reads = () => fs.readFileSync(path.join(s.dir, 'calls.log'), 'utf8').split('\n').filter((l) => /^api -i .*\/comments/.test(l)).length;
   const fresh = github.open({ repo: 'p=o/r', gh: fakeGh, keyFile: path.join(s.dir, 'key') });
   const before = reads();
   assert.deepStrictEqual((await fresh.list('p')).map((t) => (t.notes || []).length), [1, 0]);
@@ -630,7 +630,7 @@ test('github: zero-width and direction-changing characters in an issue are taken
 function slowGh() {
   const d = fs.mkdtempSync(path.join(dir, 'slow-'));
   const gh = path.join(d, 'gh.js');
-  fs.writeFileSync(gh, '#!/usr/bin/env bun\nconst fs = require("fs"), path = require("path");\nconst d = ' + JSON.stringify(d) + ';\nfs.appendFileSync(path.join(d, "started"), "1");\nprocess.on("SIGTERM", () => { fs.writeFileSync(path.join(d, "killed"), "1"); process.exit(143); });\nconst t = setInterval(() => { if (fs.existsSync(path.join(d, "go"))) { clearInterval(t); console.log("[[]]"); } }, 20);\n', { mode: 0o755 });
+  fs.writeFileSync(gh, '#!/usr/bin/env bun\nconst fs = require("fs"), path = require("path");\nconst d = ' + JSON.stringify(d) + ';\nfs.appendFileSync(path.join(d, "started"), "1");\nprocess.on("SIGTERM", () => { fs.writeFileSync(path.join(d, "killed"), "1"); process.exit(143); });\nconst t = setInterval(() => { if (fs.existsSync(path.join(d, "go"))) { clearInterval(t); console.log("HTTP/2.0 200 OK\\n\\n[]"); } }, 20);\n', { mode: 0o755 });
   const s = github.open({ repo: 'p=o/r', gh, cacheMs: 60000, folder: '/home/repo', keyFile: path.join(d, 'key') });
   const has = (name) => fs.existsSync(path.join(d, name));
   return { s, has, release: () => fs.writeFileSync(path.join(d, 'go'), '1'), started: () => until(() => has('started'), 'the gh stub to start') };

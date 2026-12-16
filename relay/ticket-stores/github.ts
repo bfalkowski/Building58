@@ -188,18 +188,24 @@ function open(options) {
     return said ? ' (' + said + ')' : '';
   }
 
+  function failure(r, method, route) {
+    if (r.err.code === 'ENOENT') return new Error('Could not run gh: ' + r.err.message);
+    const err = r.stderr, m = /HTTP (\d{3})/.exec(err);
+    const said = problemsOf(r.stdout);
+    const e: any = new Error('gh api ' + method + ' ' + route + ': ' + (err.trim() || 'exit ' + (r.err.code || r.err.signal)) + said);
+    e.status = m ? Number(m[1]) : 0;
+    e.github = err.trim().replace(/^gh: /, '') + said;
+    return e;
+  }
   async function api(method, route, input?, paginate?, signal?) {
+    if (paginate && method === 'GET') {
+      const r = await door.pages(route, { cmd: o.gh, signal });
+      if (r.err) throw failure(r, method, route);
+      return r.pages;
+    }
     const args = ['api', '--method', method, route, ...(input ? ['--input', '-'] : []), ...(paginate ? ['--paginate', '--slurp'] : [])];
     const r = await door.exec(args, { cmd: o.gh, input: input ? JSON.stringify(input) : '', signal });
-    if (r.err) {
-      if (r.err.code === 'ENOENT') throw new Error('Could not run gh: ' + r.err.message);
-      const err = r.stderr, m = /HTTP (\d{3})/.exec(err);
-      const said = problemsOf(r.stdout);
-      const e: any = new Error('gh api ' + method + ' ' + route + ': ' + (err.trim() || 'exit ' + (r.err.code || r.err.signal)) + said);
-      e.status = m ? Number(m[1]) : 0;
-      e.github = err.trim().replace(/^gh: /, '') + said;
-      throw e;
-    }
+    if (r.err) throw failure(r, method, route);
     try { return r.stdout.trim() ? JSON.parse(r.stdout.trim()) : null; } catch (e) { throw new Error('gh api ' + route + ' did not print JSON'); }
   }
   const gone = (e) => e.status === 404 || e.status === 410;

@@ -320,7 +320,9 @@ async function findPost(channel, pr, v, t) {
   looking.add(v.sessionId);
   try {
     const login = String(await gh(['config', 'get', '-h', 'github.com', 'user'])).trim() || null;
-    const comments = JSON.parse(await gh(['api', '--paginate', '--slurp', 'repos/' + m[1] + '/issues/' + m[2] + '/comments?per_page=100'])).flat();
+    const read = await ghDoor.pages('repos/' + m[1] + '/issues/' + m[2] + '/comments?per_page=100');
+    if (read.err) throw new Error(ghDoor.said(read));
+    const comments = read.pages.flat();
     const since = Math.min(Date.parse(t && t.startedAt) || Infinity, Date.parse(v.at) || Infinity) - CLOCK_SKEW_MS;
     const url = plan.reviewPostFor(comments, { login, since, commit: v.commit, kind: v.kind });
     if (!url || v.posted || rec.verdicts.some((x) => x.posted === url)) return;
