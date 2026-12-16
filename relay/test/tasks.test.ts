@@ -59,6 +59,11 @@ test('tasks', async (t) => {
     assert.match(got, /Rule 519 of the long brief\..*gh pr checks --watch/, 'the steps after the ticket text arrive');
     await stopAndWait(long.worker.terminal);
   });
+  await t.test('a new task sets the openapi merge driver in its repo (ticket 1146)', async () => {
+    const made = (await call('POST', '/tasks', { title: 'Driver set', repo: plain })).body.task;
+    assert.strictEqual(execFileSync('git', ['-C', plain, 'config', '--get', 'merge.openapi.driver'], { encoding: 'utf8' }).trim(), 'true');
+    await stopAndWait(made.worker.terminal);
+  });
   await t.test('a repo with no verify skill gets a brief that does not name it', async () => {
     const other = (await call('POST', '/tasks', { title: 'No skill here', repo: plain })).body.task;
     const out = await until(async () => { const s = await screen(other.worker.terminal); return /GOT\[[^\]\r\n]*\]/.test(s) && s; }, 'the brief');
