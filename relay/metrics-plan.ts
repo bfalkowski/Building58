@@ -129,7 +129,7 @@ function typedStartsOf(list, from) {
   };
   for (const r of SKILL_ROLES) {
     const rows = new Map<string, any>();
-    for (const st of STEPS[r] || []) rowOf(rows, st.plugin + ':' + st.skill, st.when.replace(/,? run$/, ''));
+    for (const st of STEPS[r] || []) rowOf(rows, st.skill, st.when.replace(/,? run$/, ''));
     out[r] = { sessions: 0, started: 0, ran: 0, rows };
   }
   for (const x of list || []) if (x.at >= from && Object.hasOwn(out, x.role)) {
