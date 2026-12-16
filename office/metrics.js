@@ -362,6 +362,12 @@
     table(c, ['Failure', 'Sessions with it', 'Of sessions', 'Share', 'Times'], keys.map(function (k) { var t = x.totals[k]; return [x.keys[k], t.sessions, x.sessions, t.share === null ? '' : t.share + '%', t.count]; }));
   }
 
+  function targetHtml(m) {
+    if (!m.target) return '';
+    var state = m.target.met === null ? 'no number yet' : m.target.met ? 'met' : 'not met';
+    return '<div class="d">' + esc(m.target.text) + ' ' + esc(state) + '. ' + esc(m.target.moves) + '</div>';
+  }
+
   function drawImproving(d) {
     var x = d.improving;
     var c = card('improving', 'Improving', x && x.available ? 'The room week by week: this week, the week before, and the first week recorded, since ' + x.since + '. A week is the last 7 days.' : 'The room week by week. It fills in as the room merges tickets.', true);
@@ -370,15 +376,15 @@
     box.className = 'improving';
     box.innerHTML = x.measures.map(function (m) {
       var first = m.first === null ? 'no number' : m.first + m.unit;
-      return '<div class="tile improve ' + esc(m.verdict) + '"><div class="k">' + esc(m.name) + '</div><div class="v">' + esc(m.arrow) + ' ' + esc(m.now === null ? 'none' : m.now + m.unit) + '</div><div class="d">' + esc(m.line) + '</div><div class="how">First week recorded: ' + esc(first) + '. ' + esc(m.note) + '</div></div>';
+      return '<div class="tile improve ' + esc(m.verdict) + '"><div class="k">' + esc(m.name) + '</div><div class="v">' + esc(m.arrow) + ' ' + esc(m.now === null ? 'none' : m.now + m.unit) + '</div><div class="d">' + esc(m.line) + '</div>' + targetHtml(m) + '<div class="how">First week recorded: ' + esc(first) + '. ' + esc(m.note) + '</div></div>';
     }).join('');
     c.appendChild(box);
     if (x.labels.length) {
       var h = document.createElement('p');
       h.className = 'q';
-      h.textContent = 'Fix-now findings per PR, and false alarms, by label: this week, and the week before.';
+      h.textContent = 'Fix-now findings per PR, false alarms, and fix-now findings the self-review missed, by label: this week, and the week before.';
       c.appendChild(h);
-      table(c, ['Label', 'Fix now per PR', 'Last week', 'False alarms', 'Last week'], x.labels.map(function (l) { return [l.label, l.fixNowPerPr === null ? '' : l.fixNowPerPr, l.lastFixNowPerPr === null ? '' : l.lastFixNowPerPr, l.falseAlarms, l.lastFalseAlarms]; }));
+      table(c, ['Label', 'Fix now per PR', 'Last week', 'False alarms', 'Last week', 'Missed by self-review', 'Last week'], x.labels.map(function (l) { return [l.label, l.fixNowPerPr === null ? '' : l.fixNowPerPr, l.lastFixNowPerPr === null ? '' : l.lastFixNowPerPr, l.falseAlarms, l.lastFalseAlarms, l.missedBySelfReview, l.lastMissedBySelfReview]; }));
       var t = c.querySelector('table.data');
       t.hidden = false;
       c.querySelector('.tbl-btn').hidden = true;

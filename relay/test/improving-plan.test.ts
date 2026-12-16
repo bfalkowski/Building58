@@ -134,3 +134,43 @@ test('a merge 60 days old is backfilled on the first record', () => {
   plan.record(store, 't', { ...INPUT, tasks: [merged(60, 50, 0), merged(0.5, 70, 0)], findings: [], jams: [], reds: [] }, NOW);
   assert.strictEqual(plan.view(store, 't', NOW).since, iso(ago(60)).slice(0, 10));
 });
+
+function timed(daysAgo, building, waiting, inReview) {
+  const end = ago(daysAgo), start = end - (building + waiting + inReview) * 60000, id = 't' + (++n), pr = 'https://github.com/o/r/pull/' + n;
+  const history: any[] = [{ at: iso(start), type: 'created' }, { at: iso(start + building * 60000), type: 'moved', to: 'in_review', by: 'Dev' }, { at: iso(end), type: 'merged', pr }];
+  return { id, ticket: 'S-' + n, state: 'done', pr, createdAt: iso(start), history };
+}
+
+test('targets: each has its goal, whether this week meets it, and a Moves line', () => {
+  const store = plan.blank(), tasks = [timed(0.5, 50, 0, 20), timed(1, 40, 0, 30), timed(2, 60, 0, 90), timed(3, 30, 0, 10)];
+  plan.record(store, 't', Object.assign({}, INPUT, { tasks: tasks, findings: [], skills: [] }), NOW);
+  const by = (k) => plan.view(store, 't', NOW).measures.find((m) => m.key === k);
+  assert.deepStrictEqual([by('roundsPerPr').target.goal, by('roundsPerPr').target.met, by('roundsPerPr').target.moves], [1.3, true, 'Moves: Review rounds per PR']);
+  assert.deepStrictEqual([by('firstTryShare').target.goal, by('firstTryShare').target.met], [60, true]);
+  assert.strictEqual(by('buildMinutes').target, null);
+  assert.deepStrictEqual([by('buildMinutes').now, by('reviewMinutes').now], [45, 25]);
+  assert.deepStrictEqual([by('reviewMinutes').target.goal, by('reviewMinutes').target.met], [45, true]);
+  assert.strictEqual(plan.view(store, 't', NOW).measures.find((m) => m.key === 'reviewMinutes').target.met, true);
+});
+
+test('targets: a share of exactly 60% and a number not yet known do not meet the target', () => {
+  const store = plan.blank();
+  plan.record(store, 't', Object.assign({}, INPUT, { tasks: [merged(0.2, 60, 0), merged(0.3, 60, 0), merged(0.4, 60, 0), merged(0.5, 60, 1), merged(0.6, 60, 1)], findings: [], skills: [] }), NOW);
+  const by = (k) => plan.view(store, 't', NOW).measures.find((m) => m.key === k);
+  assert.strictEqual(by('firstTryShare').now, 60);
+  assert.strictEqual(by('firstTryShare').target.met, false, 'over 60 means more than 60');
+  assert.strictEqual(plan.view(plan.blank(), 't', NOW).measures[0].target, null);
+});
+
+test('self-review: PRs with no self-review, and fix-now findings on tickets whose Dev did run it, by label', () => {
+  const store = plan.blank(), cr = (id, ticket, review) => ({ id, at: ago(1), role: 'dev', ticket, steps: { asked: [], ran: [], pr: true, review } });
+  const input = Object.assign({}, INPUT, {
+    skills: [cr('a', 'A', true), cr('b', 'B', false), cr('c', 'C', true), { id: 'd', at: ago(1), role: 'dev', ticket: 'D', steps: { asked: [], ran: [], pr: false, review: false } }],
+    runs: [{ task: 'x', ticket: 'C', handed: { reason: 'no-self-review' } }],
+    findings: [Object.assign(finding(1, 'test-weak', 'fix-now'), { ticket: 'A' }), Object.assign(finding(1, 'test-weak', 'fix-now'), { ticket: 'B' }), Object.assign(finding(1, 'test-weak', 'fix-now'), { ticket: 'C' })]
+  });
+  plan.record(store, 't', input, NOW);
+  const v = plan.view(store, 't', NOW), row = Object.values<any>(store.days.t).find((r) => r.selfPrs);
+  assert.deepStrictEqual([row.selfPrs, row.selfMissed], [3, 2], 'a handed-over ticket counts as a miss, a session with no PR is not counted');
+  assert.strictEqual(v.labels.find((l) => l.label === 'test-weak').missedBySelfReview, 1, 'only the finding on ticket A, whose self-review ran');
+});
