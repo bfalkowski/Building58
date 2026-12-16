@@ -1106,8 +1106,11 @@ copies of the control character pattern in `relay/`, and a rule against a `setTi
 `new Promise` in `office/` and `shared/`. The comments from before the rule are counted in
 `eslint-suppressions.json`, and `relay/test/lint-ratchet.test.ts` fails when a count goes up.
 The pre-commit check is `.githooks/lint-staged.js`, tested in `relay/test/lint-hook.test.ts`.
-`--no-verify` skips it, but CI runs lint on every pull request. A fixed wait in `relay/` is
-left to review. The type check is `relay/typecheck.ts`: `bun run typecheck` in CI's required pipeline
+`--no-verify` skips it, but CI runs lint on every pull request. Lint skips untracked iCloud copies of
+tracked files, named like them plus " N" before the extension (`relay/icloud-copies.ts`, tested in
+`relay/test/icloud-copies.test.ts`). Needs you shows them as the kind `copies`, with a Move them away
+button that moves them into the checkout's git folder and deletes nothing (`relay/test/move-copies-relay.test.ts`).
+A fixed wait in `relay/` is left to review. The type check is `relay/typecheck.ts`: `bun run typecheck` in CI's required pipeline
 check, and `relay/test/typecheck.test.ts` in `bun run test`, fail when a file has more type errors than
 its count, when a count went down and was not lowered, when a count in `tsc-baseline.json` is higher
 than at the merge base with main, or when a file uses syntax Node cannot strip. Update refuses to
