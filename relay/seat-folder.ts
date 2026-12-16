@@ -10,7 +10,7 @@
 // A reviewer's settings deny the Edit and Write tools everywhere. A Dev's settings deny Edit and Write in the
 // main checkout of its repo and in every other checkout git lists for it (git worktree list), and deny Read of
 // the main checkout's .env, so its own checkout is the one place it can write. The paths are read when the
-// session starts, so a checkout made later is not covered until that Dev starts again. A deny rule beats an
+// session starts, so a checkout made later is not covered until that Dev starts again. When git cannot list them, a line is logged naming the folder, and the Dev starts with no walls. A deny rule beats an
 // allow rule, so when a Dev's own checkout is inside the main one (a legacy .worktrees folder), the main
 // checkout is not denied as a whole and only the other checkouts and the .env are.
 // Both also deny Read, Edit and Write of the acceptance folder in the state folder (relay/acceptance.ts), where the
@@ -42,7 +42,10 @@ function checkoutsOf(cwd) {
   try {
     const out = execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 });
     return out.split('\n\n').filter((b) => !/^prunable\b/m.test(b)).map((b) => /^worktree (.+)$/m.exec(b)).filter((m) => m && fs.existsSync(m[1])).map((m) => m[1]);
-  } catch (e) { return []; }
+  } catch (e) {
+    console.error('Could not list the checkouts of ' + cwd + ' (git worktree list), so the Dev that starts there has no walls around the other checkouts: ' + (e.message || e).toString().split('\n')[0]);
+    return [];
+  }
 }
 function devDeny(cwd) {
   const all = checkoutsOf(cwd);
