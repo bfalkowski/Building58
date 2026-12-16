@@ -5,7 +5,7 @@
 // with the reason "check merged in ticket N". A check ticket that is rejected leaves the lesson as it was.
 // Only the person makes a rule: a lesson a session sends is always stored as a finding, and only the person
 // may change one (PATCH). Lessons are kept in lessons.jsonl in the state folder (RELAY_LESSONS_FILE moves it):
-// plain JSON lines, no database, no vectors and no model call to store or find one. Each line carries a format
+// plain JSON lines, read and written through the store in use (relay/store.ts: the file, or a table with a row for each line in postgres), no vectors and no model call to store or find one. Each line carries a format
 // version (v). A change writes a new line for the same id, and the last line of an id is the lesson. The
 // file is written whole to a temporary file and renamed over the old one (relay/store.ts), and memory
 // changes only after the write worked, so a failed write leaves nothing half done. A line that cannot be

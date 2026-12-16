@@ -23,7 +23,7 @@
 //   3. settle a decision the person did not act on within Shadow window (shadowMinutes) as a wrong move.
 //
 // The records are JSON lines in shadow.jsonl in the state folder (RELAY_SHADOW_FILE): ids, words from fixed
-// lists and times, never a ticket's or a PR's words. A restart reads them again, so the cases stay. The
+// lists and times, never a ticket's or a PR's words. They are read and appended through the store in use (relay/store.ts). A restart reads them again, so the cases stay. The
 // switches are in shadow.json (RELAY_SHADOW_SWITCHES_FILE). A line that cannot be written is not kept in memory
 // either, so the next look tries again.
 //

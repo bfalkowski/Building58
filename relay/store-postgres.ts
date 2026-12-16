@@ -11,10 +11,10 @@
 // the head of the queue: the next save, or flush(), tries it again, and nothing behind it is written before it. A pending save of a file
 // that a later save of the same file replaces is dropped, so a long outage does not grow the queue; the later one is written.
 // A crash between a change and its commit: the change is lost, and the database holds the last commit, a whole earlier state of each
-// file and never half of one. Unlike the files store, save returns before the data is durable. flush() waits for the queue.
+// file and never half of one. Unlike the files store, save returns before the data is durable. flush() waits for the queue, and the worker calls it on SIGINT, SIGTERM and SIGHUP before it exits.
 // write of anything but a .jsonl log (a script, a stub) is a file, kept by the files store, since other programs read it from the folder.
-// First start with postgres: when state_meta has no import mark, every .json and .jsonl file in the state folder (not worktrees, seats
-// or hook-queue.jsonl) is imported in one transaction under an advisory lock, with the mark, so a second start, or a second relay
+// First start with postgres: when state_meta has no import mark, every .json and .jsonl file in the state folder (not worktrees, seats,
+// a folder that starts with a dot, or hook-queue.jsonl) is imported in one transaction under an advisory lock, with the mark, so a second start, or a second relay
 // starting at the same time, does not import twice. The files stay in place, untouched, as a backup. A switch back to files gives the files as
 // they were at the import: what was saved in postgres after it is not in them. A file that cannot be read as JSON is left out, with a line in the log.
 // A value that fails the isShape check on load is kept as <file>.unreadable-<time>, as the files store does, and the caller starts empty.
@@ -57,7 +57,7 @@ function walk(dir: string, found: string[] = []): string[] {
   try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return found; }
   for (const d of names.sort((a, b) => (a.name < b.name ? -1 : 1))) {
     const full = path.join(dir, d.name);
-    if (d.isDirectory()) { if (!SKIP_DIRS.has(d.name)) walk(full, found); continue; }
+    if (d.isDirectory()) { if (!SKIP_DIRS.has(d.name) && !d.name.startsWith('.')) walk(full, found); continue; }
     if (d.isFile() && /\.jsonl?$/.test(d.name) && !SKIP_FILES.has(d.name)) found.push(full);
   }
   return found;
@@ -73,7 +73,7 @@ const ensure = async (run: Run, key: string, kind: 'state' | 'log') => {
 };
 const putState = async (run: Run, key: string, text: string) => {
   const tbl = await ensure(run, key, 'state');
-  await run('INSERT INTO ' + tbl + ' (id, format, record, body) VALUES (1, $1, $2::jsonb, $3) ON CONFLICT (id) DO UPDATE SET format = EXCLUDED.format, record = EXCLUDED.record, body = EXCLUDED.body', [FORMAT, text, text]);
+  await run('INSERT INTO ' + tbl + ' (id, format, record, body) VALUES (1, $1::int, $2::jsonb, $3) ON CONFLICT (id) DO UPDATE SET format = EXCLUDED.format, record = EXCLUDED.record, body = EXCLUDED.body', [FORMAT, text, text]);
 };
 const putLines = async (run: Run, key: string, lines: string[], replace: boolean) => {
   const tbl = await ensure(run, key, 'log');
@@ -83,7 +83,9 @@ const putLines = async (run: Run, key: string, lines: string[], replace: boolean
 const apply = (run: Run, op: Op) => (op.kind === 'save' ? putState(run, op.key, op.text) : op.kind === 'lines' ? putLines(run, op.key, op.lines, true) : putLines(run, op.key, [op.line], false));
 
 async function importFiles(run: Run, dir: string) {
-  await run('SELECT pg_advisory_xact_lock($1)', [LOCK]);
+  await run('SELECT pg_advisory_xact_lock($1::bigint)', [LOCK]);
+  await run('CREATE TABLE IF NOT EXISTS state_meta (name text PRIMARY KEY, value text NOT NULL)');
+  await run('CREATE TABLE IF NOT EXISTS state_files (key text PRIMARY KEY, tbl text NOT NULL UNIQUE, kind text NOT NULL)');
   const done = await run('SELECT value FROM state_meta WHERE name = $1', ['imported']);
   if (done.length) return;
   let states = 0, logs = 0;
@@ -111,8 +113,6 @@ async function open(options: { db?: Db; url?: string; dir: string }) {
   const db = options.db || bunDb(options.url || '');
   const secret = options.url || '';
   const said = (e) => { const t = oneLine(e && e.message ? e.message : e, 300); return secret ? t.split(secret).join('[database]') : t; };
-  await db.run('CREATE TABLE IF NOT EXISTS state_meta (name text PRIMARY KEY, value text NOT NULL)');
-  await db.run('CREATE TABLE IF NOT EXISTS state_files (key text PRIMARY KEY, tbl text NOT NULL UNIQUE, kind text NOT NULL)');
   await db.tx((run) => importFiles(run, dir));
   const format = await db.run('SELECT value FROM state_meta WHERE name = $1', ['format']);
   if (format.length && Number(format[0].value) > FORMAT) throw new Error('the database holds format ' + format[0].value + ', and this relay knows ' + FORMAT);
@@ -180,7 +180,7 @@ async function open(options: { db?: Db; url?: string; dir: string }) {
       if (!isLog(file)) return fileStore.write(file, text);
       const key = keyOf(file);
       const lines = text.split('\n').filter((l) => l.trim());
-      logs.set(key, lines);
+      logs.set(key, lines.slice());
       enqueue({ kind: 'lines', key, lines });
     },
     read(file) {
@@ -191,7 +191,8 @@ async function open(options: { db?: Db; url?: string; dir: string }) {
     append(file, line) {
       if (!isLog(file)) return fileStore.append(file, line);
       const key = keyOf(file);
-      logs.set(key, (logs.get(key) || []).concat(line));
+      if (!logs.has(key)) logs.set(key, []);
+      logs.get(key).push(line);
       enqueue({ kind: 'add', key, line });
     },
     secure: fileStore.secure,
