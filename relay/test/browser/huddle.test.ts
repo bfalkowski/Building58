@@ -104,9 +104,14 @@ pageTest('a huddle of the few people already in the room sends them to the loung
   await page.evaluate(() => window.run.speed({ value: 8 }));
   const present = (await look(p)).people;
   const keep = present[0].id;
-  const r = await page.evaluate(() => window.run.do({ action: 'huddle', seconds: 5 }));
+  const r = await page.evaluate(() => window.run.do({ action: 'huddle' }));
   assert.ok(r.ok && r.gathered.includes(keep));
   await until(p, (id) => { const d = window.run.debug(id); return /^(couch-|armchair|huddle-)/.test(d.spot) && d.step && d.step.t === 'act'; }, keep);
+  await page.evaluate(() => window.run.do({ action: 'huddle', on: false }));
+  await until(p, (id) => { const d = window.run.debug(id); return d.step && d.step.t === 'act' && !/^(couch-|armchair|huddle-)/.test(d.spot); }, keep);
+
+  // A short one ends by itself and sends them back.
+  await page.evaluate(() => window.run.do({ action: 'huddle', seconds: 5 }));
   await until(p, () => !window.run.state().huddle.on);
   await until(p, (id) => { const d = window.run.debug(id); return d.step && d.step.t === 'act' && !/^(couch-|armchair|huddle-)/.test(d.spot); }, keep);
   assert.deepStrictEqual(p.errors, []);
