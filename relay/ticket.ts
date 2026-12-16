@@ -82,6 +82,10 @@
 //   bun relay/ticket.ts note T-1 --body - <<'EOF'
 //   The cause is in relay/tickets.ts, not relay/tasks.ts. Run bun run test first.
 //   EOF
+// A Dev, the PM or the Lead can put one question to the earlier session on a ticket (relay/ask-session.ts). The relay forks
+// that Dev's session, read only, and puts its answer on the ticket as a note, cut to 1500 characters. A ticket takes 3 asks,
+// and each is counted in spend. A ticket with no earlier session says so:
+//   bun relay/ticket.ts ask T-1 "Why did you leave the retry out of the relay?"
 // Only the person, the PM and the Lead can edit a ticket in Triage or Ready: its title, its body and its
 // priority, each optional. A new priority needs the switch below. A session's edit to the title or body of
 // a ticket the person approved takes the approval back:
@@ -313,6 +317,14 @@ async function main() {
     const r = await (await fetch(URL_ + '/' + encodeURIComponent(id) + '/note', { method: 'POST', headers, body: JSON.stringify({ text: f.body }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     console.log('Noted: ' + r.ticket.id + '  ' + r.ticket.title + '  (' + r.ticket.notes.length + (r.ticket.notes.length === 1 ? ' note' : ' notes') + ')');
+    return 0;
+  }
+  if (cmd === 'ask' && args[0]) {
+    if (args.length !== 2) { console.error('Use: ticket.ts ask T-1 "one question", with the question in single quotes or double quotes that hold no backtick and no $.'); return 1; }
+    const r = await (await fetch(URL_ + '/' + encodeURIComponent(args[0]) + '/ask', { method: 'POST', headers, body: JSON.stringify({ question: args[1] }) })).json();
+    if (!r.ok) { console.error(r.message); return 1; }
+    const last = r.ticket.notes[r.ticket.notes.length - 1];
+    console.log('Noted: ' + r.ticket.id + '  ' + r.ticket.title + '\n' + last.text);
     return 0;
   }
   if (cmd === 'advise' && args[0] && args[1]) {

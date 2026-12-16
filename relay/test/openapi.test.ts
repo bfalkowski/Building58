@@ -176,6 +176,7 @@ test('the relay refuses each request that breaks its schema: a wrong type with b
   const who = { 'POST /autopilot/verdict': reviewerT };
   const routes = { 'POST /tickets': ['/tickets', { title: 'Fine', repo }], 'POST /tickets/{id}/edit': ['/tickets/' + id + '/edit', { title: 'Fine' }],
     'POST /tickets/{id}/note': ['/tickets/' + id + '/note', { text: 'Fine' }],
+    'POST /tickets/{id}/ask': ['/tickets/' + id + '/ask', { question: 'Fine' }],
     'POST /tickets/{id}/move': ['/tickets/' + moving + '/move', { to: 'rejected' }],
     'POST /tickets/{id}/proposal': ['/tickets/' + deciding + '/proposal', { decision: 'decline' }],
     'POST /tasks': ['/tasks', { title: 'Fine', repo }], 'POST /tasks/{id}/move': ['/tasks/' + task.id + '/move', { to: 'building' }],

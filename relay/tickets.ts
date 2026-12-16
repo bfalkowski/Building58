@@ -43,6 +43,8 @@ import { heldBack, proposalWords } from './autopilot-plan.ts';
 import { likelyTwins } from './ticket-twins.ts';
 import { writeLine } from './needs-you-plan.ts';
 import * as notes from './ticket-notes.ts';
+import * as askSession from './ask-session.ts';
+import * as metrics from './metrics.ts';
 import * as trust from './pm-trust.ts';
 import * as pmApproveModule from './pm-approve.ts';
 import * as pmCheck from './pm-check.ts';
@@ -460,6 +462,10 @@ function addNote(channel, ticket, body, agent) {
     const all = await listAll(channel);
     return [200, { ok: true, ticket: await view(channel, noted, all.map((t) => (t.id === noted.id ? noted : t))) }];
   });
+}
+function askEarlier(channel, ticket, body, agent) {
+  if ((ticket.notes || []).length >= notes.MAX_NOTES) return [409, { ok: false, error: 'notes_full', message: ticket.id + ' keeps ' + notes.MAX_NOTES + ' notes and takes no more, so there is nowhere to put an answer. Nothing was asked.' }];
+  return askSession.run({ ticket: ticket.id, question: body.question, sessions: history.devSessions(channel), asked: metrics.asksOn, spend: metrics.noteAsk, add: (text) => addNote(channel, ticket, { text }, agent) });
 }
 const PROPOSALS = ['replace', 'merge', 'close', 'blockers'];
 const CLOSED_AS = { replace: 'replaced', merge: 'merged', close: 'closed' };
@@ -987,7 +993,7 @@ async function pmApprove(channel, ticket, body, agent) {
 }
 
 async function handle(req, res, channel, rest, ctx) {
-  const route = rest.match(/^\/tickets(?:\/(ask|approve-ready)|\/([\w-]{1,64})\/(move|start|order|edit|propose|proposal|note|advice|pm-approve|send-change)|\/([\w-]{1,64}))?$/);
+  const route = rest.match(/^\/tickets(?:\/(ask|approve-ready)|\/([\w-]{1,64})\/(move|start|order|edit|propose|proposal|note|ask|advice|pm-approve|send-change)|\/([\w-]{1,64}))?$/);
   if (!route) { if (!/^\/tickets(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown ticket route.'); return true; }
   const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
@@ -1025,6 +1031,10 @@ async function handle(req, res, channel, rest, ctx) {
       else if (req.method === 'POST' && verb === 'note') {
         out = await addNote(channel, ticket, body || {}, ctx.agent);
         if (ctx.agent && out[1].ok) ctx.log(noteBy(ctx.agent) + ' added a note to ' + ticket.id);
+      }
+      else if (req.method === 'POST' && verb === 'ask') {
+        out = await askEarlier(channel, ticket, body || {}, ctx.agent);
+        if (ctx.agent && out[1].ok) ctx.log(noteBy(ctx.agent) + ' asked the earlier session on ' + ticket.id + ' and noted its answer');
       }
       else if (req.method === 'POST' && verb === 'send-change') {
         if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person sends the Dev a change.'); return true; }

@@ -2728,7 +2728,7 @@
           "Pause"
         ],
         "summary": "Pause room",
-        "description": "Pause the room: no session starts and nothing is typed into a session. {\"until\": \"18:00\"} resumes it by itself then (a clock time, or a full ISO time within 8 days), and {\"now\": true} also sends Esc to each session in a turn. Answers 400 bad_until for a time that is not one. Only the person.\n\nTokens: the relay key only.",
+        "description": "Pause the room: no session starts and nothing is typed into a session. {\"until\": \"18:00\"} resumes it by itself then (a full ISO time with an offset within 8 days, which the room page sends in the person's own time zone, or a plain clock time such as 18:00, which a script sends and the relay reads today on its own clock, the next one if it has passed), and {\"now\": true} also sends Esc to each session in a turn. Answers 400 bad_until for a time that is not one. Only the person.\n\nTokens: the relay key only.",
         "operationId": "pauseRoom",
         "x-tokens": [],
         "responses": {
@@ -4982,6 +4982,66 @@
         }
       }
     },
+    "/channels/{channel}/tickets/{id}/ask": {
+      "post": {
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "Ask ticket session",
+        "description": "{\"question\"}: puts one question, up to 1000 characters, to the earlier session on a ticket. The relay forks the newest Dev session the ticket's history holds (claude --fork-session --resume, in the folder that Dev worked in), read only: the fork gets Read, Grep and Glob and nothing else, and the original session is not changed. Its answer goes on the ticket as a note, cut to 1500 characters and cleaned of control and hidden characters. The answer is the ticket, as for a note. A ticket takes 3 asks, counted when the fork starts whether or not it answers, and each is a row in spend (role ask, with the fork's tokens): 409 asks_full after that. 409 no_session when the ticket has no earlier session, or its folder or transcript is gone; 409 asking while an ask on the ticket still runs; 409 notes_full when the ticket has no room for a note, before anything is asked; 502 no_answer when the fork gave none. Any session's token can send it, except the COO's, the security officer's, a reviewer's and the manager's.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.",
+        "operationId": "askTicketSession",
+        "x-tokens": [
+          "any session"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The ticket's id, such as T-5.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketAsk"
+              }
+            }
+          }
+        }
+      }
+    },
     "/channels/{channel}/tickets/{id}/edit": {
       "post": {
         "tags": [
@@ -6318,6 +6378,25 @@
           "ticket"
         ],
         "additionalProperties": true
+      },
+      "TicketAsk": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "additionalProperties": true,
+        "examples": [
+          {
+            "question": "Why did you leave the retry out of the relay?"
+          }
+        ]
       },
       "NewTicketNote": {
         "type": "object",
