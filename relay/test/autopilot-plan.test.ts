@@ -209,6 +209,15 @@ test('a turn that ends with no new merge of main counts as a failed ask, and the
   const other = planOf.conflictStep({ ...asked, mergedMain: false, mainMerges: 3 });
   assert.strictEqual(other.merges, 0, 'a push that is not a merge of main breaks the run of merges');
 });
+test('a task handed over for a reason is not handed over again at the same PR head and the same main (1432)', () => {
+  const last = { reason: 'conflict-dropped', head: 'aaa', main: 'm1' };
+  assert.strictEqual(planOf.handedAgain(last, { ...last }), true);
+  assert.strictEqual(planOf.handedAgain(last, { ...last, head: 'bbb' }), false, 'a new PR head is new information');
+  assert.strictEqual(planOf.handedAgain(last, { ...last, main: 'm2' }), false, 'a new main is new information');
+  assert.strictEqual(planOf.handedAgain(last, { ...last, reason: 'ci-red' }), false, 'another reason is a new hand-over');
+  assert.strictEqual(planOf.handedAgain(null, last), false, 'the first hand-over always happens');
+  assert.strictEqual(planOf.handedAgain({ ...last, main: null }, { ...last, main: null }), false, 'without main sha nothing is known to be the same');
+});
 test('after the cap of merges in a row that each conflicted again, the reason says main kept moving (T-419)', () => {
   assert.strictEqual(planOf.conflictStep({ ...asked, mainMerges: 2 }).act, 'ask');
   const last = planOf.conflictStep({ ...asked, mainMerges: 3 });
