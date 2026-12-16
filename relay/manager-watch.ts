@@ -57,7 +57,7 @@ const ON = () => config.get('managerWatchSeconds') > 0;
 
 const ownsFile = claim(FILE);
 let store: Record<string, any> = {};
-if (ownsFile) store = files.load(FILE, {}, files.isRecord);
+if (ownsFile) store = files.load(FILE, {}, files.isRecordOfRecords);
 function save() {
   if (!ownsFile) return;
   try {

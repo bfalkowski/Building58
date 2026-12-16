@@ -57,7 +57,7 @@ const clean = (v, n) => oneLine(noHidden(v).replace(/[«»]/g, '"'), n);
 
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) store = files.load(FILE, {}, files.isRecord);
+if (ownsFile) store = files.load(FILE, {}, files.isRecordOf((b) => files.isRecord(b) && files.isListOfRecords(b.rooms) && files.isRecord(b.prs)));
 function save() {
   if (!ownsFile) return;
   try {

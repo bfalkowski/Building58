@@ -108,7 +108,7 @@ const ENDING_WAIT = 10 * 1000;
 const ownsFile = claim(FILE);
 type Channel = { prs: Record<string, any>, [key: string]: any };
 let store: Record<string, Channel> = {};
-if (ownsFile) store = files.load(FILE, {}, files.isRecord);
+if (ownsFile) store = files.load(FILE, {}, files.isRecordOf((c) => files.isRecord(c) && files.isRecord(c.prs)));
 function save() {
   if (!ownsFile) return;
   try {

@@ -49,7 +49,7 @@ const OLD_NAME_FOLLOWS = /^[RC]/;
 
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) store = files.load(FILE, {}, files.isRecord);
+if (ownsFile) store = files.load(FILE, {}, files.isRecordOfLists);
 function save() {
   if (!ownsFile) return;
   try {

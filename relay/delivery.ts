@@ -78,7 +78,7 @@ const NEVER = 24 * 60 * 60 * 1000;
 
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) store = files.load(FILE, {}, files.isRecord);
+if (ownsFile) store = files.load(FILE, {}, files.isRecordOfLists);
 function persist() {
   if (!ownsFile) return;
   try {

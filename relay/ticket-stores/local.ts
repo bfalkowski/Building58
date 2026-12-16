@@ -24,7 +24,7 @@ import { claim } from '../lockfile.ts';
 function open(options) {
   const file = (options && options.file) || state.file('tickets.json', 'RELAY_TICKETS_FILE');
   const owns = claim(file);
-  const data = new Map<string, { next: number, tickets: any[] }>(Object.entries(files.load(file, {}, files.isRecord) as Record<string, any>));
+  const data = new Map<string, { next: number, tickets: any[] }>(Object.entries(files.load(file, {}, files.isRecordOf((p) => files.isRecord(p) && Number.isInteger(p.next) && files.isListOfRecords(p.tickets))) as Record<string, any>));
   const projectOf = (p) => { if (!data.has(p)) data.set(p, { next: 1, tickets: [] }); return data.get(p); };
   function save() {
     if (!owns) return;
