@@ -86,6 +86,12 @@ const NON_DEV = ['pm', 'coo', 'security', 'manager', 'reviewer', 'relay'];
 const isDev = (agent) => !!agent && !agent.lead && !agent.reviewOf && !NON_DEV.includes(agent.role);
 const FOLLOW_UPS = /^follow-ups of PR #?(\d+)$/i;
 const followUpsTitle = (n) => 'Follow-ups of PR ' + n;
+const STANDING = [
+  { title: 'Follow-ups', asked: /^follow-ups(?: of PR #?\d+)?$/i },
+  { title: 'Constitution catch-up', asked: /^(?:constitution catch-up|CLAUDE\.md and constitution updates(?: for .*)?)$/i },
+];
+const standingOf = (title) => STANDING.find((s) => s.asked.test(title)) || null;
+const SPLIT_AT = 15;
 const MAX_LABELS = 5;
 const labelsOf = (all) => [...new Set(all.flatMap((t) => (Array.isArray(t.labels) ? t.labels : [])))].sort();
 function labelsFrom(value, all, agent) {
@@ -285,9 +291,10 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   const { shapes, error: badShapes } = shapesFrom(askedShapes, all, null);
   if (badShapes) return badShapes;
   const live = all.filter((t) => t.status !== 'done' && t.status !== 'rejected');
-  const followUps = FOLLOW_UPS.exec(title);
-  const first = agent && followUps && all.find((t) => t.repo === repo && t.status !== 'rejected' && (FOLLOW_UPS.exec(t.title) || [])[1] === followUps[1]);
-  if (first) return [409, { ok: false, error: 'follow_ups_exist', ticket: first.id, message: 'Ticket ' + first.id + ' already holds the follow-ups of PR ' + followUps[1] + '. Add yours as a note there: ticket.ts note ' + first.id + ' --body - <<\'EOF\'.' }];
+  const standing = isDev(agent) ? standingOf(title) : null;
+  const first = standing && all.find((t) => t.repo === repo && ['triage', 'ready', 'parked'].includes(t.status) && t.title.toLowerCase() === standing.title.toLowerCase());
+  if (first) return [409, { ok: false, error: 'standing_exists', ticket: first.id, message: 'Ticket ' + first.id + ' is the standing "' + standing.title + '" ticket. A PR does not file its own: add yours as a note there: ticket.ts note ' + first.id + ' --body - <<\'EOF\'.' }];
+  if (standing) { text = clean('From "' + title + '".\n\n' + text); title = standing.title; }
   const same = (agent ? all.filter((t) => t.status !== 'done') : live).find((t) => t.repo === repo && t.title.toLowerCase() === title.toLowerCase() && (!t.base || t.base === base));
   if (same) return [200, { ok: true, duplicate: true, ticket: await view(channel, same, all) }];
   const approvedOnes = agent ? shapes.filter((id) => all.find((t) => t.id === id).status !== 'triage') : [];
@@ -460,6 +467,9 @@ function addNote(channel, ticket, body, agent) {
     const noted = typeof store.addNote === 'function' ? await store.addNote(channel, now.id, note) : await store.update(channel, now.id, { notes: (now.notes || []).concat(note) });
     if (!noted) return [404, { ok: false, error: 'no_ticket', message: 'No such ticket on this channel.' }];
     const all = await listAll(channel);
+    if (STANDING.some((s) => s.title === noted.title) && (noted.notes || []).length === SPLIT_AT) {
+      chatModule.announce(channel, '@PM ' + noted.id + ' "' + noted.title + '" now holds ' + SPLIT_AT + ' notes. Read them and propose splitting them into buildable tickets, each with its own acceptance criteria.', noted.id);
+    }
     return [200, { ok: true, ticket: await view(channel, noted, all.map((t) => (t.id === noted.id ? noted : t))) }];
   });
 }
