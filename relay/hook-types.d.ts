@@ -20,10 +20,11 @@ type OnPause = (p: any, fresh: boolean) => void;
 type OnResume = (p: any, heldMs: number) => void;
 type OnTask = (channel: string, task: Task) => void;
 type TaskClean = (channel: string, task: Task) => unknown;
+type OnRoomMerged = (channel: string, task: Task, by: string) => void;
 type OnTicketFiled = (channel: string, ticket: any, agent: any, at: number) => void;
 type FindTicket = (channel: string, id: string) => Promise<any>;
 type OnReviewSeen = (channel: string, pr: string, commit: string, comment?: string) => void;
 type KeyTest = (key: string) => boolean;
 type Dropper = (test: KeyTest) => void;
 
-export type { Fn, List, Slot, OnSession, OnSessionEnd, OnSessionMoved, OnPromptAnswered, OnReviewDone, WorkOf, WorkAdd, UpdateHold, OnPause, OnResume, OnTask, TaskClean, OnTicketFiled, FindTicket, OnReviewSeen, KeyTest, Dropper };
+export type { Fn, List, Slot, OnSession, OnSessionEnd, OnSessionMoved, OnPromptAnswered, OnReviewDone, WorkOf, WorkAdd, UpdateHold, OnPause, OnResume, OnTask, TaskClean, OnTicketFiled, OnRoomMerged, FindTicket, OnReviewSeen, KeyTest, Dropper };

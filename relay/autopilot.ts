@@ -835,6 +835,7 @@ function counted(channel, task, rec, head, by = BY) {
   if (c.apiTurn === task.pr) c.apiTurn = null;
   if (rec.apiFiles) { c.apiHeads = withHead(c.apiHeads, c.apiSeq || 0, head); c.apiSeq = (c.apiSeq || 0) + 1; }
   if (run) runs.merged(run, Date.now(), by);
+  for (const fn of hooks.roomMerged.fns) { try { fn(channel, task, by); } catch (e) { console.error('A room merge callback failed: ' + e.message); } }
   save();
 }
 const QUEUE_KEY = (task) => 'autopilot-queue-out ' + task.pr;

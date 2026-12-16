@@ -482,6 +482,7 @@ server.listen(PORT, HOST, async () => {
     office.flake.begin();
     office.mainRed.begin();
     office.mainRevert.begin();
+    office.rollbackSignals.begin();
     office.leadStuck.begin();
     office.awake.begin({ log });
     hooksOpen = true;

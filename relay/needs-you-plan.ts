@@ -65,6 +65,9 @@
 //                (relay/lead-stuck.ts), while Let the Lead unstick the board is on
 //   workflow-push a task's Dev committed a workflow file that GitHub refuses the room's App to push: Push this as you, with the
 //                branch, the commits GitHub does not have, the diff of each workflow file and the command to run (relay/workflow-push.ts)
+//   rollback-signal a sign that a merge the Lead or Autopilot made was bad (reverted, main red on it, its ticket reopened, a bug names it),
+//                with the PR and the level the relay lowered it from, or why it did not lower it, while Lower the trust level when a
+//                room merge goes wrong is on, for 3 days or until dismissed (relay/rollback-signals.ts)
 //   incident     a change failure (a rollback, a merged revert PR, or main red over an hour): what happened, and that a
 //                review is under way, for 3 days or until dismissed (relay/incidents.ts)
 //   flake        an open PR that failed a known flaky test again after the relay reran it once, with Let the Lead
@@ -98,7 +101,7 @@
 import { oneLine, keepLines } from './clean.ts';
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -257,6 +260,9 @@ function listOf(input) {
   for (const n of (input && input.managerNotes) || []) {
     const text = n && oneLine(n.text, 600);
     if (text) items.push({ kind: 'manager-note', who: 'Manager', terminal: null, task: null, ticket: n.ticket || null, pr: null, line: 'The manager saw a stall: ' + text.replace(/([^.!?])$/, '$1.'), link: {}, ...(n.id ? { id: 'manager-note|' + n.id } : {}) });
+  }
+  for (const n of (input && input.rollback) || []) {
+    if (n && n.id && n.line) items.push({ kind: 'rollback-signal', who: 'the relay', terminal: null, task: null, ticket: n.ticket || null, pr: PR_LINK.test(String(n.pr)) ? n.pr : null, line: oneLine(n.line, 600), link: PR_LINK.test(String(n.pr)) ? { url: n.pr } : {}, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.incidents) || []) {
     if (n && n.id && n.line) items.push({ kind: 'incident', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 300), link: {}, id: oneLine(n.id, 200) });

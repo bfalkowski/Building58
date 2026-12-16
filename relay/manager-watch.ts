@@ -340,4 +340,5 @@ function begin(relayCtx) {
   config.every('managerWatchSeconds', tick, 5000);
 }
 
-export { handle, begin, tick, seatView, needsItems };
+const lowerings = (channel) => chOf(channel).lowered;
+export { handle, begin, tick, seatView, needsItems, lowerings, save };

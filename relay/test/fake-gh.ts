@@ -13,6 +13,7 @@
 //                                          then answers from answers.json as it was when the call began (it gives up and answers if the file's folder is gone),
 //                                          and writes the file's name + '.done' as it answers
 //   { "runs": [...] }                     what `gh run list` prints. Without it, `gh run list` prints [].
+//   { "merged": [...] }                 what `gh pr list --state merged` prints. Without it, [].
 //   { "lists": { "<branch>": [...] } }  what `gh pr list --head <branch>` prints. Anything else is [].
 //   { "gatePrView": "/a/file" }           `gh pr view` waits until the file exists (it gives up and answers if the file's folder is gone)
 //   { "gatePrViewOf": { "<PR link>": "/a/file" } }  the same, for `gh pr view` of that PR only
@@ -72,6 +73,10 @@ if (verb === 'run' && sub === 'view') {
 }
 if (verb === 'run' && sub === 'list') {
   console.log(JSON.stringify(answers.runs || []));
+  process.exit(0);
+}
+if (verb === 'pr' && sub === 'list' && process.argv.includes('merged')) {  // prints answers.merged, the merged PRs
+  console.log(JSON.stringify(answers.merged || []));
   process.exit(0);
 }
 if (verb === 'pr' && sub === 'list') {  // prints answers.lists[<--head branch>]

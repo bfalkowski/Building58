@@ -9,7 +9,7 @@
 //   taskEvents  the events of relay/tasks.ts ('created', 'pr', 'state', 'found'), the same object as tasks.events
 //   deliveryDrop(test)  drops each held delivery whose key passes test, now and from the file relay/delivery.ts loads
 import { EventEmitter } from 'events';
-import type { Fn, List, Slot, OnSession, OnSessionEnd, OnSessionMoved, OnPromptAnswered, OnReviewDone, WorkOf, WorkAdd, UpdateHold, OnPause, OnResume, OnTask, TaskClean, OnTicketFiled, FindTicket, OnReviewSeen, KeyTest, Dropper } from './hook-types.d.ts';
+import type { Fn, List, Slot, OnSession, OnSessionEnd, OnSessionMoved, OnPromptAnswered, OnReviewDone, WorkOf, WorkAdd, UpdateHold, OnPause, OnResume, OnTask, TaskClean, OnTicketFiled, OnRoomMerged, FindTicket, OnReviewSeen, KeyTest, Dropper } from './hook-types.d.ts';
 
 function list<F extends Fn = Fn>(): List<F> {
   const fns: F[] = [];
@@ -41,6 +41,7 @@ const taskRemoved = list<OnTask>();
 const taskClean = slot<TaskClean | null>(null);
 const ticketFiled = list<OnTicketFiled>();
 const ticketDone = list<OnTicketFiled>();
+const roomMerged = list<OnRoomMerged>();
 const findTicket = slot<FindTicket | null>(null);
 const reviewSeen = slot<OnReviewSeen | null>(null);
 
@@ -61,4 +62,4 @@ function deliveryDropper(run: Dropper) {
   for (const test of drops.tests) run(test);
 }
 
-export { list, slot, sessionEnd, sessionMoved, sessionNamed, promptAnswered, reviewPosted, reviewDone, reviewBack, reviewTurnEnd, workOf, workAdds, updateHold, deliveryStuck, paused, resumed, taskEvents, taskRemoved, taskClean, ticketFiled, ticketDone, findTicket, reviewSeen, prVerdicts, prGates, prHolds, prUnlisted, prHandOvers, autopilotView, deliveryDrop, deliveryDropper };
+export { list, slot, sessionEnd, sessionMoved, sessionNamed, promptAnswered, reviewPosted, reviewDone, reviewBack, reviewTurnEnd, workOf, workAdds, updateHold, deliveryStuck, paused, resumed, taskEvents, taskRemoved, taskClean, ticketFiled, ticketDone, roomMerged, findTicket, reviewSeen, prVerdicts, prGates, prHolds, prUnlisted, prHandOvers, autopilotView, deliveryDrop, deliveryDropper };
