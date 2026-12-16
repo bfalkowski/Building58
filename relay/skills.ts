@@ -5,15 +5,19 @@
 // no --model flag, so the session runs on the person's own default. relay/terminal.ts adds it only when
 // it starts a new session for that role, never on --resume.
 //
-// A role's skills are its coded ones (STEPS, without optional) and the extra ones typed in Settings, by
-// their plugin name, such as mattpocock-skills:tdd. Each role's brief
-// gets one paragraph that names those that are installed on this computer, each at the
-// step it belongs to (STEPS), the rest where they fit, and none
-// if there are none (article 6 of docs/constitution.md). A skill on a list that is not installed is
-// left out of every brief, and #office says once which ones are missing and how to install them.
+// A role's skills are its steps and the extra ones typed in Settings, by their plugin name, such as
+// mattpocock-skills:tdd. A role's steps are the setting <role>Steps (relay/config.ts): a list of { skill, when,
+// why, note, start, optional }. Its default is STEPS in relay/skill-names.ts, so a new room works at once, and
+// Reset puts it back. The step with start is the skill typed in as the session's first command (start()).
+// An optional step shows only when its skill is also in the extras. An extra skill has an optional why in
+// <role>ExtraWhy. Each role's brief gets one paragraph with a sentence for each step that is installed on this
+// computer, with its when and its "Why: ", then the extras where they fit, and none if there are none (article
+// 6 of docs/constitution.md). A skill that is not installed is left out of every brief, and #office says once
+// which ones are missing and how to install them. A skill only a person can run (disable-model-invocation) is
+// never told to be called: the brief gives its file to read, or the relay types it, and one that nothing names is left out.
 //
 // A review starts with the reviewer's first step typed in as a slash command, as a Dev starts with implement:
-// slash(role, name, { any: true }) names an installed skill even when a session could call it, and startWith
+// start(role, opts) types the role's start step (slash, so a callable one is typed only with any, as a review does), and startWith
 // puts its command before the text. A brief told its step was typed leaves out "Start by running" for it and
 // keeps the step's note.
 // A Dev's ticket of kind bug, flaky or jam starts with tdd typed in, and not implement (FIX_KINDS, relay/tasks.ts briefing):
@@ -32,6 +36,7 @@
 import fs from 'fs';
 import path from 'path';
 import { ROLES, MODEL, SKILL, STEPS, coded, modelOk, names, skillsOk, migrate, claudeDir, readJson, skillDirs, skillOf, installed, aboutOf } from './skill-names.ts';
+import { oneLine } from './clean.ts';
 import * as configModule from './config.ts';
 import * as pluginsModule from './plugins.ts';
 import * as chatModule from './chat.ts';
@@ -40,7 +45,12 @@ const FOR = { tdd: 'new behavior, or a bug a test can catch', 'diagnosing-bugs':
 const LINE = { dev: 'the PR body', reviewer: 'each review comment' };
 const SELF_REVIEW = ' Fix what it finds. Start another PR body line "Self-review: " with what you checked and fixed, or "nothing found".';
 
-const wanted = (role) => [...new Set([...coded(role), ...(names(configModule.get(role + 'ExtraSkills')) || [])])];
+const stepsOf = (role) => {
+  const v = configModule.get(role + 'Steps');
+  return Array.isArray(v) ? structuredClone(v) : [];
+};
+const startOf = (role) => (stepsOf(role).find((st) => st.start) || {}).skill || null;
+const wanted = (role) => [...new Set([...stepsOf(role).filter((st) => !st.optional).map((st) => st.skill), ...(names(configModule.get(role + 'ExtraSkills')) || [])])];
 
 
 function repoSkills(repo) {
@@ -88,6 +98,11 @@ function slash(role, full, opts?) {
 }
 const startWith = (name, text) => (name ? '/' + name + ' ' : '') + text;
 
+function start(role, opts?) {
+  const first = startOf(role);
+  return first ? slash(role, first, opts) : null;
+}
+
 function brief(role, opts?) {
   const { repo, set, started, without } = opts || {};
   const here = repoSkills(repo);
@@ -97,24 +112,25 @@ function brief(role, opts?) {
   if (!list.length) return '';
   const short = (n) => n.split(':').pop();
   const label = (n) => (have.get(n).manual ? n + ' (it cannot be called, so read ' + have.get(n).file + ' and follow it)' : n);
-  const steps = (STEPS[role] || []).map((st) => {
-    const name = list.find((n) => short(n) === st.skill), to = swaps[role + '.' + st.skill];
+  const note = (st) => (st.note && oneLine(st.note) ? ' ' + oneLine(st.note) : '');
+  const why = (st) => (st.why ? ' Why: ' + oneLine(st.why).replace(/\.$/, '') + '.' : '');
+  const steps = stepsOf(role).map((st) => {
+    const name = list.find((n) => n === st.skill), to = swaps[role + '.' + short(st.skill)];
     return { st, name, use: name && to && have.has(to) ? to : name };
   }).filter((x) => x.name);
   const stepped = new Set(steps.map((x) => x.name));
   const typed = steps.filter((x) => x.use === started && x.st.note && role === 'reviewer');
-  steps.splice(0, steps.length, ...steps.filter((x) => x.use !== started));
-  const groups = [];
-  for (const { st, use } of steps) {
-    const g = groups.find((x) => x.when === st.when) || groups[groups.push({ when: st.when, items: [] }) - 1];
-    g.items.push(label(use) + (st.note || ''));
-  }
-  const fits = list.filter((n) => !stepped.has(n) && !steps.some((x) => x.use === n) && n !== started);
-  const word = (n) => { const why = role === 'dev' && FOR[short(n)]; return why ? n + ' (for ' + why + ')' : n; };
+  const told = steps.filter((x) => x.use !== started);
+  const fits = list.filter((n) => !stepped.has(n) && !told.some((x) => x.use === n) && n !== started);
+  const extra = configModule.get(role + 'ExtraWhy') || {};
+  const word = (n) => {
+    const own = typeof extra[n] === 'string' && extra[n] ? oneLine(extra[n]) : '', fixed = role === 'dev' && FOR[short(n)];
+    return own ? n + ' (' + own + ')' : fixed ? n + ' (for ' + fixed + ')' : n;
+  };
   const called = fits.filter((n) => !have.get(n).manual).map(word);
   const read = fits.filter((n) => have.get(n).manual).map((n) => word(n) + ' at ' + have.get(n).file);
-  return typed.map((x) => ' ' + x.use + ' is typed for you' + x.st.note + '.').join('') +
-    (groups.length ? ' ' + groups.map((g) => g.when + ' ' + g.items.join(', then ') + '.').join(' ') : '') +
+  return typed.map((x) => ' ' + x.use + ' is typed for you' + note(x.st) + '.' + why(x.st)).join('') +
+    told.map((x) => ' ' + oneLine(x.st.when) + ' ' + label(x.use) + note(x.st) + '.' + why(x.st)).join('') +
     (called.length ? ' Use these skills where they fit: ' + called.join(', ') + '.' : '') +
     (read.length ? ' These skills cannot be called, so read the file of each and follow it where it fits: ' + read.join('; ') + '.' : '') +
     (LINE[role] ? ' Put a line in ' + LINE[role] + ' that starts "Skills run: " and lists the skills you ran, or says "Skills run: none".' + (started && role === 'dev' ? ' The command typed for you counts as run: list it.' : '') : '') +
@@ -178,4 +194,4 @@ function modelArgs(role) {
 
 const setName = (repo, set?) => setFor(repo, set).name;
 
-export { REVIEW, TDD, FIX_KINDS, IMPLEMENT, TO_TICKETS, TRIAGE, RETRO_SKILL, slash, startWith, BUILT_IN, repoSkills, repoSets, setName, STEPS, coded, wanted, migrate, ROLES, MODEL, modelOk, skillsOk, names, installed, aboutOf, brief, missingText, lacking, notice, roleOf, modelArgs };
+export { REVIEW, TDD, FIX_KINDS, IMPLEMENT, TO_TICKETS, TRIAGE, RETRO_SKILL, slash, start, startOf, stepsOf, startWith, BUILT_IN, repoSkills, repoSets, setName, STEPS, coded, wanted, migrate, ROLES, MODEL, modelOk, skillsOk, names, installed, aboutOf, brief, missingText, lacking, notice, roleOf, modelArgs };
