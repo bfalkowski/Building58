@@ -386,3 +386,16 @@ test('a conflict names the task\'s base, and main when the base is not given', (
   assert.match(plan.apiTurn(Object.assign({ base: 'develop' }, turn)).why, /PR 9 merges develop first, so develop holds still/);
   assert.match(plan.apiTurn({ touches: true, seen: 1, seq: 2, asked: { seq: 2, head: 'h' }, head: 'h', turn: '7', me: '7', base: 'develop' }).why, /asked to merge develop before it merges/);
 });
+
+test('an empty or short PR description stops a merge, and a person can still merge it', () => {
+  const long = 'x'.repeat(plan.MIN_BODY);
+  assert.strictEqual(forPr(pr({ body: long }), FILES, merge, 1, 2).act, 'merge');
+  assert.strictEqual(forPr(pr(), FILES, merge, 1, 2).act, 'merge', 'a PR read without its body is not held');
+  for (const body of ['', '   \n', 'x'.repeat(plan.MIN_BODY - 1)]) {
+    const r = forPr(pr({ body }), FILES, merge, 1, 2);
+    assert.strictEqual(r.act, 'wait');
+    assert.strictEqual(r.cond, 'body-empty');
+    assert.match(r.why, /description is empty/);
+    assert.strictEqual(plan.forReviewed(pr({ body }), merge, 1, 2, false).act, 'merge');
+  }
+});
