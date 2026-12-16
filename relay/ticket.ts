@@ -112,6 +112,11 @@
 //   bun relay/ticket.ts advise T-5 not-needed --why 'PR 376 put all of it on main'
 //   bun relay/ticket.ts advise T-5 duplicate --of T-3 --why 'Same work as T-3'
 //   bun relay/ticket.ts advise T-5 part-of --of T-8 --why 'It is one step of T-8'
+// Only the PM, and only for the kinds the person lists in The PM may approve (empty until they set it), can move a ticket
+// from Triage to Ready with the person's approval. The PM says why it is needed, and --checked says it is not already done
+// on main, not a duplicate and not part of another ticket. The relay refuses kind feature, a manager proposal and a ticket
+// that names CLAUDE.md, the constitution, a workflow, settings, trust, permissions or keys. The Board shows approved by the PM:
+//   bun relay/ticket.ts pm-approve T-5 --why 'The test flakes and blocks merges' --checked
 // Only the Dev of a ticket's own task can propose that ticket closed as not needed, when the work is already on its base
 // and the task has no PR. The relay checks the commit is on the base, ends the task at once (the slot and the desk are
 // free, the session ends), and logs a not-needed jam by the relay. The ticket stays started with a close proposal, and
@@ -152,6 +157,7 @@ function flags(args) {
     else if (args[i] === '--priority') out.priority = args[++i];
     else if (args[i] === '--title') out.title = args[++i];
     else if (args[i] === '--key') out.key = args[++i];
+    else if (args[i] === '--checked') out.checked = true;
     else if (args[i] === '--kind') out.kind = args[++i];
     else if (args[i] === '--label') out.labels = String(args[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
     else if (args[i] === '--blocked-by' || args[i] === '--shapes') {
@@ -327,6 +333,14 @@ async function main() {
     const r = await (await fetch(URL_ + '/' + encodeURIComponent(args[0]) + '/advice', { method: 'POST', headers, body: JSON.stringify({ answer: args[1], of: f.of, why: f.why }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     console.log(r.message);
+    return 0;
+  }
+  if (cmd === 'pm-approve' && args[0]) {
+    const f = flags(args.slice(1));
+    if (f.rest.length || !f.why || !f.checked) { console.error('Use: ticket.ts pm-approve T-5 --why \'why it is needed\' --checked. --checked says you checked it is not already done on main, not a duplicate and not part of another ticket.'); return 1; }
+    const r = await (await fetch(URL_ + '/' + encodeURIComponent(args[0]) + '/pm-approve', { method: 'POST', headers, body: JSON.stringify({ why: f.why, checked: true }) })).json();
+    if (!r.ok) { console.error(r.message); return 1; }
+    console.log('Approved by the PM: ' + r.ticket.id + '  ' + r.ticket.title + '  (now ' + r.ticket.status + '; the person can send it back to Triage)');
     return 0;
   }
   if (cmd === 'not-needed' && args[0]) {
