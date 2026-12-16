@@ -56,6 +56,27 @@ test('a Dev files with a priority and a kind, and one follow-ups ticket for each
     assert.strictEqual(again.status, 409);
     assert.strictEqual(again.body.ticket, first.body.ticket.id);
   });
+  await t.test('a Dev ticket for a later part that exists becomes a note on it, and an unrelated one files', async () => {
+    const four = 'What to build: a thing.\n\nAcceptance criteria:\n- it works\n\nBlocked by: none\n\nOut of scope: the rest.';
+    const made = await file({ title: 'Build the sink, part 2 of 1360', body: four }, pm);
+    assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+    const count = async () => (await R.call('GET', '/tickets')).body.tickets.length;
+    const before = await count();
+    const again = await file({ title: 'Sink work, part 2 of 1360', body: 'More for the sink.', priority: 'normal', kind: 'feature' }, dev);
+    assert.strictEqual(again.status, 200, JSON.stringify(again.body));
+    assert.strictEqual(again.body.noted, true);
+    assert.strictEqual(again.body.ticket.id, made.body.ticket.id);
+    const byBody = await file({ title: 'More sink', body: 'This is part 2 of 1360.', priority: 'normal', kind: 'feature' }, dev);
+    assert.strictEqual(byBody.body.noted, true);
+    assert.strictEqual(await count(), before, 'no new ticket');
+    const notes = (await R.call('GET', '/tickets')).body.tickets.find((x) => x.id === made.body.ticket.id).notes;
+    assert.strictEqual(notes.length, 2);
+    assert.match(notes[0].text, /More for the sink/);
+    const other = await file({ title: 'Part 3 of 1360 not yet filed', body: 'x', priority: 'normal', kind: 'feature' }, dev);
+    assert.strictEqual(other.status, 201, 'a part that does not exist files');
+    const control = await file({ title: 'The lamp flickers', priority: 'normal', kind: 'bug' }, dev);
+    assert.strictEqual(control.status, 201);
+  });
   await t.test('a Dev with a real new bug still files a ticket (ticket 1633)', async () => {
     const bug = await file({ title: 'The radio drops a clip', priority: 'high', kind: 'bug' }, dev);
     assert.strictEqual(bug.status, 201, JSON.stringify(bug.body));
