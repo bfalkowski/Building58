@@ -36,7 +36,7 @@ function save() {
 }
 function load() {
   const saved = files.load(FILE, {}, files.isRecord);
-  for (const [channel, items] of Object.entries(saved && typeof saved === 'object' ? saved : {})) {
+  for (const [channel, items] of Object.entries(saved)) {
     for (const i of Array.isArray(items) ? items : []) {
       if (!i || typeof i.id !== 'string' || !Object.hasOwn(JAM_KINDS, i.kind) || !Number.isFinite(Date.parse(i.since))) continue;
       of(channel).set(i.id, { id: oneLine(i.id, 200), kind: i.kind, owner: OWNERS[i.kind] || 'lead', text: oneLine(i.text, 300), since: new Date(i.since).toISOString(), told: !!i.told });
