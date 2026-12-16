@@ -12,11 +12,11 @@ const tasks = await import('../tasks.ts');
 const base = { title: 'A title', worktree: path.join(import.meta.dirname, '..', '..'), branch: 'task/a-title-aaaaaa', base: 'main', env: { file: '.env', ports: [41052, 41053] } };
 
 test('a numbered ticket brief asks for the Ticket line and names no closing keyword to use', () => {
-  const text = tasks.briefing({ ...base, ticket: '1137' });
+  const text = tasks.briefing({ ...base, ticket: '1137' }).rules;
   assert.match(text, /Put "Ticket: #1137" on its own line in the PR body/);
   assert.match(text, /Never write Closes or another closing keyword/);
 });
 test('a ticket with no number, or no ticket, gets no Ticket line', () => {
-  assert.doesNotMatch(tasks.briefing({ ...base, ticket: 'T-1' }), /Ticket: #/);
-  assert.doesNotMatch(tasks.briefing({ ...base, ticket: null }), /Ticket: #/);
+  assert.doesNotMatch(tasks.briefing({ ...base, ticket: 'T-1' }).rules, /Ticket: #/);
+  assert.doesNotMatch(tasks.briefing({ ...base, ticket: null }).rules, /Ticket: #/);
 });
