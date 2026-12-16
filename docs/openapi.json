@@ -2728,7 +2728,7 @@
           "Pause"
         ],
         "summary": "Pause room",
-        "description": "Pause the room: no session starts and nothing is typed into a session. {\"until\": \"18:00\"} resumes it by itself then (a clock time, or a full ISO time within 8 days), and {\"now\": true} also sends Esc to each session in a turn. Answers 400 bad_until for a time that is not one. Only the person.\n\nTokens: the relay key only.",
+        "description": "Pause the room: no session starts and nothing is typed into a session. {\"until\": \"18:00\"} resumes it by itself then (a full ISO time with an offset within 8 days, which the room page sends in the person's own time zone, or a plain clock time such as 18:00, which a script sends and the relay reads today on its own clock, the next one if it has passed), and {\"now\": true} also sends Esc to each session in a turn. Answers 400 bad_until for a time that is not one. Only the person.\n\nTokens: the relay key only.",
         "operationId": "pauseRoom",
         "x-tokens": [],
         "responses": {
