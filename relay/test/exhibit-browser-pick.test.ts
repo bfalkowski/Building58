@@ -43,6 +43,10 @@ test('the policy has the picker, in single quotes, and the test command runs wha
   assert.ok(pick, 'evidence.yml has export PICK_BROWSER=...');
   assert.match(policy, /browser="\$\(sh -c "\$PICK_BROWSER"\)"/);
   assert.match(policy, /ls relay\/test\/\*\.test\.ts; echo "\$browser"/);
+  const exported = policy.indexOf('export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-${XDG_CACHE_HOME:-$HOME/.cache}/ms-playwright}"');
+  assert.ok(exported > 0, 'the browsers path is fixed in the command, so a file with its own HOME finds Chromium');
+  assert.ok(exported < policy.indexOf('install ${CI:+--with-deps}'), 'it is set before the install');
+  assert.ok(exported < policy.indexOf('HOME="$(mktemp -d)" bun -e'), 'it is set before each file gets a new HOME');
   assert.match(policy, /\[ -z "\$browser" \] \|\| bun x playwright-core install \$\{CI:\+--with-deps\} --only-shell chromium/);
 });
 
