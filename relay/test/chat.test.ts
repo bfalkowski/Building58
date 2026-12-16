@@ -268,6 +268,41 @@ test('a chat channel is deleted when its task moves to Done, and a new empty one
   assert.match(fresh[0], /^This is the chat channel for /);
 });
 
+// A task with two PRs: the first PR's merge must not stand in for the second's.
+test('a merge of the task\'s first PR does not hide the second PR\'s merge', async (t) => {
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-chat-')));
+  const ghDir = path.join(home, 'gh');
+  fs.mkdirSync(ghDir);
+  const FIRST = 'https://github.com/o/r/pull/6';
+  writeAnswers(ghDir, JSON.stringify({ prs: { [FIRST]: { state: 'OPEN', statusCheckRollup: [] }, [PR]: { state: 'OPEN', statusCheckRollup: [] } } }));
+  const env = { GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_CHAT_POLL_SECONDS: '1' };
+  const first = await relay(env, home);
+  const repo = makeRepo(home);
+  const ticket = (await first.call('POST', '/tickets', { title: 'Two PRs', repo })).body.ticket;
+  const task = (await first.call('POST', '/tickets/' + ticket.id + '/start', {})).body.task;
+  await until(async () => (await first.call('GET', '/tasks/' + task.id)).body.task.owner, 'the worker');
+  const owner = (await first.call('GET', '/tasks/' + task.id)).body.task.owner;
+  await first.hook({ hook_event_name: 'PostToolUse', session_id: owner.sessionId.slice(0, 12), tool_name: 'Bash', pr_url: FIRST });
+  await until(async () => (await first.call('GET', '/tasks/' + task.id)).body.task.pr === FIRST, 'the first PR');
+  await first.kill();
+  const state = path.join(home, '.office-world');
+  const tasksFile = path.join(state, 'tasks.json'), chatFile = path.join(state, 'chat.json');
+  const tasksData = JSON.parse(fs.readFileSync(tasksFile, 'utf8'));
+  const mine = Object.values(tasksData).flat().find((x: any) => x.id === task.id) as any;
+  mine.pr = PR;
+  mine.history = [...(mine.history || []), { type: 'merged', at: '2026-11-03T10:00:00.000Z', pr: FIRST }];
+  fs.writeFileSync(tasksFile, JSON.stringify(tasksData));
+  const chatData = JSON.parse(fs.readFileSync(chatFile, 'utf8'));
+  Object.values(chatData).forEach((b: any) => { if (b && b.prs) b.prs = { [PR]: { state: 'MERGED', pipeline: 'other', mergedAt: '2026-11-03T10:05:00Z' } }; });
+  fs.writeFileSync(chatFile, JSON.stringify(chatData));
+  writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'MERGED', mergedAt: '2026-11-03T10:05:00Z', statusCheckRollup: [] } } }));
+  const again = await relay(env, home);
+  t.after(async () => { await again.kill().catch(() => {}); await again.remove(); });
+  await until(async () => (await again.call('GET', '/tasks/' + task.id)).body.task.history.filter((h) => h.type === 'merged').length === 2, 'the second merge to be noted');
+  const merged = (await again.call('GET', '/tasks/' + task.id)).body.task.history.filter((h) => h.type === 'merged');
+  assert.deepStrictEqual(merged.map((h) => h.pr), [FIRST, PR]);
+});
+
 // A closed PR can be reopened, so it is still asked about, but not each poll.
 test('a closed PR is asked about less often', async (t) => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-chat-')));
