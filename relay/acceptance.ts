@@ -36,7 +36,7 @@ function saveScenario(raw) {
 function loadScenario(id) {
   const file = scenarioFile(idOf(id));
   if (!fs.existsSync(file)) return null;
-  return scenarioOf(files.load(file, null));
+  return scenarioOf(files.load(file, null, files.isRecord));
 }
 
 function scenarios() {
@@ -54,7 +54,7 @@ function record(id, pr, run, now = Date.now()) {
 }
 
 function status(id, pr) {
-  return files.load(statusFile(prOf(pr), idOf(id)), null);
+  return files.load(statusFile(prOf(pr), idOf(id)), null, files.isRecord);
 }
 
 function denied() {
