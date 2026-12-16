@@ -138,6 +138,12 @@ function brief(role, opts?) {
     ' If one is not installed or cannot be called or read, carry on without it. Where a skill and CLAUDE.md or the constitution differ, the repo\'s rules win. ';
 }
 
+function named(role, opts?) {
+  const { repo, without } = opts || {};
+  const have = new Map([...installed().skills, ...repoSkills(repo)]);
+  return wanted(role).filter((n) => n !== without).map((n) => ({ name: n, file: have.has(n) ? have.get(n).file || null : null, installed: have.has(n) }));
+}
+
 function missingText() {
   const { skills, plugins } = installed();
   const missing = [...new Set(ROLES.flatMap(wanted))].filter((n) => n.includes(':') && !skills.has(n)).sort();
@@ -194,4 +200,4 @@ function modelArgs(role) {
 
 const setName = (repo, set?) => setFor(repo, set).name;
 
-export { REVIEW, TDD, FIX_KINDS, IMPLEMENT, TO_TICKETS, TRIAGE, RETRO_SKILL, slash, start, startOf, stepsOf, startWith, BUILT_IN, repoSkills, repoSets, setName, STEPS, coded, wanted, migrate, ROLES, MODEL, modelOk, skillsOk, names, installed, aboutOf, brief, missingText, lacking, notice, roleOf, modelArgs };
+export { named, REVIEW, TDD, FIX_KINDS, IMPLEMENT, TO_TICKETS, TRIAGE, RETRO_SKILL, slash, start, startOf, stepsOf, startWith, BUILT_IN, repoSkills, repoSets, setName, STEPS, coded, wanted, migrate, ROLES, MODEL, modelOk, skillsOk, names, installed, aboutOf, brief, missingText, lacking, notice, roleOf, modelArgs };

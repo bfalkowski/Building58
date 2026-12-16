@@ -428,6 +428,13 @@
  },
  {
   "section": "routes",
+  "name": "getReceipt",
+  "method": "GET",
+  "path": "/channels/{channel}/terminals/{id}/receipt",
+  "about": "The context receipt of a running session: what it was given, by size and hash, never by content. {\"receipt\": {sessionId, role, model (the model setting, or default), claudeVersion (or null), at, parts}}. Each part has kind (brief, skill, lesson, claude-md or settings), name, bytes, sha256, how (typed, settings or file), loaded and why (null, or the reason loaded is false). A typed part is loaded once its delivery says delivered, a file part when the relay could read the file, and settings when the session started: delivered and readable, not read by the model. Only the relay key, from this computer: a session's token gets 401. 404 no_terminal for an unknown session and no_receipt when it has none. The receipt is kept in receipts/ in the state folder."
+ },
+ {
+  "section": "routes",
   "name": "keysTicket",
   "method": "POST",
   "path": "/channels/{channel}/terminals/{id}/keys-ticket",

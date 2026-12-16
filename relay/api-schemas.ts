@@ -128,6 +128,8 @@ const SCHEMAS = {
     startedAt: S()
   }, ['id', 'cwd', 'sessionId', 'lead', 'running', 'state']),
   KeysTicket: okWith({ ticket: S({ description: 'Open /terminals/{id}/keys?ticket= with it, once, within seconds.' }), seconds: N() }, ['ticket', 'seconds']),
+  ReceiptPart: obj({ kind: S(), name: S(), bytes: N(), sha256: S(), how: S(), loaded: B, why: orNull(S()) }, ['kind', 'name', 'bytes', 'sha256', 'how', 'loaded']),
+  Receipt: okWith({ receipt: obj({ sessionId: S(), role: orNull(S()), model: S(), claudeVersion: orNull(S()), at: S(), parts: list(ref('ReceiptPart')) }, ['sessionId', 'model', 'at', 'parts']) }, ['receipt']),
   SessionList: okWith({ enabled: B, home: S(), cwd: S(), terminals: list(ref('Session')), lead: { type: ['object', 'null'] }, wipLimit: N() }, ['enabled', 'terminals']),
   FloorRow: obj({
     terminal: S(),
@@ -281,6 +283,7 @@ const RESPONSES = {
   'POST /tasks/{id}/move': 'TaskOne',
   'GET /terminals': 'SessionList',
   'POST /terminals/{id}/keys-ticket': 'KeysTicket',
+  'GET /terminals/{id}/receipt': 'Receipt',
   'GET /floor': 'Floor',
   'GET /metrics': 'Metrics',
   'POST /jams': 'JamOne',
