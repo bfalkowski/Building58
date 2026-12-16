@@ -179,10 +179,11 @@ async function roomCloneOf(channel, owner, name) {
   }
   return null;
 }
-async function roomKnows(channel, pr) {
+async function roomCloneFor(channel, pr) {
   const m = String(pr).match(PR_URL);
-  return !!(m && await roomCloneOf(channel, m[1], m[2]).catch(() => null));
+  return m ? roomCloneOf(channel, m[1], m[2]).catch(() => null) : null;
 }
+const roomKnows = async (channel, pr) => !!(await roomCloneFor(channel, pr));
 async function reviewTop(channel, top, from, pr, log) {
   const [, owner, name] = pr.match(PR_URL);
   if (await isCloneOf(top, owner, name)) return top;
@@ -411,4 +412,4 @@ async function handle(req, res, channel, rest, ctx) {
 }
 
 const busy = () => making;
-export { cleanTicket, forPm, pmBaseOf, parseRemote, roomKnows, githubRemotes, unsecret, quietEnv, handle, create, sweep, onExitFor, onReview, useAsk, busy };
+export { cleanTicket, forPm, pmBaseOf, parseRemote, roomKnows, roomCloneFor, githubRemotes, unsecret, quietEnv, handle, create, sweep, onExitFor, onReview, useAsk, busy };
