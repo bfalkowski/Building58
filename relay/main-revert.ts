@@ -7,7 +7,7 @@
 // of origin/<base>, runs git revert -m 1 there, pushes the branch revert-<pr>-<run>, opens the PR as the App with the run, the
 // failing checks and the reverted PR in its body, and files the ticket "Re-land <title>", priority high (relay/main-revert-plan.ts).
 // A merge with a protected file, or a revert that conflicts, is told once on the chat board and left to the person. Each culprit
-// is kept in RELAY_MAIN_REVERT_FILE (main-revert.json in the state folder, the newest 50) before anything is made, so a second
+// is kept in RELAY_MAIN_REVERT_FILE (main-revert.json in the state folder, the newest 200) before anything is made, so a second
 // look at the same red run, a later red run of the same break, or a restart opens no second revert. A step that fails after
 // the PR exists is retried for the ticket only. The revert PR is merged by a person: Autopilot merges only task PRs.
 import fs from 'fs';
