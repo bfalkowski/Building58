@@ -38,6 +38,8 @@ import * as chat from './chat.ts';
 import { livenessOf } from './liveness.ts';
 import * as brake from './trust-brake.ts';
 import * as jamReview from './manager-jams.ts';
+import * as wake from './manager-wake.ts';
+import * as delivery from './delivery.ts';
 import * as retro from './manager-retro.ts';
 import * as cooModule from './coo.ts';
 
@@ -231,8 +233,16 @@ async function look(channel, now) {
   await sweep(channel, now);
   looked.set(channel, { at: now, count: ((looked.get(channel) || {}).count || 0) + 1 });
   save();
+  wakeManager(channel, now);
   try { await jamReview.review(channel, now, log); } catch (e) { log('The jam review failed: ' + e.message); }
   try { if (await retro.tick(channel, now, stallsOf(channel, now))) log('Started the weekly retro.'); } catch (e) { log('The weekly retro failed: ' + e.message); }
+}
+function wakeManager(channel, now) {
+  const manager = terminal.all(channel).find((t) => t.role === 'manager' && !t.exited && !t.stopped);
+  if (!manager) return;
+  const c = chOf(channel);
+  const facts = { notes: c.notes.map((n) => ({ seq: n.seq, reason: oneLine(n.reason, 300) })), open: Object.keys(c.open), level: brake.levelNow(channel) };
+  wake.consider({ channel, facts, now, wakeMs: config.get('managerWakeMinutes') * 60000, send: (text, done) => delivery.save(channel, { key: 'manager-wake', terminal: manager.id, sessionId: manager.sessionId, text: oneLine(text, 2000), expiresAt: now + 3600000, on: (what, why) => { const problem = what === 'delivered' ? null : why || 'it was not delivered'; if (problem) log('The manager was not woken: ' + problem); done(problem); } }) });
 }
 function stallsOf(channel, now) {
   return chOf(channel).notes.filter((n) => now - Date.parse(n.at) < retro.WEEK && n.kind !== 'cap').reduce((m, n) => Object.assign(m, { [n.kind]: (m[n.kind] || 0) + 1 }), {});
