@@ -617,6 +617,7 @@ async function lookAt(channel, task) {
   if (task.state === 'queued' && await whileQueued(channel, task, rec, pr)) return;
   trackApi(channel, rec, files);
   if (pr.state === 'OPEN' && rec.mergedHead === pr.headRefOid) { rec.why = 'Merged, but GitHub still shows the PR open.'; rec.act = 'wait'; return; }
+  if (plan.bodyBack(rec, pr)) { rec.emptyBodyTold = false; save(); }
   if (await noCheck(channel, task, rec, pr)) return;
   const v = latest(rec);
   let d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)), pr.headRefOid, dev);
@@ -645,7 +646,7 @@ async function lookAt(channel, task) {
     if (done.state === 'failed') { handOver(channel, task, rec, done.why, 'merge-failed', pr.headRefOid); return; }
     if (done.state === 'moved') { rec.why = done.why; return; }
     if (done.state === 'merged' && !done.said) note(channel, 'Merged PR ' + number(task.pr) + ' (' + (task.ticket || task.title) + '): ' + d.why);
-  } else if (d.cond === 'body-empty') tellEmptyBody(channel, task, rec);
+  } else if (d.cond === 'body-empty') tellEmptyBody(channel, task, rec, pr);
   else if (d.act === 'conflict') await askToMergeMain(channel, task, rec, pr, dev);
   else if (d.act === 'bring-back') await bringBack(channel, task, rec, d, d.for === 'fix' ? v.commit : pr.headRefOid, pr);
   else if (d.act === 'person' && d.reason === 'protected-file') {
@@ -784,9 +785,9 @@ function askApiMain(channel, task, rec, pr) {
   note(channel, 'PR ' + number(task.pr) + ' changes the API version, and another PR that does merged first, so its Dev was asked to merge ' + plan.baseOf(task) + ' before it merges.');
 }
 const EMPTY_BODY_TEXT = 'Your PR\'s description is empty. Write it again with the evidence, and run gh pr edit from your checkout.';
-function tellEmptyBody(channel, task, rec) {
-  if (rec.emptyBodyTold) return;
-  rec.emptyBodyTold = true; save();
+function tellEmptyBody(channel, task, rec, pr) {
+  if (!plan.emptyBodyTell(rec, pr)) return;
+  save();
   delivery.save(channel, { key: 'autopilot-empty-body ' + task.pr, terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text: EMPTY_BODY_TEXT });
   note(channel, (task.ticket || 'Task ' + task.id) + ': PR ' + number(task.pr) + ' has an empty description, so Autopilot does not merge it and its Dev was told.');
 }
@@ -1037,7 +1038,7 @@ function stalled(channel) {
     if (!onMain && nudge.first(channel, chOf(channel), task, dev, STALL_MS(), save)) { stuckSince.set(key, Date.now()); note(channel, (task.ticket || 'Task ' + task.id) + ': Autopilot nudged its Dev, which stopped without a PR.'); continue; }
     stuckSince.delete(key);
     const idleWhy = idleReviewer ? ' Its reviewer is idle and has posted no review: open its session to see why.' : '';
-    const why = onMain ? nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now()).replace(/^./, (x) => x.toUpperCase()) + '.' : 'Nothing moved it for ' + Math.round(STALL_MS() / 60000) + ' minutes' + (rec && rec.why ? ' (' + rec.why + ')' : task.pr ? '' : ': ' + nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now())) + '.' + idleWhy;
+    const why = onMain ? nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now()).replace(/^./, (x) => x.toUpperCase()) + '.' : (rec || task.pr ? plan.nothingMoved(Math.round(STALL_MS() / 60000), rec && rec.why) : 'Nothing moved it for ' + Math.round(STALL_MS() / 60000) + ' minutes: ' + nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now()) + '.') + idleWhy;
     const c = chOf(channel);
     (c.stuck || (c.stuck = {}))[task.id] = { stall: true, onMain, forReview: !!task.pr && why.includes('(' + plan.WAITS_FOR_REVIEW + ')'), sessionId: dev ? dev.sessionId : null, from: task.state, pr: task.pr || null, at: new Date().toISOString() };
     if (rec) handOver(channel, task, rec, why, 'stalled');
