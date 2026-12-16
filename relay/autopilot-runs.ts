@@ -33,14 +33,14 @@ const MANUAL = {
   'merged-by-person': 'a person merged it'
 };
 const REASONS = Object.assign({}, BLOCKED, MANUAL);
-const FIELDS = ['task', 'ticket', 'kind', 'pr', 'startedAt', 'briefedAt', 'prAt', 'verdicts', 'mergedAt', 'mergedBy', 'handed', 'blocked', 'fixAfter', 'moves'];
+const FIELDS = ['task', 'ticket', 'kind', 'pr', 'startedAt', 'briefedAt', 'prAt', 'verdicts', 'mergedAt', 'mergedBy', 'handed', 'noSelfReview', 'blocked', 'fixAfter', 'moves'];
 
 import { oneLine } from './clean.ts';
 const iso = (at) => new Date(at).toISOString();
 const id = (x) => (typeof x === 'string' && /^[\w.:/#-]{1,200}$/.test(x) ? x : null);
 
 function start({ task, ticket, kind, at }) {
-  return { task: id(task), ticket: id(ticket), kind: id(kind), pr: null, startedAt: iso(at), briefedAt: null, prAt: null, verdicts: [], mergedAt: null, mergedBy: null, handed: null, blocked: null, fixAfter: null, moves: null };
+  return { task: id(task), ticket: id(ticket), kind: id(kind), pr: null, startedAt: iso(at), briefedAt: null, prAt: null, verdicts: [], mergedAt: null, mergedBy: null, handed: null, noSelfReview: null, blocked: null, fixAfter: null, moves: null };
 }
 function once(run, field, value) {
   if (run[field] !== null && run[field] !== undefined) return false;
@@ -85,7 +85,8 @@ function block(run, reason, at) {
 }
 function hand(run, reason, at) {
   if (BLOCKED[reason]) return block(run, reason, at);
-  return MANUAL[reason] ? once(run, 'handed', { reason, at: iso(at) }) : false;
+  const missed = reason === 'no-self-review' && once(run, 'noSelfReview', iso(at));
+  return (MANUAL[reason] ? once(run, 'handed', { reason, at: iso(at) }) : false) || missed;
 }
 function fixAfter(run, ticket, at) {
   if (!run.mergedAt || Date.parse(at) < Date.parse(run.mergedAt)) return false;
