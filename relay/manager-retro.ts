@@ -27,7 +27,7 @@ import * as improvingPlanModule from './improving-plan.ts';
 const FILE = state.file('manager-retro.json', 'RELAY_MANAGER_RETRO_FILE');
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) store = files.load(FILE, {}, files.isRecord);
+if (ownsFile) store = files.load(FILE, {}, files.isRecordOfRecords);
 function save() {
   if (!ownsFile) return;
   try {
