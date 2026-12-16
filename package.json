@@ -19,7 +19,7 @@
     "lint": "bun --bun eslint .",
     "typecheck": "bun relay/typecheck.ts",
     "mutation": "bun relay/mutation.ts",
-    "hooks": "git config core.hooksPath .githooks",
+    "hooks": "bun relay/set-hooks.ts",
     "prepare": "bun run hooks"
   },
   "engines": {
