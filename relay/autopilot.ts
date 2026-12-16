@@ -19,6 +19,9 @@
 //      hand-over, unless they change a workflow file (leftOutStep in relay/autopilot-plan.ts). A task handed over
 //      for them returns to in_review at the first look that finds the PR's head holding them (handBackWhenPushed),
 //      with a handed-over jam by the relay.
+//      A task handed over for conflict-dropped or main-kept-moving is not handed over again, with no jam and no note
+//      on Needs you, while its reason, PR head and main's sha are those of its last hand-over (handedAgain in
+//      relay/autopilot-plan.ts, rec.lastHanded). It still waits on the person.
 //   1a. While a review that was just posted is being read (judgePost), its verdict is not yet counted, so the look before it
 //      would take the last counted verdict, of an older commit, for the latest and hand a newer commit to the person. A look
 //      in that time waits instead (mergeTest).
@@ -763,11 +766,11 @@ async function askToMergeMain(channel, task, rec, pr, dev) {
   const at = pr.headRefOid.slice(0, 7), base = plan.baseOf(task);
   if (step.act === 'person' && step.reason === 'main-kept-moving') {
     rec.mainMerges = step.merges;
-    handOver(channel, task, rec, 'Main kept moving. Its Dev merged ' + base + ' into PR ' + number(task.pr) + ' ' + step.merges + ' times in a row as asked, and the PR conflicted again each time, now at ' + at + '. Merge ' + base + ' yourself when other PRs stop merging, then move the card back to Autopilot.', 'main-kept-moving', pr.headRefOid);
+    handOver(channel, task, rec, 'Main kept moving. Its Dev merged ' + base + ' into PR ' + number(task.pr) + ' ' + step.merges + ' times in a row as asked, and the PR conflicted again each time, now at ' + at + '. Merge ' + base + ' yourself when other PRs stop merging, then move the card back to Autopilot.', 'main-kept-moving', pr.headRefOid, await baseRefOf.baseRefLater(task.worktree || update.DIR, base));
     return true;
   }
   if (step.act === 'person') {
-    handOver(channel, task, rec, 'Its Dev was asked twice to merge ' + base + ' into PR ' + number(task.pr) + ' at ' + at + ', and each turn ended without it. Merge ' + base + ' yourself, or tell the Dev to, then move the card back to Autopilot.', 'conflict-dropped', pr.headRefOid);
+    handOver(channel, task, rec, 'Its Dev was asked twice to merge ' + base + ' into PR ' + number(task.pr) + ' at ' + at + ', and each turn ended without it. Merge ' + base + ' yourself, or tell the Dev to, then move the card back to Autopilot.', 'conflict-dropped', pr.headRefOid, await baseRefOf.baseRefLater(task.worktree || update.DIR, base));
     return true;
   }
   rec.mainMerges = step.merges; rec.conflictAsks = step.asks;
@@ -892,8 +895,16 @@ async function mergedYet(channel, task) {
   try { pr = await ghDoor.pr(task.pr, task.repo); } catch (e) { return; }
   if (pr.state === 'MERGED') markDone(channel, task);
 }
-function handOver(channel, task, rec, why, reason, head?) {
+function handOver(channel, task, rec, why, reason, head?, main?) {
   if (task.bringBack) { delete task.bringBack; tasks.save(); }
+  const again = plan.handedAgain(rec.lastHanded, { reason, head: head || null, main: main || null });
+  rec.lastHanded = { reason, head: head || null, main: main || null };
+  if (again) {
+    rec.handedOver = why; rec.handedOverAt = new Date().toISOString(); rec.handedReason = reason; rec.handedOverHead = head || null; save();
+    handRun(channel, task, reason);
+    tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why);
+    return;
+  }
   rec.handedOver = why; rec.handedOverAt = new Date().toISOString(); rec.handedReason = reason; rec.handedOverHead = head || null; save();
   handRun(channel, task, reason);
   if (reason === 'main-kept-moving' || reason === 'conflict-dropped') {
