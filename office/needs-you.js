@@ -7,6 +7,7 @@
 // details block with the commits, the diff of each workflow file and the command to run (relay/workflow-push.ts).
 // A line about iCloud copies in a task's checkout has a Move them away button. It asks the relay to move them under
 // the checkout's git folder (POST /floor/move-copies, relay/icloud-copies.ts).
+// A line about a full Ready column (kind ready-full) opens the Board and scrolls to its Ready column (office/tickets.js, event office:column).
 (function () {
   'use strict';
   const $ = window.byId;
@@ -27,20 +28,21 @@
     if (link.terminal) {
       const w = window.run && window.run.state().workers.find((x) => x.session && x.session.terminal === link.terminal);
       if (w) window.dispatchEvent(new CustomEvent('office:pick', { detail: { who: w.id, keep: true } }));
-    } else if (onGithub(link.url)) window.open(link.url, '_blank', 'noopener');
+    } else if (link.column === 'ready') window.dispatchEvent(new CustomEvent('office:column', { detail: { id: 'ready' } }));
+    else if (onGithub(link.url)) window.open(link.url, '_blank', 'noopener');
     else if (link.ticket && TICKET.test(link.ticket)) window.dispatchEvent(new CustomEvent('office:ticket', { detail: { id: link.ticket } }));
   }
   function row(item) {
     const li = document.createElement('li');
     li.dataset.kind = item.kind;
     const link = item.link || {};
-    const opens = !!(link.terminal || onGithub(link.url) || (link.ticket && TICKET.test(link.ticket)));
+    const opens = !!(link.terminal || link.column === 'ready' || onGithub(link.url) || (link.ticket && TICKET.test(link.ticket)));
     const b = document.createElement(opens ? 'button' : 'span');
     b.className = 'needs-line';
     b.textContent = item.line;
     if (opens) {
       if (b instanceof HTMLButtonElement) b.type = 'button';
-      b.title = link.terminal ? 'Open the session of ' + item.who : link.url ? (RUN.test(link.url) ? 'Open the failed run on GitHub' : 'Open the PR on GitHub') : 'Show ' + link.ticket + ' on the Board';
+      b.title = link.terminal ? 'Open the session of ' + item.who : link.column ? 'Show the Ready column on the Board' : link.url ? (RUN.test(link.url) ? 'Open the failed run on GitHub' : 'Open the PR on GitHub') : 'Show ' + link.ticket + ' on the Board';
       b.addEventListener('click', () => open(link));
     }
     li.append(b);
