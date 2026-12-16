@@ -1,5 +1,5 @@
 // The revert of the merge that turned main red, as plain functions of what the relay already keeps, so the tests run them on
-// made-up data. relay/main-revert.ts gathers the state and carries the actions out. See
+// made-up data. relay/main-revert.ts gathers the state and carries the actions out.
 //
 //   firstRed(runs, workflow)   { red, passed }: the oldest failing push run after the last passing one, and that passing run, or null
 //   prOf(message), titleOf(message)   the number and the title of the PR a merge commit's message names, or null

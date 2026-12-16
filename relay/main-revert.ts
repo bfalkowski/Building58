@@ -29,7 +29,7 @@ import { git } from './ref-mend.ts';
 import { serial } from './repo-lock.ts';
 
 const FILE = state.file('main-revert.json', 'RELAY_MAIN_REVERT_FILE');
-const KEEP = 50;
+const KEEP = 200;
 const RETRY_MS = 60000;
 const recs = files.load(FILE, {}, files.isRecord);
 function save() {
@@ -61,23 +61,23 @@ async function failingChecks(main) {
   try {
     const jobs = JSON.parse(await gh.run(['run', 'view', run.id, '-R', run.repo, '--json', 'jobs'], { timeout: 30000 })).jobs || [];
     return jobs.filter((j) => String(j.conclusion).toLowerCase() === 'failure').map((j) => j.name);
-  } catch (e) { return []; }
+  } catch (e) { console.error('Main revert: could not read the failing checks of ' + main.run.url + ': ' + e.message); return []; }
 }
 
 async function openFixes(channel, main, red) {
-  const all = await tickets().listAll(channel).catch(() => []);
+  const all = await tickets().listAll(channel);
   const out = [];
   for (const task of tasks.list(channel)) {
     if (!task.pr || task.state === 'done' || (task.base || main.branch) !== main.branch) continue;
     const mine = all.find((t) => t.id === task.ticket);
     if (!mine || !redPlan.fixes(mine, red)) continue;
-    try { const pr = await gh.pr(task.pr, task.repo); if (pr.state === 'OPEN') out.push({ url: task.pr, rollup: pr.statusCheckRollup }); } catch (e) { continue; }
+    try { const pr = await gh.pr(task.pr, task.repo); if (pr.state === 'OPEN') out.push({ url: task.pr, rollup: pr.statusCheckRollup }); } catch (e) { throw new Error('could not read ' + task.pr + ': ' + e.message); }
   }
   return out;
 }
 
-async function openRevert(top, repo, base, found, red, passed, checks) {
-  const c = found.culprit, branch = plan.branchOf(c.pr || c.sha.slice(0, 8), redPlan.runOf(red.url).id);
+async function openRevert(top, repo, base, got, red, passed, checks) {
+  const c = got.culprit, branch = plan.branchOf(c.pr || c.sha.slice(0, 8), redPlan.runOf(red.url).id);
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'main-revert-'));
   const gone = () => fs.rmSync(folder, { recursive: true, force: true });
   try {
@@ -115,9 +115,8 @@ async function look(channel, main) {
   const key = keyOf(channel, main.run.url);
   if (Date.now() - (failedAt.get(key) || 0) < RETRY_MS) return;
   try {
-    if (!found.has(key)) found.set(key, await culpritOf(main));
+    if (!found.has(key)) { const named = await culpritOf(main); if (!named) return; found.set(key, named); }
     const got = found.get(key);
-    if (!got) return;
     const done = Object.values<any>(recs).filter((r) => r.channel === channel && (r.pr || r.skipped || r.started)).map((r) => r.culprit.sha);
     const prior = recs[keyOf(channel, got.culprit.sha)];
     if (prior && prior.pr && !prior.ticket) { await ticketFor(channel, prior, main, red); return; }
