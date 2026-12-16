@@ -85,3 +85,8 @@ test('the Dev brief says to run only the browser tests of the files it changed, 
   const brief = tasks.briefing(widest);
   assert.match(brief, /Run only the browser test files you changed; CI runs the rest\./);
 });
+
+test('the Dev brief says what to do when docs/openapi.json conflicts (ticket 1146)', () => {
+  const brief = withLessons(false, () => tasks.briefing(widest));
+  assert.ok(brief.includes('If docs/openapi.json conflicts when you merge main, take either side, then run bun run openapi and commit the result.'));
+});
