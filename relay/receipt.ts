@@ -22,7 +22,7 @@
 //
 //   part(kind, name, text, how, loaded?, why?)    a typed or settings part from its text
 //   filePart(kind, name, file, how?)              a file part: size and hash of the file, or loaded false when it cannot be read
-//   begin(sessionId, info)                        starts a receipt, or for a resumed session updates it (a null model keeps the old one)
+//   begin(sessionId, info)                        starts a receipt, or for a resumed session updates it (a null model or a null claudeVersion keeps the old one)
 //   add(sessionId, parts)                         adds parts, a part with the same kind and name is replaced
 //   version(sessionId, v)                         fills in the Claude Code version when it was not known at the start
 //   delivered(sessionId, ok, why?)                marks each typed part as loaded, or not loaded with why
@@ -66,7 +66,7 @@ function begin(sessionId: string, info: { role: string | null; model: string | n
   const was = read(sessionId);
   if (was) {
     if (info.model) was.model = info.model;
-    was.claudeVersion = info.claudeVersion;
+    if (info.claudeVersion) was.claudeVersion = info.claudeVersion;
     for (const p of info.parts) was.parts = was.parts.filter((x) => !(x.kind === p.kind && x.name === p.name)).concat(p);
     write(was);
     return was;
