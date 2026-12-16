@@ -22,7 +22,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const ownsFile = claim(FILE);
 let store: Record<string, any> = {};
-if (ownsFile) store = files.load(FILE, {}, files.isRecord);
+if (ownsFile) store = files.load(FILE, {}, files.isRecordOf((h) => files.isRecord(h) && files.isRecord(h.tickets) && files.isRecord(h.names)));
 function save() {
   if (!ownsFile) return;
   try {
