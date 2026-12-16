@@ -1,9 +1,9 @@
 // The Dev's brief is typed into the session as one paste (relay/typed.ts). Paste arrives whole at any
 // length tried (70000 bytes through the fake claude, 2942 characters with a real one), so no limit in the
-// path cuts it. This keeps the brief to a size a person can still read, and names the size when it grows.
-// It measures the brief with no skills and no standing rules, in an empty state folder. A live room adds
-// the Dev's skills (relay/skills.ts) and up to 10 standing rules (relay/rules.ts), so a brief there can be
-// several KB longer than this number.
+// path cuts it, so no test caps the brief's size (ticket 1089). The room records each Dev brief's size when it
+// is delivered (the briefed entry in a task's history, relay/tasks.ts), and a person decides on cuts from that.
+// A long brief arriving whole is tested in relay/test/tasks.test.ts. This file checks that a brief goes in as a
+// paste, and what the brief says.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -14,11 +14,10 @@ const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-brief
 Object.assign(process.env, { HOME: home, RELAY_STATE_DIR: home });
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 const tasks = await import('../tasks.ts');
-const { PASTE_FROM } = await import('../typed.ts');
+const { PASTE_FROM, asTyped } = await import('../typed.ts');
 const lessons = await import('../lessons.ts');
 const config = await import('../config.ts');
 
-const BUDGET = 9000;
 const worktree = path.join(import.meta.dirname, '..', '..');
 const widest = { title: 'A title of the longest kind the room takes, written out so the brief carries it', worktree, branch: 'task/a-title-of-the-longest-kind-aaaaaa', base: 'main', ticket: '999',
   baseNote: 'You started from local commits on main that are not on origin, so your pull request will include them. Say so when you open it.', env: { file: '.env', ports: [41052, 41053] } };
@@ -29,10 +28,14 @@ const withLessons = (on, fn) => {
   try { return fn(); } finally { delete process.env.RELAY_LESSONS; }
 };
 
-test('the Dev brief, without skills and rules and with Use lessons off, stays under ' + BUDGET + ' bytes, and goes in as a paste', () => {
-  const size = withLessons(false, () => Buffer.byteLength(tasks.briefing(widest)));
-  assert.ok(size < BUDGET, 'The Dev brief is ' + size + ' bytes, over the ' + BUDGET + ' byte budget. Shorten it, or raise BUDGET in relay/test/brief-size.test.ts on purpose.');
-  assert.ok(size >= PASTE_FROM, 'The Dev brief is ' + size + ' bytes, under ' + PASTE_FROM + ', so it would be typed as keys, not pasted (relay/typed.ts).');
+test('the Dev brief goes in as one paste, however long it grows, and asTyped wraps it once', () => {
+  const brief = withLessons(false, () => tasks.briefing(widest));
+  assert.ok(Buffer.byteLength(brief) >= PASTE_FROM, 'The Dev brief is under ' + PASTE_FROM + ' bytes, so it would be typed as keys, not pasted (relay/typed.ts).');
+  const long = brief + ' ' + 'x'.repeat(20000);
+  const typed = asTyped(long);
+  assert.strictEqual(typed, '\x1b[200~' + long + '\x1b[201~');
+  assert.strictEqual(typed.split('\x1b[200~').length, 2, 'one start mark');
+  assert.strictEqual(typed.split('\x1b[201~').length, 2, 'one end mark');
 });
 
 test('with Use lessons on, the Dev brief grows by no more than the lessons budget, setting Lessons in a brief at most (ticket 1350)', () => {
