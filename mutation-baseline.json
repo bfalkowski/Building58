@@ -63,9 +63,13 @@
     "made": 92,
     "caught": 85
   },
+  "relay/needs-alert-plan.ts": {
+    "made": 35,
+    "caught": 35
+  },
   "relay/needs-you-plan.ts": {
-    "made": 947,
-    "caught": 591
+    "made": 951,
+    "caught": 595
   },
   "relay/old-relays-plan.ts": {
     "made": 94,

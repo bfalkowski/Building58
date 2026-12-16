@@ -7,6 +7,8 @@
 //   listOf({ seats, tasks, waits, relays, desks, mains, mainFixes, writes, claude, skills }) -> [{ kind, who, terminal, task, ticket, pr, line, link }]
 //   A main fix is { url, line } for a red main that is still red after the relay reran it once (relay/main-red.ts). It shows as kind
 //   main-fix, in place of the plain main line for the same run.
+//   severityOf(kind) -> 'high', 'normal' or 'low'. SEVERITY names the kinds that are high (relay/needs-alert.ts pushes those when left
+//   alone) and low; every other kind is normal. relay/needs-you.ts puts it on each item as severity.
 //   writeLine(write) -> the line for one GitHub write that failed, which the ticket's card shows too
 //
 // A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing },
@@ -96,6 +98,12 @@
 // is a bug also has { fix }, its task's id, which the page's Fix it button sends to POST /autopilot/fix. A merged line has
 // { done }, its task's id, which the page's Done button sends to POST /tasks/<id>/move with { to: 'done' }.
 import { oneLine, keepLines } from './clean.ts';
+
+const SEVERITY = {
+  high: ['relay', 'main-fix', 'main', 'oom'],
+  low: ['claude', 'skills', 'ticket-key', 'merged', 'closed', 'triage-full', 'triage', 'ready-full', 'copies', 'prompt', 'gone']
+};
+const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
 const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
@@ -353,4 +361,4 @@ function skillsItem(s) {
   return { kind: 'skills', who: 'Skills', terminal: null, task: null, ticket: null, pr: null, line: parts.join(' '), link: {} };
 }
 
-export { TRIAGE_WARN, DIFF_LIMIT, listOf, redMain, writeLine, KINDS };
+export { TRIAGE_WARN, DIFF_LIMIT, SEVERITY, severityOf, listOf, redMain, writeLine, KINDS };
