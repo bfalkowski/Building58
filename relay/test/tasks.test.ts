@@ -40,12 +40,24 @@ test('tasks', async (t) => {
     // T-296: a change to the room page or the routes is checked in a running room, with the repo's verify skill.
     assert.match(out, /use the verify skill \(\.claude\/skills\/verify\/SKILL\.md\)/, 'the brief names the verify skill');
     assert.match(fs.readFileSync(path.join(ROOT, '.claude', 'skills', 'verify', 'SKILL.md'), 'utf8'), /^---\nname: verify\n/, 'the skill the brief names is in this repo');
-    // T-387: the brief is one paste, so it stays under a size that Claude Code takes whole.
-    assert.ok(out.match(/GOT\[([^\]]*)\]/)[1].length < 6500, 'the brief is ' + out.match(/GOT\[([^\]]*)\]/)[1].length + ' characters');
     await sleep(1200);
     assert.strictEqual((await call('GET', '/tasks/' + task.id)).body.task.briefed, false, 'typed is not in: no turn has begun');
     await talk(task.owner.sessionId);
     await until(async () => (await call('GET', '/tasks/' + task.id)).body.task.briefed === true, 'it to be marked');
+    const briefed = (await call('GET', '/tasks/' + task.id)).body.task.history.find((x) => x.type === 'briefed');
+    assert.ok(briefed && briefed.bytes >= 800, 'the room records the brief\'s size: ' + JSON.stringify(briefed));
+  });
+  await t.test('a long brief arrives whole, as one paste, with nothing cut (ticket 1089)', async () => {
+    const filler = Array.from({ length: 520 }, (_, i) => 'Rule ' + i + ' of the long brief.').join(' ');
+    assert.ok(Buffer.byteLength(filler) > 14000 && filler.length < 16000, 'the ticket text is as long as the relay takes');
+    const long = (await call('POST', '/tasks', { title: 'Long brief', brief: filler, repo })).body.task;
+    const out = await until(async () => { const s = await screen(long.worker.terminal, 1500); return /GOT\[[^\]\r\n]*Rule 519 of the long brief\.[^\]\r\n]*\]/.test(s) && s; }, 'the long brief');
+    const got = out.match(/PASTED GOT\[([^\]\r\n]*)\]/)[1];
+    assert.ok(got.includes(filler), 'the ticket text arrives whole');
+    assert.ok(Buffer.byteLength(got) > 20000, 'a brief of 20000 bytes arrives: ' + Buffer.byteLength(got) + ' bytes');
+    assert.match(got, /^Your task is to build this now: Long brief\./);
+    assert.match(got, /Rule 519 of the long brief\..*gh pr checks --watch/, 'the steps after the ticket text arrive');
+    await stopAndWait(long.worker.terminal);
   });
   await t.test('a repo with no verify skill gets a brief that does not name it', async () => {
     const other = (await call('POST', '/tasks', { title: 'No skill here', repo: plain })).body.task;
