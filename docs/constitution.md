@@ -1255,6 +1255,12 @@ approves, and then move it into the articles.
   factory may not cross yet). Only success ships. A count of each, per kind of ticket, is the
   evidence a rung needs.
 
+  *Today (2026-12-16):* the count is built. Each Autopilot run has one of these four outcomes, or
+  is still open. `relay/autopilot-runs.ts` keeps it: `outcomeOf` gives the outcome, and `dayOf`
+  counts each day by outcome and by kind of ticket. The Autopilot panel shows the counts in its
+  "runs started today" line. Still open: which kind of ticket climbs first, and how many runs of
+  a kind, over how long, are enough evidence for a rung.
+
 ## Changing this file
 
 A session can propose a change to this file in a pull request, with the failure that it saw.
