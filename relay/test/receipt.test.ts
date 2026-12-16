@@ -150,3 +150,15 @@ test('a Dev started from a task has a receipt: its brief parts load once deliver
   assert.strictEqual(own.status, 401, 'a session\'s token does not read a receipt');
   assert.strictEqual((await R.call('GET', '/terminals/aaaaaaaaaaaa/receipt')).status, 404);
 });
+
+test('a receipt that cannot be written is logged, and does not stop the session from starting', () => {
+  const was = process.env.RELAY_STATE_DIR, lines = [], log = console.error;
+  const blocked = fs.mkdtempSync(path.join(os.tmpdir(), 'office-receipt-blocked-'));
+  fs.writeFileSync(path.join(blocked, 'receipts'), 'a file where the folder should be');
+  process.env.RELAY_STATE_DIR = blocked;
+  console.error = (m) => lines.push(m);
+  try {
+    assert.doesNotThrow(() => receipt.begin('ffffffff-1111-2222-3333-444444444444', { role: 'dev', model: null, claudeVersion: null, parts: [] }));
+  } finally { console.error = log; process.env.RELAY_STATE_DIR = was; fs.rmSync(blocked, { recursive: true, force: true }); }
+  assert.match(lines.join('\n'), /Could not keep the receipt/);
+});

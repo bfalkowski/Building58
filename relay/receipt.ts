@@ -7,6 +7,7 @@
 // loaded, why }. kind is brief (a piece of the typed brief), skill, lesson, claude-md or settings. how is typed
 // (the relay typed it into the session), settings (the --settings argument) or file (Claude Code or the session reads
 // it from a file). sha256 is the hash of the part's bytes. why is a short reason, set only when loaded is false.
+// A receipt that cannot be written is logged and the session starts anyway: a receipt never stops work.
 // The receipt holds no text of a part: not the part, not a prefix of it.
 //
 // What loaded means, and what it cannot tell:
@@ -54,8 +55,10 @@ function read(sessionId: string): Receipt | null {
   return got && got.sessionId === sessionId ? got : null;
 }
 function write(r: Receipt) {
-  files.secure(dir());
-  files.save(fileOf(r.sessionId), r);
+  try {
+    files.secure(dir());
+    files.save(fileOf(r.sessionId), r);
+  } catch (e) { console.error('Could not keep the receipt of session ' + r.sessionId + ': ' + e.message); }
 }
 
 function begin(sessionId: string, info: { role: string | null; model: string | null; claudeVersion: string | null; parts: Part[] }) {
