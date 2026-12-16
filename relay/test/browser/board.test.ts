@@ -420,7 +420,12 @@ pageTest('the Park button asks why, moves the card to Parked with the reason, an
   await p.open(); await unfold(p, 'board');
   const page = p.page;
   const card = (col) => page.locator('#board-cols [data-col="' + col + '"] li', { hasText: 'Wait for the release' });
-  await card('ready').waitFor();
+  const open = async (col) => {
+    await card(col).waitFor({ state: 'attached' });
+    await page.evaluate(() => document.querySelectorAll('#board-cols details.group').forEach((d) => { (d as HTMLDetailsElement).open = true; }));
+    await card(col).waitFor();
+  };
+  await open('ready');
   const park = () => card('ready').getByRole('button', { name: 'Park', exact: true }).click();
 
   const asked = [];
@@ -435,11 +440,11 @@ pageTest('the Park button asks why, moves the card to Parked with the reason, an
 
   page.once('dialog', (d) => d.accept('waits on the release'));
   await park();
-  await card('parked').waitFor();
+  await open('parked');
   const now = await read();
   assert.deepStrictEqual([now.status, now.parkedReason], ['parked', 'waits on the release']);
   await card('parked').getByRole('button', { name: 'Back to Ready' }).click();
-  await card('ready').waitFor();
+  await open('ready');
   assert.strictEqual((await read()).status, 'ready');
   assert.deepStrictEqual(p.errors, []);
 });
