@@ -9,7 +9,9 @@
 // code-review the relay waits for); any other kind starts with implement (relay/skills.ts, relay/test/fix-starts-with-tdd.test.ts).
 // While Use lessons is on, the brief carries the lessons block for the Dev role and the ticket's repo in the
 // place of the list of what reviewers find most often (relay/lessons.ts), and each block's lesson ids are kept
-// in task.lessonBriefs. With the switch off the brief carries that list as it was.
+// in task.lessonBriefs. When a brief is delivered, the task's history gets a briefed entry with the brief's size in bytes
+// (bytes), so the room's metrics show how the Dev brief grows. No test caps that size: a paste arrives whole at any length
+// (relay/typed.ts, relay/test/tasks.test.ts). With the switch off the brief carries that list as it was.
 // The brief's lint and test commands are bun run lint and bun run test: the room has no npm, and Bun runs any package.json script
 // (relay/test/brief-repo.test.ts).
 import crypto from 'crypto';
@@ -284,10 +286,11 @@ function deliver(channel, task, terminalId) {
   const t = terminal.find(channel, terminalId);
   if (!t) return;
   t.owesTaskBrief = true;
-  delivery.save(channel, { key: BRIEF_KEY(task), terminal: t.id, sessionId: t.sessionId, text: briefing(task), first: true, untilTurn: true, on: (what, why) => {
+  const text = briefing(task), bytes = Buffer.byteLength(text);
+  delivery.save(channel, { key: BRIEF_KEY(task), terminal: t.id, sessionId: t.sessionId, text, first: true, untilTurn: true, on: (what, why) => {
     t.owesTaskBrief = false;
     if (what === 'delivered') task.briefed = true;
-    record(task, what === 'delivered' ? { type: 'briefed' } : { type: 'note', note: 'The brief was not delivered in a day' + (why ? ': ' + why : '') + '.' });
+    record(task, what === 'delivered' ? { type: 'briefed', bytes } : { type: 'note', note: 'The brief was not delivered in a day' + (why ? ': ' + why : '') + '.' });
     save();
   } });
 }
