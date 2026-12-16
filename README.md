@@ -139,7 +139,11 @@ starts 3 at a time there, so two runs fit together. Outside the room, and on CI,
 When a file ends, the run stops everything in its process group, so no Chromium outlives its file.
 
 The browser tests open the room page in a headless Chromium, against a real relay. They run on
-Bun, as every test does. Install that browser once, then run them:
+Bun, as every test does. In the room's container they run as they are: the image holds Chromium and the
+libraries it needs (`Dockerfile`), so a Dev can run `bun run test:browser`, or one file such as
+`bun relay/test/run.js relay/test/browser/pingpong.test.ts`, in a checkout after `bun install --frozen-lockfile`.
+`relay/test/browser/launch.test.ts` fails with the cause when Chromium cannot start. A container built before
+the image held the browser needs a rebuild. Elsewhere, install that browser once, then run them:
 
 ```
 bun x playwright-core install chromium
