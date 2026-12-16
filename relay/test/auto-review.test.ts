@@ -75,7 +75,7 @@ test('the relay starts the first review and the follow-ups, with no page open', 
     const second = await newReviewer(pr);
     assert.strictEqual(await commitOf(second), h3, 'only the latest head is reviewed');
     await until(async () => (await R.screen(second.id)).includes('New commits were pushed'), 'the follow-up brief');
-    assert.match(await R.screen(second.id), /earlier review comment/);
+    assert.match(await R.screen(second.id), /earlier blocking and fix-now findings are listed below/);
     await noNewReviewer(pr, 'two pushes bring one follow-up');
     await stop(second);
 

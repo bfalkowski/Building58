@@ -1,5 +1,5 @@
 // A follow-up reviewer is given every earlier round of the PR (T-297), not only the last: each round's
-// verdict, its findings and how the Dev answered. The first review is unchanged. Only the room's own items
+// verdict, its blocking and fix-now findings (not its follow-up notes) and how the Dev answered (1063). Only the room's own items
 // (self) count as rounds or answers.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -59,27 +59,27 @@ test('the third review of a PR is given rounds 1 and 2, and the first is not', a
   assert.ok(s2.includes('ALPHA-FINDING') && s2.includes('ALPHA-ANSWER'), 'round 1 is in round 2\'s prompt');
   await stop(second);
 
-  const two = '# Review of ' + h2.slice(0, 12) + '\nVerdict: merge\n- follow-up: BETA-FINDING rename the flag\n';
+  const two = '# Review of ' + h2.slice(0, 12) + '\nVerdict: merge\n- fix now: BETA-FINDING add the edge test\n- follow-up: GAMMA-NOTE rename the flag\n';
   answers([note(1, 1, one), note(2, 2, reply1), note(3, 3, two)]);
   await push(d);
   const third = await newReviewer();
   const s3 = await screenOf(third, true);
   for (const word of ['ALPHA-FINDING', 'ALPHA-ANSWER', 'BETA-FINDING', 'Round 1', 'Round 2', 'verdict fix', 'verdict merge']) assert.ok(s3.includes(word), word + ' is in the third review\'s prompt: ' + s3);
+  assert.ok(!s3.includes('GAMMA-NOTE'), 'a follow-up note is not in the brief');
   await stop(third);
   await stop(d);
 });
 
-test('long rounds are cut to their findings, and the prompt says so', () => {
-  const long = (k) => ({ id: k, kind: 'c', at: k, self: true, body: '# Review of abcdef' + k + '0\nVerdict: fix\n' + 'Long prose about nothing in particular. '.repeat(300) + '\n- blocking: FINDING-' + k + ' is broken\n' });
+test('long findings are cut, and the prompt says so', () => {
+  const long = (k) => ({ id: k, kind: 'c', at: k, self: true, body: '# Review of abcdef' + k + '0\nVerdict: fix\n- blocking: FINDING-' + k + ' is broken ' + 'Long words about nothing in particular. '.repeat(300) + '\n' });
   const out = history.text([long(1), long(2), long(3)], { budget: 3000 });
   assert.ok(out.length <= 3000, 'fits: ' + out.length);
-  assert.ok(out.includes('cut to their findings'));
-  for (const k of [1, 2, 3]) assert.ok(out.includes('FINDING-' + k), 'finding ' + k);
-  assert.ok(!out.includes('Long prose'));
+  assert.ok(out.includes('Long findings are cut'));
+  assert.ok(out.includes('FINDING-3') && out.includes('[cut]'));
 });
 
 test('a closed earlier PR is named, with why when known', () => {
-  const out = history.text([{ id: 1, kind: 'c', at: 1, self: true, body: '# Review of abcdef1\nVerdict: merge\n- ok\n' }], { earlier: { pr: 'https://github.com/acme/widgets/pull/9', why: 'wrong approach' } });
+  const out = history.text([{ id: 1, kind: 'c', at: 1, self: true, body: '# Review of abcdef1\nVerdict: fix\n- blocking: B\n' }], { earlier: { pr: 'https://github.com/acme/widgets/pull/9', why: 'wrong approach' } });
   assert.ok(out.includes('pull/9') && out.includes('closed without a merge: wrong approach'));
 });
 
@@ -97,7 +97,7 @@ test('with more rounds than fit, the oldest go first, the newest is kept, and th
 });
 
 test('a budget too small for the history gives none, and a zero budget is not the default', () => {
-  const items = [{ id: 1, kind: 'c', at: 1, self: true, body: '# Review of abcdef1\nVerdict: merge\n- ok\n' }];
+  const items = [{ id: 1, kind: 'c', at: 1, self: true, body: '# Review of abcdef1\nVerdict: fix\n- blocking: B\n' }];
   assert.strictEqual(history.text(items, { budget: 0 }), '');
   assert.strictEqual(history.text(items, { budget: -200 }), '');
   assert.ok(history.text(items, { budget: 5500 }).includes('Round 1'));
@@ -115,4 +115,17 @@ test('a heading or a Dev mark from another account is not a round or an answer',
   assert.ok(out.includes('REAL-FINDING') && out.includes('REAL-ANSWER'), out);
   assert.ok(!out.includes('STRANGER'), 'the other account\'s words are not in the brief: ' + out);
   assert.strictEqual(history.text([items[2]], { budget: 5500 }), '', 'a stranger\'s heading alone makes no history');
+});
+
+test('only blocking and fix-now lines are kept, a note and the prose are not, and a round with only notes is left out', () => {
+  const items = [
+    { id: 1, kind: 'c', at: 1, self: true, body: '# Review of abcdef1\nVerdict: fix\nProse PROSE-ONE here.\n- [logic] blocking, technical: KEEP-A (a.ts:1)\n- [other] fix now, technical: KEEP-B (b.ts:2)\n- [other] follow-up, technical: DROP-NOTE (c.ts:3)\n' },
+    { id: 2, kind: 'c', at: 2, self: true, body: '<!-- office:dev -->\nANSWER-ONE' },
+    { id: 3, kind: 'c', at: 3, self: true, body: '# Review of abcdef2\nVerdict: merge\n- follow-up: ONLY-NOTE\n' },
+    { id: 4, kind: 'c', at: 4, self: true, body: '<!-- office:dev -->\nANSWER-TWO' }
+  ];
+  const out = history.text(items, { budget: 5500 });
+  for (const word of ['KEEP-A', 'KEEP-B', 'ANSWER-ONE', 'Round 1']) assert.ok(out.includes(word), word);
+  for (const word of ['DROP-NOTE', 'PROSE-ONE', 'ONLY-NOTE', 'ANSWER-TWO', 'Round 2']) assert.ok(!out.includes(word), word + ' is not kept: ' + out);
+  assert.strictEqual(history.text([items[2]], { budget: 5500 }), '', 'notes alone make no history');
 });

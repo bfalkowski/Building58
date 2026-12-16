@@ -429,7 +429,7 @@
     trust.reviews = r; drawLevels();
     autoBox.disabled = againBox.disabled = false;
     if (!reviewsSet) { autoBox.checked = r.auto; againBox.checked = r.again; }
-    againRow.what.textContent = 'When a Dev pushes to a PR that had a review, the relay starts a follow-up review after the Dev\'s turn ends. It reviews only the new commits. Each PR gets at most ' + r.max + ' automatic reviews, the first one included, so the loop always stops. After that, press Get a review. Autopilot\'s PRs get follow-up reviews also when this is off.';
+    againRow.what.textContent = 'When a Dev pushes to a PR that had a review, the relay starts a follow-up review after the Dev\'s turn ends. It reviews only the new commits, and is told only the earlier blocking and fix-now findings. Each PR gets at most ' + r.max + ' automatic reviews, the first one included, so the loop always stops. After that, press Get a review. Autopilot\'s PRs get follow-up reviews also when this is off.';
     summaryOn.reviews = r.auto || r.again;
     summary.reviews = 'Reviews: ' + (r.auto ? (r.again ? 'auto, again' : 'auto') : (r.again ? 'by hand, again' : 'by hand'));
     drawSummary();
