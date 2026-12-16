@@ -252,7 +252,7 @@ function listOf(input) {
   }
   for (const n of (input && input.managerNotes) || []) {
     const text = n && oneLine(n.text, 600);
-    if (text) items.push({ kind: 'manager-note', who: 'Manager', terminal: null, task: null, ticket: n.ticket || null, pr: null, line: 'The manager saw a stall: ' + text.replace(/([^.!?])$/, '$1.'), link: {}, ...(n.id ? { id: 'manager-note|' + n.id } : {}) });
+    if (text) items.push({ kind: 'manager-note', who: 'Manager', terminal: null, task: null, ticket: n.ticket || null, pr: n.prs && PR_LINK.test(String(n.prs[0])) ? n.prs[0] : null, line: 'The manager saw a stall: ' + text.replace(/([^.!?])$/, '$1.'), link: {}, ...(n.id ? { id: 'manager-note|' + n.id } : {}) });
   }
   for (const n of (input && input.incidents) || []) {
     if (n && n.id && n.line) items.push({ kind: 'incident', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 300), link: {}, id: oneLine(n.id, 200) });
