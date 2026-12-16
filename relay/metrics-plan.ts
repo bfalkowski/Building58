@@ -119,7 +119,7 @@ function noteSkills(store, session, role, at, calls, steps?, ticket?, names?, ty
   store.skills.push({ id, at, role, calls: n, names: by, typed: first, steps: got || undefined, ticket: keep });
   return true;
 }
-const handedOf = (runs) => new Set((runs || []).filter((r) => (r.noSelfReview || (r.handed && r.handed.reason === 'no-self-review')) && r.ticket).map((r) => r.ticket));
+const handedOf = (runs) => new Set((runs || []).filter((r) => (r.selfSkipped || (r.handed && r.handed.reason === 'no-self-review')) && r.ticket).map((r) => r.ticket));
 const missedSelfReview = (x, handed) => !x.steps.review || !!(x.ticket && handed.has(x.ticket));
 function typedStartsOf(list, from) {
   const out: Record<string, any> = {};
