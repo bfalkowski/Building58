@@ -24,7 +24,7 @@ const FILE = state.file('rollback-tickets.json', 'RELAY_ROLLBACK_TICKETS_FILE');
 const KEEP = 50;
 const RETRY_MS = 10 * 60 * 1000;
 const MAX_LOG = 2500;
-const recs: Record<string, any> = files.load(FILE, {}, files.isRecord);
+const recs: Record<string, any> = files.load(FILE, {}, files.isRecordOfRecords);
 const failedAt = new Map();
 const working = new Set();
 

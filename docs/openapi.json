@@ -1950,7 +1950,7 @@
           "Manager watch"
         ],
         "summary": "Get manager",
-        "description": "With the relay key, or the manager session's token (the manager as a session). What the manager's watch found: on, how often it looks (every, seconds), how many times it has looked (looks) and when (lastLook), its limits, the checks it counts (pr, name and the commits that check failed on), the problems that open now (key, since and the ticket it filed), the weekly retro's retro (startedAt, runs), the room's trust level and its name (levelName), whether lowersTrust (Let the manager lower the trust level) is on, the trust levels he has lowered in the last notes (lowered: at, key, from, to (or null for no level), saw, said, say), and its last notes: seq, at, kind (brake for a lowering, cap for the one summary note when a look found more problems than it may file tickets for), ticket, task, terminal, reason, say and the ticket it filed.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
+        "description": "With the relay key, or the manager session's token (the manager as a session). What the manager's watch found: on, how often it looks (every, seconds), how many times it has looked (looks) and when (lastLook), its limits, the checks it counts (pr, name and the commits that check failed on), the problems that open now (key, since, ticket, and the tasks, tickets and prs each names; each is also an item on Needs you, and none is a ticket), the weekly retro's retro (startedAt, runs), the room's trust level and its name (levelName), whether lowersTrust (Let the manager lower the trust level) is on, the trust levels he has lowered in the last notes (lowered: at, key, from, to (or null for no level), saw, said, say), and its last notes: seq, at, kind (brake for a lowering), ticket, task, terminal, reason and say.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
         "operationId": "getManager",
         "x-tokens": [
           "the manager"
@@ -5373,6 +5373,67 @@
         }
       }
     },
+    "/channels/{channel}/tickets/{id}/pm-approve": {
+      "post": {
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "PM approve ticket",
+        "description": "{\"why\", \"checked\"}: the PM moves a ticket from Triage to Ready with the approval the person gives (approvedBy you, signed, so Autopilot reads it as approved), and the ticket then has approvedVia PM, which the Board shows as approved by the PM. Only for a kind the person lists in The PM may approve, which is empty until they set it. why is one line of 1 to 500 characters, and checked must be true: the PM checked that the ticket is not already done on main, not a duplicate and not part of another ticket. The relay adds a note with both, and a history step. The answer has the ticket. The standing PM's token, or the newest running PM's when none stands, reaches it: any other token gets 403 or 401, and the person's key gets 403. Refused with 403 for a kind that is not listed, for kind feature, for a ticket made by the manager, for a ticket whose title or body names docs/constitution.md, CLAUDE.md, .github/workflows, settings, trust, permissions or keys, for one with a proposal, and for one that is not in Triage (starting, started, ready, parked, done or rejected). 400 with bad_why or not_checked. The person sends the ticket back to Triage as for any Ready ticket, which clears approvedVia.\n\nTokens: the relay key, and the token of a PM. A route a token reaches can still refuse it, as the description says.",
+        "operationId": "pmApproveTicket",
+        "x-tokens": [
+          "a PM"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The ticket's id, such as T-5.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
     "/channels/{channel}/tickets/{id}/proposal": {
       "post": {
         "tags": [
@@ -5995,7 +6056,7 @@
           },
           "alert": {
             "type": "object",
-            "description": "Only on a ticket the manager's watch filed: the problem it is about, as its key and kind, and the tasks, tickets and PRs it names. The watch closes the ticket when the cause is gone."
+            "description": "Only on an old ticket the manager's watch filed before alerts moved to Needs you: the problem it is about. The watch closes such a ticket once."
           },
           "blockedBy": {
             "type": "array",
@@ -6023,6 +6084,13 @@
               "string",
               "null"
             ]
+          },
+          "approvedVia": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "PM when the PM approved it, under The PM may approve. The Board says approved by the PM."
           },
           "parkedReason": {
             "type": [

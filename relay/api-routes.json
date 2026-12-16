@@ -127,6 +127,13 @@
  },
  {
   "section": "routes",
+  "name": "pmApproveTicket",
+  "method": "POST",
+  "path": "/channels/{channel}/tickets/{id}/pm-approve",
+  "about": "{\"why\", \"checked\"}: the PM moves a ticket from Triage to Ready with the approval the person gives (approvedBy you, signed, so Autopilot reads it as approved), and the ticket then has approvedVia PM, which the Board shows as approved by the PM. Only for a kind the person lists in The PM may approve, which is empty until they set it. why is one line of 1 to 500 characters, and checked must be true: the PM checked that the ticket is not already done on main, not a duplicate and not part of another ticket. The relay adds a note with both, and a history step. The answer has the ticket. The standing PM's token, or the newest running PM's when none stands, reaches it: any other token gets 403 or 401, and the person's key gets 403. Refused with 403 for a kind that is not listed, for kind feature, for a ticket made by the manager, for a ticket whose title or body names docs/constitution.md, CLAUDE.md, .github/workflows, settings, trust, permissions or keys, for one with a proposal, and for one that is not in Triage (starting, started, ready, parked, done or rejected). 400 with bad_why or not_checked. The person sends the ticket back to Triage as for any Ready ticket, which clears approvedVia."
+ },
+ {
+  "section": "routes",
   "name": "decideProposal",
   "method": "POST",
   "path": "/channels/{channel}/tickets/{id}/proposal",
@@ -543,7 +550,7 @@
   "name": "getManager",
   "method": "GET",
   "path": "/channels/{channel}/manager",
-  "about": "With the relay key, or the manager session's token (the manager as a session). What the manager's watch found: on, how often it looks (every, seconds), how many times it has looked (looks) and when (lastLook), its limits, the checks it counts (pr, name and the commits that check failed on), the problems that open now (key, since and the ticket it filed), the weekly retro's retro (startedAt, runs), the room's trust level and its name (levelName), whether lowersTrust (Let the manager lower the trust level) is on, the trust levels he has lowered in the last notes (lowered: at, key, from, to (or null for no level), saw, said, say), and its last notes: seq, at, kind (brake for a lowering, cap for the one summary note when a look found more problems than it may file tickets for), ticket, task, terminal, reason, say and the ticket it filed."
+  "about": "With the relay key, or the manager session's token (the manager as a session). What the manager's watch found: on, how often it looks (every, seconds), how many times it has looked (looks) and when (lastLook), its limits, the checks it counts (pr, name and the commits that check failed on), the problems that open now (key, since, ticket, and the tasks, tickets and prs each names; each is also an item on Needs you, and none is a ticket), the weekly retro's retro (startedAt, runs), the room's trust level and its name (levelName), whether lowersTrust (Let the manager lower the trust level) is on, the trust levels he has lowered in the last notes (lowered: at, key, from, to (or null for no level), saw, said, say), and its last notes: seq, at, kind (brake for a lowering), ticket, task, terminal, reason and say."
  },
  {
   "section": "routes",
