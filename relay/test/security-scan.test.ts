@@ -107,3 +107,23 @@ test('the history scan finds a key that was added and then removed, and names th
     assert.strictEqual(files.status, 0, 'the file scan alone does not see it');
   } finally { fs.rmSync(repo, { recursive: true, force: true }); }
 });
+
+test('a line in the allowed file silences that commit and line only', () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'office-scan-allow-'));
+  try {
+    const git = (...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: repo, encoding: 'utf8' });
+    const scan = (allowed: string) => {
+      const list = path.join(repo, '..', path.basename(repo) + '.txt');
+      fs.writeFileSync(list, allowed);
+      try { return spawnSync('bun', [path.join(ROOT, '.githooks', 'check-secrets.js'), '--history'], { cwd: repo, encoding: 'utf8', env: { ...process.env, HISTORY_ALLOWED: list } }); } finally { fs.rmSync(list, { force: true }); }
+    };
+    git('init', '-q', '-b', 'main');
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'x\nkey ' + AWS + '\n');
+    git('add', '-A'); git('commit', '-qm', 'add');
+    const sha = git('rev-parse', 'HEAD').trim().slice(0, 10);
+    assert.strictEqual(scan('').status, 1);
+    assert.strictEqual(scan('# a comment\n' + sha + ' a.txt:2\n').status, 0, 'the commit and line as --history prints them');
+    assert.strictEqual(scan(sha + ' a.txt:1\n').status, 1, 'another line');
+    assert.strictEqual(scan('0'.repeat(10) + ' a.txt:2\n').status, 1, 'another commit');
+  } finally { fs.rmSync(repo, { recursive: true, force: true }); }
+});

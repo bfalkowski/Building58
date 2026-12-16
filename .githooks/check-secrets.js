@@ -39,7 +39,8 @@ const FILES = /(^|\/)(\.env(\.(?!example$|sample$|template$)[^/]+)?|\.envrc(\.(?
 
 // A false alarm in a commit cannot take the allow marker, since a commit never changes. Each line of this file is the
 // first 10 characters of the commit, a space, and file:line as --history prints it. # starts a comment.
-const HISTORY_ALLOWED = path.join(import.meta.dirname, 'history-allowed.txt');
+// HISTORY_ALLOWED names another file, for the test.
+const HISTORY_ALLOWED = process.env.HISTORY_ALLOWED || path.join(import.meta.dirname, 'history-allowed.txt');
 
 function looksLikeRoomKey(value) {
   return value.length >= 16 && /\d/.test(value) && !PLACEHOLDER.test(value);
