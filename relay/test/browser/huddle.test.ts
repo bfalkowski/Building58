@@ -20,17 +20,12 @@ const look = (p) => p.page.evaluate(() => {
   return { huddle: s.huddle, people: s.workers.filter((w) => w.present).map((w) => Object.assign({ id: w.id, status: w.status, doing: w.doing, lead: w.lead }, window.run.debug(w.id))) };
 });
 
-// Makes n people present: a person with work is at their desk and present.
+// Makes n people present: a person given work is at their desk, and extras are in the room only while they work.
 async function fillRoom(p, n) {
   await p.page.evaluate(() => window.run.ready());
-  await p.page.evaluate((count) => {
-    const all = window.run.state().workers;
-    return Promise.all(all.slice(0, count).map((w, i) => window.run.do({ action: 'work', who: w.id, label: 'task ' + i })));
-  }, n);
-  await until(p, (count) => window.run.state().workers.filter((w) => w.present).length >= count, n);
-  await p.page.evaluate((count) => Promise.all(window.run.state().workers.slice(0, count).map((w) => window.run.do({ action: 'done', who: w.id }))), n);
+  await p.page.evaluate((count) => Promise.all(window.run.state().workers.slice(0, count).map((w, i) => window.run.do({ action: 'work', who: w.id, label: 'task ' + i }))), n);
   await p.page.evaluate(() => window.run.speed({ value: 8 }));
-  await until(p, () => window.run.state().workers.filter((w) => w.present).every((w) => { const d = window.run.debug(w.id); return d.step && d.step.t === 'act'; }));
+  await until(p, (count) => window.run.state().workers.filter((w) => w.present).length >= count && window.run.state().workers.filter((w) => w.present).every((w) => { const d = window.run.debug(w.id); return d.seated && d.step && d.step.t === 'act'; }), n);
 }
 
 pageTest('a huddle of nine sends everyone to the lounge, the busy and the waiting too, then back', get, async (p) => {
@@ -40,7 +35,7 @@ pageTest('a huddle of nine sends everyone to the lounge, the busy and the waitin
   const ids = (await look(p)).people.map((w) => w.id);
   assert.strictEqual(ids.length, 9, 'nine people are in the room');
   const leadId = (await look(p)).people.find((w) => w.lead).id;
-  const [busyA, busyB, other] = ids.filter((id) => id !== leadId);
+  const [busyA, busyB] = ids.filter((id) => id !== leadId);
   await page.evaluate(([a, b]) => Promise.all([window.run.do({ action: 'work', who: a, label: 'dev work' }), window.run.do({ action: 'work', who: b, label: 'dev work' })]), [busyA, busyB]);
   await page.evaluate(() => window.run.do({ action: 'work', who: window.run.state().workers.find((w) => w.lead).id, label: 'lead work' }));
   await page.evaluate(() => window.run.do({ action: 'waiting', message: 'Allow Bash?' }));
@@ -97,7 +92,8 @@ pageTest('a huddle of nine sends everyone to the lounge, the busy and the waitin
   for (const id of [busyA, busyB, leadId]) assert.strictEqual(home.people.find((w) => w.id === id).spot, desks[id], id + ' is at their desk');
   assert.strictEqual(home.people.find((w) => w.id === busyA).status, 'working');
   assert.strictEqual(home.people.find((w) => w.id === leadId).status, 'waiting');
-  await until(p, (id) => { const d = window.run.debug(id); return d.seated && /^(a|b)\d/.test(d.spot) && d.step && d.step.t === 'act'; }, other);
+  await until(p, (list) => list.every((id) => { const d = window.run.debug(id); return d.seated && !/^(couch-|armchair|huddle-)/.test(d.spot) && d.step && d.step.t === 'act'; }), ids);
+  assert.deepStrictEqual((await look(p)).people.map((w) => w.spot).sort(), Object.values(desks).sort(), 'all nine are at their own desks');
   assert.deepStrictEqual(p.errors, []);
 });
 
@@ -129,7 +125,9 @@ pageTest('a huddle refuses odd values and does not run during a party', get, asy
   const during = await page.evaluate(() => window.run.do({ action: 'huddle' }));
   assert.strictEqual(during.error, 'busy');
   await page.evaluate(() => window.run.do({ action: 'party', on: false }));
+  await until(p, () => !window.run.state().party.on);
   await page.evaluate(() => window.run.do({ action: 'huddle' }));
+  assert.strictEqual(await page.evaluate(() => window.run.state().huddle.on), true);
   const noParty = await page.evaluate(() => window.run.do({ action: 'party', on: true }));
   assert.strictEqual(noParty.error, 'busy');
   assert.deepStrictEqual(p.errors.filter((e) => !/status of 4/.test(e)), []);
