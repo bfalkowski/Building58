@@ -112,6 +112,8 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'Autopilot has put this many tasks in a row into Waiting on you, with no merge between them.' },
   { name: 'managerSkipMinutes', group: 'The manager', tab: 'roles', label: 'A Ready ticket is skipped for a rejected blocker after', unit: 'minutes', env: 'RELAY_MANAGER_SKIP_MS', scale: 1 / 60000, def: 30, min: 1, max: 1440,
     what: 'Autopilot is on, and a ticket in Ready has had a rejected ticket among its blockers for this long, so Autopilot will never start it.' },
+  { name: 'needsAlertMinutes', group: 'Needs you', tab: 'room', label: 'Push a high item left alone after', unit: 'minutes', env: 'RELAY_NEEDS_ALERT_MS', scale: 1 / 60000, def: 15, min: 0, max: 1440, zero: true,
+    what: 'A high item on Needs you (another relay on this room\'s state folder, a red main, a memory kill) that stays there undismissed for this long is sent to the webhook in RELAY_ALERT_URL, and once more after the same wait, and then never again. Dismissing it stops the pushes. Nothing is sent while the room page is open and focused. A webhook that fails is tried again twice. 0 sends nothing.' },
   { name: 'chatKeep', group: 'Chat and huddles', tab: 'chat', label: 'Posts kept in each chat channel', unit: 'posts', env: 'RELAY_CHAT_KEEP', def: 200, min: 10, max: 5000,
     what: 'How many posts each chat channel keeps. The relay deletes older posts.' },
   { name: 'chatPollSeconds', group: 'Chat and huddles', tab: 'advanced', label: 'Check GitHub for the chat every', unit: 'seconds', env: 'RELAY_CHAT_POLL_SECONDS', def: 60, min: 0, max: 3600, zero: true,

@@ -486,6 +486,7 @@ server.listen(PORT, HOST, async () => {
     office.mainRevert.begin();
     office.rollbackSignals.begin();
     office.leadStuck.begin();
+    office.needsAlert.begin();
     office.awake.begin({ log });
     hooksOpen = true;
     replayHooks(hookQueue.take(stateDir()).concat(earlyHooks.splice(0)).sort((a, b) => a.event.at - b.event.at));

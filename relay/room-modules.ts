@@ -35,6 +35,7 @@ import * as prWatch from './pr-watch.ts';
 import * as managerWatch from './manager-watch.ts';
 import * as games from './games.ts';
 import * as needsYou from './needs-you.ts';
+import * as needsAlert from './needs-alert.ts';
 import * as ready from './ready.ts';
 import * as oldRelays from './old-relays.ts';
 import * as awake from './awake.ts';
@@ -51,4 +52,4 @@ import * as stuck from './stuck.ts';
 import * as stuckWatch from './stuck-watch.ts';
 import * as githubPass from './github-pass.ts';
 
-export { terminal, tasks, checkouts, tickets, huddles, chat, floor, prComments, update, sessions, reviews, autopilot, config, rules, coo, metrics, jams, lessons, failures, flake, mainRed, mainRevert, rollbackSignals, leadStuck, leadCommands, security, boardPush, leadCheck, pmSort, mainMoves, prWatch, managerWatch, games, needsYou, ready, oldRelays, awake, pause, shadow, about, roundSeats, workflowPush, pmSeat, managerSeat, leftoversWatch, stuckJobs, stuck, stuckWatch, githubPass };
+export { terminal, tasks, checkouts, tickets, huddles, chat, floor, prComments, update, sessions, reviews, autopilot, config, rules, coo, metrics, jams, lessons, failures, flake, mainRed, mainRevert, rollbackSignals, leadStuck, leadCommands, security, boardPush, leadCheck, pmSort, mainMoves, prWatch, managerWatch, games, needsYou, needsAlert, ready, oldRelays, awake, pause, shadow, about, roundSeats, workflowPush, pmSeat, managerSeat, leftoversWatch, stuckJobs, stuck, stuckWatch, githubPass };

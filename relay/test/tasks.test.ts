@@ -23,8 +23,7 @@ test('tasks', async (t) => {
     const out = await until(async () => { const s = await screen(task.worker.terminal); return /GOT\[[^\]\r\n]*\]/.test(s) && s; }, 'the brief');
     assert.match(out, /build this now: Add a radio\. Keep it small\./);
     assert.doesNotMatch(out, /PR title/, 'a task with no ticket has no number to put in the title');
-    // Typed raw, Claude Code reads a long brief about 1024 bytes at a time and keeps only the last piece.
-    assert.match(out, /PASTED GOT\[Your task is to build this now/, 'the brief goes in as one paste');
+    assert.match(out, /GOT\[Your task is to build this now: Add a radio\. Keep it small\.\]/, 'only the ticket is typed (ticket 1367)');
     assert.match(out, /ticket\.ts create "Title" --body - <<'EOF'/, 'it files other work with the body on stdin (T-49)');
     assert.doesNotMatch(out, /--body "/, 'never in double quotes');
     // T-239: a change to CLAUDE.md or the constitution makes the whole PR wait on the person, so it goes elsewhere.
@@ -54,9 +53,9 @@ test('tasks', async (t) => {
     const out = await until(async () => { const s = await screen(long.worker.terminal, 1500); return /GOT\[[^\]\r\n]*Rule 519 of the long brief\.[^\]\r\n]*\]/.test(s) && s; }, 'the long brief');
     const got = out.match(/PASTED GOT\[([^\]\r\n]*)\]/)[1];
     assert.ok(got.includes(filler), 'the ticket text arrives whole');
-    assert.ok(Buffer.byteLength(got) > 20000, 'a brief of 20000 bytes arrives: ' + Buffer.byteLength(got) + ' bytes');
+    assert.ok(Buffer.byteLength(got) > 14000, 'a ticket of 14000 bytes arrives: ' + Buffer.byteLength(got) + ' bytes');
     assert.match(got, /^Your task is to build this now: Long brief\./);
-    assert.match(got, /Rule 519 of the long brief\..*gh pr checks --watch/, 'the steps after the ticket text arrive');
+    assert.doesNotMatch(got, /gh pr checks --watch/, 'the rules are in the flag, not typed (ticket 1367)');
     await stopAndWait(long.worker.terminal);
   });
   await t.test('a repo with no verify skill gets a brief that does not name it', async () => {
