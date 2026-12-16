@@ -1053,7 +1053,7 @@ const REVIVE_TEXT = 'Your session ended before you opened a PR, and Autopilot br
 function reviveDev(channel, task, dev) {
   const c = chOf(channel), revived = c.revived || (c.revived = {});
   if (task.pr) { if (revived[task.id]) { delete revived[task.id]; save(); } return false; }
-  if (dev || task.bringBack || task.devStopped || !BUILDING.includes(task.state)) return false;
+  if (dev || task.bringBack || task.devStopped || task.spendHold || !BUILDING.includes(task.state)) return false;
   const name = task.ticket || 'Task ' + task.id;
   const give = (why) => {
     delete revived[task.id];
@@ -1299,4 +1299,4 @@ function turnOff(channel, by) {
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { look, bringBackLate, HAND_BACK, handedReasonFor, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns };
+export { look, reviveDev, bringBackLate, HAND_BACK, handedReasonFor, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns };

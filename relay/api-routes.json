@@ -470,6 +470,13 @@
  },
  {
   "section": "routes",
+  "name": "decideSpendCap",
+  "method": "POST",
+  "path": "/channels/{channel}/floor/spend-cap",
+  "about": "Only with the relay key, from the room page on this computer: a session's token gets 401. Decides a ticket whose Dev was stopped at its spend cap, as the two buttons on its Needs you line do. Body {\"task\", \"decision\", \"capUsd\"}: task is a task id or ticket id, decision is resume or keep. resume sets that ticket's cap to capUsd (default double the cap), lifts the hold and resumes its Dev. capUsd must be above the spend so far, or 400 bad_cap. keep leaves the Dev stopped and takes the line off Needs you. A task that is not held is 404 no_spend_hold. While a task is held, resume and Bring back refuse with 409 spend_cap. While Spend cap per ticket and Total spend cap are on, a start that would pass the total is refused with 409 spend_reserve. See Spend cap per ticket."
+ },
+ {
+  "section": "routes",
   "name": "moveCopies",
   "method": "POST",
   "path": "/channels/{channel}/floor/move-copies",

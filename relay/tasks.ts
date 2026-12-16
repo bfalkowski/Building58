@@ -12,6 +12,8 @@
 // in task.lessonBriefs. When a brief is delivered, the task's history gets a briefed entry with the brief's size in bytes
 // (bytes), so the room's metrics show how the Dev brief grows. No test caps that size: a paste arrives whole at any length
 // (relay/typed.ts, relay/test/tasks.test.ts). With the switch off the brief carries that list as it was.
+// While Spend cap per ticket is on (relay/spend-cap.ts), a task whose Dev was stopped at its cap holds task.spendHold and resume refuses it
+// with 409 spend_cap, and a start that would pass Total spend cap is refused with 409 spend_reserve (relay/test/spend-cap-reserve.test.ts).
 // The brief's lint and test commands are bun run lint and bun run test: the room has no npm, and Bun runs any package.json script
 // (relay/test/brief-repo.test.ts).
 import crypto from 'crypto';
@@ -25,6 +27,7 @@ import { claim } from './lockfile.ts';
 import * as pipeline from './pipeline.ts';
 import * as gh from './gh.ts';
 import * as config from './config.ts';
+import * as spendPlan from './spend-cap-plan.ts';
 import { WORDING_TICKET } from './autopilot-plan.ts';
 import * as history from './ticket-history.ts';
 import * as stubEnv from './stub-env.ts';
@@ -213,8 +216,15 @@ const atLimit = () => [409, { ok: false, error: 'wip_limit', message: terminal.w
 const leadRefusal = (channel, lead) => (!lead.lead || lead.exited || !(lead.starts > 0)
   ? [403, { ok: false, error: 'not_allowed', message: 'The person has not let you start tickets, or has taken it back.' }]
   : autopilotModule.leadRefusal(channel, 'start', false) || (building(channel) >= lead.starts ? [409, { ok: false, error: 'lead_limit', message: building(channel) + ' tasks are building, and the person lets you start one only while fewer than ' + lead.starts + ' are. Wait for one to finish.' }] : null));
+function reserveProblem(channel) {
+  const capUsd = config.get('spendCapUsd');
+  const list = tasksOf(channel).filter((t) => counts(t) && (t.bringBack || terminal.find(channel, t.owner && t.owner.terminal))).map((t) => ({ spentUsd: t.spentUsd, capUsd: t.spendCapUsd || capUsd }));
+  return spendPlan.startProblem({ on: config.get('spendCap'), totalUsd: config.get('spendCapTotalUsd'), capUsd, reservePercent: config.get('spendCapReservePercent'), list });
+}
 async function create(channel, body, ctx) {
   if (building(channel) >= terminal.wipLimit()) return atLimit();
+  const noRoom = reserveProblem(channel);
+  if (noRoom) return [409, { ok: false, error: 'spend_reserve', message: noRoom }];
   const refused = body.lead && leadRefusal(channel, body.lead);
   if (refused) return refused;
   creating.set(channel, (creating.get(channel) || 0) + 1);
@@ -300,6 +310,7 @@ hooks.sessionEnd((channel, t, code, closing) => {
   save();
 });
 function resume(channel, task, body, ctx, by, restart?) {
+  if (task.spendHold) return [409, { ok: false, error: 'spend_cap', message: 'This task\'s Dev was stopped at its spend cap of $' + task.spendHold.capUsd + ' ($' + task.spendHold.spentUsd.toFixed(2) + ' spent). Raise the cap and resume it from Needs you, or with POST /floor/spend-cap.' }];
   if (terminal.find(channel, task.owner && task.owner.terminal)) return [409, { ok: false, error: 'running', message: 'This task already has a worker.' }];
   if (!task.owner || !task.owner.sessionId) return [409, { ok: false, error: 'no_session', message: 'This task has no session to resume.' }];
   if (!fs.existsSync(task.worktree)) return [409, { ok: false, error: 'no_worktree', message: 'Its checkout is gone: ' + task.worktree }];

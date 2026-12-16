@@ -94,6 +94,21 @@
       });
       li.append(fix);
     }
+    if (typeof link.spendCap === 'string' && link.spendCap) {
+      const decide = (decision, label, done, extra) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'needs-stop'; b.textContent = label;
+        b.addEventListener('click', () => {
+          b.disabled = true; b.textContent = 'Sending';
+          fetch(base + '/floor/spend-cap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ task: link.spendCap, decision }, extra)) })
+            .then((r) => r.json()).catch(() => null)
+            .then((r) => { b.textContent = r && r.ok ? done : 'Not sent'; b.title = (r && r.message) || b.title; drawn = ''; read().then(draw); });
+        });
+        li.append(b);
+      };
+      decide('resume', 'Raise the cap to $' + link.raiseTo + ' and resume', 'Resumed', { capUsd: link.raiseTo });
+      decide('keep', 'Keep it stopped', 'Kept stopped', {});
+    }
     if (item.kind === 'workflow-push' && Array.isArray(item.files)) {
       const more = document.createElement('details');
       more.className = 'needs-diff';

@@ -3,6 +3,7 @@
 // bun relay/ticket.ts floor. It reads only what the relay already knows, so it interrupts nobody.
 // Whether each can be stopped comes from relay/stop-verdict.ts. Above the sessions it shows each base branch
 // whose latest CI run failed (relay/main-ci.ts), with the run's link.
+// POST /floor/spend-cap raises a ticket's spend cap and resumes its Dev, or keeps it stopped, for the person (relay/spend-cap.ts).
 // POST /floor/move-copies moves the iCloud copies out of a task's checkout, for the person (relay/icloud-copies.ts).
 //
 // A Lead the person let move the board can also stop one session, with bun relay/ticket.ts stop,
@@ -37,6 +38,7 @@ import * as needsYouModule from './needs-you.ts';
 import * as stuckJobsModule from './stuck-jobs.ts';
 import * as icloudCopiesModule from './icloud-copies.ts';
 import * as managerWatchModule from './manager-watch.ts';
+import * as spendCapModule from './spend-cap.ts';
 const { holdOf } = mergeHold;
 
 import * as config from './config.ts';
@@ -127,6 +129,7 @@ function rowOf(channel, t, task, now, needs) {
     desk: deskFor(channel, t, task, work, verdict, now, needs),
     tired: t.lead ? tiredOf(t) : null,
     mergeHold: mergeHoldOf(channel, t, task, now),
+    spendCap: roleOf(t) === 'Dev' ? spendCapModule.deskOf(task) : null,
     waitsOn: roleOf(t) === 'Dev' && task ? prWatchModule.lineOf(channel, task, now) : null,
   };
 }
@@ -305,13 +308,19 @@ function freeForReview(channel, now, waits, purpose) {
 
 async function handle(req, res, channel, rest, ctx) {
   if (!/^\/floor(\/|$)/.test(rest)) return false;
-  const isRead = rest === '/floor' && req.method === 'GET', isStop = rest === '/floor/stop' && req.method === 'POST', isEnd = rest === '/floor/end-job' && req.method === 'POST', isMove = rest === '/floor/move-copies' && req.method === 'POST';
-  if (!isRead && !isStop && !isEnd && !isMove) { ctx.problem(res, 404, 'not_found', 'Unknown floor route.'); return true; }
+  const isRead = rest === '/floor' && req.method === 'GET', isStop = rest === '/floor/stop' && req.method === 'POST', isEnd = rest === '/floor/end-job' && req.method === 'POST', isMove = rest === '/floor/move-copies' && req.method === 'POST', isSpend = rest === '/floor/spend-cap' && req.method === 'POST';
+  if (!isRead && !isStop && !isEnd && !isMove && !isSpend) { ctx.problem(res, 404, 'not_found', 'Unknown floor route.'); return true; }
   const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'The floor needs the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
   if (isRead) { ctx.send(res, 200, { ok: true, sessions: floorOf(channel, Date.now()), ended: endedOf(channel, Date.now()), pm: pmOf(), manager: managerWatchModule.seatView(channel, Date.now()), leadEnded: terminal.leadEndedOf(channel), mainRed: mainCi.redOf(channel).map((m) => ({ branch: m.branch, repo: m.name, url: m.run.url || null, says: 'Red: ' + redMain(m) })) }); return true; }
   const body = await ctx.readJson(req);
+  if (isSpend) {
+    if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person raises a spend cap or keeps a Dev stopped.'); return true; }
+    const [code, answer] = spendCapModule.decide(channel, body, ctx);
+    ctx.send(res, code, answer);
+    return true;
+  }
   if (isMove) {
     if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person moves iCloud copies away.'); return true; }
     const [code, answer] = moveCopies(channel, body, ctx);
