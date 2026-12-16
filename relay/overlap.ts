@@ -1,5 +1,5 @@
 // Warns when two open tasks change the same file, so two Devs learn it before the merge and not at it. The rules for a
-// pair and its note are in relay/overlap-plan.ts. This file reads each open task's checkout with git and adds the notes.
+// pair and its note are in relay/overlap-plan.ts. This file reads each open task's checkout with git and adds the notes. It reads the tickets only for a ticket that is the later one of a pair, so a room with no shared file asks the ticket store for nothing.
 //
 // For each open task that has a ticket and a checkout, it reads the files the task changes against its base: the
 // committed and uncommitted changes since the merge base (git diff), and the untracked files that are not ignored.
@@ -105,7 +105,9 @@ async function passFor(channel, deps) {
   const rows = read.map(({ task, c }) => ({ ticket: String(task.ticket), repo: task.repo || '', began: task.createdAt || 0, files: c.files }));
   const overlaps = plan.overlapsOf(rows);
   const tried = deps.tried || ASKED;
-  const wanted = plan.toNote(rows, deps.notesOf).filter((n) => !tried.has(channel + '\n' + n.ticket + '\n' + n.other));
+  const had = new Map();
+  for (const ticket of new Set(plan.pairsOf(rows).map((p) => p.later))) had.set(ticket, await deps.notesOf(ticket));
+  const wanted = plan.toNote(rows, (id) => had.get(id) || []).filter((n) => !tried.has(channel + '\n' + n.ticket + '\n' + n.other));
   for (const n of wanted) {
     try { await deps.note(channel, n.ticket, n.text); tried.add(channel + '\n' + n.ticket + '\n' + n.other); logging('Noted on ' + n.ticket + ' that it shares a file with ' + n.other + '.'); } catch (e) { if (e.permanent) tried.add(channel + '\n' + n.ticket + '\n' + n.other); logging('Could not note the overlap of ' + n.ticket + ' with ' + n.other + (e.permanent ? '' : ', so it tries again') + ': ' + e.message); }
   }
@@ -119,11 +121,10 @@ async function passFor(channel, deps) {
 
 async function once() {
   for (const channel of tasks.channels()) {
-    const all = new Map<string, any>((await ticketsModule.listAll(channel).catch(() => [])).map((t: any) => [String(t.id), t]));
     await passFor(channel, {
       tasks: tasks.list,
       changes: changesOf,
-      notesOf: (id) => (all.get(String(id)) || {}).notes || [],
+      notesOf: async (id) => ((await ticketsModule.listAll(channel).catch(() => [])).find((t: any) => String(t.id) === String(id)) || {}).notes || [],
       note: async (c, id, text) => {
         const out = await ticketsModule.noteAsRelay(c, id, text);
         if (out && out[1] && out[1].ok) return;

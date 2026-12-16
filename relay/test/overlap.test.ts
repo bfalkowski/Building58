@@ -157,3 +157,17 @@ test('a task whose read fails keeps its last lines', async (t) => {
   await passFor('kept', deps);
   assert.strictEqual(of('kept', 'a').added, 1);
 });
+
+test('tickets are read only for a ticket that is the later one of a pair', async (t) => {
+  const { dev } = world(t);
+  const a = dev('a', '10', 1), b = dev('b', '11', 2);
+  fs.writeFileSync(path.join(a.worktree, 'shared.txt'), 'a\n');
+  fs.writeFileSync(path.join(b.worktree, 'other.txt'), 'b\n');
+  const read = [];
+  const deps = { tasks: () => [a, b], changes: changesOf, notesOf: async (id) => { read.push(id); return []; }, note: async () => {}, tried: new Set() };
+  await passFor('c', deps);
+  assert.deepStrictEqual(read, []);
+  fs.writeFileSync(path.join(b.worktree, 'shared.txt'), 'b\n');
+  await passFor('c', deps);
+  assert.deepStrictEqual(read, ['11']);
+});
