@@ -249,6 +249,7 @@ async function createTask(channel, body, ctx) {
   try {
     checked = await checkRemote(top, base);
     await serial(top, () => git(top, ['worktree', 'add', '-b', branch, worktree, checked.start]));
+    await sharedModules.follow(top, base, checked.start);
     await sharedModules.ensure(top);
     await linkModules(top, worktree, checked.start);
   } catch (e) { return [500, { ok: false, error: 'git', message: e.message }]; }

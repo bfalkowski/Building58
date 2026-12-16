@@ -44,10 +44,33 @@ test('worktrees link packages the room installed', async (t) => {
 
   await t.test('a main checkout that already has packages is not installed again', async () => {
     const repo = project(R.home, 'has', '{"v":2}\n');
-    const first = (await R.call('POST', '/tasks', { title: 'One', repo })).body.task;
+    fs.mkdirSync(path.join(repo, 'node_modules', '.bin'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'node_modules', '.bin', 'eslint'), '');
+    fs.writeFileSync(path.join(repo, 'node_modules', '.room-lock'), sh(repo, 'hash-object', 'bun.lock') + '\n');
     const before = runs(ok.log).length;
     const next = (await R.call('POST', '/tasks', { title: 'Two', repo })).body.task;
     assert.strictEqual(runs(ok.log).length, before);
+    assert.ok(fs.lstatSync(path.join(next.worktree, 'node_modules')).isSymbolicLink());
+    await stop(next);
+  });
+
+  await t.test('when main on the remote moves bun.lock, the checkout follows it and installs again', async () => {
+    const repo = project(R.home, 'moving', '{"v":5}\n');
+    const origin = path.join(R.home, 'moving-origin.git');
+    sh(R.home, 'clone', '-q', '--bare', repo, origin);
+    sh(repo, 'remote', 'add', 'origin', origin);
+    sh(repo, 'fetch', '-q', 'origin');
+    sh(repo, 'branch', '-q', '-u', 'origin/main');
+    const first = (await R.call('POST', '/tasks', { title: 'Before', repo })).body.task;
+    const pusher = path.join(R.home, 'moving-pusher');
+    sh(R.home, 'clone', '-q', origin, pusher);
+    fs.writeFileSync(path.join(pusher, 'bun.lock'), '{"v":6}\n');
+    sh(pusher, 'commit', '-qam', 'new lock');
+    sh(pusher, 'push', '-q', 'origin', 'main');
+    const before = runs(ok.log).length;
+    const next = (await R.call('POST', '/tasks', { title: 'After', repo })).body.task;
+    assert.strictEqual(fs.readFileSync(path.join(repo, 'bun.lock'), 'utf8'), '{"v":6}\n');
+    assert.strictEqual(runs(ok.log).length, before + 1, 'one new install');
     assert.ok(fs.lstatSync(path.join(next.worktree, 'node_modules')).isSymbolicLink());
     await stop(first); await stop(next);
   });

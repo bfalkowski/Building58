@@ -7,6 +7,9 @@
 // matches(top, start) is true when the stamp equals the blob id of bun.lock at the commit a worktree starts
 // from. A branch whose lock differs from the stamp gets no link and installs its own, so one Dev's install
 // never changes the folder the others run on. Installs in one checkout run one at a time.
+// follow(top, base, start) brings the working tree of top to the fetched main when bun.lock differs there,
+// by a fast-forward only and only while top is on base with no changes to tracked files, so the stamp and
+// the lock at start can agree. Otherwise it does nothing and matches stays false.
 // A worktree whose Dev changes bun.lock later replaces its link with its own install (the brief says how).
 import fs from 'fs';
 import path from 'path';
@@ -37,6 +40,17 @@ async function ensure(top, run?) {
   });
 }
 
+async function follow(top, base, start) {
+  const theirs = await git(top, ['rev-parse', '--verify', '--quiet', start + ':' + LOCK]).catch(() => null);
+  if (!theirs || theirs === await lockOf(top)) return false;
+  try {
+    if (await git(top, ['symbolic-ref', '--short', 'HEAD']) !== base) return false;
+    if (await git(top, ['status', '--porcelain', '--untracked-files=no'])) return false;
+    await git(top, ['merge', '--ff-only', '--quiet', start]);
+    return true;
+  } catch (e) { return false; }
+}
+
 async function matches(top, start) {
   const stamp = stampOf(top);
   if (!stamp) return !(await lockOf(top));
@@ -44,4 +58,4 @@ async function matches(top, start) {
   return theirs === null ? !(await lockOf(top)) : stamp === theirs;
 }
 
-export { ensure, matches, STAMP };
+export { ensure, follow, matches, STAMP };
