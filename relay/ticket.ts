@@ -7,8 +7,9 @@
 //   (a design ticket: while it is open, Autopilot and the Lead start none of the tickets it shapes, which must be in Triage)
 //   bun relay/ticket.ts create "Title" --kind docs --body - <<'EOF'
 //   (kind is docs, tests, bug, feature, or one the person added; ticket.ts kinds lists them. A PM gives one on every ticket it files; other callers may leave it out)
-//   (a Dev must give --priority and --kind. A real bug or jam risk is its own ticket, priority normal or high, kind bug or jam. All other follow-ups of one PR go in one
-//   ticket titled "Follow-ups of PR 12", priority low, as a checklist. A second one is refused with the first's id: add a note with bun relay/ticket.ts note "Follow-ups of PR 12" --body - <<'EOF')
+//   (a Dev must give --priority and --kind. A real bug or jam risk is its own ticket, priority normal or high, kind bug or jam. All other follow-ups of a PR are a note on the one
+//   standing ticket "Follow-ups", and wording for CLAUDE.md or the constitution is a note on "Constitution catch-up": bun relay/ticket.ts note "Follow-ups" --body - <<'EOF'
+//   A Dev's create of either, or of "Follow-ups of PR 12", is refused with the standing ticket's id when it is open, and files that ticket when none is)
 //   (kind jam is for stuck work: a jam, a stall, a flaky test, a red main, anything that holds other PRs. The relay files it at
 //   high priority, first in High, whoever files it, and refuses a lower priority for it)
 //   --label flaky,follow-up adds labels that tickets have already; ticket.ts labels lists them
@@ -307,11 +308,14 @@ async function main() {
     if (!f.bodyFrom) { console.error('Use: ticket.ts note T-1 --body - <<\'EOF\' then the note and a last line of only EOF.'); return 1; }
     if (!(await readBody(f))) return 1;
     let id = args[0];
-    const asked = /^follow-ups of PR #?(\d+)$/i.exec(id);
+    const asked = /^(follow-ups(?: of PR #?(\d+))?|constitution catch-up)$/i.exec(id);
     if (asked) {
-      const same = ((await (await fetch(URL_, { headers })).json()).tickets || []).filter((t) => t.status !== 'rejected' && (/^follow-ups of PR #?(\d+)$/i.exec(t.title) || [])[1] === asked[1]);
-      if (!same.length) { console.error('No ticket is titled "Follow-ups of PR ' + asked[1] + '". File it with ticket.ts create "Follow-ups of PR ' + asked[1] + '" --priority low --kind tests --body -.'); return 1; }
-      if (same.length > 1) { console.error('More than one repo has "Follow-ups of PR ' + asked[1] + '": ' + same.map((t) => t.id + ' (' + t.repo + ')').join(', ') + '. Use the id of the right one.'); return 1; }
+      const tickets = ((await (await fetch(URL_, { headers })).json()).tickets || []).filter((t) => t.status !== 'rejected' && t.status !== 'done');
+      const standing = /^constitution/i.test(asked[1]) ? 'Constitution catch-up' : 'Follow-ups';
+      let same = tickets.filter((t) => t.title.toLowerCase() === standing.toLowerCase());
+      if (!same.length && asked[2]) same = tickets.filter((t) => (/^follow-ups of PR #?(\d+)$/i.exec(t.title) || [])[1] === asked[2]);
+      if (!same.length) { console.error('No ticket is titled "' + standing + '". File it with ticket.ts create "' + standing + '" --priority low --kind ' + (standing === 'Follow-ups' ? 'tests' : 'docs') + ' --body -.'); return 1; }
+      if (same.length > 1) { console.error('More than one repo has "' + standing + '": ' + same.map((t) => t.id + ' (' + t.repo + ')').join(', ') + '. Use the id of the right one.'); return 1; }
       id = same[0].id;
     }
     const r = await (await fetch(URL_ + '/' + encodeURIComponent(id) + '/note', { method: 'POST', headers, body: JSON.stringify({ text: f.body }) })).json();

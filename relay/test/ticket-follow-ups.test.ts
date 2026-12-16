@@ -1,5 +1,6 @@
-// A Dev files a ticket with a priority and a kind. All the follow-ups of one PR go in one ticket
-// titled "Follow-ups of PR <n>", priority low. A second one is refused with the first one's id.
+// A Dev files a ticket with a priority and a kind. Every follow-up goes as a note on the one standing
+// "Follow-ups" ticket, and wording for CLAUDE.md as a note on "Constitution catch-up". A create of
+// either while it is open is refused with its id; the 15th note asks the PM to split it (ticket 1633).
 // The person, the PM and other sessions keep the defaults.
 import { spawnSync } from 'child_process';
 import path from 'path';
@@ -33,14 +34,38 @@ test('a Dev files with a priority and a kind, and one follow-ups ticket for each
     assert.strictEqual((await file({ title: 'By a reviewer' }, reviewer)).status, 201);
     assert.strictEqual((await file({ title: 'By the PM', body: four }, pm)).status, 201);
   });
-  await t.test('a second follow-ups ticket for one PR is refused with the first one\'s id', async () => {
+  await t.test('a Dev with a follow-up while the standing ticket is open makes no new ticket (ticket 1633)', async () => {
+    const count = async () => (await R.call('GET', '/tickets')).body.tickets.length;
     const first = await file({ title: 'Follow-ups of PR 12', priority: 'low', kind: 'tests' }, dev);
     assert.strictEqual(first.status, 201, JSON.stringify(first.body));
-    const again = await file({ title: 'follow-ups of PR #12', priority: 'low', kind: 'docs' }, dev);
+    assert.strictEqual(first.body.ticket.title, 'Follow-ups', 'the first one files the standing ticket');
+    const before = await count();
+    for (const title of ['follow-ups of PR #12', 'Follow-ups of PR 13', 'Follow-ups']) {
+      const again = await file({ title, priority: 'low', kind: 'docs' }, dev);
+      assert.strictEqual(again.status, 409, title);
+      assert.strictEqual(again.body.error, 'standing_exists');
+      assert.strictEqual(again.body.ticket, first.body.ticket.id);
+    }
+    assert.strictEqual(await count(), before, 'no new ticket');
+  });
+  await t.test('the wording for CLAUDE.md goes to one Constitution catch-up ticket (ticket 1633)', async () => {
+    const first = await file({ title: 'CLAUDE.md and constitution updates for 1500', priority: 'low', kind: 'docs' }, dev);
+    assert.strictEqual(first.status, 201, JSON.stringify(first.body));
+    assert.strictEqual(first.body.ticket.title, 'Constitution catch-up');
+    const again = await file({ title: 'CLAUDE.md and constitution updates', priority: 'low', kind: 'docs' }, dev);
     assert.strictEqual(again.status, 409);
-    assert.strictEqual(again.body.error, 'follow_ups_exist');
     assert.strictEqual(again.body.ticket, first.body.ticket.id);
-    assert.strictEqual((await file({ title: 'Follow-ups of PR 13', priority: 'low', kind: 'tests' }, dev)).status, 201);
+  });
+  await t.test('a Dev with a real new bug still files a ticket (ticket 1633)', async () => {
+    const bug = await file({ title: 'The radio drops a clip', priority: 'high', kind: 'bug' }, dev);
+    assert.strictEqual(bug.status, 201, JSON.stringify(bug.body));
+    assert.strictEqual(bug.body.ticket.title, 'The radio drops a clip');
+  });
+  await t.test('the 15th note on a standing ticket asks the PM to split it', async () => {
+    const id = (await R.call('GET', '/tickets')).body.tickets.find((x) => x.title === 'Follow-ups').id;
+    for (let i = 1; i <= 15; i++) assert.strictEqual((await R.call('POST', '/tickets/' + id + '/note', { text: 'Item ' + i }, dev)).status, 200);
+    const posts = JSON.stringify((await R.call('GET', '/chat/office')).body);
+    assert.match(posts, /@PM .*now holds 15 notes/);
   });
   await t.test('a follow-ups ticket is priority low', async () => {
     const r = await file({ title: 'Follow-ups of PR 14', priority: 'high', kind: 'bug' }, dev);
@@ -51,14 +76,14 @@ test('a Dev files with a priority and a kind, and one follow-ups ticket for each
     const CLI = path.join(H.ROOT, 'relay', 'ticket.ts');
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: dev['X-Office-Token'] };
     const note = (title, text) => spawnSync(process.execPath, [CLI, 'note', title, '--body', '-'], { env, input: text + '\n', encoding: 'utf8' });
-    const filed = (await file({ title: 'Follow-ups of PR #20', priority: 'low', kind: 'tests' }, dev)).body.ticket;
-    for (const title of ['Follow-ups of PR 20', 'Follow-ups of PR #20']) {
+    const filed = (await R.call('GET', '/tickets')).body.tickets.find((x) => x.title === 'Follow-ups');
+    for (const title of ['Follow-ups', 'Follow-ups of PR 20', 'Follow-ups of PR #20']) {
       const r = note(title, 'One more thing.');
       assert.strictEqual(r.status, 0, r.stderr);
       assert.match(r.stdout, new RegExp('Noted: ' + filed.id));
     }
-    const missing = note('Follow-ups of PR 99', 'Nothing here.');
-    assert.notStrictEqual(missing.status, 0);
-    assert.match(missing.stderr, /No ticket is titled "Follow-ups of PR 99"/);
+    const wording = note('Constitution catch-up', 'A rule to add.');
+    assert.strictEqual(wording.status, 0, wording.stderr);
+    assert.match(wording.stdout, /Noted: \S+\s+Constitution catch-up/);
   });
 });
