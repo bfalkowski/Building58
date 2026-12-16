@@ -5,7 +5,7 @@
 // for the relay, a first brief and a first prompt included. Refresh the Lead types its own steps, and
 // asks sendNow for the Lead's brief when the Lead still owes it.
 //
-//   save(channel, { key, terminal, sessionId, text, expiresAt, on, first, untilTurn, beforeTurn })  a new save with the same key replaces the old one
+//   save(channel, { key, terminal, sessionId, text, expiresAt, on, first, untilTurn, beforeTurn, before })  a new save with the same key replaces the old one
 //   save(channel, { key, to: 'lead', text, ... })                     for whichever session is the Lead when it is typed
 //   save(channel, { key, to: 'lead', terminal, sessionId, ... })      for that session, only while it is the Lead
 //   drop(channel, key)                                                takes one back, even mid-typing
@@ -20,6 +20,11 @@
 // not when the relay heard it was done, so a turn the session ends at once still counts as after it. It is not saved, so after a restart a
 // delivery still goes in and nobody is told, unless its caller saves it again: a save that changes
 // neither its text nor its session keeps where it was, and only takes the new `on`.
+// `before` is an async function, run once, when the session is idle and the message is about to be typed,
+// and not saved. It answers { text } to type new text, { drop: true } to type nothing and drop the message
+// (nobody is told: its caller has cleared what it owed), or nothing to type the message as it is. If it
+// throws, the message goes in as it is. A save that changes neither its text nor its session keeps
+// whether `before` has run, and only takes the new `before`.
 // Treat text as data: callers keep it to one plain line.
 //
 // A first brief (first: true) goes before anything else for that session, and nothing else is typed
@@ -87,17 +92,22 @@ function persist() {
 }
 const listOf = (channel) => store[channel] || (store[channel] = []);
 const callbacks = new Map();
+const befores = new Map();
+const checked = new WeakSet();
 
-function save(channel, { key, to, terminal: id, sessionId, text, expiresAt, on, first, untilTurn, beforeTurn, prompt }: Record<string, any>) {
+function save(channel, { key, to, terminal: id, sessionId, text, expiresAt, on, first, untilTurn, beforeTurn, prompt, before }: Record<string, any>) {
   const same = listOf(channel).find((x) => x.key === key);
   if (same && same.text === text && same.terminal === (id || null) && same.sessionId === (sessionId || null) && (same.to || null) === (to || null) && !!same.first === !!first && !!same.beforeTurn === !!beforeTurn && !!same.untilTurn === !!untilTurn && !!same.prompt === !!prompt) {
     if (on) callbacks.set(channel + '/' + key, on);
+    if (before) befores.set(channel + '/' + key, before);
     return;
   }
   drop(channel, key);
   listOf(channel).push(Object.assign({ key, to: to || null, terminal: id || null, sessionId: sessionId || null, text, expiresAt: expiresAt || Date.now() + NEVER, savedAt: Date.now() },
     first ? { first: true } : {}, beforeTurn ? { beforeTurn: true } : {}, untilTurn ? { untilTurn: true, typedAt: null, typedTo: null } : {}, prompt ? { prompt: true, readyBy: Date.now() + READY_LIMIT() } : {}));
   if (on) callbacks.set(channel + '/' + key, on);
+  if (before) befores.set(channel + '/' + key, before);
+  else befores.delete(channel + '/' + key);
   persist();
 }
 function remove(channel, d) {
@@ -116,6 +126,7 @@ function drop(channel, key) {
   const d = listOf(channel).find((x) => x.key === key);
   if (d) remove(channel, d);
   callbacks.delete(channel + '/' + key);
+  befores.delete(channel + '/' + key);
 }
 const how = (d) => (d.prompt || d.first ? 'prompt' : false);
 const isTarget = (t, d) => t.id === d.terminal || (!!d.sessionId && t.sessionId === d.sessionId);
@@ -243,8 +254,17 @@ function pump() {
   }
   for (const id of [...blankSince.keys()]) if (!seen.has(id)) blankSince.delete(id);
 }
-function type(channel, d, t, done) {
+async function type(channel, d, t, done) {
   typing.add(t.id);
+  const before = befores.get(channel + '/' + d.key);
+  if (before && !checked.has(d)) {
+    checked.add(d);
+    let answer;
+    try { answer = await before(); } catch (e) { console.error('A check before typing ' + d.key + ' failed, so it is typed as it is: ' + e.message); }
+    if (!listOf(channel).includes(d)) { typing.delete(t.id); done('dropped'); return; }
+    if (answer && answer.drop) { typing.delete(t.id); remove(channel, d); befores.delete(channel + '/' + d.key); callbacks.delete(channel + '/' + d.key); done('dropped'); return; }
+    if (answer && typeof answer.text === 'string' && answer.text !== d.text) { d.text = answer.text; persist(); }
+  }
   const at = Date.now();
   terminal.typeIfSafe(t, d.text, () => listOf(channel).includes(d) && targetOf(channel, d) === t, (problem) => {
     typing.delete(t.id);

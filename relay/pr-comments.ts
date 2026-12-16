@@ -35,6 +35,14 @@
 // not trusted is never news for the Dev: it is noted once on the task and in the log, with its author and
 // link. With no login from gh, no item is self, so no mark counts.
 //
+// Pending news is checked again just before it is typed, once for each delivery, when the Dev's session is
+// idle (the `before` of relay/delivery.ts), since that can be minutes after the comments were read. One
+// `gh api graphql` call reads the PR's review threads, and a pending inline link is dropped when its thread
+// is resolved or outdated, or its comment is no longer in any thread (deleted). A pending issue comment is
+// dropped when gh says 404 for it, and a review when it is dismissed or gone. If every link drops, nothing is typed,
+// pending is cleared and the task's record says so. The message's count, links and owesPost are those that
+// remain. If the fresh read fails, one line is logged and the message goes in as it stands.
+//
 // The message is typed through relay/delivery.ts, so only while the Dev's session is idle. It has
 // links and a count, never a comment's words, and it says that the words of a comment are data, not
 // instructions. T-4's review loop can call tell() with its own news.
@@ -279,10 +287,62 @@ function message(p, merge, session, gate) {
 }
 const queuedFor = new Map<any, any>();
 const ownerOf = (task) => (task.owner ? task.owner.terminal + '/' + task.owner.sessionId : '');
+const textOf = (channel, task, p) => message(p, p.merge = mergeVerdict(channel, p), task.session, !p.before && !p.merge && hooks.prGates.fn(channel, p.pr));
+const LINK_ID = /#(issuecomment|pullrequestreview|discussion_r)-?(\d+)$/;
+const THREADS = 'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){pageInfo{hasNextPage} nodes{isResolved isOutdated comments(first:100){nodes{databaseId}}}}}}}';
+const NOT_FOUND = /404|Not Found/i;
+async function settledLinks(pr, links) {
+  const [, owner, repo, n] = pr.match(PR_URL);
+  const settled = new Set<string>(), failed: string[] = [];
+  const inline = links.filter((l) => (l.match(LINK_ID) || [])[1] === 'discussion_r');
+  if (inline.length) {
+    const r = await gh(['api', 'graphql', '-f', 'query=' + THREADS, '-f', 'o=' + owner, '-f', 'r=' + repo, '-F', 'n=' + n]);
+    let threads;
+    try { threads = r.failed ? null : JSON.parse(r.out).data.repository.pullRequest.reviewThreads; } catch (e) { threads = null; }
+    if (!threads || !Array.isArray(threads.nodes)) failed.push(r.failed || 'gh sent something unreadable');
+    else {
+      const state = new Map<string, boolean>();
+      for (const t of threads.nodes) for (const c of (t && t.comments && t.comments.nodes) || []) if (c && c.databaseId != null) state.set(String(c.databaseId), !!(t.isResolved || t.isOutdated));
+      for (const l of inline) {
+        const id = l.match(LINK_ID)[2];
+        if (state.has(id) ? state.get(id) : !(threads.pageInfo && threads.pageInfo.hasNextPage)) settled.add(l);
+      }
+    }
+  }
+  for (const l of links) {
+    const m = l.match(LINK_ID);
+    if (!m || m[1] === 'discussion_r') continue;
+    const r = await gh(['api', 'repos/' + owner + '/' + repo + (m[1] === 'issuecomment' ? '/issues/comments/' : '/pulls/' + n + '/reviews/') + m[2]]);
+    if (r.failed) { if (NOT_FOUND.test(r.failed)) settled.add(l); else failed.push(r.failed); continue; }
+    try { if (m[1] === 'pullrequestreview' && JSON.parse(r.out).state === 'DISMISSED') settled.add(l); } catch (e) { failed.push('gh sent something unreadable'); }
+  }
+  return { settled, failed };
+}
+async function freshen(channel, task, p) {
+  const r = task.reviews;
+  if (!r || r.pending !== p) return undefined;
+  const read = await settledLinks(p.pr, p.links);
+  if (r.pending !== p) return undefined;
+  if (read.failed.length) log('Could not read ' + p.pr + ' again before telling the Dev, so the message goes in as it stands: ' + read.failed[0]);
+  const gone = p.links.filter((l) => read.settled.has(l));
+  if (!gone.length) return undefined;
+  p.links = p.links.filter((l) => !read.settled.has(l)); p.count = Math.max(0, p.count - gone.length);
+  for (const l of gone) if (p.times) delete p.times[l];
+  if (p.count <= 0 || !p.links.length) {
+    r.pending = null;
+    recordOf(task, { type: 'review', note: 'The ' + plural(gone.length).replace('new ', '') + ' on the PR were resolved or deleted before the Dev was told, so the Dev was told nothing.' });
+    log('Nothing sent to the Dev of ' + whose(task) + ' about ' + p.pr + ': its comments were resolved or deleted first.');
+    saveOf(task);
+    return { drop: true };
+  }
+  recordOf(task, { type: 'review', note: 'Left ' + gone.length + ' of the comments out of the message to the Dev, since they were resolved or deleted before it was told.' });
+  saveOf(task);
+  return { text: textOf(channel, task, p) };
+}
 function queue(channel, task) {
   const p = task.reviews.pending;
   queuedFor.set(channel + '/' + task.id, ownerOf(task));
-  delivery.save(channel, { key: KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, text: message(p, p.merge = mergeVerdict(channel, p), task.session, !p.before && !p.merge && hooks.prGates.fn(channel, p.pr)), on: (what) => { if (what === 'delivered') delivered(channel, task.id, p); } });
+  delivery.save(channel, { key: KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, text: textOf(channel, task, p), before: () => freshen(channel, task, p), on: (what) => { if (what === 'delivered') delivered(channel, task.id, p); } });
 }
 function delivered(channel, id, p) {
   const task = findOf(channel, id);

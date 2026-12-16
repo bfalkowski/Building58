@@ -12,6 +12,8 @@
 //   { "gateApi": { "repos/o/r/pulls/7/reviews": "/a/file" } }  `gh api` on that path waits until the file exists,
 //                                          then answers from answers.json as it was when the call began (it gives up and answers if the file's folder is gone),
 //                                          and writes the file's name + '.done' as it answers
+//   { "threads": [{ "isResolved": false, "isOutdated": false, "comments": { "nodes": [{ "databaseId": 77 }] } }] }  what the
+//                                          review threads query of `gh api graphql` answers (one page). Without it that query answers with no threads key.
 //   { "runs": [...] }                     what `gh run list` prints. Without it, `gh run list` prints [].
 //   { "lists": { "<branch>": [...] } }  what `gh pr list --head <branch>` prints. Anything else is [].
 //   { "gatePrView": "/a/file" }           `gh pr view` waits until the file exists (it gives up and answers if the file's folder is gone)
@@ -52,6 +54,10 @@ if (verb === 'api') {
   const gate = (answers.gateApi || {})[at];
   while (gate && !fs.existsSync(gate) && fs.existsSync(path.dirname(gate))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
   if (gate && fs.existsSync(path.dirname(gate))) fs.writeFileSync(gate + '.done', '');
+  if (at === 'graphql' && answers.threads && process.argv.some((a) => a.includes('reviewThreads'))) {
+    console.log(JSON.stringify({ data: { repository: { pullRequest: { reviewThreads: { pageInfo: { hasNextPage: false }, nodes: answers.threads } } } } }));
+    process.exit(0);
+  }
   const value = (answers.api || {})[at] || (at === 'graphql' ? { data: { repository: { pullRequest: { isInMergeQueue: false }, pullRequests: { nodes: [] } } } } : undefined);
   if (process.argv.includes('-i')) {
     const q = new URLSearchParams(process.argv.slice(3).find((a, i, all) => !a.startsWith('-') && all[i - 1] !== '-H').split('?')[1] || '');
