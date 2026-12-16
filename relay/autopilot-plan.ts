@@ -8,6 +8,8 @@
 // verdict that differs from the one kept, or too few words.
 // A PR that changes CLAUDE.md, the constitution or the lint rules (PROTECTED) goes to the person to merge. So does one in
 // the relay's own repo (own) that changes the room's setup (relay/setup-files.ts), unless SETUP_GATE=off.
+// Autopilot does not merge a PR whose description (pr.body, when gh gave it) is shorter than MIN_BODY characters: it waits with cond body-empty,
+// and the stall check hands the task over with that reason if the Dev does not fix it. A person's merge is not held.
 // At level 6 a PR that waits only for the nightly Exhibit verdict (waitsForExhibit) is not stalled: the Dev is idle and
 // no reviewer runs by design, so the stall check leaves it, and the verdict, when it comes, lets the merge go on.
 
@@ -43,8 +45,20 @@ function forPr(pr, files, verdict, rounds, maxRounds, devGone?, exhibit?, noRevi
   if (!files) return { act: 'wait', why: 'Waiting for the list of files the PR changes.' };
   const locked = lockedOf(files, own);
   if (locked.length) return { act: 'person', reason: 'protected-file', cond: 'protected-file', why: onlyAPerson(locked) };
-  return forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview, base);
+  const step = forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview, base);
+  return step.act === 'merge' && emptyBody(pr) ? { act: 'wait', cond: 'body-empty', why: EMPTY_BODY_WHY } : step;
 }
+const MIN_BODY = 100;
+const EMPTY_BODY_WHY = 'The PR\'s description is empty, so Autopilot does not merge it.';
+const emptyBody = (pr) => typeof pr.body === 'string' && pr.body.trim().length < MIN_BODY;
+const emptyBodyTell = (rec, pr) => {
+  if (!emptyBody(pr)) return false;
+  if (rec.emptyBodyTold) return false;
+  rec.emptyBodyTold = true;
+  return true;
+};
+const bodyBack = (rec, pr) => !!rec.emptyBodyTold && typeof pr.body === 'string' && !emptyBody(pr);
+const nothingMoved = (minutes, why) => 'Nothing moved it for ' + minutes + ' minutes' + (why ? ' (' + why + ')' : '') + '.';
 const lockedOf = (files, own?) => [...new Set((files || []).filter((f) => PROTECTED.includes(f)).concat(own && setupFiles.gated() ? setupFiles.touches(files) : []))];
 const onlyAPerson = (locked) => 'It changes ' + (locked.length <= 2 ? locked.join(' and ') : setupFiles.listed(locked) + ' files') + ', which only a person merges' +
   (setupFiles.touches(locked).length ? ', since it changes what the room installs or trusts.' : '.');
@@ -275,4 +289,4 @@ function droppedAsk(rec, dev) {
   return !!rec.conflictTurnAt && dev.state === 'idle' && (dev.turnAt || 0) >= rec.conflictTurnAt;
 }
 
-export { lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, baseOf, noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };
+export { bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, baseOf, noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };

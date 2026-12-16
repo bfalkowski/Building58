@@ -27,7 +27,7 @@ import * as improvingPlanModule from './improving-plan.ts';
 const FILE = state.file('manager-retro.json', 'RELAY_MANAGER_RETRO_FILE');
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) store = files.load(FILE, {}, files.isRecord);
+if (ownsFile) store = files.load(FILE, {}, files.isRecordOfRecords);
 function save() {
   if (!ownsFile) return;
   try {
@@ -77,7 +77,7 @@ async function start(channel, now, why, stalls) {
   c.startedAt = now; c.runs++; c.sorted = null; c.posted = false;
   save();
   const f = facts(channel, now, stalls);
-  const first = skills.slash('manager', skills.RETRO_SKILL);
+  const first = skills.start('manager');
   delivery.promptOnce(channel, manager.id, skills.startWith(first, oneLine(promptText(f, why, !!first), 3000)), (problem) => { if (!problem) wake.touch(channel, Date.now()); });
   try { await sort(channel, now); } catch (e) { console.error('The retro could not sort the follow-ups: ' + e.message); }
   return { ok: true, started: true };

@@ -127,7 +127,7 @@ const BY = 'Autopilot';
 const ownsFile = claim(FILE);
 type Channel = { prs: Record<string, any>, runs?: Record<string, any>, stuck?: Record<string, any>, [key: string]: any };
 let store: Record<string, Channel> = {};
-if (ownsFile) store = files.load(FILE, {}, files.isRecord);
+if (ownsFile) store = files.load(FILE, {}, files.isRecordOf((c) => files.isRecord(c) && files.isRecord(c.prs)));
 function save() {
   if (!ownsFile) return;
   try {
@@ -320,7 +320,9 @@ async function findPost(channel, pr, v, t) {
   looking.add(v.sessionId);
   try {
     const login = String(await gh(['config', 'get', '-h', 'github.com', 'user'])).trim() || null;
-    const comments = JSON.parse(await gh(['api', '--paginate', '--slurp', 'repos/' + m[1] + '/issues/' + m[2] + '/comments?per_page=100'])).flat();
+    const read = await ghDoor.pages('repos/' + m[1] + '/issues/' + m[2] + '/comments?per_page=100');
+    if (read.err) throw new Error(ghDoor.said(read));
+    const comments = read.pages.flat();
     const since = Math.min(Date.parse(t && t.startedAt) || Infinity, Date.parse(v.at) || Infinity) - CLOCK_SKEW_MS;
     const url = plan.reviewPostFor(comments, { login, since, commit: v.commit, kind: v.kind });
     if (!url || v.posted || rec.verdicts.some((x) => x.posted === url)) return;
@@ -617,6 +619,7 @@ async function lookAt(channel, task) {
   if (task.state === 'queued' && await whileQueued(channel, task, rec, pr)) return;
   trackApi(channel, rec, files);
   if (pr.state === 'OPEN' && rec.mergedHead === pr.headRefOid) { rec.why = 'Merged, but GitHub still shows the PR open.'; rec.act = 'wait'; return; }
+  if (plan.bodyBack(rec, pr)) { rec.emptyBodyTold = false; save(); }
   if (await noCheck(channel, task, rec, pr)) return;
   const v = latest(rec);
   let d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)), pr.headRefOid, dev);
@@ -645,7 +648,8 @@ async function lookAt(channel, task) {
     if (done.state === 'failed') { handOver(channel, task, rec, done.why, 'merge-failed', pr.headRefOid); return; }
     if (done.state === 'moved') { rec.why = done.why; return; }
     if (done.state === 'merged' && !done.said) note(channel, 'Merged PR ' + number(task.pr) + ' (' + (task.ticket || task.title) + '): ' + d.why);
-  } else if (d.act === 'conflict') await askToMergeMain(channel, task, rec, pr, dev);
+  } else if (d.cond === 'body-empty') tellEmptyBody(channel, task, rec, pr);
+  else if (d.act === 'conflict') await askToMergeMain(channel, task, rec, pr, dev);
   else if (d.act === 'bring-back') await bringBack(channel, task, rec, d, d.for === 'fix' ? v.commit : pr.headRefOid, pr);
   else if (d.act === 'person' && d.reason === 'protected-file') {
     const f = forPersonMerge(channel, task, rec, pr, plan.lockedOf(files, ownRepo(task)));
@@ -781,6 +785,13 @@ function askApiMain(channel, task, rec, pr) {
   delivery.save(channel, { key: APIMAIN_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
     text: 'Your PR ' + task.pr + ' is ready to merge, but another PR that changes the API version merged first.' + mergeBase(task) });
   note(channel, 'PR ' + number(task.pr) + ' changes the API version, and another PR that does merged first, so its Dev was asked to merge ' + plan.baseOf(task) + ' before it merges.');
+}
+const EMPTY_BODY_TEXT = 'Your PR\'s description is empty. Write it again with the evidence, and run gh pr edit from your checkout.';
+function tellEmptyBody(channel, task, rec, pr) {
+  if (!plan.emptyBodyTell(rec, pr)) return;
+  save();
+  delivery.save(channel, { key: 'autopilot-empty-body ' + task.pr, terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text: EMPTY_BODY_TEXT });
+  note(channel, (task.ticket || 'Task ' + task.id) + ': PR ' + number(task.pr) + ' has an empty description, so Autopilot does not merge it and its Dev was told.');
 }
 const WAITS_FOR_ROOM = ['wip_limit', 'full', 'running'];
 const REDBACK_KEY = (task) => 'autopilot-red-back ' + task.pr;
@@ -1029,7 +1040,7 @@ function stalled(channel) {
     if (!onMain && nudge.first(channel, chOf(channel), task, dev, STALL_MS(), save)) { stuckSince.set(key, Date.now()); note(channel, (task.ticket || 'Task ' + task.id) + ': Autopilot nudged its Dev, which stopped without a PR.'); continue; }
     stuckSince.delete(key);
     const idleWhy = idleReviewer ? ' Its reviewer is idle and has posted no review: open its session to see why.' : '';
-    const why = onMain ? nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now()).replace(/^./, (x) => x.toUpperCase()) + '.' : 'Nothing moved it for ' + Math.round(STALL_MS() / 60000) + ' minutes' + (rec && rec.why ? ' (' + rec.why + ')' : task.pr ? '' : ': ' + nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now())) + '.' + idleWhy;
+    const why = onMain ? nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now()).replace(/^./, (x) => x.toUpperCase()) + '.' : (rec || task.pr ? plan.nothingMoved(Math.round(STALL_MS() / 60000), rec && rec.why) : 'Nothing moved it for ' + Math.round(STALL_MS() / 60000) + ' minutes: ' + nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now()) + '.') + idleWhy;
     const c = chOf(channel);
     (c.stuck || (c.stuck = {}))[task.id] = { stall: true, onMain, forReview: !!task.pr && why.includes('(' + plan.WAITS_FOR_REVIEW + ')'), sessionId: dev ? dev.sessionId : null, from: task.state, pr: task.pr || null, at: new Date().toISOString() };
     if (rec) handOver(channel, task, rec, why, 'stalled');
@@ -1288,6 +1299,43 @@ function turnOff(channel, by) {
   return true;
 }
 
+async function wouldStart(channel) {
+  const c = store[channel];
+  if (pause.isPaused() || update.restarting() || update.waiting() || tasks.busy()) return null;
+  if (c && c.day === today() && c.merged >= MAX_MERGES_A_DAY()) return null;
+  if (tickets.heldWhy(channel) || tasks.building(channel) >= tasks.wipLimit()) return null;
+  const all = await tickets.listAll(channel);
+  const hasTask = (t) => !!tasks.ofTicket(channel, t);
+  let next = plan.nextTicket(all, hasTask, null, null);
+  if (!next) return null;
+  const main = await mainCi.check(channel, next.repo, next.base || await tasks.git(next.repo, ['symbolic-ref', '--short', 'HEAD']).catch(() => 'main'));
+  if (main && main.state === 'red') {
+    const rec = await mainRed.look(channel, main);
+    next = rec && plan.fixTicket(all, hasTask, null, (t) => mainRedPlan.fixes(t, rec));
+  }
+  return next ? { id: next.id, kind: next.kind || null } : null;
+}
+async function wouldMerge(channel) {
+  const merge = [], closed = [], c = store[channel];
+  if (pause.isPaused() || update.restarting()) return { merge, closed };
+  const full = !!c && c.day === today() && c.merged >= MAX_MERGES_A_DAY();
+  for (const task of tasks.list(channel).filter((t) => t.pr && !mineTask(t) && t.state !== 'done')) {
+    let pr = null, files = null;
+    try {
+      pr = await ghDoor.pr(task.pr, task.repo);
+      if (pr.state === 'OPEN') files = await ghDoor.files(task.pr, pr.headRefOid, task.repo);
+    } catch (e) { continue; }
+    if (pr.state === 'CLOSED') { closed.push({ pr: task.pr, kind: task.kind || null }); continue; }
+    const rec = c && c.prs[task.pr];
+    if (pr.state !== 'OPEN' || full || !rec) continue;
+    const v = latest(rec), dev = terminal.find(channel, task.owner && task.owner.terminal);
+    const seen = v && mainMerge.coveredVerdict(v, reviews.coveredHead(channel, task.pr, v.commit));
+    const d = plan.forPr(pr, files, seen, roundsOf(rec), MAX_ROUNDS(), !dev || dev.exited, undefined, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task));
+    if (d.act === 'merge') merge.push({ pr: task.pr, kind: task.kind || null });
+  }
+  return { merge, closed };
+}
+
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { look, bringBackLate, HAND_BACK, handedReasonFor, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns };
+export { look, bringBackLate, HAND_BACK, handedReasonFor, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };

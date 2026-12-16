@@ -173,6 +173,14 @@ test('isRecordOfRecords accepts an object of objects and refuses a null entry, a
   for (const bad of [{ a: null }, { a: 0 }, { a: [] }, { a: {}, b: 'x' }, 0, [], 'x']) assert.ok(!store.isRecordOfRecords(bad), JSON.stringify(bad));
 });
 
+test('isRecordOf(check) accepts an object whose entries all pass check, and isListOfRecords a list of objects', () => {
+  const hasPrs = store.isRecordOf((e) => store.isRecord(e) && store.isRecord(e.prs));
+  assert.ok(hasPrs({}) && hasPrs({ a: { prs: {} } }));
+  for (const bad of [{ a: null }, { a: {} }, { a: { prs: [] } }, [], 0]) assert.ok(!hasPrs(bad), JSON.stringify(bad));
+  assert.ok(store.isListOfRecords([]) && store.isListOfRecords([{}]));
+  for (const bad of [[null], {}, [1], 'x']) assert.ok(!store.isListOfRecords(bad), JSON.stringify(bad));
+});
+
 test('isRecordOfLists accepts channels of session lists and refuses a null session, a non-list or a non-object', () => {
   assert.ok(store.isRecordOfLists({}));
   assert.ok(store.isRecordOfLists({ a: [], b: [{ sessionId: 'x' }] }));

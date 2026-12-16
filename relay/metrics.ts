@@ -153,7 +153,7 @@ function watchSkills() {
     if (seen.get(file) === size) continue;
     seen.set(file, size);
     const at = Date.parse(t.startedAt) || Date.now(), got = seatSteps.read(file, { steps: false, calls: role === 'dev', trace: role === 'dev', cwd: t.cwd });
-    changed = plan.noteSkills(store, t.sessionId, role, at, got.skills, role === 'dev' ? skillSteps.measure(got.events, got.first, skills.wanted('dev')) : null, ticketOf(t), got.names) || changed;
+    changed = plan.noteSkills(store, t.sessionId, role, at, got.skills, role === 'dev' ? skillSteps.measure(got.events, got.first, skills.wanted('dev')) : null, ticketOf(t), got.names, got.typed) || changed;
     changed = plan.noteSpend(store, t.sessionId, role, ticketOf(t), at, got.tokens, got.turns, got.byModel) || changed;
     if (got.trace) changed = plan.noteTrace(store, t.sessionId, ticketOf(t), t.task, at, got.trace) || changed;
     if (role === 'lead' || role === 'pm') changed = plan.noteWakes(store, t.sessionId, role, at, wakeSpend.read(file)) || changed;
@@ -249,4 +249,10 @@ async function movesWithin(channel) {
 
 const improvingOf = (channel, now) => improving.view(progress, channel, now);
 
-export { oomKills, improvingOf, handle, start, notePm, noteRefused, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };
+function noteAsk(ticket, session, tokens, models) {
+  const changed = plan.noteAsk(store, ticket, session, Date.now(), tokens, models);
+  if (changed) save();
+  return changed;
+}
+const asksOn = (ticket) => plan.asksOf(store, ticket);
+export { noteAsk, asksOn, oomKills, improvingOf, handle, start, notePm, noteRefused, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };

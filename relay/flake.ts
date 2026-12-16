@@ -5,7 +5,7 @@
 // room, and logs a flake-blocks jam by the relay. It never reruns a head twice. When that head fails again after a
 // run that was not red, the PR goes to the shared failure channel (relay/failures.ts) while Let the Lead unstick the
 // board is on, and to Needs you otherwise. A new head starts over. A rerun that gh refuses is kept for that head and not
-// tried again, and a log that names no test file gets no rerun, since the PR's own changes could not be checked. The records are kept in RELAY_FLAKE_FILE
+// tried again, and a log that names no test file is checked against the changed test files the ticket names, so a timeout log still gets its rerun. The records are kept in RELAY_FLAKE_FILE
 // (flake-reruns.json in the state folder), so a restart does not rerun a head again. See
 import * as state from './state.ts';
 import { oneLine } from './clean.ts';
@@ -25,7 +25,7 @@ const MAX_LOG = 400000;
 const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
 const repoOf = (pr) => pr.split('/').slice(3, 5).join('/');
 let recs: Record<string, any> = {};
-recs = files.load(FILE, {}, files.isRecord);
+recs = files.load(FILE, {}, files.isRecordOfRecords);
 function save() { try { files.save(FILE, recs, { compact: true }); } catch (e) { console.error('Flake reruns: could not save: ' + e.message); } }
 
 const checked = new Map<any, any>();
@@ -38,15 +38,15 @@ async function knownTicket(channel, pr, p) {
       const run = (f.url.match(/\/actions\/runs\/(\d+)/) || [])[1];
       if (!run) return null;
       const got = plan.testsOf((await gh.run(['run', 'view', run, '--log-failed', '-R', repoOf(pr)], { timeout: 60000 })).slice(-MAX_LOG));
-      if (!got.names.length) return null;
+      if (!got.names.length && !got.files.length) return null;
       tests.names.push(...got.names); tests.files.push(...got.files);
     }
     tests.files = [...new Set(tests.files)];
-    if (!tests.files.length) return null;
     const task = tasks.list(channel).find((t) => t.pr === pr);
     const changed = (await gh.files(pr, p.head, task && task.repo)).map((f) => f.split('/').pop());
     if (tests.files.some((f) => changed.includes(f))) return null;
     const found = plan.knownBy(await ticketsModule.listAll(channel), tests);
+    if (found && plan.changesFlake(found, changed)) return null;
     return found ? { id: found.id, tests: tests.names.slice(0, 3) } : null;
   })().catch((e) => { console.error('Flake check of ' + pr + ': ' + e.message); checked.delete(key); return null; });
   checked.set(key, asked);

@@ -10,6 +10,7 @@
 //                                 channel leave a summary on its ticket (relay/chat.ts).
 //   list(project)                 every ticket, oldest first
 //   triaged(project)              optional, not a promise: { id, title } of each ticket in Triage, for Needs you
+//   readyCount(project)           optional, not a promise: how many tickets are in Ready, for Needs you
 //   get(project, id)              one ticket, or null
 //   create(project, fields)       a new ticket; the store picks its id, which can be any short text
 //   update(project, id, changes)  the changed ticket, or null if there is no such ticket
@@ -24,7 +25,7 @@ import { claim } from '../lockfile.ts';
 function open(options) {
   const file = (options && options.file) || state.file('tickets.json', 'RELAY_TICKETS_FILE');
   const owns = claim(file);
-  const data = new Map<string, { next: number, tickets: any[] }>(Object.entries(files.load(file, {}, files.isRecord) as Record<string, any>));
+  const data = new Map<string, { next: number, tickets: any[] }>(Object.entries(files.load(file, {}, files.isRecordOf((p) => files.isRecord(p) && Number.isInteger(p.next) && files.isListOfRecords(p.tickets))) as Record<string, any>));
   const projectOf = (p) => { if (!data.has(p)) data.set(p, { next: 1, tickets: [] }); return data.get(p); };
   function save() {
     if (!owns) return;
@@ -36,6 +37,7 @@ function open(options) {
     local: true,
     async list(project) { return projectOf(project).tickets.map(copy); },
     triaged(project) { return projectOf(project).tickets.filter((t) => t.status === 'triage').map((t) => ({ id: t.id, title: t.title })); },
+    readyCount(project) { return projectOf(project).tickets.filter((t) => t.status === 'ready').length; },
     async get(project, id) { return copy(projectOf(project).tickets.find((t) => t.id === id)); },
     async create(project, fields) {
       const p = projectOf(project), at = new Date().toISOString();

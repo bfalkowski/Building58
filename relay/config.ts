@@ -80,6 +80,8 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'If an Autopilot task is stuck this long, Autopilot puts it in Waiting on you and can start the next ticket. Stuck means its Dev or a reviewer is at a question, a reviewer never started, or nothing running could move it.' },
   { name: 'autopilotTickSeconds', group: 'Autopilot', tab: 'advanced', label: 'Check every', unit: 'seconds', env: 'RELAY_AUTOPILOT_TICK_MS', scale: 1 / 1000, def: 20, min: 5, max: 600,
     what: 'How often Autopilot checks its PRs and the Ready column.' },
+  { name: 'shadowMinutes', group: 'Shadow', tab: 'trust', label: 'Shadow window', unit: 'minutes', env: 'RELAY_SHADOW_MINUTES', def: 60, min: 1, max: 1440,
+    what: 'While the shadow of a rung is on (it never acts), the rung records what it would start or merge. If you do the same within this time, it counts as a match. If you do not, it counts as a wrong move. If you act and the rung would not have, it counts as a miss.' },
   { name: 'prWatch', group: 'PR watch', tab: 'reviews', label: 'Watch each open PR', kind: 'bool', def: false,
     what: 'Every few minutes the relay reads each open task PR from GitHub and its Dev\'s session and checkout, and moves it to its next step: it asks for a review of a head no review read, tells the Dev once about blocking findings, a conflict with main, a failed check or commits it has not pushed, and tells the Lead when a PR is reviewed, green and clean. It merges nothing.' },
   { name: 'prWatchSeconds', group: 'PR watch', tab: 'advanced', label: 'Watch PRs every', unit: 'seconds', env: 'RELAY_PR_WATCH_SECONDS', def: 120, min: 30, max: 3600,
@@ -90,6 +92,10 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'How often the relay looks for signs that work is stuck. The manager then says what it finds in Activity and at the desk it is about, and files one ticket for each new problem. The watch only reads. 0 stops it.' },
   { name: 'managerWakeMinutes', group: 'The manager', tab: 'roles', label: 'The manager hears of a change after at most', unit: 'minutes', env: 'RELAY_MANAGER_WAKE_MS', scale: 1 / 60000, def: 50, min: 1, max: 60,
     what: 'The manager has no timer. The relay types it a turn only when something changed (a stall noted, opened or cleared, or a new trust level), and none when nothing did. A change waits until this long after the manager\'s last turn, so changes come in one turn while the 1 hour prompt cache still holds. Keep it under 60.' },
+  { name: 'revertRedMain', group: 'Main CI', tab: 'trust', label: 'Revert the merge that turned main red', kind: 'bool', def: false,
+    what: 'While this is on and main stays red for the wait below with no PR that fixes it open and green, the relay opens a revert PR of the merge that turned it red (git revert -m 1, as the App) and files a high ticket "Re-land <title>". The revert PR takes the normal path: its own CI and a review. It never reverts a merge that changes CLAUDE.md, the constitution or a workflow file, and it opens at most one revert for each break. It merges nothing. It is off until you turn it on, since it opens a change by itself (article 5).' },
+  { name: 'revertRedMainMinutes', group: 'Main CI', tab: 'trust', label: 'Wait before reverting a red main', unit: 'minutes', env: 'RELAY_REVERT_RED_MAIN_MINUTES', def: 30, min: 5, max: 1440,
+    what: 'How long main stays red, counted from the run that failed first, before the relay opens a revert PR. A fix PR that is open with a green pipeline, found at any time in the wait, stops the revert. It does nothing while Revert the merge that turned main red is off.' },
   { name: 'managerLowersTrust', group: 'The manager', tab: 'trust', label: 'Let the manager lower the trust level', kind: 'bool', def: false,
     what: 'While this is on and the manager\'s watch finds a stall that work cannot get past (the same check failing on commit after commit, or Autopilot handing task after task to you; one already there when you turn this on does not count), the relay lowers the trust level by one, for example from Autopilot (5) to the Lead merges (4). It only lowers, never raises. It lowers at most twice in 24 hours, and then leaves the rest to you. Activity, Settings and the manager\'s bubble say what he saw and which level he moved to. Work under way stays where it is and nothing new starts. It reverts no PR, reopens or rejects no ticket and stops no session.' },
   { name: 'managerBuildingMinutes', group: 'The manager', tab: 'roles', label: 'A task in Building is stuck after', unit: 'minutes', env: 'RELAY_MANAGER_BUILDING_MS', scale: 1 / 60000, def: 60, min: 5, max: 1440,
@@ -120,6 +126,8 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'After the security officer saves its report and its turn ends, the relay waits this long, then ends its session.' },
   { name: 'pmTrust', group: 'COO and PM', tab: 'trust', label: 'PM trust', unit: 'rung', env: 'RELAY_PM_TRUST', def: 1, min: 0, max: 4, zero: true,
     what: 'How much the PM may do about the ticket Autopilot is about to start. Each rung does everything the rungs below it do. 0 Off: no check. 1 Advise: the PM checks each ticket and writes its view on the ticket, and Autopilot starts it anyway. 2 Hold and propose: when the PM says not needed, duplicate or part of another ticket, the ticket does not start and the PM files a proposal for you to approve; when it says another first, Autopilot checks that ticket next. 3 Order: the PM may also set the priority and place of tickets in Triage or Ready, with ticket.ts priority and ticket.ts order. 4 Close and merge: the PM carries out its own close, replace and merge, and writes on the ticket what it did and why. Only you change the rung, and your change to a ticket wins. If more than one PM is running, only the newest counts.' },
+  { name: 'pmMayApprove', group: 'COO and PM', tab: 'trust', label: 'The PM may approve', kind: 'text', def: '', check: (v) => kindsOk(v), rule: 'is empty, or up to 8 ticket kinds such as tests, bug or jam, split by commas or spaces.',
+    what: 'The kinds of ticket the PM may move from Triage to Ready, with the approval you give: Autopilot reads it as approved, and the Board says approved by the PM. The PM says in a note why the ticket is needed and that it is not done on main, not a duplicate and not part of another ticket. Empty: the PM approves nothing. Never, whatever is listed: kind feature, a manager proposal, a ticket that is started, done or rejected, and a ticket whose title or body names docs/constitution.md, CLAUDE.md, .github/workflows, settings, trust, permissions or keys. You can send any such ticket back to Triage.' },
   { name: 'pmCheckMinutes', group: 'COO and PM', tab: 'roles', label: 'Wait for the PM\'s check for', unit: 'minutes', env: 'RELAY_PM_CHECK_MS', scale: 1 / 60000, def: 10, min: 1, max: 120,
     what: 'How long Autopilot waits for the PM to answer its check of a ticket. If the PM does not answer in time, or no PM is running, Autopilot starts the ticket and says so in its notes.' },
   { name: 'pmSortHours', group: 'COO and PM', tab: 'trust', label: 'PM sorts the Board every', unit: 'hours', env: 'RELAY_PM_SORT_HOURS', def: 0, defFor: () => (get('pmTrust') >= 3 ? 6 : 0), min: 0, max: 168, zero: true,
@@ -136,8 +144,15 @@ const SETTINGS: Array<Record<string, any>> = [
     { name: role + 'Model', group: 'Models and skills', tab: 'roles', label: who + ': model', kind: 'text', def: '', check: skills.modelOk, rule: 'is empty, or a model name such as opus, sonnet, haiku or a full model id: letters, digits, dots, dashes and brackets, up to 64.',
       what: 'The model a new session runs on, as with claude --model. Empty: your own default. A session brought back with its conversation keeps the model it had.' },
     { name: role + 'ExtraSkills', group: 'Models and skills', tab: 'roles', label: who + ': extra skills', kind: 'skills', def, check: skills.skillsOk, about: skills.aboutOf(role), rule: 'is empty, or up to 12 skill names such as mattpocock-skills:tdd, split by commas or spaces.',
-      what: 'Skills its brief names besides the coded ones above, where they fit. Only the ones installed here go in. Empty: the brief names only the coded ones.' }])
+      what: 'Skills its brief names besides its steps, where they fit. Only the ones installed here go in. Empty: the brief names only the steps.' },
+    { name: role + 'ExtraWhy', group: 'Models and skills', tab: 'roles', label: who + ': why for each extra skill', kind: 'whys', def: {}, check: skills.whysOk,
+      rule: 'is an object of skill names, each with a why of one line, up to ' + skills.MAX_WHY + ' characters.',
+      what: 'An optional why for an extra skill, in one line. The brief gives it after the skill\'s name. Empty: the brief says only where it fits.' },
+    { name: role + 'Steps', group: 'Models and skills', tab: 'roles', label: who + ': skill steps', kind: 'steps', def: skills.stepsDefault(role), check: skills.stepsOk, about: skills.aboutSteps,
+      rule: 'is a list of up to 12 steps. Each has a skill name such as mattpocock-skills:tdd, a when of one line, a why of one line, and optionally a note, start (at most one: the skill typed in as the session\'s first command) and optional (the step shows only when the skill is also in the extra skills).',
+      what: 'The steps a role\'s brief tells it to run, each with when to run it and why it is worth running. The first command of a session is the step marked start. A step whose skill is not installed here is left out of the brief. Reset puts back the defaults.' }])
 ];
+const kindsOk = (v) => typeof v === 'string' && v.length <= 200 && v.split(/[\s,]+/).filter(Boolean).length <= 8 && v.split(/[\s,]+/).filter(Boolean).every((k) => /^[A-Za-z][A-Za-z0-9-]{0,23}$/.test(k));
 const defOf = (s) => (s.defFor ? s.defFor() : s.def);
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));
 
@@ -204,10 +219,10 @@ function set(body) {
   const changed = [];
   const derived = SETTINGS.filter((s) => s.defFor).map((s) => [s.name, get(s.name)]);
   for (const k of reset) if (Object.prototype.hasOwnProperty.call(saved, k)) { delete saved[k]; changed.push(k); }
-  for (const [k, v] of Object.entries(values)) if (saved[k] !== v) { saved[k] = v; changed.push(k); }
+  for (const [k, v] of Object.entries(values)) if (JSON.stringify(saved[k]) !== JSON.stringify(v)) { saved[k] = v; changed.push(k); }
   if (changed.length) {
     save();
-    console.log('Settings changed on the page: ' + changed.map((k) => k + ' = ' + get(k)).join(', '));
+    console.log('Settings changed on the page: ' + changed.map((k) => k + ' = ' + (typeof get(k) === 'object' ? JSON.stringify(get(k)) : get(k))).join(', '));
     const told = [...changed, ...derived.filter(([k, v]) => !changed.includes(k) && get(k) !== v).map(([k]) => k)];
     for (const fn of listeners) { try { fn(told); } catch (e) { console.error('A settings listener failed: ' + e.message); } }
   }

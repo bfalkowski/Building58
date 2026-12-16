@@ -10,6 +10,11 @@ services:
     environment:
       PORT: ${ROOM_PORT:-8787}
       RELAY_IN_CONTAINER: "1"
+      # An Update that leaves the relay unable to start goes back to the last commit that passed its health check
+      # (relay/rollback.ts), whose record, good-commit.json, is kept in the state volume. RELAY_ROLLBACK=0 in .env
+      # turns it off. These sit here, not only in .env, since a value here wins over env_file.
+      RELAY_ROLLBACK: ${RELAY_ROLLBACK:-1}
+      RELAY_ROLLBACK_SECONDS: ${RELAY_ROLLBACK_SECONDS:-60}
       # Every HTTPS request of the room and its sessions goes through the egress service below. localhost stays direct.
       HTTPS_PROXY: http://egress:3128
       https_proxy: http://egress:3128
