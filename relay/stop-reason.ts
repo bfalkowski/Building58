@@ -5,7 +5,7 @@
 // is never resumed). The sign-in pause (relay/pause.ts) stays as it is: auth is only named here.
 // A kind is checked in the order of KINDS, so the more exact cause wins: a full context is a 400 too, and
 // is named context-overflow, not invalid-request. Plain functions, so the tests load them without a relay.
-// The retry itself, with its ceiling on tries for each ticket, is a later part of ticket 1360.
+// The retry itself, with its ceiling on tries for each ticket, is ticket 1576 (part 2 of 1360).
 import fs from 'fs';
 
 const TAIL_BYTES = 16 * 1024;
