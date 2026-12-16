@@ -56,6 +56,8 @@ import * as autopilotModule from './autopilot.ts';
 import * as rulesModule from './rules.ts';
 import * as seatFolderModule from './seat-folder.ts';
 import * as sessionSettings from './session-settings.ts';
+import * as receipt from './receipt.ts';
+import * as claudeVersion from './claude-version.ts';
 import * as stateModule from './state.ts';
 import * as skillsModule from './skills.ts';
 import * as tasksModule from './tasks.ts';
@@ -484,6 +486,8 @@ function start(channel, body, ctx, onExit?, own?): any {
     if (walls.length) settings.permissions.deny = walls;
     if (!global) settings.hooks = hook.hookSettings({ key: HOOK_KEY, url: 'http://localhost:' + ctx.port, channel });
     args.push('--settings', sessionSettings.arg(settings, id, stateModule.dir()));
+    receipt.begin(sessionId, { role: role || null, model: resume ? null : (skills.modelArgs(role)[1] || 'default'), claudeVersion: (claudeVersion.current() || {} as any).version || null, parts: [receipt.part('settings', 'settings', JSON.stringify(settings), 'settings'), receipt.filePart('claude-md', 'CLAUDE.md', path.join(cwd, 'CLAUDE.md'))] });
+    claudeVersion.once().then((v) => { if (v) receipt.version(sessionId, v.version); }, () => {});
     const env = sessionEnv.build(process.env, {
       ...sessionEnv.slotGate(process.env, state.dir()),
       ...sessionEnv.ghEnv(role, process.env),
@@ -982,7 +986,7 @@ function takeTicket(ticket, channel, id) {
   return v.until > Date.now() && v.channel === channel && v.id === id;
 }
 async function handle(req, res, channel, rest, ctx) {
-  const route = rest.match(/^\/terminals(?:\/([0-9a-f]{12})(?:\/(stream|input|keys|keys-ticket|resize|stop))?)?$/);
+  const route = rest.match(/^\/terminals(?:\/([0-9a-f]{12})(?:\/(stream|input|keys|keys-ticket|resize|stop|receipt))?)?$/);
   const isLead = rest === '/terminals/lead', isFailed = rest === '/terminals/failed', isContext = rest === '/terminals/context';
   if (!route && !isLead && !isFailed && !isContext) { if (!/^\/terminals(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown terminal route.'); return true; }
   const deny = localOnly(req, ctx.port);
@@ -1016,6 +1020,11 @@ async function handle(req, res, channel, rest, ctx) {
   if (!t) { ctx.problem(res, 404, 'no_terminal', 'No such session on this channel.'); return true; }
   const refused = guarded ? guarded(channel, t, verb) : null;
   if (refused) { ctx.problem(res, 403, 'held', refused); return true; }
+  if (req.method === 'GET' && verb === 'receipt') {
+    const got = receipt.read(t.sessionId);
+    if (!got) { ctx.problem(res, 404, 'no_receipt', 'This session has no receipt.'); return true; }
+    ctx.send(res, 200, { ok: true, receipt: got }); return true;
+  }
   if (req.method === 'GET' && verb === 'stream') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.write('retry: 2000\n\n');

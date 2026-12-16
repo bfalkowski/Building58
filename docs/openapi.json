@@ -4600,6 +4600,54 @@
         }
       }
     },
+    "/channels/{channel}/terminals/{id}/receipt": {
+      "get": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Get receipt",
+        "description": "The context receipt of a running session: what it was given, by size and hash, never by content. {\"receipt\": {sessionId, role, model (the model setting, or default), claudeVersion (or null), at, parts}}. Each part has kind (brief, skill, lesson, claude-md or settings), name, bytes, sha256, how (typed, settings or file), loaded and why (null, or the reason loaded is false). A typed part is loaded once its delivery says delivered, a file part when the relay could read the file, and settings when the session started: delivered and readable, not read by the model. Only the relay key, from this computer: a session's token gets 401. 404 no_terminal for an unknown session and no_receipt when it has none. The receipt is kept in receipts/ in the state folder.\n\nTokens: the relay key only.",
+        "operationId": "getReceipt",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The session's id on the relay.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{12}$"
+            }
+          }
+        ]
+      }
+    },
     "/channels/{channel}/terminals/{id}/resize": {
       "post": {
         "tags": [
@@ -6934,6 +6982,96 @@
           "ok",
           "ticket",
           "seconds"
+        ],
+        "additionalProperties": true
+      },
+      "ReceiptPart": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "number"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "how": {
+            "type": "string"
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "why": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "bytes",
+          "sha256",
+          "how",
+          "loaded"
+        ],
+        "additionalProperties": true
+      },
+      "Receipt": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "receipt": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              },
+              "role": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "model": {
+                "type": "string"
+              },
+              "claudeVersion": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "at": {
+                "type": "string"
+              },
+              "parts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ReceiptPart"
+                }
+              }
+            },
+            "required": [
+              "sessionId",
+              "model",
+              "at",
+              "parts"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "ok",
+          "receipt"
         ],
         "additionalProperties": true
       },

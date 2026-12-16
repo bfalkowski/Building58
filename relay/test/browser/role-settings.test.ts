@@ -76,8 +76,7 @@ pageTest('the coded skills show and cannot be removed, and an extra skill typed 
   assert.strictEqual(await list.locator('li').count(), 5, 'a coded skill stays when the extras change');
   assert.strictEqual((await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'devExtraSkills').value, 'extras:zzz-extra');
   const task = (await R.call('POST', '/tasks', { title: 'Extra skill', repo: makeRepo(R.home) })).body.task;
-  const screen = await until(async () => { const v = await R.screen(task.owner.terminal); return /GOT\[Your task is to build[^\]\r\n]*\]/.test(v) && v; }, 'the whole brief');
-  const brief = screen.match(/GOT\[(Your task is to build[^\]\r\n]*)\]/)[1];
+  const brief = await until(async () => { const v = (await R.screen(task.owner.terminal)).replace(/\s+/g, ' '); const i = v.indexOf('--append-system-prompt '); return /GOT\[Your task is to build[^\]]*\]/.test(v) && i >= 0 && v.slice(i); }, 'the rules in the flag, and the typed ticket');
   assert.match(brief, /Use these skills where they fit: [^.]*extras:zzz-extra/, brief);
   assert.ok(brief.includes('run mattpocock-skills:implement'), 'the coded skills are still named');
   assert.deepStrictEqual(p.errors, []);
