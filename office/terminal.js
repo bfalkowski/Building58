@@ -350,7 +350,7 @@
       for (const m of ['opus', 'sonnet', 'haiku']) { const o = document.createElement('option'); o.value = m; models.append(o); }
       $('set-cfg-roles').append(models);
       for (const x of r.settings) {
-        if (!$('set-cfg-' + x.tab)) continue;
+        if (!$('set-cfg-' + x.tab) || x.kind === 'steps' || x.kind === 'whys') continue;
         const made = settingRow('set-cfg-' + x.tab, settingControl(x), x.what);
         settingInputs.get(x.name).row = made.row;
       }
