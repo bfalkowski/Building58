@@ -39,6 +39,10 @@
     "made": 75,
     "caught": 34
   },
+  "relay/main-revert-plan.ts": {
+    "made": 104,
+    "caught": 72
+  },
   "relay/manager-jams-plan.ts": {
     "made": 130,
     "caught": 73
