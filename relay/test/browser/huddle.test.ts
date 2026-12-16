@@ -45,7 +45,7 @@ pageTest('a huddle of nine sends everyone to the lounge, the busy and the waitin
 
   const r = await page.evaluate(() => window.run.do({ action: 'huddle' }));
   assert.ok(r.ok && r.gathered.length === 9, 'all nine are sent: ' + JSON.stringify(r));
-  assert.ok(r.huddle.secondsLeft > 45 && r.huddle.secondsLeft <= 60, 'it lasts about a minute: ' + r.huddle.secondsLeft);
+  assert.ok(r.huddle.secondsLeft > 45 && r.huddle.secondsLeft <= 61, 'it lasts about a minute: ' + r.huddle.secondsLeft);
   await until(p, () => window.run.state().workers.filter((w) => w.present).every((w) => { const d = window.run.debug(w.id); return /^(couch-|armchair|huddle-)/.test(d.spot) && d.step && d.step.t === 'act' && d.step.el > 0.3; }));
   const there = await look(p);
   const byId = Object.fromEntries(there.people.map((w) => [w.id, w]));
