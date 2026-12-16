@@ -5177,6 +5177,67 @@
         }
       }
     },
+    "/channels/{channel}/tickets/{id}/pm-approve": {
+      "post": {
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "PM approve ticket",
+        "description": "{\"why\", \"checked\"}: the PM moves a ticket from Triage to Ready with the approval the person gives (approvedBy you, signed, so Autopilot reads it as approved), and the ticket then has approvedVia PM, which the Board shows as approved by the PM. Only for a kind the person lists in The PM may approve, which is empty until they set it. why is one line of 1 to 500 characters, and checked must be true: the PM checked that the ticket is not already done on main, not a duplicate and not part of another ticket. The relay adds a note with both, and a history step. The answer has the ticket. The standing PM's token, or the newest running PM's when none stands, reaches it: any other token gets 403 or 401, and the person's key gets 403. Refused with 403 for a kind that is not listed, for kind feature, for a ticket made by the manager, for a ticket whose title or body names docs/constitution.md, CLAUDE.md, .github/workflows, settings, trust, permissions or keys, for one with a proposal, and for one that is not in Triage (starting, started, ready, parked, done or rejected). 400 with bad_why or not_checked. The person sends the ticket back to Triage as for any Ready ticket, which clears approvedVia.\n\nTokens: the relay key, and the token of a PM. A route a token reaches can still refuse it, as the description says.",
+        "operationId": "pmApproveTicket",
+        "x-tokens": [
+          "a PM"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The ticket's id, such as T-5.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
     "/channels/{channel}/tickets/{id}/proposal": {
       "post": {
         "tags": [
@@ -5827,6 +5888,13 @@
               "string",
               "null"
             ]
+          },
+          "approvedVia": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "PM when the PM approved it, under The PM may approve. The Board says approved by the PM."
           },
           "parkedReason": {
             "type": [

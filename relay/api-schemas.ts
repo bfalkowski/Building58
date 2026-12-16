@@ -43,6 +43,7 @@ const SCHEMAS = {
     rejectedBlockers: list(S()),
     approved: B,
     approvedBy: orNull(S()),
+    approvedVia: orNull(S({ description: 'PM when the PM approved it, under The PM may approve. The Board says approved by the PM.' })),
     parkedReason: orNull(S({ description: 'Only in Parked: why the ticket waits.' })),
     createdBy: orNull(S()),
     heldBack: orNull(S({ description: 'Why nothing starts it by itself: a hold, a design ticket or a proposal.' })),

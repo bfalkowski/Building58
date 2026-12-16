@@ -662,7 +662,22 @@ The default is rung 1. Only the person changes the rung, in Settings, and a sess
 PM does not set a ticket again unless the person asks it to. The order does not move a card past
 Building and does not start work. But the Lead's starts and Autopilot take the next Ready ticket in
 Board order, so the PM's order chooses which approved ticket they start next. Approving a ticket
-into Ready stays with the person.
+into Ready stays with the person, except for the kinds the person lists in **The PM may approve**.
+
+**The PM may approve.** Since 2026-11-21, tickets of kind tests were closed without being done 1
+time in 37, and kind bug 1 time in 16, while the person approved every ticket a session filed. On
+2026-12-05 the person decided that the PM may approve some kinds and the person keeps approving
+the rest. The setting **The PM may approve** is a list of ticket kinds, and it is empty by default,
+so nothing changes until the person sets it. While a kind is in the list, the PM may move a ticket
+of that kind from Triage to Ready with `ticket.ts pm-approve`, through the approval the person gives
+(signed, so Autopilot reads it as approved). It writes a note that says why the ticket is needed and
+that it is not already done on main, not a duplicate and not part of another ticket. The relay
+answers the PM's token with 403 for any other kind, and for a ticket that is started, done or
+rejected. It never lets the PM approve: kind feature; a ticket whose title or body names
+`docs/constitution.md`, `CLAUDE.md`, `.github/workflows`, settings, trust, permissions or keys; or a
+manager proposal. Those stay the person's. The Board says "approved by the PM" on such a ticket,
+and the person can reject it and move it back to Triage as for any ticket
+(`relay/test/pm-approve.test.ts`).
 
 The check is a gate in front of one start, not a permission to start. What the PM reads before it
 answers: main (is the work already there?), the open and recent pull requests and the other open
