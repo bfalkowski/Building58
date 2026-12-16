@@ -1,4 +1,8 @@
 {
+  "relay/acceptance-plan.ts": {
+    "made": 87,
+    "caught": 72
+  },
   "relay/autopilot-plan.ts": {
     "made": 714,
     "caught": 404

@@ -29,7 +29,7 @@ async function seen(R, id) {
 }
 
 test('only the watching roles get a deny rule, for Edit and Write under the relay\'s folder', () => {
-  assert.deepStrictEqual(seat.deny('dev'), []);
+  assert.deepStrictEqual(seat.deny('dev').filter((r) => !r.includes('/acceptance/**')), []);
   assert.deepStrictEqual(seat.deny(null), []);
   for (const role of ['manager', 'security', 'lead']) {
     const rules = seat.deny(role);
@@ -83,7 +83,7 @@ test('the Lead starts outside the relay\'s folder, with the wall, and keeps a re
 });
 
 test('a reviewer\'s settings deny the Edit and Write tools everywhere', () => {
-  assert.deepStrictEqual(seat.deny('reviewer', '/tmp'), ['Edit', 'Write']);
+  assert.deepStrictEqual(seat.deny('reviewer', '/tmp').slice(0, 2), ['Edit', 'Write']);
 });
 
 test('a Dev\'s settings deny the main checkout, the other checkouts and the main .env, and leave its own checkout open', () => {
@@ -105,8 +105,7 @@ test('a Dev\'s settings deny the main checkout, the other checkouts and the main
     const later = path.join(base, 'wt', 'later');
     git(main, 'worktree', 'add', '-q', '-b', 'c', later);
     assert.ok(seat.deny('dev', mine).includes('Edit(/' + later + '/**)'), 'a checkout made before the start is covered');
-    assert.deepStrictEqual(seat.deny('dev', base), [], 'outside a repo there is nothing to name');
-    assert.deepStrictEqual(seat.deny('dev'), []);
+    assert.deepStrictEqual(seat.deny('dev', base), seat.deny('dev'), 'outside a repo there is nothing to name but the hidden scenarios');
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
 
@@ -118,7 +117,7 @@ test('a Dev whose checkout is inside the main one keeps it open and still loses 
     const mine = path.join(base, '.worktrees', 'mine');
     git(base, 'worktree', 'add', '-q', '-b', 'a', mine);
     const rules = seat.deny('dev', mine);
-    assert.deepStrictEqual(rules, ['Read(/' + base + '/.env)']);
+    assert.deepStrictEqual(rules.filter((r) => !r.includes('/acceptance/**')), ['Read(/' + base + '/.env)']);
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
 
