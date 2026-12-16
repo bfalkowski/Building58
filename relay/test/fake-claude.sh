@@ -5,6 +5,7 @@ if [ -n "$FAKE_CLAUDE_FAIL_RESUME" ] && [ "$1" = "--resume" ]; then echo "No con
 # Its id ($2 after --session-id or --resume), pid and ticket token go to a file in the relay's home, so a
 # test finds the token without looking at other processes (sessionTokens in relay/test/helpers.ts).
 echo "$2 $$ $OFFICE_TICKET_TOKEN" >> "$HOME/.fake-claude-tokens"
+echo "$2 ${GH_CONFIG_DIR:-none}" >> "$HOME/.fake-claude-gh"
 echo "fake claude $*"
 echo "start folder: $PWD"
 echo "child session: ${CLAUDE_CODE_CHILD_SESSION:-none}"

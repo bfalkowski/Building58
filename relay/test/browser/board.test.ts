@@ -412,3 +412,34 @@ pageTest('with tickets in Triage and none in Ready or Started, the Board says th
   await show('ready');
   await line.waitFor({ state: 'hidden' });
 });
+
+pageTest('the Park button asks why, moves the card to Parked with the reason, and a cancelled or empty answer parks nothing', get, async (p) => {
+  const repo = makeRepo(o.R.home, 'park-repo');
+  const id = (await o.R.call('POST', '/tickets', { title: 'Wait for the release', repo })).body.ticket.id;
+  const read = async () => (await o.R.call('GET', '/tickets/' + id)).body.ticket;
+  await p.open(); await unfold(p, 'board');
+  const page = p.page;
+  const card = (col) => page.locator('#board-cols [data-col="' + col + '"] li', { hasText: 'Wait for the release' });
+  await card('ready').waitFor();
+  const park = () => card('ready').getByRole('button', { name: 'Park', exact: true }).click();
+
+  const asked = [];
+  page.once('dialog', (d) => { asked.push(d.message()); return d.dismiss(); });
+  await park();
+  assert.strictEqual((await read()).status, 'ready', 'a cancelled question parks nothing');
+
+  page.once('dialog', (d) => { asked.push(d.message()); return d.accept('   '); });
+  await park();
+  assert.strictEqual((await read()).status, 'ready', 'an empty answer parks nothing');
+  assert.deepStrictEqual(asked, ['Why does it wait?', 'Why does it wait?']);
+
+  page.once('dialog', (d) => d.accept('waits on the release'));
+  await park();
+  await card('parked').waitFor();
+  const now = await read();
+  assert.deepStrictEqual([now.status, now.parkedReason], ['parked', 'waits on the release']);
+  await card('parked').getByRole('button', { name: 'Back to Ready' }).click();
+  await card('ready').waitFor();
+  assert.strictEqual((await read()).status, 'ready');
+  assert.deepStrictEqual(p.errors, []);
+});
