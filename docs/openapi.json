@@ -1950,7 +1950,7 @@
           "Manager watch"
         ],
         "summary": "Get manager",
-        "description": "With the relay key, or the manager session's token (the manager as a session). What the manager's watch found: on, how often it looks (every, seconds), how many times it has looked (looks) and when (lastLook), its limits, the checks it counts (pr, name and the commits that check failed on), the problems that open now (key, since and the ticket it filed), the weekly retro's retro (startedAt, runs), the room's trust level and its name (levelName), whether lowersTrust (Let the manager lower the trust level) is on, the trust levels he has lowered in the last notes (lowered: at, key, from, to (or null for no level), saw, said, say), and its last notes: seq, at, kind (brake for a lowering, cap for the one summary note when a look found more problems than it may file tickets for), ticket, task, terminal, reason, say and the ticket it filed.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
+        "description": "With the relay key, or the manager session's token (the manager as a session). What the manager's watch found: on, how often it looks (every, seconds), how many times it has looked (looks) and when (lastLook), its limits, the checks it counts (pr, name and the commits that check failed on), the problems that open now (key, since, ticket, and the tasks, tickets and prs each names; each is also an item on Needs you, and none is a ticket), the weekly retro's retro (startedAt, runs), the room's trust level and its name (levelName), whether lowersTrust (Let the manager lower the trust level) is on, the trust levels he has lowered in the last notes (lowered: at, key, from, to (or null for no level), saw, said, say), and its last notes: seq, at, kind (brake for a lowering), ticket, task, terminal, reason and say.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
         "operationId": "getManager",
         "x-tokens": [
           "the manager"
@@ -5995,7 +5995,7 @@
           },
           "alert": {
             "type": "object",
-            "description": "Only on a ticket the manager's watch filed: the problem it is about, as its key and kind, and the tasks, tickets and PRs it names. The watch closes the ticket when the cause is gone."
+            "description": "Only on an old ticket the manager's watch filed before alerts moved to Needs you: the problem it is about. The watch closes such a ticket once."
           },
           "blockedBy": {
             "type": "array",
