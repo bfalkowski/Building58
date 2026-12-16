@@ -249,6 +249,12 @@ const SCHEMAS = {
   EventList: okWith({ channel: S(), events: list(ref('Event')), lastEventSeq: N() }, ['events', 'lastEventSeq']),
   Verdict: obj({ kind: S({ enum: ['merge', 'fix'] }) }, ['kind'], { examples: [{ kind: 'merge' }] }),
   StartReview: obj({ pr: S({ description: 'A PR link, https://github.com/owner/repo/pull/1, of an open PR of a repo the room has a clone of.' }) }, ['pr'], { examples: [{ pr: 'https://github.com/acme/widgets/pull/42' }] }),
+  ShadowSwitch: obj({ rung: N({ enum: [3, 4, 5], description: 'The rung: 3 the Lead starts tickets, 4 the Lead merges, 5 Autopilot.' }), on: B }, ['rung', 'on'], { examples: [{ rung: 5, on: true }] }),
+  Shadow: okWith({
+    window: N({ description: 'Minutes the person has to do what a rung would, before it counts as a wrong move.' }),
+    rungs: list(obj({ rung: N(), name: S(), moves: list(S({ enum: ['start', 'merge'] })), on: B, active: B, since: orNull(S()), built: B }, ['rung', 'name', 'moves', 'on', 'active', 'since', 'built'])),
+    agreement: list(obj({ rung: N(), kind: S({ description: 'A ticket kind, unknown, or all.' }), matches: N(), misses: N(), wrongMoves: N(), cases: N() }, ['rung', 'kind', 'matches', 'misses', 'wrongMoves', 'cases']))
+  }, ['window', 'rungs', 'agreement']),
   MergeRequest: obj({ pr: S({ description: 'The PR number or link.' }), why: S({ description: 'One line on why this PR merges now.' }) }, ['pr', 'why'], { examples: [{ pr: '7', why: 'Reviewed, green, no hold.' }] })
 };
 
@@ -264,6 +270,7 @@ const REQUESTS = {
   'POST /commands': 'Command',
   'POST /autopilot/verdict': 'Verdict',
   'POST /merge': 'MergeRequest',
+  'POST /shadow': 'ShadowSwitch',
   'POST /reviews/start': 'StartReview',
   'POST /jams': 'NewJam',
   'POST /lessons': 'NewLesson',
@@ -285,6 +292,8 @@ const RESPONSES = {
   'POST /terminals/{id}/keys-ticket': 'KeysTicket',
   'GET /floor': 'Floor',
   'GET /metrics': 'Metrics',
+  'GET /shadow': 'Shadow',
+  'POST /shadow': 'Shadow',
   'POST /jams': 'JamOne',
   'GET /jams': 'JamList',
   'GET /lessons': 'LessonList',

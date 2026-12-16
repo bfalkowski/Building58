@@ -1298,6 +1298,43 @@ function turnOff(channel, by) {
   return true;
 }
 
+async function wouldStart(channel) {
+  const c = store[channel];
+  if (pause.isPaused() || update.restarting() || update.waiting() || tasks.busy()) return null;
+  if (c && c.day === today() && c.merged >= MAX_MERGES_A_DAY()) return null;
+  if (tickets.heldWhy(channel) || tasks.building(channel) >= tasks.wipLimit()) return null;
+  const all = await tickets.listAll(channel);
+  const hasTask = (t) => !!tasks.ofTicket(channel, t);
+  let next = plan.nextTicket(all, hasTask, null, null);
+  if (!next) return null;
+  const main = await mainCi.check(channel, next.repo, next.base || await tasks.git(next.repo, ['symbolic-ref', '--short', 'HEAD']).catch(() => 'main'));
+  if (main && main.state === 'red') {
+    const rec = await mainRed.look(channel, main);
+    next = rec && plan.fixTicket(all, hasTask, null, (t) => mainRedPlan.fixes(t, rec));
+  }
+  return next ? { id: next.id, kind: next.kind || null } : null;
+}
+async function wouldMerge(channel) {
+  const merge = [], closed = [], c = store[channel];
+  if (pause.isPaused() || update.restarting()) return { merge, closed };
+  const full = !!c && c.day === today() && c.merged >= MAX_MERGES_A_DAY();
+  for (const task of tasks.list(channel).filter((t) => t.pr && !mineTask(t) && t.state !== 'done')) {
+    let pr = null, files = null;
+    try {
+      pr = await ghDoor.pr(task.pr, task.repo);
+      if (pr.state === 'OPEN') files = await ghDoor.files(task.pr, pr.headRefOid, task.repo);
+    } catch (e) { continue; }
+    if (pr.state === 'CLOSED') { closed.push({ pr: task.pr, kind: task.kind || null }); continue; }
+    const rec = c && c.prs[task.pr];
+    if (pr.state !== 'OPEN' || full || !rec) continue;
+    const v = latest(rec), dev = terminal.find(channel, task.owner && task.owner.terminal);
+    const seen = v && mainMerge.coveredVerdict(v, reviews.coveredHead(channel, task.pr, v.commit));
+    const d = plan.forPr(pr, files, seen, roundsOf(rec), MAX_ROUNDS(), !dev || dev.exited, undefined, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task));
+    if (d.act === 'merge') merge.push({ pr: task.pr, kind: task.kind || null });
+  }
+  return { merge, closed };
+}
+
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { look, bringBackLate, HAND_BACK, handedReasonFor, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns };
+export { look, bringBackLate, HAND_BACK, handedReasonFor, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };

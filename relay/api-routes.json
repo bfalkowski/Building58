@@ -281,6 +281,20 @@
  },
  {
   "section": "routes",
+  "name": "getShadow",
+  "method": "GET",
+  "path": "/channels/{channel}/shadow",
+  "about": "Shadow mode (article 5): for rungs 3, 4 and 5, whether the shadow is on (on), whether it records now (active: on while the rung is off), since when, whether a source decides for the rung (built), and the agreement so far: for each rung and ticket kind, matches, misses, wrongMoves and cases. window is the minutes Shadow window allows. Only the person. A session's token gets 403."
+ },
+ {
+  "section": "routes",
+  "name": "setShadow",
+  "method": "POST",
+  "path": "/channels/{channel}/shadow",
+  "about": "Turn the shadow of one rung on or off: {\"rung\": 5, \"on\": true}. Shadow never acts: it records what the rung would start or merge and compares it with what the person does. 409 rung_on while the rung itself is on, 409 not_built for rungs 3 and 4 until the Lead's answers exist (ticket 1607). Only the person. A session's token gets 403."
+ },
+ {
+  "section": "routes",
   "name": "getAbout",
   "method": "GET",
   "path": "/channels/{channel}/about",

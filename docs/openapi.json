@@ -96,6 +96,10 @@
       "description": "Pausing and resuming all Claude work in the room."
     },
     {
+      "name": "Shadow",
+      "description": "Shadow mode: what a rung that is off would start or merge, recorded and compared with the person. It never acts."
+    },
+    {
       "name": "About",
       "description": "What the running room is: its code, image, runtime, limits and safety switches."
     },
@@ -3812,6 +3816,90 @@
             "application/json": {
               "schema": {
                 "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/channels/{channel}/shadow": {
+      "get": {
+        "tags": [
+          "Shadow"
+        ],
+        "summary": "Get shadow",
+        "description": "Shadow mode (article 5): for rungs 3, 4 and 5, whether the shadow is on (on), whether it records now (active: on while the rung is off), since when, whether a source decides for the rung (built), and the agreement so far: for each rung and ticket kind, matches, misses, wrongMoves and cases. window is the minutes Shadow window allows. Only the person. A session's token gets 403.\n\nTokens: the relay key only.",
+        "operationId": "getShadow",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shadow"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Shadow"
+        ],
+        "summary": "Set shadow",
+        "description": "Turn the shadow of one rung on or off: {\"rung\": 5, \"on\": true}. Shadow never acts: it records what the rung would start or merge and compares it with what the person does. 409 rung_on while the rung itself is on, 409 not_built for rungs 3 and 4 until the Lead's answers exist (ticket 1607). Only the person. A session's token gets 403.\n\nTokens: the relay key only.",
+        "operationId": "setShadow",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shadow"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShadowSwitch"
               }
             }
           }
@@ -9400,6 +9488,138 @@
             "pr": "https://github.com/acme/widgets/pull/42"
           }
         ]
+      },
+      "ShadowSwitch": {
+        "type": "object",
+        "properties": {
+          "rung": {
+            "type": "number",
+            "enum": [
+              3,
+              4,
+              5
+            ],
+            "description": "The rung: 3 the Lead starts tickets, 4 the Lead merges, 5 Autopilot."
+          },
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rung",
+          "on"
+        ],
+        "additionalProperties": true,
+        "examples": [
+          {
+            "rung": 5,
+            "on": true
+          }
+        ]
+      },
+      "Shadow": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "window": {
+            "type": "number",
+            "description": "Minutes the person has to do what a rung would, before it counts as a wrong move."
+          },
+          "rungs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rung": {
+                  "type": "number"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "start",
+                      "merge"
+                    ]
+                  }
+                },
+                "on": {
+                  "type": "boolean"
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "since": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "built": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "rung",
+                "name",
+                "moves",
+                "on",
+                "active",
+                "since",
+                "built"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "agreement": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rung": {
+                  "type": "number"
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "A ticket kind, unknown, or all."
+                },
+                "matches": {
+                  "type": "number"
+                },
+                "misses": {
+                  "type": "number"
+                },
+                "wrongMoves": {
+                  "type": "number"
+                },
+                "cases": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "rung",
+                "kind",
+                "matches",
+                "misses",
+                "wrongMoves",
+                "cases"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "window",
+          "rungs",
+          "agreement"
+        ],
+        "additionalProperties": true
       },
       "MergeRequest": {
         "type": "object",
