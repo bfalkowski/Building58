@@ -1,0 +1,177 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "6719e6a95cc025d0232fe6bbc658d896b1de6e654d776f3b64039e8f1169640a"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1558,
+  "base": "2ee220cf133a8e6b03066f51fb7cb5570d892fab",
+  "head": "07f58957f794136373fed8d0dcd39d3eebb6a769",
+  "classification": {
+    "kinds": [
+      "code",
+      "docs",
+      "needs-you",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 2190,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 2186,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 1130222
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "openapi",
+        "run": "bun install --frozen-lockfile --ignore-scripts && bun relay/test/run.js relay/test/openapi.test.ts"
+      },
+      "kinds": [
+        "docs"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/openapi/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 4085
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/manager-watch-plan.test.ts",
+          "relay/test/manager-watch.test.ts"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/manager-watch.test.ts > a check that fails on three commits in a row is a note, and a pass starts the count again",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/manager-watch.test.ts > an alert ticket an older watch left in Triage is closed once, with a note that alerts live on Needs you, and a proposal ticket stays",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/manager-watch.test.ts > an item clears when the stall clears, and a stall that comes back is a new item, never a ticket",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/manager-watch.test.ts > the manager notes a task that stopped moving, puts one item on Needs you and files no ticket, and a stopped Dev is a second note",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/manager-watch-plan.test.ts > Autopilot handing several tasks in a row to you is one finding, and a merge between them ends the row",
+          "relay/test/manager-watch-plan.test.ts > a Dev at a question is not quiet, and a task past Building is not either",
+          "relay/test/manager-watch-plan.test.ts > a Dev with no brief and a reviewer with no first prompt are told apart, and a seat that got its words is not caught",
+          "relay/test/manager-watch-plan.test.ts > a PR is green only when it has checks, none failed, and every one passed",
+          "relay/test/manager-watch-plan.test.ts > a Ready ticket Autopilot skips for a rejected blocker, after the limit",
+          "relay/test/manager-watch-plan.test.ts > a building slot with no Dev, whether its session is gone or was never there",
+          "relay/test/manager-watch-plan.test.ts > a quiet room has no findings, and a finding has the same key on the next look",
+          "relay/test/manager-watch-plan.test.ts > a task in Building with nothing moving it for the limit is one finding, with its desk and the reason",
+          "relay/test/manager-watch-plan.test.ts > a task that is quiet and holds a slot with no Dev is one finding, the slot",
+          "relay/test/manager-watch-plan.test.ts > each finding records the tasks, tickets and PRs it is about",
+          "relay/test/manager-watch-plan.test.ts > the same check failing on enough commits is a finding, and fewer is not",
+          "relay/test/manager-watch.test.ts > the watch is off at 0, and its limits are on the route"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1167200
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]ts$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 702
+    }
+  ],
+  "verdict": "meets_policy",
+  "gaps": [],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 4,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-16T16:36:41.021Z"
+}
