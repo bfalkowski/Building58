@@ -461,6 +461,23 @@ test('news is read again just before it is typed, and what was settled meanwhile
     assert.doesNotMatch(screen, /r601|r602|issuecomment-603/);
   });
 
+  await t.test('a dismissed review and a review that answers 404 are dropped, one still standing is kept', async () => {
+    const task = await o.withPr('Reviews', 24);
+    await busy(task);
+    const review = (id) => ({ id, html_url: o.pr(24) + '#pullrequestreview-' + id, body: 'Changes needed.', state: 'CHANGES_REQUESTED' });
+    o.api['repos/o/r/pulls/24/reviews'] = [review(901), review(902), review(903)];
+    answer({});
+    await pendingOf(task, 3);
+    o.api['repos/o/r/pulls/24/reviews/901'] = { state: 'DISMISSED' };
+    o.api['repos/o/r/pulls/24/reviews/902'] = { state: 'CHANGES_REQUESTED' };
+    answer({ failApi: { 'repos/o/r/pulls/24/reviews/903': 'gh: Not Found (HTTP 404)' } });
+    await o.R.hook({ hook_event_name: 'Stop', session_id: task.owner.sessionId.slice(0, 12) });
+    await until(async () => (await o.told(task)).length === 1, 'the Dev to be told');
+    const screen = await o.R.screen(task.worker.terminal);
+    assert.match(screen, /1 new comment, at https:\/\/github\.com\/o\/r\/pull\/24#pullrequestreview-902\. /);
+    assert.doesNotMatch(screen, /review-901|review-903/);
+  });
+
   await t.test('when every link drops, nothing is typed, pending is cleared and the record says so', async () => {
     const task = await o.withPr('All settled', 22);
     await busy(task);
@@ -470,8 +487,7 @@ test('news is read again just before it is typed, and what was settled meanwhile
     const before = o.posted().length;
     answer({ threads: [thread(701, { isResolved: true })] });
     await o.R.hook({ hook_event_name: 'Stop', session_id: task.owner.sessionId.slice(0, 12) });
-    await until(async () => { const r = (await o.get(task.id)).reviews; return r && r.pending === null; }, 'pending cleared');
-    await sleep(1500);
+    await until(async () => lines(await o.get(task.id)).some((n) => /resolved or deleted before the Dev was told/.test(n)), 'the record line');
     assert.strictEqual((await o.told(task)).length, 0, 'nothing typed');
     const now = await o.get(task.id);
     assert.ok(lines(now).some((n) => /resolved or deleted before the Dev was told/.test(n)), JSON.stringify(lines(now)));
