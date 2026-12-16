@@ -67,6 +67,14 @@
 // given back if the start fails. It takes the place of a first review or a follow-up that waits, so a PR does
 // not get two reviews. The Lead never reviews in its own session.
 //
+// The person starts a review of any open PR (POST /reviews/start with { pr }, only the person's key; a session's token
+// gets 403). The PR may be one no task or session owns, as long as the room has a clone of its repo (roomCloneOf in
+// relay/checkouts.ts). It is the first review: held for a green pipeline and a free desk like the hook's, with the same
+// brief and no word of who asked, and counted like it. It is refused with 404 no_clone for a repo with no clone, 409
+// reviewing for a PR under review or waiting, 409 reviewed for a PR that has a review already, 409 closed for a PR
+// that is not open, and 409 limit when no review may start. It starts even with Review PRs automatically off, since
+// the person asked. A room at trust level 1 reviews it and never merges it: Autopilot merges only a task's PR.
+//
 // A follow-up on the same commit gives the reviewer the Dev's last reply: the last comment by the room's own
 // login that starts with the Dev mark (self in relay/pr-comments.ts), never one by another account.
 // Like the terminal, the routes answer only the room page and its sessions on this machine, while RELAY_TERMINAL=1.
@@ -389,7 +397,7 @@ const byWait = ([, a], [, b]) => ((a.first && a.first.at) || 0) - ((b.first && b
 function firstReviews(channel, c: Channel) {
   for (const [pr, r] of Object.entries(c.prs).sort(byWait)) {
     if (!r.first || starting.has(channel + ' ' + pr)) continue;
-    if (!switchesOf(channel).auto) { delete c.prs[pr]; delivery.drop(channel, 'pipeline ' + pr); save(); continue; }
+    if (!r.first.asked && !switchesOf(channel).auto) { delete c.prs[pr]; delivery.drop(channel, 'pipeline ' + pr); save(); continue; }
     if (r.first.desk ? !deskFree(channel) : Date.now() < (r.first.notBefore || 0)) continue;
     if (deskFree(channel) && hooks.autopilotView.fn.owed(channel)) continue;
     if (r.first.desk && !deskTurn(channel, pr, r)) continue;
@@ -637,6 +645,32 @@ async function leadReview(channel, body, agent) {
   return [201, { ok: true, pr, reviewer: out.who || null, id: out.id, count: rec.count, max }];
 }
 
+async function startAny(channel, body) {
+  const pr = String((body && body.pr) || '').trim();
+  if (!PR_URL.test(pr)) return refuse(400, 'bad_pr', 'A PR link looks like https://github.com/owner/repo/pull/1.');
+  const from = await checkouts.roomCloneFor(channel, pr);
+  if (!from) return refuse(404, 'no_clone', pr + ' is of a repo the room has no clone of, so the relay does not review it.');
+  const busy = () => reviewing(channel, pr) || owesReview(channel, pr) ? refuse(409, 'reviewing', pr + ' is under review, or its review waits to start.') : null;
+  const done = () => { const r = recOf(channel, pr); return r && (r.count || r.head) ? refuse(409, 'reviewed', pr + ' has been reviewed already. Its next review comes with a push, or from Get a review.') : null; };
+  const early = busy() || done();
+  if (early) return early;
+  let view;
+  try { view = await door.pr(pr, from, { fresh: true }); } catch (e) { return refuse(502, 'gh_failed', 'GitHub did not say whether ' + pr + ' is open: ' + oneLine(e.message, 200)); }
+  if (!view || view.state !== 'OPEN') return refuse(409, 'closed', pr + ' is not open, so the relay does not review it.');
+  const max = MAX_AUTO_REVIEWS();
+  if (max < 1) return refuse(409, 'limit', 'The limit for one PR is ' + max + ' reviews the relay starts.');
+  const again = busy() || done();
+  if (again) return again;
+  const held = { from, dev: null, at: Date.now(), asked: true };
+  if (pipeline.on()) {
+    holdFirst(channel, pr, from, null, held.at);
+    chOf(channel).prs[pr].first.asked = true;
+    save();
+  } else firstReview(channel, pr, held).catch((e) => ctx.log('No review of ' + pr + ': ' + e.message));
+  ctx.log('The person asked for a review of ' + pr + '.');
+  return [202, { ok: true, pr, max }];
+}
+
 function view(channel) {
   const c = chOf(channel), s = switchesOf(channel);
   const prs = Object.entries(c.prs).map(([pr, r]) => ({ pr, count: r.count, mainMerges: r.mainMerges || 0, head: r.head, pending: !!r.pending, waits: !!r.waits, held: !!r.first, desk: !!(r.first && r.first.desk), failed: r.failed || null, pipeline: (r.first || r.pending) && pipeline.on() ? pipeline.summary(pr) : null, why: r.why || null }));
@@ -645,13 +679,20 @@ function view(channel) {
 async function handle(req, res, channel, rest, rctx) {
   if (!/^\/reviews(\/|$)/.test(rest)) return false;
   const lead = rest === '/reviews/lead' && req.method === 'POST';
-  if (!lead && (rest !== '/reviews' || !['GET', 'POST'].includes(req.method))) { rctx.problem(res, 404, 'not_found', 'Unknown reviews route.'); return true; }
+  const start = rest === '/reviews/start' && req.method === 'POST';
+  if (!lead && !start && (rest !== '/reviews' || !['GET', 'POST'].includes(req.method))) { rctx.problem(res, 404, 'not_found', 'Unknown reviews route.'); return true; }
   const deny = localOnly(req, rctx.port);
   if (deny) { rctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { rctx.problem(res, 404, 'terminal_off', 'Automatic reviews need the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
   if (lead) {
     if (!rctx.agent) { rctx.problem(res, 403, 'forbidden', 'Only the Lead asks here, with ticket.ts review. Press Get a review on a session instead.'); return true; }
     const [status, out] = await leadReview(channel, await rctx.readJson(req), rctx.agent);
+    rctx.send(res, status, out);
+    return true;
+  }
+  if (start) {
+    if (rctx.agent) { rctx.problem(res, 403, 'person_only', 'Only the person starts a review of any open PR, with their key.'); return true; }
+    const [status, out] = await startAny(channel, await rctx.readJson(req));
     rctx.send(res, status, out);
     return true;
   }

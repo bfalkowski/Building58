@@ -25,7 +25,7 @@ pageTest('Settings opens on Trust, and each tab shows only its settings', get, a
     await page.click('#set-tab-' + tab);
     assert.strictEqual(await page.locator('#settings .set-panel:not([hidden])').count(), 1, tab);
     const names = await page.locator('#set-panel-' + tab + ' [id^="set-cfg-"] .set-row').evaluateAll((rows) => rows.map((r) => r.querySelector('label').textContent.trim()));
-    const want = all.filter((s) => s.tab === tab).map((s) => s.label);
+    const want = all.filter((s) => s.tab === tab && s.kind !== 'steps' && s.kind !== 'whys').map((s) => s.label);
     for (const label of want) assert.ok(names.some((n) => n.startsWith(label)), tab + ' lacks ' + label);
     for (const other of all.filter((s) => s.tab !== tab)) assert.ok(!names.some((n) => n.startsWith(other.label + ' ') && n === other.label), tab + ' shows ' + other.label);
   }

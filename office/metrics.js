@@ -291,6 +291,20 @@
     return parts.length ? parts.join('; ') : 'no skill called';
   }
 
+  function startRoles(k, key) {
+    var out = Object.keys(k).filter(function (r) { return k[r].sessions; }).map(function (r) { return r + ' ' + k[r][key] + ' of ' + k[r].sessions; });
+    return out.length ? out.join(', ') + ' sessions' : 'no sessions seen';
+  }
+
+  function startSteps(k) {
+    var parts = Object.keys(k).filter(function (r) { return k[r].sessions; }).map(function (r) {
+      return r + ': ' + k[r].skills.map(function (s) { return s.skill.split(':').pop() + (s.step ? ' (' + s.step.toLowerCase() + ')' : '') + ' typed ' + s.started + ', ran ' + s.ran; }).join('; ');
+    });
+    return parts.length ? parts.join(' | ') : 'no sessions seen';
+  }
+
+  function sumOf(k, key) { return Object.keys(k).reduce(function (a, r) { return a + k[r][key]; }, 0); }
+
   function verifyOwedText(v) {
     if (!v || !v.sessions) return 'no Dev sessions seen';
     return v.ran + ' of ' + v.owed + ' Dev sessions that changed office/ or relay/ ran verify, of ' + v.sessions + ' Dev sessions';
@@ -302,7 +316,7 @@
   }
 
   var BOARD = ['Merged', 'Median time per ticket', 'Jams fixed by hand'];
-  var SKILLS = ['Skill calls', 'Skill calls by name', 'Verify when owed', 'PRs with no self-review', 'PM-brief eval'];
+  var SKILLS = ['Skill calls', 'Skills typed in', 'Skills a session ran itself', 'Skills by step', 'Skill calls by name', 'Verify when owed', 'PRs with no self-review', 'PM-brief eval'];
   function tileList(d) {
     var n = d.numbers;
     return [
@@ -314,6 +328,9 @@
       ['Clean first try', n.noHelpShare === null ? 'none yet' : Math.round(n.noHelpShare) + '%', 'merged by Autopilot, no review sent it back, never blocked'],
       ['Merged with no person', n.noPersonShare === null ? 'none yet' : Math.round(n.noPersonShare) + '%', 'merged by Autopilot, no hand-over, no jam fixed by hand'],
       ['Skill calls', String(d.skills.calls), skillRoles(d.skills)],
+      ['Skills typed in', sumOf(d.skills.starts, 'started') + ' of ' + sumOf(d.skills.starts, 'sessions'), startRoles(d.skills.starts, 'started')],
+      ['Skills a session ran itself', sumOf(d.skills.starts, 'ran') + ' of ' + sumOf(d.skills.starts, 'sessions'), startRoles(d.skills.starts, 'ran')],
+      ['Skills by step', String(sumOf(d.skills.starts, 'started') + sumOf(d.skills.starts, 'ran')), startSteps(d.skills.starts)],
       ['Skill calls by name', String(d.skills.calls), skillNames(d.skills)],
       ['Verify when owed', d.skills.verifyOwed && d.skills.verifyOwed.owed ? Math.round(100 * d.skills.verifyOwed.ran / d.skills.verifyOwed.owed) + '%' : 'none yet', verifyOwedText(d.skills.verifyOwed)],
       ['PRs with no self-review', d.skills.selfReview.share === null ? 'none yet' : Math.round(d.skills.selfReview.share) + '%', d.skills.selfReview.without + ' of ' + d.skills.selfReview.prs + ' Dev PRs, no code-review before gh pr create'],

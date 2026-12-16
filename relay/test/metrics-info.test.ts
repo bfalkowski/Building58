@@ -66,6 +66,6 @@ test('the panel holds the four headings and the text, escaped', () => {
 
 test('the Skill calls and self-review texts say what the code counts', () => {
   const calls = I.get('tile:Skill calls').counted, review = I.get('tile:PRs with no self-review').counted;
-  assert.ok(/Skill tool/.test(calls) && /not counted/.test(calls), 'Skill calls: the typed first message is not counted');
+  assert.ok(/Skill tool/.test(calls) && /not counted/.test(calls) && /Skills typed in/.test(calls), 'Skill calls: the typed first message is not counted, and where it is');
   assert.ok(/gh pr create/.test(review) && /code-review/.test(review), 'self-review: the rule names gh pr create and code-review');
 });

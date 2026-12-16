@@ -79,7 +79,7 @@ function consult(channel, ticket, all): Answer {
   if (!p) {
     p = { askedAt: Date.now(), answer: null };
     asked.set(key, p);
-    delivery.save(channel, { key: deliveryKey(id), terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.slash('pm', skills.TRIAGE), checkBrief({ ticket, all, rung, cli: CLI, minutes: minutes(), prs: prs.lines(), history: historyLine(channel, ticket) })), expiresAt: p.askedAt + limitMs() });
+    delivery.save(channel, { key: deliveryKey(id), terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.start('pm'), checkBrief({ ticket, all, rung, cli: CLI, minutes: minutes(), prs: prs.lines(), history: historyLine(channel, ticket) })), expiresAt: p.askedAt + limitMs() });
   }
   const left = p.askedAt + limitMs() - Date.now();
   if (left <= 0) {

@@ -253,6 +253,13 @@
  },
  {
   "section": "routes",
+  "name": "personStartsReview",
+  "method": "POST",
+  "path": "/channels/{channel}/reviews/start",
+  "about": "Start a review of any open PR of a repo the room has a clone of: {\"pr\": \"https://github.com/owner/repo/pull/1\"}. The PR needs no task or session. It is the first review: it waits for a green pipeline and a free desk, counts toward the review limit for one PR, and the reviewer is not told who asked. Answers 202 at once. 400 bad_pr, 404 no_clone (no clone of its repo), 409 reviewing (under review or waiting to start), 409 reviewed (it has a review already), 409 closed, 409 limit, 502 gh_failed. Only the person's key; a session's token gets 401 or 403. Autopilot never merges such a PR."
+ },
+ {
+  "section": "routes",
   "name": "getPause",
   "method": "GET",
   "path": "/channels/{channel}/pause",

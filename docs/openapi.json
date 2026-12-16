@@ -3199,6 +3199,54 @@
         }
       }
     },
+    "/channels/{channel}/reviews/start": {
+      "post": {
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "Person starts review",
+        "description": "Start a review of any open PR of a repo the room has a clone of: {\"pr\": \"https://github.com/owner/repo/pull/1\"}. The PR needs no task or session. It is the first review: it waits for a green pipeline and a free desk, counts toward the review limit for one PR, and the reviewer is not told who asked. Answers 202 at once. 400 bad_pr, 404 no_clone (no clone of its repo), 409 reviewing (under review or waiting to start), 409 reviewed (it has a review already), 409 closed, 409 limit, 502 gh_failed. Only the person's key; a session's token gets 401 or 403. Autopilot never merges such a PR.\n\nTokens: the relay key only.",
+        "operationId": "personStartsReview",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartReview"
+              }
+            }
+          }
+        }
+      }
+    },
     "/channels/{channel}/rounds": {
       "post": {
         "tags": [
@@ -8155,6 +8203,9 @@
                   "ran"
                 ],
                 "additionalProperties": true
+              },
+              "starts": {
+                "type": "object"
               }
             },
             "required": [
@@ -8163,7 +8214,8 @@
               "sessions",
               "selfReview",
               "names",
-              "verifyOwed"
+              "verifyOwed",
+              "starts"
             ],
             "additionalProperties": true
           },
@@ -9317,6 +9369,24 @@
         "examples": [
           {
             "kind": "merge"
+          }
+        ]
+      },
+      "StartReview": {
+        "type": "object",
+        "properties": {
+          "pr": {
+            "type": "string",
+            "description": "A PR link, https://github.com/owner/repo/pull/1, of an open PR of a repo the room has a clone of."
+          }
+        },
+        "required": [
+          "pr"
+        ],
+        "additionalProperties": true,
+        "examples": [
+          {
+            "pr": "https://github.com/acme/widgets/pull/42"
           }
         ]
       },

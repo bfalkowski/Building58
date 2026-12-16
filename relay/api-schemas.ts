@@ -208,7 +208,7 @@ const SCHEMAS = {
       failures: obj({ channels: N(), prsBlocked: N(), medianHours: orNull(N()) }, ['channels', 'prsBlocked'])
     }, ['available', 'timeToAct', 'fixed', 'passed', 'neverActed', 'failures']),
     findings: obj({ total: N(), fixNowShare: orNull(N()), labels: list({ type: 'object' }), days: list({ type: 'object' }), files: list({ type: 'object' }) }, ['total', 'labels', 'days', 'files']),
-    skills: obj({ roles: { type: 'object' }, calls: N(), sessions: N(), selfReview: obj({ prs: N(), without: N(), share: orNull(N()) }, ['prs', 'without', 'share']), names: { type: 'object' }, verifyOwed: obj({ sessions: N(), owed: N(), ran: N() }, ['sessions', 'owed', 'ran']) }, ['roles', 'calls', 'sessions', 'selfReview', 'names', 'verifyOwed']),
+    skills: obj({ roles: { type: 'object' }, calls: N(), sessions: N(), selfReview: obj({ prs: N(), without: N(), share: orNull(N()) }, ['prs', 'without', 'share']), names: { type: 'object' }, verifyOwed: obj({ sessions: N(), owed: N(), ran: N() }, ['sessions', 'owed', 'ran']), starts: { type: 'object' } }, ['roles', 'calls', 'sessions', 'selfReview', 'names', 'verifyOwed', 'starts']),
     spend: obj({ estimate: B, roles: { type: 'object' }, tokens: N(), noTicket: obj({ tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() }, ['tokens', 'input', 'cacheWrite', 'cacheRead', 'output']), days: list({ type: 'object' }), biggest: list(obj({ role: S(), ticket: orNull(S()), turns: N(), tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() }, ['role', 'ticket', 'turns', 'tokens', 'input', 'cacheWrite', 'cacheRead', 'output'])), mergedTickets: N(), tokensPerMerged: orNull(N()) }, ['estimate', 'roles', 'tokens', 'noTicket', 'days', 'biggest']),
     wakes: obj({ estimate: B, roles: { type: 'object' } }, ['estimate', 'roles']),
     refused: obj({ total: N(), limits: { type: 'object' }, counts: { type: 'object' }, days: list({ type: 'object' }) }, ['total', 'limits', 'counts', 'days']),
@@ -248,6 +248,7 @@ const SCHEMAS = {
   Event: obj({ rseq: N({ description: 'The relay\'s number for it, for ?since=.' }), receivedAt: S(), type: S() }, ['rseq', 'type']),
   EventList: okWith({ channel: S(), events: list(ref('Event')), lastEventSeq: N() }, ['events', 'lastEventSeq']),
   Verdict: obj({ kind: S({ enum: ['merge', 'fix'] }) }, ['kind'], { examples: [{ kind: 'merge' }] }),
+  StartReview: obj({ pr: S({ description: 'A PR link, https://github.com/owner/repo/pull/1, of an open PR of a repo the room has a clone of.' }) }, ['pr'], { examples: [{ pr: 'https://github.com/acme/widgets/pull/42' }] }),
   MergeRequest: obj({ pr: S({ description: 'The PR number or link.' }), why: S({ description: 'One line on why this PR merges now.' }) }, ['pr', 'why'], { examples: [{ pr: '7', why: 'Reviewed, green, no hold.' }] })
 };
 
@@ -262,6 +263,7 @@ const REQUESTS = {
   'POST /commands': 'Command',
   'POST /autopilot/verdict': 'Verdict',
   'POST /merge': 'MergeRequest',
+  'POST /reviews/start': 'StartReview',
   'POST /jams': 'NewJam',
   'POST /lessons': 'NewLesson',
   'PATCH /lessons/{id}': 'LessonChange'

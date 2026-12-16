@@ -122,9 +122,27 @@
     },
     'tile:Skill calls': {
       measures: 'How many skills the sessions of each role used, and in how many sessions.',
-      counted: 'From the transcript of each session, read by the relay. A skill counts once per session when the session called it with the Skill tool, read its whole SKILL.md, or named it on a "Skills run:" line. The skill that the relay types in as a Dev\'s first message is not counted. The line under the number reads role, calls in sessions, for example dev 6 in 36.',
+      counted: 'From the transcript of each session, read by the relay. A skill counts once per session when the session called it with the Skill tool, read its whole SKILL.md, or named it on a "Skills run:" line. The skill that the relay types in as a session\'s first message is not counted here; Skills typed in counts it. The line under the number reads role, calls in sessions, for example dev 6 in 36.',
       good: 'Each Dev and reviewer session should use the skills its brief names, so calls near the number of skills asked, per session.',
       bad: 'A role with far fewer calls than sessions is skipping its skills. Read Skill calls by name for which one, and fix the brief or the extra skills setting of that role in Settings.'
+    },
+    'tile:Skills typed in': {
+      measures: 'In how many sessions of each role the relay typed in a skill as the first message.',
+      counted: 'From the first user message of each session transcript: a slash command, <command-name>/plugin:skill. The line under the number reads role, sessions started with a skill of all sessions, for example dev 67 of 70. A skill typed in always runs, so this is the surest count of skills in use.',
+      good: 'Each role whose first step is typed in shows every session started with it.',
+      bad: 'A role with fewer sessions started than sessions has first messages with no skill: check the brief and the Settings skills of that role.'
+    },
+    'tile:Skills a session ran itself': {
+      measures: 'In how many sessions of each role the session ran a skill by its own choice.',
+      counted: 'A session counts once when it called a skill with the Skill tool, read its whole SKILL.md, or named it on a "Skills run:" line. The skill typed in as the first message is left out, so a session is not counted in both tiles for the same skill. The line under the number reads role, sessions that ran a skill of all sessions.',
+      good: 'Sessions run the skills their brief names at its steps.',
+      bad: 'A brief that only names a skill is almost never followed. If a step stays at zero, type the skill in as a command, or drop it from the brief.'
+    },
+    'tile:Skills by step': {
+      measures: 'For each skill of a role, the step it belongs to, and how often it was typed in and how often a session ran it.',
+      counted: 'The steps are the coded ones of each role (relay/skill-names.ts), with a count of sessions that had the skill typed in and sessions that ran it, as in the two tiles before it. A skill seen that is no step shows with no step. The number is typed plus ran, as session counts.',
+      good: 'Every step of a role shows a count above zero.',
+      bad: 'A step with typed 0 and ran 0 is never done. Type it in, or fix the brief at that step.'
     },
     'tile:Skill calls by name': {
       measures: 'Which skills each role used, and how many times.',
