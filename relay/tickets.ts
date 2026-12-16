@@ -20,6 +20,7 @@
 // before its first request: an import() would give it only later.
 import * as ticketsModule from './tickets.ts';
 import * as kindLabel from './kind-label.ts';
+import { closeComment } from './close-comment.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { keepLines, oneLine, noHidden } from './clean.ts';
@@ -110,7 +111,8 @@ function openStore() {
 const store = openStore();
 const updateOf = store.update.bind(store);
 store.update = async (project, id, changes, options?) => {
-  const now = await updateOf(project, id, changes, options);
+  const closeNote = closeComment(changes, options && options.pr, Date.now());
+  const now = await updateOf(project, id, changes, closeNote ? Object.assign({}, options, { closeNote }) : options);
   if (now && changes && changes.status === 'done' && now.status === 'done' && now.closedAs !== 'replaced') for (const fn of hooks.ticketDone.fns) { try { fn(project, now, null, Date.now()); } catch (e) { console.error('A ticket done callback failed: ' + e.message); } }
   return now;
 };
@@ -139,7 +141,7 @@ hooks.taskEvents.on('state', async (channel, task) => {
   if (!task.ticket) return;
   try {
     const t = await store.get(channel, task.ticket);
-    if (t && t.createdAt === task.ticketAt && !(task.state === 'done' && notNeededOf(t))) await store.update(channel, t.id, { status: await closeStatus(channel, task, t) });
+    if (t && t.createdAt === task.ticketAt && !(task.state === 'done' && notNeededOf(t))) await store.update(channel, t.id, { status: await closeStatus(channel, task, t) }, { pr: task.pr });
   } catch (e) { if (!e.waits) console.error('Ticket store (' + store.name + '): ' + e.message); }
 });
 
@@ -148,7 +150,7 @@ hooks.taskClean(async (channel, task) => {
   const t = await store.get(channel, task.ticket);
   const prs = [...new Set((task.history || []).filter((h) => h.type === 'pr' && h.pr).map((h) => h.pr).concat(task.pr ? [task.pr] : []))];
   if (!t || t.createdAt !== task.ticketAt || notNeededOf(t)) return;
-  await store.update(channel, t.id, { status: 'done' });
+  await store.update(channel, t.id, { status: 'done' }, { pr: task.pr });
   if (!prs.length) return;
   try { await store.update(channel, t.id, { taskPrs: prs }); } catch (e) { console.error('Ticket store (' + store.name + ') could not keep the PRs of its task on ' + t.id + ', so Merged elsewhere will not refuse them: ' + e.message); }
 });
@@ -191,7 +193,7 @@ async function followTasks(channel, list) {
     const task = tasks.ofTicket(channel, t);
     const should = task && (task.state === 'done' && !notNeededOf(t) ? (t.status === 'started' ? await closeStatus(channel, task, t) : 'done') : 'started');
     if (!should || should === t.status) continue;
-    try { Object.assign(t, await store.update(channel, t.id, { status: should })); } catch (e) { if (!e.waits) console.error('Ticket store (' + store.name + ') could not move ' + t.id + ' to ' + should + ': ' + e.message); }
+    try { Object.assign(t, await store.update(channel, t.id, { status: should }, { pr: task && task.pr })); } catch (e) { if (!e.waits) console.error('Ticket store (' + store.name + ') could not move ' + t.id + ' to ' + should + ': ' + e.message); }
   }
   return list;
 }
