@@ -37,6 +37,7 @@ import * as needsYouModule from './needs-you.ts';
 import * as stuckJobsModule from './stuck-jobs.ts';
 import * as icloudCopiesModule from './icloud-copies.ts';
 import * as managerWatchModule from './manager-watch.ts';
+import * as overlapModule from './overlap.ts';
 const { holdOf } = mergeHold;
 
 import * as config from './config.ts';
@@ -97,6 +98,7 @@ function deskFor(channel, t, task, work, verdict, now, needs) {
     autopilot: shown ? autopilotModule.deskOf(channel, shown) : null,
     leadMerges: !!(lead && lead.merge),
     merged: !!pr && merged(channel, pr),
+    changes: shown ? overlapModule.of(channel, shown.id) : null,
     pmIdle: stuck.list(channel).some((i) => i.id === 'idle-pm ' + t.id),
   });
 }

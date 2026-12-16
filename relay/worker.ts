@@ -474,6 +474,7 @@ server.listen(PORT, HOST, async () => {
     office.update.begin({ port: PORT, key: KEY, log });
     office.prWatch.begin({ log });
     office.leftoversWatch.begin({ log });
+    office.overlap.begin({ log });
     office.stuckJobs.begin();
     office.managerWatch.begin({ log });
     office.tasks.begin({ log });
