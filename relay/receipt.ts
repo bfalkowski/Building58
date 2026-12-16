@@ -5,12 +5,13 @@
 //
 // A receipt is { sessionId, role, model, claudeVersion, at, parts }. A part is { kind, name, bytes, sha256, how,
 // loaded, why }. kind is brief (a piece of the typed brief), skill, lesson, claude-md or settings. how is typed
-// (the relay typed it into the session), settings (the --settings argument) or file (Claude Code or the session reads
+// (the relay typed it into the session), flag (the --append-system-prompt of a Dev's rules), settings (the --settings argument) or file (Claude Code or the session reads
 // it from a file). sha256 is the hash of the part's bytes. why is a short reason, set only when loaded is false.
 // A receipt that cannot be written is logged and the session starts anyway: a receipt never stops work.
 // The receipt holds no text of a part: not the part, not a prefix of it.
 //
 // What loaded means, and what it cannot tell:
+//   flag       loaded when the session started: the relay passed it in the start arguments, and again on each resume.
 //   typed      loaded when the delivery of the brief says delivered (relay/delivery.ts): the text went into the session
 //              and a turn began. Until then it is false with why "not delivered yet".
 //   settings   loaded when the session started: the relay passed it, and Claude Code reads it at start.

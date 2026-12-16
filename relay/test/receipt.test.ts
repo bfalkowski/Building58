@@ -100,10 +100,12 @@ test('the Dev brief names each of its parts, and the parts are what the brief sa
   const sink = [];
   process.env.RELAY_LESSONS = '1';
   let text;
-  try { text = tasks.briefing(task, sink); } finally { delete process.env.RELAY_LESSONS; }
+  try { const made = tasks.briefing(task, sink); text = made.rules + ' ' + made.typed; } finally { delete process.env.RELAY_LESSONS; }
   assert.ok(sink.length > 8, 'many parts');
   for (const x of sink.filter((y) => y.kind === 'brief')) assert.ok(text.includes(x.text.trim()), x.name + ' is in the brief');
-  assert.ok(sink.some((x) => x.kind === 'brief' && x.name === 'ticket' && x.text.includes(TEXT)));
+  assert.ok(sink.some((x) => x.kind === 'brief' && x.name === 'ticket' && x.how === 'typed' && x.text.includes(TEXT)));
+  assert.deepStrictEqual(sink.filter((x) => x.how === 'typed').map((x) => x.name).sort(), ['task', 'ticket'], 'only the first step, title and text are typed; the rest goes in the flag');
+  assert.ok(sink.filter((x) => x.how !== 'typed').every((x) => x.how === 'flag'));
   const lesson = sink.find((x) => x.kind === 'lesson');
   assert.ok(lesson && /^L-\d+ /.test(lesson.text) && text.includes(lesson.text.split(' ').slice(1).join(' ').replace(/\.$/, '')), 'a lesson is a part of its own, by id');
   assert.strictEqual(new Set(sink.map((x) => x.kind + x.name)).size, sink.length, 'no part twice');
@@ -127,7 +129,8 @@ test('a Dev started from a task has a receipt: its brief parts load once deliver
   const id = task.worker.terminal;
   await until(async () => /GOT\[[^\]\r\n]*\]/.test(await R.screen(id)), 'the brief to be typed');
   const sessionId = (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === id).sessionId;
-  assert.strictEqual((await R.call('GET', '/terminals/' + id + '/receipt')).body.receipt.parts.find((p) => p.kind === 'brief').loaded, false, 'typed is not loaded until a turn begins');
+  assert.strictEqual((await R.call('GET', '/terminals/' + id + '/receipt')).body.receipt.parts.find((p) => p.how === 'typed').loaded, false, 'typed is not loaded until a turn begins');
+  assert.ok((await R.call('GET', '/terminals/' + id + '/receipt')).body.receipt.parts.filter((p) => p.how === 'flag').every((p) => p.loaded), 'the flag goes in at the start');
   await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: sessionId.slice(0, 12) });
   await until(async () => (await R.call('GET', '/tasks/' + task.id)).body.task.briefed === true, 'the brief to be in');
   const got = await R.call('GET', '/terminals/' + id + '/receipt');
@@ -141,7 +144,8 @@ test('a Dev started from a task has a receipt: its brief parts load once deliver
   assert.strictEqual(by('settings')[0].how, 'settings');
   assert.deepStrictEqual([by('claude-md')[0].bytes, by('claude-md')[0].loaded, by('claude-md')[0].how], [(TEXT + ' rules').length, true, 'file']);
   assert.strictEqual(by('claude-md')[0].sha256, receipt.sha(TEXT + ' rules'));
-  assert.ok(by('brief').length > 8 && by('brief').every((p) => p.how === 'typed' && p.loaded && p.bytes > 0 && /^[0-9a-f]{64}$/.test(p.sha256)), 'each brief part is typed and loaded');
+  assert.ok(by('brief').length > 8 && by('brief').every((p) => ['typed', 'flag'].includes(p.how) && p.loaded && p.bytes > 0 && /^[0-9a-f]{64}$/.test(p.sha256)), 'each brief part is typed or in the flag, and loaded');
+  assert.deepStrictEqual(by('brief').filter((p) => p.how === 'typed').map((p) => p.name).sort(), ['task', 'ticket']);
   assert.ok(by('skill').length > 0 && by('skill').every((p) => p.how === 'file'));
   assert.strictEqual(r.parts.filter((p) => !p.loaded).every((p) => p.why), true, 'a part that did not load says why');
   assert.ok(!JSON.stringify(got.body).includes(TEXT), 'no text in what the route answers');

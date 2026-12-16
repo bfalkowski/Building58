@@ -6,6 +6,8 @@
 // Off unless the relay starts with RELAY_TERMINAL=1, which `bun run office` sets.
 // A start with role reviewer and a prompt (Get a review, no PR) types the reviewer's first step before the prompt,
 // when that skill is installed.
+// A start with own.rules (a Dev's rules, relay/tasks.ts) passes them as --append-system-prompt, on a resume too, so a
+// compaction does not drop them (ticket 1367, relay/test/rules-in-flag.test.ts).
 //
 // A terminal that runs Claude Code can run any command, so it answers only the room page
 // itself, on this machine: the connection must come from 127.0.0.1, the address must be
@@ -477,6 +479,7 @@ function start(channel, body, ctx, onExit?, own?): any {
     const args = resume ? ['--resume', sessionId] : ['--session-id', sessionId];
     const role = skills.roleOf(body, own, lead);
     if (!resume) args.push(...skills.modelArgs(role));
+    if (own && typeof own.rules === 'string' && own.rules) args.push('--append-system-prompt', own.rules);
     if (role) skills.notice(channel);
     const settings: Record<string, any> = { statusLine: STATUS_LINE, permissions: { allow: ROOM_TOOLS } };
     const walls = seatFolderModule.deny(role, cwd);

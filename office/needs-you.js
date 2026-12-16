@@ -7,6 +7,8 @@
 // details block with the commits, the diff of each workflow file and the command to run (relay/workflow-push.ts).
 // A line about iCloud copies in a task's checkout has a Move them away button. It asks the relay to move them under
 // the checkout's git folder (POST /floor/move-copies, relay/icloud-copies.ts).
+// While the page is open and focused it posts a lease every 30 seconds (POST /needs-you/lease, relay/needs-lease.ts), and the relay
+// sends no push for a high item then (relay/needs-alert.ts).
 // A line about a full Ready column (kind ready-full) opens the Board and scrolls to its Ready column (office/tickets.js, event office:column).
 (function () {
   'use strict';
@@ -35,6 +37,7 @@
   function row(item) {
     const li = document.createElement('li');
     li.dataset.kind = item.kind;
+    if (item.severity) li.dataset.severity = item.severity;
     const link = item.link || {};
     const opens = !!(link.terminal || link.column === 'ready' || onGithub(link.url) || (link.ticket && TICKET.test(link.ticket)));
     const b = document.createElement(opens ? 'button' : 'span');
@@ -166,6 +169,11 @@
     list.textContent = '';
     s.items.forEach((item) => list.append(row(item)));
   }
+  const LEASE_EVERY = 30000;
+  const holdLease = () => { if (document.hasFocus() && !document.hidden) fetch(url + '/lease', { method: 'POST' }).catch(() => {}); };
+  holdLease();
+  setInterval(holdLease, LEASE_EVERY);
+  window.addEventListener('focus', holdLease);
   const read = () => fetch(url).then((r) => r.json()).catch(() => null);
   read().then((s) => {
     if (!s || !s.ok) return;
