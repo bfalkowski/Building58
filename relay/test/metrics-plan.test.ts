@@ -382,3 +382,36 @@ test('a task with two PRs ships when its current PR merges, not when its first o
   const got = plan.shipped({ now: NOW, tasks: [both], runs: [] }, ago(20));
   assert.deepStrictEqual(got.map((x) => x.at), [NOW - 2 * 60 * 60000]);
 });
+
+test('Metrics counts sessions started with a typed-in skill apart from skills a session ran itself', () => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const seatSteps = require('../seat-steps.ts');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'typed-log-'));
+  const user = (text) => ({ type: 'user', uuid: 'u' + text.length, message: { role: 'user', content: text } });
+  const call = (id, skill) => ({ type: 'assistant', uuid: 'a' + id, message: { id: 'm' + id, role: 'assistant', content: [{ type: 'tool_use', id: 't' + id, name: 'Skill', input: { skill } }] } });
+  const note = (store, id, role, lines) => {
+    const file = path.join(dir, id + '.jsonl');
+    fs.writeFileSync(file, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+    const got = seatSteps.read(file, { steps: false });
+    return plan.noteSkills(store, id, role, ago(2), got.skills, null, undefined, got.names, got.typed);
+  };
+  const store = plan.blank();
+  const typed = '<command-message>implement</command-message>\n<command-name>/mattpocock-skills:implement</command-name>\n<command-args>do it</command-args>';
+  assert.strictEqual(note(store, 'dev-typed', 'dev', [user(typed)]), true);
+  assert.strictEqual(note(store, 'dev-both', 'dev', [user(typed), call(1, 'mattpocock-skills:code-review'), call(2, 'mattpocock-skills:implement')]), true);
+  assert.strictEqual(note(store, 'dev-plain', 'dev', [user('Do the ticket'), call(3, 'mattpocock-skills:code-review')]), true);
+  assert.strictEqual(note(store, 'rev-slash', 'reviewer', [user('/mattpocock-skills:code-review the PR')]), true);
+  assert.strictEqual(note(store, 'rev-none', 'reviewer', [user('Review the PR')]), true);
+  fs.rmSync(dir, { recursive: true, force: true });
+
+  const { starts } = plan.build({ ...INPUT, skills: store.skills }).skills;
+  assert.deepStrictEqual([starts.dev.sessions, starts.dev.started, starts.dev.ran], [3, 2, 2], 'a typed-in skill is not a skill the session ran itself');
+  const row = (role, name) => starts[role].skills.find((x) => x.skill === name);
+  assert.deepStrictEqual(row('dev', 'mattpocock-skills:implement'), { skill: 'mattpocock-skills:implement', step: 'For the whole build', started: 2, ran: 0 }, 'a call to the typed-in skill does not count twice');
+  assert.deepStrictEqual(row('dev', 'mattpocock-skills:code-review'), { skill: 'mattpocock-skills:code-review', step: 'Before you open the PR', started: 0, ran: 2 });
+  assert.deepStrictEqual(row('dev', 'mattpocock-skills:diagnosing-bugs'), { skill: 'mattpocock-skills:diagnosing-bugs', step: 'When a test fails and the cause is not clear', started: 0, ran: 0 }, 'a step never run shows zero');
+  assert.deepStrictEqual([starts.reviewer.sessions, starts.reviewer.started, starts.reviewer.ran], [2, 1, 0]);
+  assert.strictEqual(row('reviewer', 'mattpocock-skills:code-review').started, 1);
+  assert.strictEqual(plan.noteSkills(store, 'rev-slash', 'reviewer', ago(2), 0, null, undefined, {}, 'mattpocock-skills:code-review'), false, 'the same record is no change');
+  assert.deepStrictEqual(plan.build({ now: NOW, range: '7d' }).skills.starts.dev, { sessions: 0, started: 0, ran: 0, skills: starts.dev.skills.map((x) => ({ ...x, started: 0, ran: 0 })) });
+});

@@ -8135,6 +8135,9 @@
                   "ran"
                 ],
                 "additionalProperties": true
+              },
+              "starts": {
+                "type": "object"
               }
             },
             "required": [
@@ -8143,7 +8146,8 @@
               "sessions",
               "selfReview",
               "names",
-              "verifyOwed"
+              "verifyOwed",
+              "starts"
             ],
             "additionalProperties": true
           },

@@ -140,7 +140,13 @@ const SETTINGS: Array<Record<string, any>> = [
     { name: role + 'Model', group: 'Models and skills', tab: 'roles', label: who + ': model', kind: 'text', def: '', check: skills.modelOk, rule: 'is empty, or a model name such as opus, sonnet, haiku or a full model id: letters, digits, dots, dashes and brackets, up to 64.',
       what: 'The model a new session runs on, as with claude --model. Empty: your own default. A session brought back with its conversation keeps the model it had.' },
     { name: role + 'ExtraSkills', group: 'Models and skills', tab: 'roles', label: who + ': extra skills', kind: 'skills', def, check: skills.skillsOk, about: skills.aboutOf(role), rule: 'is empty, or up to 12 skill names such as mattpocock-skills:tdd, split by commas or spaces.',
-      what: 'Skills its brief names besides the coded ones above, where they fit. Only the ones installed here go in. Empty: the brief names only the coded ones.' }])
+      what: 'Skills its brief names besides its steps, where they fit. Only the ones installed here go in. Empty: the brief names only the steps.' },
+    { name: role + 'ExtraWhy', group: 'Models and skills', tab: 'roles', label: who + ': why for each extra skill', kind: 'whys', def: {}, check: skills.whysOk,
+      rule: 'is an object of skill names, each with a why of one line, up to ' + skills.MAX_WHY + ' characters.',
+      what: 'An optional why for an extra skill, in one line. The brief gives it after the skill\'s name. Empty: the brief says only where it fits.' },
+    { name: role + 'Steps', group: 'Models and skills', tab: 'roles', label: who + ': skill steps', kind: 'steps', def: skills.stepsDefault(role), check: skills.stepsOk, about: skills.aboutSteps,
+      rule: 'is a list of up to 12 steps. Each has a skill name such as mattpocock-skills:tdd, a when of one line, a why of one line, and optionally a note, start (at most one: the skill typed in as the session\'s first command) and optional (the step shows only when the skill is also in the extra skills).',
+      what: 'The steps a role\'s brief tells it to run, each with when to run it and why it is worth running. The first command of a session is the step marked start. A step whose skill is not installed here is left out of the brief. Reset puts back the defaults.' }])
 ];
 const defOf = (s) => (s.defFor ? s.defFor() : s.def);
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));
@@ -208,10 +214,10 @@ function set(body) {
   const changed = [];
   const derived = SETTINGS.filter((s) => s.defFor).map((s) => [s.name, get(s.name)]);
   for (const k of reset) if (Object.prototype.hasOwnProperty.call(saved, k)) { delete saved[k]; changed.push(k); }
-  for (const [k, v] of Object.entries(values)) if (saved[k] !== v) { saved[k] = v; changed.push(k); }
+  for (const [k, v] of Object.entries(values)) if (JSON.stringify(saved[k]) !== JSON.stringify(v)) { saved[k] = v; changed.push(k); }
   if (changed.length) {
     save();
-    console.log('Settings changed on the page: ' + changed.map((k) => k + ' = ' + get(k)).join(', '));
+    console.log('Settings changed on the page: ' + changed.map((k) => k + ' = ' + (typeof get(k) === 'object' ? JSON.stringify(get(k)) : get(k))).join(', '));
     const told = [...changed, ...derived.filter(([k, v]) => !changed.includes(k) && get(k) !== v).map(([k]) => k)];
     for (const fn of listeners) { try { fn(told); } catch (e) { console.error('A settings listener failed: ' + e.message); } }
   }
