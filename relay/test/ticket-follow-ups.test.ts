@@ -74,6 +74,16 @@ test('a Dev files with a priority and a kind, and one follow-ups ticket for each
     assert.match(notes[0].text, /More for the sink/);
     const other = await file({ title: 'Part 3 of 1360 not yet filed', body: 'x', priority: 'normal', kind: 'feature' }, dev);
     assert.strictEqual(other.status, 201, 'a part that does not exist files');
+    const rejected = await file({ title: 'Lamp, part 4 of 1360', body: four }, pm);
+    assert.strictEqual((await R.call('POST', '/tickets/' + rejected.body.ticket.id + '/move', { to: 'rejected' })).status < 300, true);
+    const afterRejected = await file({ title: 'More lamp, part 4 of 1360', priority: 'normal', kind: 'feature' }, dev);
+    assert.strictEqual(afterRejected.status, 201, 'a rejected part does not take notes');
+    const otherId = await file({ title: 'Sink work, part 2 of 1361', priority: 'normal', kind: 'feature' }, dev);
+    assert.strictEqual(otherId.status, 201, 'another ticket id is another split');
+    for (let i = 0; i < 30; i++) await file({ title: 'Sink extra ' + i + ', part 2 of 1360', priority: 'normal', kind: 'feature' }, dev);
+    const full = await file({ title: 'Sink once more, part 2 of 1360', priority: 'normal', kind: 'feature' }, dev);
+    assert.strictEqual(full.status, 409, JSON.stringify(full.body));
+    assert.strictEqual(full.body.error, 'notes_full');
     const control = await file({ title: 'The lamp flickers', priority: 'normal', kind: 'bug' }, dev);
     assert.strictEqual(control.status, 201);
   });

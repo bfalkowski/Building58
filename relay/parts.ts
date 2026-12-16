@@ -26,7 +26,7 @@ function namedParts(text) {
 
 function existingPart(title, body, all, self) {
   for (const want of namedParts(title + ' ' + body)) {
-    const found = all.find((t) => t.id !== self && t.status !== 'rejected' && namedParts(t.title + ' ' + (t.body || '')).some((p) => p.n === want.n && p.of === want.of));
+    const found = all.find((t) => t.id !== self && !['rejected', 'done'].includes(t.status) && namedParts(t.title + ' ' + (t.body || '')).some((p) => p.n === want.n && p.of === want.of));
     if (found) return found;
   }
   return null;

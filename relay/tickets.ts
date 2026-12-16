@@ -297,6 +297,8 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   if (standing) { text = clean('From "' + title + '".\n\n' + text); title = standing.title; }
   const partTicket = isDev(agent) ? parts.existingPart(title, text, all, null) : null;
   if (partTicket) {
+    const held = await store.get(channel, partTicket.id);
+    if (held && (held.notes || []).length >= notes.MAX_NOTES) return [409, { ok: false, error: 'notes_full', ticket: partTicket.id, message: partTicket.id + ' is the ticket for that part and keeps ' + notes.MAX_NOTES + ' notes. Nothing removes a note, so it takes no more. Tell the PM or the Lead in a post on its chat.' }];
     await appendNote(channel, partTicket.id, agent, clean('From the ticket "' + title + '", which a Dev did not file because this part exists.\n\n' + text).slice(0, notes.MAX_NOTE));
     return [200, { ok: true, duplicate: true, noted: true, ticket: await view(channel, partTicket, all) }];
   }
