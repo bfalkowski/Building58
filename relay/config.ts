@@ -80,6 +80,8 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'If an Autopilot task is stuck this long, Autopilot puts it in Waiting on you and can start the next ticket. Stuck means its Dev or a reviewer is at a question, a reviewer never started, or nothing running could move it.' },
   { name: 'autopilotTickSeconds', group: 'Autopilot', tab: 'advanced', label: 'Check every', unit: 'seconds', env: 'RELAY_AUTOPILOT_TICK_MS', scale: 1 / 1000, def: 20, min: 5, max: 600,
     what: 'How often Autopilot checks its PRs and the Ready column.' },
+  { name: 'shadowMinutes', group: 'Shadow', tab: 'trust', label: 'Shadow window', unit: 'minutes', env: 'RELAY_SHADOW_MINUTES', def: 60, min: 1, max: 1440,
+    what: 'While the shadow of a rung is on (it never acts), the rung records what it would start or merge. If you do the same within this time, it counts as a match. If you do not, it counts as a wrong move. If you act and the rung would not have, it counts as a miss.' },
   { name: 'prWatch', group: 'PR watch', tab: 'reviews', label: 'Watch each open PR', kind: 'bool', def: false,
     what: 'Every few minutes the relay reads each open task PR from GitHub and its Dev\'s session and checkout, and moves it to its next step: it asks for a review of a head no review read, tells the Dev once about blocking findings, a conflict with main, a failed check or commits it has not pushed, and tells the Lead when a PR is reviewed, green and clean. It merges nothing.' },
   { name: 'prWatchSeconds', group: 'PR watch', tab: 'advanced', label: 'Watch PRs every', unit: 'seconds', env: 'RELAY_PR_WATCH_SECONDS', def: 120, min: 30, max: 3600,
