@@ -105,11 +105,9 @@ async function itemsOf(pr) {
   const items: any[] = [];
   const me = await selfLogin();
   for (const [where, kind] of SOURCES) {
-    const r = await gh(['api', '--paginate', '--slurp', 'repos/' + owner + '/' + repo + '/' + where.replace('{n}', n) + '?per_page=100']);
-    if (r.failed) return { failed: r.failed };
-    let pages;
-    try { pages = JSON.parse(r.out); } catch (e) { return { failed: 'gh sent something unreadable' }; }
-    if (!Array.isArray(pages)) return { failed: 'gh sent something unreadable' };
+    const r = await door.pages('repos/' + owner + '/' + repo + '/' + where.replace('{n}', n) + '?per_page=100', { timeout: GH_LIMIT, maxBuffer: 32 * 1024 * 1024 });
+    if (r.err) return { failed: r.err.code === 'ENOENT' ? 'gh is not installed' : r.err.killed ? 'gh did not answer in time' : clean(r.stderr, 200) || 'gh failed' };
+    const pages = r.pages;
     for (const x of pages.flat()) {
       if (!x || x.id == null) continue;
       const by = x.user && x.user.login ? String(x.user.login).toLowerCase() : null;
