@@ -33,7 +33,7 @@ const ownsFile = claim(FILE);
 
 let store = {};
 function reload() {
-  store = files.load(FILE, {}, files.isRecord);
+  store = files.load(FILE, {}, files.isRecordOf(files.isRecordOfRecords));
 }
 reload();
 function save() {

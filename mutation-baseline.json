@@ -1,4 +1,8 @@
 {
+  "relay/acceptance-plan.ts": {
+    "made": 87,
+    "caught": 72
+  },
   "relay/autopilot-plan.ts": {
     "made": 714,
     "caught": 404
@@ -90,6 +94,10 @@
   "relay/ready-plan.ts": {
     "made": 96,
     "caught": 57
+  },
+  "relay/shadow-plan.ts": {
+    "made": 107,
+    "caught": 92
   },
   "relay/trust-brake-plan.ts": {
     "made": 24,

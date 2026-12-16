@@ -43,6 +43,9 @@
 //              done is closed as completed, and rejected is closed as not planned.
 //   priority   the label office:priority-high, -normal or -low
 //   blockedBy  GitHub's issue dependencies. A blocker that is not an issue in the repo stays in the note.
+//   close comment  update(project, id, changes, { closeNote }) posts closeNote (relay/close-comment.ts) as a plain comment, with no note marker,
+//              when the write turns an open issue into a closed one, so the issue page links the PR. A write to an issue
+//              that is already closed posts nothing, so a second close does not post twice. A failed post is logged, and the close stands.
 //   issueUrl   the issue's page on GitHub, read from GitHub each time and never written into the note.
 //   notes      the issue's comments that begin with a note marker the relay signed with the same key: who wrote
 //              the note, and the text after it. A comment without a marker that checks is not a note, so what
@@ -188,18 +191,24 @@ function open(options) {
     return said ? ' (' + said + ')' : '';
   }
 
+  function failure(r, method, route) {
+    if (r.err.code === 'ENOENT') return new Error('Could not run gh: ' + r.err.message);
+    const err = r.stderr, m = /HTTP (\d{3})/.exec(err);
+    const said = problemsOf(r.stdout);
+    const e: any = new Error('gh api ' + method + ' ' + route + ': ' + (err.trim() || 'exit ' + (r.err.code || r.err.signal)) + said);
+    e.status = m ? Number(m[1]) : 0;
+    e.github = err.trim().replace(/^gh: /, '') + said;
+    return e;
+  }
   async function api(method, route, input?, paginate?, signal?) {
+    if (paginate && method === 'GET') {
+      const r = await door.pages(route, { cmd: o.gh, signal });
+      if (r.err) throw failure(r, method, route);
+      return r.pages;
+    }
     const args = ['api', '--method', method, route, ...(input ? ['--input', '-'] : []), ...(paginate ? ['--paginate', '--slurp'] : [])];
     const r = await door.exec(args, { cmd: o.gh, input: input ? JSON.stringify(input) : '', signal });
-    if (r.err) {
-      if (r.err.code === 'ENOENT') throw new Error('Could not run gh: ' + r.err.message);
-      const err = r.stderr, m = /HTTP (\d{3})/.exec(err);
-      const said = problemsOf(r.stdout);
-      const e: any = new Error('gh api ' + method + ' ' + route + ': ' + (err.trim() || 'exit ' + (r.err.code || r.err.signal)) + said);
-      e.status = m ? Number(m[1]) : 0;
-      e.github = err.trim().replace(/^gh: /, '') + said;
-      throw e;
-    }
+    if (r.err) throw failure(r, method, route);
     try { return r.stdout.trim() ? JSON.parse(r.stdout.trim()) : null; } catch (e) { throw new Error('gh api ' + route + ' did not print JSON'); }
   }
   const gone = (e) => e.status === 404 || e.status === 410;
@@ -570,11 +579,11 @@ function open(options) {
     async update(project, id, changes, options?) {
       const repo = repoOf(project);
       if (!repo || !isNumber(id)) return null;
-      return written(project, id, changes, () => write(project, repo, id, changes, !!(options && options.person)));
+      return written(project, id, changes, () => write(project, repo, id, changes, !!(options && options.person), options && options.closeNote));
     }
   };
 
-  async function write(project, repo, id, changes, person) {
+  async function write(project, repo, id, changes, person, closeNote?) {
     let issue;
     try { issue = await api('GET', '/repos/' + repo + '/issues/' + id); } catch (e) { if (gone(e)) return null; throw e; }
     if (!isTicket(issue)) return null;
@@ -598,6 +607,9 @@ function open(options) {
     await ensureLabels(repo, ourLabels(patch));
     const after = await api('PATCH', '/repos/' + repo + '/issues/' + issue.number, patch);
     cacheOf(project).unread.delete(String(issue.number));
+    if (closeNote && issue.state !== 'closed' && after.state === 'closed') {
+      try { await api('POST', '/repos/' + repo + '/issues/' + issue.number + '/comments', { body: noHidden(oneLine(closeNote, 800)).replace(MENTION, '@\u200b') }); } catch (e) { console.error('Ticket store (github): issue #' + issue.number + ' closed, but the comment that names its PR was not posted: ' + e.message); }
+    }
     return keep(project, ticketOf(after, remember(repo, after, want.filter((b) => !extra.includes(b)).map(Number)), held));
   }
 }

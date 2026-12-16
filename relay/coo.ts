@@ -39,7 +39,7 @@ const ROOT = path.join(import.meta.dirname, '..');
 const CLI = path.join(import.meta.dirname, 'ticket.ts');
 
 let store = {};
-store = files.load(FILE, {}, files.isRecord);
+store = files.load(FILE, {}, files.isRecordOfRecords);
 const ownsFile = claim(FILE);
 function save() {
   if (!ownsFile) return;
