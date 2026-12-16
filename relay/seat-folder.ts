@@ -13,6 +13,8 @@
 // session starts, so a checkout made later is not covered until that Dev starts again. A deny rule beats an
 // allow rule, so when a Dev's own checkout is inside the main one (a legacy .worktrees folder), the main
 // checkout is not denied as a whole and only the other checkouts and the .env are.
+// Both also deny Read, Edit and Write of the acceptance folder in the state folder (relay/acceptance.ts), where the
+// person's hidden scenarios are kept, so the session that builds a change cannot read what will check it.
 // Bash gets past all of these rules (cat > file, sed -i, git checkout), so they stop a mistake, not a session
 // that means to get round them.
 import fs from 'fs';
@@ -20,6 +22,7 @@ import { execFileSync } from 'child_process';
 import path from 'path';
 import * as state from './state.ts';
 import * as sessionUser from './session-user.ts';
+import * as acceptance from './acceptance.ts';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const ROLES = ['manager', 'security', 'lead'];
@@ -55,9 +58,10 @@ function devDeny(cwd) {
   }
   return rules;
 }
+const hidden = () => acceptance.denied().flatMap((d) => ['Read', 'Edit', 'Write'].map((tool) => rule(tool, d + '/**')));
 function deny(role, cwd?) {
-  if (role === 'reviewer') return ['Edit', 'Write'];
-  if (role === 'dev') return cwd ? devDeny(cwd) : [];
+  if (role === 'reviewer') return ['Edit', 'Write', ...hidden()];
+  if (role === 'dev') return [...(cwd ? devDeny(cwd) : []), ...hidden()];
   if (!ROLES.includes(role)) return [];
   return variants(ROOT).flatMap((r) => [rule('Edit', r + '/**'), rule('Write', r + '/**')]);
 }
