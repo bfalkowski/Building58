@@ -97,14 +97,13 @@ pageTest('a huddle of nine sends everyone to the lounge, the busy and the waitin
   assert.deepStrictEqual(p.errors, []);
 });
 
-pageTest('a huddle of one sends that person to the armchair or a couch seat, and ends by itself', get, async (p) => {
+pageTest('a huddle of the few people already in the room sends them to the lounge and ends by itself', get, async (p) => {
   await p.open();
   const page = p.page;
   await page.evaluate(() => window.run.ready());
   await page.evaluate(() => window.run.speed({ value: 8 }));
   const present = (await look(p)).people;
   const keep = present[0].id;
-  // Hide the others the room allows: only extras can leave, so this checks the person who is there.
   const r = await page.evaluate(() => window.run.do({ action: 'huddle', seconds: 5 }));
   assert.ok(r.ok && r.gathered.includes(keep));
   await until(p, (id) => { const d = window.run.debug(id); return /^(couch-|armchair|huddle-)/.test(d.spot) && d.step && d.step.t === 'act'; }, keep);
