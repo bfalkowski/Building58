@@ -111,6 +111,7 @@ function stateOf(channel, now, lastReport) {
     owner: task.owner && terminal.find(channel, task.owner.terminal) ? task.owner.terminal : null,
     note: noteOf(task), reviewRuns: !!task.pr && reviewing(task.pr), pipelineWaits: !!(tasks.pipelineOf(task) || {}).waits,
     ...handedOf(channel, task),
+    spendHold: task.spendHold || null,
     workflowPush: workflowPushModule.of(channel, task.id),
     copies: icloudCopiesModule.seen(task.worktree),
     bringBackWhy: autopilot.bringBackLate(task),

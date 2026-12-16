@@ -15,7 +15,7 @@
 // spoke says a turn of it has begun, fresh says it started under a minute ago with no turn yet, and continuing
 // says the relay still has a continue prompt for it after a restart cut its turn short (relay/sessions.ts).
 // A task is one started ticket: { id, copies, ticket, title, state, pr, prOpen, prMerged, prClosed, owner, note, reviewRuns, pipelineWaits,
-// handedOver, devSaysBug, workflowPush, pushRefused, reviewedSince, onlyYouMerge, reviewFailed }, where workflowPush is { branch, commits: [{ sha, subject }], files: [{ file, diff }], command } while a refused workflow push waits on the person, and pushRefused is { why } when the push hold refused its Dev's push, and owner is the terminal of its Dev while
+// spendHold, handedOver, devSaysBug, workflowPush, pushRefused, reviewedSince, onlyYouMerge, reviewFailed }, where workflowPush is { branch, commits: [{ sha, subject }], files: [{ file, diff }], command } while a refused workflow push waits on the person, and pushRefused is { why } when the push hold refused its Dev's push, and owner is the terminal of its Dev while
 // that session runs, pipelineWaits says its open PR's pipeline is running or failing, devSaysBug says Autopilot handed
 // it over because its Dev says a finding the merge review marked non-blocking is a bug, reviewedSince is the last
 // review posted after Autopilot handed it over because nothing moved it: { kind, commit, url, current }, where current
@@ -65,6 +65,8 @@
 //                (relay/lead-stuck.ts), while Let the Lead unstick the board is on
 //   workflow-push a task's Dev committed a workflow file that GitHub refuses the room's App to push: Push this as you, with the
 //                branch, the commits GitHub does not have, the diff of each workflow file and the command to run (relay/workflow-push.ts)
+//   spend-cap    a ticket's Dev was stopped at its spend cap (relay/spend-cap.ts): the spend so far and the cap, with a Raise the cap and
+//                resume button and a Keep it stopped button. A task whose hold the person kept gives no item, and its other items are left out
 //   incident     a change failure (a rollback, a merged revert PR, or main red over an hour): what happened, and that a
 //                review is under way, for 3 days or until dismissed (relay/incidents.ts)
 //   flake        an open PR that failed a known flaky test again after the relay reran it once, with Let the Lead
@@ -96,9 +98,10 @@
 // is a bug also has { fix }, its task's id, which the page's Fix it button sends to POST /autopilot/fix. A merged line has
 // { done }, its task's id, which the page's Done button sends to POST /tasks/<id>/move with { to: 'done' }.
 import { oneLine, keepLines } from './clean.ts';
+import * as spendPlan from './spend-cap-plan.ts';
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'spend-cap', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -204,8 +207,15 @@ function writeLine(w) {
 function listOf(input) {
   const seats = (input && input.seats) || [], tasks = ((input && input.tasks) || []).filter((t) => t && t.state !== 'done');
   const items = [], covered = new Set();
+  for (const t of tasks) {
+    if (!t.spendHold) continue;
+    covered.add(t.id);
+    if (t.spendHold.kept) continue;
+    items.push({ kind: 'spend-cap', who: 'the relay', terminal: null, task: t.id, ticket: t.ticket || null, pr: t.pr || null, line: spendPlan.lineOf({ ticket: t.ticket, spentUsd: t.spendHold.spentUsd, capUsd: t.spendHold.capUsd }), link: { spendCap: t.id, raiseTo: spendPlan.raiseTo(t.spendHold.capUsd, t.spendHold.spentUsd) } });
+  }
   for (const s of seats) {
     const t = s.task ? tasks.find((x) => x.id === s.task) || null : null;
+    if (t && t.spendHold) continue;
     const it = seatItem(s, t);
     if (!it) continue;
     items.push(it);
