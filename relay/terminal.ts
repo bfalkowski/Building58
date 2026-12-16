@@ -234,6 +234,7 @@ function briefLead(channel, t) {
   t.owesBrief = true;
   delivery().save(channel, { key: BRIEF_KEY, to: 'lead', terminal: t.id, sessionId: t.sessionId, first: true, text: (leadBrief(import.meta.dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick') }) + skills.brief('lead') + rulesModule.brief()).trim(), on: (what, why) => {
     t.owesBrief = false; saveSessions();
+    if (t.refresh) advanceRefresh(t);
     if (what !== 'delivered') { console.error('The Lead was not briefed: ' + why); return; }
     if (t.lead && UUID.test(t.sessionId)) { try { saveLead(channel, t); } catch (e) { console.error('Could not save the Lead: ' + e.message); } }
   } });
@@ -554,6 +555,7 @@ hooks.paused((p, fresh) => {
 function owePrompt(t, text) {
   t.owesPrompt = text || null;
   if (!closing) saveSessions();
+  if (!text && t.refresh) advanceRefresh(t);
 }
 const MENU = /Entertoconfirm|Esctocancel|❯\d+\./;
 const SIGN = '❯';
