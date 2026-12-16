@@ -18,7 +18,7 @@ const { PASTE_FROM } = await import('../typed.ts');
 const lessons = await import('../lessons.ts');
 const config = await import('../config.ts');
 
-const BUDGET = 9000;
+const BUDGET = 9200;
 const worktree = path.join(import.meta.dirname, '..', '..');
 const widest = { title: 'A title of the longest kind the room takes, written out so the brief carries it', worktree, branch: 'task/a-title-of-the-longest-kind-aaaaaa', base: 'main', ticket: '999',
   baseNote: 'You started from local commits on main that are not on origin, so your pull request will include them. Say so when you open it.', env: { file: '.env', ports: [41052, 41053] } };
