@@ -11,6 +11,7 @@ import * as findings from './findings-plan.ts';
 import * as traceModes from './trace-modes.ts';
 import * as prices from './prices.ts';
 import * as skillSteps from './skill-steps.ts';
+import { STEPS } from './skill-names.ts';
 import * as failuresPlan from './failures-plan.ts';
 
 const KEEP_DAYS = 90;
@@ -100,24 +101,48 @@ function take(store, now, desks, room) {
 const SKILL_ROLES = ['lead', 'dev', 'reviewer', 'pm', 'manager', 'coo', 'security'];
 const stepsOf = (x) => (x && Array.isArray(x.asked) && Array.isArray(x.ran) ? { asked: x.asked.filter((n) => typeof n === 'string').slice(0, 20), ran: x.ran.filter((n) => typeof n === 'string').slice(0, 20), pr: !!x.pr, review: !!x.review, owes: !!x.owes, verify: !!x.owes && !!x.verify } : null);
 const namesOf = (x) => { const out: Record<string, any> = {}; if (x && typeof x === 'object') for (const k of Object.keys(x).slice(0, 30)) { const v = Math.floor(Number(x[k])); if (v > 0 && /^[\w.:-]{1,100}$/.test(k)) skillSteps.put(out, k, v); } return out; };
-function noteSkills(store, session, role, at, calls, steps?, ticket?, names?) {
+const typedName = (x) => (typeof x === 'string' && /^[\w.:-]{1,100}$/.test(x) ? x : undefined);
+function noteSkills(store, session, role, at, calls, steps?, ticket?, names?, typed?) {
   const id = idOf(session);
   if (!id || !SKILL_ROLES.includes(role) || !Number.isFinite(at)) return false;
   const n = Math.max(0, Math.floor(Number(calls) || 0));
   const got = role === 'dev' ? stepsOf(steps) : null;
-  const by = namesOf(names);
+  const by = namesOf(names), first = typedName(typed);
   const was = store.skills.find((x) => x.id === id);
   const keep = ticket || (was && was.ticket) || undefined;
   if (was) {
-    if (was.calls === n && was.role === role && JSON.stringify(was.steps || null) === JSON.stringify(got) && JSON.stringify(was.names || {}) === JSON.stringify(by) && was.ticket === keep) return false;
-    was.calls = n; was.names = by; was.role = role; was.steps = got || undefined; was.ticket = keep;
+    if (was.calls === n && was.role === role && JSON.stringify(was.steps || null) === JSON.stringify(got) && JSON.stringify(was.names || {}) === JSON.stringify(by) && was.ticket === keep && was.typed === first) return false;
+    was.calls = n; was.names = by; was.typed = first; was.role = role; was.steps = got || undefined; was.ticket = keep;
     return true;
   }
-  store.skills.push({ id, at, role, calls: n, names: by, steps: got || undefined, ticket: keep });
+  store.skills.push({ id, at, role, calls: n, names: by, typed: first, steps: got || undefined, ticket: keep });
   return true;
 }
 const handedOf = (runs) => new Set((runs || []).filter((r) => r.handed && r.handed.reason === 'no-self-review' && r.ticket).map((r) => r.ticket));
 const missedSelfReview = (x, handed) => !x.steps.review || !!(x.ticket && handed.has(x.ticket));
+function typedStartsOf(list, from) {
+  const out: Record<string, any> = {};
+  const rowOf = (rows, skill, step) => {
+    const k = skillSteps.short(skill);
+    if (!rows.has(k)) rows.set(k, { skill, step, started: 0, ran: 0 });
+    return rows.get(k);
+  };
+  for (const r of SKILL_ROLES) {
+    const rows = new Map<string, any>();
+    for (const st of STEPS[r] || []) rowOf(rows, st.plugin + ':' + st.skill, st.when.replace(/,? run$/, ''));
+    out[r] = { sessions: 0, started: 0, ran: 0, rows };
+  }
+  for (const x of list || []) if (x.at >= from && Object.hasOwn(out, x.role)) {
+    const o = out[x.role], first = x.typed ? skillSteps.short(x.typed) : null;
+    o.sessions++;
+    if (first) { o.started++; rowOf(o.rows, x.typed, null).started++; }
+    const ran = Object.keys(x.names || {}).filter((k) => skillSteps.short(k) !== first);
+    if (ran.length) o.ran++;
+    for (const k of ran) rowOf(o.rows, k, null).ran++;
+  }
+  for (const r of SKILL_ROLES) { out[r].skills = [...out[r].rows.values()]; delete out[r].rows; }
+  return out;
+}
 function skillsOf(list, from, handed = new Set()) {
   const roles: Record<string, any> = {};
   for (const r of SKILL_ROLES) roles[r] = { sessions: 0, calls: 0 };
@@ -132,7 +157,7 @@ function skillsOf(list, from, handed = new Set()) {
     if (x.steps && x.steps.pr) { selfReview.prs++; if (missedSelfReview(x, handed)) selfReview.without++; }
   }
   if (selfReview.prs) selfReview.share = Math.round(1000 * selfReview.without / selfReview.prs) / 10;
-  return { roles, calls: SKILL_ROLES.reduce((a, r) => a + roles[r].calls, 0), sessions: SKILL_ROLES.reduce((a, r) => a + roles[r].sessions, 0), selfReview, names, verifyOwed: owed };
+  return { roles, calls: SKILL_ROLES.reduce((a, r) => a + roles[r].calls, 0), sessions: SKILL_ROLES.reduce((a, r) => a + roles[r].sessions, 0), selfReview, names, verifyOwed: owed, starts: typedStartsOf(list, from) };
 }
 function noteRounds(store, input) {
   const pr = idOf(input.pr);

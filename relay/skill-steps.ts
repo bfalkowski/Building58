@@ -87,4 +87,9 @@ function runLine(text) {
   return out;
 }
 
-export { classify, skillOfPath, runLine, short, measure, SELF_REVIEW, owesVerify, put, bump };
+function typedOf(text) {
+  const m = COMMAND.exec(String(text || ''));
+  return m ? m[1] || m[2] : null;
+}
+
+export { typedOf, classify, skillOfPath, runLine, short, measure, SELF_REVIEW, owesVerify, put, bump };
