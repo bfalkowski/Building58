@@ -11,7 +11,9 @@
 // while the rung is on answers 409 rung_on, and a switch that is on when the rung is turned on goes off at the
 // next look, with a line in the log. Rungs 3 and 4 (the Lead) answer 409 not_built: the Lead's answers at its
 // heartbeat come with ticket 1607, and until then no source decides for them. Rung 5 uses Autopilot's own plan
-// (autopilot.wouldStart and autopilot.wouldMerge), which read and do nothing else.
+// (autopilot.wouldStart and autopilot.wouldMerge), which read and do nothing else. They are an approximation of
+// Autopilot: they skip the PM check, the hold for work left out of the PR and the last fresh gh read, so the
+// agreement is read as "close to Autopilot", not "exactly Autopilot".
 //
 // Each look (every Check every of Autopilot) for each channel with a switch on, for each active rung:
 //   1. record a decision for the ticket the rung would start next and each PR it would merge, once for each
