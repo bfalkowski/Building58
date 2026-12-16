@@ -231,7 +231,7 @@ async function main() {
     const t = r.tickets.find((x) => key(x.id) === key(args[0]));
     if (!t) { console.error('No ticket ' + args[0] + ' on this board. ticket.ts list shows the ids.'); return 1; }
     const blocker = (id) => { const b = r.tickets.find((x) => key(x.id) === key(id)); return b ? id + ' (' + b.status + ', «' + b.title + '»)' : id; };
-    const by = t.createdBy === 'you' ? 'the person' : !t.createdBy ? 'not recorded' : t.createdBy === 'GitHub' || / on GitHub$/.test(t.createdBy) ? t.createdBy : t.createdBy + ' (a session)';
+    const by = t.createdBy === 'you' ? 'the person' : !t.createdBy ? 'not recorded' : t.createdBy === 'GitHub' || /^\S+ on GitHub$/.test(t.createdBy) ? t.createdBy : t.createdBy + ' (a session)';
     console.log(t.id + '  ' + t.title);
     console.log('Status: ' + t.status + '. Priority: ' + t.priority + '. Filed by: ' + by + '.');
     if (t.issueUrl) console.log('Issue: ' + t.issueUrl);
