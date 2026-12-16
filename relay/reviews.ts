@@ -73,7 +73,7 @@
 // brief and no word of who asked, and counted like it. It is refused with 404 no_clone for a repo with no clone, 409
 // reviewing for a PR under review or waiting, 409 reviewed for a PR that has a review already, 409 closed for a PR
 // that is not open, and 409 limit when no review may start. It starts even with Review PRs automatically off, since
-// the person asked. A room at trust level 1 reviews it and never merges it: Autopilot merges only a task's PR.
+// the person asked. A room at trust level 1 reviews it and never merges it. Autopilot merges only a task's PR, and the relay's own revert PR of a red main (relay/autopilot.ts lookAtRevert).
 //
 // A follow-up on the same commit gives the reviewer the Dev's last reply: the last comment by the room's own
 // login that starts with the Dev mark (self in relay/pr-comments.ts), never one by another account.
