@@ -6,6 +6,10 @@
 //
 // While it is on, every RELAY_AUTOPILOT_TICK_MS (20 seconds):
 //   0. A task the person started gets only its Dev back, for a fix or a conflict (lookAtPersons), never a merge or a move.
+//   0b. The revert PR of a red main (relay/main-revert.ts, the PR in main-revert.json) has no task and no Dev. lookAtRevert asks
+//      for its review (reviews.startAny) and merges it while its base is red, when relay/main-revert-plan.ts mergeStep says
+//      so: a review that says merge on the head, a green pipeline, GitHub able to merge, and no CLAUDE.md, constitution,
+//      workflow or lint file. A review that asks for fixes, a red pipeline or a conflict is told once and left to the person.
 //   1. Each task's PR is read with gh pr view, and relay/autopilot-plan.ts says what to do with it:
 //      merge it, mark its task done, tell its Dev to merge main for a conflict (once more if a turn ends at
 //      the same head, then the person decides: askToMergeMain), bring back its Dev when
@@ -80,6 +84,8 @@ import * as mainCi from './main-ci.ts';
 import { redMain } from './needs-you-plan.ts';
 import * as mainRed from './main-red.ts';
 import * as mainRedPlan from './main-red-plan.ts';
+import * as mainRevert from './main-revert.ts';
+import * as revertPlan from './main-revert-plan.ts';
 import * as reviews from './reviews.ts';
 import * as selfReview from './self-review.ts';
 import * as mainMerge from './main-merge.ts';
@@ -506,6 +512,7 @@ async function look(channel) {
   for (const task of tasks.list(channel).filter(mineTask)) track(channel, task);
   const owedFirst = (t) => (t.bringBack ? t.bringBack.at : Infinity);
   for (const task of tasks.list(channel).filter((t) => t.pr && !mineTask(t) && t.state !== 'done' && t.state !== 'waiting_on_you' && !held(channel, t))) await lookAtPersons(channel, task);
+  for (const r of mainRevert.opened(channel)) await lookAtRevert(channel, r);
   const withPr = tasks.list(channel).filter((t) => t.pr && mineTask(t) && t.state !== 'done');
   for (const task of plan.lookOrder(withPr, await tickets.listAll(channel).catch(() => []), owedFirst)) {
     if (task.state === 'waiting_on_you') await handBackWhenClear(channel, task);
@@ -609,6 +616,36 @@ async function redMainGate(channel, task, pr) {
   const red = await mainRed.look(channel, main) || { url: main.run.url, workflow: main.run.workflow, at: main.run.at, tests: { names: [], files: [] } };
   const mine = (await tickets.listAll(channel).catch(() => [])).find((t) => t.id === task.ticket);
   return mainRedPlan.mergeGate(red, !!mine && mainRedPlan.fixes(mine, red), pr.statusCheckRollup);
+}
+async function lookAtRevert(channel, r) {
+  const pr = r.pr, rec = recOf(channel, pr);
+  if (rec.act === 'done' || tasks.list(channel).some((t) => t.pr === pr)) return;
+  let view, files;
+  try { view = await ghDoor.pr(pr, r.top); if (view.state === 'OPEN') files = await ghDoor.files(pr, view.headRefOid, r.top); } catch (e) { rec.why = 'gh could not read the revert PR: ' + e.message; return; }
+  if (view.state !== 'OPEN') { rec.act = 'done'; rec.why = 'The revert PR is ' + view.state.toLowerCase() + '.'; save(); return; }
+  if (!rec.verdicts.length) {
+    const [status, out] = await reviews.startAny(channel, { pr });
+    if (status >= 400 && out.error === 'reviewed' && !judging(rec)) { const why = 'Its review gave no verdict, so a person decides.'; rec.act = 'person'; rec.why = why; if (rec.told !== why) { rec.told = why; note(channel, 'The revert PR ' + number(pr) + ': ' + why); } save(); return; }
+  }
+  if (judging(rec)) { rec.act = 'wait'; rec.why = JUDGING; return; }
+  const own = setupFiles.ownRepo(r.top), ask = (p, ex?) => revertPlan.mergeStep({ pr: p, files, verdict: latest(rec), rounds: roundsOf(rec), maxRounds: MAX_ROUNDS(), own, exhibit: ex });
+  let d = ask(view);
+  if (d.act === 'merge') { const ex = await exhibitOf({ pr, repo: r.top }, view); if (ex !== undefined) d = ask(view, ex); }
+  rec.act = d.act; rec.why = d.why;
+  if (d.act === 'person') { if (rec.told !== d.why) { rec.told = d.why; note(channel, 'The revert PR ' + number(pr) + ': ' + d.why); } save(); return; }
+  if (d.act !== 'merge') { save(); return; }
+  const main = await mainCi.check(channel, r.top, r.base);
+  if (!main || main.state !== 'red') { rec.act = 'wait'; rec.why = 'Main is not red, so the revert PR waits for a person.'; save(); return; }
+  const c = chOf(channel);
+  if (c.merged >= MAX_MERGES_A_DAY()) { rec.act = 'wait'; rec.why = 'Ready to merge, but Autopilot has merged ' + MAX_MERGES_A_DAY() + ' PRs today, its limit.'; save(); return; }
+  const again = await ghDoor.pr(pr, r.top, { fresh: true, reserve: true }).catch(() => null);
+  if (!again || again.headRefOid !== view.headRefOid || ask(again, await exhibitOf({ pr, repo: r.top }, again)).act !== 'merge') { rec.act = 'wait'; rec.why = 'The revert PR changed as it was about to merge, so it gets a look first.'; save(); return; }
+  try { await gh(['pr', 'merge', pr, '--merge', '--match-head-commit', view.headRefOid], r.top); } catch (e) {
+    const now = await ghDoor.pr(pr, r.top, { fresh: true, reserve: true }).catch(() => null);
+    if (!now || now.state !== 'MERGED') { rec.act = 'wait'; rec.why = 'gh pr merge failed: ' + e.message; save(); return; }
+  }
+  rec.act = 'done'; rec.why = 'Autopilot merged the revert PR.'; rec.mergedHead = view.headRefOid; c.merged++; save();
+  note(channel, 'Merged the revert PR ' + number(pr) + ' of a red main: ' + d.why);
 }
 async function lookAt(channel, task) {
   const rec = recOf(channel, task.pr);
