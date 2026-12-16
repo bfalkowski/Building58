@@ -167,9 +167,9 @@ function briefing(task) {
   const skills = skillsModule;
   if (!task.skillSet) task.skillSet = skills.setName(task.worktree);
   const fix = skills.FIX_KINDS.includes(task.kind) ? skills.slash('dev', skills.TDD, { repo: task.worktree, set: task.skillSet, always: true, any: true }) : null;
-  const first = fix || skills.slash('dev', skills.IMPLEMENT, { repo: task.worktree, set: task.skillSet });
+  const first = fix || skills.start('dev', { repo: task.worktree, set: task.skillSet });
   const keep = fix ? ' Keep to the ticket. Run typechecking regularly, single test files regularly, and the full test suite once at the end. Once done, call the Skill tool with code-review on your own diff: the relay holds the review of your PR until you have.' : '';
-  const note = (task.baseNote ? ' ' + task.baseNote : '') + keep + skills.brief('dev', { repo: task.worktree, set: task.skillSet, started: first, without: fix ? skills.IMPLEMENT : undefined }) + rulesModule.brief();
+  const note = (task.baseNote ? ' ' + task.baseNote : '') + keep + skills.brief('dev', { repo: task.worktree, set: task.skillSet, started: first, without: fix ? skills.startOf('dev') : undefined }) + rulesModule.brief();
   const title = task.ticket ? ' Start the PR title with ' + task.ticket + ' and a colon, as in "' + task.ticket + ': ' + task.title + '".' : '';
   const lint = lintLine(task.worktree);
   const browserTests = ' Run only the browser test files you changed; CI runs the rest.';
