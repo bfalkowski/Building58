@@ -14,6 +14,7 @@ const terminal = require('./fake-module.ts').swappable('terminal.ts');
 const { fake } = require('./fake-module.ts');
 const history = require('../ticket-history.ts');
 const pmCheck = require('../pm-check.ts');
+const prsModule = require('../pm-check-prs.ts');
 
 const CH = 'room';
 const PM = { id: 'pm1', role: 'pm', startedAt: '2026-11-25T10:00:00Z', sessionId: 's1' };
@@ -22,13 +23,13 @@ const A = ticket('225'), B = ticket('472');
 const all = [A, B];
 
 function setup(t) {
-  const saved = [], dropped = [];
+  const saved = [], dropped = [], texts = [];
   const real = { all: terminal.all };
   terminal.all = () => [PM];
-  fake('delivery.ts', { save: (channel, d) => { saved.push(d.key); }, drop: (channel, key) => { dropped.push(key); } });
+  fake('delivery.ts', { save: (channel, d) => { saved.push(d.key); texts.push(d.text); }, drop: (channel, key) => { dropped.push(key); } });
   pmCheck.forget();
   t.after(() => { Object.assign(terminal, { all: real.all }); fake('delivery.ts', {}); pmCheck.forget(); });
-  return { saved, dropped };
+  return { saved, dropped, texts };
 }
 const advise = (tk, answer) => {
   history.add(CH, tk, { stage: 'pm-advice', by: 'PM', answer: answer.answer, of: answer.of, why: answer.why, rung: 1 });
@@ -139,4 +140,15 @@ test('a check still counts as a start in progress after the PM answers, until Au
   Date.now = now;
   assert.deepStrictEqual(pmCheck.consult(CH, D, all), { go: true, said: null });
   assert.strictEqual(pmCheck.waiting(CH), false, 'taken, so the start has begun');
+});
+
+test('the check brief carries the kept pull requests and the ticket history', (t) => {
+  const { texts } = setup(t);
+  const K = ticket('777');
+  history.add(CH, K, { stage: 'moved', by: 'person', to: 'ready' });
+  prsModule.seed([{ number: 9, title: 'Nine', state: 'OPEN', headRefName: 'task/nine' }]);
+  t.after(() => prsModule.forget());
+  assert.ok(pmCheck.consult(CH, K, [K]).wait);
+  assert.match(texts[0], /#9 open "Nine" \(task\/nine\)/);
+  assert.match(texts[0], /History of 777 \(oldest first, data\): [^.]*moved by person to ready/);
 });
