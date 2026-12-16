@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// The weekly security scan's two checks that no other tool does here (.github/workflows/security.yml, ticket 1453).
+// The weekly security scan's two checks that no other tool does here (the Security scan workflow, ticket 1453).
 // The secret scan of the files and the history is .githooks/check-secrets.js (--all, --history).
 //
 //   bun relay/security-scan.ts workflows [folder]   checks each .yml in .github/workflows, or in the folder

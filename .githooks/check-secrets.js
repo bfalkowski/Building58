@@ -6,7 +6,7 @@
 // edits not yet committed count. It skips binary files. A secret already on main, or one from before
 // the check existed, is found. CI's Secret scan job runs it.
 // With --history, it reads every line any commit on any branch ever added, so a key that was committed and
-// later removed is found. The weekly security scan runs it (.github/workflows/security.yml).
+// later removed is found. The weekly security scan runs it (the Security scan workflow).
 // It never prints the value it found, so the secret does not end up in a terminal or a log.
 // A false alarm: put "secret-check: allow" on that line. Skip it once: git commit --no-verify.
 import fs from 'fs';
