@@ -99,6 +99,8 @@ import * as nudge from './nudge.ts';
 import { BUILDING } from './building-states.ts';
 import { holdOf, unpushedIn, changesWorkflows, UNPUSHED } from './merge-hold.ts';
 import * as runs from './autopilot-runs.ts';
+import * as stopReason from './stop-reason.ts';
+import * as seatSteps from './seat-steps.ts';
 import * as pushHold from './push-hold.ts';
 import * as baseRefOf from './base-ref.ts';
 import * as pipeline from './pipeline.ts';
@@ -156,9 +158,14 @@ hooks.taskRemoved((channel, task) => {
   const run = track(channel, task);
   if (run && runs.keepMoves(run, task)) save();
 });
-function handRun(channel, task, reason) {
+function stopOf(t) {
+  if (!t) return undefined;
+  const file = seatSteps.fileOf(t.cwd, t.sessionId, process.env.CLAUDE_CONFIG_DIR);
+  return stopReason.classify({ output: t.tail, transcript: stopReason.transcriptText(file), exited: !!t.exited, exitCode: t.exitCode }) || undefined;
+}
+function handRun(channel, task, reason, stop?) {
   const run = runOf(channel, task);
-  if (run) runs.hand(run, reason, Date.now());
+  if (run) runs.hand(run, reason, Date.now(), stop);
   nudge.forget(channel, chOf(channel), task);
   save();
 }
@@ -889,10 +896,10 @@ async function mergedYet(channel, task) {
   try { pr = await ghDoor.pr(task.pr, task.repo); } catch (e) { return; }
   if (pr.state === 'MERGED') markDone(channel, task);
 }
-function handOver(channel, task, rec, why, reason, head?) {
+function handOver(channel, task, rec, why, reason, head?, stop?) {
   if (task.bringBack) { delete task.bringBack; tasks.save(); }
   rec.handedOver = why; rec.handedOverAt = new Date().toISOString(); rec.handedReason = reason; rec.handedOverHead = head || null; save();
-  handRun(channel, task, reason);
+  handRun(channel, task, reason, stop);
   if (reason === 'main-kept-moving' || reason === 'conflict-dropped') {
     const fix = reason === 'main-kept-moving' ? 'Main kept moving: the Dev merged ' + plan.baseOf(task) + ' as asked and the PR conflicted again.' : 'Conflict dropped: the Dev did not merge ' + plan.baseOf(task) + ' after two asks.';
     jams.record(channel, { kind: 'handed-over', fix: fix + ' Reason ' + reason + '.', ticket: task.ticket, pr: task.pr, by: 'autopilot' });
@@ -1041,8 +1048,8 @@ function stalled(channel) {
     const why = onMain ? nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now()).replace(/^./, (x) => x.toUpperCase()) + '.' : (rec || task.pr ? plan.nothingMoved(Math.round(STALL_MS() / 60000), rec && rec.why) : 'Nothing moved it for ' + Math.round(STALL_MS() / 60000) + ' minutes: ' + nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now()) + '.') + idleWhy;
     const c = chOf(channel);
     (c.stuck || (c.stuck = {}))[task.id] = { stall: true, onMain, forReview: !!task.pr && why.includes('(' + plan.WAITS_FOR_REVIEW + ')'), sessionId: dev ? dev.sessionId : null, from: task.state, pr: task.pr || null, at: new Date().toISOString() };
-    if (rec) handOver(channel, task, rec, why, 'stalled');
-    else { handRun(channel, task, 'stalled'); tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why); }
+    if (rec) handOver(channel, task, rec, why, 'stalled', undefined, stopOf(dev));
+    else { handRun(channel, task, 'stalled', stopOf(dev)); tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why); }
   }
 }
 const stuckSince = new Map();
@@ -1083,8 +1090,9 @@ function park(channel, task, rec, on) {
   const c = chOf(channel);
   (c.stuck || (c.stuck = {}))[task.id] = { sessionId: on.t.sessionId, from: task.state, brief: !!on.brief, at: new Date().toISOString() };
   const reason = on.brief ? 'reviewer-not-started' : on.silent ? 'silent' : 'question';
-  if (rec) handOver(channel, task, rec, why, reason);
-  else { handRun(channel, task, reason); tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why); }
+  const stop = on.silent ? stopOf(on.t) : undefined;
+  if (rec) handOver(channel, task, rec, why, reason, undefined, stop);
+  else { handRun(channel, task, reason, stop); tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why); }
 }
 function movedAgain(channel) {
   const c = chOf(channel);

@@ -192,7 +192,7 @@ const SCHEMAS = {
     merged: obj({ days: list(obj({ day: S(), autopilot: N(), person: N() }, ['day', 'autopilot', 'person'])) }, ['days']),
     perTicket: obj({ parts: { type: 'object' }, medianMinutes: orNull(N()), tickets: list(obj({ ticket: orNull(S()), mergedAt: S(), minutes: N(), parts: { type: 'object' } }, ['mergedAt', 'minutes', 'parts'])) }, ['tickets']),
     where: obj({ parts: { type: 'object' }, minutes: { type: 'object' } }, ['minutes']),
-    outcomes: obj({ counts: { type: 'object' }, reasons: { type: 'object' } }, ['counts', 'reasons']),
+    outcomes: obj({ counts: { type: 'object' }, reasons: { type: 'object' }, stops: list(obj({ kind: S(), label: S(), retry: { type: 'boolean' }, count: N() }, ['kind', 'label', 'retry', 'count'])) }, ['counts', 'reasons', 'stops']),
     stalls: obj({ kinds: list(obj({ kind: S(), label: S(), count: N(), hours: N(), detected: obj({ count: N(), hours: N() }, ['count', 'hours']), hand: obj({ count: N(), hours: N() }, ['count', 'hours']) }, ['kind', 'count', 'hours', 'detected', 'hand'])) }, ['kinds']),
     waits: obj({ reasons: { type: 'object' }, days: list({ type: 'object' }), items: list(obj({ at: S(), minutes: N(), reason: S() }, ['at', 'minutes', 'reason'])) }, ['days', 'items']),
     rounds: obj({ prs: list(obj({ rounds: S(), count: N() }, ['rounds', 'count'])) }, ['prs']),

@@ -7582,11 +7582,39 @@
               },
               "reasons": {
                 "type": "object"
+              },
+              "stops": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "boolean"
+                    },
+                    "count": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "label",
+                    "retry",
+                    "count"
+                  ],
+                  "additionalProperties": true
+                }
               }
             },
             "required": [
               "counts",
-              "reasons"
+              "reasons",
+              "stops"
             ],
             "additionalProperties": true
           },
