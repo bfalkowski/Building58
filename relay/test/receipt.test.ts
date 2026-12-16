@@ -134,7 +134,8 @@ test('a Dev started from a task has a receipt: its brief parts load once deliver
   assert.strictEqual(got.status, 200);
   const r = got.body.receipt;
   assert.strictEqual(r.role, 'dev');
-  assert.ok(r.model && 'claudeVersion' in r);
+  assert.ok(r.model);
+  await until(async () => (await R.call('GET', '/terminals/' + id + '/receipt')).body.receipt.claudeVersion === '2.1.330', 'the Claude Code version');
   const by = (kind) => r.parts.filter((p) => p.kind === kind);
   assert.strictEqual(by('settings').length, 1);
   assert.strictEqual(by('settings')[0].how, 'settings');
