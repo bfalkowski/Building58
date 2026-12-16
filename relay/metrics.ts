@@ -249,4 +249,10 @@ async function movesWithin(channel) {
 
 const improvingOf = (channel, now) => improving.view(progress, channel, now);
 
-export { oomKills, improvingOf, handle, start, notePm, noteRefused, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };
+function noteAsk(ticket, session, tokens, models) {
+  const changed = plan.noteAsk(store, ticket, session, Date.now(), tokens, models);
+  if (changed) save();
+  return changed;
+}
+const asksOn = (ticket) => plan.asksOf(store, ticket);
+export { noteAsk, asksOn, oomKills, improvingOf, handle, start, notePm, noteRefused, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };

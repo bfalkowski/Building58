@@ -30,6 +30,7 @@ function tokenReaches(agent, method, rest, seat?) {
     (!proposer && agent.role !== 'reviewer' && !agent.reviewOf && method === 'POST' && /^\/tickets\/[\w-]{1,64}\/propose$/.test(rest)) ||
     (agent.role === 'pm' && method === 'POST' && /^\/tickets\/[\w-]{1,64}\/advice$/.test(rest)) ||
     (!proposer && method === 'POST' && /^\/tickets\/[\w-]{1,64}\/note$/.test(rest)) ||
+    (!proposer && agent.role !== 'reviewer' && !agent.reviewOf && method === 'POST' && /^\/tickets\/[\w-]{1,64}\/ask$/.test(rest)) ||
     (agent.lead && method === 'POST' && rest === '/reviews/lead') ||
     (agent.lead && method === 'POST' && rest === '/autopilot/fix') ||
     (agent.lead && agent.merge && method === 'POST' && rest === '/merge') ||

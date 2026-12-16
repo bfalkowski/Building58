@@ -148,6 +148,13 @@
  },
  {
   "section": "routes",
+  "name": "askTicketSession",
+  "method": "POST",
+  "path": "/channels/{channel}/tickets/{id}/ask",
+  "about": "{\"question\"}: puts one question, up to 1000 characters, to the earlier session on a ticket. The relay forks the newest Dev session the ticket's history holds (claude --fork-session --resume, in the folder that Dev worked in), read only: the fork gets Read, Grep and Glob and nothing else, and the original session is not changed. Its answer goes on the ticket as a note, cut to 1500 characters and cleaned of control and hidden characters. The answer is the ticket, as for a note. A ticket takes 3 asks, counted when the fork starts whether or not it answers, and each is a row in spend (role ask, with the fork's tokens): 409 asks_full after that. 409 no_session when the ticket has no earlier session, or its folder or transcript is gone; 409 asking while an ask on the ticket still runs; 409 notes_full when the ticket has no room for a note, before anything is asked; 502 no_answer when the fork gave none. Any session's token can send it, except the COO's, the security officer's, a reviewer's and the manager's."
+ },
+ {
+  "section": "routes",
   "name": "editTicket",
   "method": "POST",
   "path": "/channels/{channel}/tickets/{id}/edit",
