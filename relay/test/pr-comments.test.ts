@@ -419,3 +419,79 @@ test('with no login from gh, no item is the room\'s own, so a Dev mark with the 
   await until(() => calls() >= n + 2, 'two more checks of the PR');
   assert.ok(!(await o.get(task.id)).history.some((h) => /waits on the person/.test(h.note || '')));
 });
+
+test('news is read again just before it is typed, and what was settled meanwhile is left out', async (t) => {
+  const o = await office(t, { RELAY_WIP_LIMIT: '8' });
+  const thread = (id, over?) => Object.assign({ isResolved: false, isOutdated: false, comments: { nodes: [{ databaseId: id }] } }, over || {});
+  const inline = (n, id) => ({ id, html_url: o.pr(n) + '#discussion_r' + id, body: 'Look.' });
+  const answer = (extra) => writeAnswers(o.ghDir, JSON.stringify({ api: o.api, ...extra }));
+  const route = (n) => 'repos/o/r/pulls/' + n + '/comments';
+  const busy = async (task) => o.R.hook({ hook_event_name: 'UserPromptSubmit', session_id: task.owner.sessionId.slice(0, 12) });
+  const lines = (task) => task.history.filter((h) => h.type === 'review').map((h) => h.note);
+  const pendingOf = async (task, n) => until(async () => { const r = (await o.get(task.id)).reviews; return r && r.pending && r.pending.count === n; }, 'pending ' + n);
+
+  await t.test('a link whose thread was resolved while the Dev was busy is not in the message, and one still open is', async () => {
+    const task = await o.withPr('Two threads', 20);
+    await busy(task);
+    o.api[route(20)] = [inline(20, 501), inline(20, 502)];
+    answer({ threads: [thread(501), thread(502)] });
+    await pendingOf(task, 2);
+    answer({ threads: [thread(501, { isResolved: true }), thread(502)] });
+    await o.R.hook({ hook_event_name: 'Stop', session_id: task.owner.sessionId.slice(0, 12) });
+    await until(async () => (await o.told(task)).length === 1, 'the Dev to be told');
+    const screen = await o.R.screen(task.worker.terminal);
+    assert.match(screen, /1 new comment, at https:\/\/github\.com\/o\/r\/pull\/20#discussion_r502\. /);
+    assert.doesNotMatch(screen, /discussion_r501/);
+    await until(() => o.posted().some((x) => /about 1 new comment: \S+#discussion_r502\./.test(x)), 'the PR told with the count that remains');
+    assert.ok(lines(await o.get(task.id)).some((n) => /Left 1 of the comments out/.test(n)));
+  });
+
+  await t.test('an outdated thread and a deleted inline comment are dropped, an issue comment that is gone too', async () => {
+    const task = await o.withPr('Gone', 21);
+    await busy(task);
+    o.api[route(21)] = [inline(21, 601), inline(21, 602)];
+    o.issue(21).push(at(21, 603, '2099-01-01T00:00:00Z'), at(21, 604, '2099-01-01T00:00:00Z'));
+    answer({ threads: [thread(601, { isOutdated: true }), thread(602)] });
+    await pendingOf(task, 4);
+    answer({ threads: [thread(601, { isOutdated: true })], failApi: { 'repos/o/r/issues/comments/603': 'gh: Not Found (HTTP 404)' } });
+    await o.R.hook({ hook_event_name: 'Stop', session_id: task.owner.sessionId.slice(0, 12) });
+    await until(async () => (await o.told(task)).length === 1, 'the Dev to be told');
+    const screen = await o.R.screen(task.worker.terminal);
+    assert.match(screen, /1 new comment, at https:\/\/github\.com\/o\/r\/pull\/21#issuecomment-604\. /);
+    assert.doesNotMatch(screen, /r601|r602|issuecomment-603/);
+  });
+
+  await t.test('when every link drops, nothing is typed, pending is cleared and the record says so', async () => {
+    const task = await o.withPr('All settled', 22);
+    await busy(task);
+    o.api[route(22)] = [inline(22, 701)];
+    answer({ threads: [thread(701)] });
+    await pendingOf(task, 1);
+    const before = o.posted().length;
+    answer({ threads: [thread(701, { isResolved: true })] });
+    await o.R.hook({ hook_event_name: 'Stop', session_id: task.owner.sessionId.slice(0, 12) });
+    await until(async () => { const r = (await o.get(task.id)).reviews; return r && r.pending === null; }, 'pending cleared');
+    await sleep(1500);
+    assert.strictEqual((await o.told(task)).length, 0, 'nothing typed');
+    const now = await o.get(task.id);
+    assert.ok(lines(now).some((n) => /resolved or deleted before the Dev was told/.test(n)), JSON.stringify(lines(now)));
+    assert.ok(!lines(now).some((n) => /^Told the Dev/.test(n)));
+    assert.strictEqual(o.posted().length, before, 'the PR is not told');
+    assert.ok(!now.reviews.owesPost);
+  });
+
+  await t.test('a failed read sends the message as it stands and logs one line', async () => {
+    const task = await o.withPr('Read fails', 23);
+    await busy(task);
+    o.api[route(23)] = [inline(23, 801), inline(23, 802)];
+    answer({ threads: [thread(801), thread(802)] });
+    await pendingOf(task, 2);
+    answer({ failApi: { graphql: 'gh: boom' } });
+    await o.R.hook({ hook_event_name: 'Stop', session_id: task.owner.sessionId.slice(0, 12) });
+    await until(async () => (await o.told(task)).length === 1, 'the Dev to be told');
+    assert.match(await o.R.screen(task.worker.terminal), /2 new comments, at /);
+    const said = o.R.output().split('\n').filter((l) => /again before telling the Dev/.test(l));
+    assert.strictEqual(said.length, 1, said.join('\n'));
+    assert.match(said[0], /pull\/23.*gh: boom/);
+  });
+});
