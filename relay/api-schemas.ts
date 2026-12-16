@@ -247,6 +247,7 @@ const SCHEMAS = {
   Event: obj({ rseq: N({ description: 'The relay\'s number for it, for ?since=.' }), receivedAt: S(), type: S() }, ['rseq', 'type']),
   EventList: okWith({ channel: S(), events: list(ref('Event')), lastEventSeq: N() }, ['events', 'lastEventSeq']),
   Verdict: obj({ kind: S({ enum: ['merge', 'fix'] }) }, ['kind'], { examples: [{ kind: 'merge' }] }),
+  StartReview: obj({ pr: S({ description: 'A PR link, https://github.com/owner/repo/pull/1, of an open PR of a repo the room has a clone of.' }) }, ['pr'], { examples: [{ pr: 'https://github.com/acme/widgets/pull/42' }] }),
   MergeRequest: obj({ pr: S({ description: 'The PR number or link.' }), why: S({ description: 'One line on why this PR merges now.' }) }, ['pr', 'why'], { examples: [{ pr: '7', why: 'Reviewed, green, no hold.' }] })
 };
 
@@ -261,6 +262,7 @@ const REQUESTS = {
   'POST /commands': 'Command',
   'POST /autopilot/verdict': 'Verdict',
   'POST /merge': 'MergeRequest',
+  'POST /reviews/start': 'StartReview',
   'POST /jams': 'NewJam',
   'POST /lessons': 'NewLesson',
   'PATCH /lessons/{id}': 'LessonChange'
