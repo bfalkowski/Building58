@@ -6,7 +6,7 @@
 // then held, never killed. Timers that only read GitHub keep running.
 //
 //   GET /pause              { paused, since, until, why, reason, now }                       why is person, usage-limit or sign-in
-//   POST /pause             { until?, now? }  pauses; until is a time such as 18:00, now sends Esc to each working session
+//   POST /pause             { until?, now? }  pauses; until is a full ISO time with an offset (the page sends one in the person's zone), or a plain 18:00 read on the relay's clock, now sends Esc to each working session
 //   POST /resume            resumes; the held messages go in, once each, in the order they were saved
 //
 // Only the person pauses or resumes: a session's token gets 401. The state is kept in pause.json in the
