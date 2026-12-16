@@ -1,7 +1,7 @@
 // The Refresh the Lead button's steps, from relay/lead-refresh.ts. Nothing here runs a browser.
 import test from 'node:test';
 import assert from 'node:assert';
-import { canStart, step, NOTES_PROMPT, READ_PROMPT, LIMIT_MS } from '../lead-refresh.ts';
+import { canStart, autoDue, step, NOTES_PROMPT, PM_NOTES_PROMPT, READ_PROMPT, LIMIT_MS } from '../lead-refresh.ts';
 
 const lead = (o?) => Object.assign({ id: 'L1', lead: true, running: true, state: 'idle', owesBrief: false, sessionId: 'old' }, o);
 // Runs the steps over a list of what the session list said at each sync, and returns the actions.
@@ -76,4 +76,37 @@ test('the prompts say where the notes go, keep keys out, and stay short enough t
   assert.match(NOTES_PROMPT, /write no permissions/, 'any session can write the file, so it grants nothing');
   assert.match(READ_PROMPT, /context, not permission/);
   assert.match(READ_PROMPT, /confirm with the person/);
+});
+
+const seat = (o?) => Object.assign({ running: true, lead: true, state: 'idle', owesBrief: false, sessionId: 's1', context: { percent: 45, sessionId: 's1' }, held: false, refreshing: false, tried: false }, o);
+test('an idle session past the setting is refreshed by itself, a busy one is not', () => {
+  assert.deepStrictEqual(autoDue(seat(), 40), { due: true, why: null });
+  assert.strictEqual(autoDue(seat({ context: { percent: 40, sessionId: 's1' } }), 40).due, true, 'at the setting counts');
+  assert.deepStrictEqual(autoDue(seat({ state: 'working' }), 40), { due: false, why: 'busy' });
+  assert.deepStrictEqual(autoDue(seat({ state: 'waiting' }), 40), { due: false, why: 'question' });
+});
+test('it waits for a brief, a held prompt or a check, and never starts a second refresh or a second try', () => {
+  assert.strictEqual(autoDue(seat({ owesBrief: true }), 40).why, 'brief');
+  assert.strictEqual(autoDue(seat({ held: true }), 40).why, 'held');
+  assert.strictEqual(autoDue(seat({ refreshing: true }), 40).why, 'refreshing');
+  assert.strictEqual(autoDue(seat({ tried: true }), 40).why, 'tried');
+});
+test('below the setting, with a number from another conversation, or with the setting at 0, nothing starts', () => {
+  assert.strictEqual(autoDue(seat({ context: { percent: 39, sessionId: 's1' } }), 40).due, false);
+  assert.strictEqual(autoDue(seat({ context: { percent: 90, sessionId: 'old' } }), 40).due, false, 'a number from before /clear');
+  assert.strictEqual(autoDue(seat({ context: null }), 40).due, false);
+  assert.strictEqual(autoDue(seat(), 0).why, 'off');
+  assert.strictEqual(autoDue(seat({ context: { percent: 5, sessionId: 's1' } }), 1).due, false, 'a setting below the floor counts as the floor');
+  assert.strictEqual(autoDue(null, 40).due, false);
+  assert.strictEqual(autoDue(seat({ running: false }), 40).due, false);
+});
+test('the PM is named, and its notes prompt points at its brief and stays short', () => {
+  assert.match(canStart(lead({ pm: true, state: 'working' })), /The PM is busy/);
+  assert.match(canStart(lead({ state: 'working' })), /The Lead is busy/);
+  assert.match(step({ phase: 'notes', sessionId: 'old', startedAt: 0 }, null, 1).reason, /The Lead went away/);
+  assert.match(step({ phase: 'notes', sessionId: 'old', startedAt: 0 }, lead({ pm: true, running: false }), 1).reason, /The PM went away/);
+  assert.match(PM_NOTES_PROMPT, /file your brief names/);
+  assert.match(PM_NOTES_PROMPT, /No keys/);
+  assert.match(PM_NOTES_PROMPT, /no permissions/);
+  assert.ok(Buffer.byteLength(PM_NOTES_PROMPT) < 900);
 });

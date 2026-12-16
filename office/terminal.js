@@ -729,7 +729,7 @@
   }
   const refreshBtn = document.createElement('button');
   refreshBtn.type = 'button'; refreshBtn.className = 'btn'; refreshBtn.id = 'cc-lead-refresh'; refreshBtn.textContent = 'Refresh the Lead';
-  settingRow('set-lead', [refreshBtn], 'Use this when the Lead has run a long time and becomes slow or forgets things. The Lead writes notes about its work. Then the relay clears its conversation, and the Lead reads its notes again. It stays the Lead and keeps its permissions.');
+  settingRow('set-lead', [refreshBtn], 'Use this when the Lead has run a long time and becomes slow or forgets things. The Lead writes notes about its work. Then the relay clears its conversation, and the Lead reads its notes again. It stays the Lead and keeps its permissions. The relay does the same by itself, for the Lead and the PM, when one is idle with no question up and its context has passed Refresh the Lead and the PM when idle at (Settings, Roles, 40% unless you change it; 0 turns it off).');
   const REFRESH_SAYS = { notes: 'The Lead is writing its handoff notes.', clear: 'Notes written. The Lead\'s conversation is cleared, and it gets its brief again.' };
   let refreshSaid = null, refreshNoteSeen = null;
   function drawRefresh(lead) {

@@ -6,6 +6,7 @@
 // to wait, until the PM answers with ticket.ts advise (relay/tickets.ts calls answered), or until
 // pmCheckMinutes pass, or the PM goes. The check never blocks the room: with no PM, no answer in time, or
 // PM trust at Off, the answer is go, and the line in `said` tells why.
+import * as hooks from './hooks.ts';
 import * as history from './ticket-history.ts';
 import { checkBrief } from './pm-check-brief.ts';
 import * as config from './config.ts';
@@ -126,5 +127,7 @@ const prefer = (channel) => preferred.get(channel) || null;
 const clearPrefer = (channel) => { preferred.delete(channel); };
 const waiting = (channel) => [...asked].some(([k, p]) => k.startsWith(channel + '/') && (p.answer ? autopilotModule.isOn(channel) && Date.now() - Date.parse(p.answeredAt) < limitMs() : Date.now() - p.askedAt < limitMs()));
 const forget = () => { asked.clear(); chains.clear(); preferred.clear(); held.clear(); redirected.clear(); prs.forget(); };
+
+hooks.refreshHolds((t) => t.role === 'pm' && waiting(t.channel));
 
 export { consult, answered, takeHeld, prefer, clearPrefer, waiting, seat, forget };

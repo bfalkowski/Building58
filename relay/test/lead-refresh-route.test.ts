@@ -2,7 +2,7 @@
 // relay's safe typing, and only once the Lead's turn has ended, as its hooks say.
 import test from 'node:test';
 import assert from 'node:assert';
-import { relay, makeRepo, sleep, until } from './helpers.ts';
+import { relay, makeRepo, sleep, until, sessionToken } from './helpers.ts';
 
 const BRIEF = 'GOT[You are the Lead of this room.', NOTES = 'GOT[Your conversation is about to be cleared', CLEAR = 'GOT[/clear]', READ = 'GOT[You were just cleared';
 const count = (text, what) => text.split(what).length - 1;
@@ -197,5 +197,40 @@ test('Refresh the Lead types a brief the Lead still owes, and says why when it c
     assert.strictEqual(l.refresh, null, 'no refresh runs');
     assert.ok(!(await R.screen(a.id)).includes(NOTES), 'no notes prompt');
     assert.strictEqual(count(await R.screen(a.id), BRIEF), 1, 'typed once');
+  });
+});
+
+test('the relay refreshes an idle Lead past the setting, and never a busy one', async (t) => {
+  const R = await relay();
+  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
+  const repo = makeRepo(R.home);
+  const a = (await R.call('POST', '/terminals', { cwd: repo })).body;
+  const hook = (event, sid) => R.hook({ hook_event_name: event, session_id: sid.slice(0, 12) });
+  const lead = async () => (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === a.id);
+  await R.call('POST', '/terminals/lead', { terminal: a.id });
+  await until(async () => (await R.screen(a.id)).includes(BRIEF), 'the brief');
+  await hook('UserPromptSubmit', a.sessionId); await hook('Stop', a.sessionId); await sleep(3200);
+  const token = await until(() => { try { return sessionToken(a.sessionId); } catch (e) { return null; } }, 'the Lead\'s token');
+  const reading = (percent) => fetch(R.base + '/terminals/context', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Office-Token': token }, body: JSON.stringify({ session_id: a.sessionId, percent, size: 200000 }) });
+
+  await t.test('below the setting, nothing happens', async () => {
+    assert.strictEqual((await reading(30)).status, 200);
+    await hook('Stop', a.sessionId); await sleep(500);
+    assert.strictEqual((await lead()).refresh, null);
+    assert.ok(!(await R.screen(a.id)).includes(NOTES));
+  });
+  await t.test('past the setting but in a turn, nothing happens', async () => {
+    await hook('UserPromptSubmit', a.sessionId);
+    assert.strictEqual((await reading(55)).status, 200);
+    await sleep(500);
+    assert.strictEqual((await lead()).refresh, null);
+    assert.ok(!(await R.screen(a.id)).includes(NOTES));
+  });
+  await t.test('when the turn ends, the idle Lead is refreshed: its notes first', async () => {
+    await sleep(1600);
+    await hook('Stop', a.sessionId);
+    await until(async () => (await R.screen(a.id)).includes(NOTES), 'the notes prompt');
+    assert.strictEqual((await lead()).refresh, 'notes');
+    await until(() => /Refresh the Lead: it is idle with 55% of its context used, past 40%/.test(R.output()), 'the relay to say why');
   });
 });
