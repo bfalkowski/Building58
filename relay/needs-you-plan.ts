@@ -36,6 +36,7 @@
 // { id, what, message, inMs }, where message is what GitHub said and inMs is the time to the next try.
 // leadStuck is the items the Lead named on three passes in a row without acting: { item, why, passes }.
 // triage is the tickets in Triage: [{ id, title }] (relay/tickets.ts triagedOf).
+// ready is { count, merges }: the tickets in Ready (relay/tickets.ts readyCountOf) and the PRs merged in the last 7 days (relay/needs-you.ts).
 // flakes is the PRs that failed a known flaky test again after the relay reran it once: { pr, checks, ticket } (relay/flake.ts).
 //
 // One rule for each kind. A session gives at most one item, and so does a task. A task whose Dev already has an
@@ -79,6 +80,8 @@
 //   triage-full  Triage holds 20 or more tickets: one line with the count, shown in place of the triage line, until fewer wait
 //   triage       tickets wait in Triage for the person: one line, naming the ticket when one waits and giving the count
 //                when several do, with the next step: approve, or ask the PM to change them
+//   ready-full   Ready holds more than 100 tickets: one line with the count and the days of work at the pace of the last 7 days of
+//                merges, linking to the Board's Ready column, until 100 or fewer wait
 //   stuck        the relay told a session something, and no turn began after it
 //   stuck-job    a job of a session with no CPU and no new output for 30 minutes (relay/jobs.ts): the line has an
 //                End it button, which ends that one process and not the session (relay/stuck-jobs.ts)
@@ -88,16 +91,17 @@
 //   prompt       an idle Dev on a task in Building or Changes requested with no PR, unless it has just started or
 //                the relay still has a continue prompt for it; or an idle PM that relay/stuck-watch.ts holds as left idle
 //   gone         a task in Building or Changes requested with no PR whose session has ended
-// link says what the page opens: { terminal } for a session, { url } for a PR, { ticket } for a Board card,
+// link says what the page opens: { terminal } for a session, { column } for a Board column, { url } for a PR, { ticket } for a Board card,
 // and { stop } for another relay, its pid, which the page's Stop button stops. A hand-over whose Dev says a finding
 // is a bug also has { fix }, its task's id, which the page's Fix it button sends to POST /autopilot/fix. A merged line has
 // { done }, its task's id, which the page's Done button sends to POST /tasks/<id>/move with { to: 'done' }.
 import { oneLine, keepLines } from './clean.ts';
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
+const READY_WARN = 100;
 const BUSY = ['working', 'quiet', 'job'];
 const PERMISSION = /permission/i;
 
@@ -270,6 +274,12 @@ function listOf(input) {
   } else if (triage.length) {
     const one = triage.length === 1, id = String(triage[0].id);
     items.push({ kind: 'triage', who: 'the PM', terminal: null, task: null, ticket: id, pr: null, line: one ? 'Approve ' + id + ', or ask the PM to change it.' : 'Approve the ' + triage.length + ' tickets in Triage, or ask the PM to change them. The first is ' + id + '.', link: { ticket: id }, id: 'triage' });
+  }
+  const ready = (input && input.ready) || {}, readyCount = Math.floor(Number(ready.count)) || 0, merges = Math.floor(Number(ready.merges)) || 0;
+  if (readyCount > READY_WARN) {
+    const days = Math.max(1, Math.round(readyCount * 7 / merges));
+    const pace = merges > 0 ? ', about ' + days + (days === 1 ? ' day' : ' days') + ' of work at this week\'s pace' : ', and nothing merged in the last 7 days';
+    items.push({ kind: 'ready-full', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: 'Ready has ' + readyCount + ' approved tickets' + pace + '.', link: { column: 'ready' }, id: 'ready' });
   }
   const mem = memoryItem(input && input.oomKills, input && input.memory);
   if (mem) items.push(mem);

@@ -544,6 +544,7 @@ function open(options) {
     triaged(project) {
       return [...cacheOf(project).tickets.values()].filter((t) => t.status === 'triage').sort((a, b) => Number(a.id) - Number(b.id)).map((t) => ({ id: t.id, title: t.title }));
     },
+    readyCount(project) { return [...cacheOf(project).tickets.values()].filter((t) => t.status === 'ready').length; },
     changedTickets(project) {
       return [...cacheOf(project).tickets.values()].filter((t) => t.changedOnGitHub).sort((a, b) => Number(a.id) - Number(b.id)).map((t) => ({ id: t.id, title: t.title, fields: t.changedOnGitHub.fields.slice() }));
     },

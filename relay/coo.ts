@@ -30,6 +30,7 @@ import { livenessOf } from './liveness.ts';
 import * as stuckLog from './stuck.ts';
 import * as skillsModule from './skills.ts';
 import crypto from 'crypto';
+import { mergedAtOf } from './merged-at.ts';
 
 const FILE = state.file('coo.json', 'RELAY_COO_FILE');
 const GRACE = () => config.get('cooGraceSeconds') * 1000;
@@ -157,12 +158,6 @@ function timeInStates(task, now) {
   }
   if (state !== 'done') out[state] = (out[state] || 0) + minutes(since, now);
   return out;
-}
-const doneAt = (task) => { const h = (task.history || []).find((x) => x.type === 'moved' && x.to === 'done'); return h ? h.at : null; };
-function mergedAtOf(task) {
-  const m = (task.history || []).find((x) => x.type === 'merged' && x.pr === task.pr);
-  if (m) return m.at;
-  return task.pr && task.state === 'done' ? doneAt(task) : null;
 }
 function minutesCovered(list, from, to) {
   const spans = list.map((x) => [Math.max(Date.parse(x.at), from), Math.min(Date.parse(x.endedAt), to)]).filter(([a, b]) => b > a).sort((p, q) => p[0] - q[0]);

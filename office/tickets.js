@@ -199,6 +199,11 @@
     foundTimer = setTimeout(() => { section.querySelectorAll('[data-found]').forEach((x) => { delete x.dataset.found; }); }, FOUND_MS);
   }
   window.addEventListener('office:ticket', (ev) => showTicket(ev.detail));
+  window.addEventListener('office:column', (ev) => {
+    if (window.officeFold) window.officeFold.open('board');
+    const col = section.querySelector('[data-col="' + CSS.escape(String(ev instanceof CustomEvent ? ev.detail.id : '')) + '"]');
+    (col || section).scrollIntoView({ block: 'nearest', inline: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
   const orderedNote = (t) => (t.orderedBy ? (t.orderedWhat === 'place' ? 'place' : 'priority') + ' set by ' + (t.orderedBy === 'PM' ? 'the PM' : t.orderedBy === 'Lead' ? 'the Lead' : 'you') : '');
   function startedNote(t) {
     if (!t.task || t.task.by !== 'Lead') return '';
