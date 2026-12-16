@@ -8,11 +8,15 @@
 // is fsynced, so a power loss leaves the old file or the new one, never an empty one. A new folder is 0700.
 // It throws when the save fails: the caller says what could not be saved.
 // write: the same for text that is not JSON.
-// Store: the interface callers and tests are given: load, save, write and secure, as above. files() is the store
-// that keeps the JSON files, and the only one so far. The exports load, save, write and secure pass to the store in
+// read: the text of a JSON-lines log (one JSON value a line), or null when there is none. append: one line added to a log
+// (the folder is made 0700, the file is 0600). A log is read once at start and appended to after, as lessons.jsonl and
+// shadow.jsonl are. hook-queue.jsonl is not: a hook writes it while the relay is down, so it stays a file.
+// Store: the interface callers and tests are given: load, save, write, secure, read and append, as above. files() is the store
+// that keeps the JSON files, the default. relay/store-postgres.ts is the other, chosen at start by relay/store-start.ts (RELAY_STORE=postgres,
+// see state.ts for how to switch). The exports load, save, write, secure, read and append pass to the store in
 // use. inUse() gives the store in use, and use(store) puts another in its place; a test relay counts its saves by
 // wrapping the store in use (relay/test/count-saves.js), and does not overwrite save. A store that keeps its
-// state elsewhere (tickets 1526, 1527) is another Store behind use.
+// state elsewhere is another Store behind use.
 // secure: the state folder is made (0700 if new) and set to 0700, and each file in it loses its group and other bits (a 0644 file becomes 0600, a script keeps its owner's execute bit), once at start.
 // With a session user (relay/session-user.ts) the folder is 0711 instead: a session can pass through it to its
 // own folders in it (docker/start.sh), but cannot list it, and its files stay 0600.
@@ -74,9 +78,21 @@ function secureDir(dir) {
   }
 }
 
-type Store = { load: typeof loadFile; save: typeof saveFile; write: typeof writeFile; secure: typeof secureDir };
+function readFile(file) {
+  try { return fs.readFileSync(file, 'utf8'); } catch (e) {
+    if (e.code !== 'ENOENT') console.error('Could not read ' + file + ': ' + e.message);
+    return null;
+  }
+}
 
-const files = (): Store => ({ load: loadFile, save: saveFile, write: writeFile, secure: secureDir });
+function appendFile(file, line) {
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  fs.appendFileSync(file, line + '\n', { mode: 0o600 });
+}
+
+type Store = { load: typeof loadFile; save: typeof saveFile; write: typeof writeFile; secure: typeof secureDir; read: typeof readFile; append: typeof appendFile };
+
+const files = (): Store => ({ load: loadFile, save: saveFile, write: writeFile, secure: secureDir, read: readFile, append: appendFile });
 let current: Store = files();
 const inUse = (): Store => current;
 function use(store: Store): Store { const before = current; current = store; return before; }
@@ -85,10 +101,12 @@ const load: Store['load'] = (file, empty, isShape?) => current.load(file, empty,
 const save: Store['save'] = (file, value, options?) => current.save(file, value, options);
 const write: Store['write'] = (file, text) => current.write(file, text);
 const secure: Store['secure'] = (dir) => current.secure(dir);
+const read: Store['read'] = (file) => current.read(file);
+const append: Store['append'] = (file, line) => current.append(file, line);
 
 const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isRecordOfRecords = (v) => isRecord(v) && Object.values(v).every(isRecord);
 
 const isRecordOfLists = (v) => isRecord(v) && Object.values(v).every((list) => Array.isArray(list) && list.every(isRecord));
 export type { Store };
-export { isRecord, isRecordOfRecords, isRecordOfLists, load, save, write, secure, files, use, inUse };
+export { isRecord, isRecordOfRecords, isRecordOfLists, load, save, write, secure, read, append, files, use, inUse };

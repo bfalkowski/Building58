@@ -31,8 +31,6 @@
 //   view(channel)                          what GET /shadow answers
 //   recordsOf()                            every record read or written, for Metrics
 //   look(channel)                          one look, for the tests and the timer
-import fs from 'fs';
-import path from 'path';
 import * as state from './state.ts';
 import * as files from './store.ts';
 import * as config from './config.ts';
@@ -48,7 +46,7 @@ const BUILT = new Set([5]);
 const WINDOW_MS = () => config.get('shadowMinutes') * 60 * 1000;
 
 let switches: Record<string, Record<string, { since: number }>> = files.load(SWITCHES, {}, files.isRecord);
-const records: any[] = plan.parse(fs.existsSync(FILE) ? fs.readFileSync(FILE, 'utf8') : '');
+const records: any[] = plan.parse(files.read(FILE) || '');
 const decisions = new Map<string, any[]>();
 const settled = new Set<string>();
 const remember = (r) => {
@@ -65,8 +63,7 @@ function keep() {
 }
 function append(r) {
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true, mode: 0o700 });
-    fs.appendFileSync(FILE, JSON.stringify(r) + '\n', { mode: 0o600 });
+    files.append(FILE, JSON.stringify(r));
   } catch (e) { console.error('Could not write the shadow record to ' + FILE + ': ' + e.message); return false; }
   records.push(r);
   remember(r);

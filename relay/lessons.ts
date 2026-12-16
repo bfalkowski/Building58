@@ -35,7 +35,6 @@
 // and the reviewer, the first time a brief asks and never again, even after the person retires one: a seed is
 // told by its sighting ticket seed:N. With the switch off the block is empty and the Dev brief says HOUSE_RULES
 // itself. PM, PM check and Lead briefs and the Metrics counts are the next ticket.
-import fs from 'fs';
 import { createRequire } from 'node:module';
 import * as state from './state.ts';
 import * as files from './store.ts';
@@ -77,8 +76,7 @@ function load() {
   lines.length = 0;
   byId.clear();
   ownsFile = claim(FILE);
-  let text = '';
-  try { text = fs.readFileSync(FILE, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') console.error('Could not read ' + FILE + ': ' + e.message); }
+  const text = files.read(FILE) || '';
   const bad: string[] = [];
   for (const line of text.split('\n')) {
     if (!line.trim()) continue;
