@@ -95,6 +95,10 @@
     "made": 96,
     "caught": 57
   },
+  "relay/shadow-plan.ts": {
+    "made": 107,
+    "caught": 92
+  },
   "relay/trust-brake-plan.ts": {
     "made": 24,
     "caught": 23
