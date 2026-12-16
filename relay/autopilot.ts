@@ -645,7 +645,8 @@ async function lookAt(channel, task) {
     if (done.state === 'failed') { handOver(channel, task, rec, done.why, 'merge-failed', pr.headRefOid); return; }
     if (done.state === 'moved') { rec.why = done.why; return; }
     if (done.state === 'merged' && !done.said) note(channel, 'Merged PR ' + number(task.pr) + ' (' + (task.ticket || task.title) + '): ' + d.why);
-  } else if (d.act === 'conflict') await askToMergeMain(channel, task, rec, pr, dev);
+  } else if (d.cond === 'body-empty') tellEmptyBody(channel, task, rec);
+  else if (d.act === 'conflict') await askToMergeMain(channel, task, rec, pr, dev);
   else if (d.act === 'bring-back') await bringBack(channel, task, rec, d, d.for === 'fix' ? v.commit : pr.headRefOid, pr);
   else if (d.act === 'person' && d.reason === 'protected-file') {
     const f = forPersonMerge(channel, task, rec, pr, plan.lockedOf(files, ownRepo(task)));
@@ -781,6 +782,13 @@ function askApiMain(channel, task, rec, pr) {
   delivery.save(channel, { key: APIMAIN_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
     text: 'Your PR ' + task.pr + ' is ready to merge, but another PR that changes the API version merged first.' + mergeBase(task) });
   note(channel, 'PR ' + number(task.pr) + ' changes the API version, and another PR that does merged first, so its Dev was asked to merge ' + plan.baseOf(task) + ' before it merges.');
+}
+const EMPTY_BODY_TEXT = 'Your PR\'s description is empty. Write it again with the evidence, and run gh pr edit from your checkout.';
+function tellEmptyBody(channel, task, rec) {
+  if (rec.emptyBodyTold) return;
+  rec.emptyBodyTold = true; save();
+  delivery.save(channel, { key: 'autopilot-empty-body ' + task.pr, terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text: EMPTY_BODY_TEXT });
+  note(channel, (task.ticket || 'Task ' + task.id) + ': PR ' + number(task.pr) + ' has an empty description, so Autopilot does not merge it and its Dev was told.');
 }
 const WAITS_FOR_ROOM = ['wip_limit', 'full', 'running'];
 const REDBACK_KEY = (task) => 'autopilot-red-back ' + task.pr;
