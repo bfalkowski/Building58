@@ -21,6 +21,11 @@ const STATUSES = ['triage', 'ready', 'parked', 'started', 'done', 'rejected'];
 const STATES = ['building', 'in_review', 'queued', 'changes_requested', 'waiting_on_you', 'done'];
 const WORD = '^[a-z][a-z0-9-]{0,23}$';
 
+const SPEND_ROLE_NAMES = ['lead', 'dev', 'reviewer', 'pm', 'manager', 'coo', 'security', 'ask'];
+const SPEND_COST = obj({ usd: N(), guess: B, unpriced: N() }, ['usd', 'guess', 'unpriced']);
+const SPEND_KINDS = { tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() };
+const SPEND_ROLE = obj({ sessions: N(), turns: N(), cost: SPEND_COST, costMerged: SPEND_COST, usdPerMerged: orNull(N()), ...SPEND_KINDS }, ['sessions', 'turns', 'cost', 'costMerged', 'usdPerMerged', 'tokens']);
+const SPEND_DAY = obj({ day: S(), roles: obj(Object.fromEntries(SPEND_ROLE_NAMES.map((r) => [r, obj(SPEND_KINDS)]))), cost: SPEND_COST, costByRole: obj(Object.fromEntries(SPEND_ROLE_NAMES.map((r) => [r, SPEND_COST]))), usdPerMerged: orNull(N()), merged: N(), tokensPerMerged: orNull(N()), ...SPEND_KINDS }, ['day', 'roles', 'cost', 'costByRole', 'merged', 'tokens']);
 const SCHEMAS = {
   Ok: okWith({}),
   Problem: obj({ ok: { const: false }, error: S({ description: 'A short code, such as bad_param, forbidden or not_found.' }), message: S({ description: 'What went wrong, in plain words.' }) }, ['ok', 'error', 'message']),
@@ -212,7 +217,7 @@ const SCHEMAS = {
     }, ['available', 'timeToAct', 'fixed', 'passed', 'neverActed', 'failures']),
     findings: obj({ total: N(), fixNowShare: orNull(N()), labels: list({ type: 'object' }), days: list({ type: 'object' }), files: list({ type: 'object' }) }, ['total', 'labels', 'days', 'files']),
     skills: obj({ roles: { type: 'object' }, calls: N(), sessions: N(), selfReview: obj({ prs: N(), without: N(), share: orNull(N()) }, ['prs', 'without', 'share']), names: { type: 'object' }, verifyOwed: obj({ sessions: N(), owed: N(), ran: N() }, ['sessions', 'owed', 'ran']), starts: { type: 'object' } }, ['roles', 'calls', 'sessions', 'selfReview', 'names', 'verifyOwed', 'starts']),
-    spend: obj({ estimate: B, roles: { type: 'object' }, tokens: N(), noTicket: obj({ tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() }, ['tokens', 'input', 'cacheWrite', 'cacheRead', 'output']), days: list({ type: 'object' }), biggest: list(obj({ role: S(), ticket: orNull(S()), turns: N(), tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() }, ['role', 'ticket', 'turns', 'tokens', 'input', 'cacheWrite', 'cacheRead', 'output'])), mergedTickets: N(), tokensPerMerged: orNull(N()) }, ['estimate', 'roles', 'tokens', 'noTicket', 'days', 'biggest']),
+    spend: obj({ estimate: B, prices: obj({ version: N(), checked: S(), label: S() }), roles: obj(Object.fromEntries(SPEND_ROLE_NAMES.map((r) => [r, SPEND_ROLE])), SPEND_ROLE_NAMES), tokens: N(), cost: SPEND_COST, costMerged: SPEND_COST, usdPerMerged: orNull(N()), noTicket: obj({ tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() }, ['tokens', 'input', 'cacheWrite', 'cacheRead', 'output']), days: list(SPEND_DAY), biggest: list(obj({ role: S(), ticket: orNull(S()), turns: N(), tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() }, ['role', 'ticket', 'turns', 'tokens', 'input', 'cacheWrite', 'cacheRead', 'output'])), mergedTickets: N(), tokensPerMerged: orNull(N()) }, ['estimate', 'roles', 'tokens', 'noTicket', 'days', 'biggest']),
     wakes: obj({ estimate: B, roles: { type: 'object' } }, ['estimate', 'roles']),
     refused: obj({ total: N(), limits: { type: 'object' }, counts: { type: 'object' }, days: list({ type: 'object' }) }, ['total', 'limits', 'counts', 'days']),
     newTickets: obj({ total: N(), merged: N(), perMergedPr: { type: ['number', 'null'] }, days: list({ type: 'object' }) }, ['total', 'merged', 'perMergedPr', 'days']),
