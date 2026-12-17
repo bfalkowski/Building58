@@ -799,9 +799,8 @@ function tellEmptyBody(channel, task, rec, pr) {
 const WAITS_FOR_ROOM = ['wip_limit', 'full', 'running'];
 const REDBACK_KEY = (task) => 'autopilot-red-back ' + task.pr;
 const FIXBACK_KEY = (task) => 'autopilot-fix-back ' + task.pr;
-function tellAgain(channel, task, rec, d, pr) {
+function tellAgain(channel, task, rec, d) {
   const waiting = (key) => delivery.pending(channel).some((x) => x.key === key);
-  if (d.for === 'conflict' && rec.conflictAt === pr.headRefOid && !waiting(CONFLICT_KEY(task))) { rec.conflictTypedAt = null; rec.conflictTurnAt = null; rec.conflictExpired = false; save(); conflictAsk(channel, task, rec, pr); return; }
   if (d.for === 'red') { if (!waiting(REDBACK_KEY(task))) delivery.save(channel, { key: REDBACK_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text: pushHold.RED_CI_TEXT + ' PR: ' + task.pr + ' Run gh pr checks ' + task.pr + ' to see which check failed. Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' }); return; }
   const v = latest(rec), url = v && postOf(channel, v);
   if (d.for !== 'fix' || !url || waiting(FIXBACK_KEY(task))) return;
@@ -823,7 +822,7 @@ async function bringBack(channel, task, rec, d, commit, pr) {
     rec.broughtBack = key;
     if (d.for === 'news') rec.newsBacks = { head: commit, n: perHead + 1 };
     rec.act = 'wait'; rec.why = 'Autopilot brought its Dev back for ' + what + '.'; save();
-    tellAgain(channel, task, rec, d, pr);
+    tellAgain(channel, task, rec, d);
     note(channel, name + ': its Dev was not running, so Autopilot brought it back for ' + what + '.');
     return;
   }
