@@ -187,6 +187,22 @@ test('the PR watch moves an open task PR to its next step, once for each head an
   });
 });
 
+test('a failed then passed pipeline on a task PR is kept in its history, once for each head and result', async (t) => {
+  const o = await office(t);
+  t.after(async () => { await o.R.kill(); await o.R.remove(); });
+  const ci = async () => (await o.R.call('GET', '/tasks/' + o.task.id)).body.task.history.filter((x) => x.type === 'ci').map((x) => [x.head, x.result]);
+  const h = o.commit(true);
+  o.answer({ headRefOid: h, statusCheckRollup: RED });
+  await o.say(o.dev, 'PostToolUse', { pr_url: PR, cwd: o.wt });
+  await until(async () => (await o.R.call('GET', '/tasks/' + o.task.id)).body.task.pr === PR, 'the task to have its PR');
+  assert.strictEqual((await o.R.call('POST', '/settings', { values: { prWatch: true } })).status, 200);
+  await until(async () => (await ci()).length === 1, 'the red result');
+  o.answer({ headRefOid: h, statusCheckRollup: GREEN });
+  await until(async () => (await ci()).length === 2, 'the green result');
+  await sleep(2500);
+  assert.deepStrictEqual(await ci(), [[h, 'red'], [h, 'green']], 'each result once, in order');
+});
+
 test('a PR that waits past the set time goes to the person', async (t) => {
   const o = await office(t, { RELAY_PR_WATCH_WAIT_MS: '3000' });
   const R = o.R;
