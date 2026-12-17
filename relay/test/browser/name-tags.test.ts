@@ -42,7 +42,7 @@ pageTest('tags read Paul · Lead with no task line, a reviewer\'s ticket and tit
   const tag = (name) => p.page.locator('#tags .tag', { has: p.page.locator('b', { hasText: new RegExp('^' + name + '$') }) });
   const read = (name) => tag(name).evaluate((el) => ({ named: el.querySelector('em').textContent, said: el.querySelector('span').textContent, tip: el.querySelector('span').title }));
   await p.page.waitForFunction(() => [...document.querySelectorAll('#tags .tag em')].some((e) => e.textContent === ' · Lead'));
-  const lead = await read('Paul');
+  const lead = await tag('Paul').and(p.page.locator('[data-state=work]')).evaluate((el) => ({ named: el.querySelector('em').textContent, said: el.querySelector('span').textContent }));
   assert.deepStrictEqual([lead.named, lead.said], [' · Lead', '']);
   const full = '933 ' + TITLE;
   await p.page.waitForFunction((f) => [...document.querySelectorAll('#tags .tag span')].some((e) => e.title === f), full);
