@@ -113,7 +113,7 @@ function noteSkills(store, session, role, at, calls, steps?, ticket?, names?, ty
   const got = role === 'dev' ? stepsOf(steps) : null;
   const by = namesOf(names), first = typedName(typed);
   const was = store.skills.find((x) => x.id === id);
-  const keep = ticket || (was && was.ticket) || undefined;
+  const keep = role === 'dev' ? ticket || (was && was.ticket) || undefined : undefined;
   if (was) {
     if (was.calls === n && was.role === role && JSON.stringify(was.steps || null) === JSON.stringify(got) && JSON.stringify(was.names || {}) === JSON.stringify(by) && was.ticket === keep && was.typed === first) return false;
     was.calls = n; was.names = by; was.typed = first; was.role = role; was.steps = got || undefined; was.ticket = keep;

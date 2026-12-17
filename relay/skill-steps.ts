@@ -5,6 +5,8 @@
 // limit or a cat piped into head, does not count for a Dev's steps. SKILL_FILE finds a SKILL.md in a nested skills folder too.
 // The Metrics counts differ: there any read of a SKILL.md under a skills folder (skillOfPath) or a name on a 'Skills run:'
 // line (runLine, an item of words with no spaces; 'none' and prose count nothing) counts a skill once. A skill was asked for when the brief names it.
+// A gh pr create counts as the PR only as the command run, at the start of a part split on && || ; | or a newline, not with --help or in an echo or grep.
+// The skills a session was asked for come from the Dev skills list at read time, so a changed setting re-measures a session on its next size change.
 // A Dev change owes /verify when the session edited a file under office/ or relay/ of its checkout (not relay/test or office/baked).
 // The record holds skill names and flags only, no words from the session. The share of PRs opened with no
 // self-review (code-review before the first gh pr create) is on the Metrics page.
@@ -16,23 +18,25 @@ const COMMAND = /<command-name>\/?([\w.:-]+)<\/command-name>|^\s*\/([\w.-]+:[\w.
 const SKILL_FILE = /([^\s'"]*skills\/(?:[\w.-]+\/)*?([\w.-]+)\/SKILL\.md)/;
 const SKILL_PATH = /(?:^|\/)skills\/(?:[\w.-]+\/)*?([\w.-]+)\/SKILL\.md$/;
 const RUN_LINE = /^[ \t>*_`-]*Skills run:[ \t*_`]*(.*)$/gim;
+const PR_COMMAND = /^\s*(?:\w+=\S*\s+)*gh\s+pr\s+create(?:\s(?!.*(?:--help|-h)(?:\s|$))|$)/;
 const PARTIAL = /\|\s*\w|\b(head|tail|sed|grep|awk|wc)\b/;
 
 function classify(name, input, root) {
   const i = input && typeof input === 'object' ? input : {};
-  if (name === 'Skill') return typeof i.skill === 'string' ? { k: 'skill', name: i.skill.slice(0, 100) } : null;
-  if (name === 'Agent' || name === 'Task') return { k: 'agent', text: [i.subagent_type, i.description, i.prompt].filter((x) => typeof x === 'string').join(' ').slice(0, 4000) };
+  if (name === 'Skill') return typeof i.skill === 'string' ? [{ k: 'skill', name: i.skill.slice(0, 100) }] : [];
+  if (name === 'Agent' || name === 'Task') return [{ k: 'agent', type: typeof i.subagent_type === 'string' ? i.subagent_type.slice(0, 100) : '', text: [i.subagent_type, i.description, i.prompt].filter((x) => typeof x === 'string').join(' ').slice(0, 4000) }];
   if (name === 'Read') {
     const m = typeof i.file_path === 'string' && SKILL_FILE.exec(i.file_path);
-    return m ? { k: 'read', skill: m[2], whole: !(Number(i.limit) > 0) && !(Number(i.offset) > 1) } : null;
+    return m ? [{ k: 'read', skill: m[2], whole: !(Number(i.limit) > 0) && !(Number(i.offset) > 1) }] : [];
   }
-  if ((name === 'Edit' || name === 'Write' || name === 'NotebookEdit') && typeof (i.file_path || i.notebook_path) === 'string') return { k: 'edit', owes: owesVerify(i.file_path || i.notebook_path, root) };
+  if ((name === 'Edit' || name === 'Write' || name === 'NotebookEdit') && typeof (i.file_path || i.notebook_path) === 'string') return [{ k: 'edit', owes: owesVerify(i.file_path || i.notebook_path, root) }];
   if (name === 'Bash' && typeof i.command === 'string') {
-    if (/\bgh\s+pr\s+create\b/.test(i.command)) return { k: 'pr' };
-    const m = SKILL_FILE.exec(i.command);
-    return m ? { k: 'read', skill: m[2], whole: /\bcat\b/.test(i.command) && !PARTIAL.test(i.command.replace(/\bcat\b/, '')) } : null;
+    const out: any[] = [], m = SKILL_FILE.exec(i.command);
+    if (m) out.push({ k: 'read', skill: m[2], whole: /\bcat\b/.test(i.command) && !PARTIAL.test(i.command.replace(/\bcat\b/, '')) });
+    if (i.command.split(/&&|\|\||[;|\n]/).some((part) => PR_COMMAND.test(part))) out.push({ k: 'pr' });
+    return out;
   }
-  return null;
+  return [];
 }
 
 const OWES_VERIFY = /^(office|relay)\/(?!test\/|baked\/).+/;
@@ -50,6 +54,12 @@ function owesVerify(file, root?) {
 const VERIFY = 'verify';
 
 const short = (n) => String(n).split(':').pop();
+const NOT = /\b(?:do not|don't|never|not|without)\s+(?:\w+\s+){0,2}$/i;
+const meant = (text, n) => {
+  const re = new RegExp('(^|[^\\w:-])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])', 'g');
+  for (const m of text.matchAll(re)) if (!NOT.test(text.slice(Math.max(0, m.index - 30), m.index + m[1].length))) return true;
+  return false;
+};
 const named = (text, n) => new RegExp('(^|[^\\w:-])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])').test(text);
 
 function measure(events, first, wanted) {
@@ -65,7 +75,10 @@ function measure(events, first, wanted) {
     for (const n of want) {
       if (e.k === 'skill' && (e.name === n || e.name === short(n))) mark(n, i);
       else if (e.k === 'read' && e.whole && e.skill === short(n)) mark(n, i);
-      else if (e.k === 'agent' && named(e.text, n)) mark(n, i);
+    }
+    if (e.k === 'agent') {
+      const hit = want.filter((n) => meant(e.text, n) || (e.type && e.type === short(n)));
+      if (hit.length === 1) mark(hit[0], i);
     }
   });
   const owes = list.some((e) => e && e.k === 'edit' && e.owes);
