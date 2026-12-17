@@ -308,3 +308,24 @@ test('a task with a second PR counts as merged when that PR merges, not when the
   assert.strictEqual(run.mergedAt, null, 'PR 2 is still open');
   assert.strictEqual(run.outcome, 'open');
 });
+
+test('the recovery measure counts the rollbacks the relay recorded, and says when the switch is off', async (t) => {
+  const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-coo-rollback-')));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const good = path.join(folder, 'good-commit.json');
+  fs.writeFileSync(good, JSON.stringify({ dir: folder, commit: 'aaa', rollbacks: [{ failed: 'bbb', running: 'aaa', at: at(5) }] }));
+  const env = (on) => ({ RELAY_ROLLBACK: on, RELAY_GOOD_FILE: good, RELAY_UPDATE_DIR: folder });
+  const recoveryOf = async (on) => {
+    const R = await relay(env(on), seeded());
+    t.after(async () => { await R.kill(); await R.remove(); });
+    return (await R.call('GET', '/officers/coo/measures')).body.measures.recovery;
+  };
+  const off = await recoveryOf('0'), on = await recoveryOf('1');
+  assert.strictEqual(on.rollbacks.on, true);
+  assert.strictEqual(on.rollbacks.count, 1);
+  assert.strictEqual(on.rollbacks.last.failed, 'bbb');
+  assert.strictEqual(on.rollbacks.note, null);
+  assert.strictEqual(off.rollbacks.on, false);
+  assert.match(off.rollbacks.note, /switch .*is off/);
+  assert.doesNotMatch(JSON.stringify(on), /no rollback/);
+});
