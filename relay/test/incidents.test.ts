@@ -110,22 +110,25 @@ test('a revert with no PR number is one incident that says an earlier PR', async
   assert.doesNotMatch(found.line, /reverts PR /);
 });
 
-test('a rollback names the PR of the failed commit, not the first PR of its step', async () => {
+test('a rollback names a PR only when the failed commit is that PR\'s merge', async () => {
   const repo = path.join(home, 'repo-step');
   fs.mkdirSync(repo);
   sh(repo, 'init', '-q', '-b', 'main');
-  const commit = (name) => { fs.writeFileSync(path.join(repo, name), name); sh(repo, 'add', name); sh(repo, 'commit', '-qm', name); };
+  const commit = (name) => { fs.writeFileSync(path.join(repo, name), name); sh(repo, 'add', name); sh(repo, 'commit', '-qm', name); return sh(repo, 'rev-parse', 'HEAD'); };
   const merge = (n, branch) => { sh(repo, 'checkout', '-q', '-b', branch, 'main'); commit(branch.replace('/', '-')); sh(repo, 'checkout', '-q', 'main'); sh(repo, 'merge', '--no-ff', '-q', '-m', 'Merge pull request #' + n + ' from o/' + branch, branch); return sh(repo, 'rev-parse', 'HEAD'); };
   commit('start');
   const before = sh(repo, 'rev-parse', 'HEAD');
   merge(30, 'task/one');
-  const failed = merge(31, 'task/two');
-  const entry = await updates.note(repo, { startedAt: realNow() - 60000, from: before, to: failed, result: 'rolled_back' });
-  assert.deepStrictEqual(entry.prs.map((p) => p.pr), [31, 30]);
-  assert.strictEqual(updates.prOf(failed), '31');
-  const found = incidents.listOf('c').find((i) => i.kind === 'rollback' && i.commit === failed);
-  assert.strictEqual(found.pr, '31');
-  assert.match(found.line, /\(PR 31\)/);
+  const second = merge(31, 'task/two');
+  const direct = commit('direct');
+  const entry = await updates.note(repo, { startedAt: realNow() - 60000, from: before, to: direct, result: 'rolled_back' });
+  assert.strictEqual(entry.prs[0].pr, 31, 'the first PR of the step is not the failed commit');
+  assert.strictEqual(updates.prOf(direct), null);
+  assert.strictEqual(incidents.listOf('c').find((i) => i.kind === 'rollback' && i.commit === direct).pr, null);
+  const merged = await updates.note(repo, { startedAt: realNow() - 60000, from: before, to: second, result: 'rolled_back' });
+  assert.strictEqual(merged.prs[0].pr, 31);
+  assert.strictEqual(updates.prOf(second), '31');
+  assert.strictEqual(incidents.listOf('c').find((i) => i.kind === 'rollback' && i.commit === second).pr, '31');
 });
 
 test('an incident write that throws does not lose the Update entry', async () => {
