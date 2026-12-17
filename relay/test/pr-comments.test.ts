@@ -314,7 +314,8 @@ test('a review whose verdict says merge reaches the Dev but leaves the card, and
   const cleanSaid = await said(clean);
   assert.match(cleanSaid, /verdict says merge, so do not push for its findings/);
   assert.match(cleanSaid, /File a ticket only for a finding that is a real bug or risk outside this PR, with bun .* create "Title" --body - and a quoted heredoc/);
-  assert.match(cleanSaid, /Polish not worth a ticket gets only your reply\. Then stop\./);
+  assert.match(cleanSaid, /A hand check, where a person runs the real check once, is not a ticket: add it as a note on the one standing ticket "Hand checks" with bun .* note "Hand checks" --body -/);
+  assert.match(cleanSaid, /Polish \(a space, a long line, a wording nit\) is fixed in this PR or dropped, and gets only your reply, never a ticket\. Then stop\./);
   assert.doesNotMatch(cleanSaid, /one follow-up ticket|non-blocking findings worth doing/);
   assert.match(cleanSaid, /<!-- office:hold -->/);
   // T-234: the relay reads the hold mark only the first time it sees a comment, so the message and the brief say a new reply.

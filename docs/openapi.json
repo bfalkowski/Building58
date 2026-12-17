@@ -8728,6 +8728,36 @@
             ],
             "additionalProperties": true
           },
+          "newTickets": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "merged": {
+                "type": "number"
+              },
+              "perMergedPr": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "total",
+              "merged",
+              "perMergedPr",
+              "days"
+            ],
+            "additionalProperties": true
+          },
           "leftovers": {
             "type": "object",
             "properties": {
@@ -9581,6 +9611,7 @@
           "spend",
           "wakes",
           "refused",
+          "newTickets",
           "leftovers",
           "traces",
           "pm",

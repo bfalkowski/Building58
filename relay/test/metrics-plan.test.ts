@@ -415,3 +415,22 @@ test('Metrics counts sessions started with a typed-in skill apart from skills a 
   assert.strictEqual(plan.noteSkills(store, 'rev-slash', 'reviewer', ago(2), 0, null, undefined, {}, 'mattpocock-skills:code-review'), false, 'the same record is no change');
   assert.deepStrictEqual(plan.build({ now: NOW, range: '7d' }).skills.starts.dev, { sessions: 0, started: 0, ran: 0, skills: starts.dev.skills.map((x) => ({ ...x, started: 0, ran: 0 })) });
 });
+
+test('New tickets per merged PR counts what sessions filed in the range, and a range with no merge has no ratio (ticket 1646)', () => {
+  const store = plan.blank();
+  assert.strictEqual(plan.noteFiled(store, 'dev', ago(2)), true);
+  assert.strictEqual(plan.noteFiled(store, 'pm', ago(3)), true);
+  assert.strictEqual(plan.noteFiled(store, 'dev', ago(24 * 20)), true, 'older than the range, kept but not counted');
+  assert.strictEqual(plan.noteFiled(store, 'Bad Role', ago(1)), false, 'a role is a short lowercase word');
+  assert.strictEqual(plan.noteFiled(store, 'dev', NaN), false);
+  const built = plan.build({ ...INPUT, filed: store.filed, range: '7d' });
+  assert.strictEqual(built.newTickets.total, 2);
+  assert.strictEqual(built.newTickets.merged, built.merged.days.reduce((a, d) => a + d.autopilot + d.person, 0));
+  assert.ok(built.newTickets.merged > 0);
+  assert.strictEqual(built.newTickets.perMergedPr, Math.round((2 / built.newTickets.merged) * 10) / 10);
+  assert.strictEqual(built.newTickets.days.reduce((a, d) => a + d.filed, 0), 2);
+  const none = plan.build({ now: NOW, range: '7d', filed: store.filed });
+  assert.strictEqual(none.newTickets.total, 2);
+  assert.strictEqual(none.newTickets.perMergedPr, null, 'no merged PR, no ratio');
+  assert.ok(plan.csv(built).includes('new_tickets'));
+});
