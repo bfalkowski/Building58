@@ -209,6 +209,15 @@ test('a turn that ends with no new merge of main counts as a failed ask, and the
   const other = planOf.conflictStep({ ...asked, mergedMain: false, mainMerges: 3 });
   assert.strictEqual(other.merges, 0, 'a push that is not a merge of main breaks the run of merges');
 });
+test('a task handed over for a reason is not handed over again at the same PR head and the same main (1432)', () => {
+  const last = { reason: 'conflict-dropped', head: 'aaa', main: 'm1' };
+  assert.strictEqual(planOf.handedAgain(last, { ...last }), true);
+  assert.strictEqual(planOf.handedAgain(last, { ...last, head: 'bbb' }), false, 'a new PR head is new information');
+  assert.strictEqual(planOf.handedAgain(last, { ...last, main: 'm2' }), false, 'a new main is new information');
+  assert.strictEqual(planOf.handedAgain(last, { ...last, reason: 'ci-red' }), false, 'another reason is a new hand-over');
+  assert.strictEqual(planOf.handedAgain(null, last), false, 'the first hand-over always happens');
+  assert.strictEqual(planOf.handedAgain({ ...last, main: null }, { ...last, main: null }), false, 'without main sha nothing is known to be the same');
+});
 test('after the cap of merges in a row that each conflicted again, the reason says main kept moving (T-419)', () => {
   assert.strictEqual(planOf.conflictStep({ ...asked, mainMerges: 2 }).act, 'ask');
   const last = planOf.conflictStep({ ...asked, mainMerges: 3 });
@@ -385,4 +394,17 @@ test('a conflict names the task\'s base, and main when the base is not given', (
   const turn = { touches: true, seen: 1, seq: 2, asked: null, head: 'h', turn: '9', me: '7' };
   assert.match(plan.apiTurn(Object.assign({ base: 'develop' }, turn)).why, /PR 9 merges develop first, so develop holds still/);
   assert.match(plan.apiTurn({ touches: true, seen: 1, seq: 2, asked: { seq: 2, head: 'h' }, head: 'h', turn: '7', me: '7', base: 'develop' }).why, /asked to merge develop before it merges/);
+});
+
+test('an empty or short PR description stops a merge, and a person can still merge it', () => {
+  const long = 'x'.repeat(plan.MIN_BODY);
+  assert.strictEqual(forPr(pr({ body: long }), FILES, merge, 1, 2).act, 'merge');
+  assert.strictEqual(forPr(pr(), FILES, merge, 1, 2).act, 'merge', 'a PR read without its body is not held');
+  for (const body of ['', '   \n', 'x'.repeat(plan.MIN_BODY - 1)]) {
+    const r = forPr(pr({ body }), FILES, merge, 1, 2);
+    assert.strictEqual(r.act, 'wait');
+    assert.strictEqual(r.cond, 'body-empty');
+    assert.match(r.why, /description is empty/);
+    assert.strictEqual(plan.forReviewed(pr({ body }), merge, 1, 2, false).act, 'merge');
+  }
 });

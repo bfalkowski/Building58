@@ -58,8 +58,8 @@ async function office(options?) {
   try { browser = await chromium.launch({ args: o.webgl ? SOFTWARE_GL : NO_GL }); } catch (e) { await R.stop(); throw e; }
   const address = 'http://127.0.0.1:' + R.port + '/office/?channel=t&key=test-key-for-the-relay-tests';
   // A page, with every console message and error it printed, and every outside request it tried.
-  async function page() {
-    const context = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  async function page(extra?) {
+    const context = await browser.newContext(Object.assign({ viewport: { width: 1400, height: 1000 } }, extra));
     const p = await context.newPage();
     if (o.webgl) { p.setDefaultTimeout(SLOW); p.setDefaultNavigationTimeout(SLOW); }
     const log = [], errors = [];
@@ -87,11 +87,12 @@ async function ready(p) {
 }
 
 // One test with its own page. A failure saves a screenshot and the console before the page closes.
-// options go to node's test(), like SOFTWARE.
+// options go to node's test(), like SOFTWARE, except context, which goes to the browser context (a timezoneId, say).
 function pageTest(name, getOffice, fn, options?) {
-  test(name, options || {}, async () => {
+  const { context, ...testOptions } = options || {};
+  test(name, testOptions, async () => {
     const o = getOffice();
-    const p = await o.page();
+    const p = await o.page(context);
     try { await fn(p); } catch (e) {
       const base = path.join(ARTIFACTS, name.replace(/[^\w-]+/g, '-').slice(0, 80));
       fs.mkdirSync(ARTIFACTS, { recursive: true });

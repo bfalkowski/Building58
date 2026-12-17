@@ -5,22 +5,20 @@
 // relay/liveness.ts), each open task PR's checks from the shared lookup (relay/gh.ts), Autopilot's finished runs
 // (relay/autopilot.ts) and the tickets in Ready (relay/tickets.ts). It changes no status, session or PR. Its only
 // writes are its own file, RELAY_MANAGER_WATCH_FILE, and these:
-//   - One ticket in Triage for each new problem, labelled manager, filed with relay/tickets.ts, at most
-//     FILE_PER_LOOK in one look. A problem over the cap gets no ticket, and the look adds one summary note naming them.
-//     The ticket carries the tasks, tickets and PRs it is about in its alert field.
-//   - One note on an open alert when its cause comes back.
-//   - The close of an alert whose cause is gone, as not needed, with one note. A cause is gone when every task
-//     the alert names is done, the slot has a Dev again, or the PR's CI is green.
+//   - One item on Needs you for each problem (needsItems), with its key and the tasks, tickets and PRs it is about.
+//     It is no ticket and not on the Board. It leaves when the sign is gone: the task is done, the slot has a Dev
+//     again, the PR's CI is green, or the ticket is out of Ready.
+//   - Once, the close as not needed of each alert ticket an older watch filed and left open in Triage or Ready.
 //   - Only while Let the manager lower the trust level is on and a stall that work cannot get past lasts, one
 //     step down the trust level (relay/trust-brake.ts).
 //
 // Each problem is one note, kept with a sequence number. The room page reads them (GET /manager), puts each new one
-// in Activity, and walks the manager to the desk it is about. A problem that lasts is one note and one ticket: the
+// in Activity, and walks the manager to the desk it is about. A problem that lasts is one note and one item: the
 // next look sees the same key and does nothing. When the sign is gone, the key is forgotten, so a problem that comes
-// back is new, and it is a note on the open alert for that problem, not a second ticket. Answers only the room page on this computer, with the person's key.
+// back is new. Answers only the room page on this computer, with the person's key.
 import * as state from './state.ts';
 import { classify, isBad } from './ci-conclusion.ts';
-import { oneLine, keepLines } from './clean.ts';
+import { oneLine } from './clean.ts';
 import { claim } from './lockfile.ts';
 import * as plan from './manager-watch-plan.ts';
 import * as brakePlan from './trust-brake-plan.ts';
@@ -38,24 +36,25 @@ import * as chat from './chat.ts';
 import { livenessOf } from './liveness.ts';
 import * as brake from './trust-brake.ts';
 import * as jamReview from './manager-jams.ts';
+import * as wake from './manager-wake.ts';
+import * as delivery from './delivery.ts';
 import * as retro from './manager-retro.ts';
 import * as cooModule from './coo.ts';
 
 const FILE = state.file('manager-watch.json', 'RELAY_MANAGER_WATCH_FILE');
 const NOTES_KEPT = 30;
-const FILE_PER_LOOK = 3;
 const MAX_FAILED_HEADS = 20;
 const EXPLAIN_MS = 24 * 3600 * 1000;
 const MAX_EXPLAINS = 5;
 const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
 import { BUILDING } from './building-states.ts';
 import { localOnly } from './local-only.ts';
-const OPEN = ['triage', 'ready', 'started'];
+const OLD_ALERT = ['triage', 'ready'];
 const ON = () => config.get('managerWatchSeconds') > 0;
 
 const ownsFile = claim(FILE);
 let store: Record<string, any> = {};
-if (ownsFile) store = files.load(FILE, {}, files.isRecord);
+if (ownsFile) store = files.load(FILE, {}, files.isRecordOfRecords);
 function save() {
   if (!ownsFile) return;
   try {
@@ -101,8 +100,7 @@ async function failedChecks(channel, task) {
 async function boardOf(channel, now, every) {
   const c = chOf(channel), all = tasks.list(channel).filter((t) => t.state !== 'done');
   const terminals = terminal.all(channel);
-  const out = { now, limits: limits(), tasks: [], seats: [], runs: [], ready: [], done: tasks.list(channel).filter((t) => t.state === 'done').map((t) => t.id), statuses: {} };
-  for (const x of every) out.statuses[x.id] = x.status;
+  const out = { now, limits: limits(), tasks: [], seats: [], runs: [], ready: [] };
   for (const t of all) {
     const seen = t.state !== 'done' && t.pr ? await failedChecks(channel, t) : { failing: [], green: false };
     const dev = terminal.find(channel, t.owner && t.owner.terminal), lv = dev ? livenessOf(dev, now) : null;
@@ -137,24 +135,6 @@ async function boardOf(channel, now, every) {
   return out;
 }
 
-function ticketFor(f) {
-  const who = f.ticket || (f.task ? 'Task ' + f.task : 'the room');
-  const title = oneLine(who + ': ' + f.say, 80);
-  const body = keepLines([
-    f.reason, '',
-    f.title ? 'Ticket: ' + oneLine(f.title, 120) : '',
-    'What to do: look at it, and fix the cause. The manager closes this ticket by itself when the cause is gone: the task is done, the slot has a Dev again, or the PR\'s CI is green.',
-    'Filed by the manager\'s watch (relay/manager-watch.ts). It files one ticket for each new problem, and none again while the problem lasts. It is for a person to read, so it stays in Triage.'
-  ].filter((l, i, a) => l || a[i - 1] !== '').join('\n'));
-  return { title, body };
-}
-async function file(channel, f) {
-  const repo = f.repo || (tasks.list(channel).find((t) => t.repo) || {}).repo;
-  if (!repo) return null;
-  const [status, out] = await tickets.fileAsManager(channel, Object.assign({ repo, alert: Object.assign({ key: f.key, kind: f.kind }, f.about) }, ticketFor(f)));
-  return status < 300 && out.ticket ? out.ticket.id : null;
-}
-
 const CLOSED = new Set(['done', 'rejected']);
 function prClosed(channel, ref) {
   const task = /^\d+$/.test(ref) ? tasks.list(channel).find((t) => t.pr && t.pr.endsWith('/pull/' + ref)) : null;
@@ -180,34 +160,19 @@ async function look(channel, now) {
   try { every = await tickets.listAll(channel); } catch (e) { log('Could not read the tickets: ' + e.message); }
   const board = await boardOf(channel, now, every);
   const found = plan.findings(board);
-  const closed = new Set();
-  const mine = every.filter((t) => (t.labels || []).includes('manager') && t.alert && t.alert.key);
-  for (const gone of plan.clears(board, mine)) {
+  for (const old of every.filter((t) => (t.labels || []).includes('manager') && t.alert && t.alert.key && OLD_ALERT.includes(t.status))) {
     try {
-      if (await tickets.closeAlert(channel, gone.ticket, gone.why)) { closed.add(gone.ticket); log('Closed ' + gone.ticket + ': ' + gone.why); }
-    } catch (e) { log('Could not close ' + gone.ticket + ': ' + e.message); }
+      if (await tickets.closeAlert(channel, old.id, 'Manager alerts now live on Needs you, not on the Board.')) log('Closed the old alert ticket ' + old.id + '.');
+    } catch (e) { log('Could not close ' + old.id + ': ' + e.message); }
   }
   const keys = new Set(found.map((f) => f.key));
-  let filedNow = 0;
-  const over = [];
   for (const key of Object.keys(c.open)) if (!keys.has(key)) delete c.open[key];
   for (const f of found) {
     let rec = c.open[f.key];
     const isNew = !rec;
-    if (isNew) rec = c.open[f.key] = { at: now, ticket: null, tries: 0 };
-    const open = !rec.ticket && mine.find((t) => t.alert.key === f.key && OPEN.includes(t.status) && !closed.has(t.id));
-    if (open) {
-      rec.ticket = open.id;
-      try { if (isNew) await tickets.noteAsManager(channel, open.id, 'The cause is back: ' + f.reason); } catch (e) { log('Could not note ' + open.id + ': ' + e.message); }
-    }
-    if (!rec.ticket && rec.tries < 3 && !rec.capped && filedNow >= FILE_PER_LOOK) { rec.capped = true; over.push(f); }
-    else if (!rec.ticket && rec.tries < 3 && !rec.capped) {
-      rec.tries++; filedNow++;
-      try { rec.ticket = (await file(channel, f)) || null; } catch (e) { log('Could not file a ticket for ' + f.key + ': ' + e.message); }
-      if (rec.ticket) c.notes.filter((n) => n.key === f.key).forEach((n) => { n.filed = rec.ticket; });
-    }
+    if (isNew) rec = c.open[f.key] = { at: now, kind: f.kind, say: f.say, reason: f.reason, ticket: f.ticket, tasks: f.about.tasks, tickets: f.about.tickets, prs: f.about.prs };
     if (isNew) {
-      c.notes.push({ seq: ++c.seq, at: new Date(now).toISOString(), key: f.key, kind: f.kind, ticket: f.ticket, task: f.task, terminal: f.terminal, reason: f.reason, say: f.say, filed: rec.ticket });
+      c.notes.push({ seq: ++c.seq, at: new Date(now).toISOString(), key: f.key, kind: f.kind, ticket: f.ticket, task: f.task, terminal: f.terminal, reason: f.reason, say: f.say });
       c.notes = c.notes.slice(-NOTES_KEPT);
       log(f.reason);
     }
@@ -216,26 +181,28 @@ async function look(channel, now) {
       const out = config.get('managerLowersTrust') ? brake.lower(channel, f, c.lowered, now) : null;
       if (out && out.limit) log('Not lowering the trust level for ' + f.key + ': it was lowered ' + brake.PER_DAY + ' times in the last day already. The rest is yours.');
       else if (out) {
-        c.notes.push({ seq: ++c.seq, at: new Date(now).toISOString(), key: f.key, kind: 'brake', ticket: f.ticket, task: f.task, terminal: f.terminal, reason: out.entry.said, say: out.entry.say, filed: null });
+        c.notes.push({ seq: ++c.seq, at: new Date(now).toISOString(), key: f.key, kind: 'brake', ticket: f.ticket, task: f.task, terminal: f.terminal, reason: out.entry.said, say: out.entry.say });
         c.notes = c.notes.slice(-NOTES_KEPT);
         log(out.entry.said);
       }
     }
   }
-  if (over.length) {
-    const say = over.length + ' more problems found, and no ticket for them: the cap is ' + FILE_PER_LOOK + ' tickets a look.';
-    c.notes.push({ seq: ++c.seq, at: new Date(now).toISOString(), key: 'cap ' + now, kind: 'cap', ticket: null, task: null, terminal: null, reason: say + ' They are ' + over.map((f) => f.key).join(', ') + '. Look at the room.', say, filed: null });
-    c.notes = c.notes.slice(-NOTES_KEPT);
-    log(say);
-  }
   await sweep(channel, now);
   looked.set(channel, { at: now, count: ((looked.get(channel) || {}).count || 0) + 1 });
   save();
+  wakeManager(channel, now);
   try { await jamReview.review(channel, now, log); } catch (e) { log('The jam review failed: ' + e.message); }
   try { if (await retro.tick(channel, now, stallsOf(channel, now))) log('Started the weekly retro.'); } catch (e) { log('The weekly retro failed: ' + e.message); }
 }
+function wakeManager(channel, now) {
+  const manager = terminal.all(channel).find((t) => t.role === 'manager' && !t.exited && !t.stopped);
+  if (!manager) return;
+  const c = chOf(channel);
+  const facts = { notes: c.notes.map((n) => ({ seq: n.seq, reason: oneLine(n.reason, 300) })), open: Object.keys(c.open), level: brake.levelNow(channel) };
+  wake.consider({ channel, facts, now, wakeMs: config.get('managerWakeMinutes') * 60000, send: (text, done) => delivery.save(channel, { key: 'manager-wake', terminal: manager.id, sessionId: manager.sessionId, text: oneLine(text, 2000), expiresAt: now + 3600000, on: (what, why) => { const problem = what === 'delivered' ? null : why || 'it was not delivered'; if (problem) log('The manager was not woken: ' + problem); done(problem); } }) });
+}
 function stallsOf(channel, now) {
-  return chOf(channel).notes.filter((n) => now - Date.parse(n.at) < retro.WEEK && n.kind !== 'cap').reduce((m, n) => Object.assign(m, { [n.kind]: (m[n.kind] || 0) + 1 }), {});
+  return chOf(channel).notes.filter((n) => now - Date.parse(n.at) < retro.WEEK).reduce((m, n) => Object.assign(m, { [n.kind]: (m[n.kind] || 0) + 1 }), {});
 }
 async function tick() {
   if (looking || !ctx || !ON() || pause.isPaused()) return;
@@ -250,7 +217,7 @@ function viewOf(channel) {
   const l = looked.get(channel);
   return { ok: true, on: ON(), every: config.get('managerWatchSeconds'), looks: l ? l.count : 0, lastLook: l ? new Date(l.at).toISOString() : null, limits: { buildingMinutes: config.get('managerBuildingMinutes'), checkFails: config.get('managerCheckFails'), briefMinutes: config.get('managerBriefMinutes'), slotMinutes: config.get('managerSlotMinutes'), handoffs: config.get('managerHandoffs'), skipMinutes: config.get('managerSkipMinutes') },
     checks: Object.entries<any>(c.checks).flatMap(([pr, mine]) => Object.entries<any>(mine).map(([name, heads]) => ({ pr, name, commits: heads.length }))),
-    retro: retro.viewOf(channel), level: brake.levelNow(channel), levelName: levelWords(channel).name, lowersTrust: !!config.get('managerLowersTrust'), lowered: c.lowered.map((x) => Object.assign({}, x)), open: Object.entries<any>(c.open).map(([key, r]) => ({ key, since: new Date(r.at).toISOString(), ticket: r.ticket })), notes: c.notes.map((n) => Object.assign({ filed: null }, n)) };
+    retro: retro.viewOf(channel), level: brake.levelNow(channel), levelName: levelWords(channel).name, lowersTrust: !!config.get('managerLowersTrust'), lowered: c.lowered.map((x) => Object.assign({}, x)), open: Object.entries<any>(c.open).map(([key, r]) => ({ key, since: new Date(r.at).toISOString(), ticket: r.ticket || null, tasks: r.tasks || [], tickets: r.tickets || [], prs: r.prs || [] })), notes: c.notes.map((n) => Object.assign({}, n)) };
 }
 
 function levelWords(channel) {
@@ -267,7 +234,9 @@ function seatView(channel, now) {
   };
 }
 function needsItems(channel) {
-  return chOf(channel).explains.map((x) => ({ id: x.key ? 'key-' + x.key : x.id || null, at: x.at, text: x.text, key: x.key || null, ticket: (x.tickets || [])[0] || null }));
+  const c = chOf(channel);
+  const alerts = Object.entries<any>(c.open).map(([key, r]) => ({ id: 'alert-' + key, at: r.at, text: r.reason, key, ticket: (r.tickets || [])[0] || null, tasks: r.tasks || [], tickets: r.tickets || [], prs: r.prs || [] }));
+  return alerts.concat(c.explains.map((x) => ({ id: x.key ? 'key-' + x.key : x.id || null, at: x.at, text: x.text, key: x.key || null, ticket: (x.tickets || [])[0] || null, tasks: [], tickets: x.tickets || [], prs: x.prs || [] })));
 }
 
 function explain(channel, body) {
@@ -293,7 +262,7 @@ function lowerNow(channel, body) {
   const out = brake.lower(channel, { kind: 'judged', key: 'judged:' + now, ticket: null, task: null, terminal: null, reason: why, say: oneLine(why, 100) }, c.lowered, now);
   if (!out) return [409, { ok: false, error: 'no_step', message: 'The room is at level 0, or its switches match no level, so there is no step to lower.' }];
   if (out.limit) return [429, { ok: false, error: 'limit', message: 'The trust level was lowered ' + brake.PER_DAY + ' times in the last day already. The rest is the person\'s.' }];
-  c.notes.push({ seq: ++c.seq, at: new Date(now).toISOString(), key: 'judged:' + now, kind: 'brake', ticket: null, task: null, terminal: null, reason: out.entry.said, say: out.entry.say, filed: null });
+  c.notes.push({ seq: ++c.seq, at: new Date(now).toISOString(), key: 'judged:' + now, kind: 'brake', ticket: null, task: null, terminal: null, reason: out.entry.said, say: out.entry.say });
   c.notes = c.notes.slice(-NOTES_KEPT);
   save();
   log(out.entry.said);
@@ -330,4 +299,5 @@ function begin(relayCtx) {
   config.every('managerWatchSeconds', tick, 5000);
 }
 
-export { handle, begin, tick, seatView, needsItems };
+const lowerings = (channel) => chOf(channel).lowered;
+export { handle, begin, tick, seatView, needsItems, lowerings, save };

@@ -12,7 +12,7 @@ function managerBrief({ cli, skills }) {
     'The room tells you when the jam log shows a kind of jam three times in a day, and once a day. Then read the jam log, the metrics and the hand-overs, and ask what keeps causing the jams: a missing check, a rule that makes sessions wait, a test that flakes, a step no one owns. ' +
     'File one ticket for each cause that fixes the cause and not the symptom, with the jams you saw as evidence, and post a short note on the chat board. If the cause has a ticket, add the new evidence to it with bun ' + cli + ' note ID, and do not file a second one. Leave the priority alone: only the person sets it. ' +
     'Once a week the room types you a retro with the week\'s numbers. Run the retro skill, follow its rule (a check before a written rule; a lesson in CODING_STANDARDS.md only for a judgement call; CLAUDE.md for pointers), and post at most 3 proposals with bun ' + cli + ' manager retro. Each needs a Moves: line naming the number it should improve. ' +
-    'Then wait. The room types to you when there is something to read. ' + skills).replace(/\s+/g, ' ').trim();
+    'Then wait. The room types to you when something changed, and when nothing did it types nothing. Do not set a timer, a loop or a schedule of your own: a turn you start with nothing new rereads your whole context for no gain. ' + skills).replace(/\s+/g, ' ').trim();
 }
 
 export { managerBrief };

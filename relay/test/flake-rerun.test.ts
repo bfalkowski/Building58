@@ -49,6 +49,16 @@ test('a .test.ts file is read from a log, and a ticket that names its .js name s
   assert.strictEqual(plan.knownBy([{ id: '415', status: 'ready', title: 'trailer.test.ts fails in the browser job', body: '' }], tests), null, 'a ticket for another file does not own it');
 });
 
+test('a timeout log that names a file and no test is known by the ticket that names the file', () => {
+  const tests = plan.testsOf('Error: test timed out after 30000ms\n    at relay/test/browser/pingpong.test.ts:40:3\n');
+  assert.deepStrictEqual(tests, { names: [], files: ['pingpong.test.ts'] });
+  const flaky = { id: '9', status: 'triage', kind: 'flaky', title: 'pingpong.test.ts times out', body: '' };
+  assert.strictEqual(plan.knownBy([flaky], tests).id, '9');
+  assert.strictEqual(plan.knownBy([{ id: '8', status: 'ready', title: 'other.test.ts', body: '' }], tests), null);
+  assert.strictEqual(plan.changesFlake(flaky, ['relay/test/browser/pingpong.test.ts']), true);
+  assert.strictEqual(plan.changesFlake(flaky, ['relay/flake.ts', 'relay/test/other.test.ts']), false);
+});
+
 test('heldBy says which checks hold the review', () => {
   assert.strictEqual(heldBy(['browser']), 'held: check browser failed');
   assert.strictEqual(heldBy(['browser', 'lint', 'browser']), 'held: checks browser and lint failed');
@@ -148,13 +158,18 @@ test('a PR red only on a known flake is rerun once, noted, logged, and a second 
     assert.deepStrictEqual(await needs(), [], 'it is in the channel, not on Needs you');
   });
 
-  await t.test('a log with no test file name is not rerun, and a refused rerun is tried once', async () => {
+  await t.test('a log with no test file name is rerun unless the PR changes a test file the ticket names, and a refused rerun is tried once', async () => {
+    await started('Changes the ping pong test, log names no file', url(5));
+    files['repos/acme/widgets/pulls/5/files'] = [{ filename: 'relay/test/browser/pingpong.test.ts' }];
+    logs['5'] = '✖ ' + TEST + ' (30001.2ms)\n';
+    answers(Object.assign(pr(1, [RUNNING], 'c'.repeat(40)), pr(5, [failed('browser', 5)])));
+    await sleep(3500);
+    assert.strictEqual(reruns().length, 2, 'the PR may have caused it, so no rerun');
     await started('No file in the log', url(3));
     files['repos/acme/widgets/pulls/3/files'] = [{ filename: 'relay/flake.ts' }];
     logs['3'] = '✖ ' + TEST + ' (30001.2ms)\n';
     answers(Object.assign(pr(1, [RUNNING], 'c'.repeat(40)), pr(3, [failed('browser', 3)])));
-    await sleep(3500);
-    assert.strictEqual(reruns().length, 2, 'the guard cannot be checked, so no rerun');
+    await until(() => reruns().length === 3, 'the rerun of a log that names no file');
     await started('A rerun gh refuses', url(4));
     files['repos/acme/widgets/pulls/4/files'] = [{ filename: 'docs/openapi.json' }];
     logs['4'] = LOG('relay/test/browser/pingpong.test.ts');
@@ -172,6 +187,6 @@ test('a PR red only on a known flake is rerun once, noted, logged, and a second 
     logs['2'] = LOG('relay/test/browser/pingpong.test.ts');
     answers(Object.assign(pr(1, [RUNNING], 'c'.repeat(40)), pr(2, [failed('browser', 2)])));
     await sleep(3500);
-    assert.strictEqual(reruns().length, 2);
+    assert.strictEqual(reruns().length, 3);
   });
 });

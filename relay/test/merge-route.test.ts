@@ -101,8 +101,13 @@ test('the Lead is refused with its switch off, with no review, and with a review
   await refusal(o, on.headers, 'review-says-fix');
 });
 
+const recorded = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')).t.merges; } catch (e) { return []; } };
+const signalsFile = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'office-merges-')), 'rollback-signals.json');
+
 test('with a merge verdict the route refuses each failing condition by name, then the Lead merges the checked head once', async (t) => {
-  const o = await office(t);
+  const file = signalsFile();
+  t.after(() => removeDir(path.dirname(file)));
+  const o = await office(t, { RELAY_ROLLBACK_SIGNALS_FILE: file });
   await verdict(o, 'merge');
   await told(o);
   const on = await lead(o, true);
@@ -127,6 +132,7 @@ test('with a merge verdict the route refuses each failing condition by name, the
   assert.strictEqual(r.status, 200, JSON.stringify(r.body));
   assert.strictEqual(r.body.merged, true);
   assert.deepStrictEqual(merged(o), [PR + ' --merge --match-head-commit ' + o.head]);
+  assert.deepStrictEqual(recorded(file).map((m) => [m.pr, m.number, m.repo, m.by]), [[PR, 7, 'acme/widgets', 'Lead']], 'the rollback signals know the room merged it');
   const task = (await o.tasks())[0];
   assert.ok(task.history.some((h) => h.type === 'note' && /at the request of the Lead: Reviewed on the head, green/.test(h.note)), JSON.stringify(task.history.slice(-3)));
   const ap = (await o.R.call('GET', '/autopilot')).body;
@@ -152,7 +158,9 @@ test('a Dev\'s, a reviewer\'s and a PM\'s token get 403 from the route', async (
 });
 
 test('a protected file is refused for the Lead, and the person may merge it through the other checks', async (t) => {
-  const o = await office(t);
+  const file = signalsFile();
+  t.after(() => removeDir(path.dirname(file)));
+  const o = await office(t, { RELAY_ROLLBACK_SIGNALS_FILE: file });
   await verdict(o, 'merge');
   await told(o);
   o.answer({ state: 'OPEN', headRefOid: o.head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN }, ['a.txt', 'CLAUDE.md']);
@@ -164,6 +172,7 @@ test('a protected file is refused for the Lead, and the person may merge it thro
   const person = await ask(o);
   assert.strictEqual(person.status, 200, JSON.stringify(person.body));
   assert.strictEqual(merged(o).length, 1);
+  assert.deepStrictEqual(recorded(file), [], 'a merge by the person is never a rollback signal');
   assert.ok((await o.tasks())[0].history.some((h) => h.type === 'note' && /at the request of the person/.test(h.note)));
 });
 

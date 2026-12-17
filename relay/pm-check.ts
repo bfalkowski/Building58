@@ -5,7 +5,9 @@
 // whichever ticket Autopilot looks at, and a ticket with an answer is never checked again. Each later ask says
 // to wait, until the PM answers with ticket.ts advise (relay/tickets.ts calls answered), or until
 // pmCheckMinutes pass, or the PM goes. The check never blocks the room: with no PM, no answer in time, or
-// PM trust at Off, the answer is go, and the line in `said` tells why.
+// PM trust at Off, the answer is go, and the line in `said` tells why. A check is also charged to its ticket: the
+// PM transcript's token totals are read when the check is asked and when it is answered, and the difference goes
+// to relay/metrics.ts noteCheck as a `pm-check` row. A check that times out or whose PM goes is not charged.
 import * as hooks from './hooks.ts';
 import * as history from './ticket-history.ts';
 import { checkBrief } from './pm-check-brief.ts';
@@ -16,6 +18,9 @@ import * as trust from './pm-trust.ts';
 import * as prs from './pm-check-prs.ts';
 import * as skills from './skills.ts';
 import * as autopilotModule from './autopilot.ts';
+import * as seatSteps from './seat-steps.ts';
+import * as metrics from './metrics.ts';
+import * as metricsPlan from './metrics-plan.ts';
 import { oneLine } from './clean.ts';
 import path from 'path';
 const CLI = path.join(import.meta.dirname, 'ticket.ts');
@@ -35,6 +40,20 @@ const minutes = () => Math.max(1, Math.round(config.get('pmCheckMinutes') * 10) 
 function seat(channel) {
   const rank = (t) => (t.standing ? 1 : 0);
   return terminal.all(channel).filter((t) => t.role === 'pm' && !t.exited && !t.stopped).sort((a, b) => rank(b) - rank(a) || String(b.startedAt).localeCompare(String(a.startedAt)))[0] || null;
+}
+const sink = { note: (...args: any[]) => (metrics.noteCheck as any)(...args) };
+function onCheckSpend(fn) { sink.note = fn || ((...args: any[]) => (metrics.noteCheck as any)(...args)); }
+function totals(pm) {
+  const file = pm && pm.sessionId && seatSteps.fileOf(pm.cwd, pm.sessionId, process.env.CLAUDE_CONFIG_DIR);
+  if (!file) return null;
+  const got = seatSteps.read(file, { steps: false });
+  return got.found ? { session: pm.sessionId, cwd: pm.cwd, tokens: got.tokens, models: got.byModel } : null;
+}
+function charge(id, base) {
+  const now = totals({ sessionId: base.session, cwd: base.cwd });
+  if (!now) return;
+  const span = metricsPlan.spanOf(base, now);
+  sink.note(id, base.session + ':check:' + id, Date.now(), span.tokens, span.models);
 }
 const give = (channel, id) => {
   asked.delete(keyOf(channel, id));
@@ -78,9 +97,9 @@ function consult(channel, ticket, all): Answer {
     return GO('No PM is running, so nobody checked ' + id + ' before it started.');
   }
   if (!p) {
-    p = { askedAt: Date.now(), answer: null };
+    p = { askedAt: Date.now(), answer: null, base: totals(pm) };
     asked.set(key, p);
-    delivery.save(channel, { key: deliveryKey(id), terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.slash('pm', skills.TRIAGE), checkBrief({ ticket, all, rung, cli: CLI, minutes: minutes(), prs: prs.lines(), history: historyLine(channel, ticket) })), expiresAt: p.askedAt + limitMs() });
+    delivery.save(channel, { key: deliveryKey(id), terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.start('pm'), checkBrief({ ticket, all, rung, cli: CLI, minutes: minutes(), prs: prs.lines(), history: historyLine(channel, ticket) })), expiresAt: p.askedAt + limitMs() });
   }
   const left = p.askedAt + limitMs() - Date.now();
   if (left <= 0) {
@@ -110,6 +129,7 @@ function decide(channel, id, answer, rung, all): Answer {
 const WORDS = { 'not-needed': 'not needed', duplicate: 'a duplicate', 'part-of': 'part of another ticket' };
 function answered(channel, id, answer, did) {
   const p = asked.get(keyOf(channel, id));
+  if (p && p.base) { charge(id, p.base); p.base = null; }
   if (did === 'advised') {
     const kept = p || { askedAt: Date.now(), answer: null };
     kept.answer = answer;
@@ -130,4 +150,4 @@ const forget = () => { asked.clear(); chains.clear(); preferred.clear(); held.cl
 
 hooks.refreshHolds((t) => t.role === 'pm' && waiting(t.channel));
 
-export { consult, answered, takeHeld, prefer, clearPrefer, waiting, seat, forget };
+export { onCheckSpend, consult, answered, takeHeld, prefer, clearPrefer, waiting, seat, forget };

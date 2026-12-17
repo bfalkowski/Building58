@@ -1,5 +1,6 @@
-// What a follow-up reviewer is given about the PR's earlier rounds (T-297): each earlier review (a comment
-// or review headed "Review of <commit>"), its verdict, its findings, and how the Dev answered each one
+// What a follow-up reviewer is given about the PR's earlier rounds (T-297, 1063): each earlier review (a comment
+// or review headed "Review of <commit>"), its verdict, only its blocking and fix-now findings (a note marked
+// follow-up, and the prose, are left out, and so is a round with none), and how the Dev answered each one
 // (the comments that start with the Dev mark, until the next round). Only items by the room's own login
 // (self, from relay/pr-comments.ts itemsOf) count as a round or an answer, since anyone may type a heading
 // or a mark on a public repo. A round that does not fit is cut to
@@ -28,23 +29,26 @@ function roundsOf(items) {
   }
   return rounds;
 }
-const findings = (body) => String(body).split('\n').filter((l) => FINDING.test(l)).join('\n') || String(body);
+const KEPT = /blocking|fix now/i;
+const LEADS = /^\s*(?:[-*]|\d+[.)])\s*(?:\[[^\]]*\]\s*)?(?:blocking|fix now)/i;
+const kept = (l) => KEPT.test(l) && (LEADS.test(l) || !/follow-?[ -]?up/i.test(l));
+const findings = (body) => String(body).split('\n').filter((l) => FINDING.test(l) && kept(l)).join('\n');
 const fit = (text, max) => (text.length > max ? text.slice(0, Math.max(0, max - 6)).trimEnd() + ' [cut]' : text);
 const one = (text, max) => fit(keepLines(text, 100000).trim(), max);
 
 function part(round, i, max, ans) {
   const head = 'Round ' + (i + 1) + ', commit ' + round.commit.slice(0, 12) + ', verdict ' + round.verdict + ':\n';
   const answers = round.answers.map((a) => 'Dev answered: ' + one(a, ans)).join('\n');
-  const body = max !== null ? one(findings(round.body), max) : keepLines(round.body, 100000).trim();
+  const body = one(findings(round.body), max === null ? 100000 : max);
   return head + body + (answers ? '\n' + answers : '');
 }
-const NOTICE = 'Long rounds are cut to their findings.\n';
+const NOTICE = 'Long findings are cut.\n';
 function text(items, o) {
-  const rounds = roundsOf(items || []), earlier = (o && o.earlier) || null;
+  const rounds = roundsOf(items || []).filter((r) => findings(r.body)), earlier = (o && o.earlier) || null;
   const closed = earlier ? ' An earlier PR of this ticket, ' + earlier.pr + ', was closed without a merge' + (earlier.why ? ': ' + earlier.why : ', and the room does not know why') + '.' : '';
   const limit = o && o.budget != null ? o.budget : BUDGET;
   if (!rounds.length) return closed.length <= limit ? closed : '';
-  const lead = ' Earlier reviews of this PR, oldest first. Check that no finding marked fixed in an earlier round has come back in the new commits, and that a finding the Dev disputed was settled.' + closed + '\n';
+  const lead = ' Earlier blocking and fix-now findings of this PR, oldest first, and nothing else from those reviews. Check that each is fixed in the new commits, and that a finding the Dev disputed was settled.' + closed + '\n';
   const full = rounds.map((r, i) => part(r, i, null, ANSWER));
   if (lead.length + full.join('\n\n').length <= limit) return lead + full.join('\n\n');
   let room = limit - lead.length - NOTICE.length - DROPPED;

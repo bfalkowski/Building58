@@ -57,7 +57,7 @@ function addSubagents(file, usageByMessage) {
 
 function read(file, opts?) {
   const withSteps = !(opts && opts.steps === false), withCalls = !!(opts && opts.calls);
-  const out: Record<string, any> = { found: false, steps: [], truncated: false, worked: false, skills: 0, names: {}, events: [], first: '', tokens: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, usd: 0, unpriced: [], turns: 0, byModel: {}, subagents: 0 };
+  const out: Record<string, any> = { found: false, steps: [], truncated: false, worked: false, skills: 0, typed: null, names: {}, events: [], first: '', tokens: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, usd: 0, unpriced: [], turns: 0, byModel: {}, subagents: 0 };
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return out; }
   out.found = true;
@@ -100,7 +100,7 @@ function read(file, opts?) {
         const s = clean(p.text);
         if (!s) continue;
         if (e.type === 'assistant') { named(...skillSteps.runLine(s)); add('says', s); }
-        else { out.turns++; if (withCalls && !briefed) out.first = s.slice(0, MAX_FIRST); add(briefed ? 'prompt' : 'brief', s); briefed = true; }
+        else { out.turns++; if (!briefed) out.typed = skillSteps.typedOf(s); if (withCalls && !briefed) out.first = s.slice(0, MAX_FIRST); add(briefed ? 'prompt' : 'brief', s); briefed = true; }
       } else if (p.type === 'tool_use') {
         if (p.name === 'Skill') {
           out.skills++;
@@ -110,8 +110,7 @@ function read(file, opts?) {
           if (name) ranShort.add(skillSteps.short(name));
         } else if (p.name === 'Read') named(skillSteps.skillOfPath(p.input && p.input.file_path));
         else if (p.name === 'Bash' && p.input) named(...skillSteps.runLine(p.input.command));
-        const event = withCalls && skillSteps.classify(p.name, p.input, opts && opts.cwd);
-        if (event) out.events.push(event);
+        if (withCalls) out.events.push(...skillSteps.classify(p.name, p.input, opts && opts.cwd));
         const input = p.input || {};
         const s = typeof input.command === 'string' ? input.command : JSON.stringify(input);
         add('runs', s, { tool: String(p.name || 'tool') });

@@ -13,7 +13,7 @@
 // A run that was frozen, for example while the computer slept, may find its files removed or taken. The heartbeat
 // writes its wait file again, takes a removed slot back, and counts a slot that holds another pid as lost: the
 // function take gives out has held(), false once the slot is lost, and the run takes a new slot for its next file.
-// A slot file holds the pid, the folder and the start time of the run, so a run that waits can say who holds the slots (waitNote).
+// A slot file holds the pid, the folder and the start time of the run (TEST_RUN_STARTED, the first slots() in a process sets it, so processes it starts report the same start, else the process's own start), so a run that waits can say who holds the slots (waitNote).
 // takeSync waits by blocking instead, for relay/test/slot-gate.js, which must hold a slot before the
 // test file it runs in loads. sizeOf turns TEST_SLOTS into the pool's size: a whole number, 0 for no
 // limit, and otherwise the number of cores, so the files that run at once match what the computer has.
@@ -39,7 +39,11 @@ const removeIfDead = (file) => {
   if (pidIn(file) === pid) { try { fs.unlinkSync(file); } catch (e) { /* another run removed it */ } }
 };
 
-function slots({ dir = DIR, size = undefined, started = Date.now() } = {}) {
+function slots({ dir = DIR, size = undefined, started = undefined } = {}) {
+  if (started === undefined) {
+    if (!Number(process.env.TEST_RUN_STARTED)) process.env.TEST_RUN_STARTED = String(Date.now());
+    started = Number(process.env.TEST_RUN_STARTED);
+  }
   fs.mkdirSync(dir, { recursive: true });
   const me = String(process.pid);
   const mark = [me, process.cwd().replace(/[\r\n]/g, ' '), String(started)].join('\n');

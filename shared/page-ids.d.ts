@@ -26,6 +26,7 @@ interface PageIds {
   "cc-hooks-warn": HTMLElementTagNameMap['p'];
   "cc-note": HTMLElementTagNameMap['p'];
   "cc-pause": HTMLElementTagNameMap['button'];
+  "cc-pause-date": HTMLElementTagNameMap['input'];
   "cc-pause-now": HTMLElementTagNameMap['button'];
   "cc-pause-set": HTMLElementTagNameMap['span'];
   "cc-pause-until": HTMLElementTagNameMap['input'];

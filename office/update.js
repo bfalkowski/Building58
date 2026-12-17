@@ -96,7 +96,7 @@
     if (!r || r.status === 404 || r.status === 403 || r.status === 401) { btn.hidden = true; return; }
     btn.title = 'git fetch, then git merge --ff-only just before any restart, in ' + r.dir + ', on ' + r.branch;
     run = r.run;
-    setInterval(async () => {
+    window.pollEvery(async () => {
       if (btn.disabled) return;
       const u = await api();
       if (!u || btn.disabled) return;

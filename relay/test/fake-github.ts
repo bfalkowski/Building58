@@ -6,6 +6,7 @@
 // fields to set, "text": new body text above the note } to race.json to edit that issue once around its next PATCH.
 import fs from 'fs';
 import path from 'path';
+import { createHash } from 'crypto';
 
 const dir = process.env.FAKE_GITHUB_DIR;
 const args = process.argv.slice(2);
@@ -36,7 +37,11 @@ try { out = handle(); } finally {
   fs.rmdirSync(lock);
 }
 if (status >= 400) stop(status, out);
-console.log(JSON.stringify(args.includes('--slurp') ? [out] : out));
+if (args.includes('-i')) {
+  const body = JSON.stringify(out), etag = '"' + createHash('md5').update(body).digest('hex') + '"';
+  if (args.includes('If-None-Match: ' + etag)) { console.log('HTTP/2.0 304 Not Modified\nEtag: ' + etag + '\n'); process.exit(0); }
+  console.log('HTTP/2.0 200 OK\nEtag: ' + etag + '\n\n' + body);
+} else console.log(JSON.stringify(args.includes('--slurp') ? [out] : out));
 
 function takeRace(issue, when) {
   const f = path.join(dir, 'race.json');

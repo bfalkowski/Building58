@@ -57,7 +57,7 @@ const clean = (v, n) => oneLine(noHidden(v).replace(/[«»]/g, '"'), n);
 
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) store = files.load(FILE, {}, files.isRecord);
+if (ownsFile) store = files.load(FILE, {}, files.isRecordOf((b) => files.isRecord(b) && files.isListOfRecords(b.rooms) && files.isRecord(b.prs)));
 function save() {
   if (!ownsFile) return;
   try {
@@ -390,7 +390,7 @@ async function poll() {
       for (const task of tasks.list(channel).slice()) {
         if (task.state === 'done' || !PR_URL.test(task.pr || '')) continue;
         const seen = boardOf(channel).prs[task.pr];
-        if (seen && seen.state === 'MERGED' && (task.history || []).some((h) => h.type === 'merged')) continue;
+        if (seen && seen.state === 'MERGED' && tasks.mergedFor(task)) continue;
         if (seen && seen.state === 'CLOSED' && (seen.skips = (seen.skips || 0) + 1) % CLOSED_EVERY) continue;
         try { await checkPr(channel, task); } catch (e) { log('Chat: checking ' + task.pr + ' failed: ' + e.message); }
       }

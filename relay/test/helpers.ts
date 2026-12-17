@@ -35,6 +35,17 @@ const onPath = (name) => {
   }
   return '';
 };
+// Runs a command without blocking the test's event loop, and answers { status, stdout, stderr } as spawnSync does, for a nonzero exit too.
+const runAsync = (command: string, args: string[], options: { env?: Record<string, string | undefined>, cwd?: string, input?: string } = {}) => new Promise<{ status: number | null, stdout: string, stderr: string }>((resolve, reject) => {
+  const child = spawn(command, args, { env: options.env, cwd: options.cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+  let stdout = '', stderr = '';
+  child.stdout.setEncoding('utf8').on('data', (d) => { stdout += d; });
+  child.stderr.setEncoding('utf8').on('data', (d) => { stderr += d; });
+  child.on('error', reject);
+  child.on('close', (status) => resolve({ status, stdout, stderr }));
+  child.stdin.on('error', () => {});
+  child.stdin.end(options.input || '');
+});
 // The bun on PATH, which runs every test relay and test file, as it runs the room. With none, a test that starts a relay says so.
 const bun = () => onPath('bun') || (() => { throw new Error('No bun on PATH. The relay runs on Bun: install Bun 1.4 or later (https://bun.sh).'); })();
 // The node on PATH, for the few tests of what the room does for Node in other repos, such as the slot gate for node --test.
@@ -71,7 +82,9 @@ function makeRepo(home, name?) {
 // wants one sets it in extraEnv (T-222, relay/test/room-env.test.ts). CLAUDE_CONFIG_DIR goes too, so a test reads the
 // empty .claude under its own HOME, and one that wants plugins sets it itself. relay/test/run.js uses the same list,
 // and so does a test that runs the real hook, or the hook would send its event to the shell's own room.
-const ROOM_VARS = /^(RELAY_|OFFICE_|CLAUDE_CODE_|CLAUDE_CONFIG_DIR$)/;
+const ROOM_VARS = /^(RELAY_|OFFICE_|CLAUDE_CODE_|ROOM_SESSION_|CLAUDE_CONFIG_DIR$|ROOM_SHARED_DIR$)/;
+// The shell's NODE_OPTIONS and BUN_OPTIONS go too: in a room they hold the slot gate of the room's own checkout, ahead of the one a test relay adds (T-355).
+const shellOptions = (env) => Object.fromEntries(Object.entries(env).filter(([k]) => k !== 'NODE_OPTIONS' && k !== 'BUN_OPTIONS'));
 const withoutRoom = (env) => Object.fromEntries(Object.entries(env).filter(([k]) => !ROOM_VARS.test(k)));
 // Every test relay uses the same key, so a relay that lost its port to another run (a parallel
 // checkout, or another file here) would let the test talk to that run's relay instead. So the test
@@ -124,7 +137,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   // anything else fails the test.
   // HOST is set here, so a HOST of your own (0.0.0.0, say) cannot move it off the address the test checks.
   // Nor does the room of the shell that runs the test reach the relay: see withoutRoom.
-  const env = { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key-for-the-relay-tests', RELAY_TERMINAL: '1', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', RELAY_REVIEW_POLL_SECONDS: '0', RELAY_CHAT_POLL_SECONDS: '0', RELAY_MAIN_POLL_SECONDS: '0', RELAY_MAIN_CI_POLL_SECONDS: '0', RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_GH_FRESH_MS: '0', RELAY_LEAD_CHECK_MS: '0', RELAY_TOLD_CHECK_MS: '3600000', RELAY_TOLD_HOLD_MS: '1', CLAUDE_CMD: path.join(import.meta.dirname, 'fake-claude.sh'), RELAY_NEEDS_SKILLS: '0', RELAY_EXIT_WITH_STDIN: '1', ...(extraEnv || {}) };
+  const env = { ...withoutRoom(shellOptions(process.env)), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key-for-the-relay-tests', RELAY_TERMINAL: '1', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', RELAY_REVIEW_POLL_SECONDS: '0', RELAY_CHAT_POLL_SECONDS: '0', RELAY_MAIN_POLL_SECONDS: '0', RELAY_MAIN_CI_POLL_SECONDS: '0', RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_GH_FRESH_MS: '0', RELAY_LEAD_CHECK_MS: '0', RELAY_TOLD_CHECK_MS: '3600000', RELAY_TOLD_HOLD_MS: '1', CLAUDE_CMD: path.join(import.meta.dirname, 'fake-claude.sh'), RELAY_NEEDS_SKILLS: '0', RELAY_EXIT_WITH_STDIN: '1', ...(extraEnv || {}) };
   let output = '', stopping = false;
   // options.root runs a copy of the relay from another folder (relay/test/rollback.test.ts).
   if (options && options.root && !fs.existsSync(path.join(options.root, 'node_modules'))) fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(options.root, 'node_modules'), 'dir');
@@ -236,4 +249,4 @@ function writeAnswers(dir, json) {
   fs.writeFileSync(next, json);
   fs.renameSync(next, path.join(dir, 'answers.json'));
 }
-export { writeWhole, editFakeGitHub, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, bun, node, ROOT };
+export { writeWhole, editFakeGitHub, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, bun, node, runAsync, ROOT };
