@@ -7,6 +7,14 @@
     "made": 714,
     "caught": 404
   },
+  "relay/awake-plan.ts": {
+    "made": 30,
+    "caught": 30
+  },
+  "relay/brief-plan.ts": {
+    "made": 6,
+    "caught": 6
+  },
   "relay/exhibit-nightly-plan.ts": {
     "made": 52,
     "caught": 26
@@ -106,6 +114,10 @@
   "relay/trust-brake-plan.ts": {
     "made": 24,
     "caught": 23
+  },
+  "relay/update-plan.ts": {
+    "made": 22,
+    "caught": 22
   },
   "relay/uptime-plan.ts": {
     "made": 102,
