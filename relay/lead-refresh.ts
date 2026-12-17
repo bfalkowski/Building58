@@ -4,7 +4,8 @@
 //
 // The PM is refreshed the same way. It keeps its own notes file (relay/pm-notes.ts), which its brief names,
 // so its notes prompt points at the brief, and the brief typed after /clear is its read prompt: the
-// refresh ends when that brief's turn does.
+// refresh ends when that brief's turn does. The relay learns a brief landed up to half a second after its turn
+// began, so a turn seen while the brief is still owed counts, or a short turn would end unseen and the refresh would hang.
 //
 // It starts by itself (autoDue) when a Lead or a PM is idle, no question is up, nothing waits to be typed
 // to it, the PM is not owed an answer (pm: held), and its context has passed the refreshAtPercent
@@ -56,8 +57,8 @@ function step(r, lead, now): { act: string; next: any; reason?: string } {
   if (now - r.startedAt > LIMIT_MS) return { act: 'fail', next: r, reason: 'The refresh took more than ' + LIMIT_MS / 60000 + ' minutes, so it stopped. Look at the ' + who(lead) + '.' };
   if (r.phase !== 'notes' && r.phase !== 'clear') return { act: 'fail', next: r, reason: 'The refresh lost its place.' };
   if (r.phase === 'clear' && lead.sessionId === r.sessionId) return wait();
-  if (lead.owesBrief) return wait();
   if (lead.state === 'working' || lead.state === 'waiting') return wait(Object.assign({}, r, { sawWork: true }));
+  if (lead.owesBrief) return wait();
   if (lead.state !== 'idle' || !r.sawWork) return wait();
   if (r.phase === 'notes') return { act: 'clear', next: Object.assign({}, r, { phase: 'clear', sawWork: false }) };
   return { act: 'read', next: r };
