@@ -10,6 +10,8 @@
 //              in it, whichever comes first. A read makes none. It is deleted, with its posts and no
 //              archive or summary, when its PR merges, its task moves to Done, or the ticket is done or
 //              rejected. A ticket that moves back gets a new, empty one on its next start or post.
+//              A read of a closed ticket's channel answers 404 and says the ticket is closed, not an
+//              empty 200, and the ticket card shows no chat link for it.
 //   failure    one per failure that blocks two or more PRs, such as #failure-browser, made by the relay
 //              (relay/failures.ts). The blocked Devs and the Lead post in it. It is archived when the fix has merged
 //              and every PR it blocked is done with the failure, or after 24 hours with no post.
@@ -170,6 +172,11 @@ async function openTicketOf(channel, name) {
   const task = tasks.list(channel).find((x) => x.ticket === t.id && x.ticketAt === t.createdAt);
   return task && task.pr && (tasks.prMerged(channel, task) || prMerged(channel, task.pr)) ? null : t;
 }
+async function closedWords(channel, name) {
+  if (!hooks.findTicket.fn || !/^T-\d{1,9}$/i.test(name)) return '';
+  const t = await hooks.findTicket.fn(channel, name.toUpperCase()).catch(() => null);
+  return t && !OPEN.includes(t.status) ? t.id + ' is ' + t.status + ', and a ticket\'s chat channel is deleted when it closes, so there is nothing to read.' : '';
+}
 async function roomOrTicket(channel, name, make?) {
   const room = roomOf(channel, name);
   if (room || !make) return room;
@@ -313,7 +320,7 @@ async function read(channel, name, url) {
   const room = await roomOrTicket(channel, name);
   if (!room) {
     const t = await openTicketOf(channel, name);
-    if (!t) return [404, { ok: false, error: 'no_chat', message: 'There is no chat channel #' + name + '.' }];
+    if (!t) return [404, { ok: false, error: 'no_chat', message: await closedWords(channel, name) || 'There is no chat channel #' + name + '.' }];
     return [200, { ok: true, room: roomView(newRoom(t.id, 'ticket', 'relay', { ticket: t.id, ticketAt: t.createdAt, title: clean(t.title, 80) })), keep: KEEP(), posts: [] }];
   }
   const since = Number(url.searchParams.get('since')) || 0;

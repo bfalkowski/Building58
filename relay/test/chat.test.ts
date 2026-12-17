@@ -344,7 +344,10 @@ test('a ticket nobody started has a chat channel, deleted when it is done or rej
   await t.test('a rejected ticket\'s chat channel is deleted, and a new one starts when it goes back to Triage and someone posts', async () => {
     assert.strictEqual((await R.call('POST', '/tickets/' + ticket.id + '/move', { to: 'rejected' })).status, 200);
     assert.ok(!(await rooms()).includes(ticket.id));
-    assert.strictEqual((await R.call('GET', '/chat/' + ticket.id)).status, 404);
+    const closedRead = await R.call('GET', '/chat/' + ticket.id);
+    assert.strictEqual(closedRead.status, 404);
+    assert.match(closedRead.body.message, /is rejected, and a ticket's chat channel is deleted when it closes/);
+    assert.strictEqual((await R.call('GET', '/chat/' + ticket.id + 'x')).body.message, 'There is no chat channel #' + ticket.id + 'x.');
     assert.strictEqual((await R.call('POST', '/chat/' + ticket.id, { text: 'hi' })).status, 404);
     assert.strictEqual((await R.call('POST', '/tickets/' + ticket.id + '/move', { to: 'triage' })).status, 200);
     assert.ok(!(await rooms()).includes(ticket.id), 'moving back makes none');
