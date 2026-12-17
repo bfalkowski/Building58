@@ -479,7 +479,7 @@ function noteRolledBack() {
   const back = rolledBack();
   if (!back) return;
   fileRollbackTicket();
-  incidentsModule.reportAll({ kind: 'rollback', id: back.failed, commit: back.failed, why: back.why, since: back.at });
+  incidentsModule.reportAll({ kind: 'rollback', id: back.failed, commit: back.failed, pr: updates.prOf(back.failed), why: back.why, since: back.at });
 }
 
 function begin(ctx) {
