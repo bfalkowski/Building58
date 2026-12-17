@@ -1,6 +1,8 @@
 // Which skill steps a Dev session ran, read from the calls in Claude Code's transcript of it (relay/seat-steps.ts
-// hands them over in order). A skill ran when the session called it with the Skill tool, started it with an Agent
-// call that names it, read its whole SKILL.md (a skill only a person can run cannot be called), or the relay
+// hands them over in order). A skill ran when the session called it with the Skill tool (a bare name such as code-review
+// counts as its full name on the list), started it with an Agent call that is for it (its subagent_type is the skill's short
+// name, or its text names exactly one listed skill and not after 'not' or 'never'; a call that names several, such as a whole
+// brief passed on, counts none), read its whole SKILL.md (a skill only a person can run cannot be called), or the relay
 // typed its slash command as the session's first message. A part of a SKILL.md, such as the Read tool with a
 // limit or a cat piped into head, does not count for a Dev's steps. SKILL_FILE finds a SKILL.md in a nested skills folder too.
 // The Metrics counts differ: there any read of a SKILL.md under a skills folder (skillOfPath) or a name on a 'Skills run:'
