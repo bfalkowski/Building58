@@ -10,6 +10,7 @@
 //            (relay/delivery.ts), updates that failed or were called off, and sessions the person
 //            stopped by hand
 //   reports  the last reports, each with the measures it was written from
+// The recovery measure also counts the rollbacks relay/rollback.ts recorded (history(), in good-commit.json) and says whether RELAY_ROLLBACK is on.
 // measure() is a plain function of those, so the tests can show the measures for made-up tasks.
 //
 // Like the terminal, this answers only the room page on this machine, while RELAY_TERMINAL=1.
@@ -20,6 +21,7 @@ import { claim } from './lockfile.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 import * as files from './store.ts';
+import * as rollback from './rollback.ts';
 import * as terminal from './terminal.ts';
 import * as pause from './pause.ts';
 import * as delivery from './delivery.ts';
@@ -217,6 +219,11 @@ const dayOf = (iso) => String(iso).slice(0, 10);
 const stalledNow = (t) => t.state === 'stuck' && t.cause === 'silent';
 const stillWords = (t, nowMs) => 'no hook for ' + Math.round((nowMs - t.hookAt) / 60000) + ' min, and no output for ' + Math.round((nowMs - t.since) / 60000) + ' min';
 
+function rollbackOf(r) {
+  const list = r && Array.isArray(r.list) ? r.list : [];
+  if (!r || !r.on) return { on: false, count: list.length, last: list.length ? list[list.length - 1] : null, note: 'The rollback switch (RELAY_ROLLBACK) is off here, so a failed Update leaves the new code running. The count is of rollbacks recorded while it was on.' };
+  return { on: true, count: list.length, last: list.length ? list[list.length - 1] : null, note: null };
+}
 function measure(input) {
   const now = input.now || new Date().toISOString();
   const all = input.tasks || [], tix = input.tickets || [], hands = input.hands || [], events = input.events || [], live = input.live || [];
@@ -285,7 +292,7 @@ function measure(input) {
     for (const x of (task.history || []).filter((y) => y.type === 'note' && /was not delivered/.test(y.note || ''))) stalls.push({ who: 'Task ' + (task.ticket || task.id), at: x.at, ended: 'brief not delivered: ' + clean(x.note, 160) });
   }
   const updates = events.filter((e) => ['update_failed', 'update_called_off', 'update_forced'].includes(e.kind)).map((e) => ({ kind: e.kind, at: e.at, detail: e.detail }));
-  const recovery = { crashes, stalls, quiet, updates, rollbacks: null, rollbacksNote: 'The relay has no rollback. A failed Update leaves the old code running.' };
+  const recovery = { crashes, stalls, quiet, updates, rollbacks: rollbackOf(input.rollback) };
 
   const cost = {
     perTicket: all.filter((t) => t.ticket).map((t) => ({ ticket: t.ticket, title: titleOf(t), state: t.state, minutes: minutes(t.createdAt, mergedAtOf(t) || now), rounds: (t.history || []).filter((x) => x.type === 'moved' && x.to === 'changes_requested').length })),
@@ -322,7 +329,7 @@ async function measuresOf(channel) {
   const live = terminal.all(channel).map((t) => { const lv = livenessOf(t, nowMs); return { who: nameOf(t), task: t.task, pr: t.reviewOf || null, state: lv.state, since: lv.since, cause: lv.cause, hookAt: t.lastActAt }; });
   let tix = [];
   try { tix = await tickets.listAll(channel); } catch (e) { /* the Board's own route says the store is down */ }
-  const m = measure({ tasks: tasks.list(channel), tickets: tix, hands: s.hands, events: s.events, live, since: prev ? prev.at : null });
+  const m = measure({ tasks: tasks.list(channel), tickets: tix, hands: s.hands, events: s.events, live, since: prev ? prev.at : null, rollback: { on: rollback.ON(), list: rollback.history() } });
   return { measures: m, previous: prev ? { at: prev.at, load: prev.measures && prev.measures.load ? { hands: prev.measures.load.hands, sinceLastReport: prev.measures.load.sinceLastReport, medianWaitMinutes: prev.measures.load.medianWaitMinutes, longestWaitMinutes: prev.measures.load.longestWaitMinutes } : null, headline: (prev.measures && prev.measures.headline) || null } : null };
 }
 
