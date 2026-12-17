@@ -687,3 +687,14 @@ test('local: approvedAt is stamped on approval, kept on a resend, cleared on un-
   assert.strictEqual((await store.update('p', t.id, { approvedBy: 'you' })).approvedAt, '2020-01-01T00:00:00.000Z', 'a resend does not renew an approval');
   assert.strictEqual((await store.update('p', t.id, { approvedBy: 'none' })).approvedAt, null);
 });
+test('github: approvedAt is stamped on approval, kept on a resend, cleared on un-approval (T-1737)', async () => {
+  const s = onGithub();
+  const f = { title: 'A', body: 'Do it.', status: 'triage', priority: 'low', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [], approvedBy: 'none' };
+  const t = await s.create('p', f);
+  assert.strictEqual(t.approvedAt, undefined, 'refuse: not approved yet');
+  const first = await s.update('p', t.id, { approvedBy: 'you' });
+  assert.ok(Date.parse(first.approvedAt), 'allow: approval stamps a date');
+  await s.update('p', t.id, { approvedBy: 'you', approvedAt: '2020-01-01T00:00:00.000Z' });
+  assert.strictEqual((await s.update('p', t.id, { approvedBy: 'you' })).approvedAt, '2020-01-01T00:00:00.000Z', 'a resend does not renew an approval');
+  assert.notStrictEqual((await s.update('p', t.id, { approvedBy: 'none' })).approvedAt, '2020-01-01T00:00:00.000Z', 'un-approval clears it');
+});
