@@ -1,7 +1,7 @@
-// The name tags over each person start off, and the choice is kept in this browser. The Lead, the PM and
-// the Manager show their name and role, and a reviewer shows the ticket number and title. run.tags(on, false)
-// shows or hides them without changing the kept choice, run.tagsOn() reads the state, and the Name tags button
-// follows whoever calls run.tags(). The page hides each tag on its next frame, so a test waits for that, not for the call to return.
+// What the name tags over each person show: the Lead, the PM and the Manager show their name and role, and a
+// reviewer shows the ticket number and title. They follow the scene, so this file draws it in software. The
+// choice to show them and the Name tags button are in name-tags-choice.test.ts, on the page with no scene.
+// The page hides each tag on its next frame, so a test waits for that, not for the call to return.
 import test from 'node:test';
 import assert from 'node:assert';
 import { office, pageTest, SOFTWARE } from './page.ts';
@@ -9,22 +9,6 @@ import { office, pageTest, SOFTWARE } from './page.ts';
 let o;
 test.before(async () => { o = await office({ webgl: true }); });
 test.after(() => o && o.stop());
-
-pageTest('name tags are off on a fresh page, and stay on after a press and a reload', () => o, async (p) => {
-  await p.open();
-  await p.page.evaluate(() => window.run.ready());
-  const btn = p.page.locator('#tags-btn');
-  assert.strictEqual(await btn.getAttribute('aria-pressed'), 'false');
-  assert.strictEqual(await p.page.evaluate(() => window.run.tagsOn()), false);
-  assert.strictEqual(await p.page.locator('#tags .tag:not([hidden])').count(), 0);
-  await btn.click();
-  assert.strictEqual(await btn.getAttribute('aria-pressed'), 'true');
-  await p.page.reload();
-  await p.page.evaluate(() => window.run.ready());
-  assert.strictEqual(await p.page.locator('#tags-btn').getAttribute('aria-pressed'), 'true');
-  assert.strictEqual(await p.page.evaluate(() => window.run.tagsOn()), true);
-  assert.deepStrictEqual(p.errors, []);
-}, SOFTWARE);
 
 const row = (id, who, extra) => Object.assign({ id, sessionId: id + '-0000-0000-0000-000000000000', who, state: 'working', project: 'repo' }, extra);
 const TITLE = 'Follow-ups of PR 931 with a title long enough to be cut short';
@@ -38,7 +22,9 @@ pageTest('tags read Paul · Lead with no task line, a reviewer\'s ticket and tit
     return route.fulfill({ response: res, json: body });
   });
   await p.open();
-  await p.page.evaluate(async () => { await window.run.ready(); window.run.tags(true, false); });
+  await p.page.evaluate(async () => { await window.run.ready(); });
+  assert.strictEqual(await p.page.locator('#tags .tag:not([hidden])').count(), 0);
+  await p.page.evaluate(() => window.run.tags(true, false));
   const tag = (name) => p.page.locator('#tags .tag', { has: p.page.locator('b', { hasText: new RegExp('^' + name + '$') }) });
   const byTip = (tip) => p.page.locator('#tags .tag', { has: p.page.locator('span[title=' + JSON.stringify(tip) + ']') });
   const read = (loc) => loc.evaluate((el) => ({ named: el.querySelector('em').textContent, said: el.querySelector('span').textContent, tip: el.querySelector('span').title }));
@@ -58,22 +44,3 @@ pageTest('tags read Paul · Lead with no task line, a reviewer\'s ticket and tit
   assert.deepStrictEqual(p.errors, []);
 }, SOFTWARE);
 
-pageTest('run.tags(on, false) shows or hides the tags and leaves the kept choice alone, and the button follows', () => o, async (p) => {
-  await p.open();
-  await p.page.evaluate(() => window.run.ready());
-  const btn = p.page.locator('#tags-btn');
-  const kept = () => p.page.evaluate(() => localStorage.getItem('office.tags'));
-  assert.strictEqual(await btn.getAttribute('aria-pressed'), 'false');
-  await p.page.evaluate(() => window.run.tags(true, false));
-  assert.strictEqual(await p.page.evaluate(() => window.run.tagsOn()), true);
-  assert.strictEqual(await btn.getAttribute('aria-pressed'), 'true');
-  assert.notStrictEqual(await kept(), 'on');
-  await p.page.evaluate(() => window.run.tags(true));
-  assert.strictEqual(await kept(), 'on');
-  await p.page.evaluate(() => window.run.tags(false, false));
-  assert.strictEqual(await p.page.evaluate(() => window.run.tagsOn()), false);
-  assert.strictEqual(await btn.getAttribute('aria-pressed'), 'false');
-  assert.strictEqual(await kept(), 'on');
-  await p.page.waitForFunction(() => document.querySelectorAll('#tags .tag:not([hidden])').length === 0);
-  assert.deepStrictEqual(p.errors, []);
-}, SOFTWARE);
