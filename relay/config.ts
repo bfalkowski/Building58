@@ -175,6 +175,7 @@ for (const role of skills.ROLES) {
   delete saved[old];
   migrated = true;
 }
+if (skills.addDefaults(saved)) migrated = true;
 if (migrated) save();
 function save() {
   try {

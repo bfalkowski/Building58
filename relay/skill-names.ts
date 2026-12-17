@@ -1,6 +1,8 @@
 // The names a role's skills and model may have, the skills each role runs by code (STEPS), and what is
 // installed on this computer. It imports no other relay file, so relay/config.ts can read it while it loads:
 // config.ts checks the Models and skills settings with it, and relay/skills.ts builds the briefs on it.
+// addDefaults runs when config.ts loads: a saved step list gains each coded default it has not seen, once (the
+// list "stepsSeen" in the settings file records which), so a new default needs no Reset and a step taken off stays off.
 // What is installed comes from Claude Code's own files, read and never written (see relay/skills.ts).
 import fs from 'fs';
 import os from 'os';
@@ -30,7 +32,7 @@ const STEPS = {
     { skill: 'mattpocock-skills:triage', start: true, when: 'On every Triage ticket in the board sort, and before a ticket starts, run', why: 'the same questions for every ticket: still needed, already on main, part of another' },
     { skill: 'mattpocock-skills:to-tickets', when: 'When an idea becomes tickets, run', note: ' (file each blocking edge with ticket.ts create --blocked-by or ticket.ts blockers)', why: 'splits an idea into ordered tickets with their blockers, so two Devs do not collide' },
     { skill: 'mattpocock-skills:grill-with-docs', when: 'For an idea too big for a few tickets, run', note: ' (put what it would write in the ticket body, not in files)', why: 'questions a big idea before any code, so the tickets build the right thing' },
-    { skill: 'mattpocock-skills:to-spec', when: 'For an idea too big for a few tickets, run', why: 'writes the big idea down as a spec before it is split into tickets' }
+    { skill: 'mattpocock-skills:to-spec', when: 'For an idea too big for a few tickets, run', note: ' (put what it would write in the ticket body, not in files)', why: 'writes the big idea down as a spec before it is split into tickets' }
   ],
   lead: [{ skill: 'pstack:recall', when: 'At the start of each look, run', why: 'brings back what the Lead knew before its memory filled' }, RETRO],
   manager: [{ ...RETRO, start: true }]
@@ -67,6 +69,27 @@ const skillsOk = (v) => names(v) !== null;
 function migrate(role, old) {
   const have = new Set(coded(role));
   return (names(old) || []).filter((n) => !have.has(n)).join(', ');
+}
+function addDefaults(saved) {
+  const seen = saved.stepsSeen && typeof saved.stepsSeen === 'object' && !Array.isArray(saved.stepsSeen) ? saved.stepsSeen : {};
+  let changed = !saved.stepsSeen || seen !== saved.stepsSeen;
+  for (const role of ROLES) {
+    const defaults = stepsDefault(role).filter((st) => !st.optional);
+    const known = new Set(Array.isArray(seen[role]) ? seen[role] : []);
+    const list = saved[role + 'Steps'];
+    if (stepsOk(list)) {
+      const have = new Set(list.map((st) => st.skill));
+      const hasStart = list.some((st) => st.start);
+      const add = defaults.filter((st) => !known.has(st.skill) && !have.has(st.skill)).map(({ start, ...st }) => (start && !hasStart ? { ...st, start } : st));
+      const next = [...list, ...add].slice(0, MAX_STEPS);
+      if (next.length !== list.length) { saved[role + 'Steps'] = next; changed = true; }
+    }
+    const now = defaults.map((st) => st.skill);
+    if (now.length !== known.size || now.some((n) => !known.has(n))) changed = true;
+    seen[role] = now;
+  }
+  saved.stepsSeen = seen;
+  return changed;
 }
 const claudeDir = () => process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
@@ -114,4 +137,4 @@ const state = (n) => { const s = installed().skills.get(n); return { name: n, in
 const aboutOf = (role) => (v) => ({ skills: (names(v) || []).map(state), coded: coded(role).map(state) });
 const aboutSteps = (v) => ({ skills: (stepsOk(v) ? v : []).map((st) => state(st.skill)) });
 
-export { ROLES, MODEL, SKILL, MAX_SKILLS, MAX_SKILLS_TEXT, RETRO, STEPS, stepsDefault, stepsOk, whysOk, MAX_WHY, coded, modelOk, names, skillsOk, migrate, claudeDir, readJson, mtime, skillDirs, skillOf, installed, state, aboutOf, aboutSteps };
+export { addDefaults, ROLES, MODEL, SKILL, MAX_SKILLS, MAX_SKILLS_TEXT, RETRO, STEPS, stepsDefault, stepsOk, whysOk, MAX_WHY, coded, modelOk, names, skillsOk, migrate, claudeDir, readJson, mtime, skillDirs, skillOf, installed, state, aboutOf, aboutSteps };

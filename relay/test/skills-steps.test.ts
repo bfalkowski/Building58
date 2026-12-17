@@ -9,6 +9,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 
+const DEV_BYTES = 1650, REVIEWER_BYTES = 1000, PM_BYTES = 1950, LEAD_BYTES = 750, MANAGER_BYTES = 650, COO_BYTES = 300, SECURITY_BYTES = 300;
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'office-steps-'));
 process.env.RELAY_SETTINGS_FILE = path.join(scratch, 'settings.json');
 process.env.RELAY_STATE_DIR = scratch;
@@ -55,12 +56,12 @@ test('with the default lists each role\'s brief names each skill at its step, a 
   const read = (n) => 'mattpocock-skills:' + n + ' (it cannot be called, so read ' + fileOf(n) + ' and follow it)';
   assert.ok(of('pm').includes('On every Triage ticket in the board sort, and before a ticket starts, run ' + read('triage') + '. Why: the same questions for every ticket: still needed, already on main, part of another.'), of('pm'));
   assert.ok(of('pm').includes('When an idea becomes tickets, run ' + read('to-tickets') + ' (file each blocking edge with ticket.ts create --blocked-by or ticket.ts blockers). Why: splits an idea into ordered tickets with their blockers, so two Devs do not collide.'), of('pm'));
-  assert.ok(of('pm').includes('For an idea too big for a few tickets, run ' + read('grill-with-docs') + ' (put what it would write in the ticket body, not in files). Why: questions a big idea before any code, so the tickets build the right thing. For an idea too big for a few tickets, run ' + read('to-spec') + '. Why: '), of('pm'));
+  assert.ok(of('pm').includes('For an idea too big for a few tickets, run ' + read('grill-with-docs') + ' (put what it would write in the ticket body, not in files). Why: questions a big idea before any code, so the tickets build the right thing. For an idea too big for a few tickets, run ' + read('to-spec') + ' (put what it would write in the ticket body, not in files). Why: '), of('pm'));
   for (const role of ['lead', 'manager']) assert.ok(of(role).includes('For a pattern ticket (the same jam more than once), run ' + read('retro') + ' on the session logs, and end with proposed checks, rules or brief changes, filed as tickets. Why: turns what went wrong into at most a few changes, with evidence.'), of(role));
   assert.ok(require('../manager-brief.ts').managerBrief({ cli: 'x', skills: of('manager') }).includes('For a pattern ticket'), 'the manager session gets it');
   assert.ok(of('coo').includes('Use these skills where they fit: pstack:principle-explain-the-number.'));
   config.set({ reset: ['devExtraSkills'] });
-  const limits = { dev: 1650, reviewer: 1000, pm: 1850, lead: 750, manager: 650, coo: 300, security: 300 };
+  const limits = { dev: DEV_BYTES, reviewer: REVIEWER_BYTES, pm: PM_BYTES, lead: LEAD_BYTES, manager: MANAGER_BYTES, coo: COO_BYTES, security: SECURITY_BYTES };
   for (const role of skills.ROLES) assert.ok(Buffer.byteLength(of(role)) <= limits[role], role + ' brief is ' + Buffer.byteLength(of(role)) + ' bytes, over ' + limits[role]);
 
   config.set({ values: { devExtraSkills: '' } });
@@ -241,4 +242,20 @@ test('a role\'s steps come from Settings: the start skill is typed, a Reset give
   assert.strictEqual(bad([{ ...one, other: 1 }]), 'bad_value', 'a field no one reads');
   assert.deepStrictEqual(config.get('devSteps'), defaults('dev'), 'a refused list changes nothing');
   assert.strictEqual(config.set({ values: { devExtraWhy: { 'a:b': 'c\nd' } } })[1].error, 'bad_value');
+});
+
+test('addDefaults adds a default step a saved list has not seen, once, and leaves a step a person took off', () => {
+  const names = require('../skill-names.ts');
+  const spec = names.STEPS.pm.find((st) => st.skill.endsWith(':to-spec'));
+  const old = names.STEPS.pm.filter((st) => st !== spec).map((st) => ({ ...st }));
+  const saved: any = { pmSteps: old };
+  assert.ok(names.addDefaults(saved));
+  assert.ok(saved.pmSteps.some((st) => st.skill === spec.skill), 'a new default is added');
+  assert.strictEqual(saved.pmSteps.filter((st) => st.start).length, 1, 'and it never makes a second start');
+  saved.pmSteps = saved.pmSteps.filter((st) => st.skill !== spec.skill);
+  assert.strictEqual(names.addDefaults(saved), false, 'a step taken off after it was seen stays off');
+  assert.ok(!saved.pmSteps.some((st) => st.skill === spec.skill));
+  const bad: any = { pmSteps: 'nope' };
+  names.addDefaults(bad);
+  assert.strictEqual(bad.pmSteps, 'nope', 'a list that fails the check is left alone');
 });
