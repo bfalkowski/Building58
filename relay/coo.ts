@@ -2,7 +2,7 @@
 // at most three recommendations. It proposes only.
 //
 // The relay keeps the measures the report needs, from what it already sees. Most come from the tasks'
-// own history (relay/tasks.ts) and the Board. What nothing else keeps, this file keeps in coo.json:
+// own history (relay/tasks.ts, including the pipeline results the PR watch keeps) and the Board. What nothing else keeps, this file keeps in coo.json:
 //   hands    each time a session waited on the person: when, for how long, and how it ended
 //   events   stalls (a session in a turn that sent no hook and printed nothing for a while), quiet spells
 //            (no hook for a while, but its screen still moved), crashes (a session that ended
@@ -136,6 +136,7 @@ function noteEvent(channel, kind, detail) {
 }
 
 const minutes = (a, b) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 60000));
+const ciRed = (t) => (t.history || []).filter((x) => x.type === 'ci' && x.result === 'red').length;
 function median(list) {
   if (!list.length) return null;
   const s = [...list].sort((a, b) => a - b), m = Math.floor(s.length / 2);
@@ -260,14 +261,15 @@ function measure(input) {
   const prs = all.filter((t) => t.pr).map((t) => {
     const r = t.reviews || {}, back = (t.history || []).filter((x) => x.type === 'moved' && x.to === 'changes_requested');
     const counted = typeof r.comments === 'number';
-    return { ticket: t.ticket, title: titleOf(t), pr: t.pr, comments: counted ? r.comments : null, blocking: counted ? r.blocking || 0 : null, countedSince: counted ? r.countedSince || null : null, sentBack: back.length, sentBackBy: back.reduce((o, x) => Object.assign(o, { [x.by]: (o[x.by] || 0) + 1 }), {}) };
+    return { ticket: t.ticket, title: titleOf(t), pr: t.pr, comments: counted ? r.comments : null, blocking: counted ? r.blocking || 0 : null, countedSince: counted ? r.countedSince || null : null, sentBack: back.length, sentBackBy: back.reduce((o, x) => Object.assign(o, { [x.by]: (o[x.by] || 0) + 1 }), {}), ciRed: ciRed(t), ciSeen: (t.history || []).some((x) => x.type === 'ci') };
   });
   const counted = prs.filter((p) => p.comments !== null);
   const quality = {
     prs, commentsPerPr: counted.length ? Math.round((counted.reduce((a, p) => a + p.comments, 0) / counted.length) * 10) / 10 : null,
     prsCounted: counted.length, prsNotCounted: prs.length - counted.length,
     prsWithBlocking: counted.filter((p) => p.blocking > 0).length, prsSentBack: prs.filter((p) => p.sentBack > 0).length,
-    ci: null, ciNote: 'The relay does not see CI results, so work sent back by CI is not counted.',
+    ci: { prsSeen: prs.filter((p) => p.ciSeen).length, prsSentBack: prs.filter((p) => p.ciRed > 0).length },
+    ciNote: 'The PR watch keeps each head\'s pipeline result, so a PR sent back by CI is one whose pipeline was red at a push. A PR merged before the watch kept results is not counted.',
     note: 'Review rounds are information, not a failure: a run that fixed what review found and merged with no step-in by the person is a success.'
   };
 

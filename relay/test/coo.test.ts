@@ -29,7 +29,7 @@ const TASKS = [
   ], { pr: PR(1), reviews: { seen: ['r1', 'c2', 'c3'], own: [], comments: 3, blocking: 1, countedSince: at(9) } }),
   // Docs, done before the relay kept merge times: it merged when it moved to Done. Success.
   task('aaaaa2', 'T-2', 'Docs for the Board columns', 'done', [
-    { at: at(9), type: 'created', to: 'building', by: 'you' }, { at: at(9, 20), type: 'pr', pr: PR(2) }, moved(at(10), 'building', 'done', 'Lead')
+    { at: at(9), type: 'created', to: 'building', by: 'you' }, { at: at(9, 20), type: 'pr', pr: PR(2) }, { at: at(9, 30), type: 'ci', head: 'abc1234', result: 'red' }, { at: at(9, 40), type: 'ci', head: 'abc1234', result: 'green' }, moved(at(10), 'building', 'done', 'Lead')
   ], { pr: PR(2), reviews: { seen: ['r9', 'c9'], own: [] } }),
   // A feature the person moved to Waiting on you for half an hour, then merged: it needed the person.
   task('aaaaa3', 'T-3', 'A switch for the radio', 'done', [
@@ -170,7 +170,10 @@ test('the measures for a few made-up tasks', async (t) => {
   assert.strictEqual(m.quality.prs.find((p) => p.ticket === 'T-1').countedSince, at(9));
   assert.strictEqual(m.quality.prsWithBlocking, 1);
   assert.deepStrictEqual(m.quality.prs.find((p) => p.ticket === 'T-1').sentBackBy, { relay: 1 });
-  assert.strictEqual(m.quality.ci, null);
+  // CI: T-2's pipeline failed, then passed, and it merged: CI sent it back once. No other PR has a kept result.
+  assert.deepStrictEqual(m.quality.ci, { prsSeen: 1, prsSentBack: 1 });
+  assert.strictEqual(m.quality.prs.find((p) => p.ticket === 'T-2').ciRed, 1);
+  assert.strictEqual(m.quality.prs.find((p) => p.ticket === 'T-3').ciRed, 0);
   // Recovery and cost: the brief that never went in is a stall, and tokens are not reported.
   assert.ok(m.recovery.stalls.some((x) => x.who === 'Task T-4' && /brief not delivered/.test(x.ended)));
   assert.ok(m.recovery.stalls.some((x) => x.who === 'Bo' && /did not start/.test(x.ended)));
