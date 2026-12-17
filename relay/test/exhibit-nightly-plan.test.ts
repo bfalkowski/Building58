@@ -52,15 +52,42 @@ test('a row with a number or a head that is not what GitHub gives is dropped, so
   assert.deepStrictEqual(got.map((p) => p.pr), [7]);
 });
 
+const failed = (number, n, head = sha('a')) => Array.from({ length: n }, (_, i) => 'failed/' + number + '/' + head + '/' + i);
+
+test('a head that failed goes behind heads that never failed, and one that failed maxTries times is dropped and counted', () => {
+  const stored = [...failed(1, 1), ...failed(2, 3)];
+  const got = plan({ prs: [pr(1, { updatedAt: '2026-11-26T02:00:00Z' }), pr(2), pr(3, { updatedAt: '2026-11-26T00:00:00Z' })], stored, now: NOW, hours: 48, max: 30, minPr: 1, maxTries: 3 });
+  assert.deepStrictEqual(got.picked.map((p) => p.pr), [3, 1]);
+  assert.strictEqual(got.gaveUp, 1);
+  assert.strictEqual(got.waiting, 0);
+});
+
+test('a failed night of another head does not count against a new head, and a failed head does not take a slot of one that never failed', () => {
+  const stored = failed(1, 5, sha('b'));
+  const fresh = plan({ prs: [pr(1)], stored, now: NOW, hours: 48, max: 30, minPr: 1, maxTries: 3 });
+  assert.deepStrictEqual(fresh.picked.map((p) => p.pr), [1]);
+  const slot = plan({ prs: [pr(1, { updatedAt: '2026-11-26T02:00:00Z' }), pr(2)], stored: failed(1, 2), now: NOW, hours: 48, max: 1, minPr: 1, maxTries: 3 });
+  assert.deepStrictEqual(slot.picked.map((p) => p.pr), [2]);
+  assert.strictEqual(slot.waiting, 1);
+});
+
+test('limitReached is true when the merged list is as long as the limit, and false below it', () => {
+  const list = [pr(1), pr(2), pr(3, { state: 'OPEN' })];
+  const at = plan({ prs: list, stored: [], now: NOW, hours: 48, max: 30, minPr: 1, listLimit: 2 });
+  const below = plan({ prs: list, stored: [], now: NOW, hours: 48, max: 30, minPr: 1, listLimit: 3 });
+  assert.strictEqual(at.limitReached, true);
+  assert.strictEqual(below.limitReached, false);
+});
+
 test('as a command it reads the list on stdin and prints JSON, and refuses a bad number', () => {
   const file = path.join(import.meta.dirname, '..', 'exhibit-nightly-plan.ts');
   const recent = pr(9, { updatedAt: new Date().toISOString() });
   const ok = spawnSync(process.execPath, [file, '--hours', '2', '--max', '5'], { input: JSON.stringify([recent]), encoding: 'utf8' });
   assert.strictEqual(ok.status, 0);
-  assert.deepStrictEqual(JSON.parse(ok.stdout), { prs: [{ pr: 9, head: sha('a') }], waiting: 0 });
+  assert.deepStrictEqual(JSON.parse(ok.stdout), { prs: [{ pr: 9, head: sha('a') }], waiting: 0, gaveUp: 0, limitReached: false });
   const old = pr(8, { updatedAt: '2020-01-01T00:00:00Z' });
   const capped = spawnSync(process.execPath, [file, '--max', '1', '--min-pr', '8'], { input: JSON.stringify([old, recent, pr(7)]), encoding: 'utf8' });
-  assert.deepStrictEqual(JSON.parse(capped.stdout), { prs: [{ pr: 9, head: sha('a') }], waiting: 1 });
+  assert.deepStrictEqual(JSON.parse(capped.stdout), { prs: [{ pr: 9, head: sha('a') }], waiting: 1, gaveUp: 0, limitReached: false });
   const bad = spawnSync(process.execPath, [file, '--hours', '0'], { input: '[]', encoding: 'utf8' });
   assert.strictEqual(bad.status, 2);
   assert.match(bad.stderr, /--hours must be a whole number/);
