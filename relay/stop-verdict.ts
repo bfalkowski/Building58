@@ -22,14 +22,14 @@ function stopVerdict(t, task, now, question) {
   if (t.drafting) return no('the person has text typed in its prompt');
   const unanswered = (t.lastEnterAt || 0) > (t.lastActAt || 0);
   if (unanswered && t.hooked && now - t.lastEnterAt >= ENTER_SETTLES + TOLD_CHECK) {
-    return no('Enter was pressed ' + minutes(now - t.lastEnterAt) + ' min ago and no turn began, so ' + (t.owesBrief || t.owesPrompt || t.owesTaskBrief ? 'its first prompt' : 'the prompt') + ' did not go in');
+    return no('Enter was pressed ' + minutes(now - t.lastEnterAt) + ' min ago and no turn began, so ' + (t.owesBrief || t.owesPrompt || t.owesTaskBrief ? 'its first prompt' : 'the prompt') + ' did not go in. Sending any prompt clears it');
   }
   if (t.owesBrief || t.owesPrompt || t.owesTaskBrief) return no('the relay still owes it its first prompt or brief');
-  if (task && task.briefed === false) return no('its brief was never delivered, and Bring back starts it over with the brief');
+  if (task && task.briefed === false) return no('its brief was never delivered, and once it is stopped, Bring back starts it over with the brief');
   if (question === undefined) return no('its screen was not checked for a question');
   if (question) return no(QUESTIONS[question] || 'a question is on its screen');
-  if (unanswered || now - (t.lastEnterAt || 0) < ENTER_SETTLES) return no('Enter was pressed and no hook has answered yet');
   if (t.spoke && !t.hooked) return no('no hook has said what state it is in');
+  if (unanswered || now - (t.lastEnterAt || 0) < ENTER_SETTLES) return no('Enter was pressed and no hook has answered yet');
   if (t.role === 'pm' && t.typedAt && now - t.typedAt < PM_TALK()) return no('the PM is talking to the person: they typed to it ' + minutes(now - t.typedAt) + ' min ago');
   const idle = t.hooked ? 'idle ' + minutes(now - t.lastActAt) + ' min' : 'idle';
   if (!t.spoke) return { safe: true, reason: 'it was never given a prompt' };
