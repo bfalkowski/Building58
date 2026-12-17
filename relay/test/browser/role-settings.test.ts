@@ -85,7 +85,7 @@ pageTest('the coded skills show and cannot be removed, and an extra skill typed 
   assert.match(said, /installed: extras:zzz-extra/);
   await extra.fill('extras:zzz-extra');
   await extra.press('Enter');
-  await page.locator('#settings-said', { hasText: 'Saved.' }).waitFor();
+  await page.locator('#set-cfg-roles .set-row', { has: page.locator('input[aria-label="Devs: extra skills"]') }).locator('.set-from', { hasNotText: 'verfy' }).waitFor();
   const task = (await R.call('POST', '/tasks', { title: 'Extra skill', repo: makeRepo(R.home) })).body.task;
   const brief = await until(async () => { const v = (await R.screen(task.owner.terminal)).replace(/\s+/g, ' '); const i = v.indexOf('--append-system-prompt '); const b = i >= 0 && v.slice(i); return b && /GOT\[Your task is to build[^\]]*\]/.test(v) && /Use these skills where they fit: [^.]*\./.test(b) && b; }, 'the whole brief in the flag, with the skills sentence');
   assert.match(brief, /Use these skills where they fit: [^.]*extras:zzz-extra/, brief);
