@@ -59,7 +59,7 @@ test('a channel whose blocked PRs all pass with no merge, as after a rerun, is a
 test('a channel with no post for 24 hours is archived, fixed or not', () => {
   const prs = [pr(1, { failed: ['browser'] }), pr(2, { failed: ['browser'] })];
   assert.deepStrictEqual(plan({ rooms: [room({ lastAt: NOW - QUIET_MS + 1000 })], prs, now: NOW }), []);
-  const [a] = plan({ rooms: [room({ lastAt: NOW - QUIET_MS, jamKind })], prs, now: NOW });
+  const [a] = plan({ rooms: [room({ lastAt: NOW - QUIET_MS })], prs, now: NOW });
   assert.deepStrictEqual([a.do, a.key, a.why], ['archive', 'browser', 'it had no post for 24 hours']);
 });
 
