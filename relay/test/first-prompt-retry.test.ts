@@ -69,7 +69,7 @@ test('a reviewer that never takes its first prompt is handed to the person, with
   assert.ok(posts.some((x) => / did not start on its first prompt, the review of PR #9, so it is stuck: the note is still in its prompt, not sent\. The relay stopped trying after 3 more tries\. Open its session and press Enter if the prompt is still in its box, or answer what is on its screen\. Stopping it drops the prompt\.$/.test(x)), JSON.stringify(posts));
   // Past the told check after the last Enter, the stop verdict no longer says a hook may still come.
   const said = await until(async () => { const r = await row(); return /did not go in/.test(r.why) && r.why; }, 'the stop verdict to say it did not go in');
-  assert.match(said, /^Enter was pressed 0 min ago and no turn began, so its first prompt did not go in$/);
+  assert.match(said, /^Enter was pressed 0 min ago and no turn began, so its first prompt did not go in. Sending any prompt clears it$/);
   await sleep(4000);
   assert.strictEqual((await R.screen(reviewer.id)).split('❯ Review PR 9 for T-209').length - 1, 4, 'then it stops trying');
 });

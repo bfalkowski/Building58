@@ -1,7 +1,7 @@
 // The wiring of the no check step: what is kept and said when the close or the reopen fails.
 import test from 'node:test';
 import assert from 'node:assert';
-import { run } from '../no-check.ts';
+import { run, deps as wire } from '../no-check.ts';
 
 const reopen = { act: 'reopen', track: { noCheckHead: 'h', noCheckSince: 99, reopenedHead: 'h' }, why: 'Closing and reopening.' };
 const deps = (over?) => {
@@ -44,4 +44,23 @@ test('the person step hands over with the PR and the time', async () => {
   const rec = {};
   assert.strictEqual(await run({ act: 'person', reason: 'no-ci', why: 'Still none.', track: {} }, rec, d), true);
   assert.strictEqual(seen.hands[0][0], 'Still none. PR #5, T.');
+});
+
+test('the glue passes each value to the call that needs it', async () => {
+  const seen = { gh: [], notes: [], hands: [], saves: 0 };
+  const d = wire({
+    gh: (args, repo) => { seen.gh.push([args, repo]); return Promise.resolve(); }, repo: '/r', pr: 'P7', who: 'T1, PR 7',
+    save: () => { seen.saves++; }, number: '#7', stamp: () => 'S', note: (t) => seen.notes.push(t), head: 'HEAD',
+    handOver: (why, reason, head) => seen.hands.push([why, reason, head]),
+  });
+  await d.close(); await d.reopen();
+  assert.deepStrictEqual(seen.gh, [[['pr', 'close', 'P7'], '/r'], [['pr', 'reopen', 'P7'], '/r']]);
+  d.note('hi'); d.save(); d.handOver('why', 'no-ci');
+  assert.deepStrictEqual(seen.notes, ['T1, PR 7: hi']);
+  assert.deepStrictEqual(seen.hands, [['why', 'no-ci', 'HEAD']]);
+  assert.strictEqual(seen.saves, 1);
+  assert.strictEqual(d.number, '#7');
+  assert.strictEqual(d.stamp(), 'S');
+  assert.strictEqual(await run({ act: 'person', reason: 'r', why: 'W', track: {} }, {}, d), true);
+  assert.deepStrictEqual(seen.hands[1], ['W PR #7, S.', 'r', 'HEAD']);
 });

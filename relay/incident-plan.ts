@@ -3,6 +3,8 @@
 // jam kind (relay/metrics-plan.ts): rollback (the relay came back on the last good commit), revert (a revert PR
 // merged) and main-red-long (main stayed red for more than RED_MINUTES).
 //
+//   A main-red-long incident is keyed by the red's commit and its since time, so the same commit going red again
+//   after a restore is a new incident. A rollback names the PR that the Update record holds for the failed commit.
 //   keyOf(kind, id) -> the one id of an incident, so the same failure seen twice is one incident
 //   lineOf(incident) -> the Needs you line and the jam's fix line
 //   longRed(reds, repo, branch, now) -> the open red of that branch if it has lasted over RED_MINUTES, else null

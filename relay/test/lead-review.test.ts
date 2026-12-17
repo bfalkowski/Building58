@@ -4,7 +4,7 @@
 // past the per-PR limit the automatic reviews have. While Autopilot is on, the switch is not needed (T-333).
 // Through a real relay with a fake `claude`.
 import { pageScript } from '../page-script.ts';
-import { execFileSync, spawnSync } from 'child_process';
+import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
@@ -33,7 +33,7 @@ async function office(R) {
   const count = async (pr) => { const p = (await R.call('GET', '/reviews')).body.prs.find((x) => x.pr === pr); return p ? p.count : 0; };
   const ask = (pr, who?) => R.call('POST', '/reviews/lead', { pr }, who);
   const lights = (on) => R.call('POST', '/settings', { values: { leadReviews: on } });
-  const cli = (token, ...args) => spawnSync(process.execPath, [CLI, ...args], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token }, encoding: 'utf8' });
+  const cli = (token, ...args) => H.runAsync(process.execPath, [CLI, ...args], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token } });
 
   // A ticket started into a task whose Dev opened PR 42.
   const ticket = (await R.call('POST', '/tickets', { title: 'Has a PR', repo })).body.ticket;
@@ -66,7 +66,7 @@ test('the Lead starts a review through the relay, within its switch and the limi
     assert.strictEqual(r.status, 403);
     assert.match(r.body.message, /Let the Lead start reviews/);
     assert.match(r.body.message, /Never review it in your own session/);
-    const out = cli(leadT['X-Office-Token'], 'review', PR);
+    const out = await cli(leadT['X-Office-Token'], 'review', PR);
     assert.strictEqual(out.status, 1);
     assert.match(out.stderr, /Let the Lead start reviews/);
     assert.deepStrictEqual(await reviewersOf(PR), []);
@@ -94,7 +94,7 @@ test('the Lead starts a review through the relay, within its switch and the limi
 
   let first;
   await t.test('ticket.ts review starts the Get a review reviewer, in its own checkout of the PR head, which posts', async () => {
-    const out = cli(leadT['X-Office-Token'], 'review', PR);
+    const out = await cli(leadT['X-Office-Token'], 'review', PR);
     assert.strictEqual(out.status, 0, out.stderr);
     assert.match(out.stdout, /^Review started: https:\/\/github\.com\/acme\/widgets\/pull\/42 .*\(1 of 3 for this PR\)/);
     [first] = await reviewersOf(PR);

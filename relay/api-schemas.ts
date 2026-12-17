@@ -21,6 +21,11 @@ const STATUSES = ['triage', 'ready', 'parked', 'started', 'done', 'rejected'];
 const STATES = ['building', 'in_review', 'queued', 'changes_requested', 'waiting_on_you', 'done'];
 const WORD = '^[a-z][a-z0-9-]{0,23}$';
 
+const SPEND_ROLE_NAMES = ['lead', 'dev', 'reviewer', 'pm', 'manager', 'coo', 'security', 'ask'];
+const SPEND_COST = obj({ usd: N(), guess: B, unpriced: N() }, ['usd', 'guess', 'unpriced']);
+const SPEND_KINDS = { tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() };
+const SPEND_ROLE = obj({ sessions: N(), turns: N(), cost: SPEND_COST, costMerged: SPEND_COST, usdPerMerged: orNull(N()), ...SPEND_KINDS }, ['sessions', 'turns', 'cost', 'costMerged', 'usdPerMerged', 'tokens']);
+const SPEND_DAY = obj({ day: S(), roles: obj(Object.fromEntries(SPEND_ROLE_NAMES.map((r) => [r, obj(SPEND_KINDS)]))), cost: SPEND_COST, costByRole: obj(Object.fromEntries(SPEND_ROLE_NAMES.map((r) => [r, SPEND_COST]))), usdPerMerged: orNull(N()), merged: N(), tokensPerMerged: orNull(N()), ...SPEND_KINDS }, ['day', 'roles', 'cost', 'costByRole', 'merged', 'tokens']);
 const SCHEMAS = {
   Ok: okWith({}),
   Problem: obj({ ok: { const: false }, error: S({ description: 'A short code, such as bad_param, forbidden or not_found.' }), message: S({ description: 'What went wrong, in plain words.' }) }, ['ok', 'error', 'message']),
@@ -37,12 +42,13 @@ const SCHEMAS = {
     base: orNull(S({ description: 'The branch a start makes its branch from.' })),
     kind: orNull(S({ pattern: WORD })),
     labels: list(S({ pattern: WORD })),
-    alert: { type: 'object', description: 'Only on a ticket the manager\'s watch filed: the problem it is about, as its key and kind, and the tasks, tickets and PRs it names. The watch closes the ticket when the cause is gone.' },
+    alert: { type: 'object', description: 'Only on an old ticket the manager\'s watch filed before alerts moved to Needs you: the problem it is about. The watch closes such a ticket once.' },
     blockedBy: list(S()),
     waitingFor: list(S()),
     rejectedBlockers: list(S()),
     approved: B,
     approvedBy: orNull(S()),
+    approvedVia: orNull(S({ description: 'PM when the PM approved it, under The PM may approve. The Board says approved by the PM.' })),
     parkedReason: orNull(S({ description: 'Only in Parked: why the ticket waits.' })),
     createdBy: orNull(S()),
     heldBack: orNull(S({ description: 'Why nothing starts it by itself: a hold, a design ticket or a proposal.' })),
@@ -80,6 +86,7 @@ const SCHEMAS = {
     moveBlockers: { type: 'boolean', description: 'With "approve" on a replace or merge: make the Triage and Ready tickets that wait for the ticket wait for the proposal\'s tickets instead.' }
   }, ['decision'], { examples: [{ decision: 'approve', moveBlockers: true }] }),
   TicketMoved: okWith({ ticket: ref('Ticket'), movedBlockers: list(S({ description: 'A ticket whose blocker moved.' })) }, ['ticket']),
+  TicketAsk: obj({ question: S({ minLength: 1, maxLength: 1000 }) }, ['question'], { examples: [{ question: 'Why did you leave the retry out of the relay?' }] }),
   NewTicketNote: obj({ text: S({ minLength: 1, maxLength: 2000 }) }, ['text'], { examples: [{ text: 'The cause is in relay/tickets.ts, not relay/tasks.ts. Run bun run test first.' }] }),
   TicketEdit: obj({
     title: S({ minLength: 1, maxLength: 80 }),
@@ -128,6 +135,8 @@ const SCHEMAS = {
     startedAt: S()
   }, ['id', 'cwd', 'sessionId', 'lead', 'running', 'state']),
   KeysTicket: okWith({ ticket: S({ description: 'Open /terminals/{id}/keys?ticket= with it, once, within seconds.' }), seconds: N() }, ['ticket', 'seconds']),
+  ReceiptPart: obj({ kind: S(), name: S(), bytes: N(), sha256: S(), how: S(), loaded: B, why: orNull(S()) }, ['kind', 'name', 'bytes', 'sha256', 'how', 'loaded']),
+  Receipt: okWith({ receipt: obj({ sessionId: S(), role: orNull(S()), model: S(), claudeVersion: orNull(S()), at: S(), parts: list(ref('ReceiptPart')) }, ['sessionId', 'model', 'at', 'parts']) }, ['receipt']),
   SessionList: okWith({ enabled: B, home: S(), cwd: S(), terminals: list(ref('Session')), lead: { type: ['object', 'null'] }, wipLimit: N() }, ['enabled', 'terminals']),
   FloorRow: obj({
     terminal: S(),
@@ -208,9 +217,10 @@ const SCHEMAS = {
     }, ['available', 'timeToAct', 'fixed', 'passed', 'neverActed', 'failures']),
     findings: obj({ total: N(), fixNowShare: orNull(N()), labels: list({ type: 'object' }), days: list({ type: 'object' }), files: list({ type: 'object' }) }, ['total', 'labels', 'days', 'files']),
     skills: obj({ roles: { type: 'object' }, calls: N(), sessions: N(), selfReview: obj({ prs: N(), without: N(), share: orNull(N()) }, ['prs', 'without', 'share']), names: { type: 'object' }, verifyOwed: obj({ sessions: N(), owed: N(), ran: N() }, ['sessions', 'owed', 'ran']), starts: { type: 'object' } }, ['roles', 'calls', 'sessions', 'selfReview', 'names', 'verifyOwed', 'starts']),
-    spend: obj({ estimate: B, roles: { type: 'object' }, tokens: N(), noTicket: obj({ tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() }, ['tokens', 'input', 'cacheWrite', 'cacheRead', 'output']), days: list({ type: 'object' }), biggest: list(obj({ role: S(), ticket: orNull(S()), turns: N(), tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() }, ['role', 'ticket', 'turns', 'tokens', 'input', 'cacheWrite', 'cacheRead', 'output'])), mergedTickets: N(), tokensPerMerged: orNull(N()) }, ['estimate', 'roles', 'tokens', 'noTicket', 'days', 'biggest']),
+    spend: obj({ estimate: B, prices: obj({ version: N(), checked: S(), label: S() }), roles: obj(Object.fromEntries(SPEND_ROLE_NAMES.map((r) => [r, SPEND_ROLE])), SPEND_ROLE_NAMES), tokens: N(), cost: SPEND_COST, costMerged: SPEND_COST, usdPerMerged: orNull(N()), noTicket: obj({ tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() }, ['tokens', 'input', 'cacheWrite', 'cacheRead', 'output']), days: list(SPEND_DAY), biggest: list(obj({ role: S(), ticket: orNull(S()), turns: N(), tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() }, ['role', 'ticket', 'turns', 'tokens', 'input', 'cacheWrite', 'cacheRead', 'output'])), mergedTickets: N(), tokensPerMerged: orNull(N()) }, ['estimate', 'roles', 'tokens', 'noTicket', 'days', 'biggest']),
     wakes: obj({ estimate: B, roles: { type: 'object' } }, ['estimate', 'roles']),
     refused: obj({ total: N(), limits: { type: 'object' }, counts: { type: 'object' }, days: list({ type: 'object' }) }, ['total', 'limits', 'counts', 'days']),
+    newTickets: obj({ total: N(), merged: N(), perMergedPr: { type: ['number', 'null'] }, days: list({ type: 'object' }) }, ['total', 'merged', 'perMergedPr', 'days']),
     leftovers: obj({ total: N(), stops: N(), days: list({ type: 'object' }) }, ['total', 'stops', 'days']),
     traces: obj({ sessions: N(), keys: { type: 'object' }, totals: { type: 'object' }, days: { type: 'array', items: { type: 'object' } } }, ['sessions', 'keys', 'totals', 'days']),
     dora: obj({
@@ -223,7 +233,7 @@ const SCHEMAS = {
       changeFailure: obj({ available: B, updates: N(), failed: N(), failures: N(), kinds: obj({ redMain: N(), rollback: N(), revert: N() }, ['redMain', 'rollback', 'revert']), ratePercent: orNull(N()) }, ['available', 'updates', 'failed', 'failures', 'kinds', 'ratePercent']),
       restore: obj({ available: B, count: N(), open: N(), medianMinutes: orNull(N()), longestMinutes: orNull(N()) }, ['available', 'count', 'open', 'medianMinutes', 'longestMinutes'])
     }, ['enough', 'minUpdates', 'recordSince', 'updatesKept', 'deployment', 'leadTime', 'changeFailure', 'restore']),
-    improving: obj({ available: B, since: orNull(S()), daysKept: N(), weeks: { type: 'object' }, measures: list(obj({ key: S(), name: S(), better: S({ enum: ['up', 'down'] }), unit: S(), first: orNull(N()), last: orNull(N()), now: orNull(N()), arrow: S(), verdict: S({ enum: ['better', 'worse', 'same', 'unknown'] }), sinceFirst: S(), line: S(), note: S(), firstDays: N(), lastDays: N(), nowDays: N() }, ['key', 'name', 'first', 'last', 'now', 'arrow', 'verdict', 'line'])), labels: list({ type: 'object' }) }, ['available', 'measures', 'labels']),
+    improving: obj({ available: B, since: orNull(S()), daysKept: N(), weeks: { type: 'object' }, measures: list(obj({ key: S(), name: S(), better: S({ enum: ['up', 'down'] }), unit: S(), first: orNull(N()), last: orNull(N()), now: orNull(N()), arrow: S(), verdict: S({ enum: ['better', 'worse', 'same', 'unknown'] }), sinceFirst: S(), line: S(), note: S(), firstDays: N(), lastDays: N(), nowDays: N() }, ['key', 'name', 'first', 'last', 'now', 'arrow', 'verdict', 'line', 'note', 'firstDays', 'lastDays', 'nowDays'])), labels: list({ type: 'object' }) }, ['available', 'measures', 'labels']),
     moves: orNull(list(obj({ ticket: S(), title: S(), status: S(), measure: S(), outcome: S({ enum: ['kept', 'no change', 'no number', 'not yet'] }), was: orNull(N()), now: orNull(N()), unit: S(), at: orNull(S()) }, ['ticket', 'title', 'measure', 'outcome']))),
     pm: obj({ available: B, days: list({ type: 'object' }) }, ['available', 'days']),
     health: obj({
@@ -236,7 +246,7 @@ const SCHEMAS = {
       restarts: list(obj({ at: S(), cause: S({ enum: ['oom', 'restart', 'unknown'] }) }, ['at', 'cause']))
     }, ['memory', 'processes', 'groups', 'high', 'uptime', 'host', 'restarts']),
     briefEval: obj({ available: B, on: orNull(S()), passed: orNull(N()), total: orNull(N()), score: orNull(N()) }, ['available'])
-  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'skills', 'findings', 'spend', 'wakes', 'refused', 'leftovers', 'traces', 'pm', 'health', 'briefEval', 'dora', 'improving', 'moves']),
+  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'skills', 'findings', 'spend', 'wakes', 'refused', 'newTickets', 'leftovers', 'traces', 'pm', 'health', 'briefEval', 'dora', 'improving', 'moves']),
   Command: obj({
     action: S({ minLength: 1, description: 'A command of the world, such as say or idle. GET /channels/{channel} lists them as unknown_action does.' }),
     wait: { type: ['boolean', 'string'], description: 'false sends it and answers at once with its id.' },
@@ -248,6 +258,12 @@ const SCHEMAS = {
   EventList: okWith({ channel: S(), events: list(ref('Event')), lastEventSeq: N() }, ['events', 'lastEventSeq']),
   Verdict: obj({ kind: S({ enum: ['merge', 'fix'] }) }, ['kind'], { examples: [{ kind: 'merge' }] }),
   StartReview: obj({ pr: S({ description: 'A PR link, https://github.com/owner/repo/pull/1, of an open PR of a repo the room has a clone of.' }) }, ['pr'], { examples: [{ pr: 'https://github.com/acme/widgets/pull/42' }] }),
+  ShadowSwitch: obj({ rung: N({ enum: [3, 4, 5], description: 'The rung: 3 the Lead starts tickets, 4 the Lead merges, 5 Autopilot.' }), on: B }, ['rung', 'on'], { examples: [{ rung: 5, on: true }] }),
+  Shadow: okWith({
+    window: N({ description: 'Minutes the person has to do what a rung would, before it counts as a wrong move.' }),
+    rungs: list(obj({ rung: N(), name: S(), moves: list(S({ enum: ['start', 'merge'] })), on: B, active: B, since: orNull(S()), built: B }, ['rung', 'name', 'moves', 'on', 'active', 'since', 'built'])),
+    agreement: list(obj({ rung: N(), kind: S({ description: 'A ticket kind, unknown, or all.' }), matches: N(), misses: N(), wrongMoves: N(), cases: N() }, ['rung', 'kind', 'matches', 'misses', 'wrongMoves', 'cases']))
+  }, ['window', 'rungs', 'agreement']),
   MergeRequest: obj({ pr: S({ description: 'The PR number or link.' }), why: S({ description: 'One line on why this PR merges now.' }) }, ['pr', 'why'], { examples: [{ pr: '7', why: 'Reviewed, green, no hold.' }] })
 };
 
@@ -255,6 +271,7 @@ const REQUESTS = {
   'POST /tickets': 'NewTicket',
   'POST /tickets/{id}/edit': 'TicketEdit',
   'POST /tickets/{id}/note': 'NewTicketNote',
+  'POST /tickets/{id}/ask': 'TicketAsk',
   'POST /tickets/{id}/move': 'TicketMove',
   'POST /tickets/{id}/proposal': 'ProposalDecision',
   'POST /tasks': 'NewTask',
@@ -262,6 +279,7 @@ const REQUESTS = {
   'POST /commands': 'Command',
   'POST /autopilot/verdict': 'Verdict',
   'POST /merge': 'MergeRequest',
+  'POST /shadow': 'ShadowSwitch',
   'POST /reviews/start': 'StartReview',
   'POST /jams': 'NewJam',
   'POST /lessons': 'NewLesson',
@@ -281,8 +299,11 @@ const RESPONSES = {
   'POST /tasks/{id}/move': 'TaskOne',
   'GET /terminals': 'SessionList',
   'POST /terminals/{id}/keys-ticket': 'KeysTicket',
+  'GET /terminals/{id}/receipt': 'Receipt',
   'GET /floor': 'Floor',
   'GET /metrics': 'Metrics',
+  'GET /shadow': 'Shadow',
+  'POST /shadow': 'Shadow',
   'POST /jams': 'JamOne',
   'GET /jams': 'JamList',
   'GET /lessons': 'LessonList',

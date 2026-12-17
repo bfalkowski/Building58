@@ -1,6 +1,8 @@
 // The names a role's skills and model may have, the skills each role runs by code (STEPS), and what is
 // installed on this computer. It imports no other relay file, so relay/config.ts can read it while it loads:
 // config.ts checks the Models and skills settings with it, and relay/skills.ts builds the briefs on it.
+// A name with no plugin is a repo skill: Settings shows it installed only when this room's own checkout has it under
+// .claude/skills, and otherwise as "repo skill, not found in this checkout" (state(), office/terminal.js).
 // What is installed comes from Claude Code's own files, read and never written (see relay/skills.ts).
 import fs from 'fs';
 import os from 'os';
@@ -110,7 +112,11 @@ function installed() {
   cache = { key, skills, plugins };
   return cache;
 }
-const state = (n) => { const s = installed().skills.get(n); return { name: n, installed: !!s || !n.includes(':'), manual: !!(s && s.manual) }; };
+const roomSkills = () => skillDirs(path.join(import.meta.dirname, '..', '.claude', 'skills'), 3).map((d) => skillOf(d));
+const state = (n) => {
+  const repo = !n.includes(':'), s = repo ? roomSkills().find((x) => x.name === n) : installed().skills.get(n);
+  return { name: n, installed: !!s, manual: !!(s && s.manual), repo };
+};
 const aboutOf = (role) => (v) => ({ skills: (names(v) || []).map(state), coded: coded(role).map(state) });
 const aboutSteps = (v) => ({ skills: (stepsOk(v) ? v : []).map((st) => state(st.skill)) });
 

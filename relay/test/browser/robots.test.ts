@@ -1,6 +1,6 @@
 // The robot edition (office/figures.js), WebGL off: ?edition=robots builds each person at a desk as a robot,
 // and the room and the trailer run as they do with people. Without it the room has people. The
-// pictures are checked by eye; relay/test/figures.test.ts checks that each robot keeps the skeleton.
+// pictures are checked by eye.
 import assert from 'node:assert';
 import test from 'node:test';
 import { office, pageTest, until } from './page.ts';

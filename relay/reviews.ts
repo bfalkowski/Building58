@@ -73,7 +73,7 @@
 // brief and no word of who asked, and counted like it. It is refused with 404 no_clone for a repo with no clone, 409
 // reviewing for a PR under review or waiting, 409 reviewed for a PR that has a review already, 409 closed for a PR
 // that is not open, and 409 limit when no review may start. It starts even with Review PRs automatically off, since
-// the person asked. A room at trust level 1 reviews it and never merges it: Autopilot merges only a task's PR.
+// the person asked. A room at trust level 1 reviews it and never merges it. Autopilot merges only a task's PR, and the relay's own revert PR of a red main (relay/autopilot.ts lookAtRevert).
 //
 // A follow-up on the same commit gives the reviewer the Dev's last reply: the last comment by the room's own
 // login that starts with the Dev mark (self in relay/pr-comments.ts), never one by another account.
@@ -116,7 +116,7 @@ const ENDING_WAIT = 10 * 1000;
 const ownsFile = claim(FILE);
 type Channel = { prs: Record<string, any>, [key: string]: any };
 let store: Record<string, Channel> = {};
-if (ownsFile) store = files.load(FILE, {}, files.isRecord);
+if (ownsFile) store = files.load(FILE, {}, files.isRecordOf((c) => files.isRecord(c) && files.isRecord(c.prs)));
 function save() {
   if (!ownsFile) return;
   try {
@@ -438,6 +438,12 @@ const unpostedLive = (channel, pr) => terminal.all(channel).some((t) => !t.exite
 const heldFor = (channel, pr) => { const r = recOf(channel, pr); return !!(r && r.pending && r.why && !r.failed && !r.waits); };
 function owes(channel, pr) { return starting.has(channel + ' ' + pr) || unpostedLive(channel, pr) || waiting(channel).includes(pr) || heldFor(channel, pr); }
 const deadlocks = new Map(), endingSince = new WeakMap();
+const DESKS_LISTED = 9;
+function noDeskNote(prName, holders) {
+  const desks = holders.map((h) => h.name + ' (' + h.role + (h.task ? ', task ' + h.task : '') + '): ' + h.why);
+  const held = desks.slice(0, DESKS_LISTED).join('; ') + (desks.length > DESKS_LISTED ? '; and ' + (desks.length - DESKS_LISTED) + ' more' : '');
+  return 'No desk is free for the review of PR ' + prName + ', and the relay may stop no session for it. Stop one yourself. The desks: ' + (held || 'none') + '.';
+}
 function makeRoom(channel, now) {
   const queue = deskQueue(channel);
   if (!queue.length || deskFree(channel)) { deadlocks.delete(channel); return; }
@@ -455,8 +461,7 @@ function makeRoom(channel, now) {
     return;
   }
   if (!deadlocks.has(channel) || deadlocks.get(channel).prs[0] !== pr) {
-    const held = floorModule.holdersOf(channel, now, (p) => owesReview(channel, p)).map((h) => h.name + ' (' + h.role + (h.task ? ', task ' + h.task : '') + '): ' + h.why).join('; ');
-    say(channel, 'No desk is free for the review of PR ' + number(pr) + ', and the relay may stop no session for it. Stop one yourself. The desks: ' + (held || 'none') + '.', 'off');
+    say(channel, noDeskNote(number(pr), floorModule.holdersOf(channel, now, (p) => owesReview(channel, p))), 'off');
   }
   deadlocks.set(channel, { prs: queue, taken: terminal.workersOf(channel) });
 }
@@ -768,16 +773,18 @@ function deskOf(channel, pr) {
 
 function reviewCounted(channel, pr) {
   const rec = recOf(channel, pr);
-  if (rec && rec.empties) { delete rec.empties; save(); }
+  if (rec && (rec.empties || rec.emptyWhy)) { delete rec.empties; delete rec.emptyWhy; save(); }
 }
-function reviewEmpty(channel, pr) {
+function reviewEmpty(channel, pr, fault = null) {
   const rec = recOf(channel, pr);
   if (!rec) return false;
   rec.empties = (rec.empties || 0) + 1;
-  if (rec.empties >= 2) { gaveUp(channel, pr, rec, 'empty', { message: 'the review came back empty.' }); return false; }
+  if (fault) rec.emptyWhy = oneLine(fault, 300);
+  const message = 'the review came back empty' + (rec.emptyWhy ? ': ' + rec.emptyWhy : '.');
+  if (rec.empties >= 2) { gaveUp(channel, pr, rec, 'empty', { message }); return false; }
   if (rec.first || rec.pending) { save(); say(channel, 'The review of PR ' + number(pr) + ' came back empty. A review already waits to start.', 'wait'); return true; }
   const dev = devOf(channel, pr), from = (dev && dev.cwd) || rec.from;
-  if (!from) { gaveUp(channel, pr, rec, 'empty', { message: 'the review came back empty.' }); return false; }
+  if (!from) { gaveUp(channel, pr, rec, 'empty', { message }); return false; }
   rec.pending = { from, dev: dev ? dev.id : null, session: dev ? dev.sessionId : null, at: Date.now(), tries: 0, watch: true, again: true };
   rec.why = null;
   save();
@@ -796,4 +803,4 @@ function setSwitch(channel, k, on) {
 
 const coveredHeadExport = (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit);
 const ownChangedAtExport = (pr) => ownChanged.get(pr);
-export { devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt };
+export { noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };

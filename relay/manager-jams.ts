@@ -21,7 +21,7 @@ import * as wake from './manager-wake.ts';
 const FILE = state.file('manager-jams.json', 'RELAY_MANAGER_JAMS_FILE');
 const ownsFile = claim(FILE);
 let store: Record<string, any> = {};
-if (ownsFile) store = files.load(FILE, {}, files.isRecord);
+if (ownsFile) store = files.load(FILE, {}, files.isRecordOfRecords);
 function save() {
   if (!ownsFile) return;
   try {
