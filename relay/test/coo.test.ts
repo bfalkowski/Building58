@@ -328,4 +328,8 @@ test('the recovery measure counts the rollbacks the relay recorded, and says whe
   assert.strictEqual(off.rollbacks.on, false);
   assert.match(off.rollbacks.note, /switch .*is off/);
   assert.doesNotMatch(JSON.stringify(on), /no rollback/);
+  fs.rmSync(good);
+  const none = await recoveryOf('1');
+  assert.strictEqual(none.rollbacks.count, 0);
+  assert.strictEqual(none.rollbacks.last, null);
 });

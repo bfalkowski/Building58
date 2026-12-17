@@ -10,6 +10,7 @@
 //            (relay/delivery.ts), updates that failed or were called off, and sessions the person
 //            stopped by hand
 //   reports  the last reports, each with the measures it was written from
+// The recovery measure also counts the rollbacks relay/rollback.ts recorded (history(), in good-commit.json) and says whether RELAY_ROLLBACK is on.
 // measure() is a plain function of those, so the tests can show the measures for made-up tasks.
 //
 // Like the terminal, this answers only the room page on this machine, while RELAY_TERMINAL=1.
@@ -220,7 +221,7 @@ const stillWords = (t, nowMs) => 'no hook for ' + Math.round((nowMs - t.hookAt) 
 
 function rollbackOf(r) {
   const list = r && Array.isArray(r.list) ? r.list : [];
-  if (!r || !r.on) return { on: false, count: list.length, last: list.length ? list[list.length - 1] : null, note: 'The rollback switch (RELAY_ROLLBACK) is off here, so a failed Update leaves the new code running.' };
+  if (!r || !r.on) return { on: false, count: list.length, last: list.length ? list[list.length - 1] : null, note: 'The rollback switch (RELAY_ROLLBACK) is off here, so a failed Update leaves the new code running. The count is of rollbacks recorded while it was on.' };
   return { on: true, count: list.length, last: list.length ? list[list.length - 1] : null, note: null };
 }
 function measure(input) {
