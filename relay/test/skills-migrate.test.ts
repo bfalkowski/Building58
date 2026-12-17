@@ -31,3 +31,18 @@ test('an old skills list with an extra entry is migrated to the extra field once
     assert.strictEqual(run().dev, 'other:one', 'a second start does not migrate again');
   } finally { fs.rmSync(scratch, { recursive: true, force: true }); }
 });
+
+test('a file with both the old and the new key keeps the new one and deletes the old one', () => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'office-migrate-both-'));
+  const file = path.join(scratch, 'settings.json');
+  fs.writeFileSync(file, JSON.stringify({ devSkills: 'old:one', devExtraSkills: 'new:one', reviewerSkills: 'old:two' }));
+  try {
+    const dev = execFileSync(process.execPath, ['-e', "const c = require('./relay/config.ts'); console.log(c.get('devExtraSkills'));"],
+      { cwd: path.join(import.meta.dirname, '..', '..'), env: { ...process.env, RELAY_SETTINGS_FILE: file, RELAY_STATE_DIR: scratch }, encoding: 'utf8' }).trim().split('\n').pop();
+    assert.strictEqual(dev, 'new:one', 'the new list wins over the old one');
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.strictEqual(saved.devExtraSkills, 'new:one');
+    assert.strictEqual(saved.reviewerExtraSkills, 'old:two', 'a role with only the old key is still migrated');
+    assert.deepStrictEqual(Object.keys(saved).filter((k) => /^[a-z]+Skills$/.test(k)), [], 'no old key is left');
+  } finally { fs.rmSync(scratch, { recursive: true, force: true }); }
+});
