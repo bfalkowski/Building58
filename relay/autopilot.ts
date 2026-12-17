@@ -590,11 +590,11 @@ function readyNow(channel, task, rec, f) {
 const exhibitOf = (task, pr) => (config.get('autopilotExhibit') && pr.state === 'OPEN' ? exhibit.read(task.pr, task.repo, pr.headRefOid) : Promise.resolve(undefined));
 function noCheck(channel, task, rec, pr) {
   const who = (task.ticket || 'Task ' + task.id) + ', PR ' + number(task.pr);
-  return noCheckRun.run(plan.noCheckStep({ pr, rec, now: Date.now() }), rec, {
-    close: () => gh(['pr', 'close', task.pr], task.repo), reopen: () => gh(['pr', 'reopen', task.pr], task.repo),
-    save, number: number(task.pr), stamp: () => new Date().toISOString(), note: (text) => note(channel, who + ': ' + text),
-    handOver: (why, reason) => handOver(channel, task, rec, why, reason, pr.headRefOid),
-  });
+  return noCheckRun.run(plan.noCheckStep({ pr, rec, now: Date.now() }), rec, noCheckRun.deps({
+    gh, repo: task.repo, pr: task.pr, who, save, number: number(task.pr), stamp: () => new Date().toISOString(),
+    note: (text) => note(channel, text), head: pr.headRefOid,
+    handOver: (why, reason, head) => handOver(channel, task, rec, why, reason, head),
+  }));
 }
 async function lookAtPersons(channel, task) {
   const rec = recOf(channel, task.pr);
