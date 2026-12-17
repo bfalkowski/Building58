@@ -173,7 +173,11 @@ test('a repo that hangs in a prune is logged and does not delay the next repo', 
     const { pruneGone } = await import('../prune-checkouts.ts');
     const { serial } = await import('../repo-lock.ts');
     let release;
-    const held = serial(hung.main, () => new Promise((resolve) => { release = resolve; }));
+    const taken = new Promise<void>((resolve) => { release = resolve; });
+    let locked;
+    const gotLock = new Promise<void>((resolve) => { locked = resolve; });
+    const held = serial(hung.main, () => { locked(); return taken; });
+    await gotLock;
     const lines = [];
     await pruneGone([hung.main, next.main], (m) => lines.push(m), 3000);
     release();
