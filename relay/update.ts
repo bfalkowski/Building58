@@ -171,7 +171,7 @@ async function fastForward(to) {
   const refused = await refusal();
   if (refused) throw new Error(refused[1].message);
   const before = await tasks.git(DIR, ['rev-parse', 'HEAD']);
-  if (await tasks.git(DIR, ['symbolic-ref', '-q', 'HEAD']).catch(() => '')) await tasks.git(DIR, ['merge', '--ff-only', '--quiet', to], await pull());
+  if (await tasks.git(DIR, ['symbolic-ref', '-q', 'HEAD']).catch(() => '')) await tasks.git(DIR, ['merge', '--ff-only', '--quiet', to], { timeout: 60000 });
   else {
     const ahead = (from) => tasks.git(DIR, ['merge-base', '--is-ancestor', from, to]).then(() => true, () => false);
     if (!(await ahead('HEAD') && await ahead(BRANCH))) throw new Error('The folder is off ' + BRANCH + ' after a rollback, and ' + to.slice(0, 7) + ' is not ahead of both it and ' + BRANCH + ', so it cannot go back to ' + BRANCH + ' without losing commits.');
