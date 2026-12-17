@@ -273,31 +273,27 @@ function unsavedLately(dir, now, fresh?) {
   unsavedSeen.set(dir, { at: now, answer });
   return answer;
 }
-function holdersOf(channel, now, waits) {
+function candidatesOf(channel, now, waits) {
   const taskOf = taskFinder(channel);
   return terminal.all(channel).filter((t) => !t.exited && !t.stopped).map((t) => {
     const task = taskOf(t), verdict = stopVerdict(t, task, now, terminal.questionOnScreen(t));
-    const c: Record<string, any> = { t, task, verdict, merged: !!task && !!task.pr && merged(channel, task.pr), waits: !!(task && task.pr && waits(task.pr)) };
-    if (verdict.safe && t.task && task && (task.state === 'done' || c.merged)) c.unsaved = unsavedLately(task.worktree || t.cwd, now);
-    return { name: nameOf(t), role: roleOf(t), task: (task && task.ticket) || t.task || null, why: oneLine(keptFor(c), 160) };
+    const isMerged = !!task && !!task.pr && merged(channel, task.pr);
+    const finished = verdict.safe && !!(t.task && task && (task.state === 'done' || isMerged));
+    const dir = finished ? task.worktree || t.cwd : null;
+    return { t, task, verdict, merged: isMerged, finished, dir, unsaved: finished ? unsavedLately(dir, now) : null, fresh: false, waits: !!(task && task.pr && waits(task.pr)) };
   });
 }
+function holdersOf(channel, now, waits) {
+  return candidatesOf(channel, now, waits).map((c) => ({ name: nameOf(c.t), role: roleOf(c.t), task: (c.task && c.task.ticket) || c.t.task || null, why: oneLine(keptFor(c), 160) }));
+}
 function freeForReview(channel, now, waits, purpose) {
-  const taskOf = taskFinder(channel);
-  const candidates = terminal.all(channel).filter((t) => !t.exited && !t.stopped).map((t) => {
-    const task = taskOf(t), verdict = stopVerdict(t, task, now, terminal.questionOnScreen(t));
-    if (!verdict.safe) return null;
-    const isMerged = !!task && !!task.pr && merged(channel, task.pr);
-    const finished = !!(t.task && task && (task.state === 'done' || isMerged));
-    const dir = task && (task.worktree || t.cwd);
-    return { t, task, verdict, merged: isMerged, finished, dir: finished ? dir : null, unsaved: finished ? unsavedLately(dir, now) : null, fresh: false, waits: !!(task && task.pr && waits(task.pr)) };
-  }).filter(Boolean);
+  const candidates = candidatesOf(channel, now, waits).filter((c) => c.verdict.safe);
   let pick = forReview(candidates);
   while (pick) {
     const c = candidates.find((x) => x.t === pick.t);
     if (!c.finished || c.fresh) break;
     c.fresh = true;
-    c.unsaved = unsavedLately(c.task.worktree || c.t.cwd, now, true);
+    c.unsaved = unsavedLately(c.dir, now, true);
     pick = forReview(candidates);
   }
   return pick ? stopForDesk(channel, pick.t, pick.task, 'The relay', pick.why, purpose) : null;
