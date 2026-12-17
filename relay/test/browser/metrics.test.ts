@@ -38,7 +38,7 @@ function seeded() {
   const desks = [], room = [];
   for (let i = 0; i < 24; i++) { desks.push([at - i * 300000, 3 + (i % 3), 1, i % 2, 0, 4 - (i % 3), 0]); room.push([at - i * 300000, 20 + i, mb * (200 + i), mb * 2000, 5 + i]); }
   fs.writeFileSync(path.join(dir, 'jams.json'), JSON.stringify({ t: [{ at: iso(ago(1)), kind: 'no-first-review', ticket: null, pr: null, since: iso(ago(3)), fix: 'Pressed Get a review.', by: 'you' }] }));
-  fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: desks }, room, reviews: [], traces: [{ id: 'd1', at: ago(5), ticket: 'T-1', task: 'a1b2c1', counts: { ...ZERO, blockedSleep: 2 } }, { id: 'd2', at: ago(4), ticket: 'T-2', task: 'a1b2c2', counts: ZERO }], spend: [
+  fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: desks }, room, reviews: [], filed: [{ at: ago(2), role: 'dev' }, { at: ago(3), role: 'pm' }, { at: ago(5), role: 'dev' }], traces: [{ id: 'd1', at: ago(5), ticket: 'T-1', task: 'a1b2c1', counts: { ...ZERO, blockedSleep: 2 } }, { id: 'd2', at: ago(4), ticket: 'T-2', task: 'a1b2c2', counts: ZERO }], spend: [
     { id: 's1', at: ago(5), role: 'dev', ticket: 'T-1', tokens: { input: 1000, cacheWrite: 4000, cacheRead: 95000, output: 500 }, turns: 10, models: { 'claude-sonnet-5-5': { std: { input: 1000000, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output: 0 }, long: { input: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output: 0 } } } },
     { id: 's2', at: ago(30), role: 'reviewer', ticket: 'T-1', tokens: { input: 2000, cacheWrite: 8000, cacheRead: 40000, output: 300 }, turns: 5 },
     { id: 's3', at: ago(4), role: 'pm', ticket: null, tokens: { input: 10, cacheWrite: 0, cacheRead: 0, output: 5 }, turns: 0 }
@@ -84,6 +84,25 @@ pageTest('with data, each of the 12 charts draws, with a legend where it has mor
   assert.deepStrictEqual(tiles, ['Merged', 'Median time per ticket', 'Waiting on you', 'Stalled', 'Jams fixed by hand', 'Clean first try', 'Merged with no person', 'Skill calls', 'Skills typed in', 'Skills a session ran itself', 'Skills by step', 'Skill calls by name', 'Verify when owed', 'PRs with no self-review', 'PM-brief eval']);
   assert.strictEqual(await p.page.locator('#tiles .tile .v').first().innerText(), '2');
   assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('New tickets per merged PR shows the tickets sessions filed against the PRs merged, and says so when none were filed (ticket 1646)', () => full, async (p) => {
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const card = p.page.locator('#chart-new-tickets');
+  assert.strictEqual(await card.getAttribute('data-empty'), null);
+  assert.strictEqual(await card.locator('h2').innerText(), 'New tickets per merged PR');
+  assert.match(await card.locator('.q').innerText(), /3 new tickets from sessions for 2 merged PRs, 1\.5 for each PR/);
+  assert.ok(await card.locator('svg .mark').count() > 0);
+  await card.locator('.tbl-btn').click();
+  const rows = card.locator('table.data tr:has(td)');
+  const total = async (col) => { let sum = 0; for (let i = 0; i < await rows.count(); i++) sum += Number(await rows.nth(i).locator('td').nth(col).innerText()); return sum; };
+  assert.strictEqual(await total(1), 3, 'new tickets in the table');
+  assert.strictEqual(await total(2), 2, 'merged PRs in the table');
+  assert.deepStrictEqual(p.errors, []);
+  await metrics(bare, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  assert.strictEqual(await p.page.locator('#chart-new-tickets').getAttribute('data-empty'), '1');
 });
 
 pageTest('the DORA panel shows the four measures, each with how it is counted, and says not enough data on an empty record', () => full, async (p) => {
@@ -251,7 +270,7 @@ pageTest('a download the relay refuses shows its message and saves no file', () 
   assert.strictEqual(saved, false);
 });
 
-const PLAIN_CARDS = ['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
+const PLAIN_CARDS = ['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
 const lobby = (o, p) => p.page.goto(address(o));
 const ids = (p) => p.page.evaluate(() => [...document.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart));
 
@@ -348,7 +367,7 @@ pageTest('every card of the Plain page is in the Lobby, on its floor, with its q
   for (const id of PLAIN_CARDS) assert.ok(inLobby.includes(id), id + ' is in the Lobby');
   assert.deepStrictEqual(inLobby.filter((i) => !PLAIN_CARDS.includes(i)), []);
   const floors = await p.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('section.floor, #floor-lobby')].map((f) => [f.id, [...f.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart)])));
-  assert.deepStrictEqual(floors['floor-1'], ['improving', 'moves', 'merged', 'per-ticket', 'where']);
+  assert.deepStrictEqual(floors['floor-1'], ['improving', 'moves', 'merged', 'new-tickets', 'per-ticket', 'where']);
   assert.deepStrictEqual(floors['floor-2'], ['stalls', 'waits', 'findings', 'traces', 'refused', 'leftovers']);
   assert.deepStrictEqual(floors['floor-3'], ['desks', 'lead', 'pm']);
   assert.deepStrictEqual(floors['floor-h'], ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts']);
