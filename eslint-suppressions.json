@@ -204,11 +204,6 @@
       "count": 2
     }
   },
-  "relay/test/delivery-joined.test.ts": {
-    "local/no-wall-clock": {
-      "count": 2
-    }
-  },
   "relay/test/delivery-typed-at.test.ts": {
     "local/no-wall-clock": {
       "count": 3
