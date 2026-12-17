@@ -154,3 +154,35 @@ test('a prune at start removes only the checkouts whose folder is gone', async (
     assert.ok(fs.existsSync(live));
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
+
+test('a Dev that starts where git cannot list the checkouts gets a log line naming the folder, and no walls', (t) => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seat-dev-')));
+  const lines = [];
+  t.mock.method(console, 'error', (m) => lines.push(String(m)));
+  try {
+    assert.deepStrictEqual(seat.deny('dev', base).filter((r) => !r.includes('/acceptance/**')), []);
+    assert.ok(lines.some((l) => l.includes(base) && l.includes('git worktree list')), lines.join('\n'));
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
+
+test('a repo that hangs in a prune is logged and does not delay the next repo', async () => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seat-dev-')));
+  try {
+    fs.mkdirSync(path.join(base, 'a')); fs.mkdirSync(path.join(base, 'b'));
+    const hung = repoWith(path.join(base, 'a')), next = repoWith(path.join(base, 'b'));
+    const { pruneGone } = await import('../prune-checkouts.ts');
+    const { serial } = await import('../repo-lock.ts');
+    let release;
+    const taken = new Promise<void>((resolve) => { release = resolve; });
+    let locked;
+    const gotLock = new Promise<void>((resolve) => { locked = resolve; });
+    const held = serial(hung.main, () => { locked(); return taken; });
+    await gotLock;
+    const lines = [];
+    await pruneGone([hung.main, next.main], (m) => lines.push(m), 3000);
+    release();
+    await held;
+    assert.ok(lines.length === 1 && lines[0].includes(hung.main) && lines[0].includes('longer than'), lines.join('\n'));
+    assert.ok(!/prunable/.test(next.git(next.main, 'worktree', 'list', '--porcelain')), 'the next repo was pruned');
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});

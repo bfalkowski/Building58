@@ -76,6 +76,13 @@ test('a resumed session keeps its receipt, its model and what it was given, and 
   assert.strictEqual(receipt.add('cccccccc-no-such-session', []), null);
 });
 
+test('a resumed session whose Claude Code version is not known yet keeps the version it had', () => {
+  const id = 'ffffffff-1111-2222-3333-444444444444';
+  receipt.begin(id, { role: 'dev', model: 'opus', claudeVersion: '2.1.330', parts: [] });
+  receipt.begin(id, { role: 'dev', model: 'opus', claudeVersion: null, parts: [] });
+  assert.strictEqual(receipt.read(id).claudeVersion, '2.1.330');
+});
+
 test('the Claude Code version is filled in when the first read of it ends after the session started, and never replaces one that is known', () => {
   const id = 'dddddddd-1111-2222-3333-444444444444';
   receipt.begin(id, { role: 'dev', model: 'opus', claudeVersion: null, parts: [] });

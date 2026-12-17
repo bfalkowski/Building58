@@ -34,6 +34,8 @@ test('tasks', async (t) => {
     assert.match(out, /cannot ship without the wording/, 'unless the code cannot ship without it');
     assert.match(out, /note "Follow-ups" --body - <<'EOF'/, 'a review follow-up is a note on the standing follow-ups ticket (ticket 1633)');
     assert.doesNotMatch(out, /ticket titled "Follow-ups of PR/, 'no ticket for each PR');
+    assert.match(out, /A hand check, where a person runs the real check once, is a note on the one standing ticket "Hand checks", never a ticket a Dev could start: bun \S+ticket\.ts note "Hand checks" --body - <<'EOF'/, 'a hand check is a note on the list (ticket 1646)');
+    assert.match(out, /Polish \(a space, a long line, a wording nit\) is fixed in this PR or dropped, not filed/, 'polish is not filed (ticket 1646)');
     // T-296: a change to the room page or the routes is checked in a running room, with the repo's verify skill.
     assert.match(out, /use the verify skill \(\.claude\/skills\/verify\/SKILL\.md\)/, 'the brief names the verify skill');
     assert.match(fs.readFileSync(path.join(ROOT, '.claude', 'skills', 'verify', 'SKILL.md'), 'utf8'), /^---\nname: verify\n/, 'the skill the brief names is in this repo');

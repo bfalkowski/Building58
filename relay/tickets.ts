@@ -88,6 +88,7 @@ const FOLLOW_UPS = /^follow-ups of PR #?(\d+)$/i;
 const followUpsTitle = (n) => 'Follow-ups of PR ' + n;
 const STANDING = [
   { title: 'Follow-ups', asked: /^follow-ups(?: of PR #?\d+)?$/i },
+  { title: 'Hand checks', asked: /^hand checks?(?: of PR #?\d+)?$/i },
   { title: 'Constitution catch-up', asked: /^(?:constitution catch-up|CLAUDE\.md and constitution updates(?: for .*)?)$/i },
 ];
 const standingOf = (title) => STANDING.find((s) => s.asked.test(title)) || null;
@@ -295,6 +296,13 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   const first = standing && all.find((t) => t.repo === repo && ['triage', 'ready', 'parked'].includes(t.status) && t.title.toLowerCase() === standing.title.toLowerCase());
   if (first) return [409, { ok: false, error: 'standing_exists', ticket: first.id, message: 'Ticket ' + first.id + ' is the standing "' + standing.title + '" ticket. A PR does not file its own: add yours as a note there: ticket.ts note ' + first.id + ' --body - <<\'EOF\'.' }];
   if (standing) { text = clean('From "' + title + '".\n\n' + text); title = standing.title; }
+  const partTicket = isDev(agent) ? parts.existingPart(title, text, all, null) : null;
+  if (partTicket) {
+    const held = await store.get(channel, partTicket.id);
+    if (held && (held.notes || []).length >= notes.MAX_NOTES) return [409, { ok: false, error: 'notes_full', ticket: partTicket.id, message: partTicket.id + ' is the ticket for that part and keeps ' + notes.MAX_NOTES + ' notes. Nothing removes a note, so it takes no more. Tell the PM or the Lead in a post on its chat.' }];
+    await appendNote(channel, partTicket.id, agent, clean('From the ticket "' + title + '", which a Dev did not file because this part exists.\n\n' + text).slice(0, notes.MAX_NOTE));
+    return [200, { ok: true, duplicate: true, noted: true, ticket: await view(channel, partTicket, all) }];
+  }
   const same = (agent ? all.filter((t) => t.status !== 'done') : live).find((t) => t.repo === repo && t.title.toLowerCase() === title.toLowerCase() && (!t.base || t.base === base));
   if (same) return [200, { ok: true, duplicate: true, ticket: await view(channel, same, all) }];
   const approvedOnes = agent ? shapes.filter((id) => all.find((t) => t.id === id).status !== 'triage') : [];
@@ -319,6 +327,7 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
     }
   }
   filed(channel, ticket, agent, ticket.createdAt);
+  if (agent) metricsModule.noteFiled(isDev(agent) ? 'dev' : String(agent.role || 'lead'));
   return [201, { ok: true, ticket: await view(channel, ticket, all.concat(ticket)), likely: likelyTwins(ticket, live) }];
 }
 function redMainTest(channel, t) {

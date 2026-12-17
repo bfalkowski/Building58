@@ -782,6 +782,15 @@ for (const [name, store] of [['local', ''], ['github', path.join(import.meta.dir
     assert.strictEqual((await R.call('GET', '/tickets/' + docs.id)).body.ticket.kind, 'bug');
   });
 }
+test('ticket.ts show keeps (a session) for a session whose title ends in on GitHub', async (t) => {
+  const R = await relay(''); t.after(R.stop);
+  const s = (await R.call('POST', '/terminals', { cwd: R.repo, title: 'Fix the sync on GitHub' })).body;
+  const agent = agentHeaders(await until(() => { try { return sessionToken(s.sessionId); } catch (e) { return null; } }, 'the session'));
+  const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: agent['X-Office-Token'] };
+  const filed = execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.ts'), 'create', 'Sync fix', '--priority', 'low', '--kind', 'tests', '--body', 'Do it.'], { env, encoding: 'utf8' }).match(/Filed: (\S+)/)[1];
+  const shown = execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.ts'), 'show', filed], { env, encoding: 'utf8' });
+  assert.match(shown, /^Status: triage\. Priority: low\. Filed by: Worker on Fix the sync on GitHub \(a session\)\.$/m);
+});
 // ticket.ts list shows titles only, so a PM or Lead could not read a ticket before it recommended a close
 // or a merge (T-206). ticket.ts show reads one from the same list, so any session that can list can show.
 for (const [name, store] of [['local', ''], ['github', path.join(import.meta.dirname, '..', 'ticket-stores', 'github.js')]]) {

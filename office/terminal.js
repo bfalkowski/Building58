@@ -132,7 +132,7 @@
       if (wasLead) {
         const how = 'The Lead\'s session ' + (e.stopped ? 'was stopped' : 'ended' + (e.code ? ' (exit ' + e.code + ')' : '')) + '. No session is the Lead now. ';
         tell(how, 'off');
-        sync().then((r) => tell(how + (!r || !r.ok ? 'The relay did not answer. Bring back as the Lead shows once it does.' : r.restore ? 'To return it as the Lead, press Bring back as the Lead.' : 'It had no saved conversation, so it cannot come back. Make another session the Lead with Make this the Lead.'), 'off'));
+        sync().then((r) => tell(how + (!r || !r.ok ? 'The relay did not answer. Bring back as the Lead shows once it does.' : !r.enabled ? 'Terminals are turned off, so it cannot come back now.' : r.restore ? 'To return it as the Lead, press Bring back as the Lead.' : 'It had no saved conversation, so it cannot come back. Make another session the Lead with Make this the Lead.'), 'off'));
       }
       else say((e.stopped ? 'Stopped' : 'Ended' + (e.code ? ' (exit ' + e.code + ')' : '')) + '. Click a worker, or add one.', 'off');
       term.write('\r\n\x1b[2m[Claude Code ' + (e.stopped ? 'stopped' : 'ended') + ']\x1b[0m\r\n');
@@ -323,9 +323,10 @@
     else if (r.changed.length) tell('Saved. The relay uses the new value now. No restart is necessary.', '');
     drawSettings(r.ok ? r : await api('', undefined, '/settings'));
   }
+  const notFound = (s) => s.name + ' (repo skill, not found in this checkout)';
   function skillsText(x) {
     const list = x.skills || [], missing = list.filter((s) => !s.installed), have = list.filter((s) => s.installed), manual = list.filter((s) => s.manual);
-    return (have.length ? ' · installed: ' + have.map((s) => s.name).join(', ') : '') + (missing.length ? ' · missing: ' + missing.map((s) => s.name).join(', ') + ' (the brief leaves them out)' : '') +
+    return (have.length ? ' · installed: ' + have.map((s) => s.name).join(', ') : '') + (missing.length ? ' · missing: ' + missing.map((s) => s.repo ? notFound(s) : s.name).join(', ') + ' (the brief leaves them out)' : '') +
       (manual.length ? ' · read from its file: ' + manual.map((s) => s.name).join(', ') : '');
   }
   function fromText(x) { return x.from === 'page' ? 'set here' + (x.env ? ' (replaces ' + x.env + ')' : '') : x.from === 'env' ? 'from ' + x.env + ' at startup' : 'default'; }
@@ -387,7 +388,7 @@
       c.from.textContent = fromText(x) + (x.kind === 'skills' ? skillsText(x) : x.kind === 'bool' || x.kind === 'text' ? '' : ' · ' + x.min + ' to ' + x.max + (x.from === 'default' ? '' : ' · default ' + x.def))
         + (x.name === 'leadReviews' && !x.value && trust.autopilot && trust.autopilot.on ? ' · on while Autopilot runs' : '');
       c.reset.hidden = x.from !== 'page';
-      if (c.coded) c.coded.replaceChildren(...(x.coded || []).map((k) => { const li = document.createElement('li'); li.textContent = k.name + (k.installed ? k.manual ? ' (read from its file)' : '' : ' (missing, the brief leaves it out)'); return li; }));
+      if (c.coded) c.coded.replaceChildren(...(x.coded || []).map((k) => { const li = document.createElement('li'); li.textContent = k.installed ? k.name + (k.manual ? ' (read from its file)' : '') : k.repo ? notFound(k) : k.name + ' (missing, the brief leaves it out)'; return li; }));
       markRow(c.row, JSON.stringify(x.value) !== JSON.stringify(x.def));
     }
     drawLevels();
@@ -909,6 +910,6 @@
       say('Ready. Pick a folder and add a worker.', '');
       term.write('\x1b[2mPick a folder, then press Add worker. Each session gets its own person in the room above. Click a person to see their session here.\x1b[0m\r\n');
     }
-    setInterval(sync, 2000);
+    window.pollEvery(sync, 2000);
   });
 })();

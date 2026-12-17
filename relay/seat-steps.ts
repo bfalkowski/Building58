@@ -110,8 +110,7 @@ function read(file, opts?) {
           if (name) ranShort.add(skillSteps.short(name));
         } else if (p.name === 'Read') named(skillSteps.skillOfPath(p.input && p.input.file_path));
         else if (p.name === 'Bash' && p.input) named(...skillSteps.runLine(p.input.command));
-        const event = withCalls && skillSteps.classify(p.name, p.input, opts && opts.cwd);
-        if (event) out.events.push(event);
+        if (withCalls) out.events.push(...skillSteps.classify(p.name, p.input, opts && opts.cwd));
         const input = p.input || {};
         const s = typeof input.command === 'string' ? input.command : JSON.stringify(input);
         add('runs', s, { tool: String(p.name || 'tool') });
