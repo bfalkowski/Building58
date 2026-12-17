@@ -221,7 +221,8 @@ import { BUILDING } from './building-states.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 const counts = (t) => BUILDING.includes(t.state) && !t.movedBackByRelay;
-const building = (channel, except?) => tasksOf(channel).filter((t) => t !== except && counts(t) && (t.bringBack || terminal.find(channel, t.owner && t.owner.terminal))).length + (creating.get(channel) || 0);
+const counted = (channel, t) => counts(t) && !!(t.bringBack || terminal.find(channel, t.owner && t.owner.terminal));
+const building = (channel, except?) => tasksOf(channel).filter((t) => t !== except && counted(channel, t)).length + (creating.get(channel) || 0);
 const atLimit = () => [409, { ok: false, error: 'wip_limit', message: terminal.wipLimit() + ' tasks are already being built. Finish one first, or raise the WIP limit in Settings.' }];
 const leadRefusal = (channel, lead) => (!lead.lead || lead.exited || !(lead.starts > 0)
   ? [403, { ok: false, error: 'not_allowed', message: 'The person has not let you start tickets, or has taken it back.' }]
@@ -331,7 +332,7 @@ function resume(channel, task, body, ctx, by, restart?) {
   const r = startWorker(channel, task, ctx, body, brief.rules, fresh ? undefined : task.owner.sessionId);
   if (r.status >= 400) return [r.status, r.body];
   receipt.add(r.body.sessionId, receiptParts(task, sink, fresh));
-  delete task.bringBack; delete task.devStopped;
+  delete task.bringBack; delete task.devStopped; delete task.needsDev;
   record(task, { type: fresh ? 'restarted' : 'resumed', by: by || 'relay' }); save();
   noteDev(channel, task);
   if (fresh) deliver(channel, task, r.body.id, brief);
@@ -593,4 +594,4 @@ const channels = () => Object.keys(store);
 
 const linking = (channel, task) => hooking.has(channel + '/' + task.id);
 const busy = () => [...creating.values()].reduce((a, b) => a + b, 0);
-export { deliver, briefing, begin, followAll, findPrs, handle, checkRemote, askRemote, noteHook, headOf, linking, noteMerged, mergedFor, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, pipelineOf, busy, building, leadRefusal, list, ofTicket, workOf, mainCheckout, writeStubEnv, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, onRemove, wipLimit, WORKTREES, STATES };
+export { deliver, briefing, begin, followAll, findPrs, handle, checkRemote, askRemote, noteHook, headOf, linking, noteMerged, mergedFor, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, pipelineOf, busy, building, leadRefusal, list, ofTicket, workOf, mainCheckout, writeStubEnv, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, onRemove, wipLimit, counted, WORKTREES, STATES };
