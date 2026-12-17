@@ -215,6 +215,7 @@ const SCHEMAS = {
     spend: obj({ estimate: B, roles: { type: 'object' }, tokens: N(), noTicket: obj({ tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() }, ['tokens', 'input', 'cacheWrite', 'cacheRead', 'output']), days: list({ type: 'object' }), biggest: list(obj({ role: S(), ticket: orNull(S()), turns: N(), tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() }, ['role', 'ticket', 'turns', 'tokens', 'input', 'cacheWrite', 'cacheRead', 'output'])), mergedTickets: N(), tokensPerMerged: orNull(N()) }, ['estimate', 'roles', 'tokens', 'noTicket', 'days', 'biggest']),
     wakes: obj({ estimate: B, roles: { type: 'object' } }, ['estimate', 'roles']),
     refused: obj({ total: N(), limits: { type: 'object' }, counts: { type: 'object' }, days: list({ type: 'object' }) }, ['total', 'limits', 'counts', 'days']),
+    newTickets: obj({ total: N(), merged: N(), perMergedPr: { type: ['number', 'null'] }, days: list({ type: 'object' }) }, ['total', 'merged', 'perMergedPr', 'days']),
     leftovers: obj({ total: N(), stops: N(), days: list({ type: 'object' }) }, ['total', 'stops', 'days']),
     traces: obj({ sessions: N(), keys: { type: 'object' }, totals: { type: 'object' }, days: { type: 'array', items: { type: 'object' } } }, ['sessions', 'keys', 'totals', 'days']),
     dora: obj({
@@ -240,7 +241,7 @@ const SCHEMAS = {
       restarts: list(obj({ at: S(), cause: S({ enum: ['oom', 'restart', 'unknown'] }) }, ['at', 'cause']))
     }, ['memory', 'processes', 'groups', 'high', 'uptime', 'host', 'restarts']),
     briefEval: obj({ available: B, on: orNull(S()), passed: orNull(N()), total: orNull(N()), score: orNull(N()) }, ['available'])
-  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'skills', 'findings', 'spend', 'wakes', 'refused', 'leftovers', 'traces', 'pm', 'health', 'briefEval', 'dora', 'improving', 'moves']),
+  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'skills', 'findings', 'spend', 'wakes', 'refused', 'newTickets', 'leftovers', 'traces', 'pm', 'health', 'briefEval', 'dora', 'improving', 'moves']),
   Command: obj({
     action: S({ minLength: 1, description: 'A command of the world, such as say or idle. GET /channels/{channel} lists them as unknown_action does.' }),
     wait: { type: ['boolean', 'string'], description: 'false sends it and answers at once with its id.' },

@@ -61,12 +61,12 @@ function median(list) {
 }
 const rangeOf = (text) => (Object.hasOwn(RANGES, text) ? text : null);
 
-function blank(): Record<string, any> { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], refused: [], leftovers: [], traces: [], at: 0 }; }
+function blank(): Record<string, any> { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], refused: [], filed: [], leftovers: [], traces: [], at: 0 }; }
 function shape(store) {
   const s = store && typeof store === 'object' ? store : {};
   const out = blank();
   out.desks = s.desks && typeof s.desks === 'object' ? s.desks : {};
-  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes', 'refused', 'leftovers', 'traces']) if (Array.isArray(s[k])) out[k] = s[k];
+  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes', 'refused', 'filed', 'leftovers', 'traces']) if (Array.isArray(s[k])) out[k] = s[k];
   out.at = Number(s.at) || 0;
   return out;
 }
@@ -86,6 +86,7 @@ function prune(store, now) {
   store.spend = keep(store.spend, (x) => x.at);
   store.wakes = keep(store.wakes, (x) => x.at);
   store.refused = keep(store.refused, (x) => x.at);
+  store.filed = keep(store.filed, (x) => x.at);
   store.leftovers = keep(store.leftovers, (x) => x.at);
   store.traces = keep(store.traces, (x) => x.at);
   return changed;
@@ -255,6 +256,19 @@ function refusedOf(list, from, now) {
   const counts: Record<string, any> = {};
   for (const k of Object.keys(REFUSED_LIMITS)) counts[k] = mine.filter((x) => x.limit === k).length;
   return { total: mine.length, limits: REFUSED_LIMITS, counts, days: perDay(from, now, (day) => { const row = { day }; for (const k of Object.keys(REFUSED_LIMITS)) row[k] = mine.filter((x) => x.limit === k && dayOf(x.at) === day).length; return row; }) };
+}
+function noteFiled(store, role, at) {
+  if (!/^[a-z-]{1,24}$/.test(String(role)) || !Number.isFinite(at)) return false;
+  store.filed.push({ at, role });
+  return true;
+}
+function newTicketsOf(list, from, now, mergedDays) {
+  const mine = (list || []).filter((x) => x.at >= from);
+  const merged = mergedDays.reduce((a, d) => a + d.autopilot + d.person, 0);
+  return {
+    total: mine.length, merged, perMergedPr: merged ? round1(mine.length / merged) : null,
+    days: mergedDays.map((m) => ({ day: m.day, filed: mine.filter((x) => dayOf(x.at) === m.day).length, merged: m.autopilot + m.person }))
+  };
 }
 function noteLeftovers(store, count, at) {
   if (!(count > 0) || !Number.isFinite(at)) return false;
@@ -628,6 +642,7 @@ function build(input) {
     findings: findings.summary(input.findings || [], from),
     wakes: wakesOf(input.wakes, from),
     refused: refusedOf(input.refused, from, now),
+    newTickets: newTicketsOf(input.filed, from, now, mergedDays),
     leftovers: leftoversOf(input.leftovers, from, now),
     traces: tracesOf(input.traces, from, now),
     spend: spendOf(input.spend, from, now, new Set(items.map((x) => x.ticket).filter(Boolean)), items.reduce((m, x) => m.set(dayOf(x.at), (m.get(dayOf(x.at)) || 0) + 1), new Map()), input.prices),
@@ -664,6 +679,7 @@ function csv(data) {
   for (const m of data.improving ? data.improving.measures : []) for (const w of ['first', 'last', 'now']) add('improving', w, m.name, m.key, m[w]);
   for (const t of data.moves || []) add('improvement_tickets', t.ticket, t.measure, t.outcome, t.now);
   for (const d of data.leftovers.days) add('leftover_processes_stopped', d.day, '', 'count', d.count);
+  for (const d of data.newTickets.days) { add('new_tickets', d.day, '', 'filed', d.filed); add('new_tickets', d.day, '', 'merged_prs', d.merged); }
   for (const d of data.refused.days) for (const k of Object.keys(data.refused.limits)) add('refused_tickets', d.day, '', k, d[k]);
   const lead = data.lead;
   add('lead', '', '', 'minutes_to_act_median', lead.timeToAct.medianMinutes);
@@ -713,4 +729,4 @@ function csv(data) {
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
-export { asksOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, noteWakes, noteRefused, noteLeftovers, leftoversOf, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
+export { asksOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, noteWakes, noteRefused, noteFiled, newTicketsOf, noteLeftovers, leftoversOf, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };

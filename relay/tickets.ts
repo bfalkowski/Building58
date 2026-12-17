@@ -88,6 +88,7 @@ const FOLLOW_UPS = /^follow-ups of PR #?(\d+)$/i;
 const followUpsTitle = (n) => 'Follow-ups of PR ' + n;
 const STANDING = [
   { title: 'Follow-ups', asked: /^follow-ups(?: of PR #?\d+)?$/i },
+  { title: 'Hand checks', asked: /^hand checks?(?: of PR #?\d+)?$/i },
   { title: 'Constitution catch-up', asked: /^(?:constitution catch-up|CLAUDE\.md and constitution updates(?: for .*)?)$/i },
 ];
 const standingOf = (title) => STANDING.find((s) => s.asked.test(title)) || null;
@@ -326,6 +327,7 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
     }
   }
   filed(channel, ticket, agent, ticket.createdAt);
+  if (agent) metricsModule.noteFiled(isDev(agent) ? 'dev' : String(agent.role || 'lead'));
   return [201, { ok: true, ticket: await view(channel, ticket, all.concat(ticket)), likely: likelyTwins(ticket, live) }];
 }
 function redMainTest(channel, t) {

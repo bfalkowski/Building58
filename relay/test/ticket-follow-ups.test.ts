@@ -87,6 +87,36 @@ test('a Dev files with a priority and a kind, and one follow-ups ticket for each
     const control = await file({ title: 'The lamp flickers', priority: 'normal', kind: 'bug' }, dev);
     assert.strictEqual(control.status, 201);
   });
+  await t.test('a hand check lands on the Hand checks list and Needs you, and makes no ticket (ticket 1646)', async () => {
+    const list = async () => (await R.call('GET', '/tickets')).body.tickets;
+    const first = await file({ title: 'Hand checks of PR 29', priority: 'low', kind: 'tests' }, dev);
+    assert.strictEqual(first.status, 201, JSON.stringify(first.body));
+    assert.strictEqual(first.body.ticket.title, 'Hand checks', 'the first one files the standing list');
+    assert.strictEqual(first.body.ticket.status, 'triage', 'a Dev cannot start it, the person holds it');
+    assert.match(first.body.ticket.body, /From "Hand checks of PR 29"/);
+    const before = (await list()).length;
+    for (const title of ['Hand check', 'Hand checks of PR 30', 'hand checks of PR #31', 'hand checks']) {
+      const again = await file({ title, priority: 'low', kind: 'tests' }, dev);
+      assert.strictEqual(again.status, 409, title);
+      assert.strictEqual(again.body.error, 'standing_exists');
+      assert.strictEqual(again.body.ticket, first.body.ticket.id);
+    }
+    assert.strictEqual((await R.call('POST', '/tickets/' + first.body.ticket.id + '/note', { text: 'PR 31: run the real check once' }, dev)).status, 200);
+    assert.strictEqual((await list()).length, before, 'no new ticket');
+    const bug = await file({ title: 'Hand check list drops a note', priority: 'normal', kind: 'bug' }, dev);
+    assert.strictEqual(bug.status, 201, 'control: a real bug is still a ticket, even when its title starts with Hand check');
+    assert.strictEqual(bug.body.ticket.title, 'Hand check list drops a note');
+    assert.strictEqual((await list()).length, before + 1);
+    const needs = (await R.call('GET', '/needs-you')).body;
+    assert.ok(needs.items.some((i) => i.kind === 'triage'), 'Needs you shows the Triage line while the list waits there');
+  });
+  await t.test('ticket.ts note finds the Hand checks list by its title', async () => {
+    const CLI = path.join(H.ROOT, 'relay', 'ticket.ts');
+    const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: dev['X-Office-Token'] };
+    const r = spawnSync(process.execPath, [CLI, 'note', 'Hand checks', '--body', '-'], { env, input: 'PR 32: press Start once.\n', encoding: 'utf8' });
+    assert.strictEqual(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Noted: \S+\s+Hand checks/);
+  });
   await t.test('a Dev with a real new bug still files a ticket (ticket 1633)', async () => {
     const bug = await file({ title: 'The radio drops a clip', priority: 'high', kind: 'bug' }, dev);
     assert.strictEqual(bug.status, 201, JSON.stringify(bug.body));

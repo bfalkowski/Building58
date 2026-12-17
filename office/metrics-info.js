@@ -193,6 +193,12 @@
       good: 'Tall bars of Autopilot and little of By you. The cap is the Merges a day setting.',
       bad: 'Much By you means PRs wait for a person. Open Waits on you for why, and look at the Lead and Autopilot settings.'
     },
+    'card:new-tickets': {
+      measures: 'How many tickets sessions filed each day, next to the PRs merged that day, and the number of new tickets for each merged PR.',
+      counted: 'Each time a Dev, PM, reviewer or other session files a ticket (relay/tickets.ts), the relay adds one on that day. A note on a standing ticket (Follow-ups, Hand checks, Constitution catch-up) is not a new ticket. Tickets the person files are not counted. The merged PRs are those of Merged per day.',
+      good: 'Well under one new ticket for each merged PR, and flat.',
+      bad: 'A rise means sessions file work that a note or a fix in the PR would do. A hand check goes on the Hand checks ticket, polish is fixed in the PR or dropped. Open the Triage tickets of that day and find who filed them.'
+    },
     'card:per-ticket': {
       measures: 'How long each merged ticket took, split into where the time went.',
       counted: 'From each task\'s history: the minutes from start to merge, in Building, Waiting for a review, In review, Fixing and Waiting on you. Only the last 300 merged tickets are drawn. The dashed line is the median.',

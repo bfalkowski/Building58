@@ -460,6 +460,13 @@
     stackedBars(c, labels, [{ name: 'By Autopilot', vals: days.map(function (x) { return x.autopilot; }) }, { name: 'By you', vals: days.map(function (x) { return x.person; }) }], String, { whole: true });
     table(c, ['Day', 'By Autopilot', 'By you'], days.map(function (x) { return [x.day, x.autopilot, x.person]; }));
   }
+  function drawNewTickets(d) {
+    var n = d.newTickets, c = card('new-tickets', 'New tickets per merged PR', n.total ? n.total + ' new tickets from sessions for ' + n.merged + ' merged PRs' + (n.perMergedPr === null ? '.' : ', ' + n.perMergedPr + ' for each PR. A rise means sessions file work that is not a real bug.') : 'Tickets sessions filed, set against the PRs merged. Follow-ups, hand checks and polish are notes or dropped, so this stays low.', true);
+    if (!n.total) return empty(c, 'No tickets filed by a session in this range.');
+    legend(c, ['New tickets', 'Merged PRs']);
+    stackedBars(c, n.days.map(function (x) { return dayText(x.day); }), [{ name: 'New tickets', vals: n.days.map(function (x) { return x.filed; }) }], String, { whole: true, extra: function (i) { return [{ k: 'Merged PRs', v: String(n.days[i].merged) }]; } });
+    table(c, ['Day', 'New tickets', 'Merged PRs'], n.days.map(function (x) { return [x.day, x.filed, x.merged]; }));
+  }
   function drawPerTicket(d) {
     var c = card('per-ticket', 'Time per ticket', 'From start to merge, split into where the time went. The dashed line is the median.', true);
     var tickets = d.perTicket.tickets, parts = Object.keys(d.perTicket.parts), names = parts.map(function (p) { return d.perTicket.parts[p]; });
@@ -915,7 +922,7 @@
   }
 
   var DRAW = {
-    improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, merged: drawMerged, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
+    improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, merged: drawMerged, 'new-tickets': drawNewTickets, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
     stalls: drawStalls, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
     memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, lead: drawLead, pm: drawPm, 'usd-day': drawUsdDay, 'usd-roles': drawUsdRoles, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles,
     'tokens-cache': drawTokensCache, 'tokens-writes': drawTokensWrites, 'tokens-role-day': drawTokensRoleDay, 'tokens-biggest': drawTokensBiggest, 'tokens-none': drawTokensNone
@@ -987,7 +994,7 @@
     if (lobbyOn()) drawLobby(data);
     else {
       drawTiles(data);
-      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
+      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
     }
     document.body.dataset.drawn = range;
     document.body.dataset.look = lobbyOn() ? 'lobby' : 'plain';
