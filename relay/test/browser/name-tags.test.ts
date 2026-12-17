@@ -1,7 +1,8 @@
 // The name tags over each person start off, and the choice is kept in this browser. The Lead, the PM and
 // the Manager show their name and role, and a reviewer shows the ticket number and title. run.tags(on, false)
 // shows or hides them without changing the kept choice, run.tagsOn() reads the state, and the Name tags button
-// follows whoever calls run.tags().
+// follows whoever calls run.tags(). The tags show and hide on the next drawn frame, which takes seconds in
+// software, so the test waits for the page to draw them and does not count them at once.
 import test from 'node:test';
 import assert from 'node:assert';
 import { office, pageTest, SOFTWARE } from './page.ts';
@@ -67,6 +68,7 @@ pageTest('run.tags(on, false) shows or hides the tags and leaves the kept choice
   await p.page.evaluate(() => window.run.tags(true, false));
   assert.strictEqual(await p.page.evaluate(() => window.run.tagsOn()), true);
   assert.strictEqual(await btn.getAttribute('aria-pressed'), 'true');
+  await p.page.waitForFunction(() => document.querySelector('#tags .tag:not([hidden])'));
   assert.notStrictEqual(await kept(), 'on');
   await p.page.evaluate(() => window.run.tags(true));
   assert.strictEqual(await kept(), 'on');
@@ -74,6 +76,6 @@ pageTest('run.tags(on, false) shows or hides the tags and leaves the kept choice
   assert.strictEqual(await p.page.evaluate(() => window.run.tagsOn()), false);
   assert.strictEqual(await btn.getAttribute('aria-pressed'), 'false');
   assert.strictEqual(await kept(), 'on');
-  assert.strictEqual(await p.page.locator('#tags .tag:not([hidden])').count(), 0);
+  await p.page.waitForFunction(() => !document.querySelector('#tags .tag:not([hidden])'));
   assert.deepStrictEqual(p.errors, []);
 }, SOFTWARE);
