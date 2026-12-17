@@ -91,6 +91,6 @@
     leadBox.dispatchEvent(new Event('change'));
     closedId = s.report ? s.report.id : null;
     draw(s);
-    setInterval(() => api().then(draw), 2000);
+    window.pollEvery(() => api().then(draw), 2000);
   });
 })();
