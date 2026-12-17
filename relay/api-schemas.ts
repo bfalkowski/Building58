@@ -51,7 +51,7 @@ const SCHEMAS = {
     approvedVia: orNull(S({ description: 'PM when the PM approved it, under The PM may approve. The Board says approved by the PM.' })),
     parkedReason: orNull(S({ description: 'Only in Parked: why the ticket waits.' })),
     createdBy: orNull(S()),
-    heldBack: orNull(S({ description: 'Why nothing starts it by itself: a hold, a design ticket or a proposal.' })),
+    heldBack: orNull(S({ description: 'Why nothing starts it by itself: a hold, a design ticket, a proposal or a low-priority approval over 14 days old.' })),
     mark: orNull(S({ enum: ['hold'] })),
     likely: list(obj({ id: S(), title: S(), status: S({ enum: STATUSES }) }, ['id', 'title', 'status'], { description: 'An open ticket that looks like the same work. Only a ticket filed on GitHub carries it.' })),
     task: { type: ['object', 'null'], description: 'Its task once started.' },

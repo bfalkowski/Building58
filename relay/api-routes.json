@@ -88,7 +88,7 @@
   "name": "approveReadyTickets",
   "method": "POST",
   "path": "/channels/{channel}/tickets/approve-ready",
-  "about": "Marks the Ready tickets that no person approved as approved by you, as Approve all Ready does: those in ids, or every one with no ids. It skips a ticket that is starting. Answers with the ids in approved. No session's token reaches it. If the ticket store refuses a change, the answer is 409 and store_refused with the store's message."
+  "about": "Marks the Ready tickets that no person approved, and the low-priority ones approved over 14 days ago (the Board says approval is old), as approved by you, as Approve all Ready does, with a fresh approval date: those in ids, or every one with no ids. It skips a ticket that is starting. Answers with the ids in approved. No session's token reaches it. If the ticket store refuses a change, the answer is 409 and store_refused with the store's message."
  },
  {
   "section": "routes",
