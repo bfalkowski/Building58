@@ -27,5 +27,5 @@
       await window.run.do({ action: 'managerNote', text: n.reason + filed, say: n.say, terminal: n.terminal, ticket: n.ticket, source: 'relay' });
     }
   }
-  poll(); setInterval(poll, 3000);
+  poll(); window.pollEvery(poll, 3000);
 })();

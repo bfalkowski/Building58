@@ -271,7 +271,7 @@
     if (r && r.ok) { metrics = r; draw(); }
   }
   readBoard(); readMetrics();
-  setInterval(readBoard, 10000);
-  setInterval(readMetrics, 60000);
+  window.pollEvery(readBoard, 10000);
+  window.pollEvery(readMetrics, 60000);
   setInterval(() => { if (floor.pm) draw(); }, 30000);
 })();

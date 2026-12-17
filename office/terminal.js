@@ -909,6 +909,6 @@
       say('Ready. Pick a folder and add a worker.', '');
       term.write('\x1b[2mPick a folder, then press Add worker. Each session gets its own person in the room above. Click a person to see their session here.\x1b[0m\r\n');
     }
-    setInterval(sync, 2000);
+    window.pollEvery(sync, 2000);
   });
 })();
