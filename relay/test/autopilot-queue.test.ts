@@ -181,9 +181,8 @@ async function reviewedNewCommit(rigged) {
   return { wt, head, files, review: () => review(wt, 102) };
 }
 
-test('a look that read the PR before a review of its new head was counted waits instead of handing the PR to the person', async (t) => {
-  const rigged = await rig(t);
-  const { R, taskOf, answer, answers, merged } = rigged;
+async function heldLook(rigged, atRelease = {}) {
+  const { R, answer, answers } = rigged;
   const next = await reviewedNewCommit(rigged);
   const gate = path.join(R.home, 'gate-pr-view');
   const views = () => fs.readFileSync(path.join(rigged.ghDir, 'calls.log'), 'utf8').split('\n').filter((l) => /^pr view/.test(l)).length;
@@ -193,10 +192,23 @@ test('a look that read the PR before a review of its new head was counted waits 
   const reviewer = await next.review();
   await until(async () => (await rigged.ap()).prs[0].rounds >= 2, 'the new review to be counted');
   await until(async () => !(await R.call('GET', '/terminals')).body.terminals.some((x) => x.id === reviewer.id), 'the reviewer to end');
-  answer({ prs: { [PR]: Object.assign({}, answers().prs[PR], { headRefOid: next.head }) }, api: Object.assign({ graphql: queue(true) }, next.files) });
+  answer(Object.assign({ prs: { [PR]: Object.assign({}, answers().prs[PR], { headRefOid: next.head }) }, api: Object.assign({ graphql: queue(true) }, next.files) }, atRelease));
   fs.writeFileSync(gate, '');
-  await until(() => merged().includes('--match-head-commit ' + next.head), 'the merge call at the new commit');
-  assert.notStrictEqual((await taskOf()).state, 'waiting_on_you');
+  return next;
+}
+
+test('a look that read the PR before a review of its new head was counted waits instead of handing the PR to the person', async (t) => {
+  const rigged = await rig(t);
+  const next = await heldLook(rigged);
+  await until(() => rigged.merged().includes('--match-head-commit ' + next.head), 'the merge call at the new commit');
+  assert.notStrictEqual((await rigged.taskOf()).state, 'waiting_on_you');
+});
+
+test('a look that cannot read the PR again goes on with the hand-over to the person', async (t) => {
+  const rigged = await rig(t);
+  await heldLook(rigged, { failPrView: 'gh is down' });
+  await until(async () => (await rigged.taskOf()).state === 'waiting_on_you', 'the PR to go to the person');
+  assert.ok((await rigged.taskOf()).history.some((h) => /commits after the review said merge/.test(h.note || '')), JSON.stringify((await rigged.taskOf()).history));
 });
 
 test('a PR whose head did not move and has no review of it goes to the person', async (t) => {
