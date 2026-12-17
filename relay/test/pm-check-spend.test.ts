@@ -16,6 +16,7 @@ const { fake } = require('./fake-module.ts');
 const history = require('../ticket-history.ts');
 const pmCheck = require('../pm-check.ts');
 const plan = require('../metrics-plan.ts');
+const metrics = require('../metrics.ts');
 const seatSteps = require('../seat-steps.ts');
 const prsModule = require('../pm-check-prs.ts');
 
@@ -62,6 +63,19 @@ test('two checks in one PM session each charge only their own tokens to their ti
     ['225', SESSION + ':check:225', 150, 20],
     ['472', SESSION + ':check:472', 300, 10]
   ]);
+});
+
+test('with the default sink, a check lands in the metrics store as a pm-check row on its ticket', (t) => {
+  fs.rmSync(file, { force: true });
+  setup(t, { id: 'pm1', role: 'pm', startedAt: '2026-11-25T10:00:00Z', sessionId: SESSION, cwd: CWD });
+  pmCheck.onCheckSpend(null);
+  const E = ticket('777');
+  step(5);
+  assert.ok(pmCheck.consult(CH, E, [E]).wait);
+  step(90);
+  advise(E);
+  const rows = metrics.inputOf(CH, '7d', Date.parse('2026-11-24T12:00:00.000Z')).spend.filter((x) => x.role === plan.CHECK_ROLE);
+  assert.deepStrictEqual(rows.map((x) => [x.ticket, x.id, x.tokens.output, x.tokens.input]), [['777', SESSION + ':check:777', 90, 10]]);
 });
 
 test('a PM with no transcript charges nothing, and a check answered twice charges once', (t) => {

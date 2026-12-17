@@ -4,7 +4,8 @@
 // a ticket's title or body, a prompt and a key never reach this file's answer, because each field is picked
 // here by name. The Lead section's failure channels are the room's jams of the kinds relay/failures-plan.ts
 // signs for a shared failure (main-red, flake-blocks, check-blocks); other jams the room signs, such as a
-// stuck job, show only in the stall table.
+// stuck job, show only in the stall table. A `pm-check` spend row (1027) is the PM tokens one check used, put on
+// its ticket only: spendOf adds it to that ticket and takes it out of "no ticket", not to a role, day or total.
 import * as runsOf from './autopilot-runs.ts';
 import * as dora from './dora.ts';
 import * as findings from './findings-plan.ts';

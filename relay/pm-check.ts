@@ -5,7 +5,9 @@
 // whichever ticket Autopilot looks at, and a ticket with an answer is never checked again. Each later ask says
 // to wait, until the PM answers with ticket.ts advise (relay/tickets.ts calls answered), or until
 // pmCheckMinutes pass, or the PM goes. The check never blocks the room: with no PM, no answer in time, or
-// PM trust at Off, the answer is go, and the line in `said` tells why.
+// PM trust at Off, the answer is go, and the line in `said` tells why. A check is also charged to its ticket: the
+// PM transcript's token totals are read when the check is asked and when it is answered, and the difference goes
+// to relay/metrics.ts noteCheck as a `pm-check` row. A check that times out or whose PM goes is not charged.
 import * as history from './ticket-history.ts';
 import { checkBrief } from './pm-check-brief.ts';
 import * as config from './config.ts';
