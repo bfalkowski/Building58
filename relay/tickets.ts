@@ -88,7 +88,7 @@ const FOLLOW_UPS = /^follow-ups of PR #?(\d+)$/i;
 const followUpsTitle = (n) => 'Follow-ups of PR ' + n;
 const STANDING = [
   { title: 'Follow-ups', asked: /^follow-ups(?: of PR #?\d+)?$/i },
-  { title: 'Hand checks', asked: /^hand checks?\b/i },
+  { title: 'Hand checks', asked: /^hand checks?(?: of PR #?\d+)?$/i },
   { title: 'Constitution catch-up', asked: /^(?:constitution catch-up|CLAUDE\.md and constitution updates(?: for .*)?)$/i },
 ];
 const standingOf = (title) => STANDING.find((s) => s.asked.test(title)) || null;

@@ -89,13 +89,13 @@ test('a Dev files with a priority and a kind, and one follow-ups ticket for each
   });
   await t.test('a hand check lands on the Hand checks list and Needs you, and makes no ticket (ticket 1646)', async () => {
     const list = async () => (await R.call('GET', '/tickets')).body.tickets;
-    const first = await file({ title: 'Hand check: open the lobby on a phone', priority: 'low', kind: 'tests' }, dev);
+    const first = await file({ title: 'Hand checks of PR 29', priority: 'low', kind: 'tests' }, dev);
     assert.strictEqual(first.status, 201, JSON.stringify(first.body));
     assert.strictEqual(first.body.ticket.title, 'Hand checks', 'the first one files the standing list');
     assert.strictEqual(first.body.ticket.status, 'triage', 'a Dev cannot start it, the person holds it');
-    assert.match(first.body.ticket.body, /open the lobby on a phone/);
+    assert.match(first.body.ticket.body, /From "Hand checks of PR 29"/);
     const before = (await list()).length;
-    for (const title of ['Hand check: press Merge once', 'Hand checks of PR 30', 'hand checks']) {
+    for (const title of ['Hand check', 'Hand checks of PR 30', 'hand checks of PR #31', 'hand checks']) {
       const again = await file({ title, priority: 'low', kind: 'tests' }, dev);
       assert.strictEqual(again.status, 409, title);
       assert.strictEqual(again.body.error, 'standing_exists');
@@ -103,8 +103,9 @@ test('a Dev files with a priority and a kind, and one follow-ups ticket for each
     }
     assert.strictEqual((await R.call('POST', '/tickets/' + first.body.ticket.id + '/note', { text: 'PR 31: run the real check once' }, dev)).status, 200);
     assert.strictEqual((await list()).length, before, 'no new ticket');
-    const bug = await file({ title: 'The hand check list drops a note', priority: 'normal', kind: 'bug' }, dev);
-    assert.strictEqual(bug.status, 201, 'control: a real bug is still a ticket');
+    const bug = await file({ title: 'Hand check list drops a note', priority: 'normal', kind: 'bug' }, dev);
+    assert.strictEqual(bug.status, 201, 'control: a real bug is still a ticket, even when its title starts with Hand check');
+    assert.strictEqual(bug.body.ticket.title, 'Hand check list drops a note');
     assert.strictEqual((await list()).length, before + 1);
     const needs = (await R.call('GET', '/needs-you')).body;
     assert.ok(needs.items.some((i) => i.kind === 'triage'), 'Needs you shows the Triage line while the list waits there');
