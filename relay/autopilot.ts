@@ -307,8 +307,9 @@ hooks.reviewDone(async (channel, t) => {
   const rec = chOf(channel).prs[t.reviewOf];
   if (rec && rec.verdicts.some((x) => x.sessionId === t.sessionId && x.posted)) return;
   if (!isOn(channel) || !t.reviewOf) return;
-  const again = reviews.reviewEmpty(channel, t.reviewOf), fault = faults.get(t.sessionId);
+  const fault = faults.get(t.sessionId);
   faults.delete(t.sessionId);
+  const again = reviews.reviewEmpty(channel, t.reviewOf, fault);
   note(channel, plan.emptyNote(number(t.reviewOf), fault, again));
 });
 hooks.reviewBack((channel, t) => {

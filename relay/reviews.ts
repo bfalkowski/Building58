@@ -773,16 +773,18 @@ function deskOf(channel, pr) {
 
 function reviewCounted(channel, pr) {
   const rec = recOf(channel, pr);
-  if (rec && rec.empties) { delete rec.empties; save(); }
+  if (rec && (rec.empties || rec.emptyWhy)) { delete rec.empties; delete rec.emptyWhy; save(); }
 }
-function reviewEmpty(channel, pr) {
+function reviewEmpty(channel, pr, fault = null) {
   const rec = recOf(channel, pr);
   if (!rec) return false;
   rec.empties = (rec.empties || 0) + 1;
-  if (rec.empties >= 2) { gaveUp(channel, pr, rec, 'empty', { message: 'the review came back empty.' }); return false; }
+  if (fault) rec.emptyWhy = oneLine(fault, 300);
+  const message = 'the review came back empty' + (rec.emptyWhy ? ': ' + rec.emptyWhy : '.');
+  if (rec.empties >= 2) { gaveUp(channel, pr, rec, 'empty', { message }); return false; }
   if (rec.first || rec.pending) { save(); say(channel, 'The review of PR ' + number(pr) + ' came back empty. A review already waits to start.', 'wait'); return true; }
   const dev = devOf(channel, pr), from = (dev && dev.cwd) || rec.from;
-  if (!from) { gaveUp(channel, pr, rec, 'empty', { message: 'the review came back empty.' }); return false; }
+  if (!from) { gaveUp(channel, pr, rec, 'empty', { message }); return false; }
   rec.pending = { from, dev: dev ? dev.id : null, session: dev ? dev.sessionId : null, at: Date.now(), tries: 0, watch: true, again: true };
   rec.why = null;
   save();
