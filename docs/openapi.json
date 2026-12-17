@@ -8579,11 +8579,734 @@
               "estimate": {
                 "type": "boolean"
               },
+              "prices": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "number"
+                  },
+                  "checked": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [],
+                "additionalProperties": true
+              },
               "roles": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "lead": {
+                    "type": "object",
+                    "properties": {
+                      "sessions": {
+                        "type": "number"
+                      },
+                      "turns": {
+                        "type": "number"
+                      },
+                      "cost": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "costMerged": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "usdPerMerged": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "tokens": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      },
+                      "output": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "sessions",
+                      "turns",
+                      "cost",
+                      "costMerged",
+                      "usdPerMerged",
+                      "tokens"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "dev": {
+                    "type": "object",
+                    "properties": {
+                      "sessions": {
+                        "type": "number"
+                      },
+                      "turns": {
+                        "type": "number"
+                      },
+                      "cost": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "costMerged": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "usdPerMerged": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "tokens": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      },
+                      "output": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "sessions",
+                      "turns",
+                      "cost",
+                      "costMerged",
+                      "usdPerMerged",
+                      "tokens"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "reviewer": {
+                    "type": "object",
+                    "properties": {
+                      "sessions": {
+                        "type": "number"
+                      },
+                      "turns": {
+                        "type": "number"
+                      },
+                      "cost": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "costMerged": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "usdPerMerged": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "tokens": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      },
+                      "output": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "sessions",
+                      "turns",
+                      "cost",
+                      "costMerged",
+                      "usdPerMerged",
+                      "tokens"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "pm": {
+                    "type": "object",
+                    "properties": {
+                      "sessions": {
+                        "type": "number"
+                      },
+                      "turns": {
+                        "type": "number"
+                      },
+                      "cost": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "costMerged": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "usdPerMerged": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "tokens": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      },
+                      "output": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "sessions",
+                      "turns",
+                      "cost",
+                      "costMerged",
+                      "usdPerMerged",
+                      "tokens"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "manager": {
+                    "type": "object",
+                    "properties": {
+                      "sessions": {
+                        "type": "number"
+                      },
+                      "turns": {
+                        "type": "number"
+                      },
+                      "cost": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "costMerged": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "usdPerMerged": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "tokens": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      },
+                      "output": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "sessions",
+                      "turns",
+                      "cost",
+                      "costMerged",
+                      "usdPerMerged",
+                      "tokens"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "coo": {
+                    "type": "object",
+                    "properties": {
+                      "sessions": {
+                        "type": "number"
+                      },
+                      "turns": {
+                        "type": "number"
+                      },
+                      "cost": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "costMerged": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "usdPerMerged": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "tokens": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      },
+                      "output": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "sessions",
+                      "turns",
+                      "cost",
+                      "costMerged",
+                      "usdPerMerged",
+                      "tokens"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "security": {
+                    "type": "object",
+                    "properties": {
+                      "sessions": {
+                        "type": "number"
+                      },
+                      "turns": {
+                        "type": "number"
+                      },
+                      "cost": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "costMerged": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "usdPerMerged": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "tokens": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      },
+                      "output": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "sessions",
+                      "turns",
+                      "cost",
+                      "costMerged",
+                      "usdPerMerged",
+                      "tokens"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "ask": {
+                    "type": "object",
+                    "properties": {
+                      "sessions": {
+                        "type": "number"
+                      },
+                      "turns": {
+                        "type": "number"
+                      },
+                      "cost": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "costMerged": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "usdPerMerged": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "tokens": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      },
+                      "output": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "sessions",
+                      "turns",
+                      "cost",
+                      "costMerged",
+                      "usdPerMerged",
+                      "tokens"
+                    ],
+                    "additionalProperties": true
+                  }
+                },
+                "required": [
+                  "lead",
+                  "dev",
+                  "reviewer",
+                  "pm",
+                  "manager",
+                  "coo",
+                  "security",
+                  "ask"
+                ],
+                "additionalProperties": true
               },
               "tokens": {
                 "type": "number"
+              },
+              "cost": {
+                "type": "object",
+                "properties": {
+                  "usd": {
+                    "type": "number"
+                  },
+                  "guess": {
+                    "type": "boolean"
+                  },
+                  "unpriced": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "usd",
+                  "guess",
+                  "unpriced"
+                ],
+                "additionalProperties": true
+              },
+              "costMerged": {
+                "type": "object",
+                "properties": {
+                  "usd": {
+                    "type": "number"
+                  },
+                  "guess": {
+                    "type": "boolean"
+                  },
+                  "unpriced": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "usd",
+                  "guess",
+                  "unpriced"
+                ],
+                "additionalProperties": true
+              },
+              "usdPerMerged": {
+                "type": [
+                  "number",
+                  "null"
+                ]
               },
               "noTicket": {
                 "type": "object",
@@ -8616,7 +9339,421 @@
               "days": {
                 "type": "array",
                 "items": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "day": {
+                      "type": "string"
+                    },
+                    "roles": {
+                      "type": "object",
+                      "properties": {
+                        "lead": {
+                          "type": "object",
+                          "properties": {
+                            "tokens": {
+                              "type": "number"
+                            },
+                            "input": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": true
+                        },
+                        "dev": {
+                          "type": "object",
+                          "properties": {
+                            "tokens": {
+                              "type": "number"
+                            },
+                            "input": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": true
+                        },
+                        "reviewer": {
+                          "type": "object",
+                          "properties": {
+                            "tokens": {
+                              "type": "number"
+                            },
+                            "input": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": true
+                        },
+                        "pm": {
+                          "type": "object",
+                          "properties": {
+                            "tokens": {
+                              "type": "number"
+                            },
+                            "input": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": true
+                        },
+                        "manager": {
+                          "type": "object",
+                          "properties": {
+                            "tokens": {
+                              "type": "number"
+                            },
+                            "input": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": true
+                        },
+                        "coo": {
+                          "type": "object",
+                          "properties": {
+                            "tokens": {
+                              "type": "number"
+                            },
+                            "input": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": true
+                        },
+                        "security": {
+                          "type": "object",
+                          "properties": {
+                            "tokens": {
+                              "type": "number"
+                            },
+                            "input": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": true
+                        },
+                        "ask": {
+                          "type": "object",
+                          "properties": {
+                            "tokens": {
+                              "type": "number"
+                            },
+                            "input": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": true
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": true
+                    },
+                    "cost": {
+                      "type": "object",
+                      "properties": {
+                        "usd": {
+                          "type": "number"
+                        },
+                        "guess": {
+                          "type": "boolean"
+                        },
+                        "unpriced": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "usd",
+                        "guess",
+                        "unpriced"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "costByRole": {
+                      "type": "object",
+                      "properties": {
+                        "lead": {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "guess": {
+                              "type": "boolean"
+                            },
+                            "unpriced": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "guess",
+                            "unpriced"
+                          ],
+                          "additionalProperties": true
+                        },
+                        "dev": {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "guess": {
+                              "type": "boolean"
+                            },
+                            "unpriced": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "guess",
+                            "unpriced"
+                          ],
+                          "additionalProperties": true
+                        },
+                        "reviewer": {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "guess": {
+                              "type": "boolean"
+                            },
+                            "unpriced": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "guess",
+                            "unpriced"
+                          ],
+                          "additionalProperties": true
+                        },
+                        "pm": {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "guess": {
+                              "type": "boolean"
+                            },
+                            "unpriced": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "guess",
+                            "unpriced"
+                          ],
+                          "additionalProperties": true
+                        },
+                        "manager": {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "guess": {
+                              "type": "boolean"
+                            },
+                            "unpriced": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "guess",
+                            "unpriced"
+                          ],
+                          "additionalProperties": true
+                        },
+                        "coo": {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "guess": {
+                              "type": "boolean"
+                            },
+                            "unpriced": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "guess",
+                            "unpriced"
+                          ],
+                          "additionalProperties": true
+                        },
+                        "security": {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "guess": {
+                              "type": "boolean"
+                            },
+                            "unpriced": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "guess",
+                            "unpriced"
+                          ],
+                          "additionalProperties": true
+                        },
+                        "ask": {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "guess": {
+                              "type": "boolean"
+                            },
+                            "unpriced": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "guess",
+                            "unpriced"
+                          ],
+                          "additionalProperties": true
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": true
+                    },
+                    "usdPerMerged": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "merged": {
+                      "type": "number"
+                    },
+                    "tokensPerMerged": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "tokens": {
+                      "type": "number"
+                    },
+                    "input": {
+                      "type": "number"
+                    },
+                    "cacheWrite": {
+                      "type": "number"
+                    },
+                    "cacheRead": {
+                      "type": "number"
+                    },
+                    "output": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "day",
+                    "roles",
+                    "cost",
+                    "costByRole",
+                    "merged",
+                    "tokens"
+                  ],
+                  "additionalProperties": true
                 }
               },
               "biggest": {
