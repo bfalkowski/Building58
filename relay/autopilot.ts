@@ -19,6 +19,7 @@
 //      hand-over, unless they change a workflow file (leftOutStep in relay/autopilot-plan.ts). A task handed over
 //      for them returns to in_review at the first look that finds the PR's head holding them (handBackWhenPushed),
 //      with a handed-over jam by the relay.
+//      RELAY_CONFLICT_ASK_MS sets how long a conflict ask waits before it expires (12 hours); a handover after two asks that expired unsent says no turn began (conflictWords).
 //      A task handed over for conflict-dropped or main-kept-moving is not handed over again, with no jam and no note
 //      on Needs you, while its reason, PR head and main's sha are those of its last hand-over (handedAgain in
 //      relay/autopilot-plan.ts, rec.lastHanded). It still waits on the person.
@@ -737,13 +738,14 @@ async function mergeFor(channel, agent, body): Promise<[number, any]> {
 }
 const ownRepo = (task) => setupFiles.ownRepo(task.repo);
 const CONFLICT_KEY = (task) => 'autopilot-conflict ' + task.pr;
+const CONFLICT_ASK_MS = Number(process.env.RELAY_CONFLICT_ASK_MS) > 0 ? Number(process.env.RELAY_CONFLICT_ASK_MS) : 12 * 60 * 60 * 1000;
 const mergeBase = (task) => ' ' + conflictText.STEPS(plan.baseOf(task)) + ' A follow-up review checks how you resolved it.';
 async function conflictAsk(channel, task, rec, pr, dev?) {
   const again = rec.conflictAsks > 1, base = plan.baseOf(task);
   const jobs = again && dev ? stuckJobsOf(dev).map((j) => ({ command: oneLine(j.command, 120), minutes: Math.floor((Date.now() - j.since) / 60000) })) : [];
   const files = again ? (task.worktree ? await conflictText.filesOnce(channel + ' ' + task.pr, pr.headRefOid, () => conflictText.readFiles(task.worktree, base)).catch(() => []) : []) : [];
   const text = again ? conflictText.retry(task.pr, pr.headRefOid, task.branch, files, jobs, base) : 'Your PR ' + task.pr + ' was reviewed, but it conflicts with ' + base + '.' + mergeBase(task);
-  delivery.save(channel, { key: CONFLICT_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text,
+  delivery.save(channel, { key: CONFLICT_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + CONFLICT_ASK_MS, text,
     on: (what, typedAt) => {
       if (rec.conflictAt !== pr.headRefOid) return;
       if (what === 'delivered') { rec.conflictTypedAt = typedAt || Date.now(); rec.conflictTurnAt = null; save(); }
@@ -770,12 +772,12 @@ async function askToMergeMain(channel, task, rec, pr, dev) {
     return true;
   }
   if (step.act === 'person') {
-    handOver(channel, task, rec, 'Its Dev was asked twice to merge ' + base + ' into PR ' + number(task.pr) + ' at ' + at + ', and each turn ended without it. Merge ' + base + ' yourself, or tell the Dev to, then move the card back to Autopilot.', 'conflict-dropped', pr.headRefOid, await baseRefOf.baseRefLater(task.worktree || update.DIR, base));
+    handOver(channel, task, rec, plan.conflictWords(!!rec.conflictExpired, base, number(task.pr), at).handover, 'conflict-dropped', pr.headRefOid, await baseRefOf.baseRefLater(task.worktree || update.DIR, base));
     return true;
   }
   rec.mainMerges = step.merges; rec.conflictAsks = step.asks;
   if (step.moved) note(channel, 'PR ' + number(task.pr) + ' conflicts again at ' + at + ' after its Dev merged ' + base + ', since ' + base + ' moved. That is not counted against the Dev, so it was asked again.');
-  else if (!step.first) note(channel, 'PR ' + number(task.pr) + ' still conflicts with ' + base + ' after its Dev\'s turn ended, so its Dev was asked once more.');
+  else if (!step.first) note(channel, plan.conflictWords(!!rec.conflictExpired, base, number(task.pr), at).again);
   else note(channel, 'PR ' + number(task.pr) + ' conflicts with ' + base + ', so its Dev was asked to merge ' + base + '.');
   rec.conflictAt = pr.headRefOid; rec.conflictTypedAt = null; rec.conflictTurnAt = null; rec.conflictExpired = false; rec.apiSeq = chOf(channel).apiSeq || 0; save();
   await conflictAsk(channel, task, rec, pr, dev);
@@ -907,7 +909,7 @@ function handOver(channel, task, rec, why, reason, head?, main?) {
   rec.handedOver = why; rec.handedOverAt = new Date().toISOString(); rec.handedReason = reason; rec.handedOverHead = head || null; save();
   handRun(channel, task, reason);
   if (reason === 'main-kept-moving' || reason === 'conflict-dropped') {
-    const fix = reason === 'main-kept-moving' ? 'Main kept moving: the Dev merged ' + plan.baseOf(task) + ' as asked and the PR conflicted again.' : 'Conflict dropped: the Dev did not merge ' + plan.baseOf(task) + ' after two asks.';
+    const fix = reason === 'main-kept-moving' ? 'Main kept moving: the Dev merged ' + plan.baseOf(task) + ' as asked and the PR conflicted again.' : plan.conflictWords(!!rec.conflictExpired, plan.baseOf(task), '', '').jam;
     jams.record(channel, { kind: 'handed-over', fix: fix + ' Reason ' + reason + '.', ticket: task.ticket, pr: task.pr, by: 'autopilot' });
   }
   stuckLog.raise(channel, { kind: 'handed-over', id: task.pr ? 'pr ' + task.pr : 'task ' + task.id, text: (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why });
