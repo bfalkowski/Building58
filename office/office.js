@@ -2811,7 +2811,8 @@ window.createOfficeRoom = function (host) {
     clock: (t) => { if (filmDrawn == null) filmDrawn = t; filmAt = t; return t; },
     cast: () => { people.forEach((w) => { w.extra = false; if (!w.present) { w.present = true; w.fig.root.visible = true; placeAway(w); } }); return people.length; },
     managerGone: () => { if (boss.present) bossLeft(); bossHome(); return true; },
-    tags: (on, keep) => { if (on === 'state') return showTags; showTags = on == null ? !showTags : !!on; if (keep !== false) storage.set('office.tags', showTags ? 'on' : 'off'); return showTags; },
+    tags: (on, keep) => { showTags = on == null ? !showTags : !!on; if (keep !== false) storage.set('office.tags', showTags ? 'on' : 'off'); window.dispatchEvent(new CustomEvent('office:tags', { detail: { on: showTags } })); return showTags; },
+    tagsOn: () => showTags,
     time: setTime,
     holiday: setHoliday,
     debug: (id) => { const w = id === boss.id ? boss : byId[id]; return w && { floor: floorOfWorker(w), pos: [+w.pos.x.toFixed(2), +w.pos.z.toFixed(2)], yaw: +w.yaw.toFixed(2), spot: w.spot, seated: w.seated, pingpong: !!w.pingpong, fidget: w.fidget, swivel: +w.swivel.toFixed(2), phone: w.phone.visible, hat: w.hat.visible, step: w.step && { t: w.step.t, key: w.step.key, el: +(w.step.el || 0).toFixed(1), left: w.step.path ? w.step.path.length : null }, steps: w.steps.map((s) => s.t + (s.key ? ':' + s.key : '')), ...(w === boss ? { door: +door.rotation.y.toFixed(2) } : {}) }; }
