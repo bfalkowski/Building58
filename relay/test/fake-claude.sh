@@ -14,6 +14,7 @@ echo "office channel: ${OFFICE_CHANNEL:-none}"
 echo "office panel channel: ${OFFICE_PANEL_CHANNEL:-none}"
 echo "office hook url: ${OFFICE_HOOK_URL:-none}"
 echo "office play: ${OFFICE_PLAY:-none}"
+echo "niceness: $(ps -o ni= -p $$ | tr -d ' ')"
 # With FAKE_CLAUDE_TRUST set, it asks whether to trust the folder, as a real one does in a new folder.
 # With FAKE_CLAUDE_TRUST=arrow it also waits for the answer. Like a real one, its first choice is No, so
 # Enter alone ends it, and Down, then Enter, picks Yes. It then draws a line as long as a real one's
