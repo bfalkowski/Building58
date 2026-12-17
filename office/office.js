@@ -2,6 +2,9 @@
 // When the agent uses a skill, that developer goes to their desk and works, and the agent's
 // tool calls show on their monitor. When nobody needs them, they make coffee, sit on the
 // couch, look out of the window or play ping pong.
+// The huddle action sends everyone, working or not, to the lounge for about a minute: the Lead in the
+// armchair, three on the couch, the rest standing on the rug facing the couch. Sessions are not touched,
+// and someone waiting on you keeps a hand up. It ends by itself, or with on: false, and everyone goes back.
 // The world is driven through window.run, the contract every world page keeps, so the relay
 // (../shared/relay.js and relay/server.ts) works with it unchanged.
 // This file makes one room. office/view3d.js builds it live, with the 3D scene, or frozen, with the
@@ -1386,6 +1389,7 @@ window.createOfficeRoom = function (host) {
     return { secs, say: () => bubble(boss, text, secs) };
   }
   function bossVisit(src) {
+    if (huddle.on) endHuddle(src);
     boss.present = true; boss.step = null; boss.phone.visible = false; release(boss);
     const note = bossNotes.shift(), said = note ? bossSays(note.say) : null, noteDesk = note ? deskOfNote(note) : null;
     const desks = note ? (noteDesk ? [noteDesk] : []) : people.filter((p) => p.present).map((p) => p.desk).sort(() => Math.random() - 0.5).slice(0, 2 + Math.floor(Math.random() * 2));
@@ -1458,7 +1462,7 @@ window.createOfficeRoom = function (host) {
     door.rotation.y += (open - door.rotation.y) * Math.min(1, dt * 4);
     if (!boss.present) {
       if (!boss.step && !boss.steps.length) managerIdle(boss);
-      if ((worldT >= bossDue || bossNotes.length) && !party.on && !directed && !boss.moving) bossVisit('world');
+      if ((worldT >= bossDue || bossNotes.length) && !party.on && !huddle.on && !directed && !boss.moving) bossVisit('world');
     }
     tickWorker(boss, dt);
   }
@@ -1590,6 +1594,47 @@ window.createOfficeRoom = function (host) {
     return { on: party.on, ending: party.ending, secondsLeft: party.on && !party.ending ? Math.max(0, Math.ceil(party.until - worldT)) : 0, guests: people.filter((w) => w.present && atParty(w)).map((w) => w.id) };
   }
 
+  const HUDDLE_SECONDS = 60;
+  const huddle = { on: false, until: 0 };
+  const COUCH_AT = { x: 5.25, z: 1.0 };
+  const HUDDLE_STAND = [[4.3, 2.15], [6.25, 2.15], [6.3, 1.65], [4.85, 3.05], [5.45, 3.05], [6.05, 3.05], [4.75, 3.65], [5.35, 3.65], [5.95, 3.65], [6.6, 3.5]];
+  HUDDLE_STAND.forEach(([x, z], i) => {
+    spot('huddle-' + i, x, z, Math.atan2(COUCH_AT.x - x, COUCH_AT.z - z), { label: 'At the huddle' }); SPOTS['huddle-' + i].approach = SPOTS['huddle-' + i].pos.clone(); SPOTS['huddle-' + i].by = null;
+  });
+  const HUDDLE_SEATS = ['couch-1', 'couch-0', 'couch-2'], HUDDLE_KEYS = HUDDLE_SEATS.concat('armchair', HUDDLE_STAND.map((p, i) => 'huddle-' + i));
+  const huddleAct = (k) => act({ dur: Infinity, pose: SPOTS[k].sit ? 'couch' : 'stand', chat: !SPOTS[k].sit, huddle: true, label: 'At the huddle' });
+  const atHuddle = (w) => !!((w.step && w.step.huddle) || w.steps.some((s) => s.huddle));
+  function startHuddle(src, seconds) {
+    huddle.on = true; huddle.until = worldT + seconds;
+    if (game.a) endPingPong();
+    const here = people.filter((w) => w.present);
+    for (const k of HUDDLE_KEYS) if (SPOTS[k].by && here.some((w) => w.id === SPOTS[k].by)) SPOTS[k].by = null;
+    const order = [lead].concat(here.filter((w) => w !== lead && w.waiting), here.filter((w) => w !== lead && !w.waiting)).filter((w) => w.present);
+    const seats = HUDDLE_SEATS.slice(), standing = HUDDLE_STAND.map((p, i) => 'huddle-' + i), gathered = [];
+    for (const w of order) {
+      const k = w === lead ? 'armchair' : seats.shift() || standing.shift() || (free('armchair') ? 'armchair' : null);
+      if (!k || !free(k)) continue;
+      leaveAppliance(w);
+      goTo(w, k, huddleAct(k), 'Going to the huddle');
+      w.step = null; gathered.push(w.id);
+    }
+    emit('huddle.started', { gathered, seconds }, src);
+    return gathered;
+  }
+  function endHuddle(src) {
+    huddle.on = false; huddle.until = 0;
+    const home = [];
+    for (const w of people) {
+      if (!w.present || !atHuddle(w)) continue;
+      const back = w.task || w.mode === 'work' ? act({ dur: Infinity, pose: 'type', work: true }) : w.waiting ? act({ dur: 5, pose: 'sit' }) : act({ dur: rand(15, 30), pose: 'leanback', label: 'At their desk' });
+      goTo(w, w.desk, back, w.task ? 'Going back to work' : 'Going back to their desk');
+      w.step = null; home.push(w.id);
+    }
+    emit('huddle.ended', { home }, src);
+  }
+  function tickHuddle() { if (huddle.on && worldT >= huddle.until) endHuddle('world'); }
+  function huddleState() { return { on: huddle.on, secondsLeft: huddle.on ? Math.max(0, Math.ceil(huddle.until - worldT)) : 0, gathered: people.filter((w) => w.present && atHuddle(w)).map((w) => w.id) }; }
+
   const FIDGETS = [{ name: 'phone', dur: 8 }, { name: 'swivel', dur: 7 }, { name: 'wave', dur: 2.5 }, { name: 'leanback', dur: 6 }, { name: 'look', dur: 5 }, { name: 'wave', dur: 2.5 }];
   const FIDGET_LOOP = FIDGETS.reduce((n, f) => n + f.dur, 0), FIRST_WAVE = 4;
   const FIDGET_POSE = { phone: 'phoneSit', swivel: 'sit', wave: 'wave', leanback: 'leanback', look: 'sit' };
@@ -1660,6 +1705,7 @@ window.createOfficeRoom = function (host) {
           if (fidgeting) w.phone.visible = phoneWanted(w, s);
           if (w.waiting && w.seated && Math.sin(worldT * 0.9) > 0.3) pose = POSE.wave;
         }
+        if (s.huddle && w.waiting) pose = s.pose === 'couch' ? POSE.waveCouch : POSE.waveStand;
         if (s.board && Math.sin(s.el * 0.7 + 1) > 0.55) pose = POSE.point;
         w.target = pose;
         if (s.brew) brewTick(w, s);
@@ -2250,11 +2296,18 @@ window.createOfficeRoom = function (host) {
         }
         w.step = null; return { ok: true, who: w.id, doing: what };
       } },
-    huddle: { desc: 'For a moment, people with no real work gather at the bar table and the board. Anyone with real work stays at their desk. Nobody moves under reduced motion, or while the manager is in.', params: {},
-      run: () => {
-        if (reduce || boss.present) return { ok: true, gathered: [] };
-        const gathered = gather(['bar-w', 'bar-e', 'bar-s', 'board-0', 'board-1'], (k) => act({ dur: rand(10, 16), pose: 'stand', chat: k.startsWith('bar'), board: k.startsWith('board'), label: 'At the huddle' }), 'Going to the huddle');
-        return { ok: true, gathered };
+    huddle: { desc: 'For about a minute, everyone walks to the lounge: the Lead takes the armchair, three people take the couch and the rest stand on the rug facing it. Working sessions keep running, only the people on screen move. Someone waiting on you keeps a hand up. A second press adds time, and on: false ends it. Then everyone goes back to their desk or what they were doing. Nobody moves under reduced motion, or while the manager is in.', params: { on: 'optional: false ends the huddle', seconds: 'optional: how long it lasts, 5 to 600, 60 if left out' },
+      run: (c, src) => {
+        const on = c.on === undefined || c.on === true || c.on === 'true' ? true : c.on === false || c.on === 'false' ? false : null;
+        if (on === null) return fail('bad_param', '"on" is true or false.');
+        if (!on) { if (huddle.on) endHuddle(src); return { ok: true, gathered: [], huddle: huddleState() }; }
+        const secs = c.seconds === undefined ? HUDDLE_SECONDS : Number(c.seconds);
+        if (!(secs >= 5 && secs <= 600)) return fail('bad_param', '"seconds" is 5 to 600.');
+        if (reduce || boss.present) return { ok: true, gathered: [], huddle: huddleState() };
+        if (party.on) return fail('busy', 'A party is going on.');
+        if (huddle.on) { huddle.until = worldT + secs; return { ok: true, gathered: [], huddle: huddleState() }; }
+        const gathered = startHuddle(src, secs);
+        return { ok: true, gathered, huddle: huddleState() };
       } },
     party: { desc: 'Throws a party for about a minute, or ends the one going on. Everyone wears a party hat, a cake with candles stands on the coffee table, and people with no real work gather round it. Anyone with real work stays at their desk, and no session is touched. Nobody moves under reduced motion, or while the manager is in.', params: { on: 'optional: true starts one, false ends it; left out, it toggles', seconds: 'optional: how long it lasts, 5 to 600, 60 if left out' },
       run: (c, src) => {
@@ -2263,7 +2316,7 @@ window.createOfficeRoom = function (host) {
         const want = on === undefined ? !party.on || party.ending : on;
         const secs = c.seconds === undefined ? PARTY_SECONDS : Number(c.seconds);
         if (!(secs >= 5 && secs <= 600)) return fail('bad_param', '"seconds" is 5 to 600.');
-        if (want) { if (party.on && !party.ending) return fail('busy', 'A party is going on already.'); startParty(src, secs); }
+        if (want) { if (party.on && !party.ending) return fail('busy', 'A party is going on already.'); if (huddle.on) return fail('busy', 'A huddle is going on.'); startParty(src, secs); }
         else if (party.on && !party.ending) endParty(src);
         return { ok: true, party: partyState() };
       } },
@@ -2293,7 +2346,7 @@ window.createOfficeRoom = function (host) {
   function snapshot() {
     return {
       world: 'office', edition: EDITION, company: ROSTER.company, clock: clockText(), time: part, speed, holiday: decorState(),
-      busy: people.filter((p) => p.task).length, people: people.filter((p) => p.present).length, managerHere: boss.present, party: partyState(),
+      busy: people.filter((p) => p.task).length, people: people.filter((p) => p.present).length, managerHere: boss.present, party: partyState(), huddle: huddleState(),
       waitingOnYou: people.filter((p) => p.waiting).map((p) => ({ who: p.id, name: p.name, message: p.waiting.message })),
       workers: people.map((w) => ({
         id: w.id, name: w.name, role: w.role, color: w.color, lead: w.lead, floater: w.floater, skills: w.skills, present: w.present,
@@ -2695,7 +2748,7 @@ window.createOfficeRoom = function (host) {
     if (live) {
       for (const w of people) if (w.present) tickWorker(w, dt);
       tickBoss(dt);
-      tickSteam(dt); tickGame(dt); tickParty();
+      tickSteam(dt); tickGame(dt); tickParty(); tickHuddle();
     }
     const now = Date.now();
     if (now - lastStale > 5000) { lastStale = now; for (const w of people) if (w.task && !w.waiting && now - w.task.lastAt > STALE_WORK_MS) finish(w, 'quiet', 'world');
