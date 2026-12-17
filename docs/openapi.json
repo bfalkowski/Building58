@@ -10261,7 +10261,11 @@
                     "now",
                     "arrow",
                     "verdict",
-                    "line"
+                    "line",
+                    "note",
+                    "firstDays",
+                    "lastDays",
+                    "nowDays"
                   ],
                   "additionalProperties": true
                 }

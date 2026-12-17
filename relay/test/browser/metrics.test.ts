@@ -37,6 +37,8 @@ function seeded() {
   const at = Math.floor(NOW / 300000) * 300000, mb = 1048576;
   const desks = [], room = [];
   for (let i = 0; i < 24; i++) { desks.push([at - i * 300000, 3 + (i % 3), 1, i % 2, 0, 4 - (i % 3), 0]); room.push([at - i * 300000, 20 + i, mb * (200 + i), mb * 2000, 5 + i]); }
+  const row = (merged) => ({ merged, minutes: Array(merged).fill(60), prs: merged, rounds: merged, firstTry: merged, fixNow: 0, jams: 0, reds: 0, labels: {}, build: Array(merged).fill(30), review: Array(merged).fill(30), selfPrs: 0, selfMissed: 0 });
+  fs.writeFileSync(path.join(dir, 'improving.json'), JSON.stringify({ days: { t: { [iso(NOW - 2 * 24 * HOUR).slice(0, 10)]: row(1) } } }));
   fs.writeFileSync(path.join(dir, 'jams.json'), JSON.stringify({ t: [{ at: iso(ago(1)), kind: 'no-first-review', ticket: null, pr: null, since: iso(ago(3)), fix: 'Pressed Get a review.', by: 'you' }] }));
   fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: desks }, room, reviews: [], filed: [{ at: ago(2), role: 'dev' }, { at: ago(3), role: 'pm' }, { at: ago(5), role: 'dev' }], traces: [{ id: 'd1', at: ago(5), ticket: 'T-1', task: 'a1b2c1', counts: { ...ZERO, blockedSleep: 2 } }, { id: 'd2', at: ago(4), ticket: 'T-2', task: 'a1b2c2', counts: ZERO }], spend: [
     { id: 's1', at: ago(5), role: 'dev', ticket: 'T-1', tokens: { input: 1000, cacheWrite: 4000, cacheRead: 95000, output: 500 }, turns: 10, models: { 'claude-sonnet-5-5': { std: { input: 1000000, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output: 0 }, long: { input: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output: 0 } } } },
@@ -196,6 +198,27 @@ const withMoves = async (p, moves) => {
     await route.fulfill({ response: got, json: body });
   });
 };
+
+pageTest('the Improving card says only 3 days kept in the first week recorded, and prints no undefined or stray space', () => full, async (p) => {
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const how = await p.page.locator('#chart-improving .improve .how').allTextContents();
+  assert.ok(how.length > 0, 'the card has tiles');
+  assert.ok(how.every((t) => !t.includes('undefined')), 'no tile prints undefined');
+  const merged = how[0];
+  assert.match(merged, /^First week recorded: .*\. The first week recorded has only 3 days kept\./);
+  await p.page.route(/\/metrics\?(?!.*format=)/, async (route) => {
+    const got = await route.fetch();
+    const body = await got.json();
+    for (const m of body.improving.measures) m.note = '';
+    await route.fulfill({ response: got, json: body });
+  });
+  await p.page.reload();
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const bare = await p.page.locator('#chart-improving .improve .how').allTextContents();
+  assert.ok(bare.length > 0 && bare.every((t) => /^First week recorded: .*\.$/.test(t)), 'with no note the line ends at the full stop: ' + bare[0]);
+  assert.deepStrictEqual(p.errors, []);
+});
 
 pageTest('the Improvements card says the tickets could not be read when moves is null, and that none has a Moves line when it is empty', () => full, async (p) => {
   await withMoves(p, null);
