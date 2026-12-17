@@ -78,7 +78,7 @@ pageTest('the coded skills show and cannot be removed, and an extra skill typed 
   await extra.fill('extras:zzz-extra verfy nope:absent');
   await extra.press('Enter');
   const from = page.locator('#set-cfg-roles .set-row', { has: page.locator('input[aria-label="Devs: extra skills"]') }).locator('.set-from');
-  await page.locator('#settings-said', { hasText: 'Saved.' }).waitFor();
+  await page.locator('#set-cfg-roles .set-from', { hasText: 'verfy' }).waitFor();
   const said = await from.innerText();
   assert.match(said, /missing: verfy \(repo skill, not found in this checkout\), nope:absent \(the brief leaves them out\)/);
   assert.doesNotMatch(said, /nope:absent \(repo skill/, 'a plugin name is not called a repo skill');
