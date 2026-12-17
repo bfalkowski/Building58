@@ -9,7 +9,8 @@
 // A merge with a protected file, or a revert that conflicts, is told once on the chat board and left to the person. Each culprit
 // is kept in RELAY_MAIN_REVERT_FILE (main-revert.json in the state folder, the newest 200) before anything is made, so a second
 // look at the same red run, a later red run of the same break, or a restart opens no second revert. A step that fails after
-// the PR exists is retried for the ticket only. The revert PR is merged by a person: Autopilot merges only task PRs.
+// the PR exists is retried for the ticket only. The revert PR is reviewed and merged by Autopilot while its switch is on (relay/autopilot.ts lookAtRevert, the rule in
+// relay/main-revert-plan.ts mergeStep), and rec.top and rec.base keep the checkout and branch it reads main from.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -135,7 +136,7 @@ async function look(channel, main) {
       chat.announce(channel, 'Main is red and the relay could not revert PR #' + got.culprit.pr + ' cleanly. It is left to the person.');
       return;
     }
-    rec.pr = made.url; save();
+    rec.pr = made.url; rec.top = main.repo; rec.base = main.branch; save();
     await ticketFor(channel, rec, main, red);
   } catch (e) {
     failedAt.set(key, Date.now());
@@ -153,6 +154,7 @@ async function sweep() {
 }
 
 const recOf = (channel, sha) => recs[keyOf(channel, sha)] || null;
+const opened = (channel) => Object.values<any>(recs).filter((r) => r.channel === channel && r.pr && r.top && r.base);
 function begin() { config.every('chatPollSeconds', sweep, 1000); }
 
-export { begin, sweep, recOf };
+export { begin, sweep, recOf, opened };
