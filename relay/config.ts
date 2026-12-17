@@ -154,7 +154,7 @@ const SETTINGS: Array<Record<string, any>> = [
       what: 'An optional why for an extra skill, in one line. The brief gives it after the skill\'s name. Empty: the brief says only where it fits.' },
     { name: role + 'Steps', group: 'Models and skills', tab: 'roles', label: who + ': skill steps', kind: 'steps', def: skills.stepsDefault(role), check: skills.stepsOk, about: skills.aboutSteps,
       rule: 'is a list of up to 12 steps. Each has a skill name such as mattpocock-skills:tdd, a when of one line, a why of one line, and optionally a note, start (at most one: the skill typed in as the session\'s first command) and optional (the step shows only when the skill is also in the extra skills).',
-      what: 'The steps a role\'s brief tells it to run, each with when to run it and why it is worth running. The first command of a session is the step marked start. A step whose skill is not installed here is left out of the brief. Reset puts back the defaults.' }])
+      what: 'The steps a role\'s brief tells it to run, each with when to run it and why it is worth running. The first command of a session is the step marked start. A step whose skill is not installed here is left out of the brief. A coded default step this list has not seen is added to it once, when the relay starts; a step you take off stays off. Reset puts back the defaults.' }])
 ];
 const kindsOk = (v) => typeof v === 'string' && v.length <= 200 && v.split(/[\s,]+/).filter(Boolean).length <= 8 && v.split(/[\s,]+/).filter(Boolean).every((k) => /^[A-Za-z][A-Za-z0-9-]{0,23}$/.test(k));
 const defOf = (s) => (s.defFor ? s.defFor() : s.def);

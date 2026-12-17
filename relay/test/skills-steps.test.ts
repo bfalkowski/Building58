@@ -8,6 +8,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
+import { execFileSync } from 'child_process';
 
 const DEV_BYTES = 1650, REVIEWER_BYTES = 1000, PM_BYTES = 1950, LEAD_BYTES = 750, MANAGER_BYTES = 650, COO_BYTES = 300, SECURITY_BYTES = 300;
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'office-steps-'));
@@ -255,7 +256,33 @@ test('addDefaults adds a default step a saved list has not seen, once, and leave
   saved.pmSteps = saved.pmSteps.filter((st) => st.skill !== spec.skill);
   assert.strictEqual(names.addDefaults(saved), false, 'a step taken off after it was seen stays off');
   assert.ok(!saved.pmSteps.some((st) => st.skill === spec.skill));
+  const mine = { skill: 'mattpocock-skills:diagnosing-bugs', when: 'Always run', why: 'a person kept this one', start: true };
+  const withStart: any = { devSteps: [mine] };
+  names.addDefaults(withStart);
+  assert.ok(withStart.devSteps.some((st) => st.skill.endsWith(':implement')), 'the default start skill is added');
+  assert.deepStrictEqual(withStart.devSteps.filter((st) => st.start).map((st) => st.skill), [mine.skill], 'but the person\'s own start stays the only one');
+  const noStart: any = { devSteps: [{ ...mine, start: undefined }] };
+  names.addDefaults(noStart);
+  assert.deepStrictEqual(noStart.devSteps.filter((st) => st.start).map((st) => st.skill), [names.STEPS.dev[0].skill], 'with no start in the list, the default one keeps its start');
   const bad: any = { pmSteps: 'nope' };
   names.addDefaults(bad);
   assert.strictEqual(bad.pmSteps, 'nope', 'a list that fails the check is left alone');
+});
+
+test('config adds a new default to a saved Steps list when it loads, and writes stepsSeen', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-seen-'));
+  const file = path.join(dir, 'settings.json');
+  const names = require('../skill-names.ts');
+  const old = names.STEPS.pm.filter((st) => !st.skill.endsWith(':to-spec'));
+  fs.writeFileSync(file, JSON.stringify({ pmSteps: old }));
+  const run = () => JSON.parse(execFileSync(process.execPath, ['-e',
+    "const c = require('./relay/config.ts'); console.log(JSON.stringify(c.get('pmSteps').map((s) => s.skill)));"],
+  { cwd: path.join(import.meta.dirname, '..', '..'), env: { ...process.env, RELAY_SETTINGS_FILE: file, RELAY_STATE_DIR: dir }, encoding: 'utf8' }).trim().split('\n').pop());
+  try {
+    assert.ok(run().includes('mattpocock-skills:to-spec'), 'the saved list gained to-spec');
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.ok(saved.stepsSeen.pm.includes('mattpocock-skills:to-spec'), 'and the file records it as seen');
+    fs.writeFileSync(file, JSON.stringify({ ...saved, pmSteps: saved.pmSteps.filter((st) => !st.skill.endsWith(':to-spec')) }));
+    assert.ok(!run().includes('mattpocock-skills:to-spec'), 'a second start does not add it back');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
