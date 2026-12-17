@@ -268,3 +268,20 @@ pageTest('a room that throws while it is freed still leaves a frozen room, then 
   await page.evaluate(() => { (window as any).__boom = false; });
   assert.strictEqual(await page.evaluate(() => window.officeView3d.set('frozen')), 'frozen', 'it still freezes after');
 }, SOFTWARE);
+
+pageTest('when the canvas clone is not a canvas, Frozen still builds a frozen room', get, async (p) => {
+  await p.open();
+  const page = p.page;
+  await page.evaluate(() => window.run.ready());
+  await page.evaluate(() => {
+    const clone = HTMLCanvasElement.prototype.cloneNode;
+    HTMLCanvasElement.prototype.cloneNode = function () { return document.createElement('div'); };
+    (window as any).__restore = () => { HTMLCanvasElement.prototype.cloneNode = clone; };
+  });
+  assert.strictEqual(await page.evaluate(() => window.officeView3d.set('frozen')), 'frozen', 'a frozen room stands, and mode() reads it');
+  assert.strictEqual(await page.evaluate(() => window.officeView3d.info().meshes), 0);
+  assert.strictEqual(await page.locator('#world').count(), 1, 'the old canvas stays');
+  await page.evaluate(() => (window as any).__restore());
+  assert.strictEqual(await page.evaluate(() => window.officeView3d.set('live')), 'live', 'Live builds again');
+  assert.deepStrictEqual(p.errors, []);
+}, SOFTWARE);
