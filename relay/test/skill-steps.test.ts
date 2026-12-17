@@ -134,3 +134,16 @@ test('1329: a PR whose task was handed over with no-self-review counts under PRs
   const d = plan.build({ now, range: '7d', skills: store.skills, runs: [run('2', 'no-self-review'), run('1', 'protected-file')] });
   assert.deepStrictEqual(d.skills.selfReview, { prs: 2, without: 1, share: 50 });
 });
+
+test('1627: a task handed over for another reason first still counts under PRs with no self-review once no-self-review is handed over', async () => {
+  const runs = await import('../autopilot-runs.ts');
+  const store = plan.blank(), now = Date.parse('2026-12-16T12:00:00Z'), ago = (h) => now - h * 3600 * 1000;
+  const ok = { asked: [], ran: ['mattpocock-skills:code-review'], pr: true, review: true };
+  plan.noteSkills(store, 'd1', 'dev', ago(2), 1, ok, '1');
+  const run = runs.start({ task: 't1', ticket: '1', kind: 'bug', at: ago(3) });
+  runs.hand(run, 'protected-file', ago(2));
+  runs.hand(run, 'no-self-review', ago(1));
+  assert.strictEqual(run.handed.reason, 'protected-file', 'the first hand-over reason is kept');
+  const d = plan.build({ now, range: '7d', skills: store.skills, runs: [JSON.parse(JSON.stringify(run))] });
+  assert.deepStrictEqual(d.skills.selfReview, { prs: 1, without: 1, share: 100 });
+});
