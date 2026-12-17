@@ -23,3 +23,13 @@ test('a freed desk goes to the Dev owed longest, and to none when no PR waits fo
   assert.strictEqual(finishFirst.first(list).id, 'a');
   assert.strictEqual(finishFirst.first([review('x')]), null);
 });
+
+test('a full floor frees one desk for the Dev owed longest, and no more while it is away; no owed Dev frees as before', () => {
+  const list = [wait('b', 5), wait('a', 2)];
+  const step = finishFirst.deskStep(list);
+  assert.strictEqual(step.owed.id, 'a');
+  assert.strictEqual(step.free, true);
+  (list[1].needsDev as any).freed = true;
+  assert.strictEqual(finishFirst.deskStep(list).free, false);
+  assert.deepStrictEqual(finishFirst.deskStep([review('x')]), { owed: null, free: true });
+});

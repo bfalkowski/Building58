@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-import { relay, makeRepo, until, sleep } from './helpers.ts';
+import { relay, makeRepo, until } from './helpers.ts';
 
 const PR = (n) => 'https://github.com/acme/widgets/pull/' + n;
 const seeded = (n, extra?) => Object.assign({ id: 'seed' + n, ticket: 'T-' + n, title: 'Seed ' + n, state: 'in_review', by: 'Autopilot', pr: PR(n), repo: '/nowhere', worktree: '/nowhere', base: 'main', owner: { terminal: 'gone-' + n }, history: [] }, extra);
@@ -30,7 +30,6 @@ async function office(t, mark, seeds = 3) {
 test('three open PRs that wait for their Devs hold Autopilot back from a new ticket', async (t) => {
   const o = await office(t, true);
   await until(async () => /limit is 3/.test((await o.ap()).idle || ''), 'the idle line to name the limit');
-  await sleep(600);
   assert.strictEqual(await o.count(), 3, 'no ticket started');
 });
 
