@@ -35,6 +35,17 @@ const onPath = (name) => {
   }
   return '';
 };
+// Runs a command without blocking the test's event loop, and answers { status, stdout, stderr } as spawnSync does, for a nonzero exit too.
+const runAsync = (command: string, args: string[], options: { env?: Record<string, string | undefined>, cwd?: string, input?: string } = {}) => new Promise<{ status: number | null, stdout: string, stderr: string }>((resolve, reject) => {
+  const child = spawn(command, args, { env: options.env, cwd: options.cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+  let stdout = '', stderr = '';
+  child.stdout.setEncoding('utf8').on('data', (d) => { stdout += d; });
+  child.stderr.setEncoding('utf8').on('data', (d) => { stderr += d; });
+  child.on('error', reject);
+  child.on('close', (status) => resolve({ status, stdout, stderr }));
+  child.stdin.on('error', () => {});
+  child.stdin.end(options.input || '');
+});
 // The bun on PATH, which runs every test relay and test file, as it runs the room. With none, a test that starts a relay says so.
 const bun = () => onPath('bun') || (() => { throw new Error('No bun on PATH. The relay runs on Bun: install Bun 1.4 or later (https://bun.sh).'); })();
 // The node on PATH, for the few tests of what the room does for Node in other repos, such as the slot gate for node --test.
@@ -238,4 +249,4 @@ function writeAnswers(dir, json) {
   fs.writeFileSync(next, json);
   fs.renameSync(next, path.join(dir, 'answers.json'));
 }
-export { writeWhole, editFakeGitHub, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, bun, node, ROOT };
+export { writeWhole, editFakeGitHub, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, bun, node, runAsync, ROOT };

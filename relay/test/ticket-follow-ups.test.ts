@@ -2,7 +2,6 @@
 // "Follow-ups" ticket, and wording for CLAUDE.md as a note on "Constitution catch-up". A create of
 // either while it is open is refused with its id; the 15th note asks the PM to split it (ticket 1633).
 // The person, the PM and other sessions keep the defaults.
-import { spawnSync } from 'child_process';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
@@ -113,7 +112,7 @@ test('a Dev files with a priority and a kind, and one follow-ups ticket for each
   await t.test('ticket.ts note finds the Hand checks list by its title', async () => {
     const CLI = path.join(H.ROOT, 'relay', 'ticket.ts');
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: dev['X-Office-Token'] };
-    const r = spawnSync(process.execPath, [CLI, 'note', 'Hand checks', '--body', '-'], { env, input: 'PR 32: press Start once.\n', encoding: 'utf8' });
+    const r = await H.runAsync(process.execPath, [CLI, 'note', 'Hand checks', '--body', '-'], { env, input: 'PR 32: press Start once.\n' });
     assert.strictEqual(r.status, 0, r.stderr);
     assert.match(r.stdout, /Noted: \S+\s+Hand checks/);
   });
@@ -136,14 +135,14 @@ test('a Dev files with a priority and a kind, and one follow-ups ticket for each
   await t.test('ticket.ts note finds the follow-ups ticket by its title, with or without a #', async () => {
     const CLI = path.join(H.ROOT, 'relay', 'ticket.ts');
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: dev['X-Office-Token'] };
-    const note = (title, text) => spawnSync(process.execPath, [CLI, 'note', title, '--body', '-'], { env, input: text + '\n', encoding: 'utf8' });
+    const note = (title, text) => H.runAsync(process.execPath, [CLI, 'note', title, '--body', '-'], { env, input: text + '\n' });
     const filed = (await R.call('GET', '/tickets')).body.tickets.find((x) => x.title === 'Follow-ups');
     for (const title of ['Follow-ups', 'Follow-ups of PR 20', 'Follow-ups of PR #20']) {
-      const r = note(title, 'One more thing.');
+      const r = await note(title, 'One more thing.');
       assert.strictEqual(r.status, 0, r.stderr);
       assert.match(r.stdout, new RegExp('Noted: ' + filed.id));
     }
-    const wording = note('Constitution catch-up', 'A rule to add.');
+    const wording = await note('Constitution catch-up', 'A rule to add.');
     assert.strictEqual(wording.status, 0, wording.stderr);
     assert.match(wording.stdout, /Noted: \S+\s+Constitution catch-up/);
   });
