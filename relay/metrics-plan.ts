@@ -7,6 +7,7 @@
 // stuck job, show only in the stall table. A `pm-check` spend row (1027) is the PM tokens one check used, put on
 // its ticket only: spendOf adds it to that ticket and takes it out of "no ticket", not to a role, day or total.
 import * as runsOf from './autopilot-runs.ts';
+import * as stopReason from './stop-reason.ts';
 import * as dora from './dora.ts';
 import * as findings from './findings-plan.ts';
 import * as traceModes from './trace-modes.ts';
@@ -604,15 +605,17 @@ function leadOf(jams, from) {
 }
 
 function outcomesOf(runs, from) {
-  const counts = { success: 0, flawed: 0, blocked: 0, manual: 0, open: 0 }, reasons = { flawed: {}, blocked: {}, manual: {} };
+  const counts = { success: 0, flawed: 0, blocked: 0, manual: 0, open: 0 }, reasons = { flawed: {}, blocked: {}, manual: {} }, stops = {};
   for (const run of runs.filter((r) => ms(r.startedAt) >= from)) {
     const o = runsOf.outcomeOf(run) || 'open';
     counts[o]++;
     const why = o === 'blocked' ? run.blocked.reason : o === 'manual' ? (run.handed ? run.handed.reason : 'merged-by-person') : o === 'flawed' ? ((run.verdicts || []).some((v) => v.kind === 'fix') ? 'review-sent-back' : 'fix-after-merge') : null;
     if (why) reasons[o][why] = (reasons[o][why] || 0) + 1;
+    if (o === 'blocked' && run.blocked.stop) stops[run.blocked.stop] = (stops[run.blocked.stop] || 0) + 1;
   }
   const top = (o) => Object.entries<any>(reasons[o]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, TOP_REASONS).map(([reason, count]) => ({ reason, label: runsOf.REASONS[reason] || (reason === 'review-sent-back' ? 'a review asked for a fix' : reason === 'fix-after-merge' ? 'a bug ticket named it after it merged' : reason), count }));
-  return { counts, reasons: { flawed: top('flawed'), blocked: top('blocked'), manual: top('manual') } };
+  const stopped = Object.entries<any>(stops).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([kind, count]) => ({ kind, label: stopReason.labelOf(kind) || kind, retry: stopReason.retryable(kind), count }));
+  return { counts, reasons: { flawed: top('flawed'), blocked: top('blocked'), manual: top('manual') }, stops: stopped };
 }
 
 function perDay(from, now, make) {
@@ -692,6 +695,7 @@ function csv(data) {
   for (const p of Object.keys(data.where.parts)) add('where_the_time_went', '', '', p, data.where.minutes[p]);
   for (const [o, n] of Object.entries<any>(data.outcomes.counts)) add('outcomes', '', '', o, n);
   for (const [o, list] of Object.entries<any>(data.outcomes.reasons)) for (const r of list) add('outcome_reasons', '', r.reason, o, r.count);
+  for (const x of data.outcomes.stops) add('stop_kinds', '', x.kind, 'blocked', x.count);
   for (const s of data.stalls.kinds) for (const side of ['detected', 'hand']) { add('stalls', '', s.kind, side + '_count', s[side].count); add('stalls', '', s.kind, side + '_hours', s[side].hours); }
   for (const d of data.waits.days) for (const r of Object.keys(data.waits.reasons)) add('waits_on_you', d.day, '', r, d[r]);
   for (const w of data.waits.items) add('wait_minutes', w.at, w.reason, 'minutes', w.minutes);
