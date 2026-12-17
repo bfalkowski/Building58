@@ -1,4 +1,5 @@
 // The Lead is chosen on purpose and told its job, through a real relay with a fake `claude`.
+// When its brief waits is decided in relay/brief-plan.ts and tested there. Here the hooks and input that feed it are wired.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import crypto from 'crypto';

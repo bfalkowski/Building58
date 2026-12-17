@@ -611,7 +611,7 @@
   },
   "relay/test/update-forced.test.ts": {
     "local/no-wall-clock": {
-      "count": 10
+      "count": 8
     }
   },
   "relay/test/update-hold.test.ts": {

@@ -1,5 +1,6 @@
 // Refresh the Lead, run by the relay: POST /terminals/lead { refresh: true }. Each step is typed with the
 // relay's safe typing, and only once the Lead's turn has ended, as its hooks say.
+// When a refresh is due is decided in relay/lead-refresh.ts (autoDue) and tested in lead-refresh.test.ts.
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
@@ -202,7 +203,7 @@ test('Refresh the Lead types a brief the Lead still owes, and says why when it c
   });
 });
 
-test('the relay refreshes an idle Lead past the setting, and never a busy one', async (t) => {
+test('the relay refreshes an idle Lead past the setting', async (t) => {
   const R = await relay();
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const repo = makeRepo(R.home);
@@ -215,12 +216,6 @@ test('the relay refreshes an idle Lead past the setting, and never a busy one', 
   const token = await until(() => { try { return sessionToken(a.sessionId); } catch (e) { return null; } }, 'the Lead\'s token');
   const reading = (percent) => fetch(R.base + '/terminals/context', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Office-Token': token }, body: JSON.stringify({ session_id: a.sessionId, percent, size: 200000 }) });
 
-  await t.test('below the setting, nothing happens', async () => {
-    assert.strictEqual((await reading(30)).status, 200);
-    await hook('Stop', a.sessionId); await sleep(500);
-    assert.strictEqual((await lead()).refresh, null);
-    assert.ok(!(await R.screen(a.id)).includes(NOTES));
-  });
   await t.test('past the setting but in a turn, nothing happens', async () => {
     await hook('UserPromptSubmit', a.sessionId);
     assert.strictEqual((await reading(55)).status, 200);
