@@ -1,0 +1,86 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "6719e6a95cc025d0232fe6bbc658d896b1de6e654d776f3b64039e8f1169640a"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1692,
+  "base": "2226bcefc4d844c39cdd3ce9cacea4a16e8c49f0",
+  "head": "b2fb97f795ab973854f57377c5da5f82dc8bca9c",
+  "classification": {
+    "kinds": [
+      "code"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 2340,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 2
+        },
+        "head": {
+          "passed": 2342,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 1
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 2745398
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    }
+  ],
+  "verdict": "meets_policy",
+  "gaps": [],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 1,
+    "hidden": 0
+  },
+  "flaky_tests": [
+    "relay/test/autopilot-queue.test.ts > a PR the merge queue removes goes back to in_review with the reason, and its Dev is told which check failed",
+    "relay/test/merge-hold-poll.test.ts > a review GitHub lists late holds the merge until a check lists it",
+    "relay/test/told-stuck.test.ts > a first prompt follows its session to a new desk and session id, and goes in once"
+  ],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-17T13:07:51.327Z"
+}
