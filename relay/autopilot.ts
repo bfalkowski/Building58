@@ -680,8 +680,9 @@ async function lookAt(channel, task) {
     handOver(channel, task, rec, 'Its Dev has not run the code-review on its own diff in ' + Math.round(selfReview.HAND_OVER_MS / 60000) + ' minutes since the PR\'s head ' + pr.headRefOid.slice(0, 7) + ', so no review of PR ' + number(task.pr) + ' starts. Ask it to run mattpocock-skills:code-review. The task comes back by itself once it does.', 'no-self-review', pr.headRefOid);
     return;
   }
+  d = plan.newsBack(d, { devGone: !dev || dev.exited, news: !!(task.reviews && task.reviews.pending) });
   rec.why = d.why; rec.act = d.act;
-  if (task.bringBack && !(d.act === 'bring-back' && d.for === 'fix')) { delete task.bringBack; tasks.save(); }
+  if (task.bringBack && !(d.act === 'bring-back' && ['fix', 'news'].includes(d.for))) { delete task.bringBack; tasks.save(); }
   if (d.act === 'wait') rec.why = reviews.deskLine(channel, task.pr) || rec.why;
   rec.why = workflowPush.reasonFor(channel, task.id, rec.why);
   if (d.act === 'done') markDone(channel, task);
@@ -875,7 +876,7 @@ async function bringBack(channel, task, rec, d, commit, pr) {
   }
   if (WAITS_FOR_ROOM.includes(out.error)) {
     rec.act = 'wait'; rec.why = 'Its Dev is not running, and Autopilot brings it back for ' + what + ' once it can: ' + out.message;
-    if (d.for === 'fix') { task.bringBack = Object.assign(task.bringBack || { at: Date.now() }, { why: out.message, error: out.error }); tasks.save(); }
+    if (['fix', 'news'].includes(d.for)) { task.bringBack = Object.assign(task.bringBack || { at: Date.now() }, { why: out.message, error: out.error }); tasks.save(); }
     return;
   }
   giveUp(channel, task, rec, 'Its Dev is not running, and Autopilot could not bring it back for ' + what + ': ' + out.message + step, 'dev-gone', commit);
