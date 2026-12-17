@@ -77,7 +77,7 @@ pageTest('the coded skills show and cannot be removed, and an extra skill typed 
   assert.strictEqual((await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'devExtraSkills').value, 'extras:zzz-extra');
   await extra.fill('extras:zzz-extra verfy nope:absent');
   await extra.press('Enter');
-  const from = page.locator('#set-cfg-roles .set-row', { has: extra }).locator('.set-from');
+  const from = page.locator('#set-cfg-roles .set-row', { has: page.locator('input[aria-label="Devs: extra skills"]') }).locator('.set-from');
   await page.locator('#settings-said', { hasText: 'Saved.' }).waitFor();
   const said = await from.innerText();
   assert.match(said, /missing: nope:absent, verfy \(repo skill, not found in this checkout\)/);
