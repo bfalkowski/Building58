@@ -1,3 +1,4 @@
+// conflictWords words the conflict handover, its note and its jam: expired asks (no turn began) differ from asks that a turn ended on.
 // What Autopilot does next (relay/autopilot.ts). Plain functions with no side effects, so the tests
 // can load them without starting a relay.
 // A review counts only if its comment has a verdict line and words on what was checked. The verdict is
@@ -290,4 +291,12 @@ function droppedAsk(rec, dev) {
   return !!rec.conflictTurnAt && dev.state === 'idle' && (dev.turnAt || 0) >= rec.conflictTurnAt;
 }
 
-export { bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, baseOf, noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };
+const conflictWords = (expired, base, pr, at) => expired
+  ? { handover: 'Its Dev was asked twice to merge ' + base + ' into PR ' + pr + ' at ' + at + ', and the asks expired before they were sent, so no turn began. Merge ' + base + ' yourself, or tell the Dev to, then move the card back to Autopilot.',
+    again: 'PR ' + pr + ' still conflicts with ' + base + ' and the last ask expired before it was sent, so its Dev was asked once more.',
+    jam: 'Conflict ask expired: the asks to merge ' + base + ' expired before they were sent.' }
+  : { handover: 'Its Dev was asked twice to merge ' + base + ' into PR ' + pr + ' at ' + at + ', and each turn ended without it. Merge ' + base + ' yourself, or tell the Dev to, then move the card back to Autopilot.',
+    again: 'PR ' + pr + ' still conflicts with ' + base + ' after its Dev\'s turn ended, so its Dev was asked once more.',
+    jam: 'Conflict dropped: the Dev did not merge ' + base + ' after two asks.' };
+
+export { conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, baseOf, noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };
