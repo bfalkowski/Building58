@@ -30,7 +30,7 @@ const row = (id, who, extra) => Object.assign({ id, sessionId: id + '-0000-0000-
 const TITLE = 'Follow-ups of PR 931 with a title long enough to be cut short';
 
 pageTest('tags read Paul · Lead with no task line, a reviewer\'s ticket and title, needs you, and the full title in the hover', () => o, async (p) => {
-  const rows = [row('lead00000001', 'Paul', { lead: true, work: { role: 'lead', label: 'Lead' } }), row('rev000000001', 'Farah', { work: { role: 'reviewer', label: 'reviewing 933 · ' + TITLE } }), row('rev000000002', 'Gus', { state: 'waiting', message: 'ok?', work: { role: 'reviewer', label: 'reviewing 933 · ' + TITLE } })];
+  const rows = [row('lead00000001', 'Paul', { lead: true, work: { role: 'lead', label: 'Lead' } }), row('revaaaaa0001', 'Farah', { work: { role: 'reviewer', label: 'reviewing 933 · ' + TITLE } }), row('revbbbbb0002', 'Gus', { state: 'waiting', message: 'ok?', work: { role: 'reviewer', label: 'reviewing 933 · ' + TITLE } })];
   await p.page.route((u) => u.pathname === '/channels/t/terminals', async (route) => {
     if (route.request().method() !== 'GET') return route.continue();
     const res = await route.fetch(), body = await res.json();
