@@ -20,7 +20,7 @@ const RUNNING = [{ name: 'pipeline', status: 'IN_PROGRESS', conclusion: '' }];
 const ENV = { RELAY_PR_WATCH_SECONDS: '1', RELAY_REVIEW_GRACE_MS: '200', RELAY_TOLD_CHECK_MS: '1500', RELAY_RESUME: '1' };
 
 // A relay with a fake gh, a repo whose origin is a bare repo on disk, and a started ticket whose Dev has had its brief.
-async function office(t, env?, home?) {
+async function office(t, env?, home?, byAutopilot = false) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const o: Record<string, any> = { ghDir, files: ['a.txt'] };
   o.R = await relay(Object.assign({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir }, ENV, env), home, { autoReview: true });
@@ -42,7 +42,8 @@ async function office(t, env?, home?) {
   o.line = async () => (await o.watch()).prs.find((p) => p.pr === PR) || {};
   const ticket = (await R.call('POST', '/tickets', { title: 'Make a.txt say hello', body: 'Change a.txt.', repo: o.repo })).body.ticket;
   o.ticket = ticket;
-  const task = (await R.call('POST', '/tickets/' + ticket.id + '/start', {})).body.task;
+  if (byAutopilot) assert.strictEqual((await R.call('POST', '/autopilot', { on: true, only: ticket.id })).status, 200);
+  const task = byAutopilot ? await until(async () => (await R.call('GET', '/tasks')).body.tasks[0], 'Autopilot to start the task') : (await R.call('POST', '/tickets/' + ticket.id + '/start', {})).body.task;
   o.task = task; o.wt = task.worktree;
   o.dev = (await o.terminals()).find((x) => x.id === task.worker.terminal);
   await until(async () => (await R.screen(o.dev.id)).includes('GOT['), 'the brief');
@@ -283,6 +284,27 @@ test('a task with no PR is not looked up while the hourly GitHub budget is used 
   const paused = asks();
   await sleep(3000);
   assert.strictEqual(asks(), paused, 'nothing is looked up while paused');
+});
+
+test('an Autopilot task with an idle Dev that holds unpushed commits is told to push once, and the kept key stops a second telling', async (t) => {
+  const o = await office(t, undefined, undefined, true);
+  const R = o.R;
+  assert.strictEqual((await R.call('POST', '/reviews', { auto: false })).status, 200);
+  const pushed = o.commit(true);
+  o.answer({ headRefOid: pushed });
+  await o.say(o.dev, 'PostToolUse', { pr_url: PR, cwd: o.wt });
+  await until(async () => (await R.call('GET', '/tasks/' + o.task.id)).body.task.pr === PR, 'the PR to be linked');
+  assert.strictEqual((await R.call('GET', '/tasks/' + o.task.id)).body.task.by, 'Autopilot');
+  assert.strictEqual((await R.call('POST', '/settings', { values: { prWatch: true } })).status, 200);
+  await o.finish(o.dev);
+  assert.strictEqual(await told(o, 'Push them with a plain git push'), 0, 'nothing to push yet');
+  o.commit(false);
+  await until(async () => (await told(o, 'Push them with a plain git push')) === 1, 'the idle Dev to be told to push');
+  await o.finish(o.dev);
+  await until(async () => (await o.line()).owner === 'Dev', 'the line to say it waits on the Dev');
+  await sleep(3000);
+  assert.strictEqual(await told(o, 'Push them with a plain git push'), 1, 'told once for this head and cause');
+  assert.strictEqual((R.output().match(/PR watch: Told the Dev/g) || []).length, 1);
 });
 
 test('a PR found by its branch gets its first review, with the PR watch off', async (t) => {
