@@ -438,6 +438,12 @@ const unpostedLive = (channel, pr) => terminal.all(channel).some((t) => !t.exite
 const heldFor = (channel, pr) => { const r = recOf(channel, pr); return !!(r && r.pending && r.why && !r.failed && !r.waits); };
 function owes(channel, pr) { return starting.has(channel + ' ' + pr) || unpostedLive(channel, pr) || waiting(channel).includes(pr) || heldFor(channel, pr); }
 const deadlocks = new Map(), endingSince = new WeakMap();
+const DESKS_LISTED = 9;
+function noDeskNote(prName, holders) {
+  const desks = holders.map((h) => h.name + ' (' + h.role + (h.task ? ', task ' + h.task : '') + '): ' + h.why);
+  const held = desks.slice(0, DESKS_LISTED).join('; ') + (desks.length > DESKS_LISTED ? '; and ' + (desks.length - DESKS_LISTED) + ' more' : '');
+  return 'No desk is free for the review of PR ' + prName + ', and the relay may stop no session for it. Stop one yourself. The desks: ' + (held || 'none') + '.';
+}
 function makeRoom(channel, now) {
   const queue = deskQueue(channel);
   if (!queue.length || deskFree(channel)) { deadlocks.delete(channel); return; }
@@ -455,8 +461,7 @@ function makeRoom(channel, now) {
     return;
   }
   if (!deadlocks.has(channel) || deadlocks.get(channel).prs[0] !== pr) {
-    const held = floorModule.holdersOf(channel, now, (p) => owesReview(channel, p)).map((h) => h.name + ' (' + h.role + (h.task ? ', task ' + h.task : '') + '): ' + h.why).join('; ');
-    say(channel, 'No desk is free for the review of PR ' + number(pr) + ', and the relay may stop no session for it. Stop one yourself. The desks: ' + (held || 'none') + '.', 'off');
+    say(channel, noDeskNote(number(pr), floorModule.holdersOf(channel, now, (p) => owesReview(channel, p))), 'off');
   }
   deadlocks.set(channel, { prs: queue, taken: terminal.workersOf(channel) });
 }
@@ -796,4 +801,4 @@ function setSwitch(channel, k, on) {
 
 const coveredHeadExport = (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit);
 const ownChangedAtExport = (pr) => ownChanged.get(pr);
-export { devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt };
+export { noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt };
