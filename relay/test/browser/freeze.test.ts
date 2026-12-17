@@ -207,3 +207,64 @@ pageTest('no button over the scene covers another', get, async (p) => {
   assert.deepStrictEqual([office.overlaps, office.covered], [[], []]);
   assert.deepStrictEqual(p.errors, []);
 }, SOFTWARE);
+
+pageTest('a task that finishes while frozen and a waiting person who clears are right after Live', get, async (p) => {
+  await p.open();
+  const page = p.page;
+  await page.evaluate(() => window.run.ready());
+  const ids = await page.evaluate(() => ({ worker: window.run.state().workers.find((w) => !w.lead).id, lead: window.run.state().workers.find((w) => w.lead).id }));
+  await page.evaluate((i) => window.run.do({ action: 'work', who: i.worker, label: 'Finish while frozen' }), ids);
+  await page.evaluate((i) => window.run.do({ action: 'waiting', who: i.lead, message: 'Needs your OK to run' }), ids);
+  const read = () => page.evaluate((i) => {
+    const s = window.run.state(), w = s.workers.find((x) => x.id === i.worker);
+    return { status: w.status, task: !!w.task, waiting: s.waitingOnYou.map((x) => x.who), done: s.done.filter((d) => d.label === 'Finish while frozen').length };
+  }, ids);
+  assert.deepStrictEqual(await read(), { status: 'working', task: true, waiting: [ids.lead], done: 0 });
+  await choose(p, 'frozen');
+  await page.waitForFunction(() => window.officeView3d.mode() === 'frozen');
+  assert.deepStrictEqual((await read()).waiting, [ids.lead], 'the waiting person came across');
+  await page.evaluate((i) => window.run.do({ action: 'done', who: i.worker }), ids);
+  await page.evaluate((i) => window.run.do({ action: 'waiting', who: i.lead }), ids);
+  const frozen = await read();
+  assert.deepStrictEqual(frozen, { status: 'idle', task: false, waiting: [], done: 1 });
+  await choose(p, 'live');
+  await page.waitForFunction(() => window.officeView3d.mode() === 'live');
+  assert.deepStrictEqual(await read(), frozen, 'Live shows the finished task and the cleared person');
+  assert.deepStrictEqual(p.errors, []);
+}, SOFTWARE);
+
+pageTest('a page loaded frozen with decorations and a holiday preview logs nothing to the console', get, async (p) => {
+  await watch(p, true);
+  await p.page.goto(o.address + '&holiday=christmas');
+  await p.page.evaluate(() => window.run.ready());
+  assert.strictEqual(await p.page.evaluate(() => window.officeView3d.mode()), 'frozen');
+  const h = await p.page.evaluate(() => window.run.holiday());
+  assert.strictEqual(h.preview, 'christmas', 'the preview is set: ' + JSON.stringify(h));
+  await p.page.evaluate(() => window.run.holiday('newyear'));
+  assert.deepStrictEqual(p.errors, []);
+  assert.deepStrictEqual(p.log.filter((l) => / (error|warning): /.test(l)), [], 'the console is clean');
+}, SOFTWARE);
+
+pageTest('a room that throws while it is freed still leaves a frozen room, then a live one', get, async (p) => {
+  await p.page.addInitScript(() => {
+    let create;
+    Object.defineProperty(window, 'createOfficeRoom', { configurable: true, get: () => create && ((o) => {
+      const r = create(o);
+      const dispose = r.dispose;
+      r.dispose = () => { const x = dispose(); if ((window as any).__boom) throw new Error('dispose boom'); return x; };
+      return r;
+    }), set: (f) => { create = f; } });
+  });
+  await p.open();
+  const page = p.page;
+  await page.evaluate(() => window.run.ready());
+  const attempt = (want) => page.evaluate((w) => { (window as any).__boom = true; try { window.officeView3d.set(w); return 'no throw'; } catch (e) { return e.message; } }, want);
+  assert.strictEqual(await attempt('frozen'), 'dispose boom');
+  assert.strictEqual(await page.evaluate(() => window.officeView3d.mode()), 'frozen', 'a frozen room stands, and mode() reads it');
+  assert.strictEqual(await page.locator('#world-frozen').isVisible(), true);
+  assert.strictEqual(await attempt('live'), 'dispose boom');
+  assert.strictEqual(await page.evaluate(() => window.officeView3d.mode()), 'live', 'a live room stands');
+  assert.strictEqual(await page.locator('#world-still').isVisible(), false);
+  await page.evaluate(() => { (window as any).__boom = false; });
+  assert.strictEqual(await page.evaluate(() => window.officeView3d.set('frozen')), 'frozen', 'it still freezes after');
+}, SOFTWARE);
