@@ -1025,12 +1025,10 @@ async function maybeStart(channel) {
     c.idle = null;
     let [status, out] = await tickets.startBy(channel, next, BY, ctx);
     let why = null;
-    const { owed: owedDev, free } = finishFirst.deskStep(tasks.list(channel));
     if (out.error === 'full') {
-      const named = owedDev ? owedDev.ticket || 'task ' + owedDev.id : '';
-      if (!free) { c.idle = 'Waiting for the Dev of ' + named + ' to come back before ' + next.id + ' starts.'; return; }
-      why = await freeADesk(channel);
-      if (!why && owedDev) { owedDev.needsDev.freed = true; tasks.save(); c.idle = 'Freed a desk for the Dev of ' + named + ': it comes back before ' + next.id + ' starts.'; return; }
+      const step = await finishFirst.atFullFloor(tasks.list(channel), next.id, () => freeADesk(channel), () => tasks.save());
+      if (step.idle) { c.idle = step.idle; return; }
+      why = step.why;
       if (!why) { [status, out] = await tickets.startBy(channel, next, BY, ctx); why = 'a desk was freed, but another session took it first'; }
     }
     if (out.error === 'wip_limit') { waitWip(out.message); return; }

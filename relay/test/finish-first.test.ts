@@ -33,3 +33,23 @@ test('a full floor frees one desk for the Dev owed longest, and no more while it
   assert.strictEqual(finishFirst.deskStep(list).free, false);
   assert.deepStrictEqual(finishFirst.deskStep([review('x')]), { owed: null, free: true });
 });
+
+test('on a full floor an owed Dev gets one freed desk and the ticket waits, then no desk is freed while it is away', async () => {
+  const list = [wait('a', 2, { ticket: 'T-a' })];
+  let freed = 0, saved = 0;
+  const free = async () => { freed++; return null; };
+  const first = await finishFirst.atFullFloor(list, 'T-9', free, () => { saved++; });
+  assert.deepStrictEqual(first, { idle: 'Freed a desk for the Dev of T-a: it comes back before T-9 starts.', why: null });
+  assert.deepStrictEqual([freed, saved, (list[0].needsDev as any).freed], [1, 1, true]);
+  const again = await finishFirst.atFullFloor(list, 'T-9', free, () => { saved++; });
+  assert.strictEqual(again.idle, 'Waiting for the Dev of T-a to come back before T-9 starts.');
+  assert.strictEqual(freed, 1, 'no second desk');
+  assert.strictEqual(saved, 1);
+});
+
+test('on a full floor with no owed Dev a freed desk goes to the ticket as before, and a refusal is passed on', async () => {
+  let freed = 0;
+  assert.deepStrictEqual(await finishFirst.atFullFloor([review('x')], 'T-9', async () => { freed++; return null; }, () => {}), { idle: null, why: null });
+  assert.strictEqual(freed, 1);
+  assert.deepStrictEqual(await finishFirst.atFullFloor([wait('a', 1)], 'T-9', async () => 'none safe to stop', () => {}), { idle: null, why: 'none safe to stop' });
+});
