@@ -74,12 +74,14 @@ const noWallClock = {
 const WAIT_MESSAGE = 'Do not wait a fixed time or assert on elapsed time in a test. Wait for the event, or use the fake clock.';
 const SLEEP_NAMES = new Set(['sleep', 'delay']);
 const ASSERT_NAMES = new Set(['assert', 'expect']);
-const ELAPSED = /\b(elapsed\w*|took|duration\w*)\b/i;
+const ELAPSED = /elapsed|\btook\b|duration/i;
+const NOW_DIFF = /(Date|performance)\.now\(\)\s*-/;
 const assertRoot = (callee) => {
   let n = callee;
-  while (n && n.type === 'MemberExpression') n = n.object;
-  return n && n.type === 'Identifier' && ASSERT_NAMES.has(n.name);
+  while (n && (n.type === 'MemberExpression' || n.type === 'CallExpression')) n = n.type === 'CallExpression' ? n.callee : n.object;
+  return n && n.type === 'Identifier' && (ASSERT_NAMES.has(n.name) || n.name === 't');
 };
+const inMemberChain = (node) => node.parent && node.parent.type === 'MemberExpression' && node.parent.object === node;
 
 const noFixedWait = {
   meta: {
@@ -98,7 +100,8 @@ const noFixedWait = {
           || (c.type === 'MemberExpression' && !c.computed && isGlobalObject(c.object) && isName(c.property, 'setInterval'))
           || isMember(c, 'Bun', 'sleep') || isMember(c, 'Bun', 'sleepSync')
           || (c.type === 'Identifier' && SLEEP_NAMES.has(c.name) && literal);
-        const elapsedAssert = assertRoot(c) && node.arguments.some((a) => /\d/.test(source.getText(a)) && (ELAPSED.test(source.getText(a)) || /Date\.now\(\)\s*-|performance\.now\(\)\s*-/.test(source.getText(a))));
+        const text = source.getText(node);
+        const elapsedAssert = !inMemberChain(node) && assertRoot(c) && /\bassert\b|\bexpect\b/.test(text) && (NOW_DIFF.test(text) || (ELAPSED.test(text) && /[<>]|toBe|equal|\d/.test(text)));
         if (bad || elapsedAssert) context.report({ node, messageId: 'wait' });
       }
     };

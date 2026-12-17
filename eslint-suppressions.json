@@ -265,6 +265,9 @@
     }
   },
   "relay/test/checkouts.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
     "local/no-wall-clock": {
       "count": 1
     }
@@ -399,7 +402,7 @@
   },
   "relay/test/hook-queue.test.ts": {
     "local/no-fixed-wait": {
-      "count": 4
+      "count": 6
     },
     "local/no-wall-clock": {
       "count": 7
@@ -430,7 +433,7 @@
   },
   "relay/test/job-relay.test.ts": {
     "local/no-fixed-wait": {
-      "count": 3
+      "count": 4
     }
   },
   "relay/test/keep-awake.test.ts": {
@@ -493,7 +496,7 @@
   },
   "relay/test/lead-tired.test.ts": {
     "local/no-fixed-wait": {
-      "count": 1
+      "count": 2
     },
     "local/no-wall-clock": {
       "count": 3
@@ -511,7 +514,7 @@
   },
   "relay/test/lint-rules.test.ts": {
     "local/no-fixed-wait": {
-      "count": 2
+      "count": 5
     }
   },
   "relay/test/liveness-relay.test.ts": {
@@ -530,6 +533,9 @@
     }
   },
   "relay/test/main-ci.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
     "local/no-wall-clock": {
       "count": 2
     }
@@ -585,6 +591,11 @@
       "count": 6
     }
   },
+  "relay/test/needs-alert.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
   "relay/test/needs-you-agree.test.ts": {
     "local/no-fixed-wait": {
       "count": 1
@@ -625,7 +636,7 @@
   },
   "relay/test/pipeline.test.ts": {
     "local/no-fixed-wait": {
-      "count": 2
+      "count": 3
     },
     "local/no-wall-clock": {
       "count": 2
@@ -700,7 +711,7 @@
   },
   "relay/test/restart.test.ts": {
     "local/no-fixed-wait": {
-      "count": 44
+      "count": 45
     }
   },
   "relay/test/restore-wip.test.ts": {
@@ -909,7 +920,7 @@
   },
   "relay/test/test-slots.test.ts": {
     "local/no-fixed-wait": {
-      "count": 1
+      "count": 2
     },
     "local/no-wall-clock": {
       "count": 6
@@ -917,6 +928,11 @@
   },
   "relay/test/ticket-built-from.test.ts": {
     "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/ticket-edit.test.ts": {
+    "local/no-fixed-wait": {
       "count": 1
     }
   },
@@ -942,7 +958,7 @@
   },
   "relay/test/told-stuck.test.ts": {
     "local/no-fixed-wait": {
-      "count": 4
+      "count": 5
     },
     "local/no-wall-clock": {
       "count": 4
@@ -965,7 +981,7 @@
   },
   "relay/test/update-forced.test.ts": {
     "local/no-fixed-wait": {
-      "count": 3
+      "count": 4
     },
     "local/no-wall-clock": {
       "count": 8
@@ -973,7 +989,7 @@
   },
   "relay/test/update-hold.test.ts": {
     "local/no-fixed-wait": {
-      "count": 2
+      "count": 8
     },
     "local/no-wall-clock": {
       "count": 4
