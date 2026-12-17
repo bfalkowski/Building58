@@ -257,5 +257,10 @@ function noteAsk(ticket, session, tokens, models) {
   if (changed) save();
   return changed;
 }
+function noteCheck(ticket, session, at, tokens, models) {
+  const changed = plan.noteSpend(store, session, plan.CHECK_ROLE, ticket, at, tokens, 1, models);
+  if (changed) save();
+  return changed;
+}
 const asksOn = (ticket) => plan.asksOf(store, ticket);
-export { noteAsk, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteRefused, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };
+export { noteAsk, noteCheck, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteRefused, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };

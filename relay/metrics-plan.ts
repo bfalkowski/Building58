@@ -101,6 +101,7 @@ function take(store, now, desks, room) {
 }
 const SKILL_ROLES = ['lead', 'dev', 'reviewer', 'pm', 'manager', 'coo', 'security'];
 const SPEND_ROLES = SKILL_ROLES.concat('ask');
+const CHECK_ROLE = 'pm-check';
 const stepsOf = (x) => (x && Array.isArray(x.asked) && Array.isArray(x.ran) ? { asked: x.asked.filter((n) => typeof n === 'string').slice(0, 20), ran: x.ran.filter((n) => typeof n === 'string').slice(0, 20), pr: !!x.pr, review: !!x.review, owes: !!x.owes, verify: !!x.owes && !!x.verify } : null);
 const namesOf = (x) => { const out: Record<string, any> = {}; if (x && typeof x === 'object') for (const k of Object.keys(x).slice(0, 30)) { const v = Math.floor(Number(x[k])); if (v > 0 && /^[\w.:-]{1,100}$/.test(k)) skillSteps.put(out, k, v); } return out; };
 const typedName = (x) => (typeof x === 'string' && /^[\w.:-]{1,100}$/.test(x) ? x : undefined);
@@ -198,7 +199,7 @@ function cleanModels(models) {
 }
 function noteSpend(store, session, role, ticket, at, tokens, turns, models?) {
   const id = idOf(session);
-  if (!id || !SPEND_ROLES.includes(role) || !Number.isFinite(at)) return false;
+  if (!id || !(SPEND_ROLES.includes(role) || role === CHECK_ROLE) || !Number.isFinite(at)) return false;
   const t: Record<string, any> = {};
   for (const k of TOKEN_KINDS) t[k] = Math.max(0, Math.floor(Number(tokens && tokens[k]) || 0));
   const n = Math.max(0, Math.floor(Number(turns) || 0));
@@ -212,6 +213,18 @@ function noteSpend(store, session, role, ticket, at, tokens, turns, models?) {
   }
   store.spend.push({ id, at, role, ticket: tk, tokens: t, turns: n, models: m });
   return true;
+}
+function spanOf(before, after) {
+  const tokens: Record<string, any> = {}, models: Record<string, any> = {};
+  const gap = (a, b) => Math.max(0, (Number(a) || 0) - (Number(b) || 0));
+  for (const k of TOKEN_KINDS) tokens[k] = gap(after && after.tokens && after.tokens[k], before && before.tokens && before.tokens[k]);
+  const was = (before && before.models) || {};
+  for (const [model, row] of Object.entries<any>((after && after.models) || {})) {
+    const out: Record<string, any> = {};
+    for (const tier of ['std', 'long']) { out[tier] = {}; for (const k of prices.KINDS) out[tier][k] = gap(row && row[tier] && row[tier][k], was[model] && was[model][tier] && was[model][tier][k]); }
+    models[model] = out;
+  }
+  return { tokens, models };
 }
 const asksOf = (store, ticket) => store.spend.filter((x) => x.role === 'ask' && x.ticket === idOf(ticket)).length;
 function noteAsk(store, ticket, session, at, tokens, models) {
@@ -325,7 +338,9 @@ const noCost = () => ({ usd: 0, guess: false, unpriced: 0 });
 function addCost(to, p) { to.usd += p.usd; if (p.guess) to.guess = true; if (p.unpriced) to.unpriced++; return to; }
 const SPEND_LABEL = 'estimated at API prices';
 function spendOf(list, from, now, mergedTickets, mergedCounts, table = prices.TABLE) {
-  const mine = (list || []).filter((x) => x.at >= from && SPEND_ROLES.includes(x.role));
+  const inRange = (list || []).filter((x) => x.at >= from);
+  const mine = inRange.filter((x) => SPEND_ROLES.includes(x.role));
+  const checks = inRange.filter((x) => x.role === CHECK_ROLE && x.ticket);
   const roles: Record<string, any> = {};
   for (const r of SPEND_ROLES) roles[r] = Object.assign({ sessions: 0, turns: 0, cost: noCost() }, zeroKinds());
   const byTicket = new Map<any, any>(), byDay = new Map<any, any>(), none = zeroKinds(), all = noCost();
@@ -343,6 +358,13 @@ function spendOf(list, from, now, mergedTickets, mergedCounts, table = prices.TA
     row.tokens += n;
     addCost(row.cost, p); addCost(row.roles[x.role] || (row.roles[x.role] = noCost()), p);
     byTicket.set(x.ticket, row);
+  }
+  for (const x of checks) {
+    const p = prices.priceModels(x.models, table), row = byTicket.get(x.ticket) || { ticket: x.ticket, tokens: 0, cost: noCost(), roles: {} };
+    row.tokens += tokenTotal(x.tokens);
+    addCost(row.cost, p); addCost(row.roles.pm || (row.roles.pm = noCost()), p);
+    byTicket.set(x.ticket, row);
+    for (const k of TOKEN_KINDS) { const n = Math.min(none[k], Number(x.tokens && x.tokens[k]) || 0); none[k] -= n; none.tokens -= n; }
   }
   const merged = [...byTicket.values()].filter((t) => mergedTickets.has(t.ticket));
   const mergedTokens = merged.reduce((a, t) => a + t.tokens, 0);
@@ -729,4 +751,4 @@ function csv(data) {
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
-export { asksOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, noteWakes, noteRefused, noteFiled, newTicketsOf, noteLeftovers, leftoversOf, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
+export { asksOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, spanOf, CHECK_ROLE, noteWakes, noteRefused, noteFiled, newTicketsOf, noteLeftovers, leftoversOf, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
