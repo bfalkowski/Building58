@@ -9,7 +9,7 @@
 //   taskEvents  the events of relay/tasks.ts ('created', 'pr', 'state', 'found'), the same object as tasks.events
 //   deliveryDrop(test)  drops each held delivery whose key passes test, now and from the file relay/delivery.ts loads
 import { EventEmitter } from 'events';
-import type { Fn, List, Slot, OnSession, OnSessionEnd, OnSessionMoved, OnPromptAnswered, OnReviewDone, WorkOf, WorkAdd, UpdateHold, OnPause, OnResume, OnTask, TaskClean, OnTicketFiled, OnRoomMerged, FindTicket, OnReviewSeen, KeyTest, Dropper } from './hook-types.d.ts';
+import type { Fn, List, Slot, OnSession, OnSessionEnd, OnSessionMoved, RefreshHold, OnPromptAnswered, OnReviewDone, WorkOf, WorkAdd, UpdateHold, OnPause, OnResume, OnTask, TaskClean, OnTicketFiled, OnRoomMerged, FindTicket, OnReviewSeen, KeyTest, Dropper } from './hook-types.d.ts';
 
 function list<F extends Fn = Fn>(): List<F> {
   const fns: F[] = [];
@@ -22,6 +22,7 @@ function slot<F>(def: F): Slot<F> {
 
 const sessionEnd = list<OnSessionEnd>();
 const sessionMoved = list<OnSessionMoved>();
+const refreshHolds = list<RefreshHold>();
 const sessionNamed = slot<OnSession | null>(null);
 const promptAnswered = list<OnPromptAnswered>();
 const reviewPosted = list<OnSession>();
@@ -62,4 +63,4 @@ function deliveryDropper(run: Dropper) {
   for (const test of drops.tests) run(test);
 }
 
-export { list, slot, sessionEnd, sessionMoved, sessionNamed, promptAnswered, reviewPosted, reviewDone, reviewBack, reviewTurnEnd, workOf, workAdds, updateHold, deliveryStuck, paused, resumed, taskEvents, taskRemoved, taskClean, ticketFiled, ticketDone, roomMerged, findTicket, reviewSeen, prVerdicts, prGates, prHolds, prUnlisted, prHandOvers, autopilotView, deliveryDrop, deliveryDropper };
+export { list, slot, sessionEnd, sessionMoved, refreshHolds, sessionNamed, promptAnswered, reviewPosted, reviewDone, reviewBack, reviewTurnEnd, workOf, workAdds, updateHold, deliveryStuck, paused, resumed, taskEvents, taskRemoved, taskClean, ticketFiled, ticketDone, roomMerged, findTicket, reviewSeen, prVerdicts, prGates, prHolds, prUnlisted, prHandOvers, autopilotView, deliveryDrop, deliveryDropper };

@@ -238,6 +238,7 @@ function briefLead(channel, t) {
   t.owesBrief = true;
   delivery().save(channel, { key: BRIEF_KEY, to: 'lead', terminal: t.id, sessionId: t.sessionId, first: true, text: (leadBrief(import.meta.dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick') }) + skills.brief('lead') + rulesModule.brief()).trim(), on: (what, why) => {
     t.owesBrief = false; saveSessions();
+    if (t.refresh) advanceRefresh(t);
     if (what !== 'delivered') { console.error('The Lead was not briefed: ' + why); return; }
     if (t.lead && UUID.test(t.sessionId)) { try { saveLead(channel, t); } catch (e) { console.error('Could not save the Lead: ' + e.message); } }
   } });
@@ -561,6 +562,7 @@ hooks.paused((p, fresh) => {
 function owePrompt(t, text) {
   t.owesPrompt = text || null;
   if (!closing) saveSessions();
+  if (!text && t.refresh) advanceRefresh(t);
 }
 const MENU = /Entertoconfirm|Esctocancel|❯\d+\./;
 const SIGN = '❯';
@@ -780,13 +782,17 @@ function noteHook(channel, ev) {
   saveSessions();
   if (t.reviewOf) noteReview(channel, t, name, ev);
   if (t.refresh) advanceRefresh(t);
+  else if (name === 'Stop') maybeRefresh(t);
 }
 
 import * as leadRefresh from './lead-refresh.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 import * as subagents from './subagents.ts';
-const refreshView = (t) => t && { lead: !!t.lead, running: !t.exited && !t.stopped, state: t.state, owesBrief: !!t.owesBrief, sessionId: t.sessionId };
+const isPmSeat = (t) => !!t && t.role === 'pm' && !!t.standing;
+const refreshable = (t) => !!t && (!!t.lead || isPmSeat(t));
+const refreshView = (t) => t && { lead: refreshable(t), pm: isPmSeat(t), running: !t.exited && !t.stopped, state: t.state, owesBrief: !!(t.owesBrief || t.owesPrompt), sessionId: t.sessionId };
+const heldForRefresh = (t) => hooks.refreshHolds.fns.some((fn) => fn(t)) || delivery().pending(t.channel).some((d) => d.target === t.id);
 let refreshRuns = 0;
 const NOT_NOW = { paused: 'The room is paused. Resume it first.', typing: 'You have text typed in the Lead\'s prompt. Send it or clear it first.', menu: 'A menu is open in the Lead\'s session. Close it first.', no_hooks: 'No hooks reach this relay from the Lead, so it cannot tell when a turn ends.', settling: 'The Lead\'s screen is still changing. Try again in a few seconds.', working: 'The Lead is busy. Try again when its turn ends.' };
 function startRefresh(channel) {
@@ -796,10 +802,22 @@ function startRefresh(channel) {
   const unsafe = t ? notSafeToType(t) : null;
   const why = leadRefresh.canStart(refreshView(t)) || (unsafe && (NOT_NOW[unsafe] || 'The Lead cannot take a prompt right now. Try again in a moment.'));
   if (why) return [409, { ok: false, error: 'not_now', message: why }];
-  t.refresh = { run: ++refreshRuns, phase: 'notes', sessionId: t.sessionId, startedAt: Date.now(), sawWork: false };
-  t.refreshTimer = setTimeout(() => { if (t.refresh) endRefresh(t, 'The refresh took more than ' + leadRefresh.LIMIT_MS / 60000 + ' minutes, so it stopped. Look at the Lead.', false); }, leadRefresh.LIMIT_MS);
-  typeForRefresh(t, leadRefresh.NOTES_PROMPT, () => {});
+  beginRefresh(t);
   return [200, { ok: true, refresh: 'notes' }];
+}
+function beginRefresh(t) {
+  t.refresh = { run: ++refreshRuns, phase: 'notes', sessionId: t.sessionId, startedAt: Date.now(), sawWork: false };
+  t.refreshTimer = setTimeout(() => { if (t.refresh) endRefresh(t, 'The refresh took more than ' + leadRefresh.LIMIT_MS / 60000 + ' minutes, so it stopped. Look at the ' + leadRefresh.who(refreshView(t)) + '.', false); }, leadRefresh.LIMIT_MS);
+  typeForRefresh(t, isPmSeat(t) ? leadRefresh.PM_NOTES_PROMPT : leadRefresh.NOTES_PROMPT, () => {});
+}
+function maybeRefresh(t) {
+  if (!refreshable(t) || t.exited || t.stopped) return;
+  const percent = Number(config.get('refreshAtPercent'));
+  const view = Object.assign(refreshView(t), { refreshing: !!t.refresh, tried: t.autoRefreshed === t.sessionId, context: t.context, held: !t.exited && heldForRefresh(t) });
+  if (!leadRefresh.autoDue(view, percent).due || notSafeToType(t)) return;
+  t.autoRefreshed = t.sessionId;
+  console.log('Refresh the ' + leadRefresh.who(view) + ': it is idle with ' + t.context.percent + '% of its context used, past ' + percent + '%, so the relay refreshes it.');
+  beginRefresh(t);
 }
 const BRIEF_NOT_NOW = {
   working: 'it is busy, and it gets the brief when its turn ends', waiting: 'it is waiting on you. Answer it first',
@@ -829,16 +847,16 @@ function endRefresh(t, text, ok) {
   clearTimeout(t.refreshTimer);
   t.refresh = null;
   t.refreshNote = { text, ok, at: new Date().toISOString() };
-  console.log('Refresh the Lead: ' + text);
+  console.log('Refresh the ' + leadRefresh.who(refreshView(t)) + ': ' + text);
 }
 function typeForRefresh(t, text, then) {
   t.refresh.typing = true;
   const run = t.refresh.run, mine = () => !!t.refresh && t.refresh.run === run;
   const timer = setInterval(() => {
-    if (!mine() || !t.lead) { clearInterval(timer); if (mine()) endRefresh(t, 'It is no longer the Lead, so the refresh stopped.', false); return; }
+    if (!mine() || !refreshable(t)) { clearInterval(timer); if (mine()) endRefresh(t, 'It is no longer the ' + leadRefresh.who(refreshView(t)) + ', so the refresh stopped.', false); return; }
     if (notSafeToType(t)) return;
     clearInterval(timer);
-    typeIfSafe(t, text, () => mine() && !!t.lead, (problem) => {
+    typeIfSafe(t, text, () => mine() && refreshable(t), (problem) => {
       if (!mine()) return;
       if (problem) { typeForRefresh(t, text, then); return; }
       t.refresh.typing = false;
@@ -852,6 +870,7 @@ function advanceRefresh(t) {
   if (out.act === 'fail') { endRefresh(t, out.reason, false); return; }
   t.refresh = Object.assign(out.next, { typing: false });
   if (out.act === 'clear') typeForRefresh(t, '/clear', () => {});
+  else if (out.act === 'read' && isPmSeat(t)) endRefresh(t, 'The PM is fresh. Its brief sent it to read its notes.', true);
   else if (out.act === 'read') typeForRefresh(t, leadRefresh.READ_PROMPT, () => endRefresh(t, 'The Lead is fresh. It is reading its notes back now.', true));
 }
 
@@ -1097,6 +1116,7 @@ function noteContext(t, body) {
   const reading = leadTired.readingOf({ session_id: sid, context_window: { used_percentage: Number(body.percent), context_window_size: body.size } }, Date.now());
   if (!reading) return [400, { ok: false, error: 'bad_param', message: 'Send percent, the part of the context window used, 0 to 100.' }];
   t.context = Object.assign(reading, { sessionId: t.sessionId });
+  maybeRefresh(t);
   return [200, { ok: true, tired: leadTired.tiredOf(t) }];
 }
 

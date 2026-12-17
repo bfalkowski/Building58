@@ -886,9 +886,20 @@ async function seatPm(channel, from, ctx) {
     notes = pmNotes.brief(ground.repo);
   }
   if (status >= 400) return [status, started];
-  delivery.promptOnce(channel, started.id, standingBrief({ mayOrder: trust.may(trust.ORDER), notes, cli: CLI, skills: skillsModule.brief('pm') + rulesModule.brief() }), (problem) => { if (problem) ctx.log('The PM was not briefed: ' + problem); });
+  delivery.promptOnce(channel, started.id, pmStanding(notes), (problem) => { if (problem) ctx.log('The PM was not briefed: ' + problem); });
   return [201, { ok: true, terminal: started.id }];
 }
+const pmStanding = (notes) => standingBrief({ mayOrder: trust.may(trust.ORDER), notes, cli: CLI, skills: skillsModule.brief('pm') + rulesModule.brief() });
+async function briefPmAgain(channel, t) {
+  const [bad, ground] = await pmGround(t.from || t.cwd);
+  if (bad) console.error('The PM is briefed again without its notes file, since its repo could not be read: ' + ground.message);
+  delivery.promptOnce(channel, t.id, pmStanding(bad ? '' : pmNotes.brief(ground.repo)), (problem) => { if (problem) console.error('The PM was not briefed again after its refresh: ' + problem); });
+}
+hooks.sessionMoved((channel, t, was) => {
+  if (t.role !== 'pm' || !t.standing || !t.refresh || t.sessionId === was) return;
+  terminal.owePrompt(t, 'The PM brief, after its refresh');
+  briefPmAgain(channel, t).catch((e) => { terminal.owePrompt(t, null); console.error('The PM was not briefed again after its refresh: ' + e.message); });
+});
 
 function approveReady(channel, body) {
   const ids = body && body.ids;

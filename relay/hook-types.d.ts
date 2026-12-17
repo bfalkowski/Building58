@@ -11,6 +11,7 @@ type Work = Record<string, any> | null;
 type OnSession = (channel: string, t: Session) => void;
 type OnSessionEnd = (channel: string, t: Session, code: number | null, closing: boolean) => void;
 type OnSessionMoved = (channel: string, t: Session, from: string) => void;
+type RefreshHold = (t: Session) => boolean;
 type OnPromptAnswered = (channel: string, t: Session, known: any) => void;
 type OnReviewDone = (channel: string, t: Session) => unknown;
 type WorkOf = (channel: string, t: Session) => Work;
@@ -27,4 +28,4 @@ type OnReviewSeen = (channel: string, pr: string, commit: string, comment?: stri
 type KeyTest = (key: string) => boolean;
 type Dropper = (test: KeyTest) => void;
 
-export type { Fn, List, Slot, OnSession, OnSessionEnd, OnSessionMoved, OnPromptAnswered, OnReviewDone, WorkOf, WorkAdd, UpdateHold, OnPause, OnResume, OnTask, TaskClean, OnTicketFiled, OnRoomMerged, FindTicket, OnReviewSeen, KeyTest, Dropper };
+export type { Fn, List, Slot, OnSession, OnSessionEnd, OnSessionMoved, RefreshHold, OnPromptAnswered, OnReviewDone, WorkOf, WorkAdd, UpdateHold, OnPause, OnResume, OnTask, TaskClean, OnTicketFiled, OnRoomMerged, FindTicket, OnReviewSeen, KeyTest, Dropper };
