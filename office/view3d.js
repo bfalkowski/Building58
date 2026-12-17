@@ -52,11 +52,12 @@
 
   function freeze() {
     const picture = room.capture();
-    last = room.dispose();
-    room = null;
+    try { last = room.dispose(); } finally { room = null; settleFrozen(picture); }
+  }
+  function settleFrozen(picture) {
     const fresh = canvas.cloneNode(false);
-    if (!(fresh instanceof HTMLCanvasElement)) return;
-    canvas.replaceWith(fresh); canvas = fresh; canvas.hidden = true;
+    if (fresh instanceof HTMLCanvasElement) { canvas.replaceWith(fresh); canvas = fresh; }
+    canvas.hidden = true;
     $('fallback').hidden = true;
     showFrozen(picture);
     build(false);
@@ -69,11 +70,12 @@
     note.hidden = false;
   }
   function unfreeze() {
-    room.dispose();
-    room = null;
-    still.hidden = true; still.removeAttribute('src'); note.hidden = true; canvas.hidden = false;
-    build(true);
-    tell();
+    try { room.dispose(); } finally {
+      room = null;
+      still.hidden = true; still.removeAttribute('src'); note.hidden = true; canvas.hidden = false;
+      build(true);
+      tell();
+    }
   }
   function set(want) {
     const frozen = want === 'frozen';
