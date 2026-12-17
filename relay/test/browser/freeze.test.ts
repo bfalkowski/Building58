@@ -224,7 +224,7 @@ pageTest('a task that finishes while frozen and a waiting person who clears are 
   await page.waitForFunction(() => window.officeView3d.mode() === 'frozen');
   assert.deepStrictEqual((await read()).waiting, [ids.lead], 'the waiting person came across');
   await page.evaluate((i) => window.run.do({ action: 'done', who: i.worker }), ids);
-  await page.evaluate((i) => window.run.do({ action: 'waiting', who: i.lead }), ids);
+  await page.evaluate((i) => window.run.do({ action: 'waiting', who: i.lead, message: '' }), ids);
   const frozen = await read();
   assert.deepStrictEqual(frozen, { status: 'idle', task: false, waiting: [], done: 1 });
   await choose(p, 'live');
