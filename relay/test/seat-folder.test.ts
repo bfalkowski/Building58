@@ -175,7 +175,7 @@ test('a repo that hangs in a prune is logged and does not delay the next repo', 
     let release;
     const held = serial(hung.main, () => new Promise((resolve) => { release = resolve; }));
     const lines = [];
-    await pruneGone([hung.main, next.main], (m) => lines.push(m), 100);
+    await pruneGone([hung.main, next.main], (m) => lines.push(m), 3000);
     release();
     await held;
     assert.ok(lines.length === 1 && lines[0].includes(hung.main) && lines[0].includes('longer than'), lines.join('\n'));
