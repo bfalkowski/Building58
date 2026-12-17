@@ -52,6 +52,7 @@ import * as link from './host-link.ts';
 import * as pause from './pause.ts';
 import * as sessionEnv from './session-env.ts';
 import * as skills from './skills.ts';
+import { settled } from './settled.ts';
 import * as deliveryModule from './delivery.ts';
 import * as autopilotModule from './autopilot.ts';
 import * as rulesModule from './rules.ts';
@@ -962,6 +963,7 @@ function typeInto(t, data) {
   if (/[\r\n]/.test(data)) t.spoke = true;
   t.typedAt = Date.now();
   noteTyping(t, data);
+  settled('typed:' + t.id);
   if (/[^\x1b]/.test(data.replace(X10_MOUSE, '').replace(ANSI, ''))) {
     t.keyedAt = Date.now();
     if (t.reviewOf) keepReviewer(t);

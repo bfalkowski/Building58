@@ -44,6 +44,18 @@ test('it does not type the read prompt while the brief is still owed or its turn
   const acts = run([lead({ state: 'working' }), lead(), lead({ sessionId: 'new', owesBrief: true }), lead({ sessionId: 'new', owesBrief: true }), lead({ sessionId: 'new', state: 'working' })]);
   assert.deepStrictEqual(acts, ['clear']);
 });
+test('a brief turn that ends before the relay has seen it land still ends the refresh', () => {
+  const acts = run([
+    lead({ state: 'working' }),
+    lead({ state: 'idle' }),
+    lead({ sessionId: 'new', owesBrief: true }),
+    lead({ sessionId: 'new', owesBrief: true, state: 'working' }),
+    lead({ sessionId: 'new', owesBrief: true, state: 'idle' }),
+    lead({ sessionId: 'new', owesBrief: false, state: 'idle' }),
+  ]);
+  assert.deepStrictEqual(acts, ['clear', 'read']);
+  assert.deepStrictEqual(run([lead({ state: 'working' }), lead(), lead({ sessionId: 'new', owesBrief: true }), lead({ sessionId: 'new', owesBrief: true, state: 'idle' }), lead({ sessionId: 'new' })]), ['clear']);
+});
 test('it does not type /clear while the relay owes the Lead its brief, as after a compaction', () => {
   const acts = run([
     lead({ state: 'working' }),
