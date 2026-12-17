@@ -19,6 +19,7 @@
 //      hand-over, unless they change a workflow file (leftOutStep in relay/autopilot-plan.ts). A task handed over
 //      for them returns to in_review at the first look that finds the PR's head holding them (handBackWhenPushed),
 //      with a handed-over jam by the relay.
+//      RELAY_CONFLICT_ASK_MS sets how long a conflict ask waits before it expires (12 hours); a handover after two asks that expired unsent says no turn began (conflictWords).
 //      A task handed over for conflict-dropped or main-kept-moving is not handed over again, with no jam and no note
 //      on Needs you, while its reason, PR head and main's sha are those of its last hand-over (handedAgain in
 //      relay/autopilot-plan.ts, rec.lastHanded). It still waits on the person.
@@ -737,13 +738,14 @@ async function mergeFor(channel, agent, body): Promise<[number, any]> {
 }
 const ownRepo = (task) => setupFiles.ownRepo(task.repo);
 const CONFLICT_KEY = (task) => 'autopilot-conflict ' + task.pr;
+const CONFLICT_ASK_MS = Number(process.env.RELAY_CONFLICT_ASK_MS) > 0 ? Number(process.env.RELAY_CONFLICT_ASK_MS) : 12 * 60 * 60 * 1000;
 const mergeBase = (task) => ' ' + conflictText.STEPS(plan.baseOf(task)) + ' A follow-up review checks how you resolved it.';
 async function conflictAsk(channel, task, rec, pr, dev?) {
   const again = rec.conflictAsks > 1, base = plan.baseOf(task);
   const jobs = again && dev ? stuckJobsOf(dev).map((j) => ({ command: oneLine(j.command, 120), minutes: Math.floor((Date.now() - j.since) / 60000) })) : [];
   const files = again ? (task.worktree ? await conflictText.filesOnce(channel + ' ' + task.pr, pr.headRefOid, () => conflictText.readFiles(task.worktree, base)).catch(() => []) : []) : [];
   const text = again ? conflictText.retry(task.pr, pr.headRefOid, task.branch, files, jobs, base) : 'Your PR ' + task.pr + ' was reviewed, but it conflicts with ' + base + '.' + mergeBase(task);
-  delivery.save(channel, { key: CONFLICT_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text,
+  delivery.save(channel, { key: CONFLICT_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + CONFLICT_ASK_MS, text,
     on: (what, typedAt) => {
       if (rec.conflictAt !== pr.headRefOid) return;
       if (what === 'delivered') { rec.conflictTypedAt = typedAt || Date.now(); rec.conflictTurnAt = null; save(); }
