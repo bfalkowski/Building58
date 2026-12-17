@@ -63,7 +63,7 @@ const os = require('os');
 const path = require('path');
 const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'moves-')), 'moves-outcome.json');
 process.env.RELAY_MOVES_OUTCOME_FILE = file;
-const outcome = require('../moves-outcome.ts');
+const outcome = require('../moves-outcome-run.ts');
 
 function deps(log, tickets, mergedList, extra?) {
   const rows = Object.assign(week('2026-12-04', { prs: 1, rounds: 1 }), week('2026-12-20', { prs: 1, rounds: 3 }));
@@ -102,6 +102,21 @@ test('a failing post is not repeated, and does not stop the tickets after it', a
   assert.deepStrictEqual(log.filter((x) => x[0] === 'announce').map((x) => x[1]), ['b']);
 });
 
+test('a note that throws is not repeated, keeps its outcome, skips the chat line, and does not stop the tickets after it', async () => {
+  const log = [], tickets = [ticket('n1', 'Moves: Review rounds per PR'), ticket('n2', 'Moves: Review rounds per PR')];
+  const d = deps(log, tickets, [merged('n1', 16), merged('n2', 16)], { note: async (channel, id, text) => { if (id === 'n1') throw new Error('no ticket'); log.push(['note', id, text]); } });
+  const quiet = console.error, said = [];
+  console.error = (m) => { said.push(m); };
+  try {
+    assert.strictEqual(await outcome.tick('noted', NOW, d), 1);
+    assert.strictEqual(await outcome.tick('noted', NOW + 1000, d), 0);
+  } finally { console.error = quiet; }
+  assert.deepStrictEqual(log.map((x) => x.slice(0, 2)), [['note', 'n2'], ['announce', 'n2']], 'n1 posted nothing and is not tried again, n2 posted');
+  assert.match(said.join(''), /ticket n1 failed: no ticket/);
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.ok(saved.posted.noted.n1 && saved.results.noted.n1.outcome === 'no change', 'the outcome of the lost note is kept');
+});
+
 test('listOf names every ticket with a Moves line but a rejected one, newest first, with kept, no change, no number or not yet', () => {
   const tickets = [ticket('5', 'Moves: Review rounds per PR'), ticket('9', 'Moves: Tickets merged', 'started'), ticket('7', 'No line.'), ticket('3', 'Moves: fixNowPerPr'), ticket('2', 'Moves: Tickets merged', 'rejected'), ticket('1', 'Moves: Jams fixed by hand')];
   const r = (outcome, was, now) => ({ name: 'N', unit: '%', was, now, outcome, at: '2026-12-20T00:00:00.000Z' });
@@ -116,8 +131,8 @@ test('the outcome of a post is kept in the file and read back by a relay that st
   assert.strictEqual(await outcome.tick('keep', NOW, deps(log, tickets, [merged('1', 15)])), 1);
   const saved = JSON.parse(fs.readFileSync(file, 'utf8')).results.keep['1'];
   assert.deepStrictEqual([saved.was, saved.now, saved.outcome], [1, 3, 'no change']);
-  delete require.cache[require.resolve('../moves-outcome.ts')];
-  const restarted = require('../moves-outcome.ts').resultsOf('keep');
+  delete require.cache[require.resolve('../moves-outcome-store.ts')];
+  const restarted = require('../moves-outcome-store.ts').resultsOf('keep');
   assert.deepStrictEqual(restarted['1'], saved);
 });
 
@@ -125,14 +140,15 @@ test('a file from before the list, with only posted and no results, loads, is no
   const old = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'moves-old-')), 'moves-outcome.json');
   fs.writeFileSync(old, JSON.stringify({ posted: { room: { 1: '2026-12-01T00:00:00.000Z' } } }));
   const child = require('child_process').spawnSync(process.execPath, ['-e', `
-    const o = require(${JSON.stringify(require.resolve('../moves-outcome.ts'))});
+    const o = require(${JSON.stringify(require.resolve('../moves-outcome-run.ts'))});
+    const store = require(${JSON.stringify(require.resolve('../moves-outcome-store.ts'))});
     const plan = require(${JSON.stringify(require.resolve('../moves-outcome-plan.ts'))});
     const log = [];
     const now = Date.now();
     const d = { merged: () => [{ ticket: '1', at: now - 15 * 86400000 }], listAll: async () => [{ id: '1', title: 'T', status: 'done', body: 'Moves: Tickets merged' }], measures: () => [], note: async () => log.push('note'), announce: () => log.push('announce') };
     o.tick('room', now, d).then((done) => {
-      const list = plan.listOf({ tickets: [{ id: '1', title: 'T', status: 'done', body: 'Moves: Tickets merged' }], results: o.resultsOf('room') });
-      process.stdout.write(JSON.stringify([done, log, o.resultsOf('room'), list.map((x) => x.outcome)]));
+      const list = plan.listOf({ tickets: [{ id: '1', title: 'T', status: 'done', body: 'Moves: Tickets merged' }], results: store.resultsOf('room') });
+      process.stdout.write(JSON.stringify([done, log, store.resultsOf('room'), list.map((x) => x.outcome)]));
     });
   `], { env: Object.assign({}, process.env, { RELAY_MOVES_OUTCOME_FILE: old }), encoding: 'utf8' });
   assert.strictEqual(child.status, 0, child.stderr);
