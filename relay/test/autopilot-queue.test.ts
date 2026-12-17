@@ -55,6 +55,7 @@ async function rig(t, asked: any = queue(true)) {
     await say(r.body, 'UserPromptSubmit');
     await say(r.body, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-' + n } });
     await say(r.body, 'Stop');
+    return r.body;
   };
   await review(wt, 101);
   await until(() => merged().includes(PR + ' --merge --match-head-commit ' + head), 'the merge call');
@@ -189,8 +190,9 @@ test('a look that read the PR before a review of its new head was counted waits 
   answer({ gatePrView: gate });
   const before = views();
   await until(() => views() > before, 'a look to start reading the PR');
-  await next.review();
+  const reviewer = await next.review();
   await until(async () => (await rigged.ap()).prs[0].rounds >= 2, 'the new review to be counted');
+  await until(async () => !(await R.call('GET', '/terminals')).body.terminals.some((x) => x.id === reviewer.id), 'the reviewer to end');
   answer({ prs: { [PR]: Object.assign({}, answers().prs[PR], { headRefOid: next.head }) }, api: Object.assign({ graphql: queue(true) }, next.files) });
   fs.writeFileSync(gate, '');
   await until(() => merged().includes('--match-head-commit ' + next.head), 'the merge call at the new commit');
