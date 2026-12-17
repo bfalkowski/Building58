@@ -1,6 +1,6 @@
 // The texts behind the info icons of the Metrics page (office/metrics-info.js): every entry has the four parts
 // (what it measures, how it is counted, a good value, what to do), none is empty, all use plain words, every dial
-// has one, and every key names a dial of office/metrics-dials.js, a card of its floors or a tile. The page's own
+// has one, and every key names a dial of office/metrics-dials.js, a card of its floors or a tile, and every tile key names a tile that office/metrics.js lists (tileList and drawBoard). The page's own
 // check, that each card, dial and tile on it has a text or is on the pending list, is in relay/test/browser/metrics-info.test.ts.
 import test from 'node:test';
 import assert from 'node:assert';
@@ -43,6 +43,26 @@ test('a dial key names a dial and a card key names a card of a floor or of Plain
     const [kind, name] = [key.split(':')[0], key.slice(key.indexOf(':') + 1)];
     if (kind === 'dial') assert.ok(D.ZONES[name], key + ' is a dial');
     if (kind === 'card') assert.ok(cards.has(name), key + ' is a card');
+  }
+});
+
+const pageTiles = () => {
+  const src = fs.readFileSync(path.join(OFFICE, 'metrics.js'), 'utf8');
+  const names = new Set<string>();
+  for (const fn of ['tileList', 'drawBoard']) {
+    const start = src.indexOf('function ' + fn + '(');
+    assert.ok(start >= 0, 'office/metrics.js has ' + fn);
+    const body = src.slice(start, src.indexOf('\n  }\n', start));
+    for (const m of body.matchAll(/^\s*\['([^']+)', /gm)) names.add(m[1]);
+  }
+  return names;
+};
+
+test('a tile key names a tile that the page lists, so a renamed tile does not lose its icon', () => {
+  const tiles = pageTiles();
+  assert.ok(tiles.size >= 16, 'read the tiles from the page: ' + tiles.size);
+  for (const key of Object.keys(I.INFO).filter((k) => k.startsWith('tile:'))) {
+    assert.ok(tiles.has(key.slice(5)), key + ' names no tile of office/metrics.js: a tile was renamed or removed');
   }
 });
 

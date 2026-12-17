@@ -2,7 +2,7 @@
 // and the channel closes once nobody waits on it, or after a day with no post (relay/failures-plan.ts).
 import test from 'node:test';
 import assert from 'node:assert';
-import { plan, failing, keyOf, roomNameOf, QUIET_MS } from '../failures-plan.ts';
+import { plan, failing, keyOf, roomNameOf, QUIET_MS, jamKind } from '../failures-plan.ts';
 
 const PR = (n) => 'https://github.com/o/r/pull/' + n;
 const pr = (n, extra) => Object.assign({ pr: PR(n), open: true, merged: false, closed: false, failed: [], green: false }, extra);
@@ -61,4 +61,19 @@ test('a channel with no post for 24 hours is archived, fixed or not', () => {
   assert.deepStrictEqual(plan({ rooms: [room({ lastAt: NOW - QUIET_MS + 1000 })], prs, now: NOW }), []);
   const [a] = plan({ rooms: [room({ lastAt: NOW - QUIET_MS })], prs, now: NOW });
   assert.deepStrictEqual([a.do, a.key, a.why], ['archive', 'browser', 'it had no post for 24 hours']);
+});
+
+test('a channel archived after 24 quiet hours with no fix is logged as check-blocks, not as a flake', () => {
+  const quiet = plan({ rooms: [room({ lastAt: NOW - QUIET_MS })], prs: [pr(1, { failed: ['browser'] }), pr(2, { failed: ['browser'] })], now: NOW }).find((a) => a.do === 'archive');
+  assert.ok(quiet && !quiet.flaky, 'the quiet archive is not marked flaky');
+  assert.strictEqual(jamKind(false, quiet.flaky), 'check-blocks');
+  const passed = plan({ rooms: [room()], prs: [pr(1, { green: true }), pr(2, { green: true })], now: NOW }).find((a) => a.do === 'archive');
+  assert.strictEqual(jamKind(false, passed.flaky), 'flake-blocks', 'a pass with no fix is the flaky kind');
+});
+
+test('a red main logs main-red even when the archive is flaky, and the same archive on a green main does not', () => {
+  const passed = plan({ rooms: [room()], prs: [pr(1, { green: true }), pr(2, { green: true })], now: NOW }).find((a) => a.do === 'archive');
+  assert.strictEqual(passed.flaky, true);
+  assert.strictEqual(jamKind(true, passed.flaky), 'main-red');
+  assert.strictEqual(jamKind(false, passed.flaky), 'flake-blocks');
 });

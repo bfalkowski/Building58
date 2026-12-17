@@ -172,12 +172,12 @@
   const LEASE_EVERY = 30000;
   const holdLease = () => { if (document.hasFocus() && !document.hidden) fetch(url + '/lease', { method: 'POST' }).catch(() => {}); };
   holdLease();
-  setInterval(holdLease, LEASE_EVERY);
+  window.pollEvery(holdLease, LEASE_EVERY);
   window.addEventListener('focus', holdLease);
   const read = () => fetch(url).then((r) => r.json()).catch(() => null);
   read().then((s) => {
     if (!s || !s.ok) return;
     draw(s);
-    setInterval(() => read().then(draw), 2000);
+    window.pollEvery(() => read().then(draw), 2000);
   });
 })();

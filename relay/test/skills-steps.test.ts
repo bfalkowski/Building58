@@ -242,3 +242,35 @@ test('a role\'s steps come from Settings: the start skill is typed, a Reset give
   assert.deepStrictEqual(config.get('devSteps'), defaults('dev'), 'a refused list changes nothing');
   assert.strictEqual(config.set({ values: { devExtraWhy: { 'a:b': 'c\nd' } } })[1].error, 'bad_value');
 });
+
+test('a Dev transcript reaches the stored session entry with its steps and its ticket, and a reviewer entry keeps no ticket', () => {
+  const dir = fakeClaude({ 'mattpocock-skills@claude-plugins-official': ['code-review', 'pr'] });
+  process.env.CLAUDE_CONFIG_DIR = dir;
+  const fake = require('./fake-module.ts'), terminal = fake.swappable('terminal.ts'), tasks = fake.swappable('tasks.ts'), metrics = require('../metrics.ts'), seatBoundary = require('../seat-boundary.ts'), skills = require('../skills.ts');
+  const PR = 'https://github.com/o/r/pull/8';
+  const seat = (n, extra) => {
+    const cwd = path.join(scratch, 'wire-' + n), sessionId = '0123abcd-0123-4abc-8abc-01234567891' + n;
+    const folder = path.join(dir, 'projects', seatBoundary.projectFolder(cwd));
+    fs.mkdirSync(folder, { recursive: true });
+    const line = (o) => JSON.stringify(o) + '\n';
+    fs.writeFileSync(path.join(folder, sessionId + '.jsonl'),
+      line({ type: 'user', uuid: 'u0', message: { role: 'user', content: 'Run ' + skills.wanted('dev').join(' and ') + '.' } }) +
+      line({ type: 'assistant', uuid: 'a1', message: { id: 'm1', role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'Skill', input: { skill: 'mattpocock-skills:code-review' } }] } }) +
+      line({ type: 'assistant', uuid: 'a2', message: { id: 'm2', role: 'assistant', content: [{ type: 'tool_use', id: 't2', name: 'Bash', input: { command: 'gh pr create --title x' } }] } }));
+    return Object.assign({ channel: 'c', role: null, cwd, sessionId, startedAt: '2026-12-17T08:00:00.000Z', lead: false }, extra);
+  };
+  const dev = seat(1, { task: 'a1' }), reviewer = seat(2, { reviewOf: PR });
+  const was = terminal.everyone, wasList = tasks.list;
+  terminal.everyone = () => [dev, reviewer];
+  tasks.list = () => [{ id: 'a1', ticket: 'T-8', pr: PR }];
+  try {
+    metrics.watchSkills();
+    const stored = JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')).skills;
+    const d = stored.find((x) => x.id === dev.sessionId), r = stored.find((x) => x.id === reviewer.sessionId);
+    assert.strictEqual(d.ticket, 'T-8');
+    assert.deepStrictEqual([d.steps.pr, d.steps.review, d.steps.ran], [true, true, ['mattpocock-skills:code-review']]);
+    assert.ok(d.steps.asked.includes('mattpocock-skills:code-review'));
+    assert.strictEqual(r.ticket, undefined, 'only a Dev entry keeps the ticket');
+    assert.strictEqual(r.steps, undefined);
+  } finally { terminal.everyone = was; tasks.list = wasList; delete process.env.CLAUDE_CONFIG_DIR; fs.rmSync(dir, { recursive: true, force: true }); }
+});

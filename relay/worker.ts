@@ -6,7 +6,7 @@
 // the restore first, or the sweep removes a checkout a reviewer is coming back to.
 // Hooks that queued while the relay was down are replayed after reviews.begin, or reviews would ignore a queued PR or push.
 // Files are served by an allow-list (F8), with no key: the top index.html, the files in a world's folder and in shared/,
-// and the docs in DOCS, each with a type in TYPES. Anything else, such as a note or an export left in the relay's
+// and the docs in DOCS, each with a type in TYPES. The real path of a file, after symlinks, must stay inside the root and pass the same refusals (no dot folder, relay/ or node_modules), or it gets 404. Anything else, such as a note or an export left in the relay's
 // folder, gets 404. /health answers { ok: true } alone without the key, and its channels and world with it.
 // A web page the person visits can send requests to the relay on localhost (F7). So the relay starts only with a key of
 // MIN_KEY characters or more, sends no CORS headers (its own page needs none, and a page on another site cannot read
@@ -35,6 +35,7 @@ import * as cfAccess from './cf-access.ts';
 import { pageScriptAt } from './page-script.ts';
 
 const ROOT = path.resolve(process.env.RELAY_ROOT || path.join(import.meta.dirname, '..'));
+const ROOT_REAL = fs.realpathSync(ROOT);
 
 function worldIn(dir) {
   let w;
@@ -152,7 +153,10 @@ function serveStatic(req, res, url) {
   if (parts.length === 2 && folders.has(parts[1])) { res.writeHead(301, { Location: url.pathname + '/' + url.search }); res.end(); return; }
   const listed = rel === '/index.html' || DOCS.includes(rel) || (parts.length > 2 && folders.has(parts[1]));
   if (!listed || !TYPES[path.extname(file).toLowerCase()]) { send(res, 404, 'Not found'); return; }
-  fs.stat(file, (err, st) => {
+  fs.realpath(file, (rerr, real) => {
+    const inside = !rerr && real.startsWith(ROOT_REAL + path.sep) && !real.slice(ROOT_REAL.length).split(path.sep).some(refused);
+    if (!inside) { send(res, 404, 'Not found'); return; }
+    fs.stat(real, (err, st) => {
     if (!err && st.isDirectory()) {
       res.writeHead(301, { Location: url.pathname + '/' + url.search }); res.end(); return;
     }
@@ -160,7 +164,8 @@ function serveStatic(req, res, url) {
     const head = { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' };
     if (rel.endsWith('.html') && hasOldCookie(req)) head['Set-Cookie'] = OLD_COOKIE + '=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0';
     res.writeHead(200, head);
-    fs.createReadStream(file).pipe(res);
+    fs.createReadStream(real).pipe(res);
+    });
   });
 }
 
@@ -485,6 +490,7 @@ server.listen(PORT, HOST, async () => {
     office.flake.begin();
     office.mainRed.begin();
     office.mainRevert.begin();
+    office.rollbackSignals.begin();
     office.leadStuck.begin();
     office.needsAlert.begin();
     office.awake.begin({ log });

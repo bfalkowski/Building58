@@ -1,6 +1,6 @@
 // 813: A Dev that heard the conflict ask and ended is brought back by Autopilot. This guards the whole bring-back
 // path: the ask reaches the Dev that came back once, each ask has one note, and the task is not handed over.
-// It does not isolate the conflict branch of tellAgain (ticket 838).
+// tellAgain has no conflict branch (ticket 838): bringBack gets the ask queued by askToMergeMain, and a Dev not DIRTY any more is not asked again.
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';

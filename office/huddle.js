@@ -83,7 +83,7 @@
   }
   freeBtn.addEventListener('click', () => press(false));
   askBtn.addEventListener('click', () => press(true));
-  $('huddle-close').addEventListener('click', () => { closedId = last && last.report ? last.report.id : null; open(false); });
+  $('huddle-close').addEventListener('click', () => { closedId = last && last.report ? last.report.id : null; open(false); if (window.run) window.run.do({ action: 'huddle', on: false, source: 'viewer' }); });
 
   api().then((s) => {
     if (!s.ok) return;
@@ -91,6 +91,6 @@
     leadBox.dispatchEvent(new Event('change'));
     closedId = s.report ? s.report.id : null;
     draw(s);
-    setInterval(() => api().then(draw), 2000);
+    window.pollEvery(() => api().then(draw), 2000);
   });
 })();

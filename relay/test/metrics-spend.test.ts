@@ -202,3 +202,18 @@ test('the answer and the CSV hold dollars, labeled, and the wake rows still hold
   assert.match(text, /\ntokens_no_ticket,,,tokens,0\n/);
   assert.match(text, /\nbiggest_sessions,,dev T-1,output,4\n/);
 });
+
+test('the spend answer fits its schema, and a wrong inner shape does not', async () => {
+  const api = await import('../api-schemas.ts');
+  const store = plan.blank();
+  note(store, 'old', 'dev', 'T-1', 3, tok(100, 100), 1);
+  noteM(store, 'guess', 'reviewer', 'T-1', 3, { 'claude-opus-9': sonnet(1e6, 0)['claude-sonnet-5-5'] });
+  const s = JSON.parse(JSON.stringify(spendOf(store)));
+  const schema = api.SCHEMAS.Metrics.properties.spend;
+  assert.deepStrictEqual(api.check(schema, s), []);
+  assert.strictEqual(s.cost.unpriced, 1, 'the unpriced count is on spend');
+  const badRole = structuredClone(s); badRole.roles.dev.cost.unpriced = 'one';
+  assert.ok(api.check(schema, badRole).length, 'a role cost that is not a number is refused');
+  const badDay = structuredClone(s); badDay.days[0].cost = 5;
+  assert.ok(api.check(schema, badDay).length, 'a day cost that is not an object is refused');
+});

@@ -188,7 +188,8 @@ test('desks and room load come in buckets of 5 minutes for a day, an hour for 7 
   assert.ok(month.desks.points.length >= 1);
   assert.deepStrictEqual([day.bucketMinutes, week.bucketMinutes, month.bucketMinutes], [5, 60, 360]);
   assert.deepStrictEqual(week.load.points.map((p) => [p.cpu, p.memoryMb, p.limitMb]), [[63.3, 233.3, 1000]]);
-  assert.deepStrictEqual(week.load.delay.points.map((p) => p.delayMs), [40], 'a sample with no delay is left out, not counted as zero');
+  assert.deepStrictEqual(week.load.delay.points.map((p) => p.delayMs), [60], 'the highest sample of the hour, 20 and 60, not their mean 40; a sample with no delay is left out, not counted as zero');
+  assert.deepStrictEqual(plan.build({ ...INPUT, room: [...INPUT.room, [ago(2.7), 1, 1, 2, null]] }).load.delay.points.map((p) => p.delayMs), [60], 'a null delay is left out');
 });
 
 test('PM verdicts show once they exist', () => {
@@ -414,4 +415,23 @@ test('Metrics counts sessions started with a typed-in skill apart from skills a 
   assert.strictEqual(row('reviewer', 'mattpocock-skills:code-review').started, 1);
   assert.strictEqual(plan.noteSkills(store, 'rev-slash', 'reviewer', ago(2), 0, null, undefined, {}, 'mattpocock-skills:code-review'), false, 'the same record is no change');
   assert.deepStrictEqual(plan.build({ now: NOW, range: '7d' }).skills.starts.dev, { sessions: 0, started: 0, ran: 0, skills: starts.dev.skills.map((x) => ({ ...x, started: 0, ran: 0 })) });
+});
+
+test('New tickets per merged PR counts what sessions filed in the range, and a range with no merge has no ratio (ticket 1646)', () => {
+  const store = plan.blank();
+  assert.strictEqual(plan.noteFiled(store, 'dev', ago(2)), true);
+  assert.strictEqual(plan.noteFiled(store, 'pm', ago(3)), true);
+  assert.strictEqual(plan.noteFiled(store, 'dev', ago(24 * 20)), true, 'older than the range, kept but not counted');
+  assert.strictEqual(plan.noteFiled(store, 'Bad Role', ago(1)), false, 'a role is a short lowercase word');
+  assert.strictEqual(plan.noteFiled(store, 'dev', NaN), false);
+  const built = plan.build({ ...INPUT, filed: store.filed, range: '7d' });
+  assert.strictEqual(built.newTickets.total, 2);
+  assert.strictEqual(built.newTickets.merged, built.merged.days.reduce((a, d) => a + d.autopilot + d.person, 0));
+  assert.ok(built.newTickets.merged > 0);
+  assert.strictEqual(built.newTickets.perMergedPr, Math.round((2 / built.newTickets.merged) * 10) / 10);
+  assert.strictEqual(built.newTickets.days.reduce((a, d) => a + d.filed, 0), 2);
+  const none = plan.build({ now: NOW, range: '7d', filed: store.filed });
+  assert.strictEqual(none.newTickets.total, 2);
+  assert.strictEqual(none.newTickets.perMergedPr, null, 'no merged PR, no ratio');
+  assert.ok(plan.csv(built).includes('new_tickets'));
 });
