@@ -408,3 +408,18 @@ test('an empty or short PR description stops a merge, and a person can still mer
     assert.strictEqual(plan.forReviewed(pr({ body }), merge, 1, 2, false).act, 'merge');
   }
 });
+test('a low ticket approved over 14 days ago waits for a fresh yes (T-1737)', () => {
+  const NOW = Date.parse('2026-12-17T12:00:00Z');
+  const ago = (days) => new Date(NOW - days * 86400000).toISOString();
+  const ready = (id, priority, days, extra?) => Object.assign({ id, status: 'ready', repo: '/r', createdBy: 'you', approvedBy: 'you', priority, createdAt: ago(60), approvedAt: ago(days) }, extra);
+  const none = () => false;
+  const start = (t) => nextTicket([t], none, null, undefined, NOW);
+  assert.strictEqual(start(ready('T-1', 'low', 15)), null, 'refuse: 15 days old');
+  assert.strictEqual(start(ready('T-2', 'low', 13))?.id, 'T-2', 'allow: 13 days old');
+  assert.strictEqual(start(ready('T-3', 'high', 30))?.id, 'T-3', 'control: high is not affected');
+  assert.strictEqual(start(ready('T-4', 'normal', 30))?.id, 'T-4', 'control: normal is not affected');
+  assert.strictEqual(start(ready('T-5', 'low', 15, { approvedAt: undefined, createdAt: ago(20) })), null, 'no approval date: the filing date counts');
+  assert.strictEqual(start(ready('T-6', 'low', 15, { approvedAt: ago(0) }))?.id, 'T-6', 'a fresh approval lets it start');
+  assert.match(heldBack(ready('T-1', 'low', 15), [], NOW), /approval is old/);
+  assert.strictEqual(heldBack(ready('T-2', 'low', 13), [], NOW), null);
+});

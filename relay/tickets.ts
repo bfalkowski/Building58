@@ -40,7 +40,7 @@ import * as config from './config.ts';
 import * as pmNotes from './pm-notes.ts';
 import { pmBrief, standingBrief, ideaForSeat } from './pm-brief.ts';
 import { boardOrder, firstRank, lastRank, placeNear } from './ticket-order.ts';
-import { heldBack, proposalWords } from './autopilot-plan.ts';
+import { heldBack, approvalOld, proposalWords } from './autopilot-plan.ts';
 import { likelyTwins } from './ticket-twins.ts';
 import { writeLine } from './needs-you-plan.ts';
 import * as notes from './ticket-notes.ts';
@@ -906,8 +906,8 @@ function approveReady(channel, body) {
   if (ids !== undefined && (!Array.isArray(ids) || ids.some((x) => typeof x !== 'string'))) return [400, { ok: false, error: 'bad_param', message: '"ids" is a list of ticket ids.' }];
   return inTurn(channel, async () => {
     const all = await store.list(channel), approved = [];
-    const wanted = (t) => t.status === 'ready' && !personApproved(t) && !starting.has(channel + '/' + t.id) && (!ids || ids.includes(t.id));
-    for (const t of all.filter(wanted)) { await store.update(channel, t.id, { approvedBy: 'you' }, { person: true }); history.add(channel, t, { stage: 'approved', by: 'you' }); approved.push(t.id); }
+    const wanted = (t) => t.status === 'ready' && (!personApproved(t) || approvalOld(t)) && !starting.has(channel + '/' + t.id) && (!ids || ids.includes(t.id));
+    for (const t of all.filter(wanted)) { await store.update(channel, t.id, Object.assign({ approvedBy: 'you' }, personApproved(t) ? { approvedAt: new Date().toISOString() } : {}), { person: true }); history.add(channel, t, { stage: 'approved', by: 'you' }); approved.push(t.id); }
     return [200, { ok: true, approved }];
   });
 }
