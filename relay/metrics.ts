@@ -90,7 +90,7 @@ function cpuNow() {
   const idle = line[3] + (line[4] || 0), total = line.reduce((a, b) => a + b, 0);
   return { at: Date.now(), busy: total - idle, total, host: true };
 }
-function roomNow() {
+function roomNow(delay) {
   const was = lastCpu, now = cpuNow();
   lastCpu = now;
   let cpu = null;
@@ -103,7 +103,7 @@ function roomNow() {
   const limit = cg.limit ? cg.limit : total ? Number(total[1]) * 1024 : os.totalmem();
   const memory = cg.current ? cg.current : total && free ? (Number(total[1]) - Number(free[1])) * 1024 : os.totalmem() - os.freemem();
   const parts = cg.current && cg.anon !== null && cg.file !== null ? { anon: Math.round(cg.anon), file: Math.round(cg.file), oomKill: cg.oomKill, max: cg.max } : null;
-  return cpu === null ? null : { cpu: Math.round(cpu * 10) / 10, memory: Math.round(memory), limit: Math.round(limit), delayMs: loopDelay().p99, ...(parts ? { parts } : {}) };
+  return cpu === null ? null : { cpu: Math.round(cpu * 10) / 10, memory: Math.round(memory), limit: Math.round(limit), delayMs: delay.p99, ...(parts ? { parts } : {}) };
 }
 
 function oomKills(now) {
@@ -124,9 +124,9 @@ function tick(now) {
   const rows: Record<string, any> = {};
   for (const t of terminal.everyone()) channels.add(t.channel);
   for (const c of channels) rows[c] = desksOf(c, now);
-  const room = roomNow(), delay = loopDelay();
+  const delay = loopDelay(), room = roomNow(delay);
   if (plan.take(store, now, rows, room)) {
-    console.log('Relay event loop delay over the last sample: 99th percentile ' + delay.p99 + ' ms, longest ' + delay.max + ' ms' + (delay.max >= LOG_LOOP_MS ? ' (slow)' : ''));
+    if (delay.max !== null) console.log('Relay event loop delay over the last sample: 99th percentile ' + delay.p99 + ' ms, longest ' + delay.max + ' ms' + (delay.max >= LOG_LOOP_MS ? ' (slow)' : ''));
     if (room) resetLoopDelay();
     save();
   }
@@ -176,7 +176,7 @@ function backfillTraces(now) {
 }
 function start(channel) {
   if (channel) channels.add(channel);
-  roomNow();
+  roomNow(loopDelay());
   roomHealth.start();
   setInterval(() => tick(Date.now()), 60 * 1000).unref();
   setInterval(watchReviews, WATCH_MS).unref();

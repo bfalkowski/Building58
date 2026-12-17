@@ -380,15 +380,15 @@ function noteReview(store, pr, round, at) {
   return true;
 }
 
-function bucketed(rows, from, size, fields) {
+function bucketed(rows, from, size, fields, peak = false) {
   const groups = new Map<any, any>();
   for (const row of rows) {
     if (row[0] < from) continue;
     const at = Math.floor(row[0] / size) * size, g = groups.get(at) || { n: 0, sum: fields.map(() => 0) };
-    g.n++; fields.forEach((_, i) => { g.sum[i] += Number(row[i + 1]) || 0; });
+    g.n++; fields.forEach((_, i) => { const v = Number(row[i + 1]) || 0; g.sum[i] = peak ? Math.max(g.sum[i], v) : g.sum[i] + v; });
     groups.set(at, g);
   }
-  return [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([at, g]) => Object.assign({ at: iso(at) }, ...fields.map((f, i) => ({ [f]: round1(g.sum[i] / g.n) }))));
+  return [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([at, g]) => Object.assign({ at: iso(at) }, ...fields.map((f, i) => ({ [f]: round1(peak ? g.sum[i] : g.sum[i] / g.n) }))));
 }
 
 const MB = 1048576;
@@ -636,7 +636,7 @@ function build(input) {
     waits: { reasons: WAIT_REASONS, days: waitDays, items: waits.slice(-MAX_ITEMS).map((w) => ({ at: iso(w.at), minutes: round1(Math.max(0, w.millis) / 60000), reason: w.reason })) },
     rounds: { prs: [{ rounds: '1', count: rounds[1] }, { rounds: '2', count: rounds[2] }, { rounds: '3 or more', count: rounds[3] }] },
     desks: { points: bucketed(desks, from, size.bucket, ['working', 'idle', 'waiting', 'stuck', 'free']) },
-    load: { points: mergePoints(bucketed((input.room || []).map((r) => [r[0], r[1]]), from, size.bucket, ['cpu']), memoryPoints(input.room, from, size.bucket)), delay: { points: bucketed((input.room || []).filter((r) => Number.isFinite(r[4])).map((r) => [r[0], r[4]]), from, size.bucket, ['delayMs']) } },
+    load: { points: mergePoints(bucketed((input.room || []).map((r) => [r[0], r[1]]), from, size.bucket, ['cpu']), memoryPoints(input.room, from, size.bucket)), delay: { points: bucketed((input.room || []).filter((r) => Number.isFinite(r[4])).map((r) => [r[0], r[4]]), from, size.bucket, ['delayMs'], true) } },
     lead: leadOf(input.jams, from),
     skills: skillsOf(input.skills, from, handedOf(input.runs)),
     findings: findings.summary(input.findings || [], from),

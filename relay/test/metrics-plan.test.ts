@@ -188,7 +188,8 @@ test('desks and room load come in buckets of 5 minutes for a day, an hour for 7 
   assert.ok(month.desks.points.length >= 1);
   assert.deepStrictEqual([day.bucketMinutes, week.bucketMinutes, month.bucketMinutes], [5, 60, 360]);
   assert.deepStrictEqual(week.load.points.map((p) => [p.cpu, p.memoryMb, p.limitMb]), [[63.3, 233.3, 1000]]);
-  assert.deepStrictEqual(week.load.delay.points.map((p) => p.delayMs), [40], 'a sample with no delay is left out, not counted as zero');
+  assert.deepStrictEqual(week.load.delay.points.map((p) => p.delayMs), [60], 'the highest sample of the hour, 20 and 60, not their mean 40; a sample with no delay is left out, not counted as zero');
+  assert.deepStrictEqual(plan.build({ ...INPUT, room: [...INPUT.room, [ago(2.7), 1, 1, 2, null]] }).load.delay.points.map((p) => p.delayMs), [60], 'a null delay is left out');
 });
 
 test('PM verdicts show once they exist', () => {
