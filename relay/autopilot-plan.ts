@@ -1,4 +1,5 @@
 // conflictWords words the conflict handover, its note and its jam: expired asks (no turn began) differ from asks that a turn ended on.
+// Autopilot does not start a low-priority Ready ticket approved over 14 days ago (approvedAt, else createdAt); heldBack says "approval is old" and a fresh approval clears it. Normal and high are not affected.
 // What Autopilot does next (relay/autopilot.ts). Plain functions with no side effects, so the tests
 // can load them without starting a relay.
 // A review counts only if its comment has a verdict line and words on what was checked. The verdict is
@@ -191,7 +192,14 @@ function proposalWords(p, id) {
   if (p.action === 'close') return 'close ' + id + (p.commit ? ' as not needed (commit ' + String(p.commit).slice(0, 10) + ')' : '');
   return 'set the blockers of ' + id + ' to ' + (ids || 'none');
 }
-function heldBack(t, all) {
+const OLD_APPROVAL_DAYS = 14;
+function approvalOld(t, now = Date.now()) {
+  if (t.status !== 'ready' || t.priority !== 'low' || !approved(t)) return false;
+  const since = Date.parse(t.approvedAt || t.createdAt);
+  return Number.isFinite(since) && now - since > OLD_APPROVAL_DAYS * 86400000;
+}
+function heldBack(t, all, now = Date.now()) {
+  if (approvalOld(t, now)) return 'The approval is old: a low-priority ticket approved over ' + OLD_APPROVAL_DAYS + ' days ago needs a fresh yes. Nothing starts it by itself until you approve it again, or reject it.';
   if (t.proposal) return 'A proposal to ' + proposalWords(t.proposal, t.id) + ' waits on you. Nothing starts it by itself until you approve or decline it.';
   const after = ' Nothing starts it by itself until you clear the mark.';
   if (t.mark === 'hold') return 'On hold.' + after;
@@ -204,9 +212,9 @@ function heldBack(t, all) {
 const allowed = (t, only) => !only || only.includes(t.id) || (Array.isArray(t.labels) && t.labels.some((l) => only.includes(l)));
 const approved = (t) => ('approvedBy' in t ? t.approvedBy === 'you' : t.createdBy === 'you');
 const unsettled = (t, all) => (t.blockedBy || []).filter((id) => { const b = all.find((x) => x.id === id); return !b || b.status !== 'done'; });
-const startableOf = (all, hasTask, only) => boardOrder(all.filter((t) => t.status === 'ready' && t.repo && approved(t) && !unsettled(t, all).length && !heldBack(t, all) && !hasTask(t) && allowed(t, only)));
-function nextTicket(all, hasTask, only, prefer?) {
-  const startable = startableOf(all, hasTask, only);
+const startableOf = (all, hasTask, only, now = Date.now()) => boardOrder(all.filter((t) => t.status === 'ready' && t.repo && approved(t) && !unsettled(t, all).length && !heldBack(t, all, now) && !hasTask(t) && allowed(t, only)));
+function nextTicket(all, hasTask, only, prefer?, now = Date.now()) {
+  const startable = startableOf(all, hasTask, only, now);
   return (prefer && startable.find((t) => t.id === prefer)) || startable[0] || null;
 }
 function fixTicket(all, hasTask, only, fixes) {

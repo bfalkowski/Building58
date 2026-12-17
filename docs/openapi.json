@@ -6207,7 +6207,7 @@
               "string",
               "null"
             ],
-            "description": "Why nothing starts it by itself: a hold, a design ticket or a proposal."
+            "description": "Why nothing starts it by itself: a hold, a design ticket, a proposal or a low-priority approval over 14 days old."
           },
           "mark": {
             "type": [

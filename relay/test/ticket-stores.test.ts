@@ -99,7 +99,7 @@ test('github: blockers are issue dependencies, and the rest is hidden in the bod
   const a = await s.create('p', { ...f, blockedBy: [] });
   const b = await s.create('p', { ...f, title: 'B', blockedBy: [a.id] });
   assert.deepStrictEqual(s.state().issues[1].blockedBy, [s.state().issues[0].id]);
-  assert.match(s.state().issues[1].body, /^Do it\.\n\n<!-- office \{"repo":"\/r","base":"main","createdBy":"you","approvedText":\{"title":"[0-9a-f]{32}","body":"[0-9a-f]{32}"\},"sig":"[0-9a-f]{32}"\} -->$/);
+  assert.match(s.state().issues[1].body, /^Do it\.\n\n<!-- office \{"repo":"\/r","base":"main","createdBy":"you","approvedAt":"[0-9T:.Z-]+","approvedText":\{"title":"[0-9a-f]{32}","body":"[0-9a-f]{32}"\},"sig":"[0-9a-f]{32}"\} -->$/);
   assert.strictEqual(b.body, 'Do it.');
   await s.update('p', b.id, { blockedBy: [] });
   assert.deepStrictEqual(s.state().issues[1].blockedBy, []);
@@ -676,4 +676,14 @@ test('RELAY_TICKET_STORE naming a store by its old .js name loads the .ts file; 
   fs.writeFileSync(own, 'module.exports = {};');
   assert.strictEqual(storeFile(own), own, 'a store of your own, as .js, is loaded as it is');
   assert.strictEqual(storeFile(path.join(dir, 'none.js')), path.join(dir, 'none.js'), 'a path that is not there stays, so the error names it');
+});
+test('local: approvedAt is stamped on approval, kept on a resend, cleared on un-approval (T-1737)', async () => {
+  const store = local.open({ file: file() });
+  const t = await store.create('p', { title: 'A', status: 'triage', approvedBy: 'none' });
+  assert.strictEqual(t.approvedAt, undefined, 'refuse: not approved yet');
+  const first = await store.update('p', t.id, { approvedBy: 'you' });
+  assert.ok(Date.parse(first.approvedAt), 'allow: approval stamps a date');
+  await store.update('p', t.id, { approvedBy: 'you', approvedAt: '2020-01-01T00:00:00.000Z' });
+  assert.strictEqual((await store.update('p', t.id, { approvedBy: 'you' })).approvedAt, '2020-01-01T00:00:00.000Z', 'a resend does not renew an approval');
+  assert.strictEqual((await store.update('p', t.id, { approvedBy: 'none' })).approvedAt, null);
 });
