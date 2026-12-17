@@ -557,7 +557,7 @@
       table(cpu, ['Time', 'CPU %'], pts.map(function (p, i) { return [xs[i], p.cpu]; }));
     }
     var lag = d.load.delay.points, lx = lag.map(function (p) { return timeText(p.at); });
-    var delay = card('delay', 'Relay delay', 'How late the relay\'s own work runs, the 99th percentile of each 5 minutes in milliseconds. Under 50 is quiet. The room feels slow when it is high.');
+    var delay = card('delay', 'Relay delay', 'How late the relay\'s own work runs, the 99th percentile of each 5 minutes in milliseconds, the highest in each bucket. The room feels slow when it is high.');
     if (!lag.length) empty(delay, 'No data yet');
     else {
       var dmax = Math.max(100, Math.ceil(Math.max.apply(null, lag.map(function (p) { return p.delayMs; })) / 100) * 100);

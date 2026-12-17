@@ -298,8 +298,8 @@
     },
     'card:delay': {
       measures: 'How late the relay\'s own work runs, in milliseconds. It is the sign of a slow room.',
-      counted: 'From the relay\'s event loop timer (relay/loop-delay.ts): the 99th percentile of the lateness over the last 5 minutes, then reset. The chart averages the samples of each bucket.',
-      good: 'Under 50 ms. An idle relay reads about 0.',
+      counted: 'From the relay\'s event loop timer (relay/loop-delay.ts): the 99th percentile of the lateness over the last 5 minutes, then reset. The chart shows the highest sample of each bucket, so a short spike stays visible in the 7 and 30 day views.',
+      good: 'Low and flat. An idle relay reads about 0. No normal range has been measured in a real room yet.',
       bad: 'High values mean the relay is busy or the CPU is full. Look at Room CPU at the same time, and at what runs then.'
     },
     'card:memory': {
