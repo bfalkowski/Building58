@@ -293,7 +293,7 @@ pageTest('a download the relay refuses shows its message and saves no file', () 
   assert.strictEqual(saved, false);
 });
 
-const PLAIN_CARDS = ['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
+const PLAIN_CARDS = ['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
 const lobby = (o, p) => p.page.goto(address(o));
 const ids = (p) => p.page.evaluate(() => [...document.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart));
 
