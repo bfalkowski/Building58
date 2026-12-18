@@ -6,7 +6,9 @@
 //      (relay/liveness.ts), the push hold of its checkout and the files it changes.
 //   2. relay/doctor-plan.ts picks at most one move. The loop does it: asks for a review (reviews.owe), moves the task
 //      to in_review, marks it Done (autopilot.mergedYet), brings its Dev back (autopilot.bringBackHanded), lifts the push
-//      hold and tells the Dev (autopilot.decideFix, today's ticket.ts fix), or tells the Dev again once and then hands the PR to
+//      hold and tells the Dev (autopilot.decideFix, today's ticket.ts fix), asks for a same-commit follow-up review when the Dev
+//      answered a fix review with a description edit or a marked reply and no push (reviews.oweAnswer; the PR's lastEditedAt
+//      and the Dev's marked comments are read only for a PR whose last verdict is fix at its head and whose Dev is idle), or tells the Dev again once and then hands the PR to
 //      the person (Needs you, relay/stuck.ts).
 //   3. An action logs a jam by 'the relay' (relay/jams.ts), so the Metrics page counts it as fixed by the relay. A row
 //      that is not safe, a protected file or a Dev at a question, is only listed on Needs you, as today, and the item

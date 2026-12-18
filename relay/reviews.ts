@@ -77,6 +77,9 @@
 //
 // A follow-up on the same commit gives the reviewer the Dev's last reply: the last comment by the room's own
 // login that starts with the Dev mark (self in relay/pr-comments.ts), never one by another account.
+// That follow-up is also asked for by the relay doctor (oweAnswer, relay/doctor.ts) when the Dev answered with a description edit or a
+// marked reply after the last review that no hook saw, with the Dev idle: it queues the same pending follow-up, counts against the
+// review limit, and at the limit hands the PR to the person like oweReply does.
 // Like the terminal, the routes answer only the room page and its sessions on this machine, while RELAY_TERMINAL=1.
 import { pageScript } from './page-script.ts';
 import * as state from './state.ts';
