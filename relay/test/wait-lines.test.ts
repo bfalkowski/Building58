@@ -31,6 +31,8 @@ test('every reviewer brief names the rule, in the same words as the relay\'s', (
   assert.equal(reviews.WAIT_LINES, WAIT_LINES);
   names(reviews.prBrief(pr), 'first review');
   names(reviews.followBrief(pr, null), 'follow-up review');
+  names(reviews.manualReview({ cwd: '/r', role: 'dev' }, pr).prompt, 'manual review of a PR');
+  names(reviews.manualReview({ cwd: '/r', role: 'dev' }, null).prompt, 'manual review of a folder with no PR');
 });
 
 test('the manager brief sets no timer and so needs no wait line', () => {
