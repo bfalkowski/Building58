@@ -215,3 +215,10 @@ test('a red with no readable failed test files a ticket that says so, with the r
   assert.match(filed.text, /actions\/runs\/1/);
   assert.match(mainRed.filing(Object.assign({}, red, { tests: { names: [TEST], files: [] } }), false).title, /^Main is red on /);
 });
+
+test('testsOf reads the prefixed lines of gh run view --log-failed the same way', () => {
+  const real = (l) => 'the office page in a browser\tRun bun run test:browser\t\uFEFF2026-12-18T08:49:16.2814062Z ' + l;
+  const prefixed = (log) => log.split('\n').map(real).join('\n');
+  assert.deepStrictEqual(plan.testsOf(prefixed(BROWSER_LOG)), { names: [BOARD], files: ['board-first-read.test.ts'] });
+  assert.deepStrictEqual(plan.testsOf(prefixed('# alarm.test.ts (12s, ok)\n# chat.test.ts (9s, ok)\n# 2 test files, 2 passed')), { names: [], files: [] });
+});

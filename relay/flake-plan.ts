@@ -24,9 +24,13 @@ const SUMMARY = /^\s*#\s+\d+ test files?\b.*?\bfailed:\s*(.*)$/;
 const PASS_LINE = /^\s*(?:#\s|[✔✓]\s|ok \d+\b|\(pass\)\s)/u;
 const BUN_FAIL = /^\s*\(fail\)\s+(.+?)(?:\s+\[\d+(?:\.\d+)?m?s\])?\s*$/;
 
+const PREFIX = /^[^\t\n]*\t[^\t\n]*\t\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/u;
+const ANSI = new RegExp(String.fromCharCode(27) + '\\[[\\d;]*m', 'g');
+
 function testsOf(log) {
   const names = new Set(), files = new Set();
-  for (const line of String(log || '').split('\n')) {
+  for (const raw of String(log || '').split('\n')) {
+    const line = raw.replace(PREFIX, '').replace(ANSI, '');
     const summary = line.match(SUMMARY);
     const failLine = FAIL_LINE.test(line);
     if (summary) { for (const f of summary[1].matchAll(FILE)) files.add(f[1]); continue; }
