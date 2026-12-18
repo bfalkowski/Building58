@@ -367,3 +367,10 @@ test('the unstick prompt tells the Lead to send a kind with ticket.ts stuck, whi
     assert.match(require('../lead-check.ts').prompt([], 'x', 'office'), /ticket\.ts stuck and a --kind/);
   } finally { fake('config.ts', {}); }
 });
+
+test('the Lead\'s brief says the relay does the known unstick fixes only while the doctor is on', () => {
+  const { leadBrief } = require('../lead-brief.ts');
+  const brief = (doctor) => leadBrief('/r', { unstick: true, doctor });
+  assert.match(brief(true), /The relay's doctor is on and does these fixes by itself/);
+  assert.doesNotMatch(brief(false), /doctor/);
+});

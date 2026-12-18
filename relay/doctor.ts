@@ -1,0 +1,155 @@
+// The relay doctor: the relay does the known unstick fixes a person made by hand, each from a rule
+// (relay/doctor-plan.ts has the rows and says which one holds). It is the loop here: while the person's switch
+// Let the relay fix known jams is on (Settings, off by default), on each PR watch interval (prWatchSeconds), for each
+// task with a PR that is not done:
+//   1. Read the PR from GitHub, its reviews and verdict (relay/reviews.ts, relay/autopilot.ts), its Dev's session
+//      (relay/liveness.ts), the push hold of its checkout and the files it changes.
+//   2. relay/doctor-plan.ts picks at most one move. The loop does it: asks for a review (reviews.owe), moves the task
+//      to in_review, marks it Done (autopilot.mergedYet), brings its Dev back (autopilot.bringBackHanded), lifts the push
+//      hold and tells the Dev (autopilot.decideFix, today's ticket.ts fix), or tells the Dev again once and then hands the PR to
+//      the person (Needs you, relay/stuck.ts).
+//   3. An action logs a jam by 'the relay' (relay/jams.ts), so the Metrics page counts it as fixed by the relay. A row
+//      that is not safe, a protected file or a Dev at a question, is only listed on Needs you, as today, and the item
+//      goes when the cause does.
+// Each action is kept by PR, head commit and cause in RELAY_DOCTOR_FILE (doctor.json in the state folder), so a second look,
+// or a look after a restart, does not repeat it. A note counts as untaken after 5 times delivery's TOLD_CHECK, past its own retries. A move that fails is not kept, so the next look tries again.
+// The doctor merges nothing and moves no task of a person's other than those the rows name.
+import * as state from './state.ts';
+import { ciOf, lockedOf } from './autopilot-plan.ts';
+import * as plan from './doctor-plan.ts';
+import * as watchPlan from './pr-watch-plan.ts';
+import * as prWatch from './pr-watch.ts';
+import { livenessOf } from './liveness.ts';
+import { claim } from './lockfile.ts';
+import * as files from './store.ts';
+import * as terminal from './terminal.ts';
+import * as tasks from './tasks.ts';
+import * as reviews from './reviews.ts';
+import * as autopilot from './autopilot.ts';
+import * as setupFiles from './setup-files.ts';
+import * as pushHold from './push-hold.ts';
+import * as delivery from './delivery.ts';
+import * as jams from './jams.ts';
+import * as stuck from './stuck.ts';
+import * as config from './config.ts';
+import * as gh from './gh.ts';
+import { oneLine } from './clean.ts';
+
+const FILE = state.file('doctor.json', 'RELAY_DOCTOR_FILE');
+const PR_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/;
+const BY = 'the relay';
+const ON = () => config.get('doctor');
+const WAIT = 5 * delivery.TOLD_CHECK;
+const KEEP = 12 * 60 * 60 * 1000;
+
+const ownsFile = claim(FILE);
+let store: Record<string, any> = {};
+if (ownsFile) store = files.load(FILE, {}, files.isRecordOf((c) => files.isRecord(c) && files.isRecord(c.prs)));
+function save() {
+  if (!ownsFile) return;
+  try {
+    files.save(FILE, store);
+  } catch (e) { console.error('Could not save the doctor to ' + FILE + ': ' + e.message); }
+}
+const recOf = (channel, pr) => ((store[channel] || (store[channel] = { prs: {} })).prs[pr] || (store[channel].prs[pr] = { head: null, done: {} }));
+const number = (pr) => '#' + pr.split('/').pop();
+let ctx = null;
+const log = (text) => { if (ctx) ctx.log('Doctor: ' + text); };
+const listId = (task) => 'doctor ' + task.pr;
+
+let looking = false;
+async function tick() {
+  if (looking || !ctx || !ON() || gh.paused()) return;
+  looking = true;
+  try {
+    for (const channel of tasks.channels()) await look(channel);
+  } catch (e) { log(e.message); } finally { looking = false; }
+}
+const openTasks = (channel) => tasks.list(channel).filter((t) => t.state !== 'done' && PR_URL.test(t.pr || ''));
+async function look(channel) {
+  const list = openTasks(channel);
+  for (const pr of Object.keys((store[channel] || { prs: {} }).prs)) if (!list.some((t) => t.pr === pr)) { delete store[channel].prs[pr]; stuck.clear(channel, 'doctor ' + pr); save(); }
+  for (const task of list) {
+    try { await lookAt(channel, task, Date.now()); } catch (e) { log('Could not look at ' + task.pr + ': ' + e.message); }
+  }
+}
+async function factsOf(channel, task, now) {
+  const pr = await gh.pr(task.pr, task.repo);
+  const head = pr.headRefOid;
+  const dev = terminal.find(channel, task.owner && task.owner.terminal);
+  const lv = livenessOf(dev, now);
+  const verdict = autopilot.verdictOf(channel, task.pr);
+  const merges = !!(verdict && verdict.kind === 'merge' && verdict.posted && verdict.commit === head);
+  const ci = ciOf(pr.statusCheckRollup);
+  const changed = pr.state === 'OPEN' && merges && ci === 'green' && task.state === 'changes_requested' ? await gh.files(task.pr, head, task.repo) : null;
+  const move = pr.state === 'OPEN' && dev ? watchPlan.nextMove({
+    pr, task: { state: task.state, autopilot: autopilot.movesIt(channel, task) }, dev: { state: lv.state, cause: lv.cause }, unpushed: null,
+    review: reviews.stateOf(channel, task.pr), verdict, files: null, own: setupFiles.ownRepo(task.repo), leadMerges: false,
+  }) : null;
+  return {
+    task: { state: task.state, handedReason: autopilot.handedReasonFor(channel, task) },
+    pr, ci, verdict,
+    review: { owesFirst: reviews.owesFirst(channel, task.pr), running: !!(reviews.stateOf(channel, task.pr) || {}).running },
+    dev: dev ? { state: lv.state, cause: lv.cause, toldAt: dev.toldAt || 0, turnAt: dev.turnAt || 0 } : null,
+    hold: pushHold.held(task), locked: changed ? lockedOf(changed, setupFiles.ownRepo(task.repo)) : [],
+    devWait: move && move.owner === 'Dev' && move.act === 'tell-dev' ? move.cause : null,
+    done: recOf(channel, task.pr).done, now, wait: WAIT,
+  };
+}
+async function lookAt(channel, task, now) {
+  const f = await factsOf(channel, task, now);
+  const rec = recOf(channel, task.pr);
+  const head = f.pr.headRefOid;
+  if (rec.head !== head) { rec.head = head; rec.done = {}; f.done = rec.done; }
+  const move = plan.nextFix(f);
+  const id = listId(task);
+  if (move && move.act === 'list') {
+    const { fresh } = stuck.raise(channel, { kind: 'waits-on-state', id, text: 'PR ' + number(task.pr) + (task.ticket ? ' (' + task.ticket + ')' : '') + ': ' + move.why });
+    if (fresh) log('PR ' + number(task.pr) + ' is listed, not fixed: ' + move.why);
+    save();
+    return;
+  }
+  stuck.clear(channel, id);
+  if (!move) { save(); return; }
+  if (await act(channel, task, move, f)) {
+    rec.done[move.key] = new Date(now).toISOString();
+    jams.record(channel, { kind: plan.jamOf(move.row), ticket: task.ticket || undefined, pr: task.pr, fix: oneLine('The relay did it: ' + move.why, 200), by: BY });
+    log('PR ' + number(task.pr) + ' (' + move.row + '): ' + move.why);
+  }
+  save();
+}
+function tellDev(channel, task, key, text) {
+  const dev = terminal.find(channel, task.owner && task.owner.terminal);
+  delivery.save(channel, { key, terminal: dev ? dev.id : task.owner && task.owner.terminal, sessionId: dev ? dev.sessionId : task.owner && task.owner.sessionId, expiresAt: Date.now() + KEEP, text });
+}
+async function act(channel, task, move, f) {
+  const pr = task.pr, head = f.pr.headRefOid;
+  if (move.act === 'mark-done') { await autopilot.mergedYet(channel, task); return task.state === 'done'; }
+  if (move.act === 'ask-review') {
+    const dev = terminal.find(channel, task.owner && task.owner.terminal);
+    const what = reviews.owe(channel, pr, { from: (dev && dev.cwd) || task.worktree || task.repo, dev, head });
+    return what === 'its first review';
+  }
+  if (move.act === 'to-in-review') {
+    tasks.setState(channel, task, 'in_review', BY, 'The relay: ' + move.why + ' Autopilot merges it from review.');
+    return true;
+  }
+  if (move.act === 'bring-back') return autopilot.bringBackHanded(channel, task)[0] < 400;
+  if (move.act === 'lift-hold') return autopilot.decideFix(channel, task, BY)[0] === 200;
+  if (move.act === 'tell-again') {
+    tellDev(channel, task, 'doctor-again ' + pr, prWatch.TEXT[f.devWait](pr, head));
+    return true;
+  }
+  if (move.act === 'hand-over') {
+    stuck.raise(channel, { kind: 'handed-over', id: 'pr ' + pr, text: 'PR ' + number(pr) + (task.ticket ? ' (' + task.ticket + ')' : '') + ' waits on you: ' + move.why });
+    return true;
+  }
+  return false;
+}
+
+function begin(relayCtx) {
+  ctx = relayCtx;
+  config.every('prWatchSeconds', tick, 5000);
+}
+
+export { begin, tick };

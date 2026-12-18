@@ -187,4 +187,4 @@ function begin(relayCtx) {
   config.every('prWatchSeconds', tick, 5000);
 }
 
-export { handle, begin, lineOf, moveOf, tick };
+export { handle, begin, lineOf, moveOf, tick, TEXT };
