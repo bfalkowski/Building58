@@ -523,9 +523,10 @@
     var c = card('relay-fixed', 'Jams the relay fixed', 'The jams the relay fixed by itself, by kind and worker, per day for the last 7 days. A kind you fixed by hand while the relay fixed none shows on Needs you.');
     var f = d.relayFixed;
     if (!f.rows.length) return empty(c, 'The relay fixed no jams in the last 7 days.');
+    var names = f.rows.map(function (r) { return r.workerLabel + ': ' + r.label; });
+    legend(c, names);
+    stackedBars(c, f.days.map(dayText), f.rows.map(function (r, k) { return { name: names[k], vals: r.days }; }), String, { whole: true });
     table(c, ['Worker', 'Kind'].concat(f.days.map(dayText), ['Total']), f.rows.map(function (r) { return [r.workerLabel, r.label].concat(r.days, [r.total]); }));
-    c.querySelector('.tbl-btn').hidden = true;
-    c.querySelector('table.data').hidden = false;
   }
   function drawWaits(d) {
     var c = card('waits', 'Waits on you', 'How often the room waited for you, and why. The tooltip adds how long.');
