@@ -41,4 +41,4 @@ function likelyTwins(ticket, tickets) {
   return found.sort((x, y) => y.score - x.score).slice(0, MAX_TWINS).map(({ t }) => ({ id: t.id, title: t.title, status: t.status }));
 }
 
-export { likelyTwins, MIN_SHARE, MIN_WORDS, MAX_TWINS };
+export { words, share, likelyTwins, MIN_SHARE, MIN_WORDS, MAX_TWINS };
