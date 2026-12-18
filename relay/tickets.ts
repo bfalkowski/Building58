@@ -314,8 +314,9 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   }
   const same = (agent ? all.filter((t) => t.status !== 'done') : live).find((t) => t.repo === repo && t.title.toLowerCase() === title.toLowerCase() && (!t.base || t.base === base));
   if (same) return [200, { ok: true, duplicate: true, ticket: await view(channel, same, all) }];
+  const redTest = agent ? redMainTest(channel, { title, text, kind, repo, base }) : null;
   const source = sourceOf(agent), taskKey = standing ? null : taskKeyOf(channel, agent);
-  const filing = filingPlan.plan({ source, taskKey, filed: all, open: live, ticket: { title, body: text, repo } });
+  const filing = filingPlan.plan({ source, redMain: !!redTest, taskKey, filed: all, open: live, ticket: { title, body: text, repo } });
   if (filing.do === 'note') {
     const target = all.find((t) => t.id === filing.ticket);
     const held = await store.get(channel, target.id);
@@ -330,7 +331,6 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   const fromPr = prOfAgent(channel, agent);
   const sourceLabel = filingPlan.labelOf(source);
   const allLabels = sourceLabel && !labels.includes(sourceLabel) ? labels.concat(sourceLabel) : labels;
-  const redTest = agent ? redMainTest(channel, { title, text, kind, repo, base }) : null;
   if (agent && !redTest && all.filter((t) => t.status === 'triage').length >= MAX_TRIAGE) {
     return refused(channel, agent, title, 'triage_full', { ok: false, error: 'triage_full', message: 'Triage already has ' + MAX_TRIAGE + ' tickets waiting for a person. Add this finding as a note on the closest open ticket instead: ticket.ts note <id> --body - <<\'EOF\'.' });
   }

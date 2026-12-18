@@ -38,3 +38,19 @@ test('the person, the PM, the Lead and the relay are never turned into a note', 
 test('only dev, reviewer, pm and manager get a source label', () => {
   assert.deepStrictEqual(['dev', 'reviewer', 'pm', 'manager', 'lead', 'relay', null].map(labelOf), ['dev', 'reviewer', 'pm', 'manager', null, null, null]);
 });
+
+test('a ticket the red-main rule approves is filed even as a second ticket or a duplicate, and the same ticket otherwise is a note', () => {
+  const filed = [{ id: 'T-5', status: 'triage', fromTask: 'task a1' }];
+  const dup = mine('Count every ticket a session files', 'relay/metrics-plan.ts');
+  assert.deepStrictEqual(plan({ source: 'dev', redMain: true, taskKey: 'task a1', filed, open, ticket: dup }), { do: 'file' });
+  assert.deepStrictEqual(plan({ source: 'dev', redMain: false, taskKey: 'task a1', filed, open, ticket: dup }), { do: 'note', ticket: 'T-5', why: 'same-task' });
+});
+
+test('a rejected first ticket frees the task, and a session with no task has no same-task rule', () => {
+  const rejected = [{ id: 'T-5', status: 'rejected', fromTask: 'task a1' }];
+  const other = mine('Lobby plant needs water on Fridays');
+  assert.deepStrictEqual(plan({ source: 'dev', taskKey: 'task a1', filed: rejected, open: [], ticket: other }), { do: 'file' });
+  const live = [{ id: 'T-6', status: 'triage', fromTask: 'task a1' }];
+  assert.deepStrictEqual(plan({ source: 'dev', taskKey: null, filed: live, open: [], ticket: other }), { do: 'file' });
+  assert.deepStrictEqual(plan({ source: 'dev', taskKey: 'task a1', filed: live, open: [], ticket: other }), { do: 'note', ticket: 'T-6', why: 'same-task' });
+});

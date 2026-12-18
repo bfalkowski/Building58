@@ -7,6 +7,7 @@
 // that was rejected. Before that, a ticket that names the same files as an open ticket (Triage, Ready, started) and has a
 // close title, or has a very close title alone, is a note on that ticket. closeTo() holds the numbers.
 // source is dev, reviewer, pm, manager, lead, coo, security or relay, or null for the person (sourceOf in relay/tickets.ts).
+// redMain is true when the red-main rule of relay/main-red-plan.ts approves the ticket: it is always filed (CLAUDE.md rule 1).
 // labelOf gives the source label of a ticket a session files: dev, reviewer, pm or manager. Lead, COO and security files none.
 import { words, share } from './ticket-twins.ts';
 
@@ -25,8 +26,8 @@ function closeTo(a, b) {
 }
 function labelOf(source) { return LABELS.includes(source) ? source : null; }
 
-function plan({ source, taskKey, filed, open, ticket }) {
-  if (!source || FREE.includes(source)) return { do: 'file' };
+function plan({ source, redMain, taskKey, filed, open, ticket }: Record<string, any>) {
+  if (!source || redMain || FREE.includes(source)) return { do: 'file' };
   const first = taskKey ? (filed || []).find((t) => t.fromTask === taskKey && t.status !== 'rejected') : null;
   if (first) return { do: 'note', ticket: first.id, why: 'same-task' };
   let best = null;
