@@ -60,6 +60,8 @@ Each release is an image at `ghcr.io/bfalkowski/building58`, made from a version
 
 The room can run on a server with no screen, so it keeps working while your laptop sleeps. Run `./setup.sh` on the server. It prints each link in place of opening it, and the `ssh -L` command to run on your laptop, first for the GitHub App step and at the end for the room's page. The page then reaches the room through that tunnel, and counts as the room's own computer. See the [docs](https://docs.building58.ai).
 
+Rollback is on in a container room (`RELAY_ROLLBACK=1` in `compose.yaml`). When an Update brings a commit whose relay fails its health check, the room goes back to the last commit that passed, keeps its sessions, files a ticket, and pulls nothing more until main is fixed. The last good commit is recorded in `good-commit.json` in the state volume. A rollback never checks out over changes to tracked files in the Building58 folder, so edit nothing there by hand. Set `RELAY_ROLLBACK=0` in `.env` to turn it off, and `RELAY_ROLLBACK_SECONDS` to change the 60 seconds the relay has to pass its check.
+
 ### Without Docker
 
 To work on Building58 itself, run the relay straight from this clone. You need:
@@ -139,7 +141,11 @@ starts 3 at a time there, so two runs fit together. Outside the room, and on CI,
 When a file ends, the run stops everything in its process group, so no Chromium outlives its file.
 
 The browser tests open the room page in a headless Chromium, against a real relay. They run on
-Bun, as every test does. Install that browser once, then run them:
+Bun, as every test does. In the room's container they run as they are: the image holds Chromium and the
+libraries it needs (`Dockerfile`), so a Dev can run `bun run test:browser`, or one file such as
+`bun relay/test/run.js relay/test/browser/pingpong.test.ts`, in a checkout after `bun install --frozen-lockfile`.
+`relay/test/browser/launch.test.ts` fails with the cause when Chromium cannot start. A container built before
+the image held the browser needs a rebuild. Elsewhere, install that browser once, then run them:
 
 ```
 bun x playwright-core install chromium

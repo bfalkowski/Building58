@@ -11,7 +11,21 @@ settings:
   # run.js writes no JUnit, so this does what it does with bun test: each file gets a new empty
   # HOME of its own, so no test reads a room's files under ~/.office-world or another file's, and
   # writes its own JUnit file. Then the files are joined into one. --ignore-scripts skips
-  # "prepare", which only sets git hooks. The browser tests in relay/test/browser/ are not in it.
+  # "prepare", which only sets git hooks. The browser tests in relay/test/browser/ are in it only
+  # when the PR adds or changes them (PICK_BROWSER below), so a PR that proves its fix in a browser
+  # test gives failing-before a test that fails on the base and passes on the head. Such a PR also
+  # installs Chromium once (with its system libraries when CI is set), a download of about 100 MB
+  # and some minutes, into PLAYWRIGHT_BROWSERS_PATH, fixed before each file gets a new empty HOME so
+  # the file finds it. Each browser file runs under the same limit as the others.
+  # A PR with no browser test change runs and installs nothing more.
+  #
+  # PICK_BROWSER prints those files, one a line. It adds the files git shows as changed in the
+  # worktree, which is how the run of the base with the PR's test files has them, and the files the
+  # PR changed against main: for a PR not merged yet, from where its head left origin/main. For a PR
+  # merged with a merge commit, the head is already in main, so it uses the first parent of the
+  # merge on main that has the head as its second parent. On the plain base run both are empty, so
+  # no browser file runs.
+  # A deleted file is not listed. It has no single quote, so it can sit in single quotes.
   #
   # Each file also has a time limit, 600 seconds as in run.js. TEST_FILE_SECONDS sets another one,
   # read as run.js reads it, so a value that is not a number, or 0, gives 600. A file can leave a
@@ -46,7 +60,21 @@ settings:
     }, limit * 1000);
     child.on("exit", (code) => { clearTimeout(timer); process.exit(code ?? 1); });
     ' &&
-    { ls relay/test/*.test.ts | xargs -P 6 -n 1 sh -c 'HOME="$(mktemp -d)" bun -e "$RUN_FILE" "$1"' sh; code=$?;
+    export PICK_BROWSER='
+    keep() { grep -E "^relay/test/browser/[^/]+[.]test[.](js|ts)$" || true; }
+    {
+      git status --porcelain --untracked-files=all | cut -c4- | keep
+      if git rev-parse --verify -q origin/main > /dev/null; then
+        from="$(git rev-list --first-parent --merges --parents HEAD..origin/main | awk -v head="$(git rev-parse HEAD)" "\$3 == head { print \$2; exit }")"
+        if [ -z "$from" ]; then from=origin/main; fi
+        git diff --name-only --diff-filter=AM "$from...HEAD" | keep
+      fi
+    } | sort -u | while read -r f; do if [ -f "$f" ]; then echo "$f"; fi; done
+    ' &&
+    browser="$(sh -c "$PICK_BROWSER")" &&
+    export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-${XDG_CACHE_HOME:-$HOME/.cache}/ms-playwright}" &&
+    { [ -z "$browser" ] || bun x playwright-core install ${CI:+--with-deps} --only-shell chromium; } &&
+    { { ls relay/test/*.test.ts; echo "$browser"; } | grep . | xargs -P 6 -n 1 sh -c 'HOME="$(mktemp -d)" bun -e "$RUN_FILE" "$1"' sh; code=$?;
     { echo '<?xml version="1.0" encoding="utf-8"?>'; echo '<testsuites>'; sed -e '/^<?xml/d' -e '/^<testsuites[ >]/d' -e '/^<\/testsuites>$/d' .exhibit/junit/*.xml; echo '</testsuites>'; } > .exhibit/junit.xml;
     exit $code; }
   test_results: .exhibit/junit.xml

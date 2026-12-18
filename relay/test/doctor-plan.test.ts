@@ -1,0 +1,96 @@
+// The relay doctor's plan (relay/doctor-plan.ts), one row at a time: each has a case it acts on and a case it leaves alone.
+// Time is a number the test hands in, never a timer.
+import test from 'node:test';
+import assert from 'node:assert';
+import { nextFix, jamOf, ROWS } from '../doctor-plan.ts';
+
+const H = 'a'.repeat(40), OLD = 'b'.repeat(40);
+const T0 = 1000000, WAIT = 180000;
+const facts = (o?) => Object.assign({
+  task: { state: 'in_review', handedReason: null },
+  pr: { state: 'OPEN', headRefOid: H, mergeStateStatus: 'CLEAN' }, ci: 'green',
+  verdict: { kind: 'merge', commit: H, posted: 'https://x' }, review: { owesFirst: false, running: false },
+  dev: { state: 'idle', cause: null, toldAt: 0, turnAt: 0 }, hold: false, locked: [], devWait: null, done: {}, now: T0, wait: WAIT,
+}, o);
+const row = (f) => { const m = nextFix(f); return m ? [m.row, m.act] : null; };
+
+test('merged-not-done: a merged PR in review marks the task done, an open one or a task past review does not', () => {
+  assert.deepStrictEqual(row(facts({ pr: { state: 'MERGED', headRefOid: H } })), ['merged-not-done', 'mark-done']);
+  assert.strictEqual(row(facts({ pr: { state: 'OPEN', headRefOid: H, mergeStateStatus: 'CLEAN' } })), null);
+  assert.strictEqual(row(facts({ pr: { state: 'MERGED', headRefOid: H }, task: { state: 'waiting_on_you' } })), null);
+  assert.strictEqual(row(facts({ pr: { state: 'CLOSED', headRefOid: H } })), null);
+});
+
+test('no-first-review: asks when none read it and none runs, leaves it when one runs or the task is not in review', () => {
+  assert.deepStrictEqual(row(facts({ review: { owesFirst: true, running: false } })), ['no-first-review', 'ask-review']);
+  assert.strictEqual(row(facts({ review: { owesFirst: true, running: true } })), null);
+  assert.strictEqual(row(facts({ review: { owesFirst: false, running: false } })), null);
+  assert.strictEqual(row(facts({ review: { owesFirst: true, running: false }, task: { state: 'building' } })), null);
+});
+
+test('waits-on-state: a green merge review at changes_requested moves to in_review; each refusal leaves it', () => {
+  const at = (o?) => facts(Object.assign({ task: { state: 'changes_requested', handedReason: null } }, o));
+  assert.deepStrictEqual(row(at()), ['waits-on-state', 'to-in-review']);
+  assert.strictEqual(row(at({ verdict: { kind: 'fix', commit: H, posted: 'u' } })), null);
+  assert.strictEqual(row(at({ verdict: { kind: 'merge', commit: OLD, posted: 'u' } })), null);
+  assert.strictEqual(row(at({ verdict: { kind: 'merge', commit: H, posted: null } })), null);
+  assert.strictEqual(row(at({ ci: 'red' })), null);
+  assert.strictEqual(row(at({ pr: { state: 'OPEN', headRefOid: H, mergeStateStatus: 'DIRTY' } })), null);
+});
+
+test('waits-on-state: a protected file only lists the item', () => {
+  const m = nextFix(facts({ task: { state: 'changes_requested' }, locked: ['CLAUDE.md'] }));
+  assert.deepStrictEqual([m.row, m.act], ['waits-on-state', 'list']);
+  assert.match(m.why, /CLAUDE\.md/);
+});
+
+test('news-untold: a gone Dev is brought back, a running Dev or another hand-over reason is not', () => {
+  const at = (o?) => facts(Object.assign({ task: { state: 'waiting_on_you', handedReason: 'news-untold' }, dev: { state: 'gone' } }, o));
+  assert.deepStrictEqual(row(at()), ['news-untold', 'bring-back']);
+  assert.deepStrictEqual(row(at({ dev: null })), ['news-untold', 'bring-back']);
+  assert.strictEqual(row(at({ dev: { state: 'idle', toldAt: 0, turnAt: 0 } })), null);
+  assert.strictEqual(row(at({ task: { state: 'waiting_on_you', handedReason: 'conflict-dropped' } })), null);
+  assert.strictEqual(row(at({ task: { state: 'in_review', handedReason: 'news-untold' } })), null);
+});
+
+test('red-hold: an idle Dev under a push hold with red CI is released; green CI, a working Dev or no hold is not', () => {
+  const at = (o?) => facts(Object.assign({ hold: true, ci: 'red' }, o));
+  assert.deepStrictEqual(row(at()), ['red-hold', 'lift-hold']);
+  assert.strictEqual(row(at({ ci: 'green' })), null);
+  assert.strictEqual(row(at({ ci: 'pending' })), null);
+  assert.strictEqual(row(at({ hold: false })), null);
+  assert.strictEqual(row(at({ dev: { state: 'working', toldAt: 0, turnAt: 0 } })), null);
+});
+
+test('told-again: told once with no turn after, it tells again, then hands over; a turn after, or too soon, leaves it', () => {
+  const told = (o?) => facts(Object.assign({ verdict: null, devWait: 'fix', dev: { state: 'idle', cause: null, toldAt: T0 - WAIT - 1, turnAt: 0 } }, o));
+  const first = nextFix(told());
+  assert.deepStrictEqual([first.row, first.act], ['told-again', 'tell-again']);
+  const keptAt = (ago) => new Date(T0 - ago).toISOString();
+  assert.deepStrictEqual(row(told({ done: { [first.key]: keptAt(WAIT + 1) } })), ['told-again', 'hand-over']);
+  assert.strictEqual(row(told({ done: { [first.key]: keptAt(10) } })), null, 'the second tell was just kept: not handed over yet')
+  assert.strictEqual(row(told({ dev: { state: 'idle', toldAt: T0 - WAIT - 1, turnAt: T0 - 5 } })), null);
+  assert.strictEqual(row(told({ dev: { state: 'idle', toldAt: T0 - 10, turnAt: 0 } })), null);
+  assert.strictEqual(row(told({ devWait: null })), null);
+  assert.strictEqual(row(told({ devWait: 'push' })), null);
+  assert.strictEqual(row(told({ dev: { state: 'working', toldAt: T0 - WAIT - 1, turnAt: 0 } })), null);
+});
+
+test('told-again: a session stuck on the note is handed over without another tell; a question on screen only lists', () => {
+  const told = (dev) => facts({ verdict: null, devWait: 'conflict', dev: Object.assign({ toldAt: T0 - WAIT - 1, turnAt: 0 }, dev) });
+  assert.deepStrictEqual(row(told({ state: 'stuck', cause: 'told' })), ['told-again', 'hand-over']);
+  assert.strictEqual(row(told({ state: 'stuck', cause: 'silent' })), null);
+  assert.deepStrictEqual(row(told({ state: 'waiting' })), ['told-again', 'list']);
+});
+
+test('an action the doctor kept for this PR, head and cause is not done twice, and a new head starts again', () => {
+  const f = facts({ pr: { state: 'MERGED', headRefOid: H } });
+  const m = nextFix(f);
+  assert.strictEqual(nextFix(Object.assign({}, f, { done: { [m.key]: 'x' } })), null);
+  assert.deepStrictEqual(row(Object.assign({}, f, { pr: { state: 'MERGED', headRefOid: OLD }, done: { [m.key]: 'x' } })), ['merged-not-done', 'mark-done']);
+});
+
+test('each row logs a counted jam kind', () => {
+  for (const r of ROWS) assert.notStrictEqual(jamOf(r), 'other');
+  assert.strictEqual(jamOf('red-hold'), 'push-hold-red-ci');
+});

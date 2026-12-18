@@ -7,6 +7,8 @@
 //   listOf({ seats, tasks, waits, relays, desks, mains, mainFixes, writes, claude, skills }) -> [{ kind, who, terminal, task, ticket, pr, line, link }]
 //   A main fix is { url, line } for a red main that is still red after the relay reran it once (relay/main-red.ts). It shows as kind
 //   main-fix, in place of the plain main line for the same run.
+//   severityOf(kind) -> 'high', 'normal' or 'low'. SEVERITY names the kinds that are high (relay/needs-alert.ts pushes those when left
+//   alone) and low; every other kind is normal. relay/needs-you.ts puts it on each item as severity.
 //   writeLine(write) -> the line for one GitHub write that failed, which the ticket's card shows too
 //
 // A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing },
@@ -26,6 +28,7 @@
 // A relay is another relay on this room's state folder (relay/old-relays.ts): { pid, file, port, started, paused, worker }.
 // desks is reviews that wait for a desk while the relay may stop no session: { prs, taken }, the longest wait first.
 // signIn is { at, who } while a Claude sign-in failure is kept (relay/pause.ts signInOf), or null.
+// bench is { was, now } with each side { model, claude }, from relay/bench-versions.ts dueOf, or null.
 // claude is the Claude Code the sessions run, from relay/claude-version.ts: { version, oldest, newest, ok }.
 // skills is what relay/skills.ts lacking() gives, or null: { roles: [{ role, names }], commands, differs: [{ id, want, have }] }, where
 // roles are the roles whose skills are not installed, commands install them (with docker compose exec in a container), and differs
@@ -36,6 +39,7 @@
 // { id, what, message, inMs }, where message is what GitHub said and inMs is the time to the next try.
 // leadStuck is the items the Lead named on three passes in a row without acting: { item, why, passes }.
 // triage is the tickets in Triage: [{ id, title }] (relay/tickets.ts triagedOf).
+// ready is { count, merges }: the tickets in Ready (relay/tickets.ts readyCountOf) and the PRs merged in the last 7 days (relay/needs-you.ts).
 // flakes is the PRs that failed a known flaky test again after the relay reran it once: { pr, checks, ticket } (relay/flake.ts).
 //
 // One rule for each kind. A session gives at most one item, and so does a task. A task whose Dev already has an
@@ -51,6 +55,8 @@
 //   oom          the system killed a program for lack of memory in the last day, from the room sample: one line with the last time
 //                or, when none was killed, memory held by programs at 85% of the limit or more for 5 minutes (relay/health-plan.ts).
 //                One item either way, with the top process groups by memory (input.memory, from relay/room-health.ts).
+//   bench        the reviewers run on another model or Claude Code than the last bench run did (relay/bench-versions.ts): one line with
+//                the old and new model and version, and the command that records the next bench run
 //   skills       a skill named in a role's settings is not installed, or a pinned plugin is installed at another version
 //                or commit: one line with the roles, the install commands and the versions, until it is put right
 //   ticket-write the last write to a ticket's GitHub issue failed, until a write goes through, GitHub shows what it
@@ -64,6 +70,9 @@
 //                (relay/lead-stuck.ts), while Let the Lead unstick the board is on
 //   workflow-push a task's Dev committed a workflow file that GitHub refuses the room's App to push: Push this as you, with the
 //                branch, the commits GitHub does not have, the diff of each workflow file and the command to run (relay/workflow-push.ts)
+//   rollback-signal a sign that a merge the Lead or Autopilot made was bad (reverted, main red on it, its ticket reopened, a bug names it),
+//                with the PR and the level the relay lowered it from, or why it did not lower it, while Lower the trust level when a
+//                room merge goes wrong is on, for 3 days or until dismissed (relay/rollback-signals.ts)
 //   incident     a change failure (a rollback, a merged revert PR, or main red over an hour): what happened, and that a
 //                review is under way, for 3 days or until dismissed (relay/incidents.ts)
 //   flake        an open PR that failed a known flaky test again after the relay reran it once, with Let the Lead
@@ -79,6 +88,8 @@
 //   triage-full  Triage holds 20 or more tickets: one line with the count, shown in place of the triage line, until fewer wait
 //   triage       tickets wait in Triage for the person: one line, naming the ticket when one waits and giving the count
 //                when several do, with the next step: approve, or ask the PM to change them
+//   ready-full   Ready holds more than 100 tickets: one line with the count and the days of work at the pace of the last 7 days of
+//                merges, linking to the Board's Ready column, until 100 or fewer wait
 //   stuck        the relay told a session something, and no turn began after it
 //   stuck-job    a job of a session with no CPU and no new output for 30 minutes (relay/jobs.ts): the line has an
 //                End it button, which ends that one process and not the session (relay/stuck-jobs.ts)
@@ -88,16 +99,23 @@
 //   prompt       an idle Dev on a task in Building or Changes requested with no PR, unless it has just started or
 //                the relay still has a continue prompt for it; or an idle PM that relay/stuck-watch.ts holds as left idle
 //   gone         a task in Building or Changes requested with no PR whose session has ended
-// link says what the page opens: { terminal } for a session, { url } for a PR, { ticket } for a Board card,
+// link says what the page opens: { terminal } for a session, { column } for a Board column, { url } for a PR, { ticket } for a Board card,
 // and { stop } for another relay, its pid, which the page's Stop button stops. A hand-over whose Dev says a finding
 // is a bug also has { fix }, its task's id, which the page's Fix it button sends to POST /autopilot/fix. A merged line has
 // { done }, its task's id, which the page's Done button sends to POST /tasks/<id>/move with { to: 'done' }.
 import { oneLine, keepLines } from './clean.ts';
 
+const SEVERITY = {
+  high: ['relay', 'main-fix', 'main', 'oom'],
+  low: ['claude', 'skills', 'ticket-key', 'merged', 'closed', 'triage-full', 'triage', 'ready-full', 'copies', 'prompt', 'gone']
+};
+const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
+
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
+const READY_WARN = 100;
 const BUSY = ['working', 'quiet', 'job'];
 const PERMISSION = /permission/i;
 
@@ -252,7 +270,10 @@ function listOf(input) {
   }
   for (const n of (input && input.managerNotes) || []) {
     const text = n && oneLine(n.text, 600);
-    if (text) items.push({ kind: 'manager-note', who: 'Manager', terminal: null, task: null, ticket: n.ticket || null, pr: null, line: 'The manager saw a stall: ' + text.replace(/([^.!?])$/, '$1.'), link: {}, ...(n.id ? { id: 'manager-note|' + n.id } : {}) });
+    if (text) items.push({ kind: 'manager-note', who: 'Manager', terminal: null, task: null, ticket: n.ticket || null, pr: n.prs && PR_LINK.test(String(n.prs[0])) ? n.prs[0] : null, line: 'The manager saw a stall: ' + text.replace(/([^.!?])$/, '$1.'), link: {}, ...(n.id ? { id: 'manager-note|' + n.id } : {}) });
+  }
+  for (const n of (input && input.rollback) || []) {
+    if (n && n.id && n.line) items.push({ kind: 'rollback-signal', who: 'the relay', terminal: null, task: null, ticket: n.ticket || null, pr: PR_LINK.test(String(n.pr)) ? n.pr : null, line: oneLine(n.line, 600), link: PR_LINK.test(String(n.pr)) ? { url: n.pr } : {}, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.incidents) || []) {
     if (n && n.id && n.line) items.push({ kind: 'incident', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 300), link: {}, id: oneLine(n.id, 200) });
@@ -271,6 +292,12 @@ function listOf(input) {
     const one = triage.length === 1, id = String(triage[0].id);
     items.push({ kind: 'triage', who: 'the PM', terminal: null, task: null, ticket: id, pr: null, line: one ? 'Approve ' + id + ', or ask the PM to change it.' : 'Approve the ' + triage.length + ' tickets in Triage, or ask the PM to change them. The first is ' + id + '.', link: { ticket: id }, id: 'triage' });
   }
+  const ready = (input && input.ready) || {}, readyCount = Math.floor(Number(ready.count)) || 0, merges = Math.floor(Number(ready.merges)) || 0;
+  if (readyCount > READY_WARN) {
+    const days = Math.max(1, Math.round(readyCount * 7 / merges));
+    const pace = merges > 0 ? ', about ' + days + (days === 1 ? ' day' : ' days') + ' of work at this week\'s pace' : ', and nothing merged in the last 7 days';
+    items.push({ kind: 'ready-full', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: 'Ready has ' + readyCount + ' approved tickets' + pace + '.', link: { column: 'ready' }, id: 'ready' });
+  }
   const mem = memoryItem(input && input.oomKills, input && input.memory);
   if (mem) items.push(mem);
   const signIn = input && input.signIn;
@@ -280,6 +307,8 @@ function listOf(input) {
   }
   const claude = claudeItem(input && input.claude);
   if (claude) items.push(claude);
+  const bench = benchItem(input && input.bench);
+  if (bench) items.push(bench);
   const skills = skillsItem(input && input.skills);
   if (skills) items.push(skills);
   for (const w of (input && input.writes) || []) {
@@ -322,6 +351,14 @@ function claudeItem(c) {
   return { kind: 'claude', who: 'Claude Code', terminal: null, task: null, ticket: null, pr: null, line: 'Check the sessions: they run Claude Code ' + v + ', and the room was tested with ' + which + '. Safe typing reads Claude Code\'s screens and hooks, which a new version can change, so watch the first turns.', link: {} };
 }
 
+function benchItem(b) {
+  const part = (x) => x && oneLine(x.model, 64) && oneLine(x.claude, 20) ? 'model ' + oneLine(x.model, 64) + ' on Claude Code ' + oneLine(x.claude, 20) : null;
+  const was = part(b && b.was), now = part(b && b.now);
+  if (!was || !now) return null;
+  const run = 'bun relay/bench-record.ts --model ' + oneLine(b.now.model, 64) + ' --claude ' + oneLine(b.now.claude, 20) + " --result '<the bench report>'";
+  return { kind: 'bench', who: 'Reviewers', terminal: null, task: null, ticket: null, pr: null, line: 'Run the reviewer bench: the last run used ' + was + ', and reviewers now run on ' + now + '. Run the bench on the locked set, then record it with ' + run + '.', link: {}, id: 'bench|due' };
+}
+
 const ROLE_NAME = { lead: 'Lead', dev: 'Devs', reviewer: 'Reviewers', pm: 'PM', manager: 'Manager', coo: 'COO', security: 'Security' };
 const versionOf = (v) => oneLine(v && v.version, 20) + (v && v.commit ? ' (' + oneLine(v.commit, 40).slice(0, 7) + ')' : '');
 
@@ -343,4 +380,4 @@ function skillsItem(s) {
   return { kind: 'skills', who: 'Skills', terminal: null, task: null, ticket: null, pr: null, line: parts.join(' '), link: {} };
 }
 
-export { TRIAGE_WARN, DIFF_LIMIT, listOf, redMain, writeLine, KINDS };
+export { TRIAGE_WARN, DIFF_LIMIT, SEVERITY, severityOf, listOf, redMain, writeLine, KINDS };

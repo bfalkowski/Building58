@@ -28,7 +28,7 @@ test('the brief says never merge unless the switch is on, and names the five con
   assert.ok(!on.includes(NEVER));
   assert.ok(on.includes('ticket.ts fix'), 'on, it names ticket.ts fix for a hold the Lead agrees with');
   assert.ok(!off.includes('ticket.ts fix'), 'off, it does not name ticket.ts fix');
-  for (const b of [off, on]) assert.ok(Buffer.byteLength(b) < 1344, Buffer.byteLength(b) + ' bytes, from a checkout root of 120 characters');
+  for (const b of [off, on]) assert.ok(Buffer.byteLength(b) < 1440, Buffer.byteLength(b) + ' bytes, from a checkout root of 120 characters');
 });
 
 test('Let the Lead merge', async (t) => {

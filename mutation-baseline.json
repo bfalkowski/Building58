@@ -1,7 +1,27 @@
 {
+  "relay/acceptance-plan.ts": {
+    "made": 87,
+    "caught": 72
+  },
   "relay/autopilot-plan.ts": {
     "made": 714,
     "caught": 404
+  },
+  "relay/awake-plan.ts": {
+    "made": 30,
+    "caught": 30
+  },
+  "relay/brief-plan.ts": {
+    "made": 6,
+    "caught": 6
+  },
+  "relay/dev-gone-plan.ts": {
+    "made": 50,
+    "caught": 46
+  },
+  "relay/doctor-plan.ts": {
+    "made": 142,
+    "caught": 116
   },
   "relay/exhibit-nightly-plan.ts": {
     "made": 52,
@@ -10,6 +30,10 @@
   "relay/failures-plan.ts": {
     "made": 72,
     "caught": 67
+  },
+  "relay/filing-plan.ts": {
+    "made": 52,
+    "caught": 42
   },
   "relay/findings-plan.ts": {
     "made": 136,
@@ -39,6 +63,10 @@
     "made": 75,
     "caught": 34
   },
+  "relay/main-revert-plan.ts": {
+    "made": 104,
+    "caught": 72
+  },
   "relay/manager-jams-plan.ts": {
     "made": 130,
     "caught": 73
@@ -59,9 +87,13 @@
     "made": 92,
     "caught": 85
   },
+  "relay/needs-alert-plan.ts": {
+    "made": 35,
+    "caught": 35
+  },
   "relay/needs-you-plan.ts": {
-    "made": 924,
-    "caught": 568
+    "made": 951,
+    "caught": 595
   },
   "relay/old-relays-plan.ts": {
     "made": 94,
@@ -71,6 +103,14 @@
     "made": 196,
     "caught": 131
   },
+  "relay/pm-check-plan.ts": {
+    "made": 148,
+    "caught": 117
+  },
+  "relay/pm-sort-plan.ts": {
+    "made": 33,
+    "caught": 33
+  },
   "relay/pr-watch-plan.ts": {
     "made": 219,
     "caught": 158
@@ -79,9 +119,21 @@
     "made": 96,
     "caught": 57
   },
+  "relay/rollback-signals-plan.ts": {
+    "made": 75,
+    "caught": 58
+  },
+  "relay/shadow-plan.ts": {
+    "made": 107,
+    "caught": 92
+  },
   "relay/trust-brake-plan.ts": {
     "made": 24,
     "caught": 23
+  },
+  "relay/update-plan.ts": {
+    "made": 22,
+    "caught": 22
   },
   "relay/uptime-plan.ts": {
     "made": 102,
