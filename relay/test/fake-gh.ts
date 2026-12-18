@@ -21,6 +21,7 @@
 //   { "gatePrViewOf": { "<PR link>": "/a/file" } }  the same, for `gh pr view` of that PR only
 //   { "pages": { "repos/o/r/issues/7/comments": [[...], [...]] } }  with -i, one page each, with an Etag and a Link rel=next; If-None-Match of the Etag gets 304 (exit 1 with "exit304": true).
 //                                          Each `gh api -i` call appends its path, page and If-None-Match to etags.log.
+// `gh api <route> -X PUT ...` appends its arguments to put.log, before it answers as any other `gh api` (failApi works on it).
 // `gh pr comment <link> --body-file -` appends its link and body to posted.log, and prints a comment link.
 //   { "logs": { "<run id>": "text" } }  what `gh run view <id> --log-failed` prints. Anything else is empty.
 //   { "jobs": { "<run id>": "text" } }  what `gh run view <id> --json jobs` prints. Anything else is empty.
@@ -51,6 +52,7 @@ if (verb === 'config' && sub === 'get') {
 const own = (v) => (Array.isArray(v) ? v.map((x) => (x && typeof x === 'object' && x.id != null && !x.user && SELF ? Object.assign({ user: { login: SELF } }, x) : x)) : v);
 if (verb === 'api') {
   const at = process.argv.slice(3).find((a, i, all) => !a.startsWith('-') && all[i - 1] !== '-H').split('?')[0];
+  if (process.argv.includes('PUT')) fs.appendFileSync(path.join(dir, 'put.log'), process.argv.slice(3).join(' ') + '\n');
   if ((answers.failApi || {})[at]) { console.error(answers.failApi[at]); process.exit(1); }
   const gate = (answers.gateApi || {})[at];
   while (gate && !fs.existsSync(gate) && fs.existsSync(path.dirname(gate))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);

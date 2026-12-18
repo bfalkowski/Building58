@@ -824,6 +824,15 @@ function setSwitch(channel, k, on) {
   save();
 }
 
+function coverUpdate(channel, pr, from, to) {
+  const rec = recOf(channel, pr);
+  if (!rec || !from || !to || from === to) return false;
+  (rec.covers || (rec.covers = {}))[from] = to;
+  mainMerge.noteMerge(rec, to);
+  rec.queued = to; rec.reviewedAt = Date.now();
+  save();
+  return true;
+}
 const coveredHeadExport = (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit);
 const ownChangedAtExport = (pr) => ownChanged.get(pr);
-export { oweAnswer, answerOf, noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };
+export { oweAnswer, answerOf, noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, coverUpdate, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };
