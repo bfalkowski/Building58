@@ -99,6 +99,9 @@ test('a check that fails on three commits in a row is a note, and a pass starts 
   await seen('3'.repeat(40), 0, 'ABSENT');
   await seen('4'.repeat(40), 1);
   assert.strictEqual((await notes()).length, 1, 'a check absent from a commit that has other checks starts the count again');
+  await seen('6'.repeat(40), 2);
+  await seen('7'.repeat(40), 0, 'NEUTRAL');
+  assert.strictEqual(await commits(), 0, 'a neutral check passes, so the failed commits are forgotten');
 });
 
 test('an item clears when the stall clears, and a stall that comes back is a new item, never a ticket', async (t) => {

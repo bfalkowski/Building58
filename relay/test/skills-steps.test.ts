@@ -139,6 +139,31 @@ test('the sampler adds a session\'s tokens to its ticket and role: a Dev by its 
   } finally { terminal.everyone = was; tasks.list = wasList; delete process.env.CLAUDE_CONFIG_DIR; fs.rmSync(claude, { recursive: true, force: true }); }
 });
 
+test('the sampler reads a session again when a subagent finishes after the session\'s own last write', () => {
+  const claude = fs.mkdtempSync(path.join(os.tmpdir(), 'office-claude-'));
+  process.env.CLAUDE_CONFIG_DIR = claude;
+  const terminal = require('./fake-module.ts').swappable('terminal.ts'), metrics = require('../metrics.ts'), seatBoundary = require('../seat-boundary.ts');
+  const cwd = path.join(scratch, 'sub-checkout'), sessionId = '0123abcd-0123-4abc-8abc-0123456789ac';
+  const folder = path.join(claude, 'projects', seatBoundary.projectFolder(cwd));
+  fs.mkdirSync(folder, { recursive: true });
+  const file = path.join(folder, sessionId + '.jsonl');
+  const sub = path.join(folder, sessionId, 'subagents', 'agent-a1.jsonl');
+  fs.mkdirSync(path.dirname(sub), { recursive: true });
+  const usage = (id) => JSON.stringify({ type: 'assistant', uuid: 'u' + id, message: { id: 'm' + id, model: 'claude-sonnet-5-5', role: 'assistant', content: [{ type: 'text', text: 'hi' }], usage: { input_tokens: 1000000, output_tokens: 0 } } }) + '\n';
+  const spent = () => JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')).spend.find((x) => x.id === sessionId).tokens.input;
+  const was = terminal.everyone;
+  terminal.everyone = () => [{ channel: 'c', task: 'T', role: null, cwd, sessionId, startedAt: '2026-12-01T00:00:00.000Z', lead: false }];
+  try {
+    fs.writeFileSync(file, usage('p1'));
+    fs.writeFileSync(sub, usage('s1'));
+    metrics.watchSkills();
+    assert.strictEqual(spent(), 2000000);
+    fs.appendFileSync(sub, usage('s2'));
+    metrics.watchSkills();
+    assert.strictEqual(spent(), 3000000, 'the subagent grew and the session\'s own transcript did not');
+  } finally { terminal.everyone = was; delete process.env.CLAUDE_CONFIG_DIR; fs.rmSync(claude, { recursive: true, force: true }); }
+});
+
 test('slash names a person-only skill on the role\'s list, and startWith puts its command before the text', (t) => {
   const dir = fakeClaude({ 'mattpocock-skills@claude-plugins-official': ['implement', 'tdd', 'triage', 'code-review'], 'other@elsewhere': ['implement'] });
   const was = process.env.CLAUDE_CONFIG_DIR;
