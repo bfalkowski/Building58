@@ -1,32 +1,38 @@
 // The relay doctor through a real relay, with a fake gh (relay/doctor.ts): off by default, it does nothing; with the switch on, a task in
-// review whose PR merged is marked Done and the jam log says the relay fixed it, and a session's token cannot turn the switch on.
+// review whose PR merged is marked Done and the jam log says the relay fixed it, a PR no review read gets its first review, and what it did is
+// kept in doctor.json so a restart does not do it, or log it, again. A session's token cannot turn the switch on.
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-import { pushHead, relay, makeRepo, removeDir, until, sleep, sessionToken, writeAnswers } from './helpers.ts';
+import { pushHead, relay, makeRepo, removeDir, until, sessionToken, writeAnswers } from './helpers.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';
 const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
+const GH = path.join(import.meta.dirname, 'fake-gh.ts');
 
-test('the doctor marks a merged PR\'s task done, by the relay, and only while its switch is on', async (t) => {
+async function office(t) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_PR_WATCH_SECONDS: '1', RELAY_RESUME: '1' }, undefined, { autoReview: false });
-  t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(ghDir); } });
+  const env = () => ({ GH_CMD: GH, FAKE_GH_DIR: ghDir, RELAY_PR_WATCH_SECONDS: '1', RELAY_RESUME: '1' });
+  const o: Record<string, any> = { ghDir };
+  o.R = await relay(env(), undefined, { autoReview: false });
+  t.after(async () => { try { await o.R.kill().catch(() => {}); await o.R.remove(); } finally { removeDir(ghDir); } });
+  const R = o.R;
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
   sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/main');
-  const answer = (pr) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: Object.assign({ state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN }, pr) }, api: {} }));
+  o.answer = (pr) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: Object.assign({ state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN }, pr) }, api: {} }));
+  o.looks = () => fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((l) => /^pr view /.test(l)).length;
+  o.restart = async () => { await o.R.kill(); o.R = await relay(env(), o.R.home, { autoReview: false }); return o.R; };
   const ticket = (await R.call('POST', '/tickets', { title: 'Make a.txt say hello', body: 'Change a.txt.', repo })).body.ticket;
-  const started = await R.call('POST', '/tickets/' + ticket.id + '/start', {});
-  const task = started.body.task;
+  const task = (await R.call('POST', '/tickets/' + ticket.id + '/start', {})).body.task;
   const dev = (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === task.worker.terminal);
-  const say = (event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: dev.sessionId.slice(0, 12) }, extra));
+  const say = (event, extra?) => o.R.hook(Object.assign({ hook_event_name: event, session_id: dev.sessionId.slice(0, 12) }, extra));
   await until(async () => (await R.screen(dev.id)).includes('GOT['), 'the brief');
   await say('UserPromptSubmit');
   await say('Stop');
@@ -34,26 +40,46 @@ test('the doctor marks a merged PR\'s task done, by the relay, and only while it
   fs.writeFileSync(path.join(task.worktree, 'a.txt'), 'change\n');
   sh(task.worktree, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'change');
   pushHead(task.worktree, origin);
-  const head = sh(task.worktree, 'rev-parse', 'HEAD');
-  answer({ headRefOid: head });
+  o.head = sh(task.worktree, 'rev-parse', 'HEAD');
+  o.task = task; o.dev = dev;
+  o.state = async () => (await o.R.call('GET', '/tasks/' + task.id)).body.task.state;
+  o.jams = async () => (await o.R.call('GET', '/jams')).body.jams.filter((j) => j.pr === PR);
+  o.file = () => path.join(o.R.home, '.office-world', 'doctor.json');
+  o.answer({ headRefOid: o.head });
   await say('PostToolUse', { pr_url: PR, cwd: task.worktree });
-  await until(async () => (await R.call('GET', '/tasks/' + task.id)).body.task.pr === PR, 'the task to have its PR');
-  assert.strictEqual((await R.call('POST', '/tasks/' + task.id + '/move', { to: 'in_review' })).status, 200);
-  const state = async () => (await R.call('GET', '/tasks/' + task.id)).body.task.state;
-  const jamsOf = async () => (await R.call('GET', '/jams')).body.jams.filter((j) => j.pr === PR);
+  await until(async () => (await o.R.call('GET', '/tasks/' + task.id)).body.task.pr === PR, 'the task to have its PR');
+  assert.strictEqual((await o.R.call('POST', '/tasks/' + task.id + '/move', { to: 'in_review' })).status, 200);
+  return o;
+}
 
-  const setting = (await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'doctor');
+test('the doctor marks a merged PR\'s task done, by the relay, and only while its switch is on', async (t) => {
+  const o = await office(t);
+  const setting = (await o.R.call('GET', '/settings')).body.settings.find((s) => s.name === 'doctor');
   assert.deepStrictEqual([setting.value, setting.def], [false, false]);
-  assert.strictEqual((await R.call('POST', '/settings', { values: { doctor: true } }, { 'X-Office-Token': sessionToken(dev.sessionId) })).status, 403, 'a session cannot turn it on');
-  await until(async () => (await state()) === 'in_review', 'the task to be in review');
-  answer({ state: 'MERGED', headRefOid: head });
-  await sleep(2500);
-  assert.strictEqual(await state(), 'in_review', 'off: it does nothing');
-  assert.deepStrictEqual(await jamsOf(), []);
-
-  assert.strictEqual((await R.call('POST', '/settings', { values: { doctor: true } })).status, 200);
-  await until(async () => (await state()) === 'done', 'the task to be marked done');
-  const jam = (await jamsOf())[0];
+  assert.strictEqual((await o.R.call('POST', '/settings', { values: { doctor: true } }, { 'X-Office-Token': sessionToken(o.dev.sessionId) })).status, 403, 'a session cannot turn it on');
+  o.answer({ state: 'MERGED', headRefOid: o.head });
+  assert.strictEqual(await o.state(), 'in_review', 'off: it does nothing');
+  assert.deepStrictEqual(await o.jams(), []);
+  assert.strictEqual((await o.R.call('POST', '/settings', { values: { doctor: true } })).status, 200);
+  await until(async () => (await o.state()) === 'done', 'the task to be marked done');
+  const jam = (await o.jams())[0];
   assert.deepStrictEqual([jam.kind, jam.by], ['merged-not-done', 'the relay']);
-  assert.match(R.output(), /Doctor: PR #7 \(merged-not-done\)/);
+  assert.match(o.R.output(), /Doctor: PR #7 \(merged-not-done\)/);
+  assert.match(fs.readFileSync(o.file(), 'utf8'), /merged-not-done/);
+});
+
+test('a PR no review read gets its first review once, and a restart neither asks nor logs it again', async (t) => {
+  const o = await office(t);
+  assert.strictEqual((await o.R.call('POST', '/reviews', { auto: true })).body.auto, true);
+  assert.deepStrictEqual((await o.R.call('GET', '/reviews')).body.prs, [], 'no review record yet');
+  assert.strictEqual((await o.R.call('POST', '/settings', { values: { doctor: true } })).status, 200);
+  await until(async () => (await o.jams()).length === 1, 'the jam for the first review');
+  assert.deepStrictEqual([(await o.jams())[0].kind, (await o.jams())[0].by], ['no-first-review', 'the relay']);
+  await until(() => /no-first-review/.test(fs.existsSync(o.file()) ? fs.readFileSync(o.file(), 'utf8') : ''), 'the doctor to keep what it did');
+  const R = await o.restart();
+  const before = o.looks();
+  await until(() => o.looks() > before + 1, 'the doctor to look again after the restart');
+  assert.strictEqual((await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'doctor').value, true);
+  assert.strictEqual((await o.jams()).length, 1, 'no second jam after a restart');
+  assert.strictEqual((R.output().match(/Doctor: PR #7 \(no-first-review\)/g) || []).length, 0, 'the new relay did not do it again');
 });

@@ -66,7 +66,9 @@ test('told-again: told once with no turn after, it tells again, then hands over;
   const told = (o?) => facts(Object.assign({ verdict: null, devWait: 'fix', dev: { state: 'idle', cause: null, toldAt: T0 - WAIT - 1, turnAt: 0 } }, o));
   const first = nextFix(told());
   assert.deepStrictEqual([first.row, first.act], ['told-again', 'tell-again']);
-  assert.deepStrictEqual(row(told({ done: { [first.key]: 'x' } })), ['told-again', 'hand-over']);
+  const keptAt = (ago) => new Date(T0 - ago).toISOString();
+  assert.deepStrictEqual(row(told({ done: { [first.key]: keptAt(WAIT + 1) } })), ['told-again', 'hand-over']);
+  assert.strictEqual(row(told({ done: { [first.key]: keptAt(10) } })), null, 'the second tell was just kept: not handed over yet')
   assert.strictEqual(row(told({ dev: { state: 'idle', toldAt: T0 - WAIT - 1, turnAt: T0 - 5 } })), null);
   assert.strictEqual(row(told({ dev: { state: 'idle', toldAt: T0 - 10, turnAt: 0 } })), null);
   assert.strictEqual(row(told({ devWait: null })), null);

@@ -58,6 +58,7 @@ function nextFix(f) {
     if (f.now - dev.toldAt < f.wait) return null;
     const again = 'told-again ' + devWait + ' ' + head;
     if (!stuckOnNote && !done[again]) return move('told-again', 'tell-again', devWait, 'Its Dev was told about the ' + devWait + ' on ' + short(head) + ' and no turn began after.');
+    if (!stuckOnNote && f.now - Date.parse(done[again]) < f.wait) return null;
     return move('told-again', 'hand-over', devWait + ' over', 'Its Dev was told twice about the ' + devWait + ' on ' + short(head) + ' and no turn began after.');
   }
   return null;
