@@ -10,7 +10,7 @@
 const DAY = 24 * 60 * 60 * 1000;
 const DAYS = 7;
 const WORKERS = {
-  doctor: { label: 'Relay doctor', kinds: ['merged-not-done', 'no-first-review', 'waits-on-state', 'news-untold', 'push-hold-red-ci', 'dev-idle'] },
+  doctor: { label: 'Relay doctor', kinds: ['merged-not-done', 'no-first-review', 'waits-on-state', 'news-untold', 'push-hold-red-ci', 'no-new-commit', 'dev-idle'] },
   autopilot: { label: 'Autopilot', kinds: ['dev-idle', 'handed-over', 'push-hold-red-ci', 'push-refused'] },
   flake: { label: 'Flake rerun', kinds: ['flake-blocks'] },
   prompt: { label: 'Prompt closer', kinds: ['news-behind-menu'] }

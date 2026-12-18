@@ -11,6 +11,10 @@
 //                    has ended: bring the Dev back and move the task to in_review.
 //   red-hold         the Dev is idle, a push hold stops its push, and CI on the PR is red: lift the hold
 //                    and tell the Dev to fix.
+//   no-new-commit   the last review says fix at the head, the Dev is idle, no review runs, and the Dev answered
+//                    (edited the PR description or posted a marked reply) after that review, with no new commit:
+//                    ask for a follow-up review of the same commit, which counts against the review limit.
+//                    Not when the limit is reached (the hand-over stays as today).
 //   told-again       the Dev is idle, the PR waits on it (findings, conflict, red check), it was told and
 //                    no turn began after (told for at least `wait`): tell it again once. After that, or
 //                    when the session is stuck on the note, hand the PR to the person.
@@ -20,8 +24,8 @@
 // key is what the row did, by PR, head commit and cause. A row whose key is in facts.done is skipped, so each
 // row acts at most once for each PR, head and cause (the loop keeps the keys in RELAY_DOCTOR_FILE).
 // jamOf(row) is the jam kind the loop logs, by 'the relay', when it acts.
-const ROWS = ['merged-not-done', 'no-first-review', 'waits-on-state', 'news-untold', 'red-hold', 'told-again'];
-const JAM_OF = { 'merged-not-done': 'merged-not-done', 'no-first-review': 'no-first-review', 'waits-on-state': 'waits-on-state', 'news-untold': 'news-untold', 'red-hold': 'push-hold-red-ci', 'told-again': 'dev-idle' };
+const ROWS = ['merged-not-done', 'no-first-review', 'waits-on-state', 'news-untold', 'red-hold', 'no-new-commit', 'told-again'];
+const JAM_OF = { 'merged-not-done': 'merged-not-done', 'no-first-review': 'no-first-review', 'waits-on-state': 'waits-on-state', 'news-untold': 'news-untold', 'red-hold': 'push-hold-red-ci', 'no-new-commit': 'no-new-commit', 'told-again': 'dev-idle' };
 const TELLS = ['conflict', 'red', 'fix'];
 const jamOf = (row) => JAM_OF[row] || 'other';
 const short = (sha) => String(sha || '').slice(0, 7);
@@ -50,6 +54,11 @@ function nextFix(f) {
   if (task.state === 'waiting_on_you' && task.handedReason === 'news-untold' && noDev) return move('news-untold', 'bring-back', 'news', 'Its task was handed over for review news its Dev never heard, and the Dev\'s session has ended.');
   if (!dev) return null;
   if (dev.state === 'idle' && f.hold && ci === 'red' && merges) return move('red-hold', 'lift-hold', 'red', 'CI is red on ' + short(head) + ' while the push hold stops its Dev\'s fix.');
+  const ans = f.answer;
+  const fixes = !!verdict && verdict.posted && verdict.kind === 'fix' && verdict.commit === head;
+  if (task.state !== 'done' && dev.state === 'idle' && fixes && ans && ans.head === head && !ans.limit && !(review && review.running) && ans.answeredAt > ans.reviewedAt) {
+    return move('no-new-commit', 'ask-same-review', 'answer ' + ans.answeredAt, 'Its Dev answered the review of ' + short(head) + ' with no new commit, and no review read the answer.');
+  }
   const told = !!dev.toldAt && dev.toldAt > (dev.turnAt || 0);
   if (devWait && TELLS.includes(devWait) && told) {
     if (atQuestion) return listed('told-again', 'Its Dev is at a question on screen, so the relay does not type into it.');
