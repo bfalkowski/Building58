@@ -42,7 +42,7 @@
     },
     'dial:desks': {
       measures: 'How many desks were working at the same moment, on average.',
-      counted: 'From the desk sample the relay takes every 5 minutes: the average of the working desks over the samples in the range. The line under the number is the share of staffed desks that were idle. The scale ends at the number of desks when that is more than 9.',
+      counted: 'From the desk sample the relay takes every 5 minutes: the average of the working desks over the samples in the range. The line under the number is the share of staffed desks that were idle. The scale ends at the number of desks (the setting ROOM_DESKS, 9 by default) when that is more than 9.',
       good: 'Over 5 is green, 2 to 5 is amber, under 2 is red. The scale runs from 0 to 9.',
       bad: 'Few working desks with work waiting means sessions sit idle or stuck. Look at Stalls by kind and Desks over the day, and start the next ticket when a desk is free.'
     },

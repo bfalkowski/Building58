@@ -417,7 +417,7 @@
   "name": "listSessions",
   "method": "GET",
   "path": "/channels/{channel}/terminals",
-  "about": "List the sessions. The list has finished: the latest automatic reviewers that posted and left. Each session has its seat, the id of the person the relay gave it, and who, that person's name (see Which person gets it), its work label (see labels), and its starts, startsLeft, lastStart, refresh, refreshNote and tired (how full its context is, or null: see How tired the Lead is), and the list has the wipLimit."
+  "about": "List the sessions. The list has finished: the latest automatic reviewers that posted and left. Each session has its seat, the id of the person the relay gave it, and who, that person's name (see Which person gets it), its work label (see labels), and its starts, startsLeft, lastStart, refresh, refreshNote and tired (how full its context is, or null: see How tired the Lead is), and the list has the wipLimit, desks (the number of desks, the setting ROOM_DESKS, default 9) and workerDesks (desks less the 3 seats)."
  },
  {
   "section": "routes",
