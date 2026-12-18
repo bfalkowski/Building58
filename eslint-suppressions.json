@@ -137,7 +137,7 @@
   },
   "relay/test/autopilot.test.ts": {
     "local/no-fixed-wait": {
-      "count": 22
+      "count": 20
     },
     "local/no-wall-clock": {
       "count": 11
