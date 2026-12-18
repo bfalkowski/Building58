@@ -42,6 +42,7 @@ import { pmBrief, standingBrief, ideaForSeat } from './pm-brief.ts';
 import { boardOrder, firstRank, lastRank, placeNear } from './ticket-order.ts';
 import { heldBack, approvalOld, proposalWords } from './autopilot-plan.ts';
 import { likelyTwins } from './ticket-twins.ts';
+import * as filingPlan from './filing-plan.ts';
 import { writeLine } from './needs-you-plan.ts';
 import * as notes from './ticket-notes.ts';
 import * as askSession from './ask-session.ts';
@@ -84,6 +85,14 @@ function kindFrom(value, all, agent) {
 }
 const NON_DEV = ['pm', 'coo', 'security', 'manager', 'reviewer', 'relay'];
 const isDev = (agent) => !!agent && !agent.lead && !agent.reviewOf && !NON_DEV.includes(agent.role);
+const sourceOf = (agent) => (!agent ? null : agent.lead ? 'lead' : agent.reviewOf || agent.role === 'reviewer' ? 'reviewer' : isDev(agent) ? 'dev' : String(agent.role));
+function taskKeyOf(channel, agent) {
+  if (!agent || agent.lead) return null;
+  const reviewed = agent.reviewOf || (sourceOf(agent) === 'reviewer' && agent.pr);
+  if (reviewed) return 'review ' + String(reviewed).toLowerCase();
+  const own = isDev(agent) && tasks.list(channel).find((x) => x.owner && x.owner.terminal === agent.id);
+  return own ? 'task ' + own.id : null;
+}
 const FOLLOW_UPS = /^follow-ups of PR #?(\d+)$/i;
 const followUpsTitle = (n) => 'Follow-ups of PR ' + n;
 const STANDING = [
@@ -108,7 +117,7 @@ function labelsFrom(value, all, agent) {
 const MOVES = { triage: ['ready', 'parked', 'rejected', 'done'], ready: ['parked', 'rejected', 'done'], parked: ['triage', 'ready', 'rejected'], started: ['ready'], rejected: ['triage'] };
 const MAX_REASON = 300;
 const PR_LINK = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d{0,9}$/;
-const MAX_TITLE = 80, MAX_BODY = 8000, MAX_TRIAGE = 100, MAX_PER_PR = 3;
+const MAX_TITLE = 80, MAX_BODY = 8000, MAX_TRIAGE = 100;
 const PM_PARTS = ['What to build', 'Acceptance criteria', 'Blocked by', 'Out of scope'];
 const partsMissing = (text) => PM_PARTS.filter((part) => !new RegExp('^[\\s#*_>|\\d.)-]*' + part + '\\b', 'im').test(text));
 const CLI = path.join(import.meta.dirname, 'ticket.ts');
@@ -312,20 +321,29 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   }
   const same = (agent ? all.filter((t) => t.status !== 'done') : live).find((t) => t.repo === repo && t.title.toLowerCase() === title.toLowerCase() && (!t.base || t.base === base));
   if (same) return [200, { ok: true, duplicate: true, ticket: await view(channel, same, all) }];
+  const redTest = agent ? redMainTest(channel, { title, text, kind, repo, base }) : null;
+  const source = sourceOf(agent), taskKey = standing ? null : taskKeyOf(channel, agent);
+  const filing = filingPlan.plan({ source, redMain: !!redTest, taskKey, filed: all, open: live, ticket: { title, body: text, repo } });
+  if (filing.do === 'note') {
+    const target = all.find((t) => t.id === filing.ticket);
+    const held = await store.get(channel, target.id);
+    if (held && (held.notes || []).length >= notes.MAX_NOTES) return [409, { ok: false, error: 'notes_full', ticket: target.id, message: target.id + ' is the ticket that covers this and keeps ' + notes.MAX_NOTES + ' notes. Nothing removes a note, so it takes no more. Tell the PM or the Lead in a post on its chat.' }];
+    const why = filing.why === 'same-task' ? 'it is a second ticket from the same ' + (taskKey.startsWith('review') ? 'review' : 'task') : 'it is a close match of this ticket';
+    await appendNote(channel, target.id, agent, clean('From the ticket "' + title + '", which the relay did not file because ' + why + '.\n\n' + text).slice(0, notes.MAX_NOTE));
+    jamsModule.record(channel, { kind: 'filed-as-note', ticket: target.id, fix: oneLine('A ' + source + ' ticket "' + title + '" became a note on ' + target.id + ': ' + why + '.', 200), by: 'the relay' });
+    return [200, { ok: true, duplicate: true, noted: true, notedOn: target.id, why: filing.why, ticket: await view(channel, target, all) }];
+  }
   const approvedOnes = agent ? shapes.filter((id) => all.find((t) => t.id === id).status !== 'triage') : [];
   if (approvedOnes.length) return [403, { ok: false, error: 'bad_shapes', message: 'A session names only tickets in Triage with --shapes. ' + approvedOnes.join(', ') + ' left Triage, so only the person can make ' + (approvedOnes.length > 1 ? 'them' : 'it') + ' wait for a design ticket.' }];
   const fromPr = prOfAgent(channel, agent);
-  const redTest = agent ? redMainTest(channel, { title, text, kind, repo, base }) : null;
-  const sameSource = fromPr ? all.filter((t) => t.fromPr === fromPr && t.status !== 'rejected') : [];
-  if (sameSource.length >= MAX_PER_PR) {
-    return refused(channel, agent, title, 'pr_tickets_full', { ok: false, error: 'pr_tickets_full', ticket: sameSource[0].id, message: 'PR ' + fromPr + ' already has ' + MAX_PER_PR + ' tickets from its sessions. Add this as a note on the first of them: ticket.ts note ' + sameSource[0].id + ' --body - <<\'EOF\'.' });
-  }
+  const sourceLabel = filingPlan.labelOf(source);
+  const allLabels = sourceLabel && !labels.includes(sourceLabel) ? labels.concat(sourceLabel) : labels;
   if (agent && !redTest && all.filter((t) => t.status === 'triage').length >= MAX_TRIAGE) {
     return refused(channel, agent, title, 'triage_full', { ok: false, error: 'triage_full', message: 'Triage already has ' + MAX_TRIAGE + ' tickets waiting for a person. Add this finding as a note on the closest open ticket instead: ticket.ts note <id> --body - <<\'EOF\'.' });
   }
   if (kind === JAM) priority = 'high';
   const rank = kind === JAM ? firstRank(all, priority, Date.now()) : lastRank(all, priority, Date.now());
-  let ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, fromPr ? { fromPr } : {}, shapes.length ? { shapes } : {}, kind ? { kind } : {}, labels.length ? { labels } : {}, { status: agent && !redTest ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent && !redTest ? {} : { approvedBy: 'you' }));
+  let ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, fromPr ? { fromPr } : {}, taskKey ? { fromTask: taskKey } : {}, shapes.length ? { shapes } : {}, kind ? { kind } : {}, allLabels.length ? { labels: allLabels } : {}, { status: agent && !redTest ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent && !redTest ? {} : { approvedBy: 'you' }));
   history.add(channel, ticket, { stage: 'filed', by: ticket.createdBy }, agent || null);
   if (redTest) {
     try { await appendNote(channel, ticket.id, RELAYER, redTest.note); } catch (e) {
