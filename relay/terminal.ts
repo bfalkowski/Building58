@@ -68,14 +68,14 @@ const STATUS_LINE = { type: 'command', command: JSON.stringify(process.execPath)
 const ROOM_TOOLS = ['bun', 'node'].flatMap((run) => ['Bash(' + run + ' relay/ticket.ts:*)', 'Bash(' + run + ' ' + path.join(import.meta.dirname, 'ticket.ts') + ':*)']);
 import * as screens from './screen.ts';
 import * as pausePlan from './pause-plan.ts';
+import { desksFrom, SEAT_DESKS } from './desks.ts';
 
 const ENABLED = process.env.RELAY_TERMINAL === '1';
 const CLAUDE = process.env.CLAUDE_CMD || 'claude';
 import * as priority from './priority.ts';
 const HOOK_KEY = 'sessions-use-their-token';
 const KEEP = 256 * 1024;
-const MAX_TERMINALS = 9;
-const SEAT_DESKS = 3;
+const MAX_TERMINALS = desksFrom(process.env.ROOM_DESKS, console.error);
 const WORKER_DESKS = MAX_TERMINALS - SEAT_DESKS;
 const seated = (t) => !!(t.lead || t.standing || t.role === 'pm' || t.role === 'manager');
 const workersOf = (channel) => all(channel).filter((t) => !t.exited && !seated(t)).length;
@@ -1034,7 +1034,7 @@ async function handle(req, res, channel, rest, ctx) {
   }
   const terms = termsOf(channel), [, id, verb] = route;
   if (!id) {
-    if (req.method === 'GET') { ctx.send(res, 200, { ok: true, enabled: true, home: os.homedir(), cwd: process.cwd(), hooksInstalled: hook.hooksInstalled(), hookCheckout: hookCheckoutInfo(), terminals: [...terms.values()].map(info), lead: leads.get(channel) || null, restore: restoreOf(channel), finished: finishedOf(channel), failed: failedOf(channel), wipLimit: wipLimit() }); return true; }
+    if (req.method === 'GET') { ctx.send(res, 200, { ok: true, enabled: true, desks: MAX_TERMINALS, workerDesks: WORKER_DESKS, home: os.homedir(), cwd: process.cwd(), hooksInstalled: hook.hooksInstalled(), hookCheckout: hookCheckoutInfo(), terminals: [...terms.values()].map(info), lead: leads.get(channel) || null, restore: restoreOf(channel), finished: finishedOf(channel), failed: failedOf(channel), wipLimit: wipLimit() }); return true; }
     if (req.method === 'POST') { const r = startPrompted(channel, await ctx.readJson(req), ctx); ctx.send(res, r.status, r.body); return true; }
     ctx.problem(res, 404, 'not_found', 'Unknown terminal route.'); return true;
   }

@@ -306,7 +306,7 @@ async function handle(req, res, channel, rest, ctx) {
   const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'The floor needs the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
-  if (isRead) { ctx.send(res, 200, { ok: true, sessions: floorOf(channel, Date.now()), ended: endedOf(channel, Date.now()), pm: pmOf(), manager: managerWatchModule.seatView(channel, Date.now()), leadEnded: terminal.leadEndedOf(channel), mainRed: mainCi.redOf(channel).map((m) => ({ branch: m.branch, repo: m.name, url: m.run.url || null, says: 'Red: ' + redMain(m) })) }); return true; }
+  if (isRead) { ctx.send(res, 200, { ok: true, desks: terminal.DESKS, workerDesks: terminal.WORKER_DESKS, sessions: floorOf(channel, Date.now()), ended: endedOf(channel, Date.now()), pm: pmOf(), manager: managerWatchModule.seatView(channel, Date.now()), leadEnded: terminal.leadEndedOf(channel), mainRed: mainCi.redOf(channel).map((m) => ({ branch: m.branch, repo: m.name, url: m.run.url || null, says: 'Red: ' + redMain(m) })) }); return true; }
   const body = await ctx.readJson(req);
   if (isMove) {
     if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person moves iCloud copies away.'); return true; }

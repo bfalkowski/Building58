@@ -4362,7 +4362,7 @@
           "Sessions"
         ],
         "summary": "List sessions",
-        "description": "List the sessions. The list has finished: the latest automatic reviewers that posted and left. Each session has its seat, the id of the person the relay gave it, and who, that person's name (see Which person gets it), its work label (see labels), and its starts, startsLeft, lastStart, refresh, refreshNote and tired (how full its context is, or null: see How tired the Lead is), and the list has the wipLimit.\n\nTokens: the relay key only.",
+        "description": "List the sessions. The list has finished: the latest automatic reviewers that posted and left. Each session has its seat, the id of the person the relay gave it, and who, that person's name (see Which person gets it), its work label (see labels), and its starts, startsLeft, lastStart, refresh, refreshNote and tired (how full its context is, or null: see How tired the Lead is), and the list has the wipLimit, desks (the number of desks, the setting ROOM_DESKS, default 9) and workerDesks (desks less the 3 seats).\n\nTokens: the relay key only.",
         "operationId": "listSessions",
         "x-tokens": [],
         "responses": {
@@ -7084,6 +7084,12 @@
           "enabled": {
             "type": "boolean"
           },
+          "desks": {
+            "type": "number"
+          },
+          "workerDesks": {
+            "type": "number"
+          },
           "home": {
             "type": "string"
           },
@@ -7231,6 +7237,12 @@
         "properties": {
           "ok": {
             "const": true
+          },
+          "desks": {
+            "type": "number"
+          },
+          "workerDesks": {
+            "type": "number"
           },
           "sessions": {
             "type": "array",
