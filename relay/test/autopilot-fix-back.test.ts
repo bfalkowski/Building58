@@ -157,3 +157,25 @@ test('a stale fix verdict, a red newer head and a gone Dev: Autopilot brings the
   await until(async () => /GOT\[[^\]]*Run gh pr checks/.test(await o.R.screen(back.worker.terminal)), 'the Dev told the check failed').catch(async (e) => { throw new Error(e.message + ' ' + (await o.R.screen(back.worker.terminal)).slice(-600)); });
   assert.notStrictEqual(back.state, 'waiting_on_you');
 });
+
+// 1777: a Dev that ends again after its bring-back is brought back twice more, with the PR, the review and the reason in the prompt, then the task goes to the person.
+test('a Dev that keeps ending is brought back twice with its findings in the prompt, then handed over with both reasons', async (t) => {
+  const o = await office(t);
+  await o.R.call('POST', '/autopilot', { on: false });
+  await fixVerdict(o);
+  await o.R.call('POST', '/autopilot', { on: true, only: null });
+  const backOf = (was) => until(async () => { const y = (await o.tasks())[0]; return y.worker && y.worker.terminal !== was && y; }, 'the Dev back');
+  const exit = async (id) => { await o.R.call('POST', '/terminals/' + id + '/stop', {}); await until(async () => !(await o.terminals()).some((y) => y.id === id), 'the Dev to end'); };
+  const one = await backOf(o.dev.id);
+  await exit(one.worker.terminal);
+  const two = await backOf(one.worker.terminal);
+  await o.say((await o.terminals()).find((y) => y.id === two.worker.terminal), 'Stop');
+  await until(async () => { const screen = await o.R.screen(two.worker.terminal); return /issuecomment-101/.test(screen) && /Why it stopped/.test(screen); }, 'the prompt with the review and the reason');
+  await exit(two.worker.terminal);
+  const three = await backOf(two.worker.terminal);
+  await exit(three.worker.terminal);
+  const handed = await until(async () => { const y = (await o.tasks())[0]; return y.state === 'waiting_on_you' && y; }, 'the task to go to the person');
+  assert.match(handed.history.filter((h) => h.type === 'moved').pop().note, /First: .*Second: /);
+  const jams = (await o.R.call('GET', '/jams')).body.jams.filter((j) => j.by === 'the relay' && /restart/.test(j.fix));
+  assert.strictEqual(jams.length, 2, JSON.stringify(jams));
+});
