@@ -1,6 +1,8 @@
 // The relay doctor through a real relay, with a fake gh (relay/doctor.ts): off by default, it does nothing; with the switch on, a task in
 // review whose PR merged is marked Done and the jam log says the relay fixed it, a PR no review read gets its first review, and what it did is
 // kept in doctor.json so a restart does not do it, or log it, again. A session's token cannot turn the switch on.
+// Worker controls (1789): each of the first-review and merged cases has a twin with one fact changed. The merged-vs-open twin cannot go red when
+// the doctor misreads the PR state, because autopilot.mergedYet reads the PR again itself; the first-review twin, which reads the task state, can.
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
@@ -82,4 +84,28 @@ test('a PR no review read gets its first review once, and a restart neither asks
   assert.strictEqual((await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'doctor').value, true);
   assert.strictEqual((await o.jams()).length, 1, 'no second jam after a restart');
   assert.strictEqual((R.output().match(/Doctor: PR #7 \(no-first-review\)/g) || []).length, 0, 'the new relay did not do it again');
+});
+
+test('worker controls: with the switch on, a merged PR marks its task done, and the same facts with the PR still open change nothing', async (t) => {
+  const o = await office(t);
+  assert.strictEqual((await o.R.call('POST', '/settings', { values: { doctor: true } })).status, 200);
+  const looked = async (more) => { const before = o.looks(); await until(() => o.looks() >= before + more, 'the doctor to look'); };
+  await looked(3);
+  assert.strictEqual(await o.state(), 'in_review', 'negative: the PR is open, so it did nothing');
+  assert.deepStrictEqual((await o.jams()).filter((j) => j.by === 'the relay' && j.kind !== 'no-first-review'), []);
+  o.answer({ state: 'MERGED', headRefOid: o.head });
+  await until(async () => (await o.state()) === 'done', 'positive: the task to be marked done');
+  assert.deepStrictEqual((await o.jams()).filter((j) => j.kind === 'merged-not-done').map((j) => j.by), ['the relay']);
+});
+
+test('worker controls: a PR no review read gets its first review, and the same facts with the task at changes requested get none', async (t) => {
+  const o = await office(t);
+  assert.strictEqual((await o.R.call('POST', '/reviews', { auto: true })).body.auto, true);
+  assert.strictEqual((await o.R.call('POST', '/tasks/' + o.task.id + '/move', { to: 'changes_requested' })).status, 200);
+  assert.strictEqual((await o.R.call('POST', '/settings', { values: { doctor: true } })).status, 200);
+  const before = o.looks();
+  await until(() => o.looks() >= before + 3, 'the doctor to look');
+  assert.deepStrictEqual(await o.jams(), [], 'negative: no first review for a task at changes requested');
+  assert.strictEqual((await o.R.call('POST', '/tasks/' + o.task.id + '/move', { to: 'in_review' })).status, 200);
+  await until(async () => (await o.jams()).some((j) => j.kind === 'no-first-review' && j.by === 'the relay'), 'positive: the jam for the first review');
 });
