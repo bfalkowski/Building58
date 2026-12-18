@@ -167,4 +167,8 @@ function devSessions(channel) {
   return out;
 }
 
-export { add, devSessions, view, advice, changedSince, roleOf, ticketOfPr, FILE };
+function allOf(channel) {
+  return Object.entries<any>(chOf(channel).tickets).map(([key, entries]) => ({ id: key.slice(0, key.indexOf(' ')), entries }));
+}
+
+export { add, allOf, devSessions, view, advice, changedSince, roleOf, ticketOfPr, FILE };

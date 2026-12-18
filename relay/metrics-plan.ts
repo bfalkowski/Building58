@@ -15,6 +15,7 @@ import * as prices from './prices.ts';
 import * as skillSteps from './skill-steps.ts';
 import { STEPS } from './skill-names.ts';
 import * as failuresPlan from './failures-plan.ts';
+import * as undonePlan from './undone-plan.ts';
 
 const KEEP_DAYS = 90;
 const EVERY_MS = 5 * 60 * 1000;
@@ -668,6 +669,7 @@ function build(input) {
     desks: { points: bucketed(desks, from, size.bucket, ['working', 'idle', 'waiting', 'stuck', 'free']) },
     load: { points: mergePoints(bucketed((input.room || []).map((r) => [r[0], r[1]]), from, size.bucket, ['cpu']), memoryPoints(input.room, from, size.bucket)), delay: { points: bucketed((input.room || []).filter((r) => Number.isFinite(r[4])).map((r) => [r[0], r[4]]), from, size.bucket, ['delayMs'], true) } },
     lead: leadOf(input.jams, from),
+    undone: undonePlan.summary(input.undone, from),
     skills: skillsOf(input.skills, from, handedOf(input.runs)),
     findings: findings.summary(input.findings || [], from),
     wakes: wakesOf(input.wakes, from),
@@ -716,6 +718,7 @@ function csv(data) {
   add('lead', '', '', 'minutes_to_act_median', lead.timeToAct.medianMinutes);
   for (const x of lead.timeToAct.slowest) add('lead_slowest', '', (x.pr || x.ticket || '') + ' ' + x.kind, 'minutes', x.minutes);
   for (const o of ['fixed', 'passed', 'neverActed']) for (const k of lead[o].kinds) add('lead_' + o, '', k.kind, 'jams', k.count);
+  for (const w of data.undone.workers) for (const k of Object.keys(w.kinds)) add('undone_by_person', '', w.worker + ' ' + k, 'actions', w.kinds[k]);
   add('lead', '', '', 'failure_channels', lead.failures.channels);
   add('lead', '', '', 'failure_prs_blocked', lead.failures.prsBlocked);
   const d4 = data.dora, na = d4.enough ? '' : 'not enough data';

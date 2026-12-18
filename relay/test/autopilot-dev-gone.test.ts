@@ -82,6 +82,7 @@ test('a Dev the person stopped is not brought back, and Bring back by the person
   const o = await office(t);
   const first = await o.personStops();
   assert.strictEqual((await o.tasks())[0].devStopped, true);
+  assert.ok((await o.tasks())[0].history.some((h) => h.type === 'stopped' && h.by === 'you'), 'the stop is in the task history, which relay/undone-plan.ts reads');
   await new Promise<any>((r) => setTimeout(r, 1500));
   const still = (await o.tasks())[0];
   assert.strictEqual(still.state, 'building');

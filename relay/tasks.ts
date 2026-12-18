@@ -357,7 +357,10 @@ async function workDone(task) {
 }
 function stoppedByPerson(channel, id) {
   const task = tasksOf(channel).find((t) => t.id === id);
-  if (task && !task.pr) { task.devStopped = true; save(); }
+  if (!task) return;
+  record(task, { type: 'stopped', by: 'you' });
+  if (!task.pr) task.devStopped = true;
+  save();
 }
 function move(channel, task, body, session?) {
   const to = String(body.to || '');
