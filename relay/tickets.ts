@@ -166,6 +166,13 @@ hooks.taskClean(async (channel, task) => {
   try { await store.update(channel, t.id, { taskPrs: prs }); } catch (e) { console.error('Ticket store (' + store.name + ') could not keep the PRs of its task on ' + t.id + ', so Merged elsewhere will not refuse them: ' + e.message); }
 });
 
+hooks.taskUndo(async (channel, task) => {
+  const t = await store.get(channel, task.ticket);
+  if (!t || t.createdAt !== task.ticketAt || t.status !== 'started') throw new Error('its ticket is not Started');
+  const others = (await store.list(channel)).filter((x) => x.id !== t.id && x.status === 'ready');
+  await store.update(channel, t.id, { status: 'ready', rank: firstRank(others, t.priority || 'normal', Date.now()) });
+});
+
 hooks.findTicket((channel, id) => store.get(channel, id));
 const chatOf = (t) => ({ ticket: t.id, ticketAt: t.createdAt, title: t.title });
 
