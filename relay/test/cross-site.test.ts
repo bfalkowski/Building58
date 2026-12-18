@@ -31,6 +31,7 @@ const ROUTES: Record<string, any[]> = {
   'needs-you': ['POST', '/needs-you/dismiss', {}],
   'old-relays': ['POST', '/old-relays/1/stop', {}],
   pause: ['POST', '/pause', {}],
+  shadow: ['GET', '/shadow'],
   'pr-watch': ['GET', '/pr-watch'],
   ready: ['POST', '/ready', {}],
   reviews: ['POST', '/reviews', {}],

@@ -21,9 +21,9 @@ const briefOf = (kind) => tasks.briefing({ title: 'T', worktree: home, branch: '
 
 for (const kind of ['bug', 'flaky', 'jam']) {
   test('a ' + kind + ' ticket starts with the tdd command and carries the lines implement gave', () => {
-    const text = briefOf(kind);
-    assert.ok(text.startsWith('/mattpocock-skills:tdd Your task is to build this now'), text.slice(0, 80));
-    assert.ok(!text.includes('mattpocock-skills:implement'));
+    const { typed, rules } = briefOf(kind), text = rules;
+    assert.ok(typed.startsWith('/mattpocock-skills:tdd Your task is to build this now'), typed.slice(0, 80));
+    assert.ok(!typed.includes('mattpocock-skills:implement') && !text.includes('mattpocock-skills:implement'));
     assert.match(text, /Keep to the ticket\. .*the full test suite once at the end\. Once done, call the Skill tool with code-review/);
     assert.match(text, /The command typed for you counts as run: list it\./);
   });
@@ -31,8 +31,8 @@ for (const kind of ['bug', 'flaky', 'jam']) {
 
 for (const kind of ['feature', 'docs', undefined]) {
   test('a ' + kind + ' ticket keeps the implement command', () => {
-    const text = briefOf(kind);
-    assert.ok(text.startsWith('/mattpocock-skills:implement Your task is to build this now'));
-    assert.ok(!text.includes('Keep to the ticket.'));
+    const { typed, rules } = briefOf(kind);
+    assert.ok(typed.startsWith('/mattpocock-skills:implement Your task is to build this now'));
+    assert.ok(!rules.includes('Keep to the ticket.'));
   });
 }

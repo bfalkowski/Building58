@@ -78,8 +78,10 @@
 
   $('finish').addEventListener('click', () => run.do({ action: 'done', all: true, source: 'viewer' }));
   const tagsBtn = $('tags-btn');
-  tagsBtn.setAttribute('aria-pressed', String(run.tags('state')));
-  tagsBtn.addEventListener('click', () => tagsBtn.setAttribute('aria-pressed', String(run.tags())));
+  const showPressed = () => tagsBtn.setAttribute('aria-pressed', String(run.tagsOn()));
+  showPressed();
+  window.addEventListener('office:tags', showPressed);
+  tagsBtn.addEventListener('click', () => run.tags());
   $('time').addEventListener('change', () => run.time($('time').value));
   const decorBtn = $('decor-btn'), holidaySel = $('holiday');
   const showDecor = (s) => { decorBtn.setAttribute('aria-pressed', String(s.on)); holidaySel.value = s.preview || ''; };

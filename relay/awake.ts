@@ -17,25 +17,25 @@
 // relay looks again and again for a while. Each look before a wake counts the sleep messages on each
 // session's screen, and only a message beyond that count is new, so one from an earlier sleep does not
 // count, whatever else the session prints. A session is noted once for each wake, and not while it is in a turn.
+// The decisions (what holds, what is a wake, what is cut) are in relay/awake-plan.ts.
 import { spawn } from 'child_process';
 import * as config from './config.ts';
 import * as tasks from './tasks.ts';
 import * as autopilot from './autopilot.ts';
 import * as terminal from './terminal.ts';
 import * as delivery from './delivery.ts';
+import { holds, woke, toolFor, cutBySleep, countOf } from './awake-plan.ts';
 
 const EVERY = Number(process.env.RELAY_AWAKE_EVERY_MS) >= 1 ? Number(process.env.RELAY_AWAKE_EVERY_MS) : 5000;
 const WAKE_GAP = Number(process.env.RELAY_WAKE_GAP_MS) >= 1 ? Number(process.env.RELAY_WAKE_GAP_MS) : 30000;
 const WAKE_WATCH = Number(process.env.RELAY_WAKE_WATCH_MS) >= 1 ? Number(process.env.RELAY_WAKE_WATCH_MS) : 2 * 60 * 1000;
-const WORKING = ['building', 'changes_requested', 'in_review', 'queued'];
-const SLEPT = 'wenttosleepmid-response';
-const LAST = 1500;
 const CARRY_ON = 'The computer went to sleep during your turn, so that turn was cut short. Go on from where you stopped.';
 const KEY = (sessionId) => 'carry on after sleep ' + sessionId;
 
-const tool = () => process.env.RELAY_CAFFEINATE || (process.platform === 'darwin' ? 'caffeinate' : null);
+const tool = () => toolFor(process.platform, process.env.RELAY_CAFFEINATE);
 const running = (c, t) => { const w = terminal.find(c, t.owner && t.owner.terminal); return !!w && !w.exited && !w.stopped; };
-const hasWork = () => autopilot.anyOn() || tasks.channels().some((c) => tasks.list(c).some((t) => WORKING.includes(t.state) && running(c, t)));
+const roomNow = () => ({ keepAwake: !!config.get('keepAwake'), autopilotOn: autopilot.anyOn(), tasks: tasks.channels().flatMap((c) => tasks.list(c).map((t) => ({ state: t.state, running: running(c, t) }))) });
+const hasWork = () => holds({ ...roomNow(), keepAwake: true });
 
 let log: Function = () => {}, hold = null, broken = false, lastLook = Date.now(), watchUntil = 0;
 const noted = new Set<any>(), before = new Map<any, any>();
@@ -56,19 +56,13 @@ function acquire() {
   log('The room keeps the computer awake while it has work.');
 }
 function settle() {
-  if (config.get('keepAwake') && hasWork()) acquire();
+  if (holds(roomNow())) acquire();
   else if (hold) { release(); log('The room no longer keeps the computer awake.'); }
 }
 
-const countOf = (screen) => screen.split(SLEPT).length - 1;
-function cutBySleep(t) {
-  if (!t || t.exited || t.stopped || t.state === 'waiting' || t.state === 'working' || t.round) return false;
-  const screen = terminal.screenOf(t);
-  return countOf(screen) > (before.get(t.sessionId) || 0) && screen.slice(-LAST).includes(SLEPT);
-}
 function carryOn() {
   for (const t of terminal.everyone()) {
-    if (noted.has(t.sessionId) || !cutBySleep(t)) continue;
+    if (noted.has(t.sessionId) || !cutBySleep({ exited: t.exited, stopped: t.stopped, state: t.state, round: t.round, screen: terminal.screenOf(t) }, before.get(t.sessionId))) continue;
     noted.add(t.sessionId);
     const who = (t.title || 'A session') + ' (' + String(t.sessionId).slice(0, 8) + ')';
     log(who + ' was cut off by the computer\'s sleep, so it gets a carry-on note once it shows its prompt mark.');
@@ -80,7 +74,7 @@ function carryOn() {
 
 function look() {
   const now = Date.now();
-  if (now - lastLook > WAKE_GAP) { watchUntil = now + WAKE_WATCH; noted.clear(); log('The computer woke after ' + Math.round((now - lastLook) / 1000) + ' seconds, so the relay looks for sessions its sleep cut off.'); }
+  if (woke(lastLook, now, WAKE_GAP)) { watchUntil = now + WAKE_WATCH; noted.clear(); log('The computer woke after ' + Math.round((now - lastLook) / 1000) + ' seconds, so the relay looks for sessions its sleep cut off.'); }
   lastLook = now;
   settle();
   if (now < watchUntil) carryOn();

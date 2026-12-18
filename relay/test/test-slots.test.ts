@@ -110,6 +110,42 @@ test('a run that waits says who holds the slots and that a long wait is normal',
   assert.match(out, /a wait of many minutes is normal\. This run is not stuck/);
 });
 
+const holderScript = 'const p = require(' + JSON.stringify(path.join(import.meta.dirname, 'slots.js')) + ').slots({ dir: process.argv[1], size: Number(process.argv[2]) });'
+  + 'p.take().then(() => { console.log("held"); setInterval(() => {}, 1000); });';
+const startHolder = async (t, dir, size, cwd, extra = {}) => {
+  const holder = spawn(process.execPath, ['-e', holderScript, dir, String(size)], { cwd, env: runEnv(extra), stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(() => holder.kill('SIGKILL'));
+  await new Promise<any>((r) => holder.stdout.on('data', r));
+  return holder;
+};
+
+test('a wait line names each holder once, joined with "; ", one entry per pid', async (t) => {
+  const dir = tempDir(t), cwdA = tempDir(t), cwdB = tempDir(t);
+  const a = await startHolder(t, dir, 2, cwdA), b = await startHolder(t, dir, 2, cwdB);
+  const p = slots({ dir, size: 2 }); t.after(p.close);
+  const note = p.waitNote('x');
+  const entries = note.match(/Held by: (.*)\. Runs go first/)![1].split('; ');
+  assert.strictEqual(entries.length, 2, 'one entry per pid: ' + note);
+  assert.ok(entries.some((e) => e.startsWith(fs.realpathSync(cwdA)) && e.includes('pid ' + a.pid + ',')), note);
+  assert.ok(entries.some((e) => e.startsWith(fs.realpathSync(cwdB)) && e.includes('pid ' + b.pid + ',')), note);
+  fs.copyFileSync(path.join(dir, 'slot-0'), path.join(dir, 'slot-copy'));
+  fs.writeFileSync(path.join(dir, 'slot-1'), fs.readFileSync(path.join(dir, 'slot-0')));
+  assert.strictEqual(p.waitNote('x').match(/Held by: (.*)\. Runs go first/)![1].split('; ').length, 1, 'two slots of one pid make one entry');
+});
+
+test('a wait line from the slot gate shows the run\'s age, not the age of the file process that holds the slot', async (t) => {
+  const dir = tempDir(t), holderCwd = tempDir(t);
+  const holder = await startHolder(t, dir, 1, holderCwd, { TEST_RUN_STARTED: '1000' });
+  const env = { ...runEnv({ TEST_SLOTS: '1', TEST_SLOTS_DIR: dir }), NODE_TEST_CONTEXT: 'child-v8' };
+  const waiter = spawn(process.execPath, ['-e', 'import(' + JSON.stringify(pathToFileURL(path.join(import.meta.dirname, 'slot-gate.js')).href) + ')'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
+  t.after(() => waiter.kill('SIGKILL'));
+  let err = '';
+  waiter.stderr.on('data', (d) => { err += d; });
+  await until(() => /waiting for a test slot/.test(err), 'the gate to say it waits');
+  assert.ok(err.includes('pid ' + holder.pid + ', running '), err);
+  assert.ok(Number(err.match(/running (\d+)s/)![1]) > 1000, 'the holder file process is seconds old, the run started long ago: ' + err);
+});
+
 test('a slot file with only a pid, from an older run, shows no age', async (t) => {
   const dir = tempDir(t);
   const holder = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });

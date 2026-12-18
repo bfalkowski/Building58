@@ -17,6 +17,8 @@
     point:    { py: 0.94, lean: 0, hx: -0.05, hy: 0, sLx: 0.12, sLz: 0.2, eL: -0.45, sRx: -1.6, sRz: 0.04, eR: -0.12, hipL: 0, kL: 0, hipR: 0, kR: 0 },
     ready:    { py: 0.88, lean: 0.28, hx: -0.15, hy: 0, sLx: -0.45, sLz: 0.12, eL: -0.9, sRx: -0.7, sRz: 0.15, eR: -0.9, hipL: -0.35, kL: 0.45, hipR: -0.35, kR: 0.45 },
     wave:     { py: 0.52, lean: 0.0, hx: -0.1, hy: 0, sLx: 0.32, sLz: -0.31, eL: -1.41, sRx: -2.9, sRz: 0.35, eR: -0.45, hipL: -1.52, kL: 1.48, hipR: -1.52, kR: 1.48 },
+    waveStand: { py: 0.94, lean: 0.0, hx: -0.1, hy: 0, sLx: 0.04, sLz: 0.08, eL: -0.14, sRx: -2.9, sRz: 0.35, eR: -0.45, hipL: 0, kL: 0, hipR: 0, kR: 0 },
+    waveCouch: { py: 0.56, lean: -0.24, hx: 0.1, hy: 0, sLx: -0.62, sLz: -0.06, eL: -1.5, sRx: -2.9, sRz: 0.35, eR: -0.45, hipL: -1.5, kL: 1.5, hipR: -1.5, kR: 1.5 },
     behindBack: { py: 0.94, lean: 0.0, hx: -0.04, hy: 0, sLx: 0.42, sLz: 0.1, eL: -0.8, sRx: 0.42, sRz: 0.1, eR: -0.8, hipL: 0, kL: 0, hipR: 0, kR: 0 },
     lookOver: { py: 0.94, lean: 0.34, hx: 0.3, hy: 0, sLx: 0.42, sLz: 0.1, eL: -0.8, sRx: 0.42, sRz: 0.1, eR: -0.8, hipL: -0.06, kL: 0.1, hipR: -0.06, kR: 0.1 },
     fridge:   { py: 0.92, lean: 0.18, hx: 0.25, hy: 0, sLx: -0.9, sLz: 0.25, eL: -0.3, sRx: 0.05, sRz: 0.08, eR: -0.2, hipL: -0.1, kL: 0.15, hipR: -0.1, kR: 0.15 }
