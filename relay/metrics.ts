@@ -207,6 +207,11 @@ function notePm(channel, verdict) {
   save();
 }
 
+function noteCheckBy(who) {
+  store.pm.push({ at: Date.now(), checked: 0, held: 0, closed: 0, merged: 0, moved: 0, hoursSaved: 0, [who === 'code' ? 'byCode' : 'toPm']: 1 });
+  save();
+}
+
 function briefEvalReport() {
   try { return JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'pm-brief-eval.json'), 'utf8')); } catch (e) { return null; }
 }
@@ -263,4 +268,4 @@ function noteCheck(ticket, session, at, tokens, models) {
   return changed;
 }
 const asksOn = (ticket) => plan.asksOf(store, ticket);
-export { noteAsk, noteCheck, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteRefused, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };
+export { noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteRefused, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };

@@ -1,4 +1,7 @@
+// A wait for a PR whose Dev is not running, with review news the Dev was never told, becomes a bring-back for the news (newsBack): a Dev stopped to free a desk
+// is not a decision for the person, so the task waits for a desk and the Dev is told the news on resume. A hand-over (round limit, protected file) is never changed.
 // conflictWords words the conflict handover, its note and its jam: expired asks (no turn began) differ from asks that a turn ended on.
+// Autopilot does not start a low-priority Ready ticket approved over 14 days ago (approvedAt, else createdAt); heldBack says "approval is old" and a fresh approval clears it. Normal and high are not affected.
 // What Autopilot does next (relay/autopilot.ts). Plain functions with no side effects, so the tests
 // can load them without starting a relay.
 // A review counts only if its comment has a verdict line and words on what was checked. The verdict is
@@ -112,6 +115,12 @@ function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit?, noReview
   return { act: 'merge', why: 'Reviewed with no blocking findings, CI is green, and GitHub can merge it' + (exhibit ? ', and Exhibit says meets_policy.' : '.') };
 }
 
+const NEWS_WHY = 'There is review news its Dev was never told, and its Dev is not running, so Autopilot brings it back to tell it.';
+function newsBack(step: Step, { devGone, news }): Step {
+  if (!devGone || !news || step.act !== 'wait' || step.cond === 'body-empty') return step;
+  return { act: 'bring-back', for: 'news', cond: step.cond, why: NEWS_WHY };
+}
+
 const NO_CHECK_MS = 15 * 60 * 1000;
 function noCheckStep({ pr, rec, now }) {
   const clear = { noCheckHead: null, noCheckSince: null, reopenedHead: null };
@@ -191,7 +200,14 @@ function proposalWords(p, id) {
   if (p.action === 'close') return 'close ' + id + (p.commit ? ' as not needed (commit ' + String(p.commit).slice(0, 10) + ')' : '');
   return 'set the blockers of ' + id + ' to ' + (ids || 'none');
 }
-function heldBack(t, all) {
+const OLD_APPROVAL_DAYS = 14;
+function approvalOld(t, now = Date.now()) {
+  if (t.status !== 'ready' || t.priority !== 'low' || !approved(t)) return false;
+  const since = Date.parse(t.approvedAt || t.createdAt);
+  return Number.isFinite(since) && now - since > OLD_APPROVAL_DAYS * 86400000;
+}
+function heldBack(t, all, now = Date.now()) {
+  if (approvalOld(t, now)) return 'The approval is old: a low-priority ticket approved over ' + OLD_APPROVAL_DAYS + ' days ago needs a fresh yes. Nothing starts it by itself until you approve it again, or reject it.';
   if (t.proposal) return 'A proposal to ' + proposalWords(t.proposal, t.id) + ' waits on you. Nothing starts it by itself until you approve or decline it.';
   const after = ' Nothing starts it by itself until you clear the mark.';
   if (t.mark === 'hold') return 'On hold.' + after;
@@ -204,9 +220,9 @@ function heldBack(t, all) {
 const allowed = (t, only) => !only || only.includes(t.id) || (Array.isArray(t.labels) && t.labels.some((l) => only.includes(l)));
 const approved = (t) => ('approvedBy' in t ? t.approvedBy === 'you' : t.createdBy === 'you');
 const unsettled = (t, all) => (t.blockedBy || []).filter((id) => { const b = all.find((x) => x.id === id); return !b || b.status !== 'done'; });
-const startableOf = (all, hasTask, only) => boardOrder(all.filter((t) => t.status === 'ready' && t.repo && approved(t) && !unsettled(t, all).length && !heldBack(t, all) && !hasTask(t) && allowed(t, only)));
-function nextTicket(all, hasTask, only, prefer?) {
-  const startable = startableOf(all, hasTask, only);
+const startableOf = (all, hasTask, only, now = Date.now()) => boardOrder(all.filter((t) => t.status === 'ready' && t.repo && approved(t) && !unsettled(t, all).length && !heldBack(t, all, now) && !hasTask(t) && allowed(t, only)));
+function nextTicket(all, hasTask, only, prefer?, now = Date.now()) {
+  const startable = startableOf(all, hasTask, only, now);
   return (prefer && startable.find((t) => t.id === prefer)) || startable[0] || null;
 }
 function fixTicket(all, hasTask, only, fixes) {
@@ -299,4 +315,4 @@ const conflictWords = (expired, base, pr, at) => expired
     again: 'PR ' + pr + ' still conflicts with ' + base + ' after its Dev\'s turn ended, so its Dev was asked once more.',
     jam: 'Conflict dropped: the Dev did not merge ' + base + ' after two asks.' };
 
-export { conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, baseOf, noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };
+export { conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };

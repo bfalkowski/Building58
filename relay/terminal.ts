@@ -45,12 +45,14 @@ import * as files from './store.ts';
 import * as hook from './office-hook.ts';
 import { heldCommit } from './on-main.ts';
 import * as leadTired from './lead-tired.ts';
+import { briefHeld } from './brief-plan.ts';
 import * as actTime from './act-time.ts';
 import { replayOf } from './replay.ts';
 import * as link from './host-link.ts';
 import * as pause from './pause.ts';
 import * as sessionEnv from './session-env.ts';
 import * as skills from './skills.ts';
+import { settled } from './settled.ts';
 import * as deliveryModule from './delivery.ts';
 import * as autopilotModule from './autopilot.ts';
 import * as rulesModule from './rules.ts';
@@ -232,11 +234,10 @@ function tellNoLongerLead(channel, t) {
   delivery().save(channel, { key: NOT_LEAD_KEY(t), terminal: t.id, sessionId: t.sessionId, text: NO_LONGER_LEAD,
     on: (what, why) => { if (what !== 'delivered') console.log('A replaced Lead was not told it may no longer merge: ' + why); } });
 }
-const briefHeld = (t) => t.state !== 'idle' || (t.spoke && !t.hooked);
 const autopilotOn = (channel) => autopilotModule.isOn(channel);
 function briefLead(channel, t) {
   t.owesBrief = true;
-  delivery().save(channel, { key: BRIEF_KEY, to: 'lead', terminal: t.id, sessionId: t.sessionId, first: true, text: (leadBrief(import.meta.dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick') }) + skills.brief('lead') + rulesModule.brief()).trim(), on: (what, why) => {
+  delivery().save(channel, { key: BRIEF_KEY, to: 'lead', terminal: t.id, sessionId: t.sessionId, first: true, text: (leadBrief(import.meta.dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick'), doctor: !!config.get('doctor') }) + skills.brief('lead') + rulesModule.brief()).trim(), on: (what, why) => {
     t.owesBrief = false; saveSessions();
     if (t.refresh) advanceRefresh(t);
     if (what !== 'delivered') { console.error('The Lead was not briefed: ' + why); return; }
@@ -962,6 +963,7 @@ function typeInto(t, data) {
   if (/[\r\n]/.test(data)) t.spoke = true;
   t.typedAt = Date.now();
   noteTyping(t, data);
+  settled('typed:' + t.id);
   if (/[^\x1b]/.test(data.replace(X10_MOUSE, '').replace(ANSI, ''))) {
     t.keyedAt = Date.now();
     if (t.reviewOf) keepReviewer(t);

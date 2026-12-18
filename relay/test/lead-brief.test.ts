@@ -1,4 +1,5 @@
 // The Lead is chosen on purpose and told its job, through a real relay with a fake `claude`.
+// When its brief waits is decided in relay/brief-plan.ts and tested there. Here the hooks and input that feed it are wired.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import crypto from 'crypto';
@@ -365,4 +366,11 @@ test('the unstick prompt tells the Lead to send a kind with ticket.ts stuck, whi
   try {
     assert.match(require('../lead-check.ts').prompt([], 'x', 'office'), /ticket\.ts stuck and a --kind/);
   } finally { fake('config.ts', {}); }
+});
+
+test('the Lead\'s brief says the relay does the known unstick fixes only while the doctor is on', () => {
+  const { leadBrief } = require('../lead-brief.ts');
+  const brief = (doctor) => leadBrief('/r', { unstick: true, doctor });
+  assert.match(brief(true), /The relay's doctor is on and does these fixes by itself/);
+  assert.doesNotMatch(brief(false), /doctor/);
 });
