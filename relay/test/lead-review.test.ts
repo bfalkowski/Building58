@@ -189,7 +189,7 @@ test('while Autopilot is on the Lead starts a review with Let the Lead start rev
   t.after(R.stop);
   const { leadT, reviewersOf, stop, count, ask } = await office(R);
   const switchOn = async () => (await R.call('GET', '/settings')).body.settings.find((x) => x.name === 'leadReviews').value;
-  const autopilot = async (on) => (await R.call('POST', '/autopilot', on ? { on: true, only: 'T-999999' } : { on: false })).body.on;
+  const autopilot = async (on) => (await R.call('POST', '/autopilot', on ? { on: true, only: 'nothing-here' } : { on: false })).body.on;
 
   let r = await ask(PR, leadT);
   assert.strictEqual(r.status, 403, 'Autopilot off and the switch off');
