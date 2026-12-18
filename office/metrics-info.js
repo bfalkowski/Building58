@@ -316,7 +316,7 @@
     },
     'card:pm': {
       measures: 'How many tickets the PM checked, what it did with them (held, closed, merged, moved), and the hours of building it saved.',
-      counted: 'From the PM\'s verdicts that the relay keeps (notePm in relay/metrics.ts), added up by day. Today nothing writes a verdict, so the card says no data.',
+      counted: 'From the PM\'s verdicts that the relay keeps (notePm in relay/metrics.ts), added up by day. Today nothing writes a verdict. The line above the chart counts the checks before a start: those the relay answered itself (done on main, or a duplicate, relay/pm-check-plan.ts) against those it sent to the PM (noteCheckBy in relay/metrics.ts).',
       good: 'Many checked, and hours saved above zero.',
       bad: 'If the card stays empty, the PM verdicts are not being kept: this is a known gap and has its own ticket.'
     }

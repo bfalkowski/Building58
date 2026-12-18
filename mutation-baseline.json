@@ -99,6 +99,10 @@
     "made": 196,
     "caught": 131
   },
+  "relay/pm-check-plan.ts": {
+    "made": 148,
+    "caught": 117
+  },
   "relay/pm-sort-plan.ts": {
     "made": 33,
     "caught": 33
