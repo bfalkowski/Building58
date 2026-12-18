@@ -1,6 +1,6 @@
 // Connects the world to a relay so outside callers can send commands. Uses only window.run.
 // Off unless the page is opened with ?channel=<name>. It always talks to the relay that served
-// the page.
+// the page that served it. Its events (the stream, the Board) go to the page's scripts only once the page has loaded, in order, so a script that loads after it does not miss one (1809).
 (function () {
   'use strict';
   const params = new URLSearchParams(location.search);
@@ -38,7 +38,10 @@
 
   status('Relay: connecting', 'wait');
   const es = new window.RelayStream(url('/stream' + (document.getElementById('board') ? '?board=1' : '')));
-  const board = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }));
+  const waiting = [];
+  const send = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }));
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { for (const [name, detail] of waiting.splice(0)) send(name, detail); }, { once: true });
+  const board = (name, detail) => { if (document.readyState === 'loading') waiting.push([name, detail]); else send(name, detail); };
   es.addEventListener('hello', (m) => {
     status('Relay: ' + channel, 'on');
     let hello = {};
