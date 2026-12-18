@@ -8564,6 +8564,106 @@
             ],
             "additionalProperties": true
           },
+          "undone": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "workers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "worker": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "number"
+                    },
+                    "kinds": {
+                      "type": "object",
+                      "properties": {
+                        "move": {
+                          "type": "number"
+                        },
+                        "ticket": {
+                          "type": "number"
+                        },
+                        "restart": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "move",
+                        "ticket",
+                        "restart"
+                      ],
+                      "additionalProperties": true
+                    }
+                  },
+                  "required": [
+                    "worker",
+                    "count",
+                    "kinds"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "worker": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "move",
+                        "ticket",
+                        "restart"
+                      ]
+                    },
+                    "ticket": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "what": {
+                      "type": "string"
+                    },
+                    "undid": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "minutes": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "worker",
+                    "kind",
+                    "what",
+                    "undid",
+                    "at",
+                    "minutes"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "total",
+              "workers",
+              "items"
+            ],
+            "additionalProperties": true
+          },
           "findings": {
             "type": "object",
             "properties": {
@@ -10855,6 +10955,7 @@
           "desks",
           "load",
           "lead",
+          "undone",
           "skills",
           "findings",
           "spend",
