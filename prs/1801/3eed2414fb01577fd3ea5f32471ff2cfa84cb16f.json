@@ -1,0 +1,237 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "6719e6a95cc025d0232fe6bbc658d896b1de6e654d776f3b64039e8f1169640a"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1801,
+  "base": "2b788dd8e3768c1d841e39ef4a7c491e8abe241c",
+  "head": "3eed2414fb01577fd3ea5f32471ff2cfa84cb16f",
+  "classification": {
+    "kinds": [
+      "code",
+      "docs",
+      "needs-you",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 2511,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 2536,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 1335830
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "openapi",
+        "run": "bun install --frozen-lockfile --ignore-scripts && bun relay/test/run.js relay/test/openapi.test.ts"
+      },
+      "kinds": [
+        "docs"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/openapi/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 4212
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/browser/metrics.test.ts",
+          "relay/test/jams.test.ts",
+          "relay/test/needs-you-plan.test.ts",
+          "relay/test/worker-alive-plan.test.ts"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/browser/metrics.test.ts > Jams the relay fixed shows each worker and kind with a count for each of the last 7 days",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/browser/metrics.test.ts > every card of the Plain page is in the Lobby, on its floor, with its question, its Table button and its hover",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/browser/metrics.test.ts > the page loads in both looks with data and with none, and prints no console error",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/jams.test.ts > make keeps the worker of a relay fix and refuses a worker that is not one of the relay's",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/needs-you-plan.test.ts > the most urgent kind comes first, and every kind has a rule",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/browser/metrics.test.ts > New tickets per merged PR shows the tickets sessions filed against the PRs merged, and says so when none were filed (ticket 1646)",
+          "relay/test/browser/metrics.test.ts > Settings has the same choice, and the Metrics page follows it",
+          "relay/test/browser/metrics.test.ts > a download the relay refuses shows its message and saves no file",
+          "relay/test/browser/metrics.test.ts > a number shows on hover, and Table shows the same numbers as text",
+          "relay/test/browser/metrics.test.ts > on a narrow screen the Lobby does not scroll sideways",
+          "relay/test/browser/metrics.test.ts > on a narrow screen the page does not scroll sideways, in Light and in Dark",
+          "relay/test/browser/metrics.test.ts > the DORA panel shows the four measures, each with how it is counted, and says not enough data on an empty record",
+          "relay/test/browser/metrics.test.ts > the Go to bar jumps to a floor, and its downloads work",
+          "relay/test/browser/metrics.test.ts > the Improvements card draws a tile and a Table row for each ticket, with the numbers only for kept and no change, and a hint for not yet",
+          "relay/test/browser/metrics.test.ts > the Improvements card says the tickets could not be read when moves is null, and that none has a Moves line when it is empty",
+          "relay/test/browser/metrics.test.ts > the Improving card says only 3 days kept in the first week recorded, and prints no undefined or stray space",
+          "relay/test/browser/metrics.test.ts > the Lobby is the start, and Plain shows the cards as they were, with no dials and no floors",
+          "relay/test/browser/metrics.test.ts > the Lobby shows a dollar amount only in the two dollar cards, in a card or a Table",
+          "relay/test/browser/metrics.test.ts > the Lobby shows the station board, eight dials each with a number, a zone word and flip letters, and the Go to bar",
+          "relay/test/browser/metrics.test.ts > the Merges today dial takes its cap from the Merges a day setting, and uses 10 when the setting cannot be read",
+          "relay/test/browser/metrics.test.ts > the Tokens floor draws the cache and session cards in both looks from made-up spend, with no dollar amount outside the dollar cards",
+          "relay/test/browser/metrics.test.ts > the choice of look survives a reload, as Light and Dark do",
+          "relay/test/browser/metrics.test.ts > the failure modes card shows each count as a share of the day's Dev sessions, and its Table the sessions and times",
+          "relay/test/browser/metrics.test.ts > the range switch asks again, and the downloads give the same numbers as CSV and JSON",
+          "relay/test/browser/metrics.test.ts > the room page links to Metrics with its channel, and the page reads the room with the key the room page kept",
+          "relay/test/browser/metrics.test.ts > the wakes card lists each group of prompts with its turns and steps, and each session with its contexts",
+          "relay/test/browser/metrics.test.ts > with data, each of the 12 charts draws, with a legend where it has more than one series",
+          "relay/test/browser/metrics.test.ts > with fewer than three Updates kept, each DORA tile says not enough data",
+          "relay/test/browser/metrics.test.ts > with no data, every chart says No data yet",
+          "relay/test/jams.test.ts > a jam posted with the person's key is kept and listed, a session's token gets 403, an unknown kind gets 400, and Stalls by kind counts it",
+          "relay/test/jams.test.ts > each jam kind from the stall analysis is kept, and Stalls by kind counts it under its own name",
+          "relay/test/jams.test.ts > make keeps a jam, refuses a bad one, and keeps nothing older than 90 days",
+          "relay/test/jams.test.ts > record keeps a hand-over by autopilot for each reason, and keeps the jam without a bad ticket or pr",
+          "relay/test/needs-you-plan.test.ts > Ready with more than 100 tickets: one line with the days of work from 7 days of merges, gone at 100",
+          "relay/test/needs-you-plan.test.ts > Triage with 20 or more tickets: one line with the count in place of the triage line, gone at 19",
+          "relay/test/needs-you-plan.test.ts > a Dev that stopped with no PR: prompt it",
+          "relay/test/needs-you-plan.test.ts > a GitHub write that failed: one line for the issue, with GitHub's message and the next try, after the desks",
+          "relay/test/needs-you-plan.test.ts > a PR Autopilot handed over stays a decision after review news moves its task out of Waiting on you",
+          "relay/test/needs-you-plan.test.ts > a PR Autopilot handed over: decide on it, with its reason",
+          "relay/test/needs-you-plan.test.ts > a PR handed over because no review can start offers Get a review",
+          "relay/test/needs-you-plan.test.ts > a PR merged on GitHub gives a Done line, and one closed with no merge gives a line with no Done",
+          "relay/test/needs-you-plan.test.ts > a PR only the person may merge: merge it",
+          "relay/test/needs-you-plan.test.ts > a PR whose automatic review could not start: get a review, with the reason (T-350)",
+          "relay/test/needs-you-plan.test.ts > a change failure gives one incident line, with the id it keeps when dismissed",
+          "relay/test/needs-you-plan.test.ts > a hand-over whose Dev says a finding is a bug offers Fix it, and no other hand-over does",
+          "relay/test/needs-you-plan.test.ts > a handed-over PR that merged or closed on GitHub is no decision, with its card still in Changes requested",
+          "relay/test/needs-you-plan.test.ts > a handed-over verdict line is left out while a review of the newer commit runs",
+          "relay/test/needs-you-plan.test.ts > a held change to the relay's own code asks the person at once, with the files (relay/setup-files.ts)",
+          "relay/test/needs-you-plan.test.ts > a merge verdict does not say merge while the PR's latest commit is not known",
+          "relay/test/needs-you-plan.test.ts > a merge verdict does not say merge while the pipeline runs or fails",
+          "relay/test/needs-you-plan.test.ts > a posted fix verdict after the hand-over, with its Dev running: move the card, the Dev fixes it",
+          "relay/test/needs-you-plan.test.ts > a posted fix verdict after the hand-over, with its Dev stopped: bring the Dev back to fix it",
+          "relay/test/needs-you-plan.test.ts > a posted merge verdict after the hand-over: merge the PR, unless newer commits need a review",
+          "relay/test/needs-you-plan.test.ts > a push the push hold refused: look at the PR, with a Fix it that lifts the hold, ahead of the hand-over",
+          "relay/test/needs-you-plan.test.ts > a relay behind main says what it runs and how far behind, and a relay that is not behind says nothing",
+          "relay/test/needs-you-plan.test.ts > a saved message that has waited long for a running session: open that session, with why",
+          "relay/test/needs-you-plan.test.ts > a session that asks for permission: approve it, at its seat",
+          "relay/test/needs-you-plan.test.ts > a session that waits on an answer, or shows a question on its screen: answer it",
+          "relay/test/needs-you-plan.test.ts > a session the relay told something that did not start: open it",
+          "relay/test/needs-you-plan.test.ts > a task in Waiting on you: look at it, with the note that put it there",
+          "relay/test/needs-you-plan.test.ts > a task whose checkout holds iCloud copies: name them, with a Move them away button",
+          "relay/test/needs-you-plan.test.ts > a task whose session ended before a PR: bring it back",
+          "relay/test/needs-you-plan.test.ts > another relay on the room's state folder: stop it, with its Stop button, before anything else",
+          "relay/test/needs-you-plan.test.ts > no item twice for the same cause",
+          "relay/test/needs-you-plan.test.ts > notes signed with another key give one line that names the fix",
+          "relay/test/needs-you-plan.test.ts > nothing needs the person: the list is empty",
+          "relay/test/needs-you-plan.test.ts > reviews wait for a desk and the relay may stop no session: one line names the wait, after the questions",
+          "relay/test/needs-you-plan.test.ts > text from a session is cleaned to one line",
+          "relay/test/needs-you-plan.test.ts > the kinds that are high are set in code (relay/needs-alert.ts pushes them), and each other kind is normal or low",
+          "relay/test/needs-you-plan.test.ts > tickets in Triage: one line, naming the ticket when one waits, a count when several do, linked to the Board",
+          "relay/test/needs-you-plan.test.ts > with no review after the hand-over, the line keeps Autopilot's reason"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1329719
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]ts$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 763
+    }
+  ],
+  "verdict": "meets_policy",
+  "gaps": [],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 4,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-18T09:54:04.373Z"
+}
