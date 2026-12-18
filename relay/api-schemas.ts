@@ -7,6 +7,7 @@
 // checks against the schema. Keys are a method and a path under /channels/{channel}.
 
 import * as metricsPlanModule from './metrics-plan.ts';
+import * as workerAlivePlanModule from './worker-alive-plan.ts';
 const S = (extra?) => Object.assign({ type: 'string' }, extra);
 const N = (extra?) => Object.assign({ type: 'number' }, extra);
 const B = { type: 'boolean' };
@@ -163,9 +164,10 @@ const SCHEMAS = {
     fix: S({ minLength: 1, maxLength: 200, description: 'One line: what fixed it.' }),
     by: S({ maxLength: 40, description: 'Optional: who fixed it. you by default. The Lead\'s token always writes Lead.' }),
     outcome: S({ enum: ['fixed', 'passed', 'seen'], description: 'Optional: fixed by default.' }),
-    blocked: N({ description: 'Optional: how many PRs a shared failure channel blocked.' })
+    blocked: N({ description: 'Optional: how many PRs a shared failure channel blocked.' }),
+    worker: S({ enum: Object.keys(workerAlivePlanModule.WORKERS), description: 'Optional: the relay worker that fixed it, for a jam by the relay.' })
   }, ['kind', 'fix'], { examples: [{ kind: 'no-first-review', ticket: 'T-5', since: '2026-11-24T10:00:00.000Z', fix: 'Pressed Get a review.', by: 'you' }] }),
-  Jam: obj({ at: S(), kind: S(), ticket: orNull(S()), pr: orNull(S()), since: orNull(S()), fix: S(), by: S(), outcome: S({ enum: ['fixed', 'passed', 'seen'] }), blocked: N() }, ['at', 'kind', 'fix', 'by']),
+  Jam: obj({ at: S(), kind: S(), ticket: orNull(S()), pr: orNull(S()), since: orNull(S()), fix: S(), by: S(), outcome: S({ enum: ['fixed', 'passed', 'seen'] }), blocked: N(), worker: S({ enum: Object.keys(workerAlivePlanModule.WORKERS) }) }, ['at', 'kind', 'fix', 'by']),
   JamOne: okWith({ jam: ref('Jam') }, ['jam']),
   JamList: okWith({ range: S({ enum: ['1d', '7d', '30d'] }), keptDays: N(), kinds: { type: 'object' }, jams: list(ref('Jam')) }, ['range', 'jams']),
   NewLesson: obj({
@@ -207,6 +209,7 @@ const SCHEMAS = {
     rounds: obj({ prs: list(obj({ rounds: S(), count: N() }, ['rounds', 'count'])) }, ['prs']),
     desks: obj({ points: list(obj({ at: S(), working: N(), idle: N(), waiting: N(), stuck: N(), free: N() }, ['at'])) }, ['points']),
     load: obj({ points: list(obj({ at: S(), cpu: N(), memoryMb: N(), limitMb: N(), programMb: orNull(N()), cacheMb: orNull(N()), killed: B }, ['at'])), delay: obj({ points: list(obj({ at: S(), delayMs: N() }, ['at', 'delayMs'])) }, ['points']) }, ['points', 'delay']),
+    relayFixed: obj({ days: list(S()), rows: list(obj({ worker: S(), workerLabel: S(), kind: S(), label: S(), days: list(N()), total: N() }, ['worker', 'workerLabel', 'kind', 'label', 'days', 'total'])) }, ['days', 'rows']),
     lead: obj({
       available: B,
       timeToAct: obj({ count: N(), medianMinutes: orNull(N()), slowest: list(obj({ ticket: orNull(S()), pr: orNull(S()), kind: S(), minutes: N() }, ['kind', 'minutes'])) }, ['count', 'slowest']),

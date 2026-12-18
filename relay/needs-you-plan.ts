@@ -76,6 +76,8 @@
 //                room merge goes wrong is on, for 3 days or until dismissed (relay/rollback-signals.ts)
 //   incident     a change failure (a rollback, a merged revert PR, or main red over an hour): what happened, and that a
 //                review is under way, for 3 days or until dismissed (relay/incidents.ts)
+//   worker-broken a kind of jam that a person fixed by hand in the last 7 days while the relay worker that covers it fixed none:
+//                "this worker may be broken" (relay/worker-alive-plan.ts)
 //   undone       a person undid an action of the relay, Autopilot or the Lead within 24 hours of it (a task it moved and the person moved back, a ticket
 //                it rejected or closed as a duplicate and the person brought back, a Dev it restarted and the person stopped): the action and who
 //                undid it, for 3 days or until dismissed (relay/undone-plan.ts)
@@ -116,7 +118,7 @@ const SEVERITY = {
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'incident', 'undone', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'incident', 'worker-broken', 'undone', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -281,6 +283,9 @@ function listOf(input) {
   }
   for (const n of (input && input.incidents) || []) {
     if (n && n.id && n.line) items.push({ kind: 'incident', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 300), link: {}, id: oneLine(n.id, 200) });
+  }
+  for (const n of (input && input.brokenWorkers) || []) {
+    if (n && n.id && n.line) items.push({ kind: 'worker-broken', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 400), link: {}, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.undone) || []) {
     if (n && n.id && n.line) items.push({ kind: 'undone', who: oneLine(n.worker, 40) || 'the relay', terminal: null, task: n.task || null, ticket: n.ticket || null, pr: null, line: oneLine(n.line, 400), link: n.ticket ? { ticket: String(n.ticket) } : {}, id: oneLine(n.id, 200) });

@@ -478,7 +478,7 @@ async function handBackWhenPushed(channel, task, rec) {
   const why = 'the PR\'s head ' + String(pr.headRefOid || '').slice(0, 7) + ' now holds the commits of its Dev\'s checkout';
   tasks.setState(channel, task, (s && s.from) || 'in_review', BY, 'Autopilot: ' + why + ', so the task is back.');
   note(channel, (task.ticket || 'Task ' + task.id) + ' is back from Waiting on you: ' + why + '.');
-  jams.record(channel, { kind: 'handed-over', ticket: task.ticket || undefined, pr: task.pr, since, fix: 'Handed over for commits not pushed, which the Dev pushed after: Autopilot now waits ' + Math.round(LEFT_OUT_GRACE_MS() / 60000) + ' minutes first.', by: 'the relay' });
+  jams.record(channel, { kind: 'handed-over', ticket: task.ticket || undefined, pr: task.pr, since, fix: 'Handed over for commits not pushed, which the Dev pushed after: Autopilot now waits ' + Math.round(LEFT_OUT_GRACE_MS() / 60000) + ' minutes first.', by: 'the relay', worker: 'autopilot' });
 }
 async function handBackWhenClear(channel, task) {
   const rec = task.pr && chOf(channel).prs[task.pr];
@@ -874,7 +874,7 @@ function restarted(channel, task, rec, reason) {
   rec.devRestarts = (rec.devRestarts || []).concat({ reason: oneLine(reason, 300), at: new Date().toISOString() }); save();
   const v = latest(rec), w = task.owner && terminal.find(channel, task.owner.terminal);
   if (w) delivery.save(channel, { key: RESTART_KEY(task), terminal: w.id, sessionId: w.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text: devGone.restartText({ pr: task.pr, review: v && postOf(channel, v) || null, reason, n: rec.devRestarts.length }) + ' Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' });
-  jams.record(channel, { kind: 'dev-idle', ticket: task.ticket || undefined, pr: task.pr, fix: oneLine('Brought the Dev back for the ' + (rec.devRestarts.length === 1 ? 'first' : 'second') + ' restart: ' + reason, 200), by: 'the relay' });
+  jams.record(channel, { kind: 'dev-idle', ticket: task.ticket || undefined, pr: task.pr, fix: oneLine('Brought the Dev back for the ' + (rec.devRestarts.length === 1 ? 'first' : 'second') + ' restart: ' + reason, 200), by: 'the relay', worker: 'autopilot' });
 }
 function restartStalled(channel, task, rec, reason) {
   if (devGone.step({ pr: true, commits: null, dirty: null, restarts: rec.devRestarts || [] }).act !== 'bring-back') return false;
@@ -1177,7 +1177,7 @@ async function startOver(channel, task, own) {
     const [status, out]: any = await tasks.discard(channel, task);
     if (status >= 400) { worked.set(own, 'work'); note(channel, (task.ticket || 'Task ' + task.id) + ': could not start over: ' + out.message); return; }
     c.freshStarts[task.ticket] = fresh + 1; worked.delete(own);
-    jams.record(channel, { kind: 'dev-idle', ticket: task.ticket, fix: 'Its Dev ended with no commit and no PR, so the ticket went back to Ready, first of its priority, and the task ended.', by: 'the relay' });
+    jams.record(channel, { kind: 'dev-idle', ticket: task.ticket, fix: 'Its Dev ended with no commit and no PR, so the ticket went back to Ready, first of its priority, and the task ended.', by: 'the relay', worker: 'autopilot' });
     note(channel, task.ticket + ': its Dev ended with no work, so Autopilot put the ticket back in Ready to start again.');
   } catch (e) { worked.set(own, 'work'); } finally { lookedAt.delete(own); }
 }
@@ -1353,7 +1353,7 @@ function tellRedCi(channel, task) {
   const lift = pushHold.untoldLift(task);
   if (!lift) return;
   delivery.save(channel, { key: 'red-ci-lift ' + task.pr, terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text: pushHold.RED_CI_TEXT + ' PR: ' + task.pr });
-  if (!jams.record(channel, { kind: 'push-hold-red-ci', ticket: task.ticket || undefined, pr: task.pr, since: lift.at, fix: 'CI went red after a merge verdict, so the push hold was lifted for the fix.', by: 'the relay' })) return;
+  if (!jams.record(channel, { kind: 'push-hold-red-ci', ticket: task.ticket || undefined, pr: task.pr, since: lift.at, fix: 'CI went red after a merge verdict, so the push hold was lifted for the fix.', by: 'the relay', worker: 'autopilot' })) return;
   pushHold.markLiftTold(task);
 }
 function logRefusals() {
@@ -1363,7 +1363,7 @@ function logRefusals() {
       let got;
       try { got = pushHold.refusalsOf(task); } catch (e) { continue; }
       if (got.list.length <= got.seen) continue;
-      const logged = got.list.slice(got.seen).filter((x) => !x.allowed).every((r) => jams.record(channel, { kind: 'push-refused', ticket: task.ticket || undefined, pr: task.pr, since: r.at, fix: oneLine('Push refused: ' + r.why, 200), by: 'the relay' }));
+      const logged = got.list.slice(got.seen).filter((x) => !x.allowed).every((r) => jams.record(channel, { kind: 'push-refused', ticket: task.ticket || undefined, pr: task.pr, since: r.at, fix: oneLine('Push refused: ' + r.why, 200), by: 'the relay', worker: 'autopilot' }));
       if (!logged) continue;
       try { pushHold.markSeen(task, got.list.length); } catch (e) { if (ctx) ctx.log('Could not note the refused pushes of ' + task.worktree + ': ' + e.message); }
     }
