@@ -298,7 +298,8 @@ const lobby = (o, p) => p.page.goto(address(o));
 const ids = (p) => p.page.evaluate(() => [...document.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart));
 
 pageTest('Jams the relay fixed shows each worker and kind with a count for each of the last 7 days', () => full, async (p) => {
-  await p.page.waitForSelector('body[data-look="lobby"][data-drawn="7d"]');
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
   await p.page.click('#chart-relay-fixed .tbl-btn');
   const rows = await p.page.evaluate(() => [...document.querySelectorAll('#chart-relay-fixed table.data tr')].map((r) => [...r.children].map((c) => c.textContent)));
   assert.strictEqual(rows[0].length, 10);
