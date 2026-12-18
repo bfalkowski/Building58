@@ -1053,6 +1053,14 @@ async function maybeStart(channel) {
     if (queued.length) { c.idle = 'Waiting for the review of PR ' + number(queued[0]) + ' to start: it goes first.'; return; }
     const check = pmCheck.consult(channel, next, all);
     if (check.wait) { c.idle = check.wait; return; }
+    if (check.hold) {
+      const held = await tickets.holdByRelay(channel, next, check.hold);
+      if (!held.ok) { pmCheck.holdFailed(channel, next.id); c.idle = 'The relay could not hold ' + next.id + ' (' + check.hold.answer + '), so the PM checks it.'; return; }
+      pmCheck.heldByCode(channel, next.id);
+      c.idle = null;
+      note(channel, next.id + ' is held and does not start: ' + check.hold.why + (held.did === 'carried out' ? ' PM trust is Close and merge, so the relay carried it out.' : ' A proposal waits for the person.'));
+      return;
+    }
     if (check.first) { c.idle = null; note(channel, check.said); return; }
     if (check.said) note(channel, check.said);
     const wasWaiting = /^Waiting for a free desk/.test(c.idle || '');

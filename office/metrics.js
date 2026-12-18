@@ -665,6 +665,11 @@
     var c = card('pm', 'PM', 'Tickets the PM checked, and the hours of building its holds, closes and merges saved.', true);
     if (!d.pm.available) return empty(c, 'No data yet. This fills in once the PM keeps its verdicts.');
     var days = d.pm.days, names = ['Held', 'Closed', 'Merged', 'Moved'], keys = ['held', 'closed', 'merged', 'moved'];
+    var ck = d.pm.checks;
+    var split = document.createElement('p');
+    split.className = 'sub';
+    split.textContent = 'Checks before a start: ' + ck.byCode + ' answered by code, ' + ck.toPm + ' sent to the PM.';
+    c.appendChild(split);
     legend(c, names);
     var series = keys.map(function (k, i) { return { name: names[i], vals: days.map(function (x) { return x[k]; }) }; });
     stackedBars(c, days.map(function (x) { return dayText(x.day); }), series, String, { whole: true, extra: function (i) { return [{ k: 'Checked', v: String(days[i].checked) }, { k: 'Saved', v: hoursText(days[i].hoursSaved) }]; } });

@@ -621,6 +621,27 @@ async function propose(channel, ticket, body, agent) {
     return [200, { ok: true, message, ticket: await view(channel, changed, all.map((t) => (t.id === now.id ? changed : t))) }];
   });
 }
+async function holdByRelay(channel, ticket, hold) {
+  const made = await inTurn(channel, async () => {
+    const all = await listAll(channel);
+    const now = all.find((t) => t.id === ticket.id) || ticket;
+    if (!ORDERABLE.includes(starting.has(channel + '/' + now.id) ? 'starting' : now.status) || now.proposal) return null;
+    const { proposal, error } = proposalFrom({ action: hold.action, ids: hold.ids, why: hold.why });
+    if (error || proposalProblem(now, proposal, all)) return null;
+    Object.assign(proposal, { by: 'relay', at: new Date().toISOString() });
+    await store.update(channel, now.id, { proposal });
+    history.add(channel, now, { stage: 'proposal', by: 'relay', action: proposal.action, ids: proposal.ids, why: proposal.why || null });
+    jamsModule.record(channel, { kind: 'pm-check-held', ticket: now.id, fix: oneLine('The relay held it before the PM check, with no PM turn: ' + proposal.why, 200), by: 'the relay' });
+    return now;
+  });
+  if (!made) return { ok: false, did: null };
+  await addNote(channel, made, { text: 'The relay checked this before the PM and holds it: ' + hold.why + ' A proposal to ' + proposalWords(hold, made.id) + ' waits for the person.' }, RELAYER);
+  if (trust.level() < trust.MERGE) return { ok: true, did: 'proposed' };
+  const decided = await decide(channel, made, { decision: 'approve' }, 'relay');
+  if (!decided[1].ok) return { ok: true, did: 'proposed' };
+  await addNote(channel, made, { text: 'PM trust is Close and merge, so the relay carried it out. To bring it back, move it to Triage.' }, RELAYER);
+  return { ok: true, did: 'carried out' };
+}
 function decide(channel, ticket, body, by = 'you') {
   const decision = String((body && body.decision) || '');
   if (!['approve', 'decline'].includes(decision)) return [400, { ok: false, error: 'bad_param', message: '"decision" is approve or decline.' }];
@@ -1159,5 +1180,5 @@ async function noteAsRelay(channel, id, text) {
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
 const storeName = store.name;
-export { storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { holdByRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });
