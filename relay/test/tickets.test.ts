@@ -849,9 +849,9 @@ for (const [name, store] of [['local', ''], ['github', path.join(import.meta.dir
     // A session files with labels there are, and cannot add one.
     assert.match(cli('create', 'Another flaky test', '--label', 'flaky', '--priority', 'normal', '--kind', 'feature', '--body', 'Fix it'), /Filed:/);
     const fromCli = (await R.call('GET', '/tickets')).body.tickets.find((x) => x.title === 'Another flaky test');
-    assert.deepStrictEqual(fromCli.labels, ['flaky']);
-    assert.match(cli('list'), /Another flaky test {2}\(kind feature\) {2}\(labels flaky\)/);
-    assert.match(cli('labels'), /^flaky\ntests\n$/);
+    assert.deepStrictEqual(fromCli.labels, ['flaky', 'dev']);
+    assert.match(cli('list'), /Another flaky test {2}\(kind feature\) {2}\(labels flaky, dev\)/);
+    assert.match(cli('labels'), /^dev\nflaky\ntests\n$/);
     assert.throws(() => cli('create', 'A chore', '--label', 'chore', '--priority', 'normal', '--kind', 'feature', '--body', 'Tidy'), /Only the person adds a new label/);
     assert.throws(() => cli('create', 'A manager note', '--label', 'manager', '--priority', 'normal', '--kind', 'feature', '--body', 'Look'), /Only the person adds a new label/, 'the manager\'s own label is not open to a session');
 
@@ -861,7 +861,7 @@ for (const [name, store] of [['local', ''], ['github', path.join(import.meta.dir
     assert.strictEqual(changed.status, 200, JSON.stringify(changed.body));
     assert.deepStrictEqual(changed.body.ticket.labels, ['ci', 'flaky'], 'the list given replaces the one there');
     assert.deepStrictEqual((await R.call('GET', '/tickets/' + flaky.id)).body.ticket.labels, ['ci', 'flaky'], 'the store kept them');
-    assert.deepStrictEqual((await R.call('GET', '/tickets')).body.labels, ['ci', 'flaky'], 'a label no ticket has goes from the list');
+    assert.deepStrictEqual((await R.call('GET', '/tickets')).body.labels, ['ci', 'dev', 'flaky'], 'a label no ticket has goes from the list');
     assert.strictEqual((await R.call('POST', '/tickets/' + flaky.id + '/edit', {})).body.error, 'bad_param');
     const cleared = await R.call('POST', '/tickets/' + fromCli.id + '/edit', { labels: [] });
     assert.deepStrictEqual(cleared.body.ticket.labels, [], '[] takes them away');
