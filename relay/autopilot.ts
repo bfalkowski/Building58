@@ -3,6 +3,7 @@
 //
 // While the room is paused (relay/pause.ts) a look does nothing but say so in its idle line: no start, no
 // merge, no hand-over. Autopilot's own on and off state is not changed, and it carries on when the room resumes.
+// With RELAY_TEST_SETTLED=1 each tick, on or off and even one that ends in an error, ends by printing SETTLED tick:autopilot (relay/settled.ts), so a test waits for a tick and does not poll.
 //
 // While it is on, every RELAY_AUTOPILOT_TICK_MS (20 seconds):
 //   0. A task the person started gets only its Dev back, for a fix or a conflict (lookAtPersons), never a merge or a move.
@@ -142,6 +143,7 @@ import * as pmCheck from './pm-check.ts';
 import * as jams from './jams.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
+import { settled } from './settled.ts';
 const AT_ONCE = () => config.get('autopilotAtOnce');
 const MAX_ROUNDS = () => config.get('maxAutoReviews'), MAX_MERGES_A_DAY = () => config.get('autopilotMerges'), MAIN_MERGES = () => config.get('autopilotMainMerges');
 const NOTES_KEPT = 30;
@@ -522,7 +524,7 @@ async function tick() {
     for (const channel of Object.keys(store)) settleGates(channel);
     await findLatePosts();
     for (const channel of Object.keys(store)) if (isOn(channel)) await look(channel);
-  } catch (e) { if (ctx) ctx.log('Autopilot: ' + e.message); } finally { ticking = false; }
+  } catch (e) { if (ctx) ctx.log('Autopilot: ' + e.message); } finally { ticking = false; settled('tick:autopilot'); }
 }
 async function look(channel) {
   const c = chOf(channel);
