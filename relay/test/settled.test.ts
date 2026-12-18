@@ -39,3 +39,18 @@ test('with RELAY_TEST_SETTLED off the relay prints no settled line', async (t) =
   assert.match(on.output(), /^SETTLED hook:Stop$/m);
   assert.doesNotMatch(off.output(), /SETTLED/);
 });
+
+test('with Autopilot on the relay says each finished tick, and settledUntil waits for a state across ticks and fails naming the event', async (t) => {
+  const R = await relay({ RELAY_AUTOPILOT_TICK_MS: '200' });
+  t.after(() => R.stop());
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
+  await R.settled('tick:autopilot');
+  const ticks = () => (R.output().match(/^SETTLED tick:autopilot$/gm) || []).length;
+  const before = ticks();
+  await R.settled('tick:autopilot', { fresh: true });
+  await R.settled('tick:autopilot', { fresh: true });
+  assert.ok(ticks() >= before + 2, 'two more ticks after the wait began');
+  const on = await R.settledUntil('tick:autopilot', async () => (await R.call('GET', '/autopilot')).body.on === true, 'Autopilot to say it is on');
+  assert.strictEqual(on, true);
+  await assert.rejects(R.settledUntil('hook:SessionEnd', async () => false, 'a state that never comes', { limit: 300 }), /hook:SessionEnd/);
+});
