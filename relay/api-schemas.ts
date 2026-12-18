@@ -215,6 +215,7 @@ const SCHEMAS = {
       neverActed: obj({ total: N(), kinds: list(obj({ kind: S(), label: S(), count: N() }, ['kind', 'count'])) }, ['total', 'kinds']),
       failures: obj({ channels: N(), prsBlocked: N(), medianHours: orNull(N()) }, ['channels', 'prsBlocked'])
     }, ['available', 'timeToAct', 'fixed', 'passed', 'neverActed', 'failures']),
+    undone: obj({ total: N(), workers: list(obj({ worker: S(), count: N(), kinds: obj({ move: N(), ticket: N(), restart: N() }, ['move', 'ticket', 'restart']) }, ['worker', 'count', 'kinds'])), items: list(obj({ worker: S(), kind: S({ enum: ['move', 'ticket', 'restart'] }), ticket: orNull(S()), what: S(), undid: S(), at: S(), minutes: N() }, ['worker', 'kind', 'what', 'undid', 'at', 'minutes'])) }, ['total', 'workers', 'items']),
     findings: obj({ total: N(), fixNowShare: orNull(N()), labels: list({ type: 'object' }), days: list({ type: 'object' }), files: list({ type: 'object' }) }, ['total', 'labels', 'days', 'files']),
     skills: obj({ roles: { type: 'object' }, calls: N(), sessions: N(), selfReview: obj({ prs: N(), without: N(), share: orNull(N()) }, ['prs', 'without', 'share']), names: { type: 'object' }, verifyOwed: obj({ sessions: N(), owed: N(), ran: N() }, ['sessions', 'owed', 'ran']), starts: { type: 'object' } }, ['roles', 'calls', 'sessions', 'selfReview', 'names', 'verifyOwed', 'starts']),
     spend: obj({ estimate: B, prices: obj({ version: N(), checked: S(), label: S() }), roles: obj(Object.fromEntries(SPEND_ROLE_NAMES.map((r) => [r, SPEND_ROLE])), SPEND_ROLE_NAMES), tokens: N(), cost: SPEND_COST, costMerged: SPEND_COST, usdPerMerged: orNull(N()), noTicket: obj({ tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() }, ['tokens', 'input', 'cacheWrite', 'cacheRead', 'output']), days: list(SPEND_DAY), biggest: list(obj({ role: S(), ticket: orNull(S()), turns: N(), tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() }, ['role', 'ticket', 'turns', 'tokens', 'input', 'cacheWrite', 'cacheRead', 'output'])), mergedTickets: N(), tokensPerMerged: orNull(N()) }, ['estimate', 'roles', 'tokens', 'noTicket', 'days', 'biggest']),
@@ -246,7 +247,7 @@ const SCHEMAS = {
       restarts: list(obj({ at: S(), cause: S({ enum: ['oom', 'restart', 'unknown'] }) }, ['at', 'cause']))
     }, ['memory', 'processes', 'groups', 'high', 'uptime', 'host', 'restarts']),
     briefEval: obj({ available: B, on: orNull(S()), passed: orNull(N()), total: orNull(N()), score: orNull(N()) }, ['available'])
-  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'skills', 'findings', 'spend', 'wakes', 'refused', 'newTickets', 'leftovers', 'traces', 'pm', 'health', 'briefEval', 'dora', 'improving', 'moves']),
+  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'undone', 'skills', 'findings', 'spend', 'wakes', 'refused', 'newTickets', 'leftovers', 'traces', 'pm', 'health', 'briefEval', 'dora', 'improving', 'moves']),
   Command: obj({
     action: S({ minLength: 1, description: 'A command of the world, such as say or idle. GET /channels/{channel} lists them as unknown_action does.' }),
     wait: { type: ['boolean', 'string'], description: 'false sends it and answers at once with its id.' },

@@ -314,6 +314,12 @@
       good: 'Most jams fixed by the Lead, a short time to act, and few passed or never acted on.',
       bad: 'Passed or never acted on shows the kinds the Lead cannot fix. File a ticket for the top kind, or change the setting that stops it.'
     },
+    'card:undone': {
+      measures: 'How many actions of the relay, Autopilot or the Lead a person put back within 24 hours, by worker.',
+      counted: 'From the histories the relay keeps (relay/undone-plan.ts): a task a worker moved and you moved back to the state it came from, a ticket a worker rejected or closed as a duplicate and you brought out of Rejected, and a Dev a worker restarted and you stopped. Only a change of yours within 24 hours counts, and only before the worker acted on it again. Each one also shows on Needs you for 3 days, with the action and who undid it.',
+      good: 'None. Each one is a worker that did something you did not want.',
+      bad: 'A worker with many is acting where it should not. Read its lines, and file a ticket for the check that would have stopped the action.'
+    },
     'card:pm': {
       measures: 'How many tickets the PM checked, what it did with them (held, closed, merged, moved), and the hours of building it saved.',
       counted: 'From the PM\'s verdicts that the relay keeps (notePm in relay/metrics.ts), added up by day. Today nothing writes a verdict. The line above the chart counts the checks before a start: those the relay answered itself (done on main, or a duplicate, relay/pm-check-plan.ts) against those it sent to the PM (noteCheckBy in relay/metrics.ts).',
