@@ -76,7 +76,7 @@ test('at level 5 the Lead keeps stops and moving merged tasks to Done, and nothi
   const ready = (await R.call('POST', '/tickets', { title: 'Approved by the person', repo })).body.ticket;
   assert.deepStrictEqual([filed.status, ready.status], ['triage', 'ready']);
 
-  const ap = await R.call('POST', '/autopilot', { on: true, only: 'T-999999' });
+  const ap = await R.call('POST', '/autopilot', { on: true, only: 'nothing-here' });
   assert.strictEqual(ap.body.on, true, JSON.stringify(ap.body));
 
   await t.test('the Lead is briefed again, with the three rights', async () => {
