@@ -51,3 +51,10 @@ test('the strict setting is read from the branch protection, and a refused read 
   assert.strictEqual(rule.strictOf('not json').strict, false);
   assert.match(rule.strictOf('not json').why, /off/);
 });
+
+test('another PR updating with main holds the turn, and a PR that is gone or is the same one does not', () => {
+  assert.strictEqual(plan.updateTurnOf({ updating: 'pr-1', me: 'pr-2', open: ['pr-1', 'pr-2'] }), 'pr-1');
+  assert.strictEqual(plan.updateTurnOf({ updating: 'pr-1', me: 'pr-1', open: ['pr-1'] }), null);
+  assert.strictEqual(plan.updateTurnOf({ updating: 'pr-1', me: 'pr-2', open: ['pr-2'] }), null);
+  assert.strictEqual(plan.updateTurnOf({ updating: null, me: 'pr-2', open: ['pr-2'] }), null);
+});

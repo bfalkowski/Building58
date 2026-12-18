@@ -55,7 +55,7 @@ async function room(t, strict, top: Record<string, any> = {}) {
   await say(r.body, 'UserPromptSubmit');
   await say(r.body, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 1, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-101' } });
   await say(r.body, 'Stop');
-  return { R, head, set, answers, merged: log('merged.log'), put: log('put.log'), calls: log('calls.log'), ap: async () => (await R.call('GET', '/autopilot')).body };
+  return { R, s, head, set, answers, merged: log('merged.log'), put: log('put.log'), calls: log('calls.log'), ap: async () => (await R.call('GET', '/autopilot')).body };
 }
 
 test('with strict on, a behind PR is updated, not merged, and merges on the new head once CI is green', async (t) => {
@@ -93,4 +93,11 @@ test('an update GitHub refuses for a workflow file goes to the person, with the 
   assert.match(said, /workflow/);
   assert.strictEqual(x.merged(), '');
   assert.strictEqual(x.put().trim().split('\n').length, 1, 'asked once');
+});
+
+test('an update GitHub refuses for a conflict is told to the Dev as a conflict, and the PR is not handed over', async (t) => {
+  const x = await room(t, true, { failApi: { [UPDATE]: 'merge conflict between base and head (HTTP 422)' } });
+  await until(async () => /conflicts with main/.test(await x.R.screen(x.s.id)), 'the Dev to be told it conflicts with main');
+  assert.strictEqual(x.merged(), '');
+  assert.notStrictEqual((await x.R.call('GET', '/tasks')).body.tasks[0].state, 'waiting_on_you');
 });

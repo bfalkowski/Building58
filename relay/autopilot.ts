@@ -751,6 +751,8 @@ async function lastChecks(channel, task, rec, pr, files, byPerson): Promise<{ co
   const again = await ghDoor.pr(task.pr, task.repo, { fresh: true, reserve: true }).catch((e) => ({ failed: e.message }));
   if (again.failed) return no('gh-unreadable', 'Ready to merge, but gh could not read the PR again just before: ' + again.failed, { act: 'wait' });
   const lastEx = await exhibitOf(task, again), strict = await strictFor(task);
+  const updating = strict && updateTurn(channel, task);
+  if (updating) return no('update-turn', 'PR ' + number(updating) + ' is updating with ' + plan.baseOf(task) + ' first, so ' + plan.baseOf(task) + ' holds still for each of them and this PR merges after it.', { act: 'wait' });
   const last = mergeTest(channel, task, rec, (x, gone) => decideFor(byPerson, again, files, x, gone, lastEx, channel, task, rec, strict), again.headRefOid);
   if (last.act !== 'merge') return no(last.cond || 'not-ready', last.why, { act: last.act === 'update' ? 'wait' : last.act });
   return null;
@@ -764,10 +766,7 @@ const strictFor = async (task) => {
   return got.strict;
 };
 const warnedStrict = new Set();
-const updateTurn = (channel, task) => {
-  const c = chOf(channel), at = c.updating;
-  return at && at !== task.pr && tasks.list(channel).some((x) => x.pr === at && open(channel, x)) ? at : null;
-};
+const updateTurn = (channel, task) => plan.updateTurnOf({ updating: chOf(channel).updating, me: task.pr, open: tasks.list(channel).filter((x) => open(channel, x)).map((x) => x.pr) });
 function releaseUpdateTurn(channel, task, d) {
   const c = chOf(channel);
   if (c.updating === task.pr && !['merge', 'update'].includes(d.act) && !(d.act === 'wait' && d.cond === 'ci-pending')) { c.updating = null; save(); }
