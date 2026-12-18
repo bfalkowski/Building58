@@ -145,7 +145,7 @@
   },
   "relay/test/board-first-load.test.ts": {
     "local/no-fixed-wait": {
-      "count": 2
+      "count": 1
     }
   },
   "relay/test/board-push.test.ts": {
