@@ -1,7 +1,9 @@
 // A red PR whose only failed checks are a known flaky test, as plain functions of what the relay already keeps, so the
 // tests run them on made-up data. relay/flake.ts gathers the state and carries the actions out. See
 //
-//   testsOf(log)   the failing tests a failed job's log names: { names, files }, a file as .test.js or .test.ts
+//   testsOf(log)   the failing tests a failed job's log names: { names, files }, a file as .test.js or .test.ts. A file counts only
+//     from a line that says it failed: "(FAIL)" in the browser job's file lines, its "failed:" summary, or a unit failure line
+//     (not a pass line). A name is read from "(fail) name", spec and TAP lines
 //   knownBy matches a file by its name without .js or .ts, so a ticket filed before a test moved to .ts still owns it
 //   knownBy(tickets, tests)   the open flaky ticket that names each failing test, or each failing file when a log such as a
 //     timeout names a file and no test; null if one is not named
@@ -17,10 +19,19 @@ const TAP = /^\s*not ok \d+ - (.+?)\s*(?:#.*)?$/;
 const FILE = /([\w.-]+\.test\.(?:js|ts))\b/g;
 const MIN_NAME = 8;
 
+const FAIL_LINE = /^\s*#\s.*\(\d+(?:\.\d+)?m?s, FAIL\)/;
+const SUMMARY = /^\s*#\s+\d+ test files?\b.*?\bfailed:\s*(.*)$/;
+const PASS_LINE = /^\s*(?:#\s|[✔✓]\s|ok \d+\b|\(pass\)\s)/u;
+const BUN_FAIL = /^\s*\(fail\)\s+(.+?)(?:\s+\[\d+(?:\.\d+)?m?s\])?\s*$/;
+
 function testsOf(log) {
   const names = new Set(), files = new Set();
   for (const line of String(log || '').split('\n')) {
-    const m = line.match(SPEC) || line.match(TAP);
+    const summary = line.match(SUMMARY);
+    const failLine = FAIL_LINE.test(line);
+    if (summary) { for (const f of summary[1].matchAll(FILE)) files.add(f[1]); continue; }
+    if (PASS_LINE.test(line) && !failLine) continue;
+    const m = line.match(BUN_FAIL) || line.match(SPEC) || line.match(TAP);
     if (m && m[1].length >= MIN_NAME && !/\.test\.(?:js|ts)$/.test(m[1]) && !/^(?:tests?|suites?|pass|fail)\b/i.test(m[1])) names.add(m[1].trim());
     for (const f of line.matchAll(FILE)) files.add(f[1]);
   }

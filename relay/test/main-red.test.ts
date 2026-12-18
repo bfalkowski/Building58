@@ -39,7 +39,7 @@ test('the ticket filed for a red names the run and the test, is high, and is a b
   assert.strictEqual(bug.title, 'Main is red on ' + TEST);
   assert.ok(bug.text.includes(RUN) && bug.text.includes('- ' + TEST), bug.text);
   assert.ok(plan.fixes({ status: 'ready', title: bug.title, body: bug.text }, red), 'the filed ticket is the fix');
-  assert.strictEqual(plan.filing(Object.assign({}, red, { tests: { names: [], files: [] } }), false).title, 'Main is red on CI');
+  assert.strictEqual(plan.filing(Object.assign({}, red, { tests: { names: [], files: [] } }), false).title, 'Main is red on CI: the relay could not read which test failed');
 });
 
 test('Needs you says the test, since when, the fix and the run', () => {
@@ -142,7 +142,7 @@ test('a second red with no test named in its log notes the open ticket of the fi
   answer({ runs: [FAILED, run()] });
   assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
   const first = await until(async () => (await R.call('GET', '/tickets')).body.tickets.find((x) => x.id !== next.id), 'the filed ticket');
-  assert.strictEqual(first.title, 'Main is red on CI');
+  assert.strictEqual(first.title, 'Main is red on CI: the relay could not read which test failed');
   await until(async () => (await taskTickets()).includes(first.id), 'the filed ticket to start');
   const again = 'https://github.com/acme/widgets/actions/runs/44';
   answer({ runs: [run({ databaseId: 44, conclusion: 'failure', url: again, createdAt: '2026-11-20T13:00:00Z' }), run()] });
