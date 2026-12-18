@@ -113,7 +113,7 @@ async function lookAt(channel, task, now) {
   if (!move) { save(); return; }
   if (await act(channel, task, move, f)) {
     rec.done[move.key] = new Date(now).toISOString();
-    jams.record(channel, { kind: plan.jamOf(move.row), ticket: task.ticket || undefined, pr: task.pr, fix: oneLine('The relay did it: ' + move.why, 200), by: BY });
+    jams.record(channel, { kind: plan.jamOf(move.row), ticket: task.ticket || undefined, pr: task.pr, fix: oneLine('The relay did it: ' + move.why, 200), by: BY, worker: 'doctor' });
     log('PR ' + number(task.pr) + ' (' + move.row + '): ' + move.why);
   }
   save();

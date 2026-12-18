@@ -15,6 +15,7 @@ import * as prices from './prices.ts';
 import * as skillSteps from './skill-steps.ts';
 import { STEPS } from './skill-names.ts';
 import * as failuresPlan from './failures-plan.ts';
+import * as workerAlive from './worker-alive-plan.ts';
 
 const KEEP_DAYS = 90;
 const EVERY_MS = 5 * 60 * 1000;
@@ -49,6 +50,7 @@ const LEAD = 'Lead';
 const ROOM = 'room';
 const RELAY = 'the relay';
 const byHand = (j) => counted(j) && j.by !== AUTOPILOT && j.by !== LEAD && j.by !== ROOM && j.by !== RELAY;
+const byRelay = (j) => counted(j) && j.by === RELAY;
 const SLOWEST = 3;
 const idOf = (x) => (typeof x === 'string' && /^[\w.:/#-]{1,200}$/.test(x) ? x : null);
 const ms = (iso) => Date.parse(iso);
@@ -668,6 +670,7 @@ function build(input) {
     desks: { points: bucketed(desks, from, size.bucket, ['working', 'idle', 'waiting', 'stuck', 'free']) },
     load: { points: mergePoints(bucketed((input.room || []).map((r) => [r[0], r[1]]), from, size.bucket, ['cpu']), memoryPoints(input.room, from, size.bucket)), delay: { points: bucketed((input.room || []).filter((r) => Number.isFinite(r[4])).map((r) => [r[0], r[4]]), from, size.bucket, ['delayMs'], true) } },
     lead: leadOf(input.jams, from),
+    relayFixed: workerAlive.fixesOf((input.jams || []).filter(byRelay), now, JAM_KINDS),
     skills: skillsOf(input.skills, from, handedOf(input.runs)),
     findings: findings.summary(input.findings || [], from),
     wakes: wakesOf(input.wakes, from),
@@ -712,6 +715,7 @@ function csv(data) {
   for (const d of data.leftovers.days) add('leftover_processes_stopped', d.day, '', 'count', d.count);
   for (const d of data.newTickets.days) { add('new_tickets', d.day, '', 'filed', d.filed); add('new_tickets', d.day, '', 'merged_prs', d.merged); }
   for (const d of data.refused.days) for (const k of Object.keys(data.refused.limits)) add('refused_tickets', d.day, '', k, d[k]);
+  for (const r of data.relayFixed.rows) data.relayFixed.days.forEach((day, i) => add('relay_fixed', day, r.kind, r.worker, r.days[i]));
   const lead = data.lead;
   add('lead', '', '', 'minutes_to_act_median', lead.timeToAct.medianMinutes);
   for (const x of lead.timeToAct.slowest) add('lead_slowest', '', (x.pr || x.ticket || '') + ' ' + x.kind, 'minutes', x.minutes);
@@ -761,4 +765,4 @@ function csv(data) {
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
-export { asksOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, spanOf, CHECK_ROLE, noteWakes, noteRefused, noteFiled, newTicketsOf, noteLeftovers, leftoversOf, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
+export { byRelay, asksOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, spanOf, CHECK_ROLE, noteWakes, noteRefused, noteFiled, newTicketsOf, noteLeftovers, leftoversOf, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };

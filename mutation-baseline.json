@@ -138,5 +138,9 @@
   "relay/uptime-plan.ts": {
     "made": 102,
     "caught": 88
+  },
+  "relay/worker-alive-plan.ts": {
+    "made": 75,
+    "caught": 61
   }
 }

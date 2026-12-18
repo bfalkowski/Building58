@@ -229,6 +229,12 @@
       good: 'Short bars. Hours by hand should shrink as the room learns each kind.',
       bad: 'The top bar is the bug to fix next. File a ticket for it, or follow the fix named in its jam.'
     },
+    'card:relay-fixed': {
+      measures: 'The jams the relay fixed by itself, by kind and by worker, for each of the last 7 days.',
+      counted: 'From the jam log (relay/worker-alive-plan.ts): each entry the relay wrote with a worker, the relay doctor, Autopilot, the flake rerun or the prompt closer, on its day (UTC). It always covers 7 days, whatever range is chosen. A kind that a person fixed by hand in those 7 days while the relay fixed none of it also shows on Needs you as "this worker may be broken".',
+      good: 'The kinds you used to fix by hand show counts here, and Needs you has no worker line.',
+      bad: 'A kind with no count while Stalls by kind shows it fixed by hand: the worker is off or broken. Check its switch in Settings and its log.'
+    },
     'card:waits': {
       measures: 'How often the room waited for a person, and why.',
       counted: 'From the COO\'s questions and from the task history: each move into Waiting on you counts once on its day, with the reason Merge, Review rounds, Protected file, Question or Other. A wait that Autopilot took back by itself is left out. The tooltip adds how long.',
