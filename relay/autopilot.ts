@@ -1299,7 +1299,7 @@ async function handle(req, res, channel, rest, rctx) {
     if (body.only !== undefined) {
       const only = Array.isArray(body.only) ? body.only : String(body.only || '').split(/[\s,]+/);
       const { items, unknown } = plan.onlyItems(only, await tickets.listAll(channel));
-      if (unknown.length) { rctx.problem(res, 400, 'bad_value', 'The ticket store has no ticket ' + unknown.map(oneLine).join(', ') + '. "only" lists ticket ids the store knows and lowercase labels like flaky.'); return true; }
+      if (unknown.length) { rctx.problem(res, 400, 'bad_value', 'The ticket store has no ticket ' + unknown.map((x) => oneLine(x)).join(', ') + '. "only" lists ticket ids the store knows and lowercase labels like flaky.'); return true; }
       c.only = items.length ? items : null;
     }
     if (body.on !== undefined && body.on !== c.on) {

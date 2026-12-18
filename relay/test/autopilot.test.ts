@@ -1037,13 +1037,17 @@ for (const how of ['comment', 'review']) {
   });
 }
 
-// The person can limit Autopilot to ticket ids, labels, or both. Ids come out as T-12 and labels in lowercase.
+// The person can limit Autopilot to ticket ids the store knows, labels, or both. Ids stay the store's text and labels are lowercase.
 test('Autopilot\'s list takes ticket ids and labels', async (t) => {
   const R = await relay({ RELAY_AUTOPILOT_TICK_MS: '60000' }); t.after(R.stop);
-  const on = await R.call('POST', '/autopilot', { on: true, only: 't-3, Flaky ci, T-3' });
+  const repo = makeRepo(R.home);
+  const a = (await R.call('POST', '/tickets', { title: 'First', body: 'x', repo })).body.ticket.id;
+  const on = await R.call('POST', '/autopilot', { on: true, only: a.toLowerCase() + ', flaky ci, ' + a });
   assert.strictEqual(on.status, 200, JSON.stringify(on.body));
-  assert.deepStrictEqual(on.body.only, ['T-3', 'flaky', 'ci']);
+  assert.deepStrictEqual(on.body.only, [a, 'flaky', 'ci']);
   assert.strictEqual((await R.call('POST', '/autopilot', { only: 'flaky!' })).status, 400, 'not a label');
+  assert.strictEqual((await R.call('POST', '/autopilot', { only: 'T-999999' })).body.error, 'bad_value', 'no such ticket');
+  assert.deepStrictEqual((await R.call('GET', '/autopilot')).body.only, [a, 'flaky', 'ci'], 'a refusal changes nothing');
   assert.strictEqual((await R.call('POST', '/autopilot', { on: false })).body.only, null, 'off clears it');
 });
 
