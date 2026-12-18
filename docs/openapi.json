@@ -251,7 +251,7 @@
           "Autopilot"
         ],
         "summary": "Set autopilot",
-        "description": "Turn Autopilot on or off with {\"on\": true} or false, and limit it with {\"only\": \"T-12, flaky\"}, ticket ids and labels. Only the person. A session's token gets 401.\n\nTokens: the relay key only.",
+        "description": "Turn Autopilot on or off with {\"on\": true} or false, and limit it with {\"only\": \"1044, T-12, B58-123, flaky\"}, ticket ids and labels. An id is the ticket store's own text, such as 1044, T-12 or B58-123, and must be a ticket the store has: else 400 bad_value and nothing changes. A label is lowercase. Only the person. A session's token gets 401.\n\nTokens: the relay key only.",
         "operationId": "setAutopilot",
         "x-tokens": [],
         "responses": {

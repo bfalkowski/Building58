@@ -29,7 +29,7 @@
 //      "Waiting: main is red (<test>), only its fix merges". PRs are looked at in Board order of their tickets, so when main is green the waiting ones merge in that
 //      order, each on its own checks as always. A person's own merge is not held.
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open, it starts the next Ready ticket a
-//      person approved, in Board order. With "only" set, just those tickets. While the latest CI run on the
+//      person approved, in Board order. With "only" set, just those tickets: ids the ticket store knows, kept as its text (1044, T-12, B58-123), and lowercase labels. POST /autopilot answers 400 bad_value for an id the store does not know, and changes nothing. While the latest CI run on the
 //      ticket's base branch failed (relay/main-ci.ts), it starts none, and its idle line says main is red. The one exception is the open
 //      Ready ticket that fixes the red (relay/main-red.ts: it names a failing test, its file or the run), which it starts first even when it
 //      is not first in order, with the idle line "Main is red; starting N, which fixes it", unless one of them already has a task. When every desk is taken, it
@@ -1154,9 +1154,9 @@ async function handle(req, res, channel, rest, rctx) {
     if (body.on !== undefined && typeof body.on !== 'boolean') { rctx.problem(res, 400, 'bad_param', '"on" is true or false.'); return true; }
     if (body.only !== undefined) {
       const only = Array.isArray(body.only) ? body.only : String(body.only || '').split(/[\s,]+/);
-      const items = only.map((x) => String(x).trim()).filter(Boolean).map((x) => (/^t-\d{1,6}$/i.test(x) ? x.toUpperCase() : x.toLowerCase()));
-      if (items.some((x) => !/^T-\d{1,6}$/.test(x) && !/^[a-z][a-z0-9-]{0,23}$/.test(x))) { rctx.problem(res, 400, 'bad_param', '"only" lists ticket ids like T-12 and labels like flaky.'); return true; }
-      c.only = items.length ? [...new Set(items)] : null;
+      const { items, unknown } = plan.onlyItems(only, await tickets.listAll(channel));
+      if (unknown.length) { rctx.problem(res, 400, 'bad_value', 'The ticket store has no ticket ' + unknown.map(oneLine).join(', ') + '. "only" lists ticket ids the store knows and lowercase labels like flaky.'); return true; }
+      c.only = items.length ? items : null;
     }
     if (body.on !== undefined && body.on !== c.on) {
       c.on = body.on;
