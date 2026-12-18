@@ -13,7 +13,7 @@ import { execFile } from 'child_process';
 import fs from 'fs';
 
 const GH = process.env.GH_CMD || 'gh';
-const FIELDS = 'state,headRefOid,mergeable,mergeStateStatus,statusCheckRollup,mergedAt,body';
+const FIELDS = 'state,headRefOid,mergeable,mergeStateStatus,statusCheckRollup,mergedAt,body,lastEditedAt';
 const FRESH_MS = process.env.RELAY_GH_FRESH_MS ? Math.max(0, Number(process.env.RELAY_GH_FRESH_MS) || 0) : 8000;
 const QUIET_MS = FRESH_MS ? 5 * 60 * 1000 : 0;
 const FILES_MS = QUIET_MS;

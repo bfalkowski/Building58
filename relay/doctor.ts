@@ -33,6 +33,7 @@ import * as jams from './jams.ts';
 import * as stuck from './stuck.ts';
 import * as config from './config.ts';
 import * as gh from './gh.ts';
+import * as prComments from './pr-comments.ts';
 import { oneLine } from './clean.ts';
 
 const FILE = state.file('doctor.json', 'RELAY_DOCTOR_FILE');
@@ -86,7 +87,9 @@ async function factsOf(channel, task, now) {
     pr, task: { state: task.state, autopilot: autopilot.movesIt(channel, task) }, dev: { state: lv.state, cause: lv.cause }, unpushed: null,
     review: reviews.stateOf(channel, task.pr), verdict, files: null, own: setupFiles.ownRepo(task.repo), leadMerges: false,
   }) : null;
+  const answer = pr.state === 'OPEN' && dev && lv.state === 'idle' && verdict && verdict.kind === 'fix' && verdict.commit === head ? await answerOf(channel, task, pr) : null;
   return {
+    answer,
     task: { state: task.state, handedReason: autopilot.handedReasonFor(channel, task) },
     pr, ci, verdict,
     review: { owesFirst: reviews.owesFirst(channel, task.pr), running: !!(reviews.stateOf(channel, task.pr) || {}).running },
@@ -95,6 +98,16 @@ async function factsOf(channel, task, now) {
     devWait: move && move.owner === 'Dev' && move.act === 'tell-dev' ? move.cause : null,
     done: recOf(channel, task.pr).done, now, wait: WAIT,
   };
+}
+async function answerOf(channel, task, pr) {
+  const r = reviews.answerOf(channel, task.pr);
+  if (!r || r.head !== pr.headRefOid) return null;
+  let at = pr.lastEditedAt ? Date.parse(pr.lastEditedAt) || 0 : 0;
+  try {
+    const got = await prComments.itemsOf(task.pr);
+    if (!got.failed) for (const i of got.items) if (i.self && i.body.startsWith(prComments.DEV_MARK) && (i.at || 0) > at) at = i.at;
+  } catch (e) { log('Could not read the comments of ' + task.pr + ': ' + e.message); }
+  return { head: r.head, reviewedAt: r.reviewedAt, limit: r.limit, answeredAt: at };
 }
 async function lookAt(channel, task, now) {
   const f = await factsOf(channel, task, now);
@@ -129,6 +142,10 @@ async function act(channel, task, move, f) {
     const dev = terminal.find(channel, task.owner && task.owner.terminal);
     const what = reviews.owe(channel, pr, { from: (dev && dev.cwd) || task.worktree || task.repo, dev, head });
     return what === 'its first review';
+  }
+  if (move.act === 'ask-same-review') {
+    const dev = terminal.find(channel, task.owner && task.owner.terminal);
+    return reviews.oweAnswer(channel, pr, { from: (dev && dev.cwd) || task.worktree || task.repo, dev, head }) === 'a follow-up review of the same commit';
   }
   if (move.act === 'to-in-review') {
     tasks.setState(channel, task, 'in_review', BY, 'The relay: ' + move.why + ' Autopilot merges it from review.');
