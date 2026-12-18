@@ -27,6 +27,11 @@
 //      A task handed over for conflict-dropped or main-kept-moving is not handed over again, with no jam and no note
 //      on Needs you, while its reason, PR head and main's sha are those of its last hand-over (handedAgain in
 //      relay/autopilot-plan.ts, rec.lastHanded). It still waits on the person.
+//   1-gone. A Dev that is gone and not stopped by the person starts again by itself (relay/dev-gone-plan.ts). With no PR, no commit beyond
+//      its base and no uncommitted file, its ticket goes back to Ready, first of its priority, its task and checkout end, and Autopilot starts the
+//      ticket fresh (startOver), at most twice for each ticket. With a PR, a Dev that ended again after its bring-back is brought back up to twice
+//      more for the task (rec.devRestarts), also when the stall check finds it gone (restartStalled), and its first prompt holds the PR, the last
+//      review's link and the reason. After the second, the task goes to the person with both reasons. Each is a jam by the relay.
 //   1-wip. A task with an open PR whose Dev is not running and is owed (task.needsDev, set by bringBack, cleared when the
 //      Dev is back, the PR merges or goes to the person) counts toward the build limit with the tasks being built
 //      (relay/finish-first.ts). A PR that waits only on a review adds nothing. While one waits, a desk freed while it waits
@@ -105,6 +110,7 @@ import * as pause from './pause.ts';
 import * as delivery from './delivery.ts';
 import { claim } from './lockfile.ts';
 import * as plan from './autopilot-plan.ts';
+import * as devGone from './dev-gone-plan.ts';
 import * as setupFiles from './setup-files.ts';
 import * as roundGate from './round-gate.ts';
 import * as floor from './floor.ts';
@@ -863,6 +869,21 @@ function tellAgain(channel, task, rec, d) {
     text: 'Your PR ' + task.pr + ' was reviewed at ' + v.commit.slice(0, 7) + ', and the review says fix: ' + url + '. ' + prComments.FIX + ' Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' });
 }
 const RELAY = 'the relay';
+const RESTART_KEY = (task) => 'autopilot-dev-restart ' + task.pr;
+function restarted(channel, task, rec, reason) {
+  rec.devRestarts = (rec.devRestarts || []).concat({ reason: oneLine(reason, 300), at: new Date().toISOString() }); save();
+  const v = latest(rec), w = task.owner && terminal.find(channel, task.owner.terminal);
+  if (w) delivery.save(channel, { key: RESTART_KEY(task), terminal: w.id, sessionId: w.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text: devGone.restartText({ pr: task.pr, review: v && postOf(channel, v) || null, reason, n: rec.devRestarts.length }) + ' Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' });
+  jams.record(channel, { kind: 'dev-idle', ticket: task.ticket || undefined, pr: task.pr, fix: oneLine('Brought the Dev back for the ' + (rec.devRestarts.length === 1 ? 'first' : 'second') + ' restart: ' + reason, 200), by: 'the relay' });
+}
+function restartStalled(channel, task, rec, reason) {
+  if (devGone.step({ pr: true, commits: null, dirty: null, restarts: rec.devRestarts || [] }).act !== 'bring-back') return false;
+  const [status, out] = tasks.resume(channel, task, {}, ctx, BY);
+  if (status < 400) { restarted(channel, task, rec, reason); note(channel, (task.ticket || 'Task ' + task.id) + ': its Dev was gone and nothing moved, so Autopilot brought it back.'); return true; }
+  if (!WAITS_FOR_ROOM.includes(out.error)) return false;
+  task.bringBack = Object.assign(task.bringBack || { at: Date.now() }, { why: out.message, error: out.error }); tasks.save();
+  return true;
+}
 const NEWS_BACKS = 3;
 function bringBackHanded(channel, task) {
   const rec = task.pr && chOf(channel).prs[task.pr];
@@ -880,7 +901,9 @@ async function bringBack(channel, task, rec, d, commit, pr) {
   const key = d.for + ' ' + commit + (d.for === 'news' && task.reviews && task.reviews.newest ? ' ' + task.reviews.newest : '');
   const perHead = rec.newsBacks && rec.newsBacks.head === commit ? rec.newsBacks.n : 0;
   if (d.for === 'news' && perHead >= NEWS_BACKS && rec.broughtBack !== key) { giveUp(channel, task, rec, 'Its Dev was brought back ' + NEWS_BACKS + ' times for ' + what + ' at ' + commit.slice(0, 7) + ', and is not running again.' + step, 'dev-gone', commit); return; }
-  if (rec.broughtBack === key) { giveUp(channel, task, rec, 'Its Dev was brought back once for ' + what + ' at ' + commit.slice(0, 7) + ', and is not running again.' + step, 'dev-gone', commit); return; }
+  const again = rec.broughtBack === key ? 'Its Dev was brought back for ' + what + ' at ' + commit.slice(0, 7) + ', and ended again' : null;
+  if (again && !mineTask(task)) { giveUp(channel, task, rec, 'Its Dev was brought back once for ' + what + ' at ' + commit.slice(0, 7) + ', and is not running again.' + step, 'dev-gone', commit); return; }
+  if (again && devGone.step({ pr: true, commits: null, dirty: null, restarts: rec.devRestarts || [] }).act === 'hand-over') { giveUp(channel, task, rec, devGone.handOverWhy(rec.devRestarts, again) + step, 'dev-gone', commit); return; }
   if (d.for === 'conflict' && await askToMergeMain(channel, task, rec, pr, terminal.find(channel, task.owner && task.owner.terminal))) return;
   const [status, out] = tasks.resume(channel, task, {}, ctx, BY);
   if (status < 400) {
@@ -888,6 +911,7 @@ async function bringBack(channel, task, rec, d, commit, pr) {
     if (d.for === 'news') rec.newsBacks = { head: commit, n: perHead + 1 };
     rec.act = 'wait'; rec.why = 'Autopilot brought its Dev back for ' + what + '.'; save();
     tellAgain(channel, task, rec, d);
+    if (again) restarted(channel, task, rec, again);
     note(channel, name + ': its Dev was not running, so Autopilot brought it back for ' + what + '.');
     return;
   }
@@ -1122,7 +1146,8 @@ function stalled(channel) {
     const why = onMain ? nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now()).replace(/^./, (x) => x.toUpperCase()) + '.' : (rec || task.pr ? plan.nothingMoved(Math.round(STALL_MS() / 60000), rec && rec.why) : 'Nothing moved it for ' + Math.round(STALL_MS() / 60000) + ' minutes: ' + nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now()) + '.') + idleWhy;
     const c = chOf(channel);
     (c.stuck || (c.stuck = {}))[task.id] = { stall: true, onMain, forReview: !!task.pr && why.includes('(' + plan.WAITS_FOR_REVIEW + ')'), sessionId: dev ? dev.sessionId : null, from: task.state, pr: task.pr || null, at: new Date().toISOString() };
-    if (rec) handOver(channel, task, rec, why, 'stalled', undefined, undefined, stopOf(dev));
+    if (rec && task.pr && !dev && restartStalled(channel, task, rec, 'Its Dev was gone and ' + why.charAt(0).toLowerCase() + why.slice(1))) continue;
+    if (rec) handOver(channel, task, rec, rec.devRestarts && rec.devRestarts.length && task.pr && !dev ? devGone.handOverWhy(rec.devRestarts, why) : why, 'stalled', undefined, undefined, stopOf(dev));
     else { handRun(channel, task, 'stalled', stopOf(dev)); tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why); }
   }
 }
@@ -1131,11 +1156,31 @@ const MAX_REVIVES = 2;
 const REVIVE_EXPIRES_MS = 12 * 60 * 60 * 1000;
 const REVIVE_KEY = (task) => 'autopilot-revive ' + task.id;
 const REVIVE_TEXT = 'Your session ended before you opened a PR, and Autopilot brought you back. Go on with your task from where you stopped. If the work is already on main, do not open a PR: run ticket.ts not-needed with the commit that did it.';
+const worked = new Map();
+const lookedAt = new Set();
+async function startOver(channel, task, own) {
+  if (lookedAt.has(own)) return;
+  lookedAt.add(own);
+  try {
+    const c = chOf(channel), fresh = (c.freshStarts || (c.freshStarts = {}))[task.ticket] || 0;
+    const facts = task.ticket ? await tasks.workDone(task) : { commits: null, dirty: null };
+    if (devGone.step({ pr: false, ...facts, restarts: [], fresh }).act !== 'ready') { worked.set(own, 'work'); return; }
+    worked.set(own, 'ready');
+    const [status, out]: any = await tasks.discard(channel, task);
+    if (status >= 400) { worked.set(own, 'work'); note(channel, (task.ticket || 'Task ' + task.id) + ': could not start over: ' + out.message); return; }
+    c.freshStarts[task.ticket] = fresh + 1; worked.delete(own);
+    jams.record(channel, { kind: 'dev-idle', ticket: task.ticket, fix: 'Its Dev ended with no commit and no PR, so the ticket went back to Ready, first of its priority, and the task ended.', by: 'the relay' });
+    note(channel, task.ticket + ': its Dev ended with no work, so Autopilot put the ticket back in Ready to start again.');
+  } catch (e) { worked.set(own, 'work'); } finally { lookedAt.delete(own); }
+}
 function reviveDev(channel, task, dev) {
   const c = chOf(channel), revived = c.revived || (c.revived = {});
   if (task.pr) { if (revived[task.id]) { delete revived[task.id]; save(); } return false; }
   if (dev || task.bringBack || task.devStopped || !BUILDING.includes(task.state)) return false;
   const name = task.ticket || 'Task ' + task.id;
+  const own = channel + ' ' + task.id;
+  if (!worked.has(own)) { startOver(channel, task, own); return true; }
+  if (worked.get(own) === 'ready') return true;
   const give = (why) => {
     delete revived[task.id];
     handRun(channel, task, 'dev-gone');

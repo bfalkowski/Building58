@@ -40,6 +40,7 @@ const resumed = list<OnResume>();
 const taskEvents = new EventEmitter();
 const taskRemoved = list<OnTask>();
 const taskClean = slot<TaskClean | null>(null);
+const taskUndo = slot<TaskClean | null>(null);
 const ticketFiled = list<OnTicketFiled>();
 const ticketDone = list<OnTicketFiled>();
 const roomMerged = list<OnRoomMerged>();
@@ -63,4 +64,4 @@ function deliveryDropper(run: Dropper) {
   for (const test of drops.tests) run(test);
 }
 
-export { list, slot, sessionEnd, sessionMoved, refreshHolds, sessionNamed, promptAnswered, reviewPosted, reviewDone, reviewBack, reviewTurnEnd, workOf, workAdds, updateHold, deliveryStuck, paused, resumed, taskEvents, taskRemoved, taskClean, ticketFiled, ticketDone, roomMerged, findTicket, reviewSeen, prVerdicts, prGates, prHolds, prUnlisted, prHandOvers, autopilotView, deliveryDrop, deliveryDropper };
+export { list, slot, sessionEnd, sessionMoved, refreshHolds, sessionNamed, promptAnswered, reviewPosted, reviewDone, reviewBack, reviewTurnEnd, workOf, workAdds, updateHold, deliveryStuck, paused, resumed, taskEvents, taskRemoved, taskClean, taskUndo, ticketFiled, ticketDone, roomMerged, findTicket, reviewSeen, prVerdicts, prGates, prHolds, prUnlisted, prHandOvers, autopilotView, deliveryDrop, deliveryDropper };

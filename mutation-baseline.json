@@ -15,6 +15,10 @@
     "made": 6,
     "caught": 6
   },
+  "relay/dev-gone-plan.ts": {
+    "made": 50,
+    "caught": 46
+  },
   "relay/doctor-plan.ts": {
     "made": 136,
     "caught": 111
