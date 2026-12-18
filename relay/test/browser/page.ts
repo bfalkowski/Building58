@@ -5,6 +5,10 @@
 // page's CDN links. The Google Fonts stylesheet is answered empty, so the page uses its fallback fonts.
 // Any other outside request is refused and fails the test, so a new CDN link has to be added here.
 //
+// office({ scene: false }) opens the page with ?scene=off (office/view3d.js): no scene is built, as when
+// frozen, and each call that needs the scene throws. Use it for a panel, a button or a list that does not
+// look at the world. A test of the camera, the look, the elevator or the floor layout stays on the full page.
+//
 // Most tests open the page with WebGL off, as on a computer without it: the scene shows its fallback
 // and every panel still works. Building the scene in software takes 4 to 8 seconds a page, against a
 // fifth of a second without it. Pass { webgl: true } for SwiftShader, Chrome's software renderer, so a
@@ -56,7 +60,7 @@ async function office(options?) {
   const R = await relay(o.env, o.home);
   let browser;
   try { browser = await chromium.launch({ args: o.webgl ? SOFTWARE_GL : NO_GL }); } catch (e) { await R.stop(); throw e; }
-  const address = 'http://127.0.0.1:' + R.port + '/office/?channel=t&key=test-key-for-the-relay-tests';
+  const address = 'http://127.0.0.1:' + R.port + '/office/?channel=t&key=test-key-for-the-relay-tests' + (o.scene === false ? '&scene=off' : '');
   // A page, with every console message and error it printed, and every outside request it tried.
   async function page(extra?) {
     const context = await browser.newContext(Object.assign({ viewport: { width: 1400, height: 1000 } }, extra));
