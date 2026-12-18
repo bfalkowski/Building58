@@ -760,7 +760,7 @@ const decideFor = (byPerson, pr, files, v, gone, exhibit, channel, task, rec, st
   : plan.forPr(pr, files, v, roundsOf(rec), MAX_ROUNDS(), gone, exhibit, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task), strict));
 const strictFor = async (task) => {
   const got = await branchRule.readStrict(task.repo, plan.baseOf(task));
-  if (got.why && !warnedStrict.has(task.repo)) { warnedStrict.add(task.repo); console.error('Autopilot: ' + got.why); }
+  if (got.why && !warnedStrict.has(task.repo)) { warnedStrict.add(task.repo); console.error('Autopilot: ' + oneLine(got.why, 300)); }
   return got.strict;
 };
 const warnedStrict = new Set();
@@ -793,8 +793,8 @@ async function updateWithMain(channel, task, rec, pr, dev) {
     const why = branchRule.refusal(e.message);
     if (why.kind === 'conflict') { await askToMergeMain(channel, task, rec, { ...pr, mergeStateStatus: 'DIRTY' }, dev); return; }
     if (why.kind === 'moved') { rec.why = 'The PR changed as it was about to update with ' + base + ', so it gets a look first.'; return; }
-    if (why.kind === 'workflow') { handOver(channel, task, rec, 'GitHub refused to update PR ' + number(task.pr) + ' with ' + base + ': ' + base + '\'s new commits change a workflow file, which the App may not push (' + e.message + '). Merge ' + base + ' into it yourself.', 'update-workflow', pr.headRefOid); return; }
-    handOver(channel, task, rec, 'gh could not update PR ' + number(task.pr) + ' with ' + base + ': ' + e.message, 'update-failed', pr.headRefOid);
+    if (why.kind === 'workflow') { handOver(channel, task, rec, 'GitHub refused to update PR ' + number(task.pr) + ' with ' + base + ': ' + base + '\'s new commits change a workflow file, which the App may not push (' + oneLine(e.message, 200) + '). Merge ' + base + ' into it yourself.', 'update-workflow', pr.headRefOid); return; }
+    handOver(channel, task, rec, 'gh could not update PR ' + number(task.pr) + ' with ' + base + ': ' + oneLine(e.message, 200), 'update-failed', pr.headRefOid);
   }
 }
 async function mergeNow(channel, task, rec, head, by) {
