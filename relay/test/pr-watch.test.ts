@@ -436,3 +436,26 @@ test('a relay that starts with a PR head newer than its last reviewed commit sta
   assert.ok(r2);
   assert.match(o.R.output(), /PR watch: PR #7 had no review of [0-9a-f]{7}: a follow-up review\./);
 });
+
+test('worker controls: commits the PR does not have are told to an idle Dev, and the same commits with the Dev at work are not told', async (t) => {
+  const o = await office(t);
+  const { R } = o;
+  assert.strictEqual((await R.call('POST', '/reviews', { auto: false })).body.auto, false);
+  o.answer({ headRefOid: o.commit(true) });
+  await o.say(o.dev, 'PostToolUse', { pr_url: PR, cwd: o.wt });
+  await until(async () => (await R.call('GET', '/tasks/' + o.task.id)).body.task.pr === PR, 'the task to have its PR');
+  assert.strictEqual((await R.call('POST', '/settings', { values: { prWatch: true } })).status, 200);
+  const looks = () => fs.readFileSync(path.join(o.ghDir, 'calls.log'), 'utf8').split('\n').filter((l) => /^pr view /.test(l)).length;
+  await o.say(o.dev, 'UserPromptSubmit');
+  o.commit(false);
+  const before = looks();
+  await until(() => looks() >= before + 3, 'three looks while the Dev works');
+  const toldLines = () => (R.output().match(/PR watch: Told the Dev of PR #7: Its Dev is idle with 1 commit/g) || []).length;
+  assert.strictEqual(toldLines(), 0, 'negative: a Dev at work may still push, so the watch does not act');
+  assert.strictEqual(await told(o, 'Push them with a plain git push'), 0);
+  await o.say(o.dev, 'Stop');
+  await until(async () => (await told(o, 'Push them with a plain git push')) === 1, 'positive: the idle Dev to be told to push');
+  assert.strictEqual(toldLines(), 1);
+  const text = (await o.R.screen(o.dev.id)).match(/GOT\[[^\]]*Push them with a plain git push[^\]]*/)[0];
+  assert.match(text, /Your checkout has 1 commit that your PR https:\/\/github\.com\/acme\/widgets\/pull\/7 does not have/);
+});
