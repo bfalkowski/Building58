@@ -1,6 +1,8 @@
 // The relay doctor through a real relay, with a fake gh (relay/doctor.ts): off by default, it does nothing; with the switch on, a task in
 // review whose PR merged is marked Done and the jam log says the relay fixed it, a PR no review read gets its first review, and what it did is
 // kept in doctor.json so a restart does not do it, or log it, again. A session's token cannot turn the switch on.
+// Worker controls (1789): each of the first-review and merged cases has a twin with one fact changed. The merged-vs-open twin cannot go red when
+// the doctor misreads the PR state, because autopilot.mergedYet reads the PR again itself; the first-review twin, which reads the task state, can.
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
