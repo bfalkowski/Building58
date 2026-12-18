@@ -19,6 +19,10 @@
     "made": 50,
     "caught": 46
   },
+  "relay/doctor-plan.ts": {
+    "made": 142,
+    "caught": 116
+  },
   "relay/exhibit-nightly-plan.ts": {
     "made": 52,
     "caught": 26

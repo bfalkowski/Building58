@@ -868,6 +868,7 @@ function tellAgain(channel, task, rec, d) {
   delivery.save(channel, { key: FIXBACK_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
     text: 'Your PR ' + task.pr + ' was reviewed at ' + v.commit.slice(0, 7) + ', and the review says fix: ' + url + '. ' + prComments.FIX + ' Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' });
 }
+const RELAY = 'the relay';
 const RESTART_KEY = (task) => 'autopilot-dev-restart ' + task.pr;
 function restarted(channel, task, rec, reason) {
   rec.devRestarts = (rec.devRestarts || []).concat({ reason: oneLine(reason, 300), at: new Date().toISOString() }); save();
@@ -884,6 +885,14 @@ function restartStalled(channel, task, rec, reason) {
   return true;
 }
 const NEWS_BACKS = 3;
+function bringBackHanded(channel, task) {
+  const rec = task.pr && chOf(channel).prs[task.pr];
+  if (!rec || task.state !== 'waiting_on_you' || handedReasonFor(channel, task) !== 'news-untold') return [409, { ok: false, error: 'not_handed', message: 'This task was not handed over for review news its Dev never heard.' }];
+  const out = tasks.resume(channel, task, {}, ctx, RELAY);
+  if (out[0] >= 400) return out;
+  giveBack(channel, task, rec, 'its Dev was brought back for the review news it was never told');
+  return [200, { ok: true }];
+}
 async function bringBack(channel, task, rec, d, commit, pr) {
   const giveUp = (c, t, r, why, reason, head) => { delete t.needsDev; return mineTask(t) ? handOver(c, t, r, why, reason, head) : (r.act = 'wait', r.why = why, save()); };
   const name = task.ticket || 'Task ' + task.id, what = { fix: 'the fixes the last review asks for', news: 'review news it was never told', red: 'the failed check' }[d.for] || 'a merge of ' + plan.baseOf(task);
@@ -1306,7 +1315,7 @@ function decideFix(channel, task, by) {
   if (!task || !task.pr || task.state === 'done') return [409, { ok: false, error: 'no_pr', message: 'Only a task with an open PR has a push hold to lift.' }];
   if (!v || v.kind !== 'merge' || !v.commit) return [409, { ok: false, error: 'no_merge_verdict', message: 'The latest posted verdict on PR ' + number(task.pr) + ' does not say merge, so there is no push hold to lift.' }];
   const keep = handedReasonOf(rec) === 'protected-file';
-  const who = by === 'you' ? 'You' : 'The Lead', held = handedReasonOf(rec) === 'dev-says-bug' ? (String(rec.handedOver || '').match(HELD_URL) || [])[0] : null;
+  const who = by === 'you' ? 'You' : by === RELAY ? 'The relay' : 'The Lead', held = handedReasonOf(rec) === 'dev-says-bug' ? (String(rec.handedOver || '').match(HELD_URL) || [])[0] : null;
   rec.verdicts.push({ kind: 'fix', commit: v.commit, by, sessionId: null, at: new Date().toISOString(), posted: 'decided by ' + by });
   if (!keep) dropHandOver(rec);
   rec.roundsFrom = postedOf(rec).length; rec.act = 'wait'; rec.why = null;
@@ -1319,7 +1328,7 @@ function decideFix(channel, task, by) {
   if (keep || task.state === 'changes_requested') tasks.record(task, { type: 'note', note: why }); else tasks.setState(channel, task, 'changes_requested', by, why);
   tasks.save();
   delivery.save(channel, { key: 'autopilot-fix ' + task.pr, terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
-    text: (by === 'you' ? 'The person' : 'The Lead') + ' decided that a finding on your PR ' + task.pr + ' must be fixed in this PR' + (held ? ', as you said in ' + oneLine(held, 200) : '') + '. Fix it, run the tests, and push. The push hold is lifted.' + after });
+    text: (by === 'you' ? 'The person' : by === RELAY ? 'The relay' : 'The Lead') + ' decided that a finding on your PR ' + task.pr + ' must be fixed in this PR' + (held ? ', as you said in ' + oneLine(held, 200) : '') + '. Fix it, run the tests, and push. The push hold is lifted.' + after });
   note(channel, (task.ticket || 'Task ' + task.id) + ': ' + why + ' The push hold is lifted.');
   return [200, { ok: true, pr: task.pr, task: task.id, commit: v.commit, message: why + ' The push hold is lifted, and its Dev is told to fix it.' + after }];
 }
@@ -1454,4 +1463,4 @@ async function wouldMerge(channel) {
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { look, bringBackLate, HAND_BACK, handedReasonFor, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { look, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
