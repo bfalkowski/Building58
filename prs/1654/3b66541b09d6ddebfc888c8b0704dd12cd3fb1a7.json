@@ -1,0 +1,123 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "6719e6a95cc025d0232fe6bbc658d896b1de6e654d776f3b64039e8f1169640a"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1654,
+  "base": "6ca4ac471dec2ebcef8c39aafad326fe405f699d",
+  "head": "3b66541b09d6ddebfc888c8b0704dd12cd3fb1a7",
+  "classification": {
+    "kinds": [
+      "code",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": true,
+    "fix_signal": "title_after_key:fix",
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 2337,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 2338,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 1133612
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "missing",
+      "details": {
+        "test_files": [
+          "relay/test/metrics-info.test.ts"
+        ],
+        "tests": [],
+        "passed_on_base": [
+          "relay/test/metrics-info.test.ts > a dial key names a dial and a card key names a card of a floor or of Plain",
+          "relay/test/metrics-info.test.ts > a missing, empty or partial entry has no panel and is not filled",
+          "relay/test/metrics-info.test.ts > a tile key names a tile that the page lists, so a renamed tile does not lose its icon",
+          "relay/test/metrics-info.test.ts > every dial has a text",
+          "relay/test/metrics-info.test.ts > every entry has all four parts, each a real sentence in plain words",
+          "relay/test/metrics-info.test.ts > the Skill calls and self-review texts say what the code counts",
+          "relay/test/metrics-info.test.ts > the panel holds the four headings and the text, escaped"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 566226
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]ts$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 99
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "failing-before",
+      "status": "missing",
+      "how_to_fix": "7 tests that the change adds or changes pass on the base too, so they do not show the problem: relay/test/metrics-info.test.ts > a dial key names a dial and a card key names a card of a floor or of Plain; relay/test/metrics-info.test.ts > a missing, empty or partial entry has no panel and is not filled; relay/test/metrics-info.test.ts > a tile key names a tile that the page lists, so a renamed tile does not lose its icon; relay/test/metrics-info.test.ts > every dial has a text; relay/test/metrics-info.test.ts > every entry has all four parts, each a real sentence in plain words; relay/test/metrics-info.test.ts > the Skill calls and self-review texts say what the code counts; relay/test/metrics-info.test.ts > the panel holds the four headings and the text, escaped. Add a test that fails without the change and passes with it, and run exhibit check again. A flaky test never counts."
+    }
+  ],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 3,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-19T11:57:15.259Z"
+}
