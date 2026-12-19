@@ -490,6 +490,7 @@ server.listen(PORT, HOST, async () => {
     office.ready.begin({ log });
     office.failures.begin();
     office.flake.begin();
+    office.networkRerun.begin();
     office.mainRed.begin();
     office.mainRevert.begin();
     office.rollbackSignals.begin();
