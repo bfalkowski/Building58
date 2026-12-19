@@ -1,0 +1,82 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "6719e6a95cc025d0232fe6bbc658d896b1de6e654d776f3b64039e8f1169640a"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1675,
+  "base": "25aa3d811cb211ad9dad9528856d321e2051be20",
+  "head": "9262581260539eaff9b484b4119aefc9437712ce",
+  "classification": {
+    "kinds": [
+      "code"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 2345,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 2331,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 1190871
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    }
+  ],
+  "verdict": "meets_policy",
+  "gaps": [],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 1,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-19T10:58:55.864Z"
+}
