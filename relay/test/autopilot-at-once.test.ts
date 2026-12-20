@@ -30,7 +30,7 @@ test('four open tasks fill Tickets at once: the idle line names the setting and 
   const o = await office(t, 4);
   const line = await until(async () => /^Tickets at once is full/.test((await o.ap()).idle || '') && (await o.ap()).idle, 'the idle line');
   assert.match(line, /T-1, T-2, T-3, T-4/);
-  assert.match(line, /waits on you or is done frees one/);
+  assert.match(line, /waits for the person or is done frees one/);
   assert.strictEqual((await o.ap()).notes.filter((n) => n.text === line).length, 1);
   assert.strictEqual(await o.count(), 4, 'no ticket started');
 });
