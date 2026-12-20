@@ -46,7 +46,7 @@
 //      fixes), or a PR whose checks all started after the red run started and all passed. Any other PR with a merge verdict waits, and its line says
 //      "Waiting: main is red (<test>), only its fix merges". PRs are looked at in Board order of their tickets, so when main is green the waiting ones merge in that
 //      order, each on its own checks as always. A person's own merge is not held.
-//   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open (at the limit its idle line says "Tickets at once is full", names the tickets that hold the slots, and clears when one frees), it starts the next Ready ticket a
+//   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open (at the limit its idle line says "Tickets at once is full", names the tickets that hold the slots, and is replaced by the next gate's line or cleared when a ticket starts), it starts the next Ready ticket a
 //      person approved, in Board order. With "only" set, just those tickets: ids the ticket store knows, kept as its text (1044, T-12, B58-123), and lowercase labels. POST /autopilot answers 400 bad_value for an id the store does not know, and changes nothing. While the latest CI run on the
 //      ticket's base branch failed (relay/main-ci.ts), it starts none, and its idle line says main is red. The one exception is the open
 //      Ready ticket that fixes the red (relay/main-red.ts: it names a failing test, its file or the run), which it starts first even when it
@@ -1078,7 +1078,6 @@ async function maybeStart(channel) {
     if (c.idle !== why) { c.idle = why; note(channel, why); }
     return;
   }
-  if (/^Tickets at once is full: /.test(c.idle || '')) { c.idle = null; save(); }
   const held = tickets.heldWhy(channel);
   if (held) { c.idle = held; return; }
   starting = true;
