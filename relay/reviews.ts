@@ -160,7 +160,8 @@ const PR_REPO = /github\.com\/([\w.-]+)\/([\w.-]+)\/pull\//i;
 function lessonsFor(channel, pr) {
   const task = tasks.list(channel).find((t) => t.pr === pr);
   const m = PR_REPO.exec(String(pr));
-  return lessonsModule.briefBlock('reviewer', { repo: m ? (m[1] + '/' + m[2]).toLowerCase() : null, title: task && task.title, text: task && task.brief });
+  const got = lessonsModule.briefBlock('reviewer', { repo: m ? (m[1] + '/' + m[2]).toLowerCase() : null, title: task && task.title, text: task && task.brief });
+  return { text: got.text + lessonsModule.reportAsk('reviewer'), ids: got.ids };
 }
 function noteLessons(channel, pr, brief, ids) {
   const task = ids.length && tasks.list(channel).find((t) => t.pr === pr);
