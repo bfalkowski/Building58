@@ -43,10 +43,11 @@ test('a PR red only on a GitHub network failure is rerun once per head', async (
   const all = (head1, head4) => Object.assign({}, pr(1, [failed('secrets', 1)], head1), pr(2, [failed('unit', 2)], 'b'), pr(3, [failed('secrets', 3)], 'c'), pr(4, [failed('secrets', 4)], head4));
   answers(all('a', 'e'));
 
-  await until(() => reruns().length === 2, 'the reruns of the two network failures');
-  assert.deepStrictEqual(reruns(), ['1 --failed -R acme/widgets', '4 --failed -R acme/widgets'], 'looked at in order, so the real failure and the mixed log were read before the last rerun and not rerun');
-  const jam = (await until(async () => (await jamsOf())[0], 'the jam'));
-  assert.deepStrictEqual([jam.pr, jam.by], [url(1), 'the relay']);
+  const read = (n) => fs.readFileSync(path.join(gh, 'calls.log'), 'utf8').split('\n').some((l) => l.startsWith('run view ' + n + ' --log-failed'));
+  await until(() => reruns().length === 2 && [1, 2, 3, 4].every(read), 'the reruns of the two network failures, after every failed log was read');
+  assert.deepStrictEqual(reruns().sort(), ['1 --failed -R acme/widgets', '4 --failed -R acme/widgets'], 'the real failure and the mixed log were read and not rerun');
+  const jams = await until(async () => { const j = await jamsOf(); return j.length === 2 && j; }, 'a jam for each rerun');
+  assert.deepStrictEqual(jams.map((j) => [j.pr, j.by]).sort(), [[url(1), 'the relay'], [url(4), 'the relay']]);
 
   answers(all('a', 'f'));
   await until(() => reruns().length === 3, 'the rerun of the new head of PR 4');
