@@ -16,7 +16,7 @@ import * as tasksModule from './tasks.ts';
 
 const OWNERS = {
   'no-first-review': 'autopilot', 'desks-full': 'autopilot', 'news-untold': 'autopilot', 'merged-not-done': 'autopilot', 'no-new-commit': 'autopilot', 'stale-cache': 'autopilot',
-  'waits-on-state': 'lead', 'dev-idle': 'lead', 'main-red': 'lead', 'tunnel-down': 'lead', 'push-refused': 'lead', 'stuck-job': 'lead', 'news-behind-menu': 'lead', 'dev-asks': 'lead', 'not-needed': 'lead', 'handover-starts-new': 'lead', 'flake-blocks': 'lead', 'check-blocks': 'lead', 'push-hold-red-ci': 'lead', 'update-waits': 'lead', rollback: 'lead', revert: 'lead', 'main-red-long': 'lead', other: 'lead',
+  'waits-on-state': 'lead', 'dev-idle': 'lead', 'main-red': 'lead', 'tunnel-down': 'lead', 'push-refused': 'lead', 'stuck-job': 'lead', 'news-behind-menu': 'lead', 'dev-asks': 'lead', 'not-needed': 'lead', 'handover-starts-new': 'lead', 'flake-blocks': 'lead', 'network-rerun': 'lead', 'check-blocks': 'lead', 'push-hold-red-ci': 'lead', 'update-waits': 'lead', rollback: 'lead', revert: 'lead', 'main-red-long': 'lead', other: 'lead',
   'handed-over': 'person', 'person-merge': 'person', 'signing-key': 'person', 'workflows-push': 'person', 'out-of-rounds': 'person', 'permission-prompt': 'person', 'menu-open': 'person', 'pm-idle': 'person', 'filed-as-note': 'person', 'pm-check-held': 'person',
 };
 const events = new EventEmitter();
