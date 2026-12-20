@@ -639,7 +639,7 @@ async function holdByRelay(channel, ticket, hold) {
   });
   if (!made) return { ok: false, did: null };
   await addNote(channel, made, { text: 'The relay checked this before the PM and holds it: ' + hold.why + ' A proposal to ' + proposalWords(hold, made.id) + ' waits for the person.' }, RELAYER);
-  if (trust.level() < trust.MERGE) return { ok: true, did: 'proposed' };
+  if (trust.level() < trust.MERGE || hold.proposeOnly) return { ok: true, did: 'proposed' };
   const decided = await decide(channel, made, { decision: 'approve' }, 'relay');
   if (!decided[1].ok) return { ok: true, did: 'proposed' };
   await addNote(channel, made, { text: 'PM trust is Close and merge, so the relay carried it out. To bring it back, move it to Triage.' }, RELAYER);

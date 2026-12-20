@@ -63,3 +63,18 @@ test('a ticket nothing matches goes to the PM with the searches in the facts', (
   assert.match(asked.facts, /nothing names it/);
   assert.match(asked.facts, /No open or recently done ticket has a close title/);
 });
+test('1840: a ticket that follows a ticket, or names one by number, is never merged into it; the same title with no mention still is', () => {
+  const older = { ...T, id: '1700', title: 'PM check before a start: code checks first, then the PM', createdAt: '2026-12-01T00:00:00Z' };
+  assert.strictEqual(run({ tickets: [T, older] }).do, 'hold');
+  for (const body of ['Follow-up of 1700 (PR 1811), which fixed this only for one job.', 'follow-up to #1700', 'after 1700', 'Redo of 1700.', 'See 1700.']) {
+    const asked = run({ ticket: { ...T, body }, tickets: [{ ...T, body }, older] }) as any;
+    assert.strictEqual(asked.do, 'ask-pm', body);
+  }
+  assert.strictEqual(run({ ticket: { ...T, body: 'Costs 17000 ms and 1700x more' }, tickets: [T, older] }).do, 'hold', 'a longer number is not a mention');
+});
+test('1840: a done twin is held as a proposal only; an open twin is not', () => {
+  const twin = { ...T, id: '1700', title: 'PM check before a start: code checks first, then the PM', createdAt: '2026-12-01T00:00:00Z' };
+  assert.strictEqual((run({ tickets: [T, { ...twin, status: 'done' }] }) as any).proposeOnly, true);
+  assert.strictEqual((run({ tickets: [T, { ...twin, status: 'started' }] }) as any).proposeOnly, false);
+  assert.strictEqual((run({ tickets: [T, twin] }) as any).proposeOnly, false);
+});
