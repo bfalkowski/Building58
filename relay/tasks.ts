@@ -18,6 +18,8 @@
 // stay for the whole session and a compaction does not drop them. briefing(task) gives { rules, typed }: only typed, the
 // first step and the ticket's title and text, is typed into the session (ticket 1367, relay/test/rules-in-flag.test.ts).
 // The flag shows in the process list, so rules hold no key.
+// A new worktree links the node_modules of the checkout it came from, after the room installs them there when bun.lock
+// changed (relay/shared-modules.ts). A branch with another bun.lock gets no link. The brief of a linked worktree tells the Dev not to install.
 // The brief's lint and test commands are bun run lint and bun run test: the room has no npm, and Bun runs any package.json script
 // (relay/test/brief-repo.test.ts).
 import crypto from 'crypto';
@@ -47,6 +49,7 @@ import * as prWatchModule from './pr-watch.ts';
 import * as checkoutsModule from './checkouts.ts';
 import * as lessonsModule from './lessons.ts';
 import { githubOf } from './github-repo.ts';
+import * as sharedModules from './shared-modules.ts';
 
 const FILE = state.file('tasks.json', 'RELAY_TASKS_FILE');
 const STATES = ['building', 'in_review', 'queued', 'changes_requested', 'waiting_on_you', 'done'];
@@ -89,9 +92,10 @@ async function excludeWorktrees(top) {
   fs.appendFileSync(file, (text && !text.endsWith('\n') ? '\n' : '') + line + '\n');
 }
 const MODULES = 'node_modules';
-async function linkModules(top, folder) {
+async function linkModules(top, folder, start?) {
   const own = path.join(folder, MODULES), main = path.join(top, MODULES);
   if (!fs.existsSync(main) || fs.existsSync(own) || isLink(own)) return false;
+  if (start && !(await sharedModules.matches(top, start))) return false;
   if (!(await git(folder, ['check-ignore', '-q', MODULES]).then(() => true, () => false))) return false;
   try { fs.symlinkSync(path.relative(folder, main), own); return true; } catch (e) { return false; }
 }
@@ -160,6 +164,7 @@ function lintLine(folder) {
   return ' Run bun run lint before you push, and do what its messages say.' + never;
 }
 
+const MODULES_LINE = ' Your node_modules is a link to packages the room installed, dev tools included, shared with other Devs: do not run npm ci or bun install while it is a link, and never delete or edit inside it. If your change touches bun.lock, run rm node_modules once, then bun install --frozen-lockfile for your own copy.';
 const MAX_LESSON_BRIEFS = 20;
 function lessonsOf(task, sink?) {
   const got = lessonsModule.briefBlock('dev', { repo: githubOf(task.repo), title: task.title, text: task.brief });
@@ -185,7 +190,7 @@ function briefing(task, sink?: Sink[]) {
   const note = kept('base-note', task.baseNote ? ' ' + task.baseNote : '') + keep + kept('skills', skills.brief('dev', { repo: task.worktree, set: task.skillSet, started: first, without: fix ? skills.startOf('dev') : undefined })) + kept('rules', rulesModule.brief());
   const title = kept('pr-title', task.ticket ? ' Start the PR title with ' + task.ticket + ' and a colon, as in "' + task.ticket + ': ' + task.title + '".' : '');
   const link = kept('link', /^\d+$/.test(task.ticket || '') ? ' Put "Ticket: #' + task.ticket + '" on its own line in the PR body. Never write Closes or another closing keyword: the relay closes the ticket.' : '');
-  const lint = kept('lint', lintLine(task.worktree));
+  const lint = kept('lint', lintLine(task.worktree) + (isLink(path.join(task.worktree, MODULES)) ? MODULES_LINE : ''));
   const browserTests = kept('browserTests', ' Run only the browser test files you changed; CI runs the rest.');
   const flaky = kept('flaky', ' If ' + testCommand() + ' fails in files you did not touch, run it on ' + task.base + ' in a fresh checkout (origin/' + task.base + ' if the repo has a remote) before you stop or ask. If the failing test is a known flake in code your PR does not touch, say so on the flaky ticket with bun ' + path.join(import.meta.dirname, 'ticket.ts') + ' note, and stop. The relay reruns that job once, so do not rerun, retry or sleep.');
   const checks = kept('checks', ' Then run gh pr checks --watch on it. If a check fails, fix it on this branch, push, and watch again. Say the work is ready only once every check passes, also after each push. If gh reports no checks, ask again in a minute, then say so in the PR. Run gh from your checkout. When a command writes a file for gh pr edit, stop if the file is empty: join the steps with &&.');
@@ -261,7 +266,9 @@ async function createTask(channel, body, ctx) {
   try {
     checked = await checkRemote(top, base);
     await serial(top, () => git(top, ['worktree', 'add', '-b', branch, worktree, checked.start]));
-    await linkModules(top, worktree);
+    await sharedModules.follow(top, base, checked.start);
+    await sharedModules.ensure(top);
+    await linkModules(top, worktree, checked.start);
   } catch (e) { return [500, { ok: false, error: 'git', message: e.message }]; }
   let env = null, envProblem = null;
   try { env = await writeStubEnv(top, worktree); } catch (e) { envProblem = e.message; }

@@ -484,6 +484,7 @@ server.listen(PORT, HOST, async () => {
     office.prWatch.begin({ log });
     office.doctor.begin({ log });
     office.leftoversWatch.begin({ log });
+    office.overlap.begin({ log });
     office.stuckJobs.begin();
     office.managerWatch.begin({ log });
     office.tasks.begin({ log });
