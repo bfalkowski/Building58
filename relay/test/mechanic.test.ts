@@ -1,8 +1,8 @@
-// The relay doctor through a real relay, with a fake gh (relay/doctor.ts): off by default, it does nothing; with the switch on, a task in
+// The relay mechanic through a real relay, with a fake gh (relay/mechanic.ts): on by default, and while the person turns the switch off it does nothing; with the switch on, a task in
 // review whose PR merged is marked Done and the jam log says the relay fixed it, a PR no review read gets its first review, and what it did is
-// kept in doctor.json so a restart does not do it, or log it, again. A session's token cannot turn the switch on.
+// kept in mechanic.json so a restart does not do it, or log it, again. A session's token cannot turn the switch on.
 // Worker controls (1789): each of the first-review and merged cases has a twin with one fact changed. The merged-vs-open twin cannot go red when
-// the doctor misreads the PR state, because autopilot.mergedYet reads the PR again itself; the first-review twin, which reads the task state, can.
+// the mechanic misreads the PR state, because autopilot.mergedYet reads the PR again itself; the first-review twin, which reads the task state, can.
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
@@ -20,7 +20,7 @@ async function office(t) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const env = () => ({ GH_CMD: GH, FAKE_GH_DIR: ghDir, RELAY_PR_WATCH_SECONDS: '1', RELAY_RESUME: '1' });
   const o: Record<string, any> = { ghDir };
-  o.R = await relay(env(), undefined, { autoReview: false });
+  o.R = await relay(env(), undefined, { autoReview: false, mechanic: true });
   t.after(async () => { try { await o.R.kill().catch(() => {}); await o.R.remove(); } finally { removeDir(ghDir); } });
   const R = o.R;
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
@@ -30,7 +30,7 @@ async function office(t) {
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/main');
   o.answer = (pr) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: Object.assign({ state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN }, pr) }, api: {} }));
   o.looks = () => fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((l) => /^pr view /.test(l)).length;
-  o.restart = async () => { await o.R.kill(); o.R = await relay(env(), o.R.home, { autoReview: false }); return o.R; };
+  o.restart = async () => { await o.R.kill(); o.R = await relay(env(), o.R.home, { autoReview: false, mechanic: true }); return o.R; };
   const ticket = (await R.call('POST', '/tickets', { title: 'Make a.txt say hello', body: 'Change a.txt.', repo })).body.ticket;
   const task = (await R.call('POST', '/tickets/' + ticket.id + '/start', {})).body.task;
   const dev = (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === task.worker.terminal);
@@ -46,7 +46,7 @@ async function office(t) {
   o.task = task; o.dev = dev;
   o.state = async () => (await o.R.call('GET', '/tasks/' + task.id)).body.task.state;
   o.jams = async () => (await o.R.call('GET', '/jams')).body.jams.filter((j) => j.pr === PR);
-  o.file = () => path.join(o.R.home, '.office-world', 'doctor.json');
+  o.file = () => path.join(o.R.home, '.office-world', 'mechanic.json');
   o.answer({ headRefOid: o.head });
   await say('PostToolUse', { pr_url: PR, cwd: task.worktree });
   await until(async () => (await o.R.call('GET', '/tasks/' + task.id)).body.task.pr === PR, 'the task to have its PR');
@@ -54,19 +54,20 @@ async function office(t) {
   return o;
 }
 
-test('the doctor marks a merged PR\'s task done, by the relay, and only while its switch is on', async (t) => {
+test('the mechanic marks a merged PR\'s task done, by the relay, and only while its switch is on', async (t) => {
   const o = await office(t);
-  const setting = (await o.R.call('GET', '/settings')).body.settings.find((s) => s.name === 'doctor');
-  assert.deepStrictEqual([setting.value, setting.def], [false, false]);
-  assert.strictEqual((await o.R.call('POST', '/settings', { values: { doctor: true } }, { 'X-Office-Token': sessionToken(o.dev.sessionId) })).status, 403, 'a session cannot turn it on');
+  const setting = (await o.R.call('GET', '/settings')).body.settings.find((s) => s.name === 'mechanic');
+  assert.deepStrictEqual([setting.value, setting.def], [true, true]);
+  assert.strictEqual((await o.R.call('POST', '/settings', { values: { mechanic: false } })).status, 200);
+  assert.strictEqual((await o.R.call('POST', '/settings', { values: { mechanic: true } }, { 'X-Office-Token': sessionToken(o.dev.sessionId) })).status, 403, 'a session cannot turn it on');
   o.answer({ state: 'MERGED', headRefOid: o.head });
   assert.strictEqual(await o.state(), 'in_review', 'off: it does nothing');
   assert.deepStrictEqual(await o.jams(), []);
-  assert.strictEqual((await o.R.call('POST', '/settings', { values: { doctor: true } })).status, 200);
+  assert.strictEqual((await o.R.call('POST', '/settings', { values: { mechanic: true } })).status, 200);
   await until(async () => (await o.state()) === 'done', 'the task to be marked done');
   const jam = (await o.jams())[0];
   assert.deepStrictEqual([jam.kind, jam.by], ['merged-not-done', 'the relay']);
-  assert.match(o.R.output(), /Doctor: PR #7 \(merged-not-done\)/);
+  assert.match(o.R.output(), /Mechanic: PR #7 \(merged-not-done\)/);
   assert.match(fs.readFileSync(o.file(), 'utf8'), /merged-not-done/);
 });
 
@@ -74,22 +75,22 @@ test('a PR no review read gets its first review once, and a restart neither asks
   const o = await office(t);
   assert.strictEqual((await o.R.call('POST', '/reviews', { auto: true })).body.auto, true);
   assert.deepStrictEqual((await o.R.call('GET', '/reviews')).body.prs, [], 'no review record yet');
-  assert.strictEqual((await o.R.call('POST', '/settings', { values: { doctor: true } })).status, 200);
+  assert.strictEqual((await o.R.call('POST', '/settings', { values: { mechanic: true } })).status, 200);
   await until(async () => (await o.jams()).length === 1, 'the jam for the first review');
   assert.deepStrictEqual([(await o.jams())[0].kind, (await o.jams())[0].by], ['no-first-review', 'the relay']);
-  await until(() => /no-first-review/.test(fs.existsSync(o.file()) ? fs.readFileSync(o.file(), 'utf8') : ''), 'the doctor to keep what it did');
+  await until(() => /no-first-review/.test(fs.existsSync(o.file()) ? fs.readFileSync(o.file(), 'utf8') : ''), 'the mechanic to keep what it did');
   const R = await o.restart();
   const before = o.looks();
-  await until(() => o.looks() > before + 1, 'the doctor to look again after the restart');
-  assert.strictEqual((await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'doctor').value, true);
+  await until(() => o.looks() > before + 1, 'the mechanic to look again after the restart');
+  assert.strictEqual((await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'mechanic').value, true);
   assert.strictEqual((await o.jams()).length, 1, 'no second jam after a restart');
-  assert.strictEqual((R.output().match(/Doctor: PR #7 \(no-first-review\)/g) || []).length, 0, 'the new relay did not do it again');
+  assert.strictEqual((R.output().match(/Mechanic: PR #7 \(no-first-review\)/g) || []).length, 0, 'the new relay did not do it again');
 });
 
 test('worker controls: with the switch on, a merged PR marks its task done, and the same facts with the PR still open change nothing', async (t) => {
   const o = await office(t);
-  assert.strictEqual((await o.R.call('POST', '/settings', { values: { doctor: true } })).status, 200);
-  const looked = async (more) => { const before = o.looks(); await until(() => o.looks() >= before + more, 'the doctor to look'); };
+  assert.strictEqual((await o.R.call('POST', '/settings', { values: { mechanic: true } })).status, 200);
+  const looked = async (more) => { const before = o.looks(); await until(() => o.looks() >= before + more, 'the mechanic to look'); };
   await looked(3);
   assert.strictEqual(await o.state(), 'in_review', 'negative: the PR is open, so it did nothing');
   assert.deepStrictEqual((await o.jams()).filter((j) => j.by === 'the relay' && j.kind !== 'no-first-review'), []);
@@ -102,9 +103,9 @@ test('worker controls: a PR no review read gets its first review, and the same f
   const o = await office(t);
   assert.strictEqual((await o.R.call('POST', '/reviews', { auto: true })).body.auto, true);
   assert.strictEqual((await o.R.call('POST', '/tasks/' + o.task.id + '/move', { to: 'changes_requested' })).status, 200);
-  assert.strictEqual((await o.R.call('POST', '/settings', { values: { doctor: true } })).status, 200);
+  assert.strictEqual((await o.R.call('POST', '/settings', { values: { mechanic: true } })).status, 200);
   const before = o.looks();
-  await until(() => o.looks() >= before + 3, 'the doctor to look');
+  await until(() => o.looks() >= before + 3, 'the mechanic to look');
   assert.deepStrictEqual(await o.jams(), [], 'negative: no first review for a task at changes requested');
   assert.strictEqual((await o.R.call('POST', '/tasks/' + o.task.id + '/move', { to: 'in_review' })).status, 200);
   await until(async () => (await o.jams()).some((j) => j.kind === 'no-first-review' && j.by === 'the relay'), 'positive: the jam for the first review');

@@ -19,10 +19,6 @@
     "made": 50,
     "caught": 46
   },
-  "relay/doctor-plan.ts": {
-    "made": 142,
-    "caught": 116
-  },
   "relay/exhibit-nightly-plan.ts": {
     "made": 52,
     "caught": 26
@@ -78,6 +74,10 @@
   "relay/manager-watch-plan.ts": {
     "made": 209,
     "caught": 169
+  },
+  "relay/mechanic-plan.ts": {
+    "made": 142,
+    "caught": 116
   },
   "relay/metrics-plan.ts": {
     "made": 1231,

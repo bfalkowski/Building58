@@ -39,7 +39,7 @@ function seeded() {
   for (let i = 0; i < 24; i++) { desks.push([at - i * 300000, 3 + (i % 3), 1, i % 2, 0, 4 - (i % 3), 0]); room.push([at - i * 300000, 20 + i, mb * (200 + i), mb * 2000, 5 + i]); }
   const row = (merged) => ({ merged, minutes: Array(merged).fill(60), prs: merged, rounds: merged, firstTry: merged, fixNow: 0, jams: 0, reds: 0, labels: {}, build: Array(merged).fill(30), review: Array(merged).fill(30), selfPrs: 0, selfMissed: 0 });
   fs.writeFileSync(path.join(dir, 'improving.json'), JSON.stringify({ days: { t: { [iso(NOW - 2 * 24 * HOUR).slice(0, 10)]: row(1) } } }));
-  fs.writeFileSync(path.join(dir, 'jams.json'), JSON.stringify({ t: [{ at: iso(ago(1)), kind: 'no-first-review', ticket: null, pr: null, since: iso(ago(3)), fix: 'Pressed Get a review.', by: 'you' }, { at: iso(ago(2)), kind: 'merged-not-done', ticket: null, pr: null, since: null, fix: 'The relay did it.', by: 'the relay', worker: 'doctor' }] }));
+  fs.writeFileSync(path.join(dir, 'jams.json'), JSON.stringify({ t: [{ at: iso(ago(1)), kind: 'no-first-review', ticket: null, pr: null, since: iso(ago(3)), fix: 'Pressed Get a review.', by: 'you' }, { at: iso(ago(2)), kind: 'merged-not-done', ticket: null, pr: null, since: null, fix: 'The relay did it.', by: 'the relay', worker: 'mechanic' }] }));
   fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: desks }, room, reviews: [], filed: [{ at: ago(2), role: 'dev' }, { at: ago(3), role: 'pm' }, { at: ago(5), role: 'dev' }], traces: [{ id: 'd1', at: ago(5), ticket: 'T-1', task: 'a1b2c1', counts: { ...ZERO, blockedSleep: 2 } }, { id: 'd2', at: ago(4), ticket: 'T-2', task: 'a1b2c2', counts: ZERO }], spend: [
     { id: 's1', at: ago(5), role: 'dev', ticket: 'T-1', tokens: { input: 1000, cacheWrite: 4000, cacheRead: 95000, output: 500 }, turns: 10, models: { 'claude-sonnet-5-5': { std: { input: 1000000, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output: 0 }, long: { input: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output: 0 } } } },
     { id: 's2', at: ago(30), role: 'reviewer', ticket: 'T-1', tokens: { input: 2000, cacheWrite: 8000, cacheRead: 40000, output: 300 }, turns: 5 },
@@ -303,7 +303,7 @@ pageTest('Jams the relay fixed shows each worker and kind with a count for each 
   await p.page.click('#chart-relay-fixed .tbl-btn');
   const rows = await p.page.evaluate(() => [...document.querySelectorAll('#chart-relay-fixed table.data tr')].map((r) => [...r.children].map((c) => c.textContent)));
   assert.strictEqual(rows[0].length, 10);
-  assert.deepStrictEqual([rows[1][0], rows[1][1], rows[1][9]], ['Relay doctor', 'Merged, not done', '1']);
+  assert.deepStrictEqual([rows[1][0], rows[1][1], rows[1][9]], ['Relay mechanic', 'Merged, not done', '1']);
 });
 
 pageTest('the Lobby is the start, and Plain shows the cards as they were, with no dials and no floors', () => full, async (p) => {

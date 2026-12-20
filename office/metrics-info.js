@@ -231,7 +231,7 @@
     },
     'card:relay-fixed': {
       measures: 'The jams the relay fixed by itself, by kind and by worker, for each of the last 7 days.',
-      counted: 'From the jam log (relay/worker-alive-plan.ts): each entry the relay wrote with a worker, the relay doctor, Autopilot, the flake rerun or the prompt closer, on its day (UTC). It always covers 7 days, whatever range is chosen. A kind that a person fixed by hand in those 7 days while the relay fixed none of it also shows on Needs you as "this worker may be broken".',
+      counted: 'From the jam log (relay/worker-alive-plan.ts): each entry the relay wrote with a worker, the relay mechanic, Autopilot, the flake rerun or the prompt closer, on its day (UTC). It always covers 7 days, whatever range is chosen. A kind that a person fixed by hand in those 7 days while the relay fixed none of it also shows on Needs you as "this worker may be broken".',
       good: 'The kinds you used to fix by hand show counts here, and Needs you has no worker line.',
       bad: 'A kind with no count while Stalls by kind shows it fixed by hand: the worker is off or broken. Check its switch in Settings and its log.'
     },

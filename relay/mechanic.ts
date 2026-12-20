@@ -1,10 +1,10 @@
-// The relay doctor: the relay does the known unstick fixes a person made by hand, each from a rule
-// (relay/doctor-plan.ts has the rows and says which one holds). It is the loop here: while the person's switch
-// Let the relay fix known jams is on (Settings, off by default), on each PR watch interval (prWatchSeconds), for each
+// The relay mechanic: the relay does the known unstick fixes a person made by hand, each from a rule
+// (relay/mechanic-plan.ts has the rows and says which one holds). It is the loop here: while the person's switch
+// Let the mechanic clear known jams is on (Settings, off by default), on each PR watch interval (prWatchSeconds), for each
 // task with a PR that is not done:
 //   1. Read the PR from GitHub, its reviews and verdict (relay/reviews.ts, relay/autopilot.ts), its Dev's session
 //      (relay/liveness.ts), the push hold of its checkout and the files it changes.
-//   2. relay/doctor-plan.ts picks at most one move. The loop does it: asks for a review (reviews.owe), moves the task
+//   2. relay/mechanic-plan.ts picks at most one move. The loop does it: asks for a review (reviews.owe), moves the task
 //      to in_review, marks it Done (autopilot.mergedYet), brings its Dev back (autopilot.bringBackHanded), lifts the push
 //      hold and tells the Dev (autopilot.decideFix, today's ticket.ts fix), asks for a same-commit follow-up review when the Dev
 //      answered a fix review with a description edit or a marked reply and no push (reviews.oweAnswer; the PR's lastEditedAt, read with gh api graphql because gh pr view has no such field
@@ -13,12 +13,12 @@
 //   3. An action logs a jam by 'the relay' (relay/jams.ts), so the Metrics page counts it as fixed by the relay. A row
 //      that is not safe, a protected file or a Dev at a question, is only listed on Needs you, as today, and the item
 //      goes when the cause does.
-// Each action is kept by PR, head commit and cause in RELAY_DOCTOR_FILE (doctor.json in the state folder), so a second look,
+// Each action is kept by PR, head commit and cause in RELAY_MECHANIC_FILE (mechanic.json in the state folder), so a second look,
 // or a look after a restart, does not repeat it. A note counts as untaken after 5 times delivery's TOLD_CHECK, past its own retries. A move that fails is not kept, so the next look tries again.
-// The doctor merges nothing and moves no task of a person's other than those the rows name.
+// The mechanic merges nothing and moves no task of a person's other than those the rows name.
 import * as state from './state.ts';
 import { ciOf, lockedOf } from './autopilot-plan.ts';
-import * as plan from './doctor-plan.ts';
+import * as plan from './mechanic-plan.ts';
 import * as watchPlan from './pr-watch-plan.ts';
 import * as prWatch from './pr-watch.ts';
 import { livenessOf } from './liveness.ts';
@@ -38,10 +38,10 @@ import * as gh from './gh.ts';
 import * as prComments from './pr-comments.ts';
 import { oneLine } from './clean.ts';
 
-const FILE = state.file('doctor.json', 'RELAY_DOCTOR_FILE');
+const FILE = state.file('mechanic.json', 'RELAY_MECHANIC_FILE');
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/;
 const BY = 'the relay';
-const ON = () => config.get('doctor');
+const ON = () => config.get('mechanic');
 const WAIT = 5 * delivery.TOLD_CHECK;
 const KEEP = 12 * 60 * 60 * 1000;
 
@@ -52,13 +52,13 @@ function save() {
   if (!ownsFile) return;
   try {
     files.save(FILE, store);
-  } catch (e) { console.error('Could not save the doctor to ' + FILE + ': ' + e.message); }
+  } catch (e) { console.error('Could not save the mechanic to ' + FILE + ': ' + e.message); }
 }
 const recOf = (channel, pr) => ((store[channel] || (store[channel] = { prs: {} })).prs[pr] || (store[channel].prs[pr] = { head: null, done: {} }));
 const number = (pr) => '#' + pr.split('/').pop();
 let ctx = null;
-const log = (text) => { if (ctx) ctx.log('Doctor: ' + text); };
-const listId = (task) => 'doctor ' + task.pr;
+const log = (text) => { if (ctx) ctx.log('Mechanic: ' + text); };
+const listId = (task) => 'mechanic ' + task.pr;
 
 let looking = false;
 async function tick() {
@@ -71,7 +71,7 @@ async function tick() {
 const openTasks = (channel) => tasks.list(channel).filter((t) => t.state !== 'done' && PR_URL.test(t.pr || ''));
 async function look(channel) {
   const list = openTasks(channel);
-  for (const pr of Object.keys((store[channel] || { prs: {} }).prs)) if (!list.some((t) => t.pr === pr)) { delete store[channel].prs[pr]; stuck.clear(channel, 'doctor ' + pr); save(); }
+  for (const pr of Object.keys((store[channel] || { prs: {} }).prs)) if (!list.some((t) => t.pr === pr)) { delete store[channel].prs[pr]; stuck.clear(channel, 'mechanic ' + pr); save(); }
   for (const task of list) {
     try { await lookAt(channel, task, Date.now()); } catch (e) { log('Could not look at ' + task.pr + ': ' + e.message); }
   }
@@ -136,7 +136,7 @@ async function lookAt(channel, task, now) {
   if (!move) { save(); return; }
   if (await act(channel, task, move, f)) {
     rec.done[move.key] = new Date(now).toISOString();
-    jams.record(channel, { kind: plan.jamOf(move.row), ticket: task.ticket || undefined, pr: task.pr, fix: oneLine('The relay did it: ' + move.why, 200), by: BY, worker: 'doctor' });
+    jams.record(channel, { kind: plan.jamOf(move.row), ticket: task.ticket || undefined, pr: task.pr, fix: oneLine('The relay did it: ' + move.why, 200), by: BY, worker: 'mechanic' });
     log('PR ' + number(task.pr) + ' (' + move.row + '): ' + move.why);
   }
   save();
@@ -164,7 +164,7 @@ async function act(channel, task, move, f) {
   if (move.act === 'bring-back') return autopilot.bringBackHanded(channel, task)[0] < 400;
   if (move.act === 'lift-hold') return autopilot.decideFix(channel, task, BY)[0] === 200;
   if (move.act === 'tell-again') {
-    tellDev(channel, task, 'doctor-again ' + pr, prWatch.TEXT[f.devWait](pr, head));
+    tellDev(channel, task, 'mechanic-again ' + pr, prWatch.TEXT[f.devWait](pr, head));
     return true;
   }
   if (move.act === 'hand-over') {
