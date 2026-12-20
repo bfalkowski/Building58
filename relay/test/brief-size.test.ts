@@ -42,8 +42,10 @@ test('with Use lessons on, the Dev brief grows by no more than the lessons budge
   const off = withLessons(false, () => Buffer.byteLength(tasks.briefing(widest).rules));
   for (let i = 0; i < 40; i++) lessons.add({ text: 'A title of the longest kind filler lesson ' + i + ' that fills the block up to its limit.' }, false);
   const on = withLessons(true, () => tasks.briefing(widest).rules);
-  const block = on.slice(on.indexOf(' Lessons: mistakes'), on.indexOf(' If the change touches a file under .github/workflows')).length;
-  assert.ok(Buffer.byteLength(on) <= off + lessonBytes(), 'The Dev brief with lessons is ' + Buffer.byteLength(on) + ' bytes, over ' + off + ' plus the ' + lessonBytes() + ' byte lessons budget.');
+  const block = on.slice(on.indexOf(' Lessons: mistakes'), on.indexOf(' At the end of your ticket, before you stop')).length;
+  const ask = withLessons(true, () => Buffer.byteLength(lessons.reportAsk('dev')));
+  assert.ok(ask > 0, 'The Dev brief asks for a report of mistakes while lessons are on (ticket 1351).');
+  assert.ok(Buffer.byteLength(on) <= off + lessonBytes() + ask, 'The Dev brief with lessons is ' + Buffer.byteLength(on) + ' bytes, over ' + off + ' plus the ' + lessonBytes() + ' byte lessons budget and the ' + ask + ' byte report ask.');
   assert.ok(block > 0 && block <= lessonBytes(), 'The block is ' + block + ' bytes.');
 });
 
