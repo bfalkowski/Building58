@@ -119,6 +119,11 @@
     const state = el('span', 'state', [doing.words, d.column && d.column.label].filter(Boolean).join(' · '));
     b.append(pickButton(row.terminal, row.name + ', ' + kind + ': ' + (doing.words || ''), 'hit'), name, what, state);
     if (d.status) b.append(el('span', 'status', d.status.icon + ' ' + d.status.label));
+    if (d.changes) {
+      const c = d.changes;
+      b.append(el('span', 'lines', '+' + c.added + ' \u2212' + c.removed + ' lines in ' + c.files + (c.files === 1 ? ' file' : ' files')));
+      for (const o of c.overlaps || []) b.append(el('span', 'overlap', 'Shares ' + o.files.slice(0, 3).join(', ') + (o.files.length > 3 ? ' and ' + (o.files.length - 3) + ' more' : '') + ' with ' + o.ticket + (o.later ? ': this ticket rebases' : '')));
+    }
     if (d.next) b.append(el('span', 'next', 'Next: ' + d.next.text));
     if (d.stop && d.stop.safe) {
       const stop = el('span', 'desk-stop'), btn = el('button', 'btn', 'Stop');
