@@ -46,7 +46,7 @@
 //      fixes), or a PR whose checks all started after the red run started and all passed. Any other PR with a merge verdict waits, and its line says
 //      "Waiting: main is red (<test>), only its fix merges". PRs are looked at in Board order of their tickets, so when main is green the waiting ones merge in that
 //      order, each on its own checks as always. A person's own merge is not held.
-//   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open, it starts the next Ready ticket a
+//   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open (at the limit its idle line says "Tickets at once is full", names the tickets that hold the slots, and clears when one frees), it starts the next Ready ticket a
 //      person approved, in Board order. With "only" set, just those tickets: ids the ticket store knows, kept as its text (1044, T-12, B58-123), and lowercase labels. POST /autopilot answers 400 bad_value for an id the store does not know, and changes nothing. While the latest CI run on the
 //      ticket's base branch failed (relay/main-ci.ts), it starts none, and its idle line says main is red. The one exception is the open
 //      Ready ticket that fixes the red (relay/main-red.ts: it names a failing test, its file or the run), which it starts first even when it
@@ -1071,7 +1071,14 @@ async function maybeStart(channel) {
   if (/^Autopilot merged \d+ PRs? today, its limit\./.test(c.idle || '')) { c.idle = null; save(); }
   const owed = owedFirst.oldest(tasks.list(channel).filter((t) => open(channel, t)));
   if (owed) { c.idle = 'Waiting to bring back the Dev of ' + (owed.ticket || 'task ' + owed.id) + ' for fixes first: ' + owed.bringBack.why; return; }
-  if (tasks.list(channel).filter((t) => open(channel, t)).length >= AT_ONCE()) return;
+  const openTasks = tasks.list(channel).filter((t) => open(channel, t));
+  if (openTasks.length >= AT_ONCE()) {
+    const name = (t) => (t.ticket || 'task ' + t.id) + (workflowPush.waits(channel, t.id) ? ' (waits on you for a push)' : '');
+    const why = 'Tickets at once is full: ' + openTasks.length + ' open ' + (openTasks.length === 1 ? 'task holds' : 'tasks hold') + ' the ' + AT_ONCE() + ' ' + (AT_ONCE() === 1 ? 'slot' : 'slots') + ' (' + openTasks.map(name).join(', ') + '). A task that waits on you or is done frees one.';
+    if (c.idle !== why) { c.idle = why; note(channel, why); }
+    return;
+  }
+  if (/^Tickets at once is full: /.test(c.idle || '')) { c.idle = null; save(); }
   const held = tickets.heldWhy(channel);
   if (held) { c.idle = held; return; }
   starting = true;
