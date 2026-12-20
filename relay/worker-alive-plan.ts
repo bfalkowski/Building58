@@ -1,16 +1,16 @@
 // Which relay workers fix jams, and whether each still does. A worker is one of the relay's own fixers: the
-// relay doctor, Autopilot, the flake rerun, the network rerun and the prompt closer. Each writes its jams by 'the relay' with its
+// relay mechanic, Autopilot, the flake rerun, the network rerun and the prompt closer. Each writes its jams by 'the relay' with its
 // worker id (relay/jams.ts), so the Metrics page can count what the relay fixed by itself, by kind and worker,
 // per day for the last 7 days (fixesOf, shown as Jams the relay fixed). brokenOf is the positive live control:
 // a kind some worker covers that a person fixed by hand in the last 7 days while the relay fixed none of it is
 // "this worker may be broken", one line on Needs you (relay/needs-you.ts). The kind may also be a worker that is
-// switched off, such as the doctor while Let the relay fix known jams is off, and the line says to check that.
+// switched off, such as the mechanic while Let the mechanic clear known jams is off, and the line says to check that.
 // Both are plain functions of jams already sorted into those fixed by the relay and by hand, with the time handed
 // in, so the tests run them with no relay. They hold no clock and read no file.
 const DAY = 24 * 60 * 60 * 1000;
 const DAYS = 7;
 const WORKERS = {
-  doctor: { label: 'Relay doctor', kinds: ['merged-not-done', 'no-first-review', 'waits-on-state', 'news-untold', 'push-hold-red-ci', 'no-new-commit', 'dev-idle'] },
+  mechanic: { label: 'Relay mechanic', kinds: ['merged-not-done', 'no-first-review', 'waits-on-state', 'news-untold', 'push-hold-red-ci', 'no-new-commit', 'dev-idle'] },
   autopilot: { label: 'Autopilot', kinds: ['dev-idle', 'handed-over', 'push-hold-red-ci', 'push-refused'] },
   flake: { label: 'Flake rerun', kinds: ['flake-blocks'] },
   network: { label: 'Network rerun', kinds: ['network-rerun'] },

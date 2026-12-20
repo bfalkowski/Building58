@@ -27,7 +27,7 @@ test('make keeps a jam, refuses a bad one, and keeps nothing older than 90 days'
 
 test('make keeps the worker of a relay fix and refuses a worker that is not one of the relay\'s', () => {
   const now = Date.parse('2026-11-24T12:00:00.000Z');
-  assert.strictEqual(jams.make({ kind: 'no-first-review', fix: 'x', by: 'the relay', worker: 'doctor' }, now).jam.worker, 'doctor');
+  assert.strictEqual(jams.make({ kind: 'no-first-review', fix: 'x', by: 'the relay', worker: 'mechanic' }, now).jam.worker, 'mechanic');
   assert.strictEqual(jams.make({ kind: 'no-first-review', fix: 'x' }, now).jam.worker, undefined);
   assert.ok(jams.make({ kind: 'no-first-review', fix: 'x', worker: 'nobody' }, now).error);
 });

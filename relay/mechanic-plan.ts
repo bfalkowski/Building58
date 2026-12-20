@@ -1,5 +1,5 @@
-// The relay doctor's plan: for one task with a PR, which known unstick fix the relay does now, if any
-// (relay/doctor.ts runs it). A plain function from facts to one move, with no side effects and no clock of
+// The relay mechanic's plan: for one task with a PR, which known unstick fix the relay does now, if any
+// (relay/mechanic.ts runs it). A plain function from facts to one move, with no side effects and no clock of
 // its own, so the tests run it with a time they hand it. Each row is a fix a person made by hand from a
 // known rule. The first row that holds wins, so one look does one thing for one task.
 //
@@ -22,7 +22,7 @@
 // A move has { row, act, key, why }. act is a verb the loop does, or 'list' when the row is not safe to act
 // on: a file only a person merges, or a Dev at a question on screen. A listed item is only shown, as today.
 // key is what the row did, by PR, head commit and cause. A row whose key is in facts.done is skipped, so each
-// row acts at most once for each PR, head and cause (the loop keeps the keys in RELAY_DOCTOR_FILE).
+// row acts at most once for each PR, head and cause (the loop keeps the keys in RELAY_MECHANIC_FILE).
 // jamOf(row) is the jam kind the loop logs, by 'the relay', when it acts.
 const ROWS = ['merged-not-done', 'no-first-review', 'waits-on-state', 'news-untold', 'red-hold', 'no-new-commit', 'told-again'];
 const JAM_OF = { 'merged-not-done': 'merged-not-done', 'no-first-review': 'no-first-review', 'waits-on-state': 'waits-on-state', 'news-untold': 'news-untold', 'red-hold': 'push-hold-red-ci', 'no-new-commit': 'no-new-commit', 'told-again': 'dev-idle' };

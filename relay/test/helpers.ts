@@ -207,6 +207,8 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   // The relay starts a PR's first review by itself (relay/reviews.ts). Before T-54 only the page did, and
   // no test opens a page, so a test gets that only when it asks with autoReview (relay/test/auto-review.test.ts).
   if (env.RELAY_TERMINAL === '1' && !(options && options.autoReview)) await call('POST', '/reviews', { auto: false });
+  // The mechanic is on in a new room (ticket 1828). A test relay starts with it off, so it moves no task a test did not ask it to, unless the test asks with mechanic.
+  if (env.RELAY_TERMINAL === '1' && !(options && options.mechanic)) await call('POST', '/settings', { values: { mechanic: false } });
   const screen = async (id, ms?) => {  // what a page that opens this session now sees in ms (300) of reading
     const ctl = new AbortController();
     const r = await send(base + '/terminals/' + id + '/stream', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' }, signal: ctl.signal });

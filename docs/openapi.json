@@ -1558,7 +1558,7 @@
           "Jams"
         ],
         "summary": "List jams",
-        "description": "Only with the relay key, and only from the room page on this computer: a session's token gets 403 person_only. ?range=1d|7d|30d (7d by default, anything else is 400 bad_param) lists the jams logged in the range, oldest first, each with at (when it was logged), kind, ticket, pr, since, fix and by, and, when not the defaults, outcome, blocked and worker (which relay worker fixed it, for a jam by the relay: doctor, autopilot, flake or prompt), and kinds gives each kind's name. See The jam log.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
+        "description": "Only with the relay key, and only from the room page on this computer: a session's token gets 403 person_only. ?range=1d|7d|30d (7d by default, anything else is 400 bad_param) lists the jams logged in the range, oldest first, each with at (when it was logged), kind, ticket, pr, since, fix and by, and, when not the defaults, outcome, blocked and worker (which relay worker fixed it, for a jam by the relay: mechanic, autopilot, flake or prompt), and kinds gives each kind's name. See The jam log.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
         "operationId": "listJams",
         "x-tokens": [
           "the manager"
@@ -7427,7 +7427,7 @@
           "worker": {
             "type": "string",
             "enum": [
-              "doctor",
+              "mechanic",
               "autopilot",
               "flake",
               "network",
@@ -7498,7 +7498,7 @@
           "worker": {
             "type": "string",
             "enum": [
-              "doctor",
+              "mechanic",
               "autopilot",
               "flake",
               "network",
