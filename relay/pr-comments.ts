@@ -73,6 +73,7 @@ const DEV_MARK = '<!-- office:dev -->', TOLD_MARK = '<!-- office:told-dev -->';
 const HOLD_MARK = '<!-- office:hold -->';
 import { MARK as READY_MARK } from './ready-plan.ts';
 import * as hooks from './hooks.ts';
+import * as words from './words.ts';
 const EXHIBIT_MARK = exhibitModule.MARK;
 const KEY = (task) => 'review-' + task.id;
 const KEY_ID = /^review-([0-9a-f]{6}|session-[\w-]+)$/;
@@ -120,7 +121,7 @@ async function itemsOf(pr) {
       if (!x || x.id == null) continue;
       const by = x.user && x.user.login ? String(x.user.login).toLowerCase() : null;
       const isSelf = !!me && by === me;
-      items.push({ id: kind + x.id, kind, url: ITEM_URL.test(String(x.html_url)) ? x.html_url : pr, body: String(x.body || ''), state: x.state || null, by, self: isSelf, trusted: isSelf || by === WORKFLOWS || TRUSTED.includes(x.author_association), at: Date.parse(x.submitted_at || x.created_at) || null });
+      items.push({ id: kind + x.id, kind, url: ITEM_URL.test(String(x.html_url)) ? x.html_url : pr, body: String(x.body || ''), state: x.state || null, by, self: isSelf, owner: x.author_association === 'OWNER', trusted: isSelf || by === WORKFLOWS || TRUSTED.includes(x.author_association), at: Date.parse(x.submitted_at || x.created_at) || null });
     }
   }
   return { items };
@@ -202,6 +203,8 @@ async function check(channel, task) {
     if (seen.has(item.id)) continue;
     if (item.kind === 'r' && item.state === 'PENDING') continue;
     seen.add(item.id); r.seen.push(item.id);
+    if (item.self && reviewHistoryModule.HEADING.test(item.body.trimStart())) words.reviewed(task.pr, item.body);
+    else if (!item.self && item.owner && item.body.trim()) words.record('comment', task.pr, item.body);
     if (item.self && item.body.startsWith(DEV_MARK) && item.body.includes(HOLD_MARK)) held(channel, task, item.url);
     if (!item.trusted) { outside(task, item); continue; }
     if (!isNews(r, item)) continue;
