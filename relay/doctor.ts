@@ -6,7 +6,9 @@
 //      (relay/liveness.ts), the push hold of its checkout and the files it changes.
 //   2. relay/doctor-plan.ts picks at most one move. The loop does it: asks for a review (reviews.owe), moves the task
 //      to in_review, marks it Done (autopilot.mergedYet), brings its Dev back (autopilot.bringBackHanded), lifts the push
-//      hold and tells the Dev (autopilot.decideFix, today's ticket.ts fix), or tells the Dev again once and then hands the PR to
+//      hold and tells the Dev (autopilot.decideFix, today's ticket.ts fix), asks for a same-commit follow-up review when the Dev
+//      answered a fix review with a description edit or a marked reply and no push (reviews.oweAnswer; the PR's lastEditedAt, read with gh api graphql because gh pr view has no such field
+//      and the Dev's marked comments are read only for a PR whose last verdict is fix at its head and whose Dev is idle), or tells the Dev again once and then hands the PR to
 //      the person (Needs you, relay/stuck.ts).
 //   3. An action logs a jam by 'the relay' (relay/jams.ts), so the Metrics page counts it as fixed by the relay. A row
 //      that is not safe, a protected file or a Dev at a question, is only listed on Needs you, as today, and the item
@@ -33,6 +35,7 @@ import * as jams from './jams.ts';
 import * as stuck from './stuck.ts';
 import * as config from './config.ts';
 import * as gh from './gh.ts';
+import * as prComments from './pr-comments.ts';
 import { oneLine } from './clean.ts';
 
 const FILE = state.file('doctor.json', 'RELAY_DOCTOR_FILE');
@@ -86,7 +89,9 @@ async function factsOf(channel, task, now) {
     pr, task: { state: task.state, autopilot: autopilot.movesIt(channel, task) }, dev: { state: lv.state, cause: lv.cause }, unpushed: null,
     review: reviews.stateOf(channel, task.pr), verdict, files: null, own: setupFiles.ownRepo(task.repo), leadMerges: false,
   }) : null;
+  const answer = pr.state === 'OPEN' && dev && lv.state === 'idle' && verdict && verdict.kind === 'fix' && verdict.commit === head ? await answerOf(channel, task, pr) : null;
   return {
+    answer,
     task: { state: task.state, handedReason: autopilot.handedReasonFor(channel, task) },
     pr, ci, verdict,
     review: { owesFirst: reviews.owesFirst(channel, task.pr), running: !!(reviews.stateOf(channel, task.pr) || {}).running },
@@ -95,6 +100,24 @@ async function factsOf(channel, task, now) {
     devWait: move && move.owner === 'Dev' && move.act === 'tell-dev' ? move.cause : null,
     done: recOf(channel, task.pr).done, now, wait: WAIT,
   };
+}
+const EDITED = 'query($o:String!,$n:String!,$p:Int!){repository(owner:$o,name:$n){pullRequest(number:$p){lastEditedAt}}}';
+async function editedAt(link, repo) {
+  const m = String(link).match(/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)/);
+  if (!m) return 0;
+  const r = await gh.exec(['api', 'graphql', '-f', 'query=' + EDITED, '-f', 'o=' + m[1], '-f', 'n=' + m[2], '-F', 'p=' + m[3]], { cwd: repo, timeout: 20000 });
+  if (r.err) { log('Could not read when ' + link + ' was edited: ' + oneLine(r.stderr || r.err.message, 200)); return 0; }
+  try { return Date.parse(JSON.parse(r.stdout).data.repository.pullRequest.lastEditedAt) || 0; } catch (e) { return 0; }
+}
+async function answerOf(channel, task, pr) {
+  const r = reviews.answerOf(channel, task.pr);
+  if (!r || r.head !== pr.headRefOid) return null;
+  let at = await editedAt(task.pr, task.repo);
+  try {
+    const got = await prComments.itemsOf(task.pr);
+    if (!got.failed) for (const i of got.items) if (i.self && i.body.startsWith(prComments.DEV_MARK) && (i.at || 0) > at) at = i.at;
+  } catch (e) { log('Could not read the comments of ' + task.pr + ': ' + e.message); }
+  return { head: r.head, reviewedAt: r.reviewedAt, limit: r.limit, answeredAt: at };
 }
 async function lookAt(channel, task, now) {
   const f = await factsOf(channel, task, now);
@@ -129,6 +152,10 @@ async function act(channel, task, move, f) {
     const dev = terminal.find(channel, task.owner && task.owner.terminal);
     const what = reviews.owe(channel, pr, { from: (dev && dev.cwd) || task.worktree || task.repo, dev, head });
     return what === 'its first review';
+  }
+  if (move.act === 'ask-same-review') {
+    const dev = terminal.find(channel, task.owner && task.owner.terminal);
+    return reviews.oweAnswer(channel, pr, { from: (dev && dev.cwd) || task.worktree || task.repo, dev, head }) === 'a follow-up review of the same commit';
   }
   if (move.act === 'to-in-review') {
     tasks.setState(channel, task, 'in_review', BY, 'The relay: ' + move.why + ' Autopilot merges it from review.');

@@ -1,5 +1,5 @@
 // Which relay workers fix jams, and whether each still does. A worker is one of the relay's own fixers: the
-// relay doctor, Autopilot, the flake rerun and the prompt closer. Each writes its jams by 'the relay' with its
+// relay doctor, Autopilot, the flake rerun, the network rerun and the prompt closer. Each writes its jams by 'the relay' with its
 // worker id (relay/jams.ts), so the Metrics page can count what the relay fixed by itself, by kind and worker,
 // per day for the last 7 days (fixesOf, shown as Jams the relay fixed). brokenOf is the positive live control:
 // a kind some worker covers that a person fixed by hand in the last 7 days while the relay fixed none of it is
@@ -10,9 +10,10 @@
 const DAY = 24 * 60 * 60 * 1000;
 const DAYS = 7;
 const WORKERS = {
-  doctor: { label: 'Relay doctor', kinds: ['merged-not-done', 'no-first-review', 'waits-on-state', 'news-untold', 'push-hold-red-ci', 'dev-idle'] },
+  doctor: { label: 'Relay doctor', kinds: ['merged-not-done', 'no-first-review', 'waits-on-state', 'news-untold', 'push-hold-red-ci', 'no-new-commit', 'dev-idle'] },
   autopilot: { label: 'Autopilot', kinds: ['dev-idle', 'handed-over', 'push-hold-red-ci', 'push-refused'] },
   flake: { label: 'Flake rerun', kinds: ['flake-blocks'] },
+  network: { label: 'Network rerun', kinds: ['network-rerun'] },
   prompt: { label: 'Prompt closer', kinds: ['news-behind-menu'] }
 };
 const OTHER = 'other';

@@ -77,6 +77,9 @@
 //
 // A follow-up on the same commit gives the reviewer the Dev's last reply: the last comment by the room's own
 // login that starts with the Dev mark (self in relay/pr-comments.ts), never one by another account.
+// That follow-up is also asked for by the relay doctor (oweAnswer, relay/doctor.ts) when the Dev answered with a description edit or a
+// marked reply after the last review that no hook saw, with the Dev idle: it queues the same pending follow-up, counts against the
+// review limit, and at the limit hands the PR to the person like oweReply does.
 // Like the terminal, the routes answer only the room page and its sessions on this machine, while RELAY_TERMINAL=1.
 import { pageScript } from './page-script.ts';
 import * as state from './state.ts';
@@ -541,6 +544,11 @@ function tick() {
   for (const channel of Object.keys(store)) makeRoom(channel, Date.now());
 }
 
+function queueSame(channel, rec, { from, dev, session }) {
+  rec.pending = { from, dev, session, at: Date.now(), tries: 0, watch: true, same: true };
+  rec.queued = rec.head; rec.why = null;
+  save();
+}
 function oweReply(channel, t) {
   const pr = prOf(channel, t), rec = pr && recOf(channel, pr);
   if (!rec || !rec.replied || !terminal.ENABLED || !ctx) return;
@@ -550,9 +558,7 @@ function oweReply(channel, t) {
   delete rec.replied;
   if (reviewing(channel, pr) || !switchesOf(channel).auto || rec.first || rec.pending || rec.waits || rec.failed) { save(); return; }
   if ((rec.count || 0) >= MAX_AUTO_REVIEWS()) { waitOnPerson(channel, pr); return; }
-  rec.pending = { from: t.cwd || rec.from, dev: t.id, session: t.sessionId, at: Date.now(), tries: 0, watch: true, same: true };
-  rec.queued = rec.head; rec.why = null;
-  save();
+  queueSame(channel, rec, { from: t.cwd || rec.from, dev: t.id, session: t.sessionId });
   say(channel, 'The Dev of PR ' + number(pr) + ' answered the review with a reply and no push. A follow-up review of the same commit is owed.', 'wait');
 }
 
@@ -758,6 +764,23 @@ function owe(channel, pr, { from, dev, head }) {
   return 'a follow-up review';
 }
 
+function oweAnswer(channel, pr, { from, dev, head }) {
+  const rec = recOf(channel, pr), v = hooks.autopilotView.fn.verdictOf(channel, pr);
+  if (!terminal.ENABLED || !ctx || !PR_URL.test(pr) || !from) return 'no review: nothing to make its checkout from';
+  if (!rec || !rec.head || rec.head !== head || !v || v.kind !== 'fix' || v.commit !== head) return 'no review of this commit asked for fixes';
+  if (reviewing(channel, pr)) return 'a review runs';
+  if (!switchesOf(channel).auto) return 'Review PRs automatically is off';
+  if (rec.first || rec.pending) return 'a review waits to start';
+  if (rec.waits || rec.failed) return 'its next review is the person\'s';
+  if ((rec.count || 0) >= MAX_AUTO_REVIEWS()) { waitOnPerson(channel, pr); return 'its automatic reviews are used up'; }
+  queueSame(channel, rec, { from, dev: dev ? dev.id : null, session: dev ? dev.sessionId : null });
+  return 'a follow-up review of the same commit';
+}
+function answerOf(channel, pr) {
+  const rec = recOf(channel, pr);
+  return rec ? { head: rec.head || null, reviewedAt: rec.reviewedAt || 0, limit: (rec.count || 0) >= MAX_AUTO_REVIEWS() } : null;
+}
+
 hooks.taskEvents.on('found', (channel, task) => {
   if (recOf(channel, task.pr)) { if (ctx) ctx.log('PR ' + task.pr + ' found by its branch already has a review record.'); return; }
   const dev = terminal.find(channel, task.owner && task.owner.terminal);
@@ -801,6 +824,15 @@ function setSwitch(channel, k, on) {
   save();
 }
 
+function coverUpdate(channel, pr, from, to) {
+  const rec = recOf(channel, pr);
+  if (!rec || !from || !to || from === to) return false;
+  (rec.covers || (rec.covers = {}))[from] = to;
+  mainMerge.noteMerge(rec, to);
+  rec.queued = to; rec.reviewedAt = Date.now();
+  save();
+  return true;
+}
 const coveredHeadExport = (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit);
 const ownChangedAtExport = (pr) => ownChanged.get(pr);
-export { noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };
+export { oweAnswer, answerOf, noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, coverUpdate, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };

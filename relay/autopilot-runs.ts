@@ -23,6 +23,8 @@ const MANUAL = {
   'ci-red': 'CI failed on the reviewed commit',
   exhibit: 'Exhibit\'s evidence did not pass',
   'merge-failed': 'gh pr merge failed',
+  'update-workflow': 'main\'s new commits change a workflow file, which the App may not push, so a person updates the PR',
+  'update-failed': 'gh could not update the PR with main',
   'work-left-out': 'its Dev left work out of the PR',
   'no-self-review': 'its Dev ran no code-review on its own diff within 30 minutes',
   'news-untold': 'its Dev never heard the latest review',

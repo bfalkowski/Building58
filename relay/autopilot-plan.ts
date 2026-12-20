@@ -10,6 +10,9 @@
 // finding that quotes "verdict fix" earlier does not change it. It must be the one the reviewer kept. When
 // a review does not count, the log line and the channel note say which part failed: no verdict line, a
 // verdict that differs from the one kept, or too few words.
+// A reviewed, green PR that is BEHIND gets act update: Autopilot merges main into it, never a rebase. GitHub reports BEHIND only when the branch
+// requires up-to-date branches (with the rule off a PR behind main is CLEAN), so BEHIND is the sign and nothing reads the branch protection. The update's merge commit takes the verdict of the old head (relay/main-merge.ts), so the PR waits only for CI on the new head.
+// While one PR updates with main (updateTurnOf), no other PR in the channel is updated or merged, so main holds still for it and its CI run is not wasted.
 // A PR that changes CLAUDE.md, the constitution or the lint rules (PROTECTED) goes to the person to merge. So does one in
 // the relay's own repo (own) that changes the room's setup (relay/setup-files.ts), unless SETUP_GATE=off.
 // Autopilot does not merge a PR whose description (pr.body, when gh gave it) is shorter than MIN_BODY characters: it waits with cond body-empty,
@@ -112,7 +115,12 @@ function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit?, noReview
   if (!['CLEAN', 'BEHIND', 'HAS_HOOKS'].includes(pr.mergeStateStatus)) return { act: 'wait', cond: 'github-cannot-merge', why: 'GitHub says the PR is ' + String(pr.mergeStateStatus || 'not ready').toLowerCase() + '.' };
   const held = exhibitStep(pr, exhibit);
   if (held) return held;
+  if (pr.mergeStateStatus === 'BEHIND') return { act: 'update', cond: 'behind', why: 'Reviewed with no blocking findings and CI is green, but ' + (base || 'main') + ' requires an up-to-date branch, so Autopilot is updating with ' + (base || 'main') + ' first.' };
   return { act: 'merge', why: 'Reviewed with no blocking findings, CI is green, and GitHub can merge it' + (exhibit ? ', and Exhibit says meets_policy.' : '.') };
+}
+
+function updateTurnOf({ updating, me, open }) {
+  return updating && updating !== me && (open || []).includes(updating) ? updating : null;
 }
 
 const NEWS_WHY = 'There is review news its Dev was never told, and its Dev is not running, so Autopilot brings it back to tell it.';
@@ -326,4 +334,4 @@ const conflictWords = (expired, base, pr, at) => expired
     again: 'PR ' + pr + ' still conflicts with ' + base + ' after its Dev\'s turn ended, so its Dev was asked once more.',
     jam: 'Conflict dropped: the Dev did not merge ' + base + ' after two asks.' };
 
-export { onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };
+export { updateTurnOf, onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };

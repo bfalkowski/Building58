@@ -53,6 +53,11 @@
 //      is not first in order, with the idle line "Main is red; starting N, which fixes it", unless one of them already has a task. When every desk is taken, it
 //      frees one of its own sessions the Lead may stop (freeADesk). If none is, it waits for a desk and
 //      tries again on its next look. It turns itself off only for a start that fails for another reason.
+//   1d. While main requires up-to-date branches (GitHub then reports a PR behind main as BEHIND; with the rule off it is CLEAN, and the App cannot read the branch protection, so BEHIND is the sign),
+//      a reviewed, green PR that is BEHIND is updated, not merged: updateWithMain calls the update-branch API on the reviewed head (a merge of main, never a rebase, and GitHub refuses if the head moved).
+//      Its line says "Updating with main", then "Waiting for CI on the update with main". When the head changes and the new commit is a merge whose first parent is the old head, the old verdict
+//      covers it (reviews.coverUpdate, settleUpdate), so no review starts and the merge goes on --match-head-commit of the new head. One PR is updated at a time in a channel (c.updating), so main does not move under two of them.
+//      A conflict goes to the Dev as any conflict. A refusal about workflows (the App may not push them) goes to the person (update-workflow), and any other refusal too (update-failed).
 // Reviews: relay/reviews.ts starts the first review and, while Autopilot is on, a follow-up after each
 // push. A review that waits for a desk goes before a start, and is not a stall: it frees a desk by itself,
 // and the PR's line says whom it stopped, or that it may stop none (deskLine). Each review asks the
@@ -684,12 +689,15 @@ async function lookAt(channel, task) {
   if (pr.state === 'OPEN' && rec.mergedHead === pr.headRefOid) { rec.why = 'Merged, but GitHub still shows the PR open.'; rec.act = 'wait'; return; }
   if (plan.bodyBack(rec, pr)) { rec.emptyBodyTold = false; save(); }
   if (await noCheck(channel, task, rec, pr)) return;
+  await settleUpdate(channel, task, rec, pr);
   const v = latest(rec);
   let d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)), pr.headRefOid, dev);
-  if (d.act === 'merge') {
+  if (d.act === 'merge' || d.act === 'update') {
     const ex = await exhibitOf(task, pr);
     if (ex !== undefined) d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, ex, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)), pr.headRefOid, dev);
   }
+  if (d.cond === 'ci-pending' && rec.updatedHead === pr.headRefOid) d = { ...d, why: 'Waiting for CI on the update with ' + plan.baseOf(task) + '.' };
+  releaseUpdateTurn(channel, task, d);
   if (d.act === 'wait' && reviews.selfReviewOverdue(channel, task.pr, pr.headRefOid)) {
     handOver(channel, task, rec, 'Its Dev has not run the code-review on its own diff in ' + Math.round(selfReview.HAND_OVER_MS / 60000) + ' minutes since the PR\'s head ' + pr.headRefOid.slice(0, 7) + ', so no review of PR ' + number(task.pr) + ' starts. Ask it to run mattpocock-skills:code-review. The task comes back by itself once it does.', 'no-self-review', pr.headRefOid);
     return;
@@ -714,6 +722,7 @@ async function lookAt(channel, task) {
     if (done.state === 'moved') { rec.why = done.why; return; }
     if (done.state === 'merged' && !done.said) note(channel, 'Merged PR ' + number(task.pr) + ' (' + (task.ticket || task.title) + '): ' + d.why);
   } else if (d.cond === 'body-empty') tellEmptyBody(channel, task, rec, pr);
+  else if (d.act === 'update') await updateWithMain(channel, task, rec, pr, dev);
   else if (d.act === 'conflict') await askToMergeMain(channel, task, rec, pr, dev);
   else if (d.act === 'bring-back') await bringBack(channel, task, rec, d, d.for === 'fix' ? v.commit : pr.headRefOid, pr);
   else if (d.act === 'person' && d.reason === 'protected-file') {
@@ -740,13 +749,45 @@ async function lastChecks(channel, task, rec, pr, files, byPerson): Promise<{ co
   const again = await ghDoor.pr(task.pr, task.repo, { fresh: true, reserve: true }).catch((e) => ({ failed: e.message }));
   if (again.failed) return no('gh-unreadable', 'Ready to merge, but gh could not read the PR again just before: ' + again.failed, { act: 'wait' });
   const lastEx = await exhibitOf(task, again);
+  const updating = updateTurn(channel, task);
+  if (updating) return no('update-turn', 'PR ' + number(updating) + ' is updating with ' + plan.baseOf(task) + ' first, so ' + plan.baseOf(task) + ' holds still for each of them and this PR merges after it.', { act: 'wait' });
   const last = mergeTest(channel, task, rec, (x, gone) => decideFor(byPerson, again, files, x, gone, lastEx, channel, task, rec), again.headRefOid);
-  if (last.act !== 'merge') return no(last.cond || 'not-ready', last.why, { act: last.act });
+  if (last.act !== 'merge') return no(last.cond || 'not-ready', last.why, { act: last.act === 'update' ? 'wait' : last.act });
   return null;
 }
 const decideFor = (byPerson, pr, files, v, gone, exhibit, channel, task, rec) => (byPerson
   ? plan.forReviewed(pr, v, roundsOf(rec), MAX_ROUNDS(), gone, exhibit, reviews.noReview(channel, task.pr), plan.baseOf(task))
   : plan.forPr(pr, files, v, roundsOf(rec), MAX_ROUNDS(), gone, exhibit, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)));
+const updateTurn = (channel, task) => plan.updateTurnOf({ updating: chOf(channel).updating, me: task.pr, open: tasks.list(channel).filter((x) => open(channel, x)).map((x) => x.pr) });
+function releaseUpdateTurn(channel, task, d) {
+  const c = chOf(channel);
+  if (c.updating === task.pr && !['merge', 'update'].includes(d.act) && !(d.act === 'wait' && d.cond === 'ci-pending')) { c.updating = null; save(); }
+}
+async function settleUpdate(channel, task, rec, pr) {
+  if (!rec.updateFrom || pr.headRefOid === rec.updateFrom) return;
+  const from = rec.updateFrom, m = task.pr.match(/github\.com\/([\w.-]+\/[\w.-]+)\/pull\//);
+  rec.updateFrom = null;
+  let parents = [];
+  try { parents = JSON.parse(await gh(['api', 'repos/' + m[1] + '/commits/' + pr.headRefOid, '--jq', '[.parents[].sha]'], task.repo)); } catch (e) { parents = []; }
+  if (parents.length === 2 && parents[0] === from && reviews.coverUpdate(channel, task.pr, from, pr.headRefOid)) rec.updatedHead = pr.headRefOid;
+  save();
+}
+async function updateWithMain(channel, task, rec, pr, dev) {
+  const c = chOf(channel), turn = updateTurn(channel, task), base = plan.baseOf(task);
+  rec.act = 'wait';
+  if (turn) { rec.why = 'Updating with ' + base + ': PR ' + number(turn) + ' is updating first, so ' + base + ' holds still for each of them.'; return; }
+  if (rec.updateFrom === pr.headRefOid) { rec.why = 'Updating with ' + base + ': waiting for GitHub to push the merge of ' + base + '.'; return; }
+  const m = task.pr.match(/github\.com\/([\w.-]+\/[\w.-]+)\/pull\//);
+  c.updating = task.pr; rec.updateFrom = pr.headRefOid; rec.why = 'Updating with ' + base + '.'; save();
+  try { await gh(['api', 'repos/' + m[1] + '/pulls/' + number(task.pr).slice(1) + '/update-branch', '-X', 'PUT', '-f', 'expected_head_sha=' + pr.headRefOid], task.repo); } catch (e) {
+    rec.updateFrom = null; c.updating = null; save();
+    const why = mainMerge.refusal(e.message);
+    if (why.kind === 'conflict') { await askToMergeMain(channel, task, rec, { ...pr, mergeStateStatus: 'DIRTY' }, dev); return; }
+    if (why.kind === 'moved') { rec.why = 'The PR changed as it was about to update with ' + base + ', so it gets a look first.'; return; }
+    if (why.kind === 'workflow') { handOver(channel, task, rec, 'GitHub refused to update PR ' + number(task.pr) + ' with ' + base + ': ' + base + '\'s new commits change a workflow file, which the App may not push (' + oneLine(e.message, 200) + '). Merge ' + base + ' into it yourself.', 'update-workflow', pr.headRefOid); return; }
+    handOver(channel, task, rec, 'gh could not update PR ' + number(task.pr) + ' with ' + base + ': ' + oneLine(e.message, 200), 'update-failed', pr.headRefOid);
+  }
+}
 async function mergeNow(channel, task, rec, head, by) {
   try { await gh(['pr', 'merge', task.pr, '--merge', '--match-head-commit', head], task.repo); } catch (e) {
     const now = await ghDoor.pr(task.pr, task.repo, { fresh: true, reserve: true }).catch(() => null);
@@ -928,6 +969,7 @@ function counted(channel, task, rec, head, by = BY) {
   const c = chOf(channel), run = runOf(channel, task);
   rec.mergedHead = head; c.merged++;
   if (c.apiTurn === task.pr) c.apiTurn = null;
+  if (c.updating === task.pr) c.updating = null;
   if (rec.apiFiles) { c.apiHeads = withHead(c.apiHeads, c.apiSeq || 0, head); c.apiSeq = (c.apiSeq || 0) + 1; }
   if (run) runs.merged(run, Date.now(), by);
   for (const fn of hooks.roomMerged.fns) { try { fn(channel, task, by); } catch (e) { console.error('A room merge callback failed: ' + e.message); } }
