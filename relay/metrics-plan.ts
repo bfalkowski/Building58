@@ -36,7 +36,7 @@ const JAM_KINDS = {
   'stuck-job': 'Job never ends', 'stale-cache': 'Stale GitHub read', 'out-of-rounds': 'Out of review rounds', 'permission-prompt': 'Permission prompt',
   'news-behind-menu': 'News behind a menu', 'dev-asks': 'Dev asks instead of acting', 'not-needed': 'Ticket not needed', 'handover-starts-new': 'Hand-over starts new work',
   'menu-open': 'Menu left open', 'pm-idle': 'PM left idle', 'filed-as-note': 'Ticket filed as a note', 'pm-check-held': 'Held by the relay check',
-  'flake-blocks': 'Flaky test blocks', 'check-blocks': 'A check blocks PRs', 'push-hold-red-ci': 'Push hold on red CI', 'update-waits': 'Update waits',
+  'flake-blocks': 'Flaky test blocks', 'network-rerun': 'GitHub network failure', 'check-blocks': 'A check blocks PRs', 'push-hold-red-ci': 'Push hold on red CI', 'update-waits': 'Update waits',
   rollback: 'Rollback', revert: 'Revert merged', 'main-red-long': 'Main red over an hour',
   other: 'Other'
 };
