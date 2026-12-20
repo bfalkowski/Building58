@@ -15,7 +15,7 @@ const act = (p, v, rounds, max, files?) => forPr(p, files === undefined ? FILES 
 
 test('a reviewed, green, clean PR merges', () => {
   assert.strictEqual(act(pr(), merge, 1, 2), 'merge');
-  assert.strictEqual(act(pr({ mergeStateStatus: 'BEHIND' }), merge, 1, 2), 'merge', 'main does not require an up to date branch, so no merge of main is needed');
+  assert.strictEqual(act(pr({ mergeStateStatus: 'BEHIND' }), merge, 1, 2), 'update', 'GitHub reports BEHIND only when main requires an up to date branch');
 });
 test('it waits for a review, for the post, and for CI', () => {
   assert.strictEqual(act(pr(), null, 0, 2), 'wait');
