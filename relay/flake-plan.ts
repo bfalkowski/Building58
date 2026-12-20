@@ -3,7 +3,8 @@
 //
 //   testsOf(log)   the failing tests a failed job's log names: { names, files }, a file as .test.js or .test.ts. A file counts only
 //     from a line that says it failed: "(FAIL)" in the browser job's file lines, its "failed:" summary, or a unit failure line
-//     (not a pass line). A name is read from "(fail) name", spec and TAP lines
+//     (not a pass line, a "##[group]file:" header, or a "--- file failed, run" line of a nested run). A name is read from "(fail) name", spec and TAP lines
+//   readable(tests)   the same tests, or none when no test name is read and more than 10 files are: a misread log
 //   knownBy matches a file by its name without .js or .ts, so a ticket filed before a test moved to .ts still owns it
 //   knownBy(tickets, tests)   the open flaky ticket that names each failing test, or each failing file when a log such as a
 //     timeout names a file and no test; null if one is not named
@@ -22,6 +23,7 @@ const MIN_NAME = 8;
 const FAIL_LINE = /^\s*#\s.*\(\d+(?:\.\d+)?m?s, FAIL\)/;
 const SUMMARY = /^\s*#\s+\d+ test files?\b.*?\bfailed:\s*(.*)$/;
 const PASS_LINE = /^\s*(?:#\s|[✔✓]\s|ok \d+\b|\(pass\)\s)/u;
+const HEADER = /^\s*(?:##\[group\]|---\s)/;
 const BUN_FAIL = /^\s*\(fail\)\s+(.+?)(?:\s+\[\d+(?:\.\d+)?m?s\])?\s*$/;
 
 const PREFIX = /^[^\t\n]*\t[^\t\n]*\t\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/u;
@@ -34,13 +36,16 @@ function testsOf(log) {
     const summary = line.match(SUMMARY);
     const failLine = FAIL_LINE.test(line);
     if (summary) { for (const f of summary[1].matchAll(FILE)) files.add(f[1]); continue; }
-    if (PASS_LINE.test(line) && !failLine) continue;
+    if (HEADER.test(line) || (PASS_LINE.test(line) && !failLine)) continue;
     const m = line.match(BUN_FAIL) || line.match(SPEC) || line.match(TAP);
     if (m && m[1].length >= MIN_NAME && !/\.test\.(?:js|ts)$/.test(m[1]) && !/^(?:tests?|suites?|pass|fail)\b/i.test(m[1])) names.add(m[1].trim());
     for (const f of line.matchAll(FILE)) files.add(f[1]);
   }
   return { names: [...names], files: [...files] };
 }
+
+const MAX_FILES_WITHOUT_NAME = 10;
+const readable = (tests) => (tests.names.length || tests.files.length <= MAX_FILES_WITHOUT_NAME ? tests : { names: [], files: [] });
 
 const stem = (file) => file.replace(/\.(?:js|ts)$/, '');
 const flaky = (t) => t.kind === 'flaky' || (Array.isArray(t.labels) && t.labels.includes('flaky'));
@@ -78,4 +83,4 @@ function decide({ failed, head, rec, seenNotRed, known }) {
   return known ? { act: 'rerun', ticket: known } : { act: 'wait' };
 }
 
-export { testsOf, knownBy, changesFlake, decide, flaky, says, OPEN };
+export { testsOf, readable, knownBy, changesFlake, decide, flaky, says, OPEN };
