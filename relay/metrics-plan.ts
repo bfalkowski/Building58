@@ -15,6 +15,8 @@ import * as prices from './prices.ts';
 import * as skillSteps from './skill-steps.ts';
 import { STEPS } from './skill-names.ts';
 import * as failuresPlan from './failures-plan.ts';
+import * as workerAlive from './worker-alive-plan.ts';
+import * as undonePlan from './undone-plan.ts';
 
 const KEEP_DAYS = 90;
 const EVERY_MS = 5 * 60 * 1000;
@@ -34,7 +36,7 @@ const JAM_KINDS = {
   'stuck-job': 'Job never ends', 'stale-cache': 'Stale GitHub read', 'out-of-rounds': 'Out of review rounds', 'permission-prompt': 'Permission prompt',
   'news-behind-menu': 'News behind a menu', 'dev-asks': 'Dev asks instead of acting', 'not-needed': 'Ticket not needed', 'handover-starts-new': 'Hand-over starts new work',
   'menu-open': 'Menu left open', 'pm-idle': 'PM left idle', 'filed-as-note': 'Ticket filed as a note', 'pm-check-held': 'Held by the relay check',
-  'flake-blocks': 'Flaky test blocks', 'check-blocks': 'A check blocks PRs', 'push-hold-red-ci': 'Push hold on red CI', 'update-waits': 'Update waits',
+  'flake-blocks': 'Flaky test blocks', 'network-rerun': 'GitHub network failure', 'check-blocks': 'A check blocks PRs', 'push-hold-red-ci': 'Push hold on red CI', 'update-waits': 'Update waits',
   rollback: 'Rollback', revert: 'Revert merged', 'main-red-long': 'Main red over an hour',
   other: 'Other'
 };
@@ -49,6 +51,7 @@ const LEAD = 'Lead';
 const ROOM = 'room';
 const RELAY = 'the relay';
 const byHand = (j) => counted(j) && j.by !== AUTOPILOT && j.by !== LEAD && j.by !== ROOM && j.by !== RELAY;
+const byRelay = (j) => counted(j) && j.by === RELAY;
 const SLOWEST = 3;
 const idOf = (x) => (typeof x === 'string' && /^[\w.:/#-]{1,200}$/.test(x) ? x : null);
 const ms = (iso) => Date.parse(iso);
@@ -668,6 +671,8 @@ function build(input) {
     desks: { points: bucketed(desks, from, size.bucket, ['working', 'idle', 'waiting', 'stuck', 'free']) },
     load: { points: mergePoints(bucketed((input.room || []).map((r) => [r[0], r[1]]), from, size.bucket, ['cpu']), memoryPoints(input.room, from, size.bucket)), delay: { points: bucketed((input.room || []).filter((r) => Number.isFinite(r[4])).map((r) => [r[0], r[4]]), from, size.bucket, ['delayMs'], true) } },
     lead: leadOf(input.jams, from),
+    relayFixed: workerAlive.fixesOf((input.jams || []).filter(byRelay), now, JAM_KINDS),
+    undone: undonePlan.summary(input.undone, from),
     skills: skillsOf(input.skills, from, handedOf(input.runs)),
     findings: findings.summary(input.findings || [], from),
     wakes: wakesOf(input.wakes, from),
@@ -712,10 +717,12 @@ function csv(data) {
   for (const d of data.leftovers.days) add('leftover_processes_stopped', d.day, '', 'count', d.count);
   for (const d of data.newTickets.days) { add('new_tickets', d.day, '', 'filed', d.filed); add('new_tickets', d.day, '', 'merged_prs', d.merged); }
   for (const d of data.refused.days) for (const k of Object.keys(data.refused.limits)) add('refused_tickets', d.day, '', k, d[k]);
+  for (const r of data.relayFixed.rows) data.relayFixed.days.forEach((day, i) => add('relay_fixed', day, r.kind, r.worker, r.days[i]));
   const lead = data.lead;
   add('lead', '', '', 'minutes_to_act_median', lead.timeToAct.medianMinutes);
   for (const x of lead.timeToAct.slowest) add('lead_slowest', '', (x.pr || x.ticket || '') + ' ' + x.kind, 'minutes', x.minutes);
   for (const o of ['fixed', 'passed', 'neverActed']) for (const k of lead[o].kinds) add('lead_' + o, '', k.kind, 'jams', k.count);
+  for (const w of data.undone.workers) for (const k of Object.keys(w.kinds)) add('undone_by_person', '', w.worker + ' ' + k, 'actions', w.kinds[k]);
   add('lead', '', '', 'failure_channels', lead.failures.channels);
   add('lead', '', '', 'failure_prs_blocked', lead.failures.prsBlocked);
   const d4 = data.dora, na = d4.enough ? '' : 'not enough data';
@@ -761,4 +768,4 @@ function csv(data) {
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
-export { asksOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, spanOf, CHECK_ROLE, noteWakes, noteRefused, noteFiled, newTicketsOf, noteLeftovers, leftoversOf, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
+export { byRelay, asksOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, spanOf, CHECK_ROLE, noteWakes, noteRefused, noteFiled, newTicketsOf, noteLeftovers, leftoversOf, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };

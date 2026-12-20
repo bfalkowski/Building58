@@ -53,19 +53,22 @@ test('main CI skips a cancelled run and a failed one is red', () => {
   assert.strictEqual(mainCi.stateOf([run('cancelled')]).state, 'none');
   assert.strictEqual(mainCi.stateOf([run('failure')]).state, 'red');
   assert.strictEqual(mainCi.stateOf([run('success')]).state, 'green');
+  for (const word of ['error', 'action_required', 'timed_out', 'startup_failure']) assert.strictEqual(mainCi.stateOf([run(word)]).state, 'red', word);
+  assert.strictEqual(mainCi.stateOf([run('neutral')]).state, 'green');
 });
 
 test('no module reads a conclusion by itself', () => {
-  const files = ['pipeline', 'huddles', 'manager-watch', 'manager-watch-plan', 'chat', 'main-ci', 'autopilot-plan'];
+  const files = ['pipeline', 'huddles', 'manager-watch', 'manager-watch-plan', 'chat', 'main-ci', 'main-revert-plan', 'autopilot-plan'];
   const word = /['"](SUCCESS|FAILURE|ERROR|TIMED_OUT|CANCELLED|SKIPPED|NEUTRAL|ACTION_REQUIRED|STARTUP_FAILURE|PENDING|EXPECTED|QUEUED|IN_PROGRESS|WAITING|REQUESTED|STALE)['"]/;
-  const own = /\.conclusion\s*\|\||\.conclusion[^\n]*(toUpperCase|includes|===)|\bc(heck)?\.state\b/;
+  const own = /\.conclusion\b|\bc(heck)?\.state\b/;
+  const shown = /\boneLine\(/;
   for (const f of files) {
     const text = fs.readFileSync(new URL('../' + f + '.ts', import.meta.url), 'utf8');
     assert.ok(text.includes('ci-conclusion.ts') || f === 'autopilot-plan', f + ' imports the classifier');
     text.split('\n').forEach((line, i) => {
       if (/^\s*\/\//.test(line) || /classify(Word)?\(/.test(line)) return;
       assert.ok(!word.test(line), f + '.ts:' + (i + 1) + ' names a conclusion: ' + line.trim());
-      assert.ok(!own.test(line), f + '.ts:' + (i + 1) + ' reads a conclusion: ' + line.trim());
+      assert.ok(!own.test(line) || shown.test(line), f + '.ts:' + (i + 1) + ' reads a conclusion: ' + line.trim());
     });
   }
 });

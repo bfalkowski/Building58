@@ -65,7 +65,7 @@ async function rerun(channel, pr, p, found) {
   const checks = got.done.join(', '), test = found.tests.length ? ' (' + found.tests.map((t) => oneLine(t, 100)).join('; ') + ')' : '';
   const tickets = ticketsModule;
   await tickets.noteAsRelay(channel, found.id, 'PR ' + numberOf(pr) + ' went red on ' + short(p.head) + ' only on this known flake: check ' + checks + test + '. The relay reran the failed job once. A second failure on the same commit is not rerun.');
-  jams.record(channel, { kind: 'flake-blocks', ticket: found.id, pr, by: 'the relay', fix: oneLine('Reran the failed job of ' + numberOf(pr) + ' once: ' + checks + '. Known flake, ticket ' + found.id + '.', 200) });
+  jams.record(channel, { kind: 'flake-blocks', ticket: found.id, pr, by: 'the relay', worker: 'flake', fix: oneLine('Reran the failed job of ' + numberOf(pr) + ' once: ' + checks + '. Known flake, ticket ' + found.id + '.', 200) });
   chat.announce(channel, 'The relay reran the failed job of PR ' + numberOf(pr) + ' once: ' + checks + '. It is the known flake on ticket ' + found.id + '.');
 }
 

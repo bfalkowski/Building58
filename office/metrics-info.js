@@ -42,7 +42,7 @@
     },
     'dial:desks': {
       measures: 'How many desks were working at the same moment, on average.',
-      counted: 'From the desk sample the relay takes every 5 minutes: the average of the working desks over the samples in the range. The line under the number is the share of staffed desks that were idle. The scale ends at the number of desks when that is more than 9.',
+      counted: 'From the desk sample the relay takes every 5 minutes: the average of the working desks over the samples in the range. The line under the number is the share of staffed desks that were idle. The scale ends at the number of desks (the setting ROOM_DESKS, 9 by default) when that is more than 9.',
       good: 'Over 5 is green, 2 to 5 is amber, under 2 is red. The scale runs from 0 to 9.',
       bad: 'Few working desks with work waiting means sessions sit idle or stuck. Look at Stalls by kind and Desks over the day, and start the next ticket when a desk is free.'
     },
@@ -229,6 +229,12 @@
       good: 'Short bars. Hours by hand should shrink as the room learns each kind.',
       bad: 'The top bar is the bug to fix next. File a ticket for it, or follow the fix named in its jam.'
     },
+    'card:relay-fixed': {
+      measures: 'The jams the relay fixed by itself, by kind and by worker, for each of the last 7 days.',
+      counted: 'From the jam log (relay/worker-alive-plan.ts): each entry the relay wrote with a worker, the relay doctor, Autopilot, the flake rerun or the prompt closer, on its day (UTC). It always covers 7 days, whatever range is chosen. A kind that a person fixed by hand in those 7 days while the relay fixed none of it also shows on Needs you as "this worker may be broken".',
+      good: 'The kinds you used to fix by hand show counts here, and Needs you has no worker line.',
+      bad: 'A kind with no count while Stalls by kind shows it fixed by hand: the worker is off or broken. Check its switch in Settings and its log.'
+    },
     'card:waits': {
       measures: 'How often the room waited for a person, and why.',
       counted: 'From the COO\'s questions and from the task history: each move into Waiting on you counts once on its day, with the reason Merge, Review rounds, Protected file, Question or Other. A wait that Autopilot took back by itself is left out. The tooltip adds how long.',
@@ -313,6 +319,12 @@
       counted: 'From the jam log in the state folder (relay/metrics-plan.ts): each entry the Lead wrote in the range, by its outcome fixed, passed or seen. Time to act is the median from when a jam was first seen to when the Lead fixed it. Shared failure channels are the ones the room opened for a failure, with the PRs they blocked and the median hours to the fix. It shows only once the Lead writes the jam log, with Let the Lead unstick the board on.',
       good: 'Most jams fixed by the Lead, a short time to act, and few passed or never acted on.',
       bad: 'Passed or never acted on shows the kinds the Lead cannot fix. File a ticket for the top kind, or change the setting that stops it.'
+    },
+    'card:undone': {
+      measures: 'How many actions of the relay, Autopilot or the Lead a person put back within 24 hours, by worker.',
+      counted: 'From the histories the relay keeps (relay/undone-plan.ts): a task a worker moved and you moved back to the state it came from, a ticket a worker rejected or closed as a duplicate and you brought out of Rejected, and a Dev a worker restarted and you stopped. Only a change of yours within 24 hours counts, and only before the worker acted on it again. Each one also shows on Needs you for 3 days, with the action and who undid it.',
+      good: 'None. Each one is a worker that did something you did not want.',
+      bad: 'A worker with many is acting where it should not. Read its lines, and file a ticket for the check that would have stopped the action.'
     },
     'card:pm': {
       measures: 'How many tickets the PM checked, what it did with them (held, closed, merged, moved), and the hours of building it saved.',

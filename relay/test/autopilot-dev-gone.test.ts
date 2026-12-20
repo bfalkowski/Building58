@@ -82,6 +82,7 @@ test('a Dev the person stopped is not brought back, and Bring back by the person
   const o = await office(t);
   const first = await o.personStops();
   assert.strictEqual((await o.tasks())[0].devStopped, true);
+  assert.ok((await o.tasks())[0].history.some((h) => h.type === 'stopped' && h.by === 'you'), 'the stop is in the task history, which relay/undone-plan.ts reads');
   await new Promise<any>((r) => setTimeout(r, 1500));
   const still = (await o.tasks())[0];
   assert.strictEqual(still.state, 'building');
@@ -128,4 +129,16 @@ test('a Dev that ends with no commit and no PR: the ticket goes back to Ready an
   const jams = (await o.R.call('GET', '/jams')).body.jams || [];
   assert.ok(jams.some((j) => j.by === 'the relay' && j.ticket === o.task.ticket), JSON.stringify(jams));
   assert.ok(first.id);
+});
+
+test('worker controls: the same Dev that ended with no commit and no PR is brought back on its own task when its checkout holds an uncommitted file, so the ticket is not reset', async (t) => {
+  const o = await office(t);
+  fs.writeFileSync(path.join(o.task.worktree, 'unsaved.txt'), 'work not committed yet\n');
+  const first = await o.stopIt();
+  const back = await until(async () => { const y = (await o.tasks())[0]; return y.worker && y.worker.terminal !== first.id && (await o.workerOf()) && y; }, 'the Dev back');
+  assert.strictEqual(back.id, o.task.id, 'the same task, not a new one');
+  assert.ok(back.history.some((h) => h.type === 'resumed' && h.by === 'Autopilot'), JSON.stringify(back.history));
+  assert.ok(fs.existsSync(path.join(o.task.worktree, 'unsaved.txt')), 'its checkout and file are kept');
+  const notes = (await o.R.call('GET', '/autopilot')).body.notes.map((n) => n.text);
+  assert.ok(!notes.some((n) => /put the ticket back in Ready/.test(n)), JSON.stringify(notes));
 });

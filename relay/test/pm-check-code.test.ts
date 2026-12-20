@@ -95,3 +95,32 @@ test('a duplicate of an older open ticket is held with the ticket to keep named'
   const out = pmCheck.consult(CH, B, [B, old]);
   assert.deepStrictEqual([out.hold.answer, out.hold.action, out.hold.ids], ['duplicate', 'merge', ['3']]);
 });
+
+test('worker controls: the read is reused for 3 minutes and read again after, and a ticket of the same id filed later is read fresh', async (t) => {
+  let reads = 0;
+  setup(t, { gh: async () => { reads += 1; return '[]'; }, git: git() });
+  const A = ticket('7'), T0 = Date.parse('2026-12-18T00:00:00Z');
+  code.look(A, T0);
+  await code.settled(A);
+  assert.strictEqual(reads, 1);
+  code.look(A, T0 + 2 * 60 * 1000);
+  await code.settled(A);
+  assert.strictEqual(reads, 1, 'negative: inside the keep time nothing is read again');
+  code.look(A, T0 + 4 * 60 * 1000);
+  await code.settled(A);
+  assert.strictEqual(reads, 2, 'positive: past the keep time the worker reads again, so a PR that merged since is seen');
+  code.look({ ...A, createdAt: '2026-12-18T01:00:00Z' }, T0 + 4 * 60 * 1000);
+  await code.settled(A);
+  assert.strictEqual(reads, 3, 'a ticket made again under the same id is another ticket');
+});
+
+test('worker controls: a merged PR that names the ticket holds it, and the same facts with a PR that names ticket 70 do not', async (t) => {
+  const { texts } = setup(t, { gh: async () => JSON.stringify([{ number: 9, title: 'Work', body: 'Ticket: #70\n', mergedAt: '2026-12-01T00:00:00Z' }]), git: git() });
+  const A = ticket('7');
+  pmCheck.consult(CH, A, [A]);
+  await code.settled(A);
+  const out = pmCheck.consult(CH, A, [A]);
+  assert.strictEqual(out.hold, undefined, 'a PR for ticket 70 is not ticket 7');
+  assert.ok(out.wait);
+  assert.strictEqual(texts.length, 1, 'the PM is asked instead');
+});

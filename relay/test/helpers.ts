@@ -2,6 +2,7 @@
 // are not touched. writeWhole swaps a file in whole, so a reader sees the old file or the new one, never half.
 // editFakeGitHub changes the fake GitHub's state.json while holding the fake's lock, so no edit is lost.
 // R.settled(what) waits for the relay's next finished step of that name (relay/settled.ts), so a test does not poll; see relay/test/settled.test.ts.
+// R.settled(what, { fresh: true }) ignores steps that finished before the call. R.settledUntil(what, check, label) checks, and after each finished step of that name checks again.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { spawn, execFileSync } from 'child_process';
@@ -147,7 +148,8 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
     for (const l of lines) { const m = /^SETTLED (.+)$/.exec(l); if (m) happened.set(m[1], (happened.get(m[1]) || 0) + 1); }
     for (const w of [...waiting]) w.wake();
   };
-  const settled = (what: string, options: { limit?: number } = {}) => new Promise<void>((resolve, reject) => {
+  const settled = (what: string, options: { limit?: number, fresh?: boolean } = {}) => new Promise<void>((resolve, reject) => {
+    if (options.fresh) taken.set(what, happened.get(what) || 0);
     const wake = () => {
       if ((happened.get(what) || 0) <= (taken.get(what) || 0)) return;
       taken.set(what, (taken.get(what) || 0) + 1);
@@ -160,6 +162,13 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
     limit.addEventListener('abort', late);
     waiting.push(entry); wake();
   });
+  const settledUntil = async (what: string, check: () => any, label: string, options: { limit?: number } = {}) => {
+    for (;;) {
+      const v = await check();
+      if (v) return v;
+      await settled(what, options).catch((e) => { throw new Error('Timed out waiting for ' + label + '. ' + e.message); });
+    }
+  };
   // options.root runs a copy of the relay from another folder (relay/test/rollback.test.ts).
   if (options && options.root && !fs.existsSync(path.join(options.root, 'node_modules'))) fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(options.root, 'node_modules'), 'dir');
   // Bun does not read --require from NODE_OPTIONS, so a test that preloads a file into the relay (count-saves.js,
@@ -235,7 +244,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   if (!onHome.has(home)) onHome.set(home, new Set());
   onHome.get(home).add(kill);
   child.once('exit', () => onHome.get(home).delete(kill));
-  return { call, home, port, base, screen, hook, settled, start, kill, stop, remove, health, child, output: () => output };
+  return { call, home, port, base, screen, hook, settled, settledUntil, start, kill, stop, remove, health, child, output: () => output };
 }
 // A session's token never appears in the API, so the fake writes it to a file in the relay's home
 // (relay/test/fake-claude.sh), one line per start: session id, pid, token. Only homes this test file

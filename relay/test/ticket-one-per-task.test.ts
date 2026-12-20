@@ -59,3 +59,29 @@ test('a Dev with a task files one ticket for it, but the standing Constitution c
   assert.strictEqual(second.body.why, 'same-task', JSON.stringify(second.body));
   assert.strictEqual(second.body.notedOn, bug.body.ticket.id);
 });
+
+test('worker controls: a second ticket from a task is a note, and with one fact changed (the first was rejected, or the title is in another repo) it is filed', async (t) => {
+  const R = await H.relay({});
+  t.after(R.stop);
+  const repo = H.makeRepo(R.home), other = H.makeRepo(R.home, 'other');
+  const task = (await R.call('POST', '/tasks', { title: 'A task', repo })).body.task;
+  const dev = await H.until(() => { try { return { 'X-Office-Token': H.sessionToken(task.owner.sessionId) }; } catch (e) { return null; } }, 'the Dev token');
+  const file = (title, where = repo) => R.call('POST', '/tickets', { repo: where, title, body: 'Look at this.', priority: 'normal', kind: 'bug' }, dev);
+  const first = await file('Door sensor misses the badge swipe');
+  assert.strictEqual(first.status, 201, JSON.stringify(first.body));
+  const noted = await file('Lobby plant needs water on Fridays');
+  assert.deepStrictEqual([noted.status, noted.body.why, noted.body.notedOn], [200, 'same-task', first.body.ticket.id], 'positive: the worker passes the task and the ticket it filed');
+  assert.strictEqual((await R.call('POST', '/tickets/' + first.body.ticket.id + '/move', { to: 'rejected' })).status, 200);
+  const freed = await file('Lobby plant needs water on Fridays');
+  assert.strictEqual(freed.status, 201, 'negative: the first ticket was rejected, so the task has none: ' + JSON.stringify(freed.body));
+  const near = await file('Radio clips play too loud at high volume');
+  assert.strictEqual(near.body.notedOn, freed.body.ticket.id, 'a second ticket from the task is a note on the one filed after the rejection');
+  const manage = async (where) => {
+    const s = (await R.call('POST', '/terminals', { cwd: where, role: 'manager' })).body;
+    return H.until(() => { try { return { 'X-Office-Token': H.sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the manager token');
+  };
+  const dup = async (where) => R.call('POST', '/tickets', { title: 'Lobby plant needs water on Fridays please', body: 'Look.', priority: 'normal', kind: 'bug' }, await manage(where));
+  assert.strictEqual((await dup(repo)).body.why, 'close-match', 'positive: the same title in the same repo is a note');
+  const elsewhere = await dup(other);
+  assert.strictEqual(elsewhere.status, 201, 'negative: the same title in another repo is filed: ' + JSON.stringify(elsewhere.body));
+});

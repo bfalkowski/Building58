@@ -94,3 +94,21 @@ test('each row logs a counted jam kind', () => {
   for (const r of ROWS) assert.notStrictEqual(jamOf(r), 'other');
   assert.strictEqual(jamOf('red-hold'), 'push-hold-red-ci');
 });
+
+test('no-new-commit: an answer after a fix review of the same head asks for a same-commit review; each refusal leaves it', () => {
+  const ans = (o?) => Object.assign({ head: H, reviewedAt: 100, limit: false, answeredAt: 200 }, o);
+  const at = (o?) => facts(Object.assign({ verdict: { kind: 'fix', commit: H, posted: 'u' }, answer: ans() }, o));
+  const m = nextFix(at());
+  assert.deepStrictEqual([m.row, m.act, m.key], ['no-new-commit', 'ask-same-review', 'no-new-commit answer 200 ' + H]);
+  assert.strictEqual(jamOf('no-new-commit'), 'no-new-commit');
+  assert.ok(ROWS.includes('no-new-commit'));
+  assert.strictEqual(row(at({ answer: ans({ head: OLD }) })), null, 'a new commit: the normal follow-up starts');
+  assert.strictEqual(row(at({ verdict: { kind: 'fix', commit: OLD, posted: 'u' } })), null);
+  assert.strictEqual(row(at({ answer: ans({ answeredAt: 50 }) })), null, 'nothing changed since the review');
+  assert.strictEqual(row(at({ answer: ans({ limit: true }) })), null, 'the review limit is reached');
+  assert.strictEqual(row(at({ answer: null })), null);
+  assert.strictEqual(row(at({ dev: { state: 'working', toldAt: 0, turnAt: 0 } })), null);
+  assert.strictEqual(row(at({ review: { owesFirst: false, running: true } })), null);
+  assert.strictEqual(row(at({ done: { ['no-new-commit answer 200 ' + H]: 'x' } })), null, 'once for each head and answer');
+  assert.deepStrictEqual(row(at({ answer: ans({ answeredAt: 300 }), done: { ['no-new-commit answer 200 ' + H]: 'x' } })), ['no-new-commit', 'ask-same-review']);
+});

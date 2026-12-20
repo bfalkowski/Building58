@@ -3,6 +3,8 @@
 //   { "fail": "message" }                  every call fails with that message
 //   { "failApi": { "repos/o/r/issues/7/comments": "message" } }  `gh api` on that path fails with that message
 //   { "prs": { "<branch or PR link>": {...} } }  what `gh pr view` prints. Anything else has no PR.
+//                                          `gh pr view` and `gh pr list` refuse a --json field real gh 2.107 does not know, as real gh does.
+//                                          `gh api graphql` asking for lastEditedAt prints "lastEditedAt" from that PR's answer.
 //   { "api": { "repos/o/r/issues/7/comments": [...] } }  what `gh api --slurp` prints, as one page. Anything else is empty.
 //                                          An item there with no user is the room's own: it gets the user in "self".
 //   { "self": "login" }                   what `gh config get -h github.com user` prints, the room's own login (office-bot).
@@ -21,6 +23,7 @@
 //   { "gatePrViewOf": { "<PR link>": "/a/file" } }  the same, for `gh pr view` of that PR only
 //   { "pages": { "repos/o/r/issues/7/comments": [[...], [...]] } }  with -i, one page each, with an Etag and a Link rel=next; If-None-Match of the Etag gets 304 (exit 1 with "exit304": true).
 //                                          Each `gh api -i` call appends its path, page and If-None-Match to etags.log.
+// `gh api <route> -X PUT ...` appends its arguments to put.log, before it answers as any other `gh api` (failApi works on it).
 // `gh pr comment <link> --body-file -` appends its link and body to posted.log, and prints a comment link.
 //   { "logs": { "<run id>": "text" } }  what `gh run view <id> --log-failed` prints. Anything else is empty.
 //   { "jobs": { "<run id>": "text" } }  what `gh run view <id> --json jobs` prints. Anything else is empty.
@@ -51,12 +54,18 @@ if (verb === 'config' && sub === 'get') {
 const own = (v) => (Array.isArray(v) ? v.map((x) => (x && typeof x === 'object' && x.id != null && !x.user && SELF ? Object.assign({ user: { login: SELF } }, x) : x)) : v);
 if (verb === 'api') {
   const at = process.argv.slice(3).find((a, i, all) => !a.startsWith('-') && all[i - 1] !== '-H').split('?')[0];
+  if (process.argv.includes('PUT')) fs.appendFileSync(path.join(dir, 'put.log'), process.argv.slice(3).join(' ') + '\n');
   if ((answers.failApi || {})[at]) { console.error(answers.failApi[at]); process.exit(1); }
   const gate = (answers.gateApi || {})[at];
   while (gate && !fs.existsSync(gate) && fs.existsSync(path.dirname(gate))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
   if (gate && fs.existsSync(path.dirname(gate))) fs.writeFileSync(gate + '.done', '');
   if (at === 'graphql' && answers.threads && process.argv.some((a) => a.includes('reviewThreads'))) {
     console.log(JSON.stringify({ data: { repository: { pullRequest: { reviewThreads: { pageInfo: { hasNextPage: false }, nodes: answers.threads } } } } }));
+    process.exit(0);
+  }
+  if (at === 'graphql' && process.argv.some((a) => a.includes('lastEditedAt'))) {
+    const n = (process.argv.find((a) => a.startsWith('p=')) || '').slice(2), pr = Object.entries<Record<string, any>>(answers.prs || {}).find(([k]) => k.endsWith('/pull/' + n));
+    console.log(JSON.stringify({ data: { repository: { pullRequest: { lastEditedAt: pr ? pr[1].lastEditedAt || null : null } } } }));
     process.exit(0);
   }
   const value = (answers.api || {})[at] || (at === 'graphql' ? { data: { repository: { pullRequest: { isInMergeQueue: false }, pullRequests: { nodes: [] } } } } : undefined);
@@ -72,6 +81,11 @@ if (verb === 'api') {
   }
   console.log(JSON.stringify(process.argv.includes('--slurp') ? [own(value) || []] : value || {}));
   process.exit(0);
+}
+const PR_FIELDS = 'additions assignees author autoMergeRequest baseRefName baseRefOid body changedFiles closed closedAt closingIssuesReferences comments commits createdAt deletions files fullDatabaseId headRefName headRefOid headRepository headRepositoryOwner id isCrossRepository isDraft labels latestReviews maintainerCanModify mergeCommit mergeStateStatus mergeable mergedAt mergedBy milestone number potentialMergeCommit projectCards projectItems reactionGroups reviewDecision reviewRequests reviews state statusCheckRollup title updatedAt url'.split(' ');
+if (verb === 'pr' && (sub === 'view' || sub === 'list') && process.argv.includes('--json')) {
+  const unknown = String(process.argv[process.argv.indexOf('--json') + 1] || '').split(',').find((f) => !PR_FIELDS.includes(f));
+  if (unknown) { console.error('Unknown JSON field: "' + unknown + '"'); process.exit(1); }
 }
 if (verb === 'pr' && sub === 'view' && answers.gatePrView) {
   const gate = answers.gatePrView;

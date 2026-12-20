@@ -63,12 +63,12 @@ test('the Lead\'s brief leaves reviews to the relay and checks that Devs act on 
 // Claude Code reads a typed line about 1024 bytes at a time (T-34). The brief now goes in as a paste
 // (T-85), but it is kept under one read from a checkout root of 120 characters, so it stays short to
 // read after each /clear and compact. Merging on is the longest, and Autopilot replaces that part.
-test('every brief the Lead can get with Let the Lead set priority off is under 1440 bytes from a checkout root of 120 characters', () => {
+test('every brief the Lead can get with Let the Lead set priority off is under 1570 bytes from a checkout root of 120 characters', () => {
   const { leadBrief } = require('../lead-brief.ts');
   const relayDir = path.join('/', 'r'.repeat(119), 'relay');
   for (const opts of KINDS) {
     const bytes = Buffer.byteLength(leadBrief(relayDir, opts));
-    assert.ok(bytes < 1440, bytes + ' bytes: ' + JSON.stringify(opts));
+    assert.ok(bytes < 1570, bytes + ' bytes: ' + JSON.stringify(opts));
   }
 });
 

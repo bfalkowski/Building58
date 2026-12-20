@@ -95,6 +95,10 @@
     "made": 951,
     "caught": 595
   },
+  "relay/network-rerun-plan.ts": {
+    "made": 43,
+    "caught": 36
+  },
   "relay/old-relays-plan.ts": {
     "made": 94,
     "caught": 86
@@ -131,6 +135,10 @@
     "made": 24,
     "caught": 23
   },
+  "relay/undone-plan.ts": {
+    "made": 143,
+    "caught": 115
+  },
   "relay/update-plan.ts": {
     "made": 22,
     "caught": 22
@@ -138,5 +146,9 @@
   "relay/uptime-plan.ts": {
     "made": 102,
     "caught": 88
+  },
+  "relay/worker-alive-plan.ts": {
+    "made": 75,
+    "caught": 61
   }
 }
