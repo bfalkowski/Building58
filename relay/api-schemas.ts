@@ -178,7 +178,8 @@ const SCHEMAS = {
     check: orNull(S({ maxLength: 64, description: 'Optional: the ticket for the relay check that would enforce it.' })),
     ticket: S({ maxLength: 300, description: 'Optional: the ticket where the mistake was seen.' }),
     pr: S({ maxLength: 300, description: 'Optional: the PR where the mistake was seen.' }),
-    quote: S({ maxLength: 300, description: 'Optional: the words it came from.' })
+    quote: S({ maxLength: 300, description: 'Optional: the words it came from. A session\'s quote the relay cannot find is 422 quote_not_found.' }),
+    sameAs: S({ maxLength: 64, description: 'Optional: the id of the lesson this mistake repeats. It adds a sighting to that lesson.' })
   }, ['text'], { examples: [{ text: 'Run bun run lint before the push.', roles: ['dev'], ticket: 'T-5', quote: 'lint failed in CI' }] }),
   LessonChange: obj({
     text: S({ minLength: 1, maxLength: 300 }),
