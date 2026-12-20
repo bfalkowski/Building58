@@ -68,6 +68,7 @@ import * as rulesModule from './rules.ts';
 import * as chatModule from './chat.ts';
 import * as autopilotModule from './autopilot.ts';
 import * as floorModule from './floor.ts';
+import * as words from './words.ts';
 
 const STATUSES = ['triage', 'ready', 'parked', 'started', 'done', 'rejected'];
 const PRIORITIES = ['high', 'normal', 'low'];
@@ -418,6 +419,7 @@ async function move(channel, ticket, body, agent) {
     const keepsApproval = to === 'parked' || (now.status === 'parked' && to === 'ready');
     const changes = Object.assign({ status: to }, now.approvedVia && (to === 'triage' || to === 'rejected') ? { approvedVia: null } : {}, to === 'parked' ? { parkedReason: reason } : now.status === 'parked' ? { parkedReason: null } : {}, now.proposal && (to === 'rejected' || to === 'done') ? { proposal: null } : {}, now.closedAs && to === 'triage' ? { closedAs: null, closedFor: null } : {}, replacedBy ? { closedAs: 'replaced', closedFor: [replacedBy] } : {}, to === 'done' ? { pr } : {}, to === 'ready' && now.status === 'started' ? {} : keepsApproval ? (to === 'ready' && !personApproved(now) ? { approvedBy: 'you' } : {}) : to === 'ready' ? { approvedBy: agent ? 'Lead' : 'you', approvedVia: null } : now.status === 'ready' || now.status === 'parked' ? { approvedBy: 'none' } : {});
     const moved = await store.update(channel, now.id, changes, { person: !agent });
+    if (!agent && to === 'rejected' && typeof body.reason === 'string') words.record('reject', now.id, body.reason);
     if (to === 'done' || to === 'rejected') chat.deleteTicketRoom(channel, now.id, now.createdAt, to === 'done' ? 'the ticket moved to Done' : 'the ticket was rejected');
     history.add(channel, now, to === 'ready' && now.status !== 'started' && now.status !== 'parked' ? { stage: 'approved', by: agent ? 'Lead' : 'you' } : { stage: 'moved', from: now.status, to, by: agent ? 'Lead' : 'you' }, agent || null);
     const movedBlockers = replacedBy && body.moveBlockers === true ? await moveBlockers(channel, all, now.id, [replacedBy]) : [];
@@ -500,6 +502,7 @@ function addNote(channel, ticket, body, agent) {
     const note = { by: noteBy(agent), role: agent ? oneLine(history.roleOf(agent) || '', 12) || null : null, at: new Date().toISOString(), text };
     const noted = typeof store.addNote === 'function' ? await store.addNote(channel, now.id, note) : await store.update(channel, now.id, { notes: (now.notes || []).concat(note) });
     if (!noted) return [404, { ok: false, error: 'no_ticket', message: 'No such ticket on this channel.' }];
+    if (!agent) words.record('note', now.id, text);
     const all = await listAll(channel);
     if (STANDING.some((s) => s.title === noted.title) && (noted.notes || []).length === SPLIT_AT) {
       chatModule.announce(channel, '@PM ' + noted.id + ' "' + noted.title + '" now holds ' + SPLIT_AT + ' notes. Read them and propose splitting them into buildable tickets, each with its own acceptance criteria.', noted.id);
