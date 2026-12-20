@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { relay, makeRepo, until } from './helpers.ts';
 
-const seeded = (n) => ({ id: 'seed' + n, ticket: 'T-' + n, title: 'Seed ' + n, state: 'working', by: 'Autopilot', repo: '/nowhere', worktree: '/nowhere', base: 'main', owner: { terminal: 'gone-' + n }, history: [] });
+const seeded = (n) => ({ id: 'a0000' + n, ticket: 'T-' + n, title: 'Seed ' + n, state: 'working', by: 'Autopilot', repo: '/nowhere', worktree: '/nowhere', base: 'main', owner: { terminal: 'gone-' + n }, history: [] });
 
 async function office(t, seeds) {
   const env = { RELAY_AUTOPILOT_TICK_MS: '200', RELAY_WIP_LIMIT: '8' };
@@ -38,5 +38,14 @@ test('four open tasks fill Tickets at once: the idle line names the setting and 
 test('three open tasks leave a slot: no such line, and the next ticket starts', async (t) => {
   const o = await office(t, 3);
   await until(async () => (await o.count()) === 4, 'Autopilot to start the ticket');
+  assert.doesNotMatch((await o.ap()).idle || '', /Tickets at once is full/);
+});
+
+test('the line clears when one of the four tasks is done, and the next ticket starts', async (t) => {
+  const o = await office(t, 4);
+  await until(async () => /^Tickets at once is full/.test((await o.ap()).idle || ''), 'the idle line');
+  const moved = await o.R.call('POST', '/tasks/' + (await o.R.call('GET', '/tasks')).body.tasks[0].id + '/move', { to: 'done' });
+  assert.strictEqual(moved.status, 200, JSON.stringify(moved.body));
+  await until(async () => (await o.count()) === 5, 'Autopilot to start the ticket');
   assert.doesNotMatch((await o.ap()).idle || '', /Tickets at once is full/);
 });
