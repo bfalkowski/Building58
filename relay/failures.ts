@@ -90,8 +90,7 @@ function counted(channel, room, why, flaky?) {
   if (f.jammed) return;
   f.jammed = true;
   const red = mainCi.redOf(channel).length > 0;
-  const [redKind, flakyKind, checkKind] = plan.JAM_KINDS;
-  jams.record(channel, { kind: red ? redKind : flaky ? flakyKind : checkKind, by: 'room', since: f.openedAt, pr: f.fixedBy || undefined, ticket: f.tickets[0], blocked: f.prs.length, fix: oneLine('The check ' + f.key + ' blocked ' + f.prs.length + ' PRs. ' + why, 200) });
+  jams.record(channel, { kind: plan.jamKind(red, flaky), by: 'room', since: f.openedAt, pr: f.fixedBy || undefined, ticket: f.tickets[0], blocked: f.prs.length, fix: oneLine('The check ' + f.key + ' blocked ' + f.prs.length + ' PRs. ' + why, 200) });
 }
 
 async function fixed(channel, room, pr) {

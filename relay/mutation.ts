@@ -38,6 +38,7 @@ const ROOT = path.join(import.meta.dirname, '..');
 const BASELINE = 'mutation-baseline.json';
 const PRELOAD = path.join(import.meta.dirname, 'mutation-preload.ts');
 const TESTS: Record<string, string[]> = {
+  'acceptance-plan': ['acceptance'],
   'findings-plan': ['findings'],
   'flake-plan': ['flake-rerun'],
   'health-plan': ['room-health'],

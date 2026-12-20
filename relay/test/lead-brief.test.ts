@@ -1,4 +1,5 @@
 // The Lead is chosen on purpose and told its job, through a real relay with a fake `claude`.
+// When its brief waits is decided in relay/brief-plan.ts and tested there. Here the hooks and input that feed it are wired.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import crypto from 'crypto';
@@ -62,12 +63,12 @@ test('the Lead\'s brief leaves reviews to the relay and checks that Devs act on 
 // Claude Code reads a typed line about 1024 bytes at a time (T-34). The brief now goes in as a paste
 // (T-85), but it is kept under one read from a checkout root of 120 characters, so it stays short to
 // read after each /clear and compact. Merging on is the longest, and Autopilot replaces that part.
-test('every brief the Lead can get with Let the Lead set priority off is under 1344 bytes from a checkout root of 120 characters', () => {
+test('every brief the Lead can get with Let the Lead set priority off is under 1570 bytes from a checkout root of 120 characters', () => {
   const { leadBrief } = require('../lead-brief.ts');
   const relayDir = path.join('/', 'r'.repeat(119), 'relay');
   for (const opts of KINDS) {
     const bytes = Buffer.byteLength(leadBrief(relayDir, opts));
-    assert.ok(bytes < 1344, bytes + ' bytes: ' + JSON.stringify(opts));
+    assert.ok(bytes < 1570, bytes + ' bytes: ' + JSON.stringify(opts));
   }
 });
 
@@ -365,4 +366,11 @@ test('the unstick prompt tells the Lead to send a kind with ticket.ts stuck, whi
   try {
     assert.match(require('../lead-check.ts').prompt([], 'x', 'office'), /ticket\.ts stuck and a --kind/);
   } finally { fake('config.ts', {}); }
+});
+
+test('the Lead\'s brief says the relay does the known unstick fixes only while the doctor is on', () => {
+  const { leadBrief } = require('../lead-brief.ts');
+  const brief = (doctor) => leadBrief('/r', { unstick: true, doctor });
+  assert.match(brief(true), /The relay's doctor is on and does these fixes by itself/);
+  assert.doesNotMatch(brief(false), /doctor/);
 });

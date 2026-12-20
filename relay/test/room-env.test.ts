@@ -2,7 +2,7 @@
 // reviewer tests in relay/test/restart.test.ts failed in an office shell and passed in CI (T-222): the real
 // hook took the shell's OFFICE_HOOK_URL and OFFICE_TICKET_TOKEN and sent its events to the real room, not
 // the test relay. So the test helpers start each relay, the runner each file, and a test the real hook,
-// without RELAY_*, OFFICE_*, CLAUDE_CODE_* and CLAUDE_CONFIG_DIR from the shell.
+// without RELAY_*, OFFICE_*, CLAUDE_CODE_* and CLAUDE_CONFIG_DIR, ROOM_SESSION_* and ROOM_SHARED_DIR, and NODE_OPTIONS and BUN_OPTIONS, from the shell (a session user's shared folder sent a test relay's slot gate stub outside its own home, T-355).
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -11,7 +11,7 @@ import assert from 'node:assert';
 import { spawnSync } from 'child_process';
 import { relay, until } from './helpers.ts';
 
-const ROOM = { RELAY_ROLLBACK: '1', RELAY_WORLD: 'office', OFFICE_ROOM_TEST: 'from the room', CLAUDE_CODE_ROOM_TEST: 'from the room' };
+const ROOM = { RELAY_ROLLBACK: '1', RELAY_WORLD: 'office', ROOM_SESSION_USER: 'nobody', ROOM_SHARED_DIR: '/nonexistent/shared', NODE_OPTIONS: '--max-old-space-size=1234', OFFICE_ROOM_TEST: 'from the room', CLAUDE_CODE_ROOM_TEST: 'from the room' };
 const named = (text) => Object.entries(ROOM).filter(([k, v]) => new RegExp('^' + k + '=' + v + '$', 'm').test(text)).map(([k]) => k);
 
 function inRoom(t) {

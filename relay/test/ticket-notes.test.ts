@@ -2,7 +2,6 @@
 // status, priority or approval. The brief of a ticket that starts carries its notes under a heading, and a
 // ticket with none has the brief it always had. With the GitHub store a note is an issue comment.
 import path from 'path';
-import { spawnSync } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
 import * as H from './helpers.ts';
@@ -90,12 +89,12 @@ test('any session adds a note, and the ticket and its approval do not change', a
     assert.strictEqual((await note(a.id, 'After the start.', workerT)).status, 409, 'full already');
     const c = await filed('Via the CLI');
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: workerT['X-Office-Token'] };
-    const run = (args, input?) => spawnSync(H.bun(), [CLI, ...args], { env, input, encoding: 'utf8' });
-    const out = run(['note', c.id, '--body', '-'], 'Seen with `backticks` and $(date).\n');
+    const run = (args, input?) => H.runAsync(H.bun(), [CLI, ...args], { env, input });
+    const out = await run(['note', c.id, '--body', '-'], 'Seen with `backticks` and $(date).\n');
     assert.strictEqual(out.status, 0, out.stderr);
     assert.match(out.stdout, /^Noted: .*\(1 note\)/);
-    const shown = run(['show', c.id]);
+    const shown = await run(['show', c.id]);
     assert.match(shown.stdout, /Note from Worker on Fix it at .* \(a session wrote it and the person did not approve it\):\nSeen with `backticks` and \$\(date\)\./);
-    assert.strictEqual(run(['note', c.id]).status, 1);
+    assert.strictEqual((await run(['note', c.id])).status, 1);
   });
 });

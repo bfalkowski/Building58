@@ -9,6 +9,7 @@
 <script src="../shared/theme.js"></script>
 <script src="../shared/key.js"></script>
 <script src="../shared/by-id.js"></script>
+<script src="../shared/poll.js"></script>
 <script src="../shared/loading.js"></script>
 <script src="metrics-look.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -618,7 +619,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
     <div class="ob-line">
       <span class="ob-chips" id="ob-chips"></span>
       <span class="ob-grow"></span>
-      <span class="ob-pause" id="cc-pause-set"><input id="cc-pause-until" type="time" aria-label="Pause until this time, or leave empty to pause until you resume" data-needs-relay><button class="btn" id="cc-pause-now" type="button" title="Also send Esc to each session in a turn, so it stops at once" data-needs-relay>Pause now</button></span>
+      <span class="ob-pause" id="cc-pause-set"><input id="cc-pause-date" type="date" aria-label="Pause until this day, in your time zone, or leave empty for the next time you pick" data-needs-relay><input id="cc-pause-until" type="time" aria-label="Pause until this time in your time zone, or leave empty to pause until you resume" data-needs-relay><button class="btn" id="cc-pause-now" type="button" title="Also send Esc to each session in a turn, so it stops at once" data-needs-relay>Pause now</button></span>
       <button class="btn" id="cc-pause" type="button" aria-pressed="false" data-needs-relay>Pause</button>
       <button class="btn" id="cc-update" type="button" data-needs-relay>Update</button>
       <button class="btn" id="cc-update-off" type="button" hidden>Call off the restart</button>

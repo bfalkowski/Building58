@@ -98,6 +98,6 @@ export default [
     // eslint-suppressions.json holds the ones that exist now.
     files: ['relay/test/**/*.js', 'relay/test/**/*.ts'],
     plugins: { local },
-    rules: { 'local/no-wall-clock': 'error' }
+    rules: { 'local/no-wall-clock': 'error', 'local/no-fixed-wait': 'error' }
   }
 ];

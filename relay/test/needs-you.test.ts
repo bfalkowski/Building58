@@ -49,6 +49,17 @@ test('the Needs you route', async (t) => {
   await t.test('once the session moves on, its item goes', async () => {
     await hook(asker, { hook_event_name: 'PreToolUse', tool_name: 'Bash' });
     assert.deepStrictEqual((await needs()).items.map((i) => i.kind), ['waiting']);
+    assert.deepStrictEqual((await needs()).items.map((i) => i.severity), ['normal']);
+  });
+
+  await t.test('the page holds the push lease with a post, and a session cannot', async () => {
+    const ok = await R.call('POST', '/needs-you/lease', {});
+    assert.strictEqual(ok.status, 200);
+    assert.deepStrictEqual(ok.body, { ok: true, seconds: 75 });
+    assert.strictEqual((await R.call('GET', '/needs-you/lease')).status, 404);
+    const r = await fetch(R.base + '/needs-you/lease', { method: 'POST', headers: { Authorization: 'Bearer test-key-for-the-relay-tests', Host: 'example.com', Origin: 'https://evil.example' } });
+    assert.strictEqual(r.status, 403);
+    assert.strictEqual((await R.call('POST', '/needs-you/lease', {}, { 'X-Office-Token': 'nope' })).status, 401);
   });
 
   await t.test('it answers the person on the room page only', async () => {

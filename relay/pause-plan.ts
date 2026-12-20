@@ -47,7 +47,7 @@ function untilOf(value, now) {
   if (c) at = nextAt(c, now);
   else if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/.test(value)) at = Date.parse(value);
   else if (typeof value === 'number' && Number.isFinite(value)) at = value;
-  if (!Number.isFinite(at)) return { error: 'until is a time such as 18:00 or 6pm, or a full ISO time.' };
+  if (!Number.isFinite(at)) return { error: 'until is a full ISO time with an offset, or a clock time such as 18:00 or 6pm, read on the relay\'s own clock.' };
   if (at <= now) return { error: 'until is a time that has not come yet.' };
   if (at > now + MAX_DAYS * DAY) return { error: 'until is within ' + MAX_DAYS + ' days.' };
   return { at };

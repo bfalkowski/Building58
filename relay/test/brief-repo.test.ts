@@ -16,7 +16,7 @@ function repo(name, files) {
   for (const [f, text] of Object.entries<any>(files)) fs.writeFileSync(path.join(dir, f), text);
   return dir;
 }
-const briefOf = (worktree) => tasks.briefing({ title: 'T', worktree, branch: 'task/t', base: 'main', ticket: '1' });
+const briefOf = (worktree) => tasks.briefing({ title: 'T', worktree, branch: 'task/t', base: 'main', ticket: '1' }).rules;
 
 test('a repo with no package.json gets no lint line and no timeout advice', () => {
   const text = briefOf(repo('none', {}));

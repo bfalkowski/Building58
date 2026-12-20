@@ -129,7 +129,7 @@ test('the default budget is the setting Lessons in a brief at most, 1,500 bytes,
 
 test('the Dev brief carries the block and the task keeps the ids that went in', () => {
   const task = { title: about.title, brief: about.text, worktree, branch: 'task/x-aaaaaa', base: 'main', ticket: '1', repo: worktree };
-  const brief = tasks.briefing(task);
+  const brief = tasks.briefing(task).rules;
   const ids = task['lessonBriefs'][0].ids;
   assert.strictEqual(task['lessonBriefs'][0].brief, 'dev');
   assert.ok(ids.length);
