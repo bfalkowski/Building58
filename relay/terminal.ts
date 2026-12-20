@@ -237,7 +237,7 @@ function tellNoLongerLead(channel, t) {
 const autopilotOn = (channel) => autopilotModule.isOn(channel);
 function briefLead(channel, t) {
   t.owesBrief = true;
-  delivery().save(channel, { key: BRIEF_KEY, to: 'lead', terminal: t.id, sessionId: t.sessionId, first: true, text: (leadBrief(import.meta.dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick'), doctor: !!config.get('doctor') }) + skills.brief('lead') + rulesModule.brief()).trim(), on: (what, why) => {
+  delivery().save(channel, { key: BRIEF_KEY, to: 'lead', terminal: t.id, sessionId: t.sessionId, first: true, text: (leadBrief(import.meta.dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick'), mechanic: !!config.get('mechanic') }) + skills.brief('lead') + rulesModule.brief()).trim(), on: (what, why) => {
     t.owesBrief = false; saveSessions();
     if (t.refresh) advanceRefresh(t);
     if (what !== 'delivered') { console.error('The Lead was not briefed: ' + why); return; }
@@ -791,6 +791,7 @@ import * as leadRefresh from './lead-refresh.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 import * as subagents from './subagents.ts';
+import * as words from './words.ts';
 const isPmSeat = (t) => !!t && t.role === 'pm' && !!t.standing;
 const refreshable = (t) => !!t && (!!t.lead || isPmSeat(t));
 const refreshView = (t) => t && { lead: refreshable(t), pm: isPmSeat(t), running: !t.exited && !t.stopped, state: t.state, owesBrief: !!(t.owesBrief || t.owesPrompt), sessionId: t.sessionId };
@@ -985,6 +986,7 @@ function keys(req, socket, head, channel, id, port) {
       const refused = guarded ? guarded(channel, t, 'input') : null;
       if (refused) { conn.close(1008, refused); return; }
       typeInto(t, data);
+      words.typing(channel + '/' + t.id, data);
     },
     closed() { t.keySockets.delete(conn); }
   });
@@ -1068,6 +1070,7 @@ async function handle(req, res, channel, rest, ctx) {
     const body = await ctx.readJson(req);
     if (t.exited) { ctx.problem(res, 409, 'ended', 'That session has ended.'); return true; }
     typeInto(t, body.data);
+    if (!ctx.agent) words.typing(channel + '/' + t.id, body.data);
     ctx.send(res, 200, { ok: true }); return true;
   }
   if (req.method === 'POST' && verb === 'resize') {

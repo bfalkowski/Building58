@@ -78,7 +78,7 @@
 // A follow-up on the same commit gives the reviewer the Dev's last reply: the last comment by the room's own
 // login that starts with the Dev mark (self in relay/pr-comments.ts), never one by another account.
 // The whole follow-up prompt, with the verdict ask, the gate note, the lessons and the history, stays within the terminal's 8000 characters: the reply is cut (3000 at most, less when the rest is long) with a line that says to read it with gh pr view <pr> --comments, and the history gets what is left.
-// That follow-up is also asked for by the relay doctor (oweAnswer, relay/doctor.ts) when the Dev answered with a description edit or a
+// That follow-up is also asked for by the relay mechanic (oweAnswer, relay/mechanic.ts) when the Dev answered with a description edit or a
 // marked reply after the last review that no hook saw, with the Dev idle: it queues the same pending follow-up, counts against the
 // review limit, and at the limit hands the PR to the person like oweReply does.
 // Like the terminal, the routes answer only the room page and its sessions on this machine, while RELAY_TERMINAL=1.
@@ -161,7 +161,8 @@ const PR_REPO = /github\.com\/([\w.-]+)\/([\w.-]+)\/pull\//i;
 function lessonsFor(channel, pr) {
   const task = tasks.list(channel).find((t) => t.pr === pr);
   const m = PR_REPO.exec(String(pr));
-  return lessonsModule.briefBlock('reviewer', { repo: m ? (m[1] + '/' + m[2]).toLowerCase() : null, title: task && task.title, text: task && task.brief });
+  const got = lessonsModule.briefBlock('reviewer', { repo: m ? (m[1] + '/' + m[2]).toLowerCase() : null, title: task && task.title, text: task && task.brief });
+  return { text: got.text + lessonsModule.reportAsk('reviewer'), ids: got.ids };
 }
 function noteLessons(channel, pr, brief, ids) {
   const task = ids.length && tasks.list(channel).find((t) => t.pr === pr);

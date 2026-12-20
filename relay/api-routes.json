@@ -389,7 +389,7 @@
   "name": "addLesson",
   "method": "POST",
   "path": "/channels/{channel}/lessons",
-  "about": "Keeps a lesson: {\"text\", \"tier\", \"repo\", \"roles\", \"check\", \"ticket\", \"pr\", \"quote\"}. text is 1 to 300 characters. The person's tier rule is stored as a rule; a session's token always stores a finding, whatever tier it sends. The COO's and the security officer's tokens get 403, and the manager's too. The same text for the same repo as an open lesson adds a sighting to it and answers 200 with repeated true (201 for a new lesson). Text that looks like a key or a password is 400 holds_a_secret. 409 lessons_off while Use lessons is off, and nothing is written. See Lessons."
+  "about": "Keeps a lesson: {\"text\", \"tier\", \"repo\", \"roles\", \"check\", \"ticket\", \"pr\", \"quote\", \"sameAs\"}. text is 1 to 300 characters. The person's tier rule is stored as a rule; a session's token always stores a finding, whatever tier it sends. The COO's and the security officer's tokens get 403, and the manager's too. The same text for the same repo as an open lesson adds a sighting to it and answers 200 with repeated true (201 for a new lesson). A session's quote the relay cannot find in the person's words or in the review of the PR it names is 422 quote_not_found and nothing is stored. sameAs names the lesson this repeats (404 no_lesson, 409 retired, and for a session 422 quote_needed without a found quote), and so does text that shares half of a lesson's real words. Text that looks like a key or a password is 400 holds_a_secret. 409 lessons_off while Use lessons is off, and nothing is written. See Lessons."
  },
  {
   "section": "routes",
@@ -683,7 +683,7 @@
   "name": "listJams",
   "method": "GET",
   "path": "/channels/{channel}/jams",
-  "about": "Only with the relay key, and only from the room page on this computer: a session's token gets 403 person_only. ?range=1d|7d|30d (7d by default, anything else is 400 bad_param) lists the jams logged in the range, oldest first, each with at (when it was logged), kind, ticket, pr, since, fix and by, and, when not the defaults, outcome, blocked and worker (which relay worker fixed it, for a jam by the relay: doctor, autopilot, flake or prompt), and kinds gives each kind's name. See The jam log."
+  "about": "Only with the relay key, and only from the room page on this computer: a session's token gets 403 person_only. ?range=1d|7d|30d (7d by default, anything else is 400 bad_param) lists the jams logged in the range, oldest first, each with at (when it was logged), kind, ticket, pr, since, fix and by, and, when not the defaults, outcome, blocked and worker (which relay worker fixed it, for a jam by the relay: mechanic, autopilot, flake or prompt), and kinds gives each kind's name. See The jam log."
  },
  {
   "section": "routes",

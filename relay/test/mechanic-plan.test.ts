@@ -1,8 +1,8 @@
-// The relay doctor's plan (relay/doctor-plan.ts), one row at a time: each has a case it acts on and a case it leaves alone.
+// The relay mechanic's plan (relay/mechanic-plan.ts), one row at a time: each has a case it acts on and a case it leaves alone.
 // Time is a number the test hands in, never a timer.
 import test from 'node:test';
 import assert from 'node:assert';
-import { nextFix, jamOf, ROWS } from '../doctor-plan.ts';
+import { nextFix, jamOf, ROWS } from '../mechanic-plan.ts';
 
 const H = 'a'.repeat(40), OLD = 'b'.repeat(40);
 const T0 = 1000000, WAIT = 180000;
@@ -83,7 +83,7 @@ test('told-again: a session stuck on the note is handed over without another tel
   assert.deepStrictEqual(row(told({ state: 'waiting' })), ['told-again', 'list']);
 });
 
-test('an action the doctor kept for this PR, head and cause is not done twice, and a new head starts again', () => {
+test('an action the mechanic kept for this PR, head and cause is not done twice, and a new head starts again', () => {
   const f = facts({ pr: { state: 'MERGED', headRefOid: H } });
   const m = nextFix(f);
   assert.strictEqual(nextFix(Object.assign({}, f, { done: { [m.key]: 'x' } })), null);
