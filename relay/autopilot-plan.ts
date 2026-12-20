@@ -10,8 +10,8 @@
 // finding that quotes "verdict fix" earlier does not change it. It must be the one the reviewer kept. When
 // a review does not count, the log line and the channel note say which part failed: no verdict line, a
 // verdict that differs from the one kept, or too few words.
-// With strict on (the repo requires up-to-date branches, read by relay/branch-rule.ts), a reviewed, green PR that is BEHIND gets act update: Autopilot merges main into it, never a rebase.
-// With strict off or unknown, BEHIND still merges. The update's merge commit takes the verdict of the old head (relay/main-merge.ts), so the PR waits only for CI on the new head.
+// A reviewed, green PR that is BEHIND gets act update: Autopilot merges main into it, never a rebase. GitHub reports BEHIND only when the branch
+// requires up-to-date branches (with the rule off a PR behind main is CLEAN), so BEHIND is the sign and nothing reads the branch protection. The update's merge commit takes the verdict of the old head (relay/main-merge.ts), so the PR waits only for CI on the new head.
 // While one PR updates with main (updateTurnOf), no other PR in the channel is updated or merged, so main holds still for it and its CI run is not wasted.
 // A PR that changes CLAUDE.md, the constitution or the lint rules (PROTECTED) goes to the person to merge. So does one in
 // the relay's own repo (own) that changes the room's setup (relay/setup-files.ts), unless SETUP_GATE=off.
@@ -45,14 +45,14 @@ function lookOrder(list, tickets, owedAt) {
 
 const baseOf = (task) => (task && task.base) || 'main';
 type Step = { act: string; why?: string; for?: string; reason?: string; [more: string]: any };
-function forPr(pr, files, verdict, rounds, maxRounds, devGone?, exhibit?, noReview?, base?, own?, strict?): Step {
+function forPr(pr, files, verdict, rounds, maxRounds, devGone?, exhibit?, noReview?, base?, own?): Step {
   if (!pr) return { act: 'wait', why: 'GitHub has not answered about the PR yet.' };
   if (pr.state === 'MERGED') return { act: 'done', why: 'The PR merged.' };
   if (pr.state === 'CLOSED') return { act: 'person', reason: 'pr-closed', cond: 'pr-closed', why: 'The PR was closed without merging.' };
   if (!files) return { act: 'wait', why: 'Waiting for the list of files the PR changes.' };
   const locked = lockedOf(files, own);
   if (locked.length) return { act: 'person', reason: 'protected-file', cond: 'protected-file', why: onlyAPerson(locked) };
-  const step = forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview, base, strict);
+  const step = forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview, base);
   return step.act === 'merge' && emptyBody(pr) ? { act: 'wait', cond: 'body-empty', why: EMPTY_BODY_WHY } : step;
 }
 const MIN_BODY = 100;
@@ -93,7 +93,7 @@ const redFor = (pr, devGone) => (devGone && ciOf(pr.statusCheckRollup) === 'red'
 const conflictFor = (base, devGone, owed) => devGone
   ? { act: 'bring-back', for: 'conflict', cond: 'conflict', why: 'It conflicts with ' + base + owed + ', but its Dev is not running, so Autopilot brings it back to merge ' + base + '.' }
   : { act: 'conflict', cond: 'conflict', why: 'It conflicts with ' + base + owed + '.' };
-function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit?, noReview?, base?, strict?): Step {
+function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit?, noReview?, base?): Step {
   if (!verdict) return pr.mergeStateStatus === 'DIRTY' ? conflictFor(base || 'main', devGone, ', so no review starts until it is merged') : redFor(pr, devGone) || { act: 'wait', cond: 'no-review', why: heldWhy(pr) || WAITS_FOR_REVIEW };
   if (!verdict.posted) return { act: 'wait', cond: 'review-not-posted', why: 'Waiting for the reviewer to post the review.' };
   if (verdict.gateOpen) return { act: 'wait', cond: 'gate-open', why: 'Waiting for the Lead and the PM to decide each finding of review ' + rounds + ' (the round-3 gate).' };
@@ -115,7 +115,7 @@ function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit?, noReview
   if (!['CLEAN', 'BEHIND', 'HAS_HOOKS'].includes(pr.mergeStateStatus)) return { act: 'wait', cond: 'github-cannot-merge', why: 'GitHub says the PR is ' + String(pr.mergeStateStatus || 'not ready').toLowerCase() + '.' };
   const held = exhibitStep(pr, exhibit);
   if (held) return held;
-  if (strict && pr.mergeStateStatus === 'BEHIND') return { act: 'update', cond: 'behind', why: 'Reviewed with no blocking findings and CI is green, but ' + (base || 'main') + ' requires an up-to-date branch, so Autopilot is updating with ' + (base || 'main') + ' first.' };
+  if (pr.mergeStateStatus === 'BEHIND') return { act: 'update', cond: 'behind', why: 'Reviewed with no blocking findings and CI is green, but ' + (base || 'main') + ' requires an up-to-date branch, so Autopilot is updating with ' + (base || 'main') + ' first.' };
   return { act: 'merge', why: 'Reviewed with no blocking findings, CI is green, and GitHub can merge it' + (exhibit ? ', and Exhibit says meets_policy.' : '.') };
 }
 
