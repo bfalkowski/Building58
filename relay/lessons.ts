@@ -32,7 +32,7 @@
 // relay typed, a session's own text, and another GitHub account's never count. A quote it cannot find answers 422
 // quote_not_found and stores nothing. A report with no quote is stored as before. A first report is a finding. A
 // mistake is seen again, and adds a sighting to the lesson and no copy, when the report names the lesson (sameAs: its
-// id, which ignores the repo, and 404 no_lesson or 409 retired for one that cannot count), when its text is the same
+// id, which ignores the repo and, for a session, needs a found quote: 422 quote_needed without one, and 404 no_lesson or 409 retired for one that cannot count), when its text is the same
 // as an open lesson's after case, or, for a session's report with a quote, when it shares at least half of the lesson's real words (3 letters or more, not
 // in COMMON) with an open lesson of the same repo, the lesson with the most shared words first. The brief of a Dev and
 // of a reviewer, while Use lessons is on, asks for at most 3 reports at the end of the ticket or for each blocking finding.
@@ -175,6 +175,7 @@ function add(body: any, asPerson: boolean, now = Date.now()): [number, any] {
   const [check, checkErr] = checkOf(b.check === undefined ? null : b.check); if (checkErr) return checkErr;
   const [seen, seenErr] = sighting({ ticket: b.ticket, pr: b.pr, quote: b.quote }, now); if (seenErr) return seenErr;
   if (!asPerson && seen.quote && !said.found(seen.quote, { pr: seen.pr })) return fail(422, 'quote_not_found', 'Not stored: the relay found no such words in what the person wrote or in the review of ' + (seen.pr || 'a PR you name with --pr') + '. Quote the words exactly, or leave the quote out.');
+  if (!asPerson && b.sameAs !== undefined && b.sameAs !== null && !seen.quote) return fail(422, 'quote_needed', 'Not stored: a report that repeats a lesson needs the words it came from, in --quote.');
   let same: Lesson | undefined;
   if (b.sameAs !== undefined && b.sameAs !== null) {
     same = byId.get(String(b.sameAs));
@@ -273,8 +274,8 @@ const HEAD = {
 };
 const cli = path.join(import.meta.dirname, 'ticket.ts');
 const ASK = {
-  dev: ' At the end of your ticket, before you stop, report at most 3 mistakes the room made, each with bun ' + cli + ' lesson "what went wrong, and what to do" --quote "the words it came from" --about <ticket>, where the words are the person\'s own or a blocking finding of a review (add --pr <PR link> for a review). A quote the relay cannot find is dropped. If the mistake is a lesson listed above, add --same-as <id>.',
-  reviewer: ' For each blocking finding of your review, report the mistake with bun ' + cli + ' lesson "what went wrong, and what to do" --quote "the words of the finding" --pr <PR link> --about <ticket>, at most 3. If the mistake is a lesson listed above, add --same-as <id>.'
+  dev: ' At the end of your ticket, before you stop, report at most 3 mistakes the room made, each with bun ' + cli + ' lesson "what went wrong, and what to do" --quote "the words it came from" --about <ticket>, where the words are the person\'s own or a blocking finding of a review (add --pr <PR link> for a review). A quote the relay cannot find is dropped. If the mistake is a lesson listed above, add --same-as <id> and a --quote.',
+  reviewer: ' For each blocking finding of your review, report the mistake with bun ' + cli + ' lesson "what went wrong, and what to do" --quote "the words of the finding" --pr <PR link> --about <ticket>, at most 3, and only once your review shows on the PR: the relay reads it from there, and says quote_not_found until it has. If the mistake is a lesson listed above, add --same-as <id>.'
 };
 const reportAsk = (role: string) => (config.get('lessons') && ASK[role] ? ASK[role] : '');
 

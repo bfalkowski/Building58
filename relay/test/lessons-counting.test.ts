@@ -45,6 +45,37 @@ test('a quote is kept only when it is in the person\'s words, and the relay\'s a
   assert.strictEqual(none.status, 201, 'a report with no quote is stored as before');
 });
 
+test('the reason the person gave for a rejection is found, and the reason of a session\'s move is not', async (t) => {
+  const h = home();
+  const R = await relay({}, h);
+  t.after(async () => { await R.kill(); await R.remove(); });
+  const repo = makeRepo(R.home);
+  const dev = await tokenOf(R, { cwd: repo });
+  const mine = (await R.call('POST', '/tickets', { title: 'One ticket', repo })).body.ticket;
+  const theirs = (await R.call('POST', '/tickets', { title: 'Two ticket', repo })).body.ticket;
+  await R.call('POST', '/tickets/' + mine.id + '/move', { to: 'rejected', reason: 'It repeats the sleeping test again' });
+  await R.call('POST', '/tickets/' + theirs.id + '/move', { to: 'rejected', reason: 'A session said this reason' }, dev.headers);
+  const report = (quote) => R.call('POST', '/lessons', { text: 'No sleeps.', ticket: mine.id, quote }, dev.headers);
+  assert.strictEqual((await report('sleeping test again')).status, 201);
+  assert.strictEqual((await report('A session said this reason')).body.error, 'quote_not_found');
+});
+
+test('a PR item counts as the person\'s only from an owner who is not the room\'s login, and the room\'s review only with its heading', async () => {
+  process.env.RELAY_WORDS_FILE = path.join(home(), 'items.jsonl');
+  const words = await import('../words.ts');
+  words.reset();
+  const pr = 'https://github.com/o/r/pull/9';
+  const item = (o) => ({ self: false, owner: false, body: 'x', ...o });
+  assert.strictEqual(words.fromItem(pr, item({ owner: true, body: 'You skipped the owner test' })), 'comment');
+  assert.strictEqual(words.fromItem(pr, item({ body: 'A stranger says the stranger line' })), null, 'another account');
+  assert.strictEqual(words.fromItem(pr, item({ self: true, body: 'The room says the room line' })), null, 'the room\'s own text with no review heading');
+  assert.strictEqual(words.fromItem(pr, item({ self: true, body: '## Review of abcdef1\n- [x] blocking: the blocking line here' })), 'review');
+  assert.strictEqual(words.found('skipped the owner test'), 'comment');
+  assert.strictEqual(words.found('the stranger line'), null);
+  assert.strictEqual(words.found('the room line'), null);
+  assert.strictEqual(words.found('the blocking line here', { pr }), 'review');
+});
+
 test('a mistake seen again adds a sighting by --same-as or by half the words, and not for another repo or a retired lesson', async (t) => {
   const h = home();
   const R = await relay({}, h);
@@ -63,6 +94,9 @@ test('a mistake seen again adds a sighting by --same-as or by half the words, an
   assert.deepStrictEqual([named.body.repeated, named.body.lesson.id, named.body.lesson.seen.length], [true, 'L-1', 3], '--same-as names the lesson');
   const apart = await say('Keep ports free in the checkout and name the sockets.');
   assert.deepStrictEqual([apart.status, apart.body.lesson.id], [201, 'L-2'], 'few shared words: a new lesson');
+  const bare = await R.call('POST', '/lessons', { text: 'x', sameAs: 'L-1' }, dev.headers);
+  assert.deepStrictEqual([bare.status, bare.body.error], [422, 'quote_needed'], 'a repeat with no quote adds nothing');
+  assert.strictEqual((await R.call('GET', '/lessons')).body.lessons[0].seen.length, 3);
   assert.strictEqual((await say('x', { sameAs: 'L-9' })).body.error, 'no_lesson');
   const elsewhere = await say('Each new test must fail without the change, and the PR must show it.', { repo: 'o/r' });
   assert.strictEqual(elsewhere.body.lesson.id, 'L-3', 'the word match stays in the repo');

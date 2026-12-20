@@ -20,6 +20,7 @@ import fs from 'fs';
 import { createRequire } from 'node:module';
 import * as state from './state.ts';
 import { oneLine } from './clean.ts';
+import { HEADING } from './review-history.ts';
 
 const require = createRequire(import.meta.url);
 const FILE = state.file('words.jsonl', 'RELAY_WORDS_FILE');
@@ -92,5 +93,14 @@ function typing(id: string, data: string, now = Date.now()) {
 function reviewed(pr: string, body: string, now = Date.now()) {
   for (const l of String(body || '').split('\n')) if (/^\s*(?:[-*]|\d+[.)])\s/.test(l) && /\bblocking\b/i.test(l)) record('review', pr, l, now);
 }
+function fromItem(pr: string, item: { self: boolean; owner: boolean; body: string }, now = Date.now()): string | null {
+  const body = String(item.body || '');
+  if (item.self) {
+    if (!HEADING.test(body.trimStart())) return null;
+    reviewed(pr, body, now);
+    return 'review';
+  }
+  return item.owner && body.trim() && record('comment', pr, body, now) ? 'comment' : null;
+}
 const reset = () => { kept = null; lines.clear(); };
-export { record, found, typing, reviewed, reset, FILE };
+export { record, found, typing, reviewed, fromItem, reset, FILE };

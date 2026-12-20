@@ -203,8 +203,7 @@ async function check(channel, task) {
     if (seen.has(item.id)) continue;
     if (item.kind === 'r' && item.state === 'PENDING') continue;
     seen.add(item.id); r.seen.push(item.id);
-    if (item.self && reviewHistoryModule.HEADING.test(item.body.trimStart())) words.reviewed(task.pr, item.body);
-    else if (!item.self && item.owner && item.body.trim()) words.record('comment', task.pr, item.body);
+    words.fromItem(task.pr, item);
     if (item.self && item.body.startsWith(DEV_MARK) && item.body.includes(HOLD_MARK)) held(channel, task, item.url);
     if (!item.trusted) { outside(task, item); continue; }
     if (!isNews(r, item)) continue;
