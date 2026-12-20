@@ -1,5 +1,5 @@
-// The relay doctor's no-new-commit row (ticket 1805; relay/doctor.ts, reviews.ts oweAnswer): a Dev answered a fix review by editing the PR
-// description and no hook saw it. The doctor reads lastEditedAt and starts the same-commit follow-up review. An edit older than the review starts none.
+// The relay mechanic's no-new-commit row (ticket 1805; relay/mechanic.ts, reviews.ts oweAnswer): a Dev answered a fix review by editing the PR
+// description and no hook saw it. The mechanic reads lastEditedAt and starts the same-commit follow-up review. An edit older than the review starts none.
 import { pageScript } from '../page-script.ts';
 import { execFileSync } from 'child_process';
 import fs from 'fs';
@@ -14,9 +14,9 @@ const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }
 const PR = 'https://github.com/acme/widgets/pull/7';
 const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
 
-test('the doctor asks for a same-commit review when the PR description changed after the review and no hook saw it, and not before', async (t) => {
+test('the mechanic asks for a same-commit review when the PR description changed after the review and no hook saw it, and not before', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_PR_WATCH_SECONDS: '1' });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_PR_WATCH_SECONDS: '1' }, undefined, { mechanic: true });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
@@ -52,9 +52,9 @@ test('the doctor asks for a same-commit review when the PR description changed a
   const looks = () => fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((l) => /^pr view /.test(l)).length;
   await say(dev, 'Stop');
   answer({ lastEditedAt: '2000-01-01T00:00:00Z' });
-  assert.strictEqual((await R.call('POST', '/settings', { values: { doctor: true } })).status, 200);
+  assert.strictEqual((await R.call('POST', '/settings', { values: { mechanic: true } })).status, 200);
   const seen = looks();
-  await until(() => looks() >= seen + 3, 'the doctor to look');
+  await until(() => looks() >= seen + 3, 'the mechanic to look');
   assert.strictEqual(await started(), before, 'a description edited before the review is no answer');
   answer({ lastEditedAt: '2099-01-01T00:00:00Z' });
   await until(async () => (await started()) === before + 1, 'the follow-up review of the same commit');
