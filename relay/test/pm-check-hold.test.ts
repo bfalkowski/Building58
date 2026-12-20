@@ -48,3 +48,15 @@ test('at Close and merge the relay carries the proposal out and says how to brin
   assert.deepStrictEqual([now.status, now.closedAs], ['rejected', 'closed']);
   assert.ok(now.notes.some((n) => /move it to Triage/.test(n.text)));
 });
+
+test('1840: at Close and merge a proposeOnly hold is only proposed, and a plain one is carried out', async (t) => {
+  process.env.RELAY_PM_TRUST = '4';
+  t.after(() => { process.env.RELAY_PM_TRUST = '2'; });
+  const keep = await file('Kept one');
+  const a = await file('Twin of a done ticket');
+  const held = { answer: 'duplicate', action: 'merge', ids: [keep.id], why: 'x' };
+  assert.deepStrictEqual(await tickets.holdByRelay(CH, a, { ...held, proposeOnly: true }), { ok: true, did: 'proposed' });
+  assert.strictEqual((await get(a.id)).status, a.status);
+  const b = await file('Twin of an open ticket');
+  assert.deepStrictEqual(await tickets.holdByRelay(CH, b, held), { ok: true, did: 'carried out' });
+});
