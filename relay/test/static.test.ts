@@ -45,6 +45,18 @@ test('The static server', async (t) => {
     assert.strictEqual(await get('/%72elay/server.js'), 404);
     assert.strictEqual(await get('/relay'), 404);
   });
+  await t.test('refuses a symlink to node_modules and one outside the root, and serves one that stays inside', async () => {
+    const outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-outside-')));
+    t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
+    fs.writeFileSync(path.join(outside, 'a.js'), 'x');
+    fs.writeFileSync(path.join(root, 'node_modules/eslint/a.js'), 'x');
+    fs.symlinkSync(path.join(root, 'node_modules'), path.join(root, 'office/lnk'));
+    fs.symlinkSync(outside, path.join(root, 'office/out'));
+    fs.symlinkSync(path.join(root, 'office/deep'), path.join(root, 'office/same'));
+    assert.strictEqual(await get('/office/lnk/eslint/a.js'), 404);
+    assert.strictEqual(await get('/office/out/a.js'), 404);
+    assert.strictEqual(await get('/office/same/page.js'), 200);
+  });
   await t.test('serves the allow-list: the top page, a world\'s files, shared/ and docs/openapi.json', async () => {
     for (const p of ['/', '/index.html', '/office/', '/office/deep/page.js', '/office/baked/room.glb', '/shared/theme.js', '/docs/openapi.json']) assert.strictEqual(await get(p), 200, p);
     assert.strictEqual(await get('/office'), 301);

@@ -1,9 +1,13 @@
 // A red PR whose only failed checks are a known flaky test, as plain functions of what the relay already keeps, so the
 // tests run them on made-up data. relay/flake.ts gathers the state and carries the actions out. See
 //
-//   testsOf(log)   the failing tests a failed job's log names: { names, files }, a file as .test.js or .test.ts
+//   testsOf(log)   the failing tests a failed job's log names: { names, files }, a file as .test.js or .test.ts. A file counts only
+//     from a line that says it failed: "(FAIL)" in the browser job's file lines, its "failed:" summary, or a unit failure line
+//     (not a pass line). A name is read from "(fail) name", spec and TAP lines
 //   knownBy matches a file by its name without .js or .ts, so a ticket filed before a test moved to .ts still owns it
-//   knownBy(tickets, tests)   the open flaky ticket that names each failing test, or null if one is not named
+//   knownBy(tickets, tests)   the open flaky ticket that names each failing test, or each failing file when a log such as a
+//     timeout names a file and no test; null if one is not named
+//   changesFlake(ticket, changed)   true when a changed test file is one the ticket names, so the PR's own change may be the cause
 //   decide({ failed, head, rec, seenNotRed })   what to do about a red head:
 //     rerun   no rerun of this head yet and every failed check is known: rerun it once
 //     second  it was rerun, a run since showed another state, and it is red again: no second rerun
@@ -15,10 +19,23 @@ const TAP = /^\s*not ok \d+ - (.+?)\s*(?:#.*)?$/;
 const FILE = /([\w.-]+\.test\.(?:js|ts))\b/g;
 const MIN_NAME = 8;
 
+const FAIL_LINE = /^\s*#\s.*\(\d+(?:\.\d+)?m?s, FAIL\)/;
+const SUMMARY = /^\s*#\s+\d+ test files?\b.*?\bfailed:\s*(.*)$/;
+const PASS_LINE = /^\s*(?:#\s|[✔✓]\s|ok \d+\b|\(pass\)\s)/u;
+const BUN_FAIL = /^\s*\(fail\)\s+(.+?)(?:\s+\[\d+(?:\.\d+)?m?s\])?\s*$/;
+
+const PREFIX = /^[^\t\n]*\t[^\t\n]*\t\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/u;
+const ANSI = new RegExp(String.fromCharCode(27) + '\\[[\\d;]*m', 'g');
+
 function testsOf(log) {
   const names = new Set(), files = new Set();
-  for (const line of String(log || '').split('\n')) {
-    const m = line.match(SPEC) || line.match(TAP);
+  for (const raw of String(log || '').split('\n')) {
+    const line = raw.replace(PREFIX, '').replace(ANSI, '');
+    const summary = line.match(SUMMARY);
+    const failLine = FAIL_LINE.test(line);
+    if (summary) { for (const f of summary[1].matchAll(FILE)) files.add(f[1]); continue; }
+    if (PASS_LINE.test(line) && !failLine) continue;
+    const m = line.match(BUN_FAIL) || line.match(SPEC) || line.match(TAP);
     if (m && m[1].length >= MIN_NAME && !/\.test\.(?:js|ts)$/.test(m[1]) && !/^(?:tests?|suites?|pass|fail)\b/i.test(m[1])) names.add(m[1].trim());
     for (const f of line.matchAll(FILE)) files.add(f[1]);
   }
@@ -32,8 +49,16 @@ const titled = (t, text) => String(t.title || '').toLowerCase().includes(String(
 
 function knownBy(tickets, tests) {
   const open = (tickets || []).filter((t) => OPEN.includes(t.status));
-  if (!tests || !tests.names.length) return null;
+  if (!tests || (!tests.names.length && !tests.files.length)) return null;
   const found = [];
+  if (!tests.names.length) {
+    for (const file of tests.files) {
+      const t = open.find((x) => (flaky(x) && says(x, stem(file))) || titled(x, stem(file)));
+      if (!t) return null;
+      found.push(t);
+    }
+    return found[0];
+  }
   for (const name of tests.names) {
     const t = open.find((x) => (flaky(x) && says(x, name)) || titled(x, name))
       || (tests.files.length === 1 ? open.find((x) => (flaky(x) && says(x, stem(tests.files[0]))) || titled(x, stem(tests.files[0]))) : null);
@@ -43,10 +68,14 @@ function knownBy(tickets, tests) {
   return found[0];
 }
 
+function changesFlake(ticket, changed) {
+  return (changed || []).map((f) => f.split('/').pop()).some((f) => /\.test\.(?:js|ts)$/.test(f) && (says(ticket, stem(f)) || titled(ticket, stem(f))));
+}
+
 function decide({ failed, head, rec, seenNotRed, known }) {
   if (!failed || !failed.length || !head) return { act: 'wait' };
   if (rec && rec.head === head) return seenNotRed || rec.seenNotRed ? { act: 'second', ticket: rec.ticket } : { act: 'wait' };
   return known ? { act: 'rerun', ticket: known } : { act: 'wait' };
 }
 
-export { testsOf, knownBy, decide, flaky, says, OPEN };
+export { testsOf, knownBy, changesFlake, decide, flaky, says, OPEN };

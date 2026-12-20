@@ -6,6 +6,7 @@
 //   judge({ red, culprit, now, waitMs, files, fixPrs, done })   { act, why }: act is wait, revert, person (a protected file) or none
 //   body(culprit, red, passed, checks)   the text of the revert PR: the run, the failing checks, the reverted PR
 //   filing(culprit, red, revertUrl)   the title, text, priority and kind of the Re-land ticket
+//   mergeStep({ pr, files, verdict, rounds, maxRounds, own, exhibit })   { act, why }: whether Autopilot merges the open revert PR now (below)
 //   branchOf(pr, run)   the revert PR's branch, revert-<pr>-<run>, which relay/dora.ts reads as a revert of that PR
 //
 // culprit is { sha, pr, title, run }: the merge commit and the run it started. red is the red main of relay/main-red-plan.ts.
@@ -13,9 +14,14 @@
 // relay/main-red-plan.ts fixes) is open with a green pipeline, fixPrs being those open PRs with their checks. A merge that changes
 // CLAUDE.md, the constitution or a workflow file is never reverted: it waits for the person. A culprit already in done is never
 // reverted again, so a second look at the same red run, or at a later red run of the same break, opens nothing.
+// Autopilot merges the revert PR while its base is red, with no task and no Dev: mergeStep is the rule of a task's PR
+// (autopilot-plan.ts forPr: a review that says merge on the head, a green pipeline, GitHub able to merge) and no more. A PR that
+// changes CLAUDE.md, the constitution, a workflow or a lint rule is the person's. A review that says fix, or any state that would
+// bring a Dev back, is the person's too, since the revert has no Dev.
 import { oneLine } from './clean.ts';
 import * as pipeline from './pipeline.ts';
 import { classifyWord } from './ci-conclusion.ts';
+import * as autopilotPlan from './autopilot-plan.ts';
 
 const PROTECTED = (f) => f === 'CLAUDE.md' || f === 'docs/constitution.md' || String(f).startsWith('.github/workflows/');
 const at = (r) => Date.parse(r.createdAt) || 0;
@@ -68,4 +74,14 @@ function filing(culprit, red, revertUrl) {
   return { title: 'Re-land ' + oneLine(culprit.title, 100), text, priority: 'high', kind: 'bug' };
 }
 
-export { firstRed, prOf, titleOf, judge, body, filing, branchOf, PROTECTED };
+function mergeStep({ pr, files, verdict, rounds, maxRounds, own = false, exhibit = undefined }) {
+  const hold = (files || []).find(PROTECTED);
+  if (hold) return { act: 'person', reason: 'protected-file', cond: 'protected-file', why: 'The revert changes ' + oneLine(hold, 120) + ', which only a person merges.' };
+  const d = autopilotPlan.forPr(pr, files, verdict, rounds, maxRounds, false, exhibit, undefined, undefined, own);
+  if (d.act === 'wait' && d.cond === 'review-says-fix') return { act: 'person', reason: 'review-says-fix', cond: d.cond, why: 'The review of the revert asks for fixes, and the revert has no Dev, so a person decides.' };
+  if (d.act === 'wait' && ['review-not-on-head', 'gate-open'].includes(d.cond)) return { act: 'person', reason: d.cond, cond: d.cond, why: d.why + ' The revert has no Dev and no follow-up review, so a person decides.' };
+  if (d.act === 'conflict') return { act: 'person', reason: 'conflict', cond: d.cond, why: d.why + ' The revert has no Dev, so a person decides.' };
+  return d;
+}
+
+export { mergeStep, firstRed, prOf, titleOf, judge, body, filing, branchOf, PROTECTED };

@@ -2,7 +2,7 @@
 // at most three recommendations. It proposes only.
 //
 // The relay keeps the measures the report needs, from what it already sees. Most come from the tasks'
-// own history (relay/tasks.ts) and the Board. What nothing else keeps, this file keeps in coo.json:
+// own history (relay/tasks.ts, including the pipeline results the PR watch keeps) and the Board. What nothing else keeps, this file keeps in coo.json:
 //   hands    each time a session waited on the person: when, for how long, and how it ended
 //   events   stalls (a session in a turn that sent no hook and printed nothing for a while), quiet spells
 //            (no hook for a while, but its screen still moved), crashes (a session that ended
@@ -10,6 +10,7 @@
 //            (relay/delivery.ts), updates that failed or were called off, and sessions the person
 //            stopped by hand
 //   reports  the last reports, each with the measures it was written from
+// The recovery measure also counts the rollbacks relay/rollback.ts recorded (history(), in good-commit.json) and says whether RELAY_ROLLBACK is on.
 // measure() is a plain function of those, so the tests can show the measures for made-up tasks.
 //
 // Like the terminal, this answers only the room page on this machine, while RELAY_TERMINAL=1.
@@ -20,6 +21,7 @@ import { claim } from './lockfile.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 import * as files from './store.ts';
+import * as rollback from './rollback.ts';
 import * as terminal from './terminal.ts';
 import * as pause from './pause.ts';
 import * as delivery from './delivery.ts';
@@ -39,7 +41,7 @@ const ROOT = path.join(import.meta.dirname, '..');
 const CLI = path.join(import.meta.dirname, 'ticket.ts');
 
 let store = {};
-store = files.load(FILE, {}, files.isRecord);
+store = files.load(FILE, {}, files.isRecordOfRecords);
 const ownsFile = claim(FILE);
 function save() {
   if (!ownsFile) return;
@@ -136,6 +138,7 @@ function noteEvent(channel, kind, detail) {
 }
 
 const minutes = (a, b) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 60000));
+const ciRed = (t) => (t.history || []).filter((x) => x.type === 'ci' && x.result === 'red').length;
 function median(list) {
   if (!list.length) return null;
   const s = [...list].sort((a, b) => a - b), m = Math.floor(s.length / 2);
@@ -216,6 +219,11 @@ const dayOf = (iso) => String(iso).slice(0, 10);
 const stalledNow = (t) => t.state === 'stuck' && t.cause === 'silent';
 const stillWords = (t, nowMs) => 'no hook for ' + Math.round((nowMs - t.hookAt) / 60000) + ' min, and no output for ' + Math.round((nowMs - t.since) / 60000) + ' min';
 
+function rollbackOf(r) {
+  const list = r && Array.isArray(r.list) ? r.list : [];
+  if (!r || !r.on) return { on: false, count: list.length, last: list.length ? list[list.length - 1] : null, note: 'The rollback switch (RELAY_ROLLBACK) is off here, so a failed Update leaves the new code running. The count is of rollbacks recorded while it was on.' };
+  return { on: true, count: list.length, last: list.length ? list[list.length - 1] : null, note: null };
+}
 function measure(input) {
   const now = input.now || new Date().toISOString();
   const all = input.tasks || [], tix = input.tickets || [], hands = input.hands || [], events = input.events || [], live = input.live || [];
@@ -260,14 +268,15 @@ function measure(input) {
   const prs = all.filter((t) => t.pr).map((t) => {
     const r = t.reviews || {}, back = (t.history || []).filter((x) => x.type === 'moved' && x.to === 'changes_requested');
     const counted = typeof r.comments === 'number';
-    return { ticket: t.ticket, title: titleOf(t), pr: t.pr, comments: counted ? r.comments : null, blocking: counted ? r.blocking || 0 : null, countedSince: counted ? r.countedSince || null : null, sentBack: back.length, sentBackBy: back.reduce((o, x) => Object.assign(o, { [x.by]: (o[x.by] || 0) + 1 }), {}) };
+    return { ticket: t.ticket, title: titleOf(t), pr: t.pr, comments: counted ? r.comments : null, blocking: counted ? r.blocking || 0 : null, countedSince: counted ? r.countedSince || null : null, sentBack: back.length, sentBackBy: back.reduce((o, x) => Object.assign(o, { [x.by]: (o[x.by] || 0) + 1 }), {}), ciRed: ciRed(t), ciSeen: (t.history || []).some((x) => x.type === 'ci') };
   });
   const counted = prs.filter((p) => p.comments !== null);
   const quality = {
     prs, commentsPerPr: counted.length ? Math.round((counted.reduce((a, p) => a + p.comments, 0) / counted.length) * 10) / 10 : null,
     prsCounted: counted.length, prsNotCounted: prs.length - counted.length,
     prsWithBlocking: counted.filter((p) => p.blocking > 0).length, prsSentBack: prs.filter((p) => p.sentBack > 0).length,
-    ci: null, ciNote: 'The relay does not see CI results, so work sent back by CI is not counted.',
+    ci: { prsSeen: prs.filter((p) => p.ciSeen).length, prsSentBack: prs.filter((p) => p.ciRed > 0).length },
+    ciNote: 'The PR watch keeps each head\'s pipeline result, so a PR sent back by CI is one whose pipeline was red at a push. A PR merged before the watch kept results is not counted.',
     note: 'Review rounds are information, not a failure: a run that fixed what review found and merged with no step-in by the person is a success.'
   };
 
@@ -283,7 +292,7 @@ function measure(input) {
     for (const x of (task.history || []).filter((y) => y.type === 'note' && /was not delivered/.test(y.note || ''))) stalls.push({ who: 'Task ' + (task.ticket || task.id), at: x.at, ended: 'brief not delivered: ' + clean(x.note, 160) });
   }
   const updates = events.filter((e) => ['update_failed', 'update_called_off', 'update_forced'].includes(e.kind)).map((e) => ({ kind: e.kind, at: e.at, detail: e.detail }));
-  const recovery = { crashes, stalls, quiet, updates, rollbacks: null, rollbacksNote: 'The relay has no rollback. A failed Update leaves the old code running.' };
+  const recovery = { crashes, stalls, quiet, updates, rollbacks: rollbackOf(input.rollback) };
 
   const cost = {
     perTicket: all.filter((t) => t.ticket).map((t) => ({ ticket: t.ticket, title: titleOf(t), state: t.state, minutes: minutes(t.createdAt, mergedAtOf(t) || now), rounds: (t.history || []).filter((x) => x.type === 'moved' && x.to === 'changes_requested').length })),
@@ -320,7 +329,7 @@ async function measuresOf(channel) {
   const live = terminal.all(channel).map((t) => { const lv = livenessOf(t, nowMs); return { who: nameOf(t), task: t.task, pr: t.reviewOf || null, state: lv.state, since: lv.since, cause: lv.cause, hookAt: t.lastActAt }; });
   let tix = [];
   try { tix = await tickets.listAll(channel); } catch (e) { /* the Board's own route says the store is down */ }
-  const m = measure({ tasks: tasks.list(channel), tickets: tix, hands: s.hands, events: s.events, live, since: prev ? prev.at : null });
+  const m = measure({ tasks: tasks.list(channel), tickets: tix, hands: s.hands, events: s.events, live, since: prev ? prev.at : null, rollback: { on: rollback.ON(), list: rollback.history() } });
   return { measures: m, previous: prev ? { at: prev.at, load: prev.measures && prev.measures.load ? { hands: prev.measures.load.hands, sinceLastReport: prev.measures.load.sinceLastReport, medianWaitMinutes: prev.measures.load.medianWaitMinutes, longestWaitMinutes: prev.measures.load.longestWaitMinutes } : null, headline: (prev.measures && prev.measures.headline) || null } : null };
 }
 

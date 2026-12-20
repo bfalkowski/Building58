@@ -1,5 +1,6 @@
 // T-374 follow-ups: a review that waits for a desk is listed only once it could start, and the relay
-// checks a finished Dev's checkout for unsaved work once in a while, not every second.
+// checks a finished Dev's checkout for unsaved work once in a while, not every second. The no-desk note
+// lists at most 9 desks and says none for no desks. holdersOf and freeForReview share one candidate builder.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import fs from 'fs';
@@ -106,7 +107,35 @@ test('holdersOf says what unsaved work a finished or merged Dev has, and nothing
     assert.match(list[1].why, /uncommitted changes/);
     seat.answer = null;
     list = require('../floor.ts').holdersOf('c4', 5e9, () => false);
-    assert.match(list[0].why, /it may be stopped/);
-    assert.match(list[1].why, /it may be stopped/);
+    assert.match(list[0].why, /it may be stopped now/);
+    assert.match(list[1].why, /it may be stopped now/);
   } finally { [terminal.all, terminal.questionOnScreen, tasks.list] = saved; fake('chat.ts', {}); }
+});
+
+test('holdersOf names a Dev whose task is not on the board, and the relay may not stop it', () => {
+  const terminal = require('./fake-module.ts').swappable('terminal.ts'), tasks = require('./fake-module.ts').swappable('tasks.ts');
+  const saved = [terminal.all, terminal.questionOnScreen, tasks.list];
+  tasks.list = () => [{ id: 'on', state: 'done', worktree: '/nowhere' }];
+  terminal.questionOnScreen = () => false;
+  terminal.all = () => [{ id: 'g1', who: 'Gone', task: 'missing', cwd: '/nowhere', state: 'idle', lastActAt: 0 }];
+  try {
+    const list = require('../floor.ts').holdersOf('c5', 6e9, () => false);
+    assert.strictEqual(list.length, 1);
+    assert.strictEqual(list[0].task, 'missing');
+    assert.match(list[0].why, /its task is not on the board/);
+    assert.strictEqual(require('../floor.ts').freeForReview('c5', 6e9, () => false, 'for a test'), null);
+  } finally { [terminal.all, terminal.questionOnScreen, tasks.list] = saved; }
+});
+
+test('the no-desk note says none for no desks and stops at 9 desks of long reasons', () => {
+  const { noDeskNote } = require('../reviews.ts');
+  assert.match(noDeskNote('#2', []), /The desks: none\.$/);
+  const long = 'x'.repeat(160);
+  const holders = Array.from({ length: 12 }, (_, i) => ({ name: 'Dev' + i, role: 'dev', task: String(100 + i), why: long }));
+  const note = noDeskNote('#2', holders);
+  assert.match(note, /Dev8 \(dev, task 108\)/);
+  assert.ok(!/Dev9/.test(note), 'the tenth desk is left out');
+  assert.match(note, /; and 3 more\.$/);
+  assert.ok(note.length < 2300, String(note.length));
+  assert.ok(!/and \d+ more/.test(noDeskNote('#2', holders.slice(0, 9))), 'nine desks are all listed');
 });

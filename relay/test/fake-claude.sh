@@ -2,9 +2,12 @@
 # Stands in for `claude`: says it started, draws a prompt, and echoes each line typed into it.
 # With FAKE_CLAUDE_FAIL_RESUME set, --resume fails at once, as a real one with no transcript would.
 if [ -n "$FAKE_CLAUDE_FAIL_RESUME" ] && [ "$1" = "--resume" ]; then echo "No conversation found with session ID: $2"; exit 1; fi
+# `claude --version` answers a version and ends, and writes no line of its own below, as the relay asks for it when a session starts (relay/claude-version.ts).
+if [ "$1" = "--version" ]; then echo "2.1.330 (Claude Code)"; exit 0; fi
 # Its id ($2 after --session-id or --resume), pid and ticket token go to a file in the relay's home, so a
 # test finds the token without looking at other processes (sessionTokens in relay/test/helpers.ts).
 echo "$2 $$ $OFFICE_TICKET_TOKEN" >> "$HOME/.fake-claude-tokens"
+echo "$2 ${GH_CONFIG_DIR:-none}" >> "$HOME/.fake-claude-gh"
 echo "fake claude $*"
 echo "start folder: $PWD"
 echo "child session: ${CLAUDE_CODE_CHILD_SESSION:-none}"
