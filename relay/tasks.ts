@@ -221,7 +221,8 @@ import { BUILDING } from './building-states.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 const counts = (t) => BUILDING.includes(t.state) && !t.movedBackByRelay;
-const building = (channel, except?) => tasksOf(channel).filter((t) => t !== except && counts(t) && (t.bringBack || terminal.find(channel, t.owner && t.owner.terminal))).length + (creating.get(channel) || 0);
+const counted = (channel, t) => counts(t) && !!(t.bringBack || terminal.find(channel, t.owner && t.owner.terminal));
+const building = (channel, except?) => tasksOf(channel).filter((t) => t !== except && counted(channel, t)).length + (creating.get(channel) || 0);
 const atLimit = () => [409, { ok: false, error: 'wip_limit', message: terminal.wipLimit() + ' tasks are already being built. Finish one first, or raise the WIP limit in Settings.' }];
 const leadRefusal = (channel, lead) => (!lead.lead || lead.exited || !(lead.starts > 0)
   ? [403, { ok: false, error: 'not_allowed', message: 'The person has not let you start tickets, or has taken it back.' }]
@@ -331,15 +332,35 @@ function resume(channel, task, body, ctx, by, restart?) {
   const r = startWorker(channel, task, ctx, body, brief.rules, fresh ? undefined : task.owner.sessionId);
   if (r.status >= 400) return [r.status, r.body];
   receipt.add(r.body.sessionId, receiptParts(task, sink, fresh));
-  delete task.bringBack; delete task.devStopped;
+  delete task.bringBack; delete task.devStopped; delete task.needsDev;
   record(task, { type: fresh ? 'restarted' : 'resumed', by: by || 'relay' }); save();
   noteDev(channel, task);
   if (fresh) deliver(channel, task, r.body.id, brief);
   return [200, { ok: true, task: view(channel, task) }];
 }
+async function discard(channel, task) {
+  if (!task.ticket || task.pr || !hooks.taskUndo.fn) return [409, { ok: false, error: 'no_ticket', message: 'Only a task with a ticket and no PR can start over.' }];
+  if (terminal.find(channel, task.owner && task.owner.terminal) || terminal.runningIn(task.worktree)) return [409, { ok: false, error: 'running', message: 'A session still runs in this task.' }];
+  try { await hooks.taskUndo.fn(channel, task); } catch (e) { return [502, { ok: false, error: 'store', message: 'The ticket could not go back to Ready, so the task stays: ' + e.message }]; }
+  for (const fn of removers) { try { fn(channel, task); } catch (e) { console.error('Could not keep a removed task\'s moves: ' + e.message); } }
+  store[channel] = tasksOf(channel).filter((t) => t !== task); save();
+  delivery.drop(channel, BRIEF_KEY(task));
+  if (fs.existsSync(task.repo)) await serial(task.repo, () => git(task.repo, ['worktree', 'remove', '--force', task.worktree])).then(() => git(task.repo, ['branch', '-D', task.branch])).catch((e) => console.error('Could not remove ' + task.worktree + ': ' + e.message));
+  return [200, { ok: true, removed: task.id }];
+}
+async function workDone(task) {
+  try {
+    const base = await git(task.worktree, ['rev-parse', '--verify', '--quiet', 'origin/' + task.base]).then(() => 'origin/' + task.base, () => task.base);
+    const [ahead, dirty] = await Promise.all([git(task.worktree, ['rev-list', '--count', base + '..HEAD']), statusOf(task.worktree)]);
+    return { commits: Number(ahead), dirty: dirty.filter((l) => !l.startsWith('!! ')).length > 0 };
+  } catch (e) { return { commits: null, dirty: null }; }
+}
 function stoppedByPerson(channel, id) {
   const task = tasksOf(channel).find((t) => t.id === id);
-  if (task && !task.pr) { task.devStopped = true; save(); }
+  if (!task) return;
+  record(task, { type: 'stopped', by: 'you' });
+  if (!task.pr) task.devStopped = true;
+  save();
 }
 function move(channel, task, body, session?) {
   const to = String(body.to || '');
@@ -593,4 +614,4 @@ const channels = () => Object.keys(store);
 
 const linking = (channel, task) => hooking.has(channel + '/' + task.id);
 const busy = () => [...creating.values()].reduce((a, b) => a + b, 0);
-export { deliver, briefing, begin, followAll, findPrs, handle, checkRemote, askRemote, noteHook, headOf, linking, noteMerged, mergedFor, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, pipelineOf, busy, building, leadRefusal, list, ofTicket, workOf, mainCheckout, writeStubEnv, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, onRemove, wipLimit, WORKTREES, STATES };
+export { deliver, briefing, begin, followAll, findPrs, handle, checkRemote, askRemote, noteHook, headOf, linking, noteMerged, mergedFor, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, discard, workDone, pipelineOf, busy, building, leadRefusal, list, ofTicket, workOf, mainCheckout, writeStubEnv, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, onRemove, wipLimit, counted, WORKTREES, STATES };

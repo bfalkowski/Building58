@@ -519,6 +519,15 @@
     hBars(c, rows, hoursText);
     table(c, ['Stall', 'Detected', 'Detected hours', 'By hand', 'By hand hours'], kinds.map(function (k) { return [k.label, k.detected.count, hoursText(k.detected.hours), k.hand.count, hoursText(k.hand.hours)]; }));
   }
+  function drawRelayFixed(d) {
+    var c = card('relay-fixed', 'Jams the relay fixed', 'The jams the relay fixed by itself, by kind and worker, per day for the last 7 days. A kind you fixed by hand while the relay fixed none shows on Needs you.');
+    var f = d.relayFixed;
+    if (!f.rows.length) return empty(c, 'The relay fixed no jams in the last 7 days.');
+    var names = f.rows.map(function (r) { return r.workerLabel + ': ' + r.label; });
+    legend(c, names);
+    stackedBars(c, f.days.map(dayText), f.rows.map(function (r, k) { return { name: names[k], vals: r.days }; }), String, { whole: true });
+    table(c, ['Worker', 'Kind'].concat(f.days.map(dayText), ['Total']), f.rows.map(function (r) { return [r.workerLabel, r.label].concat(r.days, [r.total]); }));
+  }
   function drawWaits(d) {
     var c = card('waits', 'Waits on you', 'How often the room waited for you, and why. The tooltip adds how long.');
     var days = d.waits.days, reasons = Object.keys(d.waits.reasons), names = reasons.map(function (r) { return d.waits.reasons[r]; });
@@ -665,6 +674,11 @@
     var c = card('pm', 'PM', 'Tickets the PM checked, and the hours of building its holds, closes and merges saved.', true);
     if (!d.pm.available) return empty(c, 'No data yet. This fills in once the PM keeps its verdicts.');
     var days = d.pm.days, names = ['Held', 'Closed', 'Merged', 'Moved'], keys = ['held', 'closed', 'merged', 'moved'];
+    var ck = d.pm.checks;
+    var split = document.createElement('p');
+    split.className = 'sub';
+    split.textContent = 'Checks before a start: ' + ck.byCode + ' answered by code, ' + ck.toPm + ' sent to the PM.';
+    c.appendChild(split);
     legend(c, names);
     var series = keys.map(function (k, i) { return { name: names[i], vals: days.map(function (x) { return x[k]; }) }; });
     stackedBars(c, days.map(function (x) { return dayText(x.day); }), series, String, { whole: true, extra: function (i) { return [{ k: 'Checked', v: String(days[i].checked) }, { k: 'Saved', v: hoursText(days[i].hoursSaved) }]; } });
@@ -685,6 +699,17 @@
       '<li><b>Shared failure channels</b>: ' + l.failures.channels + ', blocking ' + l.failures.prsBlocked + ' PRs' + (l.failures.medianHours === null ? '' : ', median ' + hoursText(l.failures.medianHours) + ' to the fix') + '</li>';
     c.appendChild(list);
     table(c, ['Measure', 'Count'], [['Fixed by the Lead', l.fixed.total], ['Passed to you', l.passed.total], ['Seen and never acted on', l.neverActed.total], ['Median minutes to act', l.timeToAct.medianMinutes === null ? '' : l.timeToAct.medianMinutes], ['Shared failure channels', l.failures.channels], ['PRs they blocked', l.failures.prsBlocked]]);
+  }
+
+  function drawUndone(d) {
+    var u = d.undone;
+    var c = card('undone', 'Relay actions you undid', u.total ? u.total + (u.total === 1 ? ' action' : ' actions') + ' of the relay, Autopilot or the Lead that you put back within 24 hours.' : 'Actions of the relay, Autopilot or the Lead that you put back within 24 hours: a task moved back, a ticket brought back, a Dev stopped.', true);
+    if (!u.total) return empty(c, 'None in this range.');
+    var list = document.createElement('ul');
+    list.className = 'reasons';
+    list.innerHTML = u.items.map(function (x) { return '<li><b>' + esc(x.worker) + '</b> ' + esc(x.what) + '. You ' + esc(x.undid) + ' ' + esc(x.minutes) + ' ' + (x.minutes === 1 ? 'minute' : 'minutes') + ' later.</li>'; }).join('');
+    c.appendChild(list);
+    table(c, ['Worker', 'Undone', 'Tasks moved back', 'Tickets brought back', 'Devs stopped'], u.workers.map(function (w) { return [w.worker, w.count, w.kinds.move, w.kinds.ticket, w.kinds.restart]; }));
   }
 
   function tokensText(n) { return n >= 1e6 ? (Math.round(n / 1e5) / 10) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(Math.round(n)); }
@@ -923,8 +948,8 @@
 
   var DRAW = {
     improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, merged: drawMerged, 'new-tickets': drawNewTickets, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
-    stalls: drawStalls, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
-    memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, lead: drawLead, pm: drawPm, 'usd-day': drawUsdDay, 'usd-roles': drawUsdRoles, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles,
+    stalls: drawStalls, 'relay-fixed': drawRelayFixed, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
+    memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, lead: drawLead, undone: drawUndone, pm: drawPm, 'usd-day': drawUsdDay, 'usd-roles': drawUsdRoles, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles,
     'tokens-cache': drawTokensCache, 'tokens-writes': drawTokensWrites, 'tokens-role-day': drawTokensRoleDay, 'tokens-biggest': drawTokensBiggest, 'tokens-none': drawTokensNone
   };
   function drawCards(ids, target, d) {
@@ -994,7 +1019,7 @@
     if (lobbyOn()) drawLobby(data);
     else {
       drawTiles(data);
-      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
+      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
     }
     document.body.dataset.drawn = range;
     document.body.dataset.look = lobbyOn() ? 'lobby' : 'plain';

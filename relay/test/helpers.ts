@@ -1,6 +1,8 @@
 // A real relay with a fake `claude` and its own home folder, so your settings, tasks and sessions
 // are not touched. writeWhole swaps a file in whole, so a reader sees the old file or the new one, never half.
 // editFakeGitHub changes the fake GitHub's state.json while holding the fake's lock, so no edit is lost.
+// R.settled(what) waits for the relay's next finished step of that name (relay/settled.ts), so a test does not poll; see relay/test/settled.test.ts.
+// R.settled(what, { fresh: true }) ignores steps that finished before the call. R.settledUntil(what, check, label) checks, and after each finished step of that name checks again.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { spawn, execFileSync } from 'child_process';
@@ -137,8 +139,36 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   // anything else fails the test.
   // HOST is set here, so a HOST of your own (0.0.0.0, say) cannot move it off the address the test checks.
   // Nor does the room of the shell that runs the test reach the relay: see withoutRoom.
-  const env = { ...withoutRoom(shellOptions(process.env)), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key-for-the-relay-tests', RELAY_TERMINAL: '1', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', RELAY_REVIEW_POLL_SECONDS: '0', RELAY_CHAT_POLL_SECONDS: '0', RELAY_MAIN_POLL_SECONDS: '0', RELAY_MAIN_CI_POLL_SECONDS: '0', RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_GH_FRESH_MS: '0', RELAY_LEAD_CHECK_MS: '0', RELAY_TOLD_CHECK_MS: '3600000', RELAY_TOLD_HOLD_MS: '1', CLAUDE_CMD: path.join(import.meta.dirname, 'fake-claude.sh'), RELAY_NEEDS_SKILLS: '0', RELAY_EXIT_WITH_STDIN: '1', ...(extraEnv || {}) };
+  const env = { ...withoutRoom(shellOptions(process.env)), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key-for-the-relay-tests', RELAY_TERMINAL: '1', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', RELAY_REVIEW_POLL_SECONDS: '0', RELAY_CHAT_POLL_SECONDS: '0', RELAY_MAIN_POLL_SECONDS: '0', RELAY_MAIN_CI_POLL_SECONDS: '0', RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_GH_FRESH_MS: '0', RELAY_LEAD_CHECK_MS: '0', RELAY_TOLD_CHECK_MS: '3600000', RELAY_TOLD_HOLD_MS: '1', CLAUDE_CMD: path.join(import.meta.dirname, 'fake-claude.sh'), RELAY_NEEDS_SKILLS: '0', RELAY_TEST_SETTLED: '1', RELAY_EXIT_WITH_STDIN: '1', ...(extraEnv || {}) };
   let output = '', stopping = false;
+  let lineBuffer = '';
+  const happened = new Map<string, number>(), taken = new Map<string, number>(), waiting: { what: string, wake: () => void }[] = [];
+  const takeSettled = () => {
+    const lines = lineBuffer.split('\n'); lineBuffer = lines.pop() || '';
+    for (const l of lines) { const m = /^SETTLED (.+)$/.exec(l); if (m) happened.set(m[1], (happened.get(m[1]) || 0) + 1); }
+    for (const w of [...waiting]) w.wake();
+  };
+  const settled = (what: string, options: { limit?: number, fresh?: boolean } = {}) => new Promise<void>((resolve, reject) => {
+    if (options.fresh) taken.set(what, happened.get(what) || 0);
+    const wake = () => {
+      if ((happened.get(what) || 0) <= (taken.get(what) || 0)) return;
+      taken.set(what, (taken.get(what) || 0) + 1);
+      done(); resolve();
+    };
+    const entry = { what, wake };
+    const limit = AbortSignal.timeout(options.limit || 60000);
+    const late = () => { done(); reject(new Error('Timed out waiting for the settled event "' + what + '". The relay settled: ' + ([...happened.keys()].join(', ') || 'nothing') + '.')); };
+    const done = () => { limit.removeEventListener('abort', late); waiting.splice(waiting.indexOf(entry), 1); };
+    limit.addEventListener('abort', late);
+    waiting.push(entry); wake();
+  });
+  const settledUntil = async (what: string, check: () => any, label: string, options: { limit?: number } = {}) => {
+    for (;;) {
+      const v = await check();
+      if (v) return v;
+      await settled(what, options).catch((e) => { throw new Error('Timed out waiting for ' + label + '. ' + e.message); });
+    }
+  };
   // options.root runs a copy of the relay from another folder (relay/test/rollback.test.ts).
   if (options && options.root && !fs.existsSync(path.join(options.root, 'node_modules'))) fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(options.root, 'node_modules'), 'dir');
   // Bun does not read --require from NODE_OPTIONS, so a test that preloads a file into the relay (count-saves.js,
@@ -147,7 +177,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   if (preloads.length) env.BUN_OPTIONS = [env.BUN_OPTIONS, ...preloads].filter(Boolean).join(' ');
   const child = spawn(bun(), ['relay/server.ts'], { cwd: (options && options.root) || ROOT, env, stdio: ['pipe', 'pipe', 'pipe'] });
   child.stdin.on('error', () => {});
-  child.stdout.on('data', (d) => { output += d; }); child.stderr.on('data', (d) => { output += d; });
+  child.stdout.on('data', (d) => { output += d; lineBuffer += d; takeSettled(); }); child.stderr.on('data', (d) => { output += d; });
   // A relay that ends when no test stopped it is the first thing to know when a later request fails.
   child.on('exit', (code, signal) => { if (!stopping) process.stderr.write('The test relay on port ' + port + ' ended by itself (' + (signal || 'code ' + code) + '). It said:\n' + output + '\n'); });
   // No request waits forever: a relay that stopped answering fails the test, and does not hang it.
@@ -214,7 +244,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   if (!onHome.has(home)) onHome.set(home, new Set());
   onHome.get(home).add(kill);
   child.once('exit', () => onHome.get(home).delete(kill));
-  return { call, home, port, base, screen, hook, start, kill, stop, remove, health, child, output: () => output };
+  return { call, home, port, base, screen, hook, settled, settledUntil, start, kill, stop, remove, health, child, output: () => output };
 }
 // A session's token never appears in the API, so the fake writes it to a file in the relay's home
 // (relay/test/fake-claude.sh), one line per start: session id, pid, token. Only homes this test file

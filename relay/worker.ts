@@ -33,6 +33,7 @@ import path from 'path';
 import crypto from 'crypto';
 import * as cfAccess from './cf-access.ts';
 import { pageScriptAt } from './page-script.ts';
+import { settled } from './settled.ts';
 
 const ROOT = path.resolve(process.env.RELAY_ROOT || path.join(import.meta.dirname, '..'));
 const ROOT_REAL = fs.realpathSync(ROOT);
@@ -347,6 +348,7 @@ async function handle(req, res) {
           if (hookQueue.waiting(stateDir())) replayHooks(hookQueue.take(stateDir()));
           noteHook(name, command.event);
         }
+        if (command.event && typeof command.event.hook_event_name === 'string') settled('hook:' + command.event.hook_event_name);
       }
       const id = sendCommand(ch, command);
       if (!id) { problem(res, 503, 'no_page', 'No page is connected to channel "' + name + '". Open the world with ?channel=' + name + '&key=<key>.'); return; }
@@ -480,6 +482,7 @@ server.listen(PORT, HOST, async () => {
     autopilot.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.update.begin({ port: PORT, key: KEY, log });
     office.prWatch.begin({ log });
+    office.doctor.begin({ log });
     office.leftoversWatch.begin({ log });
     office.overlap.begin({ log });
     office.stuckJobs.begin();

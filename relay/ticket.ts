@@ -285,7 +285,7 @@ async function main() {
     if (!(await readBody(f))) return 1;
     const r = await (await fetch(URL_, { method: 'POST', headers, body: JSON.stringify({ title: f.rest.join(' '), body: f.body, priority: f.priority, blockedBy: f.blockedBy, shapes: f.shapes, kind: f.kind, labels: f.labels }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
-    if (r.noted) console.log('Not filed: that part already has a ticket, so your text is a note on it.');
+    if (r.noted) console.log('Not filed: ' + (r.why === 'same-task' ? 'your task already has a ticket, so your text is a note on it.' : r.why === 'close-match' ? 'an open ticket is a close match, so your text is a note on it.' : 'that part already has a ticket, so your text is a note on it.'));
     console.log((r.duplicate ? 'Already filed: ' : 'Filed: ') + r.ticket.id + '  ' + r.ticket.title + (r.duplicate ? '  (' + r.ticket.status + ')' : '  (waiting in ' + r.ticket.status + ')'));
     if (r.warning) console.log('Warning: ' + r.warning);
     const likely = r.likely || [];

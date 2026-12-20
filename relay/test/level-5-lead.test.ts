@@ -24,7 +24,7 @@ test('the brief under Autopilot names the three rights and never merging, whatev
     assert.ok(b.includes(AUTOPILOT), 'merge ' + merge);
     assert.ok(b.includes('Never merge a pull request.') && b.includes('You keep three rights: ' + KEEPS + '.'));
     assert.ok(!b.includes(RUNG), 'it does not point to the merge rung');
-    assert.ok(Buffer.byteLength(b) < 1440, Buffer.byteLength(b) + ' bytes, from a checkout root of 120 characters');
+    assert.ok(Buffer.byteLength(b) < 1570, Buffer.byteLength(b) + ' bytes, from a checkout root of 120 characters');
   }
   assert.ok(!leadBrief(relayDir).includes('Autopilot'), 'with Autopilot off the brief is as before');
 });
@@ -76,7 +76,7 @@ test('at level 5 the Lead keeps stops and moving merged tasks to Done, and nothi
   const ready = (await R.call('POST', '/tickets', { title: 'Approved by the person', repo })).body.ticket;
   assert.deepStrictEqual([filed.status, ready.status], ['triage', 'ready']);
 
-  const ap = await R.call('POST', '/autopilot', { on: true, only: 'T-999999' });
+  const ap = await R.call('POST', '/autopilot', { on: true, only: 'nothing-here' });
   assert.strictEqual(ap.body.on, true, JSON.stringify(ap.body));
 
   await t.test('the Lead is briefed again, with the three rights', async () => {

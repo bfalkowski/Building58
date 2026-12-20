@@ -190,7 +190,7 @@
     if (put(seatsEl, nodes, sig, 'seats')) seats.forEach((s, i) => pulse(nodes[i], 'seat:' + s.kind, s.state));
   }
   function drawToday() {
-    const t = F.todayOf(metrics, needs.length, floor.sessions), line = $('today');
+    const t = F.todayOf(metrics, needs.length, floor.sessions, floor.workerDesks), line = $('today');
     line.hidden = false;
     const sig = JSON.stringify(t);
     if (drawn.today === sig) return;
@@ -236,7 +236,7 @@
   }
   function drawWorkers() {
     const { cards, extras } = F.cardsOf(floor.sessions, needs);
-    const workers = floor.sessions.filter((r) => !r.seat && r.role !== 'PM' && r.role !== 'Manager').length, free = Math.max(0, F.WORKER_DESKS - workers);
+    const workers = floor.sessions.filter((r) => !r.seat && r.role !== 'PM' && r.role !== 'Manager').length, free = Math.max(0, (floor.workerDesks > 0 ? floor.workerDesks : F.WORKER_DESKS) - workers);
     const reviewers = floor.sessions.filter((r) => r.role === 'reviewer').length, ticketed = cards.filter((c) => c.ticket).length;
     $('workers-meta').textContent = workers + (workers === 1 ? ' worker' : ' workers') + ' on ' + ticketed + (ticketed === 1 ? ' ticket' : ' tickets') + ' · ' + reviewers + (reviewers === 1 ? ' reviewer' : ' reviewers') + ' · ' + free + (free === 1 ? ' desk' : ' desks') + ' free';
     const sig = JSON.stringify([cards.map((c) => [c.key, c.header, c.state, c.slot.live && c.slot.live.terminal, c.slot.none, c.slot.hint, c.rounds, c.dev.name, c.dev.desk.doing, c.dev.desk.status, c.slot.live && c.slot.live.desk.doing]), extras.map((x) => [x.key, x.header, x.state, x.row.name, x.row.desk.doing]), free, selected, board && board.store, slug(), floor.sessions.map((r) => namedOf(r.terminal).full)]);

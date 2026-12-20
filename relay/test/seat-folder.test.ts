@@ -6,7 +6,7 @@ import path from 'path';
 import { execFileSync } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
-import { relay, until } from './helpers.ts';
+import { relay, until, makeRepo } from './helpers.ts';
 import * as seat from '../seat-folder.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
@@ -80,6 +80,22 @@ test('the Lead starts outside the relay\'s folder, with the wall, and keeps a re
   assert.ok(settings.permissions.deny.includes('Edit(/' + ROOT + '/**)'));
   assert.ok(settings.permissions.deny.includes('Write(/' + ROOT + '/**)'));
   assert.ok(!/ node relay\//.test(screen) && !/ bun relay\//.test(screen), 'no command relative to the relay\'s folder');
+});
+
+test('a Dev started through the relay gets the walls of its checkout in its settings: the main checkout is denied, its own is not', async (t) => {
+  const R = await relay({ RELAY_WIP_LIMIT: '3' });
+  t.after(() => R.stop());
+  const repo = fs.realpathSync(makeRepo(R.home));
+  const made = await R.call('POST', '/tasks', { title: 'Build it', repo });
+  assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+  const dev = (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === made.body.task.owner.terminal);
+  const mine = fs.realpathSync(dev.cwd);
+  assert.notStrictEqual(mine, repo, 'the Dev works in a checkout of its own');
+  const screen = await until(async () => { const s = await R.screen(dev.id); return /--settings/.test(s) && /GOT\[/.test(s) && s; }, 'the start');
+  const rules = walls(screen).permissions.deny;
+  for (const tool of ['Edit', 'Write']) assert.ok(rules.includes(tool + '(/' + repo + '/**)'), 'the main checkout is denied for ' + tool + ': ' + rules.join(' '));
+  assert.ok(rules.includes('Read(/' + repo + '/.env)'));
+  assert.ok(!rules.some((r) => r.includes(mine)), 'its own checkout stays open: ' + rules.join(' '));
 });
 
 test('a reviewer\'s settings deny the Edit and Write tools everywhere', () => {
@@ -186,3 +202,57 @@ test('a repo that hangs in a prune is logged and does not delay the next repo', 
     assert.ok(!/prunable/.test(next.git(next.main, 'worktree', 'list', '--porcelain')), 'the next repo was pruned');
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
+
+function withState(fn) {
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'seat-trust-state-'));
+  const claude = fs.mkdtempSync(path.join(os.tmpdir(), 'seat-trust-claude-'));
+  const was = { s: process.env.RELAY_STATE_DIR, c: process.env.CLAUDE_CONFIG_DIR };
+  process.env.RELAY_STATE_DIR = state;
+  process.env.CLAUDE_CONFIG_DIR = claude;
+  try { return fn(state, claude); } finally {
+    if (was.s === undefined) delete process.env.RELAY_STATE_DIR; else process.env.RELAY_STATE_DIR = was.s;
+    if (was.c === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was.c;
+    fs.rmSync(state, { recursive: true, force: true });
+    fs.rmSync(claude, { recursive: true, force: true });
+  }
+}
+const projects = (claude) => JSON.parse(fs.readFileSync(path.join(claude, '.claude.json'), 'utf8')).projects || {};
+
+test('a new seat folder is marked trusted for Claude Code, so the session starts with no trust prompt', () => withState((state, claude) => {
+  for (const role of ['lead', 'manager', 'security']) {
+    const dir = seat.dirOf(role);
+    assert.strictEqual(projects(claude)[dir].hasTrustDialogAccepted, true, role);
+  }
+}));
+
+test('what Claude Code keeps for a seat folder stays, and a folder that is not a seat folder is not marked trusted', () => withState((state, claude) => {
+  const dir = path.join(state, 'seats', 'lead');
+  fs.writeFileSync(path.join(claude, '.claude.json'), JSON.stringify({ theme: 'dark', projects: { [dir]: { allowedTools: ['Bash'] } } }));
+  seat.dirOf('lead');
+  const config = JSON.parse(fs.readFileSync(path.join(claude, '.claude.json'), 'utf8'));
+  assert.deepStrictEqual(config.projects[dir], { allowedTools: ['Bash'], hasTrustDialogAccepted: true });
+  assert.strictEqual(config.theme, 'dark');
+  for (const other of [state, path.join(state, 'seats'), path.join(state, 'worktrees', 'dev-1'), path.join(state, 'seats', '..', 'elsewhere'), '/home/node/repos/app']) {
+    assert.strictEqual(seat.trust(other), false, other);
+  }
+  assert.deepStrictEqual(Object.keys(projects(claude)), [dir]);
+}));
+
+test('with no CLAUDE_CONFIG_DIR the trust goes to ~/.claude.json, and a config that is not JSON is left as it is', () => withState((state) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'seat-trust-home-'));
+  const was = { c: process.env.CLAUDE_CONFIG_DIR, h: process.env.HOME };
+  delete process.env.CLAUDE_CONFIG_DIR;
+  process.env.HOME = home;
+  try {
+    const dir = seat.dirOf('lead');
+    assert.strictEqual(JSON.parse(fs.readFileSync(path.join(home, '.claude.json'), 'utf8')).projects[dir].hasTrustDialogAccepted, true);
+    fs.writeFileSync(path.join(home, '.claude.json'), '{ not json');
+    assert.strictEqual(seat.dirOf('manager'), path.join(state, 'seats', 'manager'), 'the seat still starts');
+    assert.strictEqual(fs.readFileSync(path.join(home, '.claude.json'), 'utf8'), '{ not json');
+    assert.deepStrictEqual(fs.readdirSync(home), ['.claude.json']);
+  } finally {
+    process.env.CLAUDE_CONFIG_DIR = was.c; process.env.HOME = was.h;
+    if (was.c === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+}));
