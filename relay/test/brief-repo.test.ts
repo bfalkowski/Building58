@@ -79,3 +79,10 @@ test('the brief has the Dev split mixed work first, push the workflow branch onc
   assert.ok(at('Then check out task/t again') > at('run git push once so the room'));
   assert.ok(at('Then stop: say the commit is ready, which branch holds it') > at('Then check out task/t again'));
 });
+
+test('the brief of a worktree whose node_modules is a link says not to install, and an unlinked one does not', () => {
+  const linked = repo('linked', { 'package.json': '{}' });
+  fs.symlinkSync(home, path.join(linked, 'node_modules'), 'dir');
+  assert.match(briefOf(linked), /do not run npm ci or bun install while it is a link/);
+  assert.ok(!/do not run npm ci or bun install/.test(briefOf(repo('unlinked', { 'package.json': '{}' }))));
+});
