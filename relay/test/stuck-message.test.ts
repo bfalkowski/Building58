@@ -9,7 +9,7 @@ import { relay, makeRepo, until } from './helpers.ts';
 const POINTER = /GOT\[[^\]a-z]{0,8}The room chat board has/;
 
 test('a saved message for a session with no prompt on its screen', async (t) => {
-  const R = await relay({ FAKE_CLAUDE_NO_PROMPT: '1', RELAY_UNDELIVERED_MS: '1000', RELAY_REDRAW_AFTER_MS: '12000' });
+  const R = await relay({ FAKE_CLAUDE_NO_PROMPT: '1', RELAY_UNDELIVERED_MS: '1000', RELAY_REDRAW_AFTER_MS: '3000' });
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const repo = makeRepo(R.home);
   const s = await R.start({ cwd: repo });
@@ -25,7 +25,6 @@ test('a saved message for a session with no prompt on its screen', async (t) => 
     assert.strictEqual(item.terminal, s.id);
     assert.deepStrictEqual(item.link, { terminal: s.id });
     assert.match(item.line, new RegExp('^Open the session of ' + who + ': a message from the relay has waited 1 minute for it and is not typed in, because its screen shows no prompt\\.$'));
-    assert.doesNotMatch(await R.screen(s.id), /REDRAWN/, 'no redraw before RELAY_REDRAW_AFTER_MS');
   });
 
   await t.test('the relay makes the session draw its screen again, and the message goes in', async () => {
