@@ -9,7 +9,9 @@
 // A merge with a protected file, or a revert that conflicts, is told once on the chat board and left to the person. Each culprit
 // is kept in RELAY_MAIN_REVERT_FILE (main-revert.json in the state folder, the newest 200) before anything is made, so a second
 // look at the same red run, a later red run of the same break, or a restart opens no second revert. A step that fails after
-// the PR exists is retried for the ticket only. The revert PR is reviewed and merged by Autopilot while its switch is on (relay/autopilot.ts lookAtRevert, the rule in
+// the PR exists is retried for the ticket only. A record that a restart finds still started, with no PR, means the relay stopped
+// while it opened the revert: the next sweep marks it skipped and tells the person once, so the break is not left unannounced.
+// The revert PR is reviewed and merged by Autopilot while its switch is on (relay/autopilot.ts lookAtRevert, the rule in
 // relay/main-revert-plan.ts mergeStep), and rec.top and rec.base keep the checkout and branch it reads main from.
 import fs from 'fs';
 import os from 'os';
@@ -39,6 +41,17 @@ function save() {
   try { files.save(FILE, recs, { compact: true }); } catch (e) { console.error('Main revert: could not save: ' + e.message); }
 }
 const keyOf = (channel, sha) => channel + '\n' + sha;
+const interrupted = new Set(Object.keys(recs).filter((k) => recs[k].started && !recs[k].pr));
+function settleInterrupted() {
+  for (const k of interrupted) {
+    const rec = recs[k];
+    if (!rec || !rec.started || rec.pr) continue;
+    const what = rec.culprit.pr ? 'PR #' + rec.culprit.pr : String(rec.culprit.sha).slice(0, 8);
+    delete rec.started; rec.skipped = 'The relay stopped while it opened the revert of ' + what + '.'; save();
+    chat.announce(rec.channel, 'Main is red and the relay stopped while it opened a revert of ' + what + '. Look for an open revert PR on GitHub. The relay opens no second revert, so it is left to the person.');
+  }
+  interrupted.clear();
+}
 const tickets = () => ticketsModule;
 const FIELDS = 'databaseId,workflowName,status,conclusion,url,headSha,event,createdAt';
 
@@ -148,6 +161,7 @@ async function look(channel, main) {
 
 let sweeping = false;
 async function sweep() {
+  settleInterrupted();
   if (sweeping || gh.paused() || !config.get('revertRedMain')) return;
   sweeping = true;
   try { for (const channel of tasks.channels()) for (const main of mainCi.redOf(channel)) await look(channel, main); } finally { sweeping = false; }
