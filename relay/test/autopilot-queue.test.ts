@@ -61,7 +61,7 @@ async function rig(t, asked: any = queue(true)) {
   await review(wt, 101);
   await until(() => merged().includes(PR + ' --merge --match-head-commit ' + head), 'the merge call');
   await until(async () => (await taskOf()).state === 'queued', 'the task to wait in queued');
-  return { R, ap, taskOf, answer, answers: () => answers, head, s, merged, review, ghDir };
+  return { R, ap, taskOf, answer, answers: () => answers, head, s, merged, review, ghDir, say };
 }
 
 test('a PR in the merge queue is queued, and done and counted only once GitHub says MERGED', async (t) => {
@@ -175,9 +175,11 @@ async function reviewedNewCommit(rigged) {
   answer({ api: Object.assign({ graphql: queue(false) }, files), runs: [{ databaseId: 55, workflowName: 'CI', conclusion: 'failure', url: 'https://github.com/acme/widgets/actions/runs/55', headBranch: 'gh-readonly-queue/main/pr-7-abc' }], jobs: { 55: JSON.stringify({ jobs: [{ name: 'pipeline', conclusion: 'failure' }] }) }, logs: { 55: 'boom' } });
   await until(async () => (await taskOf()).state === 'in_review', 'the removal');
   const wt = (await taskOf()).worktree;
+  await rigged.say(rigged.s, 'UserPromptSubmit');
   fs.writeFileSync(path.join(wt, 'b.txt'), 'fix\n');
   sh(wt, 'add', '.');
   sh(wt, 'commit', '-qm', 'fix');
+  await rigged.say(rigged.s, 'Stop');
   const head = sh(wt, 'rev-parse', 'HEAD');
   pushHead(wt, path.join(R.home, 'origin.git'), 7);
   sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
