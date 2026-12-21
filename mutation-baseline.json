@@ -135,6 +135,10 @@
     "made": 107,
     "caught": 92
   },
+  "relay/spend-cap-plan.ts": {
+    "made": 60,
+    "caught": 57
+  },
   "relay/trust-brake-plan.ts": {
     "made": 24,
     "caught": 23

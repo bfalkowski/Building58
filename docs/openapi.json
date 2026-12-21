@@ -1334,6 +1334,55 @@
         }
       }
     },
+    "/channels/{channel}/floor/spend-cap": {
+      "post": {
+        "tags": [
+          "Floor"
+        ],
+        "summary": "Decide spend cap",
+        "description": "Only with the relay key, from the room page on this computer: a session's token gets 401. Decides a ticket whose Dev was stopped at its spend cap, as the two buttons on its Needs you line do. Body {\"task\", \"decision\", \"capUsd\"}: task is a task id or ticket id, decision is resume or keep. resume sets that ticket's cap to capUsd (default double the cap), lifts the hold and resumes its Dev. capUsd must be above the spend so far, or 400 bad_cap. keep leaves the Dev stopped and takes the line off Needs you. A task that is not held is 404 no_spend_hold. While a task is held, resume and Bring back refuse with 409 spend_cap. While Spend cap per ticket and Total spend cap are on, a start that would pass the total is refused with 409 spend_reserve. See Spend cap per ticket.\n\nTokens: the relay key only.",
+        "operationId": "decideSpendCap",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
     "/channels/{channel}/floor/stop": {
       "post": {
         "tags": [
@@ -6843,6 +6892,24 @@
           },
           "devStopped": {
             "type": "boolean"
+          },
+          "spendHold": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "spentUsd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "spendCapUsd": {
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "owner": {
             "type": [
