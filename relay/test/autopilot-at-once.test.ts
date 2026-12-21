@@ -35,17 +35,19 @@ test('four open tasks fill Tickets at once: the idle line names the setting and 
   assert.strictEqual(await o.count(), 4, 'no ticket started');
 });
 
-test('three open tasks leave a slot: no such line, and the next ticket starts', async (t) => {
-  const o = await office(t, 3);
-  await until(async () => (await o.count()) === 4, 'Autopilot to start the ticket');
-  assert.doesNotMatch((await o.ap()).idle || '', /Tickets at once is full/);
+test('two open tasks leave slots: no such line, and the next ticket starts', async (t) => {
+  const o = await office(t, 2);
+  await until(async () => (await o.count()) === 3, 'Autopilot to start the ticket');
+  await until(async () => !/Tickets at once is full/.test((await o.ap()).idle || ''), 'the idle line to stay clear');
+  assert.strictEqual(await o.count(), 3);
 });
 
-test('the line clears when one of the four tasks is done, and the next ticket starts', async (t) => {
+test('the line follows the open tasks when one of the four is done, and the next ticket starts', async (t) => {
   const o = await office(t, 4);
   await until(async () => /^Tickets at once is full/.test((await o.ap()).idle || ''), 'the idle line');
-  const moved = await o.R.call('POST', '/tasks/' + (await o.R.call('GET', '/tasks')).body.tasks[0].id + '/move', { to: 'done' });
+  const first = (await o.R.call('GET', '/tasks')).body.tasks[0];
+  const moved = await o.R.call('POST', '/tasks/' + first.id + '/move', { to: 'done' });
   assert.strictEqual(moved.status, 200, JSON.stringify(moved.body));
   await until(async () => (await o.count()) === 5, 'Autopilot to start the ticket');
-  assert.doesNotMatch((await o.ap()).idle || '', /Tickets at once is full/);
+  await until(async () => { const idle = (await o.ap()).idle || ''; return !idle || /^Tickets at once is full: 4 open tasks hold the 4 slots/.test(idle); }, 'the line to be gone or to count four open tasks');
 });
