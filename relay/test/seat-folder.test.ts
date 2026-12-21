@@ -6,7 +6,7 @@ import path from 'path';
 import { execFileSync } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
-import { relay, until } from './helpers.ts';
+import { relay, until, makeRepo } from './helpers.ts';
 import * as seat from '../seat-folder.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
@@ -80,6 +80,22 @@ test('the Lead starts outside the relay\'s folder, with the wall, and keeps a re
   assert.ok(settings.permissions.deny.includes('Edit(/' + ROOT + '/**)'));
   assert.ok(settings.permissions.deny.includes('Write(/' + ROOT + '/**)'));
   assert.ok(!/ node relay\//.test(screen) && !/ bun relay\//.test(screen), 'no command relative to the relay\'s folder');
+});
+
+test('a Dev started through the relay gets the walls of its checkout in its settings: the main checkout is denied, its own is not', async (t) => {
+  const R = await relay({ RELAY_WIP_LIMIT: '3' });
+  t.after(() => R.stop());
+  const repo = fs.realpathSync(makeRepo(R.home));
+  const made = await R.call('POST', '/tasks', { title: 'Build it', repo });
+  assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+  const dev = (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === made.body.task.owner.terminal);
+  const mine = fs.realpathSync(dev.cwd);
+  assert.notStrictEqual(mine, repo, 'the Dev works in a checkout of its own');
+  const screen = await until(async () => { const s = await R.screen(dev.id); return /--settings/.test(s) && /GOT\[/.test(s) && s; }, 'the start');
+  const rules = walls(screen).permissions.deny;
+  for (const tool of ['Edit', 'Write']) assert.ok(rules.includes(tool + '(/' + repo + '/**)'), 'the main checkout is denied for ' + tool + ': ' + rules.join(' '));
+  assert.ok(rules.includes('Read(/' + repo + '/.env)'));
+  assert.ok(!rules.some((r) => r.includes(mine)), 'its own checkout stays open: ' + rules.join(' '));
 });
 
 test('a reviewer\'s settings deny the Edit and Write tools everywhere', () => {

@@ -5,6 +5,7 @@
 // folder stays as it was, so the old relay never serves new pages, the global hooks never run new code
 // against the old relay, and calling the restart off leaves nothing behind. The sessions keep running
 // in the session host, and the new relay takes each one back (relay/sessions.ts).
+// When it restarts, and when a busy room is forced, is decided in relay/update-plan.ts.
 // While it waits, it holds saved messages only for RELAY_UPDATE_HOLD_MS. After Update waits at most, it restarts anyway.
 // and #update-hold.
 //
@@ -46,6 +47,7 @@ import * as coo from './coo.ts';
 import { oneLine } from './clean.ts';
 import * as rollback from './rollback.ts';
 import * as steps from './update-steps.ts';
+import * as plan from './update-plan.ts';
 import { installIfLockChanged } from './install-deps.ts';
 import * as typecheck from './typecheck.ts';
 import * as setupFiles from './setup-files.ts';
@@ -81,7 +83,7 @@ const TOOL_STALE_MS = 10 * 60 * 1000;
 const lastForced = () => Date.parse(files.load(FORCED_FILE, {}, files.isRecord).at) || 0;
 const WAIT_LIMIT = () => config.get('updateWaitMinutes') * 60 * 1000;
 const FORCED_EVERY = () => config.get('updateForcedMinutes') * 60 * 1000;
-const forceAt = (waitSince) => { const last = lastForced(); return Math.max(waitSince + WAIT_LIMIT(), last ? last + FORCED_EVERY() : 0); };
+const forceAt = (waitSince) => plan.forceAt(waitSince, WAIT_LIMIT(), lastForced(), FORCED_EVERY());
 const toolOpen = () => terminal.everyone().some((t) => t.toolAt && Date.now() - t.toolAt < TOOL_STALE_MS);
 const minutesOf = (ms) => Math.max(0, Math.round(ms / 60000));
 const logUpdate = (info) => updates.note(DIR, info);
@@ -197,10 +199,10 @@ function restartWhenQuiet(ctx, channel) {
   job.waitSince = job.waitSince || Date.now(); job.stepWaitSince = job.stepWaitSince || Date.now(); job.forcing = 0; job.fetching = false;
   job.timer = setInterval(() => {
     if (!job || job.state !== 'waiting' || pulling || job.fetching) return;
-    if (!whoIsBusy().length) return restartNow(ctx, channel, false);
-    if (Date.now() < forceAt(job.waitSince)) return;
-    job.forcing = job.forcing || Date.now();
-    if (toolOpen() && Date.now() - job.forcing < TOOL_WAIT_MS()) return;
+    const d = plan.tick({ now: Date.now(), busy: whoIsBusy().length, waitSince: job.waitSince, waitLimitMs: WAIT_LIMIT(), lastForcedAt: lastForced(), forcedEveryMs: FORCED_EVERY(), forcing: job.forcing, toolOpen: toolOpen(), toolWaitMs: TOOL_WAIT_MS() });
+    if (d.forcing) job.forcing = d.forcing;
+    if (d.act === 'wait') return;
+    if (!d.forced) return restartNow(ctx, channel, false);
     job.fetching = true;
     run(ctx).then((r) => (r[0] === 200 ? '' : oneLine(r[1].message, 300)), (e) => oneLine(e.message, 300)).then((refusedWhy) => {
       if (!job) return;

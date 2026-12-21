@@ -45,12 +45,14 @@ import * as files from './store.ts';
 import * as hook from './office-hook.ts';
 import { heldCommit } from './on-main.ts';
 import * as leadTired from './lead-tired.ts';
+import { briefHeld } from './brief-plan.ts';
 import * as actTime from './act-time.ts';
 import { replayOf } from './replay.ts';
 import * as link from './host-link.ts';
 import * as pause from './pause.ts';
 import * as sessionEnv from './session-env.ts';
 import * as skills from './skills.ts';
+import { settled } from './settled.ts';
 import * as deliveryModule from './delivery.ts';
 import * as autopilotModule from './autopilot.ts';
 import * as rulesModule from './rules.ts';
@@ -66,14 +68,14 @@ const STATUS_LINE = { type: 'command', command: JSON.stringify(process.execPath)
 const ROOM_TOOLS = ['bun', 'node'].flatMap((run) => ['Bash(' + run + ' relay/ticket.ts:*)', 'Bash(' + run + ' ' + path.join(import.meta.dirname, 'ticket.ts') + ':*)']);
 import * as screens from './screen.ts';
 import * as pausePlan from './pause-plan.ts';
+import { desksFrom, SEAT_DESKS } from './desks.ts';
 
 const ENABLED = process.env.RELAY_TERMINAL === '1';
 const CLAUDE = process.env.CLAUDE_CMD || 'claude';
 import * as priority from './priority.ts';
 const HOOK_KEY = 'sessions-use-their-token';
 const KEEP = 256 * 1024;
-const MAX_TERMINALS = 9;
-const SEAT_DESKS = 3;
+const MAX_TERMINALS = desksFrom(process.env.ROOM_DESKS, console.error);
 const WORKER_DESKS = MAX_TERMINALS - SEAT_DESKS;
 const seated = (t) => !!(t.lead || t.standing || t.role === 'pm' || t.role === 'manager');
 const workersOf = (channel) => all(channel).filter((t) => !t.exited && !seated(t)).length;
@@ -232,11 +234,10 @@ function tellNoLongerLead(channel, t) {
   delivery().save(channel, { key: NOT_LEAD_KEY(t), terminal: t.id, sessionId: t.sessionId, text: NO_LONGER_LEAD,
     on: (what, why) => { if (what !== 'delivered') console.log('A replaced Lead was not told it may no longer merge: ' + why); } });
 }
-const briefHeld = (t) => t.state !== 'idle' || (t.spoke && !t.hooked);
 const autopilotOn = (channel) => autopilotModule.isOn(channel);
 function briefLead(channel, t) {
   t.owesBrief = true;
-  delivery().save(channel, { key: BRIEF_KEY, to: 'lead', terminal: t.id, sessionId: t.sessionId, first: true, text: (leadBrief(import.meta.dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick') }) + skills.brief('lead') + rulesModule.brief()).trim(), on: (what, why) => {
+  delivery().save(channel, { key: BRIEF_KEY, to: 'lead', terminal: t.id, sessionId: t.sessionId, first: true, text: (leadBrief(import.meta.dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick'), mechanic: !!config.get('mechanic') }) + skills.brief('lead') + rulesModule.brief()).trim(), on: (what, why) => {
     t.owesBrief = false; saveSessions();
     if (t.refresh) advanceRefresh(t);
     if (what !== 'delivered') { console.error('The Lead was not briefed: ' + why); return; }
@@ -492,6 +493,7 @@ function start(channel, body, ctx, onExit?, own?): any {
     const env = sessionEnv.build(process.env, {
       ...sessionEnv.slotGate(process.env, state.dir()),
       ...sessionEnv.ghEnv(role, process.env),
+      ...sessionEnv.gitEnv(process.env),
       OFFICE_TERMINAL_ID: id,
       OFFICE_CHANNEL: channel,
       OFFICE_PANEL_CHANNEL: channel,
@@ -789,6 +791,7 @@ import * as leadRefresh from './lead-refresh.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 import * as subagents from './subagents.ts';
+import * as words from './words.ts';
 const isPmSeat = (t) => !!t && t.role === 'pm' && !!t.standing;
 const refreshable = (t) => !!t && (!!t.lead || isPmSeat(t));
 const refreshView = (t) => t && { lead: refreshable(t), pm: isPmSeat(t), running: !t.exited && !t.stopped, state: t.state, owesBrief: !!(t.owesBrief || t.owesPrompt), sessionId: t.sessionId };
@@ -961,6 +964,7 @@ function typeInto(t, data) {
   if (/[\r\n]/.test(data)) t.spoke = true;
   t.typedAt = Date.now();
   noteTyping(t, data);
+  settled('typed:' + t.id);
   if (/[^\x1b]/.test(data.replace(X10_MOUSE, '').replace(ANSI, ''))) {
     t.keyedAt = Date.now();
     if (t.reviewOf) keepReviewer(t);
@@ -982,6 +986,7 @@ function keys(req, socket, head, channel, id, port) {
       const refused = guarded ? guarded(channel, t, 'input') : null;
       if (refused) { conn.close(1008, refused); return; }
       typeInto(t, data);
+      words.typing(channel + '/' + t.id, data);
     },
     closed() { t.keySockets.delete(conn); }
   });
@@ -1031,7 +1036,7 @@ async function handle(req, res, channel, rest, ctx) {
   }
   const terms = termsOf(channel), [, id, verb] = route;
   if (!id) {
-    if (req.method === 'GET') { ctx.send(res, 200, { ok: true, enabled: true, home: os.homedir(), cwd: process.cwd(), hooksInstalled: hook.hooksInstalled(), hookCheckout: hookCheckoutInfo(), terminals: [...terms.values()].map(info), lead: leads.get(channel) || null, restore: restoreOf(channel), finished: finishedOf(channel), failed: failedOf(channel), wipLimit: wipLimit() }); return true; }
+    if (req.method === 'GET') { ctx.send(res, 200, { ok: true, enabled: true, desks: MAX_TERMINALS, workerDesks: WORKER_DESKS, home: os.homedir(), cwd: process.cwd(), hooksInstalled: hook.hooksInstalled(), hookCheckout: hookCheckoutInfo(), terminals: [...terms.values()].map(info), lead: leads.get(channel) || null, restore: restoreOf(channel), finished: finishedOf(channel), failed: failedOf(channel), wipLimit: wipLimit() }); return true; }
     if (req.method === 'POST') { const r = startPrompted(channel, await ctx.readJson(req), ctx); ctx.send(res, r.status, r.body); return true; }
     ctx.problem(res, 404, 'not_found', 'Unknown terminal route.'); return true;
   }
@@ -1065,6 +1070,7 @@ async function handle(req, res, channel, rest, ctx) {
     const body = await ctx.readJson(req);
     if (t.exited) { ctx.problem(res, 409, 'ended', 'That session has ended.'); return true; }
     typeInto(t, body.data);
+    if (!ctx.agent) words.typing(channel + '/' + t.id, body.data);
     ctx.send(res, 200, { ok: true }); return true;
   }
   if (req.method === 'POST' && verb === 'resize') {

@@ -15,7 +15,7 @@
 //     (relay/improving-plan.ts)
 //   each session's tokens by kind and its turns, with its role and its ticket
 //     if it had one, so a ticket's tokens stay after its task is cleaned up, and its tokens by model and kind (subagents'
-//     included, from relay/seat-steps.ts), never a dollar amount: a figure is priced from shared/prices.js when the answer is made (1354)
+//     included, from relay/seat-steps.ts, read again when a subagent's transcript grows after the session's own stopped), never a dollar amount: a figure is priced from shared/prices.js when the answer is made (1354)
 // The list of improvement tickets and their outcomes (moves in the answer, improvement_tickets in the CSV) comes from
 // relay/moves-outcome.ts, and is null when the tickets cannot be read, or are not read within 5 seconds
 // (RELAY_METRICS_MOVES_LIMIT_MS), at which Metrics gives up and aborts the read it started, so the other numbers still come back and a hung ticket store never holds a load.
@@ -44,6 +44,7 @@ import * as autopilot from './autopilot.ts';
 import * as mainCi from './main-ci.ts';
 import { livenessOf } from './liveness.ts';
 import * as jams from './jams.ts';
+import * as undone from './undone.ts';
 import * as seatSteps from './seat-steps.ts';
 import * as wakeSpend from './wake-spend.ts';
 import * as skills from './skills.ts';
@@ -149,7 +150,7 @@ function watchSkills() {
     const file = role && seatSteps.fileOf(t.cwd, t.sessionId, process.env.CLAUDE_CONFIG_DIR);
     if (!file) continue;
     let size;
-    try { size = fs.statSync(file).size; } catch (e) { continue; }
+    try { size = fs.statSync(file).size + seatSteps.subagentBytes(file); } catch (e) { continue; }
     if (seen.get(file) === size) continue;
     seen.set(file, size);
     const at = Date.parse(t.startedAt) || Date.now(), got = seatSteps.read(file, { steps: false, calls: role === 'dev', trace: role === 'dev', cwd: t.cwd });
@@ -207,6 +208,11 @@ function notePm(channel, verdict) {
   save();
 }
 
+function noteCheckBy(who) {
+  store.pm.push({ at: Date.now(), checked: 0, held: 0, closed: 0, merged: 0, moved: 0, hoursSaved: 0, [who === 'code' ? 'byCode' : 'toPm']: 1 });
+  save();
+}
+
 function briefEvalReport() {
   try { return JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'pm-brief-eval.json'), 'utf8')); } catch (e) { return null; }
 }
@@ -214,7 +220,7 @@ function briefEvalReport() {
 function inputOf(channel, range, now) {
   const runs = Object.values<any>(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, leftovers: store.leftovers, traces: store.traces, briefEval: briefEvalReport(), jams: jams.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
+  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, leftovers: store.leftovers, traces: store.traces, briefEval: briefEvalReport(), jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {
@@ -263,4 +269,4 @@ function noteCheck(ticket, session, at, tokens, models) {
   return changed;
 }
 const asksOn = (ticket) => plan.asksOf(store, ticket);
-export { noteAsk, noteCheck, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteRefused, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };
+export { noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteRefused, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };

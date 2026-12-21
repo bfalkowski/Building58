@@ -10,11 +10,15 @@
 // lists it with the reason. The line never excuses a failed positive control. A browser test file
 // (relay/test/browser/) cannot run on the base, so it is listed as not run and never fails the check. A flaky test
 // can pass on the old code by chance, so a report for one is for the Dev to fix the test, not to mark control: none.
+// Repeats (ticket 1745): the head run repeats each file REPEATS (5) times, one after the other, and one failed run
+// fails the file. When the pull request fixes a flaky test (its title, after an optional "<number>:", starts with
+// "Flaky", or PR_KIND is "flaky"), each file repeats FLAKY_REPEATS (10) times. The report names the file, the run
+// that failed and the last lines of its error. The old code runs once, as before.
 // Each file runs as `bun relay/test/run.js <file>` in a process of its own, so it gets the empty HOME and the
 // room-free environment of the suite. The old code is a git worktree of the merge base in a temp folder, with
 // its own bun install (--no-install leaves that out, for the tests of this file), removed at the end.
 // As a command: bun relay/test-controls.ts --base <sha> --head <sha> [--no-install], with the pull request's body
-// in PR_BODY. It prints the report, and writes it to GITHUB_STEP_SUMMARY when that is set. Exit 0 when every
+// in PR_BODY, its title in PR_TITLE and its ticket's kind in PR_KIND. It prints the report, and writes it to GITHUB_STEP_SUMMARY when that is set. Exit 0 when every
 // file has its controls or its reason, 1 when one does not, 2 for bad arguments or a git error.
 import fs from 'fs';
 import os from 'os';
@@ -26,6 +30,13 @@ const UNIT = /^relay\/test\/[^/]+\.test\.(js|ts|mts)$/;
 const BROWSER = /^relay\/test\/browser\/[^/]+\.test\.(js|ts|mts)$/;
 const SHA = /^[0-9a-f]{40}$/;
 const PARALLEL = 4;
+const REPEATS = 5;
+const FLAKY_REPEATS = 10;
+
+function repeatsFor(title, kind) {
+  const flaky = /^\s*(\d+\s*:\s*)?flaky\b/i.test(oneLine(title, 300)) || /^\s*flaky\s*$/i.test(oneLine(kind, 40));
+  return flaky ? FLAKY_REPEATS : REPEATS;
+}
 
 function classify(paths: string[]) {
   const list = (re) => [...new Set(paths)].filter((p) => re.test(p)).sort();
@@ -50,10 +61,14 @@ function controlNone(body) {
   return '';
 }
 
-function judge({ unit, browser, head, base, reason }) {
+function judge({ unit, browser, head, base, reason, repeats = 1 }) {
   const rows = unit.map((file) => {
-    if (!head[file]) return { file, ok: false, note: 'fails on the pull request\'s code. A test file that changed must pass there (positive control).' };
-    if (!base[file]) return { file, ok: true, note: 'passes on the pull request\'s code and fails on the old code.' };
+    const h = head[file];
+    if (!h || !h.ok) {
+      const run = h && h.failedRun ? ' Run ' + h.failedRun + ' of ' + repeats + ' failed' + (h.error ? ': ' + h.error : '.') : '';
+      return { file, ok: false, note: 'fails on the pull request\'s code. A test file that changed must pass there (positive control).' + run };
+    }
+    if (!base[file]) return { file, ok: true, note: 'passes on the pull request\'s code' + (repeats > 1 ? ' ' + repeats + ' of ' + repeats + ' times' : '') + ' and fails on the old code.' };
     if (reason) return { file, ok: true, note: 'passes on the old code too. Let through: control: none, because ' + reason };
     return { file, ok: false, note: 'passes on the old code too, so it does not show the change does anything (negative control). Add a test that fails on the old code, or put a line "control: none, because <reason>" in the pull request body.' };
   });
@@ -72,35 +87,44 @@ function report({ rows, browser, ok }) {
   return lines.join('\n') + '\n';
 }
 
-function runFile(root, file) {
-  return new Promise<boolean>((resolve) => {
+function runOnce(root, file) {
+  return new Promise<{ ok: boolean; error: string }>((resolve) => {
     const child = spawn(process.execPath, [path.join('relay', 'test', 'run.js'), file], { cwd: root, env: { ...process.env, TEST_SLOTS: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { out += d; });
-    child.on('error', () => resolve(false));
-    child.on('close', (code) => {
-      if (code !== 0) process.stderr.write('\n--- ' + file + ' in ' + root + ' failed:\n' + out.split('\n').slice(-40).join('\n') + '\n');
-      resolve(code === 0);
-    });
+    child.on('error', (e) => resolve({ ok: false, error: oneLine(e.message, 300) }));
+    child.on('close', (code) => resolve({ ok: code === 0, error: code === 0 ? '' : out.split('\n').slice(-40).join('\n') }));
   });
 }
 
-async function runAll(root, files) {
-  const result = {}, queue = files.slice();
-  const worker = async () => { for (let f = queue.shift(); f; f = queue.shift()) result[f] = await runFile(root, f); };
+async function runFile(root, file, repeats) {
+  for (let run = 1; run <= repeats; run++) {
+    const got = await runOnce(root, file);
+    if (!got.ok) {
+      process.stderr.write('\n--- ' + file + ' in ' + root + ' failed, run ' + run + ' of ' + repeats + ':\n' + got.error + '\n');
+      return { ok: false, failedRun: run, error: oneLine(got.error.split('\n').filter((l) => l.trim()).slice(-3).join(' | '), 300) };
+    }
+  }
+  return { ok: true, failedRun: 0, error: '' };
+}
+
+async function runAll(root, files, repeats) {
+  const result: Record<string, { ok: boolean; failedRun: number; error: string }> = {}, queue = files.slice();
+  const worker = async () => { for (let f = queue.shift(); f; f = queue.shift()) result[f] = await runFile(root, f, repeats); };
   await Promise.all(Array.from({ length: Math.min(PARALLEL, files.length) }, worker));
   return result;
 }
 
 const git = (args, cwd?) => execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
-async function check({ base, head, body, install, root }) {
+async function check({ base, head, body, install, root, title = '', kind = '' }) {
   const mergeBase = git(['merge-base', base, head], root).trim();
   const changed = changedPaths(git(['diff', '--name-status', '-z', '--diff-filter=AMR', '-M', mergeBase, head], root));
   const { unit, browser } = classify(changed);
   if (!unit.length) return judge({ unit, browser, head: {}, base: {}, reason: '' });
-  const headResult = await runAll(root, unit);
+  const repeats = repeatsFor(title, kind);
+  const headResult = await runAll(root, unit, repeats);
   const oldRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'test-controls-'));
   try {
     git(['worktree', 'add', '--detach', '-q', oldRoot, mergeBase], root);
@@ -109,8 +133,9 @@ async function check({ base, head, body, install, root }) {
       fs.writeFileSync(path.join(oldRoot, file), execFileSync('git', ['show', head + ':' + file], { cwd: root, maxBuffer: 64 * 1024 * 1024 }));
     }
     if (install) execFileSync(process.execPath, ['install', '--frozen-lockfile', '--ignore-scripts'], { cwd: oldRoot, stdio: 'inherit' });
-    const baseResult = await runAll(oldRoot, unit);
-    return judge({ unit, browser, head: headResult, base: baseResult, reason: controlNone(body) });
+    const baseRuns = await runAll(oldRoot, unit, 1);
+    const baseResult = Object.fromEntries(Object.entries(baseRuns).map(([f, r]) => [f, r.ok]));
+    return judge({ unit, browser, head: headResult, base: baseResult, reason: controlNone(body), repeats });
   } finally {
     try { git(['worktree', 'remove', '--force', oldRoot], root); } catch { fs.rmSync(oldRoot, { recursive: true, force: true }); }
   }
@@ -122,7 +147,7 @@ async function main(argv) {
   if (!SHA.test(base) || !SHA.test(head)) { console.error('Usage: bun relay/test-controls.ts --base <40 hex sha> --head <40 hex sha> [--no-install], with PR_BODY set.'); process.exit(2); }
   let verdict;
   try {
-    verdict = await check({ base, head, body: process.env.PR_BODY || '', install: !argv.includes('--no-install'), root: process.cwd() });
+    verdict = await check({ base, head, body: process.env.PR_BODY || '', title: process.env.PR_TITLE || '', kind: process.env.PR_KIND || '', install: !argv.includes('--no-install'), root: process.cwd() });
   } catch (e) { console.error('The test controls check could not run: ' + oneLine(e && e.message, 500)); process.exit(2); }
   const text = report(verdict);
   process.stdout.write(text);
@@ -131,4 +156,4 @@ async function main(argv) {
 }
 
 if (import.meta.main) await main(process.argv.slice(2));
-export { classify, changedPaths, controlNone, judge, report, check };
+export { repeatsFor, classify, changedPaths, controlNone, judge, report, check };

@@ -41,8 +41,8 @@
   const LAYOUT = {
     lobby: ['rounds', 'outcomes'],
     '1': ['improving', 'moves', 'merged', 'new-tickets', 'per-ticket', 'where'],
-    '2': ['stalls', 'waits', 'findings', 'traces', 'refused', 'leftovers'],
-    '3': ['desks', 'lead', 'pm'],
+    '2': ['stalls', 'relay-fixed', 'waits', 'findings', 'traces', 'refused', 'leftovers'],
+    '3': ['desks', 'lead', 'undone', 'pm'],
     '4': ['wakes', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'],
     h: ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts'],
     b: ['cpu', 'delay', 'memory', 'dora']

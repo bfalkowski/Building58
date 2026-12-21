@@ -38,7 +38,9 @@
 // the relay does not yet check. A session's lesson is always a finding, and only the person makes a rule or changes a
 // lesson. A second post of the same text adds a sighting. A line that looks like a key is refused:
 //   bun relay/ticket.ts lessons
-//   bun relay/ticket.ts lesson 'what went wrong, and what to do' --about T-1 [--pr <PR link>] [--quote 'the words it came from']
+//   bun relay/ticket.ts lesson 'what went wrong, and what to do' --about T-1 [--pr <PR link>] [--quote 'the words it came from'] [--same-as L-3]
+// A quote must be in the person's words or in the review of the PR you name with --pr; the relay drops a report whose quote it cannot find.
+// --same-as names the lesson it repeats, and adds a sighting to it.
 // The manager's session reads what its watch saw, lowers the trust level one step (never raises it), puts a short
 // note on Needs you, and reads the jam log and the day's numbers:
 //   bun relay/ticket.ts manager
@@ -182,6 +184,7 @@ function flags(args) {
     else if (args[i] === '--pr') out.pr = args[++i];
     else if (args[i] === '--about') out.about = args[++i];
     else if (args[i] === '--quote') out.quote = args[++i];
+    else if (args[i] === '--same-as') out.sameAs = args[++i];
     else out.rest.push(args[i]);
   }
   return out;
@@ -285,7 +288,7 @@ async function main() {
     if (!(await readBody(f))) return 1;
     const r = await (await fetch(URL_, { method: 'POST', headers, body: JSON.stringify({ title: f.rest.join(' '), body: f.body, priority: f.priority, blockedBy: f.blockedBy, shapes: f.shapes, kind: f.kind, labels: f.labels }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
-    if (r.noted) console.log('Not filed: that part already has a ticket, so your text is a note on it.');
+    if (r.noted) console.log('Not filed: ' + (r.why === 'same-task' ? 'your task already has a ticket, so your text is a note on it.' : r.why === 'close-match' ? 'an open ticket is a close match, so your text is a note on it.' : 'that part already has a ticket, so your text is a note on it.'));
     console.log((r.duplicate ? 'Already filed: ' : 'Filed: ') + r.ticket.id + '  ' + r.ticket.title + (r.duplicate ? '  (' + r.ticket.status + ')' : '  (waiting in ' + r.ticket.status + ')'));
     if (r.warning) console.log('Warning: ' + r.warning);
     const likely = r.likely || [];
@@ -438,8 +441,8 @@ async function main() {
   }
   if (cmd === 'lesson' && args[0]) {
     const f = flags(args.slice(1));
-    if (f.rest.length || !f.about) { console.error('Use: ticket.ts lesson \'what went wrong, and what to do\' --about T-1 [--pr <PR link>] [--quote \'the words it came from\']'); return 1; }
-    const r = await (await fetch(URL_.replace(/\/tickets$/, '/lessons'), { method: 'POST', headers, body: JSON.stringify({ text: args[0], ticket: f.about, pr: f.pr, quote: f.quote }) })).json();
+    if (f.rest.length || !f.about) { console.error('Use: ticket.ts lesson \'what went wrong, and what to do\' --about T-1 [--pr <PR link>] [--quote \'the words it came from\'] [--same-as L-3]'); return 1; }
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/lessons'), { method: 'POST', headers, body: JSON.stringify({ text: args[0], ticket: f.about, pr: f.pr, quote: f.quote, sameAs: f.sameAs }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     console.log((r.repeated ? 'Seen again, ' + r.lesson.seen.length + ' times: ' : 'Kept as a ' + r.lesson.tier + ': ') + r.lesson.id + ' ' + r.lesson.text);
     return 0;

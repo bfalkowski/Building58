@@ -20,6 +20,7 @@
 //              issue's author on GitHub. A note that does not check is kept as it is on every write, except
 //              a write the person makes (update with { person: true }), which signs a new note. unreadNotes(project)
 //              says which tickets hold a signed note this key cannot check, and the relay logs that once.
+//   approvedAt    when a person (or the Lead) approves, the note keeps the time, so Autopilot can tell an old approval.
 //   approvedText  when a person (or the Lead) approves, the note keeps a hash of the title and of the body as read
 //              then. A read whose title or body no longer matches shows the ticket in Triage with no approval and with
 //              changedOnGitHub: { fields: ['title', 'body'] }, until it is approved again (which stores the new hash)
@@ -536,7 +537,7 @@ function open(options) {
       const want = (fields.blockedBy || []).map(String);
       const ticket = Object.assign({}, fields);
       for (const k of ['id', 'createdAt', 'updatedAt']) delete ticket[k];
-      if (approvedNow(ticket)) ticket.approvedText = textHashes({ title: clean(ticket.title).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE), body: clean(ticket.body || '').trim().slice(0, MAX_BODY) });
+      if (approvedNow(ticket)) Object.assign(ticket, { approvedAt: new Date(clock()).toISOString(), approvedText: textHashes({ title: clean(ticket.title).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE), body: clean(ticket.body || '').trim().slice(0, MAX_BODY) }) });
       await ensureLabels(repo, ourLabels(shape(ticket, [], [], 0)));
       let issue = await api('POST', '/repos/' + repo + '/issues', { title: ticket.title, body: ticket.body || '' });
       const n = issue.number;
@@ -590,10 +591,11 @@ function open(options) {
     const now = await blockersOf(repo, issue, true);
     const held = await notesOf(repo, issue);
     const { id: _id, createdAt: _at, updatedAt: _up, notes: _notes, ...rest } = changes;
-    const ticket = Object.assign(ticketOf(issue, now, held), rest);
+    const before = ticketOf(issue, now, held);
+    const ticket = Object.assign({}, before, rest);
     const want = (ticket.blockedBy || []).map(String);
     if (rest.builtFrom) ticket.builtFrom = { at: new Date(clock()).toISOString(), ...textHashes(rest.builtFrom) };
-    if ('approvedBy' in rest) { if (approvedNow(ticket)) ticket.approvedText = textHashes(ticket); else delete ticket.approvedText; }
+    if ('approvedBy' in rest) { if (approvedNow(ticket)) { ticket.approvedText = textHashes(ticket); if (!before.approvedAt || !approvedNow(before)) ticket.approvedAt = new Date(clock()).toISOString(); } else { delete ticket.approvedText; delete ticket.approvedAt; } }
     else if (ticket.approvedText && !ticket.changedOnGitHub && ('title' in rest || 'body' in rest)) ticket.approvedText = textHashes(ticket);
     const foreign = person ? null : foreignNote(issue);
     if (foreign) {

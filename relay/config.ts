@@ -90,6 +90,8 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'How often the PR watch reads each open task PR.' },
   { name: 'prWatchWaitMinutes', group: 'PR watch', tab: 'reviews', label: 'Give you a PR that waits after', unit: 'minutes', env: 'RELAY_PR_WATCH_WAIT_MS', scale: 1 / 60000, def: 60, min: 5, max: 1440,
     what: 'A PR that has waited this long on its Dev, a reviewer, CI or the Lead shows as waiting on you, and the chat board says so once.' },
+  { name: 'mechanic', group: 'PR watch', tab: 'reviews', label: 'Let the mechanic clear known jams', kind: 'bool', def: true,
+    what: 'On each PR watch interval the relay does the fixes a person did by hand from a known rule: it asks for a first review nobody asked for, moves a task whose merge review is green back to In review, marks a merged PR\'s task Done, brings back a Dev for review news it never heard, lifts a push hold while CI is red, and tells an idle Dev again once. Each acts once for each PR, head and cause, and is logged as a jam by the relay. A PR that changes a protected file, or a Dev at a question, is only listed.' },
   { name: 'managerWatchSeconds', group: 'The manager', tab: 'roles', label: 'The manager looks for stuck work every', unit: 'seconds', env: 'RELAY_MANAGER_WATCH_SECONDS', def: 60, min: 10, max: 3600, zero: true,
     what: 'How often the relay looks for signs that work is stuck. The manager then says what it finds in Activity and at the desk it is about, and files one ticket for each new problem. The watch only reads. 0 stops it.' },
   { name: 'managerWakeMinutes', group: 'The manager', tab: 'roles', label: 'The manager hears of a change after at most', unit: 'minutes', env: 'RELAY_MANAGER_WAKE_MS', scale: 1 / 60000, def: 50, min: 1, max: 60,
@@ -170,6 +172,11 @@ if (Object.prototype.hasOwnProperty.call(saved, 'pmOrder')) {
   delete saved.pmOrder;
 }
 let migrated = false;
+if (Object.prototype.hasOwnProperty.call(saved, 'doctor')) {
+  if (!Object.prototype.hasOwnProperty.call(saved, 'mechanic') && typeof saved.doctor === 'boolean') saved.mechanic = saved.doctor;
+  delete saved.doctor;
+  migrated = true;
+}
 for (const role of skills.ROLES) {
   const old = role + 'Skills', field = role + 'ExtraSkills';
   if (!Object.prototype.hasOwnProperty.call(saved, old)) continue;

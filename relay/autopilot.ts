@@ -3,6 +3,7 @@
 //
 // While the room is paused (relay/pause.ts) a look does nothing but say so in its idle line: no start, no
 // merge, no hand-over. Autopilot's own on and off state is not changed, and it carries on when the room resumes.
+// With RELAY_TEST_SETTLED=1 each tick, on or off and even one that ends in an error, ends by printing SETTLED tick:autopilot (relay/settled.ts), so a test waits for a tick and does not poll.
 //
 // While it is on, every RELAY_AUTOPILOT_TICK_MS (20 seconds):
 //   0. A task the person started gets only its Dev back, for a fix or a conflict (lookAtPersons), never a merge or a move.
@@ -27,6 +28,15 @@
 //      A task handed over for conflict-dropped or main-kept-moving is not handed over again, with no jam and no note
 //      on Needs you, while its reason, PR head and main's sha are those of its last hand-over (handedAgain in
 //      relay/autopilot-plan.ts, rec.lastHanded). It still waits on the person.
+//   1-gone. A Dev that is gone and not stopped by the person starts again by itself (relay/dev-gone-plan.ts). With no PR, no commit beyond
+//      its base and no uncommitted file, its ticket goes back to Ready, first of its priority, its task and checkout end, and Autopilot starts the
+//      ticket fresh (startOver), at most twice for each ticket. With a PR, a Dev that ended again after its bring-back is brought back up to twice
+//      more for the task (rec.devRestarts), also when the stall check finds it gone (restartStalled), and its first prompt holds the PR, the last
+//      review's link and the reason. After the second, the task goes to the person with both reasons. Each is a jam by the relay.
+//   1-wip. A task with an open PR whose Dev is not running and is owed (task.needsDev, set by bringBack, cleared when the
+//      Dev is back, the PR merges or goes to the person) counts toward the build limit with the tasks being built
+//      (relay/finish-first.ts). A PR that waits only on a review adds nothing. While one waits, a desk freed while it waits
+//      goes to that Dev first, and no new ticket starts on it.
 //   1a. While a review that was just posted is being read (judgePost), its verdict is not yet counted, so the look before it
 //      would take the last counted verdict, of an older commit, for the latest and hand a newer commit to the person. A look
 //      in that time waits instead (mergeTest). The PR it read can be older than that verdict, so before it hands a PR to the person for
@@ -37,13 +47,18 @@
 //      fixes), or a PR whose checks all started after the red run started and all passed. Any other PR with a merge verdict waits, and its line says
 //      "Waiting: main is red (<test>), only its fix merges". PRs are looked at in Board order of their tickets, so when main is green the waiting ones merge in that
 //      order, each on its own checks as always. A person's own merge is not held.
-//   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open, it starts the next Ready ticket a
-//      person approved, in Board order. With "only" set, just those tickets. While the latest CI run on the
+//   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open (at the limit its idle line says "Tickets at once is full", names the tickets that hold the slots, and is replaced by the next gate's line or cleared when a ticket starts), it starts the next Ready ticket a
+//      person approved, in Board order. With "only" set, just those tickets: ids the ticket store knows, kept as its text (1044, T-12, B58-123), and lowercase labels. POST /autopilot answers 400 bad_value for an id the store does not know, and changes nothing. While the latest CI run on the
 //      ticket's base branch failed (relay/main-ci.ts), it starts none, and its idle line says main is red. The one exception is the open
 //      Ready ticket that fixes the red (relay/main-red.ts: it names a failing test, its file or the run), which it starts first even when it
 //      is not first in order, with the idle line "Main is red; starting N, which fixes it", unless one of them already has a task. When every desk is taken, it
 //      frees one of its own sessions the Lead may stop (freeADesk). If none is, it waits for a desk and
 //      tries again on its next look. It turns itself off only for a start that fails for another reason.
+//   1d. While main requires up-to-date branches (GitHub then reports a PR behind main as BEHIND; with the rule off it is CLEAN, and the App cannot read the branch protection, so BEHIND is the sign),
+//      a reviewed, green PR that is BEHIND is updated, not merged: updateWithMain calls the update-branch API on the reviewed head (a merge of main, never a rebase, and GitHub refuses if the head moved).
+//      Its line says "Updating with main", then "Waiting for CI on the update with main". When the head changes and the new commit is a merge whose first parent is the old head, the old verdict
+//      covers it (reviews.coverUpdate, settleUpdate), so no review starts and the merge goes on --match-head-commit of the new head. One PR is updated at a time in a channel (c.updating), so main does not move under two of them.
+//      A conflict goes to the Dev as any conflict. A refusal about workflows (the App may not push them) goes to the person (update-workflow), and any other refusal too (update-failed).
 // Reviews: relay/reviews.ts starts the first review and, while Autopilot is on, a follow-up after each
 // push. A review that waits for a desk goes before a start, and is not a stall: it frees a desk by itself,
 // and the PR's line says whom it stopped, or that it may stop none (deskLine). Each review asks the
@@ -95,12 +110,14 @@ import * as reviews from './reviews.ts';
 import * as selfReview from './self-review.ts';
 import * as mainMerge from './main-merge.ts';
 import * as owedFirst from './owed-first.ts';
+import * as finishFirst from './finish-first.ts';
 import * as prComments from './pr-comments.ts';
 import * as update from './update.ts';
 import * as pause from './pause.ts';
 import * as delivery from './delivery.ts';
 import { claim } from './lockfile.ts';
 import * as plan from './autopilot-plan.ts';
+import * as devGone from './dev-gone-plan.ts';
 import * as setupFiles from './setup-files.ts';
 import * as roundGate from './round-gate.ts';
 import * as floor from './floor.ts';
@@ -132,6 +149,7 @@ import * as pmCheck from './pm-check.ts';
 import * as jams from './jams.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
+import { settled } from './settled.ts';
 const AT_ONCE = () => config.get('autopilotAtOnce');
 const MAX_ROUNDS = () => config.get('maxAutoReviews'), MAX_MERGES_A_DAY = () => config.get('autopilotMerges'), MAIN_MERGES = () => config.get('autopilotMainMerges');
 const NOTES_KEPT = 30;
@@ -468,7 +486,7 @@ async function handBackWhenPushed(channel, task, rec) {
   const why = 'the PR\'s head ' + String(pr.headRefOid || '').slice(0, 7) + ' now holds the commits of its Dev\'s checkout';
   tasks.setState(channel, task, (s && s.from) || 'in_review', BY, 'Autopilot: ' + why + ', so the task is back.');
   note(channel, (task.ticket || 'Task ' + task.id) + ' is back from Waiting on you: ' + why + '.');
-  jams.record(channel, { kind: 'handed-over', ticket: task.ticket || undefined, pr: task.pr, since, fix: 'Handed over for commits not pushed, which the Dev pushed after: Autopilot now waits ' + Math.round(LEFT_OUT_GRACE_MS() / 60000) + ' minutes first.', by: 'the relay' });
+  jams.record(channel, { kind: 'handed-over', ticket: task.ticket || undefined, pr: task.pr, since, fix: 'Handed over for commits not pushed, which the Dev pushed after: Autopilot now waits ' + Math.round(LEFT_OUT_GRACE_MS() / 60000) + ' minutes first.', by: 'the relay', worker: 'autopilot' });
 }
 async function handBackWhenClear(channel, task) {
   const rec = task.pr && chOf(channel).prs[task.pr];
@@ -512,7 +530,7 @@ async function tick() {
     for (const channel of Object.keys(store)) settleGates(channel);
     await findLatePosts();
     for (const channel of Object.keys(store)) if (isOn(channel)) await look(channel);
-  } catch (e) { if (ctx) ctx.log('Autopilot: ' + e.message); } finally { ticking = false; }
+  } catch (e) { if (ctx) ctx.log('Autopilot: ' + e.message); } finally { ticking = false; settled('tick:autopilot'); }
 }
 async function look(channel) {
   const c = chOf(channel);
@@ -624,6 +642,7 @@ async function lookAtPersons(channel, task) {
   const { pr, files } = got;
   const v = latest(rec);
   const d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)), pr.headRefOid, dev);
+  if (task.needsDev && d.act !== 'bring-back') { delete task.needsDev; tasks.save(); }
   if (task.bringBack && !(d.act === 'bring-back' && d.for === 'fix')) { delete task.bringBack; tasks.save(); }
   if (d.act === 'bring-back' && ['fix', 'conflict'].includes(d.for)) await bringBack(channel, task, rec, d, d.for === 'fix' ? v.commit : pr.headRefOid, pr);
 }
@@ -675,19 +694,24 @@ async function lookAt(channel, task) {
   if (pr.state === 'OPEN' && rec.mergedHead === pr.headRefOid) { rec.why = 'Merged, but GitHub still shows the PR open.'; rec.act = 'wait'; return; }
   if (plan.bodyBack(rec, pr)) { rec.emptyBodyTold = false; save(); }
   if (await noCheck(channel, task, rec, pr)) return;
+  await settleUpdate(channel, task, rec, pr);
   const v = latest(rec);
   let d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)), pr.headRefOid, dev);
-  if (d.act === 'merge') {
+  if (d.act === 'merge' || d.act === 'update') {
     const ex = await exhibitOf(task, pr);
     if (ex !== undefined) d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, ex, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)), pr.headRefOid, dev);
   }
+  if (d.cond === 'ci-pending' && rec.updatedHead === pr.headRefOid) d = { ...d, why: 'Waiting for CI on the update with ' + plan.baseOf(task) + '.' };
+  releaseUpdateTurn(channel, task, d);
   if (d.act === 'wait' && reviews.selfReviewOverdue(channel, task.pr, pr.headRefOid)) {
     handOver(channel, task, rec, 'Its Dev has not run the code-review on its own diff in ' + Math.round(selfReview.HAND_OVER_MS / 60000) + ' minutes since the PR\'s head ' + pr.headRefOid.slice(0, 7) + ', so no review of PR ' + number(task.pr) + ' starts. Ask it to run mattpocock-skills:code-review. The task comes back by itself once it does.', 'no-self-review', pr.headRefOid);
     return;
   }
   if (d.act === 'person' && d.cond === 'review-not-on-head' && await headMoved(task, pr)) { rec.act = 'wait'; rec.why = 'The PR\'s head moved while Autopilot looked, so it looks again.'; save(); return; }
+  d = plan.newsBack(d, { devGone: !dev || dev.exited, news: !!(task.reviews && task.reviews.pending) });
   rec.why = d.why; rec.act = d.act;
-  if (task.bringBack && !(d.act === 'bring-back' && d.for === 'fix')) { delete task.bringBack; tasks.save(); }
+  if (task.needsDev && d.act !== 'bring-back') { delete task.needsDev; tasks.save(); }
+  if (task.bringBack && !(d.act === 'bring-back' && ['fix', 'news'].includes(d.for))) { delete task.bringBack; tasks.save(); }
   if (d.act === 'wait') rec.why = reviews.deskLine(channel, task.pr) || rec.why;
   rec.why = workflowPush.reasonFor(channel, task.id, rec.why);
   if (d.act === 'done') markDone(channel, task);
@@ -704,6 +728,7 @@ async function lookAt(channel, task) {
     if (done.state === 'moved') { rec.why = done.why; return; }
     if (done.state === 'merged' && !done.said) note(channel, 'Merged PR ' + number(task.pr) + ' (' + (task.ticket || task.title) + '): ' + d.why);
   } else if (d.cond === 'body-empty') tellEmptyBody(channel, task, rec, pr);
+  else if (d.act === 'update') await updateWithMain(channel, task, rec, pr, dev);
   else if (d.act === 'conflict') await askToMergeMain(channel, task, rec, pr, dev);
   else if (d.act === 'bring-back') await bringBack(channel, task, rec, d, d.for === 'fix' ? v.commit : pr.headRefOid, pr);
   else if (d.act === 'person' && d.reason === 'protected-file') {
@@ -730,13 +755,45 @@ async function lastChecks(channel, task, rec, pr, files, byPerson): Promise<{ co
   const again = await ghDoor.pr(task.pr, task.repo, { fresh: true, reserve: true }).catch((e) => ({ failed: e.message }));
   if (again.failed) return no('gh-unreadable', 'Ready to merge, but gh could not read the PR again just before: ' + again.failed, { act: 'wait' });
   const lastEx = await exhibitOf(task, again);
+  const updating = updateTurn(channel, task);
+  if (updating) return no('update-turn', 'PR ' + number(updating) + ' is updating with ' + plan.baseOf(task) + ' first, so ' + plan.baseOf(task) + ' holds still for each of them and this PR merges after it.', { act: 'wait' });
   const last = mergeTest(channel, task, rec, (x, gone) => decideFor(byPerson, again, files, x, gone, lastEx, channel, task, rec), again.headRefOid);
-  if (last.act !== 'merge') return no(last.cond || 'not-ready', last.why, { act: last.act });
+  if (last.act !== 'merge') return no(last.cond || 'not-ready', last.why, { act: last.act === 'update' ? 'wait' : last.act });
   return null;
 }
 const decideFor = (byPerson, pr, files, v, gone, exhibit, channel, task, rec) => (byPerson
   ? plan.forReviewed(pr, v, roundsOf(rec), MAX_ROUNDS(), gone, exhibit, reviews.noReview(channel, task.pr), plan.baseOf(task))
   : plan.forPr(pr, files, v, roundsOf(rec), MAX_ROUNDS(), gone, exhibit, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)));
+const updateTurn = (channel, task) => plan.updateTurnOf({ updating: chOf(channel).updating, me: task.pr, open: tasks.list(channel).filter((x) => open(channel, x)).map((x) => x.pr) });
+function releaseUpdateTurn(channel, task, d) {
+  const c = chOf(channel);
+  if (c.updating === task.pr && !['merge', 'update'].includes(d.act) && !(d.act === 'wait' && d.cond === 'ci-pending')) { c.updating = null; save(); }
+}
+async function settleUpdate(channel, task, rec, pr) {
+  if (!rec.updateFrom || pr.headRefOid === rec.updateFrom) return;
+  const from = rec.updateFrom, m = task.pr.match(/github\.com\/([\w.-]+\/[\w.-]+)\/pull\//);
+  rec.updateFrom = null;
+  let parents = [];
+  try { parents = JSON.parse(await gh(['api', 'repos/' + m[1] + '/commits/' + pr.headRefOid, '--jq', '[.parents[].sha]'], task.repo)); } catch (e) { parents = []; }
+  if (parents.length === 2 && parents[0] === from && reviews.coverUpdate(channel, task.pr, from, pr.headRefOid)) rec.updatedHead = pr.headRefOid;
+  save();
+}
+async function updateWithMain(channel, task, rec, pr, dev) {
+  const c = chOf(channel), turn = updateTurn(channel, task), base = plan.baseOf(task);
+  rec.act = 'wait';
+  if (turn) { rec.why = 'Updating with ' + base + ': PR ' + number(turn) + ' is updating first, so ' + base + ' holds still for each of them.'; return; }
+  if (rec.updateFrom === pr.headRefOid) { rec.why = 'Updating with ' + base + ': waiting for GitHub to push the merge of ' + base + '.'; return; }
+  const m = task.pr.match(/github\.com\/([\w.-]+\/[\w.-]+)\/pull\//);
+  c.updating = task.pr; rec.updateFrom = pr.headRefOid; rec.why = 'Updating with ' + base + '.'; save();
+  try { await gh(['api', 'repos/' + m[1] + '/pulls/' + number(task.pr).slice(1) + '/update-branch', '-X', 'PUT', '-f', 'expected_head_sha=' + pr.headRefOid], task.repo); } catch (e) {
+    rec.updateFrom = null; c.updating = null; save();
+    const why = mainMerge.refusal(e.message);
+    if (why.kind === 'conflict') { await askToMergeMain(channel, task, rec, { ...pr, mergeStateStatus: 'DIRTY' }, dev); return; }
+    if (why.kind === 'moved') { rec.why = 'The PR changed as it was about to update with ' + base + ', so it gets a look first.'; return; }
+    if (why.kind === 'workflow') { handOver(channel, task, rec, 'GitHub refused to update PR ' + number(task.pr) + ' with ' + base + ': ' + base + '\'s new commits change a workflow file, which the App may not push (' + oneLine(e.message, 200) + '). Merge ' + base + ' into it yourself.', 'update-workflow', pr.headRefOid); return; }
+    handOver(channel, task, rec, 'gh could not update PR ' + number(task.pr) + ' with ' + base + ': ' + oneLine(e.message, 200), 'update-failed', pr.headRefOid);
+  }
+}
 async function mergeNow(channel, task, rec, head, by) {
   try { await gh(['pr', 'merge', task.pr, '--merge', '--match-head-commit', head], task.repo); } catch (e) {
     const now = await ghDoor.pr(task.pr, task.repo, { fresh: true, reserve: true }).catch(() => null);
@@ -860,15 +917,42 @@ function tellAgain(channel, task, rec, d) {
   delivery.save(channel, { key: FIXBACK_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
     text: 'Your PR ' + task.pr + ' was reviewed at ' + v.commit.slice(0, 7) + ', and the review says fix: ' + url + '. ' + prComments.FIX + ' Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' });
 }
+const RELAY = 'the relay';
+const RESTART_KEY = (task) => 'autopilot-dev-restart ' + task.pr;
+function restarted(channel, task, rec, reason) {
+  rec.devRestarts = (rec.devRestarts || []).concat({ reason: oneLine(reason, 300), at: new Date().toISOString() }); save();
+  const v = latest(rec), w = task.owner && terminal.find(channel, task.owner.terminal);
+  if (w) delivery.save(channel, { key: RESTART_KEY(task), terminal: w.id, sessionId: w.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text: devGone.restartText({ pr: task.pr, review: v && postOf(channel, v) || null, reason, n: rec.devRestarts.length }) + ' Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' });
+  jams.record(channel, { kind: 'dev-idle', ticket: task.ticket || undefined, pr: task.pr, fix: oneLine('Brought the Dev back for the ' + (rec.devRestarts.length === 1 ? 'first' : 'second') + ' restart: ' + reason, 200), by: 'the relay', worker: 'autopilot' });
+}
+function restartStalled(channel, task, rec, reason) {
+  if (devGone.step({ pr: true, commits: null, dirty: null, restarts: rec.devRestarts || [] }).act !== 'bring-back') return false;
+  const [status, out] = tasks.resume(channel, task, {}, ctx, BY);
+  if (status < 400) { restarted(channel, task, rec, reason); note(channel, (task.ticket || 'Task ' + task.id) + ': its Dev was gone and nothing moved, so Autopilot brought it back.'); return true; }
+  if (!WAITS_FOR_ROOM.includes(out.error)) return false;
+  task.bringBack = Object.assign(task.bringBack || { at: Date.now() }, { why: out.message, error: out.error }); tasks.save();
+  return true;
+}
 const NEWS_BACKS = 3;
+function bringBackHanded(channel, task) {
+  const rec = task.pr && chOf(channel).prs[task.pr];
+  if (!rec || task.state !== 'waiting_on_you' || handedReasonFor(channel, task) !== 'news-untold') return [409, { ok: false, error: 'not_handed', message: 'This task was not handed over for review news its Dev never heard.' }];
+  const out = tasks.resume(channel, task, {}, ctx, RELAY);
+  if (out[0] >= 400) return out;
+  giveBack(channel, task, rec, 'its Dev was brought back for the review news it was never told');
+  return [200, { ok: true }];
+}
 async function bringBack(channel, task, rec, d, commit, pr) {
-  const giveUp = (c, t, r, why, reason, head) => (mineTask(t) ? handOver(c, t, r, why, reason, head) : (r.act = 'wait', r.why = why, save()));
+  const giveUp = (c, t, r, why, reason, head) => { delete t.needsDev; return mineTask(t) ? handOver(c, t, r, why, reason, head) : (r.act = 'wait', r.why = why, save()); };
   const name = task.ticket || 'Task ' + task.id, what = { fix: 'the fixes the last review asks for', news: 'review news it was never told', red: 'the failed check' }[d.for] || 'a merge of ' + plan.baseOf(task);
   const step = ' Press Bring back on its task, then move its card back to Autopilot.';
+  if (!task.needsDev) { task.needsDev = { at: Date.now(), for: d.for }; tasks.save(); }
   const key = d.for + ' ' + commit + (d.for === 'news' && task.reviews && task.reviews.newest ? ' ' + task.reviews.newest : '');
   const perHead = rec.newsBacks && rec.newsBacks.head === commit ? rec.newsBacks.n : 0;
   if (d.for === 'news' && perHead >= NEWS_BACKS && rec.broughtBack !== key) { giveUp(channel, task, rec, 'Its Dev was brought back ' + NEWS_BACKS + ' times for ' + what + ' at ' + commit.slice(0, 7) + ', and is not running again.' + step, 'dev-gone', commit); return; }
-  if (rec.broughtBack === key) { giveUp(channel, task, rec, 'Its Dev was brought back once for ' + what + ' at ' + commit.slice(0, 7) + ', and is not running again.' + step, 'dev-gone', commit); return; }
+  const again = rec.broughtBack === key ? 'Its Dev was brought back for ' + what + ' at ' + commit.slice(0, 7) + ', and ended again' : null;
+  if (again && !mineTask(task)) { giveUp(channel, task, rec, 'Its Dev was brought back once for ' + what + ' at ' + commit.slice(0, 7) + ', and is not running again.' + step, 'dev-gone', commit); return; }
+  if (again && devGone.step({ pr: true, commits: null, dirty: null, restarts: rec.devRestarts || [] }).act === 'hand-over') { giveUp(channel, task, rec, devGone.handOverWhy(rec.devRestarts, again) + step, 'dev-gone', commit); return; }
   if (d.for === 'conflict' && await askToMergeMain(channel, task, rec, pr, terminal.find(channel, task.owner && task.owner.terminal))) return;
   const [status, out] = tasks.resume(channel, task, {}, ctx, BY);
   if (status < 400) {
@@ -876,12 +960,13 @@ async function bringBack(channel, task, rec, d, commit, pr) {
     if (d.for === 'news') rec.newsBacks = { head: commit, n: perHead + 1 };
     rec.act = 'wait'; rec.why = 'Autopilot brought its Dev back for ' + what + '.'; save();
     tellAgain(channel, task, rec, d);
+    if (again) restarted(channel, task, rec, again);
     note(channel, name + ': its Dev was not running, so Autopilot brought it back for ' + what + '.');
     return;
   }
   if (WAITS_FOR_ROOM.includes(out.error)) {
     rec.act = 'wait'; rec.why = 'Its Dev is not running, and Autopilot brings it back for ' + what + ' once it can: ' + out.message;
-    if (d.for === 'fix') { task.bringBack = Object.assign(task.bringBack || { at: Date.now() }, { why: out.message, error: out.error }); tasks.save(); }
+    if (['fix', 'news'].includes(d.for)) { task.bringBack = Object.assign(task.bringBack || { at: Date.now() }, { why: out.message, error: out.error }); tasks.save(); }
     return;
   }
   giveUp(channel, task, rec, 'Its Dev is not running, and Autopilot could not bring it back for ' + what + ': ' + out.message + step, 'dev-gone', commit);
@@ -890,6 +975,7 @@ function counted(channel, task, rec, head, by = BY) {
   const c = chOf(channel), run = runOf(channel, task);
   rec.mergedHead = head; c.merged++;
   if (c.apiTurn === task.pr) c.apiTurn = null;
+  if (c.updating === task.pr) c.updating = null;
   if (rec.apiFiles) { c.apiHeads = withHead(c.apiHeads, c.apiSeq || 0, head); c.apiSeq = (c.apiSeq || 0) + 1; }
   if (run) runs.merged(run, Date.now(), by);
   for (const fn of hooks.roomMerged.fns) { try { fn(channel, task, by); } catch (e) { console.error('A room merge callback failed: ' + e.message); } }
@@ -948,7 +1034,7 @@ async function mergedYet(channel, task) {
   if (pr.state === 'MERGED') markDone(channel, task);
 }
 function handOver(channel, task, rec, why, reason, head?, main?, stop?) {
-  if (task.bringBack) { delete task.bringBack; tasks.save(); }
+  if (task.bringBack || task.needsDev) { delete task.bringBack; delete task.needsDev; tasks.save(); }
   const again = plan.handedAgain(rec.lastHanded, { reason, head: head || null, main: main || null });
   rec.lastHanded = { reason, head: head || null, main: main || null };
   if (again) {
@@ -971,6 +1057,7 @@ function pullMain(channel) {
   update.run(ctx).then(([status, out]) => { if (status >= 400 || out.restart === false) note(channel, (status >= 400 ? 'Could not pull main into the relay\'s folder: ' : '') + out.message); })
     .catch((e) => note(channel, 'Could not pull main into the relay\'s folder: ' + e.message));
 }
+const loadOf = (channel) => finishFirst.load(tasks.building(channel), tasks.list(channel).filter((t) => !tasks.counted(channel, t)));
 async function maybeStart(channel) {
   const c = chOf(channel);
   for (const said of pmCheck.takeHeld(channel)) note(channel, said);
@@ -990,7 +1077,13 @@ async function maybeStart(channel) {
   if (/^Autopilot merged \d+ PRs? today, its limit\./.test(c.idle || '')) { c.idle = null; save(); }
   const owed = owedFirst.oldest(tasks.list(channel).filter((t) => open(channel, t)));
   if (owed) { c.idle = 'Waiting to bring back the Dev of ' + (owed.ticket || 'task ' + owed.id) + ' for fixes first: ' + owed.bringBack.why; return; }
-  if (tasks.list(channel).filter((t) => open(channel, t)).length >= AT_ONCE()) return;
+  const openTasks = tasks.list(channel).filter((t) => open(channel, t));
+  if (openTasks.length >= AT_ONCE()) {
+    const name = (t) => (t.ticket || 'task ' + t.id) + (workflowPush.waits(channel, t.id) ? ' (waits for the person to push)' : '');
+    const why = 'Tickets at once is full: ' + openTasks.length + ' open ' + (openTasks.length === 1 ? 'task holds' : 'tasks hold') + ' the ' + AT_ONCE() + ' ' + (AT_ONCE() === 1 ? 'slot' : 'slots') + ' (' + openTasks.map(name).join(', ') + '). A task that waits for the person or is done frees one.';
+    if (c.idle !== why) { c.idle = why; note(channel, why); }
+    return;
+  }
   const held = tickets.heldWhy(channel);
   if (held) { c.idle = held; return; }
   starting = true;
@@ -1010,12 +1103,20 @@ async function maybeStart(channel) {
       c.idle = 'Main is red; starting ' + next.id + ', which fixes it';
     }
     const waitWip = (message) => { c.idle = 'Waiting for room under the WIP limit: ' + message; };
-    const building = tasks.building(channel);
-    if (building >= tasks.wipLimit()) { waitWip(building + (building === 1 ? ' task is' : ' tasks are') + ' being built, and the limit is ' + tasks.wipLimit() + '.'); return; }
+    const building = loadOf(channel);
+    if (building >= tasks.wipLimit()) { waitWip(building + (building === 1 ? ' task is' : ' tasks are') + ' being built' + (building > tasks.building(channel) ? ' or waiting for a Dev' : '') + ', and the limit is ' + tasks.wipLimit() + '.'); return; }
     const queued = reviews.waiting(channel).concat(reviews.startingOf(channel));
     if (queued.length) { c.idle = 'Waiting for the review of PR ' + number(queued[0]) + ' to start: it goes first.'; return; }
     const check = pmCheck.consult(channel, next, all);
     if (check.wait) { c.idle = check.wait; return; }
+    if (check.hold) {
+      const held = await tickets.holdByRelay(channel, next, check.hold);
+      if (!held.ok) { pmCheck.holdFailed(channel, next.id); c.idle = 'The relay could not hold ' + next.id + ' (' + check.hold.answer + '), so the PM checks it.'; return; }
+      pmCheck.heldByCode(channel, next.id);
+      c.idle = null;
+      note(channel, next.id + ' is held and does not start: ' + check.hold.why + (held.did === 'carried out' ? ' PM trust is Close and merge, so the relay carried it out.' : ' A proposal waits for the person.'));
+      return;
+    }
     if (check.first) { c.idle = null; note(channel, check.said); return; }
     if (check.said) note(channel, check.said);
     const wasWaiting = /^Waiting for a free desk/.test(c.idle || '');
@@ -1023,7 +1124,9 @@ async function maybeStart(channel) {
     let [status, out] = await tickets.startBy(channel, next, BY, ctx);
     let why = null;
     if (out.error === 'full') {
-      why = await freeADesk(channel);
+      const step = await finishFirst.atFullFloor(tasks.list(channel), next.id, () => freeADesk(channel), () => tasks.save());
+      if (step.idle) { c.idle = step.idle; return; }
+      why = step.why;
       if (!why) { [status, out] = await tickets.startBy(channel, next, BY, ctx); why = 'a desk was freed, but another session took it first'; }
     }
     if (out.error === 'wip_limit') { waitWip(out.message); return; }
@@ -1107,7 +1210,8 @@ function stalled(channel) {
     const why = onMain ? nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now()).replace(/^./, (x) => x.toUpperCase()) + '.' : (rec || task.pr ? plan.nothingMoved(Math.round(STALL_MS() / 60000), rec && rec.why) : 'Nothing moved it for ' + Math.round(STALL_MS() / 60000) + ' minutes: ' + nudge.noPrWhy(channel, chOf(channel), task, dev, Date.now()) + '.') + idleWhy;
     const c = chOf(channel);
     (c.stuck || (c.stuck = {}))[task.id] = { stall: true, onMain, forReview: !!task.pr && why.includes('(' + plan.WAITS_FOR_REVIEW + ')'), sessionId: dev ? dev.sessionId : null, from: task.state, pr: task.pr || null, at: new Date().toISOString() };
-    if (rec) handOver(channel, task, rec, why, 'stalled', undefined, undefined, stopOf(dev));
+    if (rec && task.pr && !dev && restartStalled(channel, task, rec, 'Its Dev was gone and ' + why.charAt(0).toLowerCase() + why.slice(1))) continue;
+    if (rec) handOver(channel, task, rec, rec.devRestarts && rec.devRestarts.length && task.pr && !dev ? devGone.handOverWhy(rec.devRestarts, why) : why, 'stalled', undefined, undefined, stopOf(dev));
     else { handRun(channel, task, 'stalled', stopOf(dev)); tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why); }
   }
 }
@@ -1116,11 +1220,31 @@ const MAX_REVIVES = 2;
 const REVIVE_EXPIRES_MS = 12 * 60 * 60 * 1000;
 const REVIVE_KEY = (task) => 'autopilot-revive ' + task.id;
 const REVIVE_TEXT = 'Your session ended before you opened a PR, and Autopilot brought you back. Go on with your task from where you stopped. If the work is already on main, do not open a PR: run ticket.ts not-needed with the commit that did it.';
+const worked = new Map();
+const lookedAt = new Set();
+async function startOver(channel, task, own) {
+  if (lookedAt.has(own)) return;
+  lookedAt.add(own);
+  try {
+    const c = chOf(channel), fresh = (c.freshStarts || (c.freshStarts = {}))[task.ticket] || 0;
+    const facts = task.ticket ? await tasks.workDone(task) : { commits: null, dirty: null };
+    if (devGone.step({ pr: false, ...facts, restarts: [], fresh }).act !== 'ready') { worked.set(own, 'work'); return; }
+    worked.set(own, 'ready');
+    const [status, out]: any = await tasks.discard(channel, task);
+    if (status >= 400) { worked.set(own, 'work'); note(channel, (task.ticket || 'Task ' + task.id) + ': could not start over: ' + out.message); return; }
+    c.freshStarts[task.ticket] = fresh + 1; worked.delete(own);
+    jams.record(channel, { kind: 'dev-idle', ticket: task.ticket, fix: 'Its Dev ended with no commit and no PR, so the ticket went back to Ready, first of its priority, and the task ended.', by: 'the relay', worker: 'autopilot' });
+    note(channel, task.ticket + ': its Dev ended with no work, so Autopilot put the ticket back in Ready to start again.');
+  } catch (e) { worked.set(own, 'work'); } finally { lookedAt.delete(own); }
+}
 function reviveDev(channel, task, dev) {
   const c = chOf(channel), revived = c.revived || (c.revived = {});
   if (task.pr) { if (revived[task.id]) { delete revived[task.id]; save(); } return false; }
   if (dev || task.bringBack || task.devStopped || !BUILDING.includes(task.state)) return false;
   const name = task.ticket || 'Task ' + task.id;
+  const own = channel + ' ' + task.id;
+  if (!worked.has(own)) { startOver(channel, task, own); return true; }
+  if (worked.get(own) === 'ready') return true;
   const give = (why) => {
     delete revived[task.id];
     handRun(channel, task, 'dev-gone');
@@ -1230,9 +1354,9 @@ async function handle(req, res, channel, rest, rctx) {
     if (body.on !== undefined && typeof body.on !== 'boolean') { rctx.problem(res, 400, 'bad_param', '"on" is true or false.'); return true; }
     if (body.only !== undefined) {
       const only = Array.isArray(body.only) ? body.only : String(body.only || '').split(/[\s,]+/);
-      const items = only.map((x) => String(x).trim()).filter(Boolean).map((x) => (/^t-\d{1,6}$/i.test(x) ? x.toUpperCase() : x.toLowerCase()));
-      if (items.some((x) => !/^T-\d{1,6}$/.test(x) && !/^[a-z][a-z0-9-]{0,23}$/.test(x))) { rctx.problem(res, 400, 'bad_param', '"only" lists ticket ids like T-12 and labels like flaky.'); return true; }
-      c.only = items.length ? [...new Set(items)] : null;
+      const { items, unknown } = plan.onlyItems(only, await tickets.listAll(channel));
+      if (unknown.length) { rctx.problem(res, 400, 'bad_value', 'The ticket store has no ticket ' + unknown.map((x) => oneLine(x)).join(', ') + '. "only" lists ticket ids the store knows and lowercase labels like flaky.'); return true; }
+      c.only = items.length ? items : null;
     }
     if (body.on !== undefined && body.on !== c.on) {
       c.on = body.on;
@@ -1255,7 +1379,7 @@ function decideFix(channel, task, by) {
   if (!task || !task.pr || task.state === 'done') return [409, { ok: false, error: 'no_pr', message: 'Only a task with an open PR has a push hold to lift.' }];
   if (!v || v.kind !== 'merge' || !v.commit) return [409, { ok: false, error: 'no_merge_verdict', message: 'The latest posted verdict on PR ' + number(task.pr) + ' does not say merge, so there is no push hold to lift.' }];
   const keep = handedReasonOf(rec) === 'protected-file';
-  const who = by === 'you' ? 'You' : 'The Lead', held = handedReasonOf(rec) === 'dev-says-bug' ? (String(rec.handedOver || '').match(HELD_URL) || [])[0] : null;
+  const who = by === 'you' ? 'You' : by === RELAY ? 'The relay' : 'The Lead', held = handedReasonOf(rec) === 'dev-says-bug' ? (String(rec.handedOver || '').match(HELD_URL) || [])[0] : null;
   rec.verdicts.push({ kind: 'fix', commit: v.commit, by, sessionId: null, at: new Date().toISOString(), posted: 'decided by ' + by });
   if (!keep) dropHandOver(rec);
   rec.roundsFrom = postedOf(rec).length; rec.act = 'wait'; rec.why = null;
@@ -1268,7 +1392,7 @@ function decideFix(channel, task, by) {
   if (keep || task.state === 'changes_requested') tasks.record(task, { type: 'note', note: why }); else tasks.setState(channel, task, 'changes_requested', by, why);
   tasks.save();
   delivery.save(channel, { key: 'autopilot-fix ' + task.pr, terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
-    text: (by === 'you' ? 'The person' : 'The Lead') + ' decided that a finding on your PR ' + task.pr + ' must be fixed in this PR' + (held ? ', as you said in ' + oneLine(held, 200) : '') + '. Fix it, run the tests, and push. The push hold is lifted.' + after });
+    text: (by === 'you' ? 'The person' : by === RELAY ? 'The relay' : 'The Lead') + ' decided that a finding on your PR ' + task.pr + ' must be fixed in this PR' + (held ? ', as you said in ' + oneLine(held, 200) : '') + '. Fix it, run the tests, and push. The push hold is lifted.' + after });
   note(channel, (task.ticket || 'Task ' + task.id) + ': ' + why + ' The push hold is lifted.');
   return [200, { ok: true, pr: task.pr, task: task.id, commit: v.commit, message: why + ' The push hold is lifted, and its Dev is told to fix it.' + after }];
 }
@@ -1285,7 +1409,7 @@ function tellRedCi(channel, task) {
   const lift = pushHold.untoldLift(task);
   if (!lift) return;
   delivery.save(channel, { key: 'red-ci-lift ' + task.pr, terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text: pushHold.RED_CI_TEXT + ' PR: ' + task.pr });
-  if (!jams.record(channel, { kind: 'push-hold-red-ci', ticket: task.ticket || undefined, pr: task.pr, since: lift.at, fix: 'CI went red after a merge verdict, so the push hold was lifted for the fix.', by: 'the relay' })) return;
+  if (!jams.record(channel, { kind: 'push-hold-red-ci', ticket: task.ticket || undefined, pr: task.pr, since: lift.at, fix: 'CI went red after a merge verdict, so the push hold was lifted for the fix.', by: 'the relay', worker: 'autopilot' })) return;
   pushHold.markLiftTold(task);
 }
 function logRefusals() {
@@ -1295,7 +1419,7 @@ function logRefusals() {
       let got;
       try { got = pushHold.refusalsOf(task); } catch (e) { continue; }
       if (got.list.length <= got.seen) continue;
-      const logged = got.list.slice(got.seen).filter((x) => !x.allowed).every((r) => jams.record(channel, { kind: 'push-refused', ticket: task.ticket || undefined, pr: task.pr, since: r.at, fix: oneLine('Push refused: ' + r.why, 200), by: 'the relay' }));
+      const logged = got.list.slice(got.seen).filter((x) => !x.allowed).every((r) => jams.record(channel, { kind: 'push-refused', ticket: task.ticket || undefined, pr: task.pr, since: r.at, fix: oneLine('Push refused: ' + r.why, 200), by: 'the relay', worker: 'autopilot' }));
       if (!logged) continue;
       try { pushHold.markSeen(task, got.list.length); } catch (e) { if (ctx) ctx.log('Could not note the refused pushes of ' + task.worktree + ': ' + e.message); }
     }
@@ -1368,7 +1492,7 @@ async function wouldStart(channel) {
   const c = store[channel];
   if (pause.isPaused() || update.restarting() || update.waiting() || tasks.busy()) return null;
   if (c && c.day === today() && c.merged >= MAX_MERGES_A_DAY()) return null;
-  if (tickets.heldWhy(channel) || tasks.building(channel) >= tasks.wipLimit()) return null;
+  if (tickets.heldWhy(channel) || loadOf(channel) >= tasks.wipLimit()) return null;
   const all = await tickets.listAll(channel);
   const hasTask = (t) => !!tasks.ofTicket(channel, t);
   let next = plan.nextTicket(all, hasTask, null, null);
@@ -1403,4 +1527,4 @@ async function wouldMerge(channel) {
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { look, bringBackLate, HAND_BACK, handedReasonFor, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { look, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
