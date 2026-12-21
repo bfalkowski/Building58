@@ -195,4 +195,4 @@ function main() {
   }
 }
 if (import.meta.main) main();
-export { checkLine, tracked };
+export { checkLine, tracked, FILES };
