@@ -1,0 +1,7 @@
+# False alarms in old commits that the --history scan finds (.githooks/check-secrets.js). One line each: the first 10
+# characters of the commit, a space, file:line.
+# The 4 below hold a pattern or a made-up test value, not a key (relay/about.js, relay/test/about.test.js).
+180374d82d relay/about.js:108
+0c362a494c relay/about.js:137
+0c362a494c relay/test/about.test.js:44
+0c362a494c relay/test/about.test.js:103

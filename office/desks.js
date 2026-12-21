@@ -57,5 +57,5 @@
   }
   allBtn.addEventListener('click', () => stop({ all: true }, 'every desk that is safe to stop'));
   window.addEventListener('office:stop-desk', (ev) => { const d = desks[ev.detail]; if (d) stop({ who: ev.detail }, d.name); });
-  poll(); setInterval(poll, 3000);
+  poll(); window.pollEvery(poll, 3000);
 })();

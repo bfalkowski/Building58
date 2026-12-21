@@ -42,8 +42,10 @@ test('with Use lessons on, the Dev brief grows by no more than the lessons budge
   const off = withLessons(false, () => Buffer.byteLength(tasks.briefing(widest).rules));
   for (let i = 0; i < 40; i++) lessons.add({ text: 'A title of the longest kind filler lesson ' + i + ' that fills the block up to its limit.' }, false);
   const on = withLessons(true, () => tasks.briefing(widest).rules);
-  const block = on.slice(on.indexOf(' Lessons: mistakes'), on.indexOf(' If the change touches a file under .github/workflows')).length;
-  assert.ok(Buffer.byteLength(on) <= off + lessonBytes(), 'The Dev brief with lessons is ' + Buffer.byteLength(on) + ' bytes, over ' + off + ' plus the ' + lessonBytes() + ' byte lessons budget.');
+  const block = on.slice(on.indexOf(' Lessons: mistakes'), on.indexOf(' At the end of your ticket, before you stop')).length;
+  const ask = withLessons(true, () => Buffer.byteLength(lessons.reportAsk('dev')));
+  assert.ok(ask > 0, 'The Dev brief asks for a report of mistakes while lessons are on (ticket 1351).');
+  assert.ok(Buffer.byteLength(on) <= off + lessonBytes() + ask, 'The Dev brief with lessons is ' + Buffer.byteLength(on) + ' bytes, over ' + off + ' plus the ' + lessonBytes() + ' byte lessons budget and the ' + ask + ' byte report ask.');
   assert.ok(block > 0 && block <= lessonBytes(), 'The block is ' + block + ' bytes.');
 });
 
@@ -84,4 +86,9 @@ test('the Dev brief says at the start that a change to the baked room needs a ba
 test('the Dev brief says to run only the browser tests of the files it changed, by name, and leave the whole browser suite to CI (T-1226)', () => {
   const brief = tasks.briefing(widest).rules;
   assert.match(brief, /Run only the browser test files you changed; CI runs the rest\./);
+});
+
+test('the Dev brief says what to do when docs/openapi.json conflicts (ticket 1146)', () => {
+  const brief = withLessons(false, () => tasks.briefing(widest).rules);
+  assert.ok(brief.includes('After a merge of main that touched docs/openapi.json, take either side if it conflicts, then run bun run openapi and commit the result.'));
 });

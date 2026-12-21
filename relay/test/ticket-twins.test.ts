@@ -68,8 +68,8 @@ test('filing warns about likely duplicates and still files, through the relay an
   const worker = (await R.call('POST', '/terminals', { cwd: repo })).body;
   const token = await H.until(() => { try { return H.sessionToken(worker.sessionId); } catch (e) { return null; } }, 'the session');
   const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token };
-  const out = execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.ts'), 'create', 'The github store test hangs', '--body', 'tickets.test.ts never ends.', '--priority', 'normal', '--kind', 'bug'], { env, encoding: 'utf8' });
-  assert.match(out, /^Filed: \S+ {2}The github store test hangs/);
+  const out = execFileSync(process.execPath, [path.join(H.ROOT, 'relay', 'ticket.ts'), 'create', 'Github store hangs, never ends', '--body', 'tickets.test.ts never ends.', '--priority', 'normal', '--kind', 'bug'], { env, encoding: 'utf8' });
+  assert.match(out, /^Filed: \S+ {2}Github store hangs, never ends/);
   assert.match(out, new RegExp('Likely duplicates? of open tickets:\\n  ' + first.id + ' {2}tickets\\.test\\.ts hangs on the github store {2}\\(ready\\)'));
   assert.match(out, /@Lead/, 'says how to stop it: ask the Lead to reject one');
   assert.match(out, /its own ticket channel/, 'names the channel a session has');

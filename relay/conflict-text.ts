@@ -5,7 +5,7 @@ import { execFile } from 'child_process';
 
 const git = (cwd: string, args: string[]): Promise<string> => new Promise((resolve, reject) => execFile('git', ['-C', cwd].concat(args), { timeout: 20000 }, (e, out) => (e ? reject(e) : resolve(String(out)))));
 
-const STEPS = (base = 'main') => 'Do these steps and push nothing else: 1. git fetch origin 2. git merge origin/' + base + ' 3. fix the files GitHub names as conflicting, keeping both sides of each conflict 4. run the suite in the foreground, not in the background 5. push the merge with a plain git push. Not fixes for the review\'s follow-up findings.';
+const STEPS = (base = 'main') => 'Do these steps and push nothing else: 1. git fetch origin 2. git merge origin/' + base + ' 3. fix the files GitHub names as conflicting, keeping both sides of each conflict (if docs/openapi.json conflicts, take either side, then run bun run openapi and commit the result) 4. run the suite in the foreground, not in the background 5. push the merge with a plain git push. Not fixes for the review\'s follow-up findings.';
 
 const first = (pr, base = 'main') => 'Your PR ' + pr + ' conflicts with ' + base + ', so it gets no review until the conflict is gone. ' + STEPS(base);
 const again = (pr, head, files, base = 'main') => 'Your PR ' + pr + ' still conflicts with ' + base + ' at ' + head.slice(0, 7) + ' after your push.' + (files.length ? ' The conflicting files are: ' + files.join(', ') + '.' : '') + ' ' + STEPS(base);

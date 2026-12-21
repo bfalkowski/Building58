@@ -99,6 +99,9 @@ test('a check that fails on three commits in a row is a note, and a pass starts 
   await seen('3'.repeat(40), 0, 'ABSENT');
   await seen('4'.repeat(40), 1);
   assert.strictEqual((await notes()).length, 1, 'a check absent from a commit that has other checks starts the count again');
+  await seen('6'.repeat(40), 2);
+  await seen('7'.repeat(40), 0, 'NEUTRAL');
+  assert.strictEqual(await commits(), 0, 'a neutral check passes, so the failed commits are forgotten');
 });
 
 test('an item clears when the stall clears, and a stall that comes back is a new item, never a ticket', async (t) => {
@@ -134,4 +137,22 @@ test('an alert ticket an older watch left in Triage is closed once, with a note 
   const looks = (await call('GET', '/manager')).body.looks;
   await until(async () => (await call('GET', '/manager')).body.looks >= looks + 2, 'two more looks');
   assert.strictEqual((await byId())['T-1'].notes.length, closed['T-1'].notes.length, 'closed once');
+});
+
+test('worker controls: a stopped Dev on a task in Waiting on you holds no slot and is not noted, and the same stopped Dev on the task back in Building is noted once, with no ticket', async (t) => {
+  const R = await relay({ RELAY_MANAGER_WATCH_SECONDS: '1', RELAY_MANAGER_BUILDING_MS: '3600000000', RELAY_MANAGER_SLOT_MS: '100', RELAY_MANAGER_BRIEF_MS: '3600000' }), { call } = R, repo = makeRepo(R.home);
+  t.after(R.stop);
+  const notes = async () => (await call('GET', '/manager')).body.notes;
+  const ticket = (await call('POST', '/tickets', { title: 'Make a.txt say hello', body: 'Change a.txt.', repo })).body.ticket;
+  const task = (await call('POST', '/tickets/' + ticket.id + '/start', {})).body.task;
+  assert.strictEqual((await call('POST', '/tasks/' + task.id + '/move', { to: 'waiting_on_you' })).status, 200);
+  await call('POST', '/terminals/' + task.worker.terminal + '/stop', {});
+  const looks = (await call('GET', '/manager')).body.looks;
+  await until(async () => (await call('GET', '/manager')).body.looks >= looks + 3, 'three looks');
+  assert.deepStrictEqual(await notes(), [], 'negative: a task that waits on you holds no building slot');
+  assert.strictEqual((await call('POST', '/tasks/' + task.id + '/move', { to: 'building' })).status, 200);
+  const slot = await until(async () => (await notes()).find((n) => n.kind === 'slot'), 'positive: the note about a slot with no Dev');
+  assert.strictEqual(slot.ticket, ticket.id);
+  assert.match(slot.reason, new RegExp(ticket.id + ' holds a building slot with no Dev, for '));
+  assert.deepStrictEqual((await call('GET', '/tickets')).body.tickets.filter((x) => (x.labels || []).includes('manager')), []);
 });

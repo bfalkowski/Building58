@@ -25,7 +25,7 @@ fs.writeFileSync(path.join(repo, 'b'), 'b'); sh('add', 'b'); sh('commit', '-qm',
 const HEAD = sh('rev-parse', 'HEAD');
 const MIN = 60000;
 const minutesAgo = (m) => new Date(Date.now() - m * MIN).toISOString();
-const dev = { id: 'd1', sessionId: 'aaaaaaaa-0001', cwd: repo, role: 'dev', state: 'idle', exited: false };
+const dev = { id: 'd1', task: 't1', sessionId: 'aaaaaaaa-0001', cwd: repo, role: 'dev', state: 'idle', exited: false };
 const heldFor = (m) => ({ [PR]: { count: 0, head: null, first: { from: repo, dev: 'd1', at: 1 }, selfReview: { head: HEAD, at: Date.now() - m * MIN } } });
 const task = () => tasks.list(CH)[0];
 fs.writeFileSync(path.join(dir, 'autopilot.json'), JSON.stringify({ [CH]: { on: true, only: null, day: new Date().toISOString().slice(0, 10), merged: 0, prs: { [PR]: { verdicts: [] } }, notes: [] } }));
@@ -33,6 +33,7 @@ fs.writeFileSync(path.join(dir, 'tasks.json'), JSON.stringify({ [CH]: [{ id: 't1
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const terminal = require('./fake-module.ts').swappable('terminal.ts');
 terminal.find = () => dev;
+terminal.all = () => [dev];
 const autopilot = await import('../autopilot.ts');
 const reviews = await import('../reviews.ts');
 const tasks = await import('../tasks.ts');
@@ -79,6 +80,8 @@ test('30 minutes with no call hands the task over with no-self-review, and Needs
 });
 
 test('a call after the hand-over brings the task back to its review by itself', async () => {
+  write(said(minutesAgo(40)));
+  holdFor(31);
   await autopilot.look(CH);
   assert.strictEqual(task().state, 'waiting_on_you', 'no call yet');
   write(said(minutesAgo(40)), skill(new Date(Date.now() + MIN).toISOString()));
@@ -87,4 +90,26 @@ test('a call after the hand-over brings the task back to its review by itself', 
   const rec = saved();
   assert.deepStrictEqual([rec.handedOver, rec.handedReason], [null, null]);
   assert.match(task().history.pop().note, /^Autopilot: its Dev ran the code-review after the hand-over, so the task is back\.$/);
+});
+
+test('a Dev still inside its 30 minutes keeps the task out of stalled, and the same task with no hold is stalled', async () => {
+  const was = process.env.RELAY_AUTOPILOT_STALL_MS;
+  process.env.RELAY_AUTOPILOT_STALL_MS = '1';
+  try {
+    write(said(minutesAgo(40)));
+    holdFor(29);
+    const rec = reviews.chOf(CH).prs[PR];
+    Object.assign(rec, { count: 1, head: HEAD, first: null });
+    assert.strictEqual(reviews.owes(CH, PR), false, 'nothing else keeps the task out of stalled');
+    assert.strictEqual(reviews.selfReviewWaits(CH, PR), true);
+    for (let i = 0; i < 3; i++) { await autopilot.look(CH); await new Promise((r) => setImmediate(r)); }
+    assert.strictEqual(task().state, 'in_review', 'a task waiting for the Dev\'s call is not stalled');
+    delete rec.selfReview;
+    assert.strictEqual(reviews.selfReviewWaits(CH, PR), false);
+    for (let i = 0; i < 3 && task().state === 'in_review'; i++) { await autopilot.look(CH); await new Promise((r) => setImmediate(r)); }
+    assert.strictEqual(task().state, 'waiting_on_you', 'with no hold the same task is stalled');
+    assert.strictEqual(saved().handedReason, 'stalled');
+  } finally {
+    if (was === undefined) delete process.env.RELAY_AUTOPILOT_STALL_MS; else process.env.RELAY_AUTOPILOT_STALL_MS = was;
+  }
 });

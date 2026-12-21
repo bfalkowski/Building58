@@ -190,3 +190,62 @@ test('a PR red only on a known flake is rerun once, noted, logged, and a second 
     assert.strictEqual(reruns().length, 3);
   });
 });
+
+const BOARD = 'a Board that cannot be read says so in #board-status';
+const BROWSER_LOG = [
+  '# alarm.test.ts (12s, ok)', '# board-first-read.test.ts (33s, FAIL)', '# chat.test.ts (9s, ok)',
+  '(fail) ' + BOARD + ' [30012.40ms]', '# 53 test files, 52 passed, failed: board-first-read.test.ts',
+].join('\n');
+
+test('testsOf reads only the failed file and test of a browser log (run 50260050246), not the passed files', () => {
+  assert.deepStrictEqual(plan.testsOf(BROWSER_LOG), { names: [BOARD], files: ['board-first-read.test.ts'] });
+  const allPassed = '# alarm.test.ts (12s, ok)\n# chat.test.ts (9s, ok)\n# 2 test files, 2 passed\n✔ alarm.test.ts (5ms)\n';
+  assert.deepStrictEqual(plan.testsOf(allPassed), { names: [], files: [] });
+});
+
+test('testsOf still reads a unit job failure as its file and name', () => {
+  assert.deepStrictEqual(plan.testsOf('(pass) fine one here [1ms]\n(fail) ' + TEST + ' [9.1ms]\n    at relay/test/pingpong.test.ts:40:3\n'), { names: [TEST], files: ['pingpong.test.ts'] });
+});
+
+test('a red with no readable failed test files a ticket that says so, with the run link', () => {
+  const mainRed = require('../main-red-plan.ts');
+  const red = { tests: { names: [], files: [] }, url: 'https://github.com/acme/widgets/actions/runs/1', workflow: 'CI', branch: 'main' };
+  const filed = mainRed.filing(red, false);
+  assert.match(filed.title, /the relay could not read which test failed/);
+  assert.match(filed.text, /actions\/runs\/1/);
+  assert.match(mainRed.filing(Object.assign({}, red, { tests: { names: [TEST], files: [] } }), false).title, /^Main is red on /);
+});
+
+test('testsOf reads the prefixed lines of gh run view --log-failed the same way', () => {
+  const real = (l) => 'the office page in a browser\tRun bun run test:browser\t\uFEFF2026-12-18T08:49:16.2814062Z ' + l;
+  const prefixed = (log) => log.split('\n').map(real).join('\n');
+  assert.deepStrictEqual(plan.testsOf(prefixed(BROWSER_LOG)), { names: [BOARD], files: ['board-first-read.test.ts'] });
+  assert.deepStrictEqual(plan.testsOf(prefixed('# alarm.test.ts (12s, ok)\n# chat.test.ts (9s, ok)\n# 2 test files, 2 passed')), { names: [], files: [] });
+});
+
+const NAME = 'a PR red only on a GitHub network failure is rerun once per head';
+const UNIT_LOG = (extra) => [
+  '##[group]relay/test/alarm.test.ts:', '# alarm.test.ts (3s, pass)', '##[endgroup]',
+  '##[group]relay/test/chat.test.ts:', '# chat.test.ts (9s, pass)', '##[endgroup]',
+  '--- relay/test/chat.test.ts in /tmp/controls-test-ONGVrN/repo failed, run 1 of 3:',
+  '##[group]relay/test/network-rerun.test.ts:', '(pass) fine one here [1ms]', extra,
+].filter((l) => l !== undefined).map((l) => 'lint and bun run test\tUNKNOWN STEP\t﻿2026-12-20T16:13:55.8594684Z ' + l).join('\n');
+
+test('testsOf reads only the failed file of a unit log, not group headers or nested run lines (run 50648783308)', () => {
+  const failing = UNIT_LOG('(fail) ' + NAME + ' [30012.40ms]\n    at /home/runner/work/B/B/relay/test/network-rerun.test.ts:40:3');
+  assert.deepStrictEqual(plan.testsOf(failing), { names: [NAME], files: ['network-rerun.test.ts'] });
+  assert.deepStrictEqual(plan.testsOf(UNIT_LOG(undefined)), { names: [], files: [] }, 'a log with no failure names no file');
+});
+
+test('a log that names many files and no test is read as unreadable, so a ticket for the run is filed, not matched to another ticket', () => {
+  const mainRed = require('../main-red-plan.ts');
+  const many = { names: [], files: Array.from({ length: 212 }, (_, i) => 'f' + i + '.test.ts') };
+  assert.deepStrictEqual(plan.readable(many), { names: [], files: [] });
+  assert.deepStrictEqual(plan.readable({ names: [], files: ['a.test.ts'] }), { names: [], files: ['a.test.ts'] }, 'one failing file stays');
+  assert.deepStrictEqual(plan.readable(Object.assign({}, many, { names: [NAME] })).names, [NAME], 'a read name stays');
+  const owner = { id: '1017', status: 'ready', title: 'A check', body: 'f5.test.ts' };
+  const red = { tests: plan.readable(many), url: 'https://github.com/acme/widgets/actions/runs/50648783308', workflow: 'CI', branch: 'main' };
+  assert.strictEqual(mainRed.fixOf([owner], red), null);
+  assert.match(mainRed.filing(red, false).text, /runs\/50648783308/);
+  assert.strictEqual(mainRed.fixOf([owner], Object.assign({}, red, { tests: many })).id, '1017', 'unguarded, the unrelated ticket matched');
+});

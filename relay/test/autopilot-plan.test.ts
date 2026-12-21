@@ -15,7 +15,7 @@ const act = (p, v, rounds, max, files?) => forPr(p, files === undefined ? FILES 
 
 test('a reviewed, green, clean PR merges', () => {
   assert.strictEqual(act(pr(), merge, 1, 2), 'merge');
-  assert.strictEqual(act(pr({ mergeStateStatus: 'BEHIND' }), merge, 1, 2), 'merge', 'main does not require an up to date branch, so no merge of main is needed');
+  assert.strictEqual(act(pr({ mergeStateStatus: 'BEHIND' }), merge, 1, 2), 'update', 'GitHub reports BEHIND only when main requires an up to date branch');
 });
 test('it waits for a review, for the post, and for CI', () => {
   assert.strictEqual(act(pr(), null, 0, 2), 'wait');
@@ -407,4 +407,38 @@ test('an empty or short PR description stops a merge, and a person can still mer
     assert.match(r.why, /description is empty/);
     assert.strictEqual(plan.forReviewed(pr({ body }), merge, 1, 2, false).act, 'merge');
   }
+});
+test('a low ticket approved over 14 days ago waits for a fresh yes (T-1737)', () => {
+  const NOW = Date.parse('2026-12-17T12:00:00Z');
+  const ago = (days) => new Date(NOW - days * 86400000).toISOString();
+  const ready = (id, priority, days, extra?) => Object.assign({ id, status: 'ready', repo: '/r', createdBy: 'you', approvedBy: 'you', priority, createdAt: ago(60), approvedAt: ago(days) }, extra);
+  const none = () => false;
+  const start = (t) => nextTicket([t], none, null, undefined, NOW);
+  assert.strictEqual(start(ready('T-1', 'low', 15)), null, 'refuse: 15 days old');
+  assert.strictEqual(start(ready('T-2', 'low', 13))?.id, 'T-2', 'allow: 13 days old');
+  assert.strictEqual(start(ready('T-3', 'high', 30))?.id, 'T-3', 'control: high is not affected');
+  assert.strictEqual(start(ready('T-4', 'normal', 30))?.id, 'T-4', 'control: normal is not affected');
+  assert.strictEqual(start(ready('T-5', 'low', 15, { approvedAt: undefined, createdAt: ago(20) })), null, 'no approval date: the filing date counts');
+  assert.strictEqual(start(ready('T-6', 'low', 15, { approvedAt: ago(0) }))?.id, 'T-6', 'a fresh approval lets it start');
+  assert.match(heldBack(ready('T-1', 'low', 15), [], NOW), /approval is old/);
+  assert.strictEqual(heldBack(ready('T-2', 'low', 13), [], NOW), null);
+});
+
+test('news for a Dev that is not running brings it back from any wait, and never from a hand-over (ticket 1736)', () => {
+  const pending = pr({ statusCheckRollup: [{ name: 'pipeline', status: 'IN_PROGRESS', conclusion: null }] });
+  const waits = forPr(pending, FILES, merge, 1, 3, true);
+  assert.strictEqual(waits.act, 'wait', 'CI is still running');
+  const back = plan.newsBack(waits, { devGone: true, news: true });
+  assert.strictEqual(back.act, 'bring-back');
+  assert.strictEqual(back.for, 'news');
+  assert.strictEqual(back.cond, waits.cond);
+  assert.strictEqual(plan.newsBack(waits, { devGone: false, news: true }), waits, 'a running Dev hears it itself');
+  assert.strictEqual(plan.newsBack(waits, { devGone: true, news: false }), waits, 'no news, nothing to tell');
+  const atLimit = forPr(pr(), FILES, { kind: 'fix', commit: HEAD, posted: true }, 3, 3, true, undefined, null);
+  assert.strictEqual(atLimit.act, 'person', 'the round limit is a decision for the person');
+  assert.strictEqual(plan.newsBack(atLimit, { devGone: true, news: true }), atLimit);
+  const locked = forPr(pr(), ['CLAUDE.md'], merge, 1, 3, true);
+  assert.strictEqual(plan.newsBack(locked, { devGone: true, news: true }), locked, 'a protected file stays with the person');
+  const body = { act: 'wait', cond: 'body-empty', why: 'x' };
+  assert.strictEqual(plan.newsBack(body, { devGone: true, news: true }), body, 'the empty description is told to a Dev by tellEmptyBody');
 });

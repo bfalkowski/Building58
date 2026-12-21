@@ -75,6 +75,17 @@ pageTest('the coded skills show and cannot be removed, and an extra skill typed 
   await page.locator('#settings-said', { hasText: 'Saved.' }).waitFor();
   assert.strictEqual(await list.locator('li').count(), 5, 'a coded skill stays when the extras change');
   assert.strictEqual((await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'devExtraSkills').value, 'extras:zzz-extra');
+  await extra.fill('extras:zzz-extra verfy nope:absent');
+  await extra.press('Enter');
+  const from = page.locator('#set-cfg-roles .set-row', { has: page.locator('input[aria-label="Devs: extra skills"]') }).locator('.set-from');
+  await page.locator('#set-cfg-roles .set-from', { hasText: 'verfy' }).waitFor();
+  const said = await from.innerText();
+  assert.match(said, /missing: verfy \(repo skill, not found in this checkout\), nope:absent \(the brief leaves them out\)/);
+  assert.doesNotMatch(said, /nope:absent \(repo skill/, 'a plugin name is not called a repo skill');
+  assert.match(said, /installed: extras:zzz-extra/);
+  await extra.fill('extras:zzz-extra');
+  await extra.press('Enter');
+  await page.locator('#set-cfg-roles .set-row', { has: page.locator('input[aria-label="Devs: extra skills"]') }).locator('.set-from', { hasNotText: 'verfy' }).waitFor();
   const task = (await R.call('POST', '/tasks', { title: 'Extra skill', repo: makeRepo(R.home) })).body.task;
   const brief = await until(async () => { const v = (await R.screen(task.owner.terminal)).replace(/\s+/g, ' '); const i = v.indexOf('--append-system-prompt '); const b = i >= 0 && v.slice(i); return b && /GOT\[Your task is to build[^\]]*\]/.test(v) && /Use these skills where they fit: [^.]*\./.test(b) && b; }, 'the whole brief in the flag, with the skills sentence');
   assert.match(brief, /Use these skills where they fit: [^.]*extras:zzz-extra/, brief);

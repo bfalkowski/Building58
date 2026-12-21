@@ -16,6 +16,8 @@
 //   3. Each PR has one line: who it waits on, and for how long. The Floor, the Board and ticket.ts floor show it.
 //      A PR that waits on anyone but the person for prWatchWaitMinutes (60) waits on the person, and the chat
 //      board says so once.
+// Each look also keeps the pipeline's result for the PR's head in the task's history (type ci, head, result red
+// or green; a pending pipeline is not kept), once for each head and result, so the COO counts PRs CI sent back.
 // Each action is kept by PR, head commit and cause in RELAY_PR_WATCH_FILE, so a second look, or a look after a
 // restart, does not do it again. A task that Autopilot moves is left to it. The watch merges nothing.
 import * as state from './state.ts';
@@ -88,10 +90,18 @@ function forget(channel, pr) {
   delivery.drop(channel, 'pr-watch ' + pr); delivery.drop(channel, 'pr-watch-lead ' + pr);
   save();
 }
+function keepCi(task, head, result) {
+  if (result === 'pending') return;
+  const last = (task.history || []).filter((x) => x.type === 'ci').pop();
+  if (last && last.head === head && last.result === result) return;
+  tasks.record(task, { type: 'ci', head, result });
+  tasks.save();
+}
 async function lookAt(channel, task, now) {
   const pr = await gh.pr(task.pr, task.repo);
   if (pr.state !== 'OPEN' || !pr.headRefOid) { forget(channel, task.pr); return; }
   const head = pr.headRefOid;
+  keepCi(task, head, ciOf(pr.statusCheckRollup));
   const dev = terminal.find(channel, task.owner && task.owner.terminal);
   const lv = livenessOf(dev, now);
   const unpushed = await unpushedIn(task.worktree || (dev && dev.cwd), head);
@@ -177,4 +187,4 @@ function begin(relayCtx) {
   config.every('prWatchSeconds', tick, 5000);
 }
 
-export { handle, begin, lineOf, moveOf, tick };
+export { handle, begin, lineOf, moveOf, tick, TEXT };

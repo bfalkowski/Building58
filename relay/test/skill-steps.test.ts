@@ -147,3 +147,24 @@ test('1627: a task handed over for another reason first still counts under PRs w
   const d = plan.build({ now, range: '7d', skills: store.skills, runs: [JSON.parse(JSON.stringify(run))] });
   assert.deepStrictEqual(d.skills.selfReview, { prs: 1, without: 1, share: 100 });
 });
+
+test('gh pr create counts as the PR only as the command run, and a read before it in the same command still counts', () => {
+  const pr = (command) => transcript(BRIEF, [['Bash', { command }]]).measure.pr;
+  for (const command of ['gh pr create --title x', 'git push && gh pr create --fill', 'cd /w; gh pr create', 'GH_TOKEN=x gh pr create --title x', 'echo hi\ngh pr create']) assert.strictEqual(pr(command), true, command);
+  for (const command of ['gh pr create --help', 'echo gh pr create', 'grep -r "gh pr create" docs', 'gh pr create -h', 'gh pr list']) assert.strictEqual(pr(command), false, command);
+  const both = transcript(BRIEF, [['Bash', { command: 'cat /x/skills/blast-radius/SKILL.md && gh pr create --title x' }]]);
+  assert.deepStrictEqual([both.measure.ran, both.measure.pr], [['pstack:blast-radius'], true], 'the read is recorded as well as the PR');
+});
+
+test('an Agent call counts the one skill it is for, a bare Skill name counts as the full name, and an offset read, the Task tool and a /name text are measured', () => {
+  const ran = (calls, first = BRIEF) => transcript(first, calls).measure.ran;
+  assert.deepStrictEqual(ran([['Agent', { subagent_type: 'code-review', prompt: 'go' }]]), ['mattpocock-skills:code-review'], 'a short name as the subagent type');
+  assert.deepStrictEqual(ran([['Task', { description: 'review', prompt: 'Run mattpocock-skills:code-review on the diff' }]]), ['mattpocock-skills:code-review'], 'the Task tool name');
+  assert.deepStrictEqual(ran([['Agent', { prompt: 'Do not run mattpocock-skills:code-review here' }]]), [], 'a prompt that says not to run it');
+  assert.deepStrictEqual(ran([['Agent', { prompt: 'never use pstack:blast-radius' }]]), []);
+  assert.deepStrictEqual(ran([['Agent', { prompt: BRIEF }]]), [], 'a whole brief passed on names several skills, so none counts');
+  assert.deepStrictEqual(ran([['Skill', { skill: 'code-review' }]]), ['mattpocock-skills:code-review'], 'a bare name');
+  assert.deepStrictEqual(ran([['Read', { file_path: '/x/skills/blast-radius/SKILL.md', offset: 5 }]]), [], 'a Read from an offset above 1 is partial');
+  assert.deepStrictEqual(ran([['Read', { file_path: '/x/skills/blast-radius/SKILL.md', offset: 1 }]]), ['pstack:blast-radius'], 'offset 1 is the whole file');
+  assert.deepStrictEqual(ran([], '/mattpocock-skills:implement do it'), ['mattpocock-skills:implement'], 'a typed command given as /name text');
+});

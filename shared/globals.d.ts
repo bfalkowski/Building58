@@ -10,6 +10,7 @@
 // for a selector that is not a tag name. The one selector that also finds svg elements only sets their style.
 
 interface Window {
+  pollEvery: (fn: () => unknown, ms: number) => ReturnType<typeof setInterval>;
   Terminal: typeof import('@xterm/xterm').Terminal;
   FitAddon: typeof import('@xterm/addon-fit');
   BoardModel: any;

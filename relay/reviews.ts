@@ -73,10 +73,14 @@
 // brief and no word of who asked, and counted like it. It is refused with 404 no_clone for a repo with no clone, 409
 // reviewing for a PR under review or waiting, 409 reviewed for a PR that has a review already, 409 closed for a PR
 // that is not open, and 409 limit when no review may start. It starts even with Review PRs automatically off, since
-// the person asked. A room at trust level 1 reviews it and never merges it: Autopilot merges only a task's PR.
+// the person asked. A room at trust level 1 reviews it and never merges it. Autopilot merges only a task's PR, and the relay's own revert PR of a red main (relay/autopilot.ts lookAtRevert).
 //
 // A follow-up on the same commit gives the reviewer the Dev's last reply: the last comment by the room's own
 // login that starts with the Dev mark (self in relay/pr-comments.ts), never one by another account.
+// The whole follow-up prompt, with the verdict ask, the gate note, the lessons and the history, stays within the terminal's 8000 characters: the reply is cut (3000 at most, less when the rest is long) with a line that says to read it with gh pr view <pr> --comments, and the history gets what is left.
+// That follow-up is also asked for by the relay mechanic (oweAnswer, relay/mechanic.ts) when the Dev answered with a description edit or a
+// marked reply after the last review that no hook saw, with the Dev idle: it queues the same pending follow-up, counts against the
+// review limit, and at the limit hands the PR to the person like oweReply does.
 // Like the terminal, the routes answer only the room page and its sessions on this machine, while RELAY_TERMINAL=1.
 import { pageScript } from './page-script.ts';
 import * as state from './state.ts';
@@ -157,7 +161,8 @@ const PR_REPO = /github\.com\/([\w.-]+)\/([\w.-]+)\/pull\//i;
 function lessonsFor(channel, pr) {
   const task = tasks.list(channel).find((t) => t.pr === pr);
   const m = PR_REPO.exec(String(pr));
-  return lessonsModule.briefBlock('reviewer', { repo: m ? (m[1] + '/' + m[2]).toLowerCase() : null, title: task && task.title, text: task && task.brief });
+  const got = lessonsModule.briefBlock('reviewer', { repo: m ? (m[1] + '/' + m[2]).toLowerCase() : null, title: task && task.title, text: task && task.brief });
+  return { text: got.text + lessonsModule.reportAsk('reviewer'), ids: got.ids };
 }
 function noteLessons(channel, pr, brief, ids) {
   const task = ids.length && tasks.list(channel).find((t) => t.pr === pr);
@@ -215,14 +220,24 @@ async function history(channel, pr, used) {
     return reviewHistory.text(got.items, { earlier: await reviewHistory.earlierOf(tasks.list(channel).find((t) => t.pr === pr), pr, door.pr), budget: Math.min(5500, 7800 - used) });
   } catch (e) { return ''; }
 }
-async function replyBrief(pr) {
+const REPLY_MAX = 3000;
+async function replyBrief(pr, others = 0) {
   let reply = '';
   try {
     const got = await prComments.itemsOf(pr);
     const mine = got.failed ? [] : got.items.filter((i) => i.self && i.body.startsWith(prComments.DEV_MARK)).sort((a, b) => (a.at || 0) - (b.at || 0));
-    if (mine.length) reply = keepLines(mine[mine.length - 1].body.replace(prComments.DEV_MARK, '').trim(), 3000);
+    if (mine.length) reply = keepLines(mine[mine.length - 1].body.replace(prComments.DEV_MARK, '').trim(), 100000);
   } catch (e) { reply = ''; }
-  return prBrief(pr) + ' The review of this commit asked for fixes. Its Dev answered with a reply or a new PR description and pushed no new commit, so read the same commit again (gh pr view ' + pr + ' shows the description). Check the Dev\'s reply (gh pr view ' + pr + ' --comments): if it fixes a finding that is not in the code, such as the PR description, say whether that finding is now fixed; if it gives a reason a finding is not a bug, say whether the reason holds. A finding the reply does not answer keeps its kind.' + prComments.DATA + (reply ? ' The Dev\'s reply:\n' + reply : '');
+  const head = prBrief(pr) + ' The review of this commit asked for fixes. Its Dev answered with a reply or a new PR description and pushed no new commit, so read the same commit again (gh pr view ' + pr + ' shows the description). Check the Dev\'s reply (gh pr view ' + pr + ' --comments): if it fixes a finding that is not in the code, such as the PR description, say whether that finding is now fixed; if it gives a reason a finding is not a bug, say whether the reason holds. A finding the reply does not answer keeps its kind.' + prComments.DATA;
+  if (!reply) return head;
+  const lead = ' The Dev\'s reply:\n', cut = '\n[The reply was cut. Read it in full with gh pr view ' + pr + ' --comments.]';
+  const room = Math.min(REPLY_MAX, terminal.MAX_PROMPT - head.length - others - lead.length);
+  if (reply.length <= room) return head + lead + reply;
+  if (room < cut.length + 100) {
+    const gone = ' The Dev\'s reply is not shown here. Read it with gh pr view ' + pr + ' --comments.';
+    return head.length + gone.length + others <= terminal.MAX_PROMPT ? head + gone : head;
+  }
+  return head + lead + reply.slice(0, room - cut.length).trimEnd() + cut;
 }
 async function followUp(channel, pr, from) {
   const rec = recOf(channel, pr), p = rec.pending;
@@ -234,8 +249,10 @@ async function followUp(channel, pr, from) {
   let base, prompt;
   const lessons = lessonsFor(channel, pr);
   try {
-    base = (p.same ? await replyBrief(pr) : followBrief(pr, hooks.autopilotView.fn.since(channel, pr))) + hooks.autopilotView.fn.ask(channel) + hooks.autopilotView.fn.gateNote(channel, pr) + lessons.text;
-    prompt = base + await history(channel, pr, base.length - lessons.text.length);
+    const extra = hooks.autopilotView.fn.ask(channel) + hooks.autopilotView.fn.gateNote(channel, pr) + lessons.text;
+    base = (p.same ? await replyBrief(pr, extra.length) : followBrief(pr, hooks.autopilotView.fn.since(channel, pr))) + extra;
+    prompt = base + await history(channel, pr, base.length);
+    if (prompt.length > terminal.MAX_PROMPT) prompt = base;
   } finally { briefing.delete(key); }
   const out = await startReview(channel, { from, pr, prompt, unlessAt: p.again || p.same ? undefined : rec.head });
   if (out.ok && !out.unchanged) noteLessons(channel, pr, 'follow-up review', lessons.ids);
@@ -438,6 +455,12 @@ const unpostedLive = (channel, pr) => terminal.all(channel).some((t) => !t.exite
 const heldFor = (channel, pr) => { const r = recOf(channel, pr); return !!(r && r.pending && r.why && !r.failed && !r.waits); };
 function owes(channel, pr) { return starting.has(channel + ' ' + pr) || unpostedLive(channel, pr) || waiting(channel).includes(pr) || heldFor(channel, pr); }
 const deadlocks = new Map(), endingSince = new WeakMap();
+const DESKS_LISTED = 9;
+function noDeskNote(prName, holders) {
+  const desks = holders.map((h) => h.name + ' (' + h.role + (h.task ? ', task ' + h.task : '') + '): ' + h.why);
+  const held = desks.slice(0, DESKS_LISTED).join('; ') + (desks.length > DESKS_LISTED ? '; and ' + (desks.length - DESKS_LISTED) + ' more' : '');
+  return 'No desk is free for the review of PR ' + prName + ', and the relay may stop no session for it. Stop one yourself. The desks: ' + (held || 'none') + '.';
+}
 function makeRoom(channel, now) {
   const queue = deskQueue(channel);
   if (!queue.length || deskFree(channel)) { deadlocks.delete(channel); return; }
@@ -455,8 +478,7 @@ function makeRoom(channel, now) {
     return;
   }
   if (!deadlocks.has(channel) || deadlocks.get(channel).prs[0] !== pr) {
-    const held = floorModule.holdersOf(channel, now, (p) => owesReview(channel, p)).map((h) => h.name + ' (' + h.role + (h.task ? ', task ' + h.task : '') + '): ' + h.why).join('; ');
-    say(channel, 'No desk is free for the review of PR ' + number(pr) + ', and the relay may stop no session for it. Stop one yourself. The desks: ' + (held || 'none') + '.', 'off');
+    say(channel, noDeskNote(number(pr), floorModule.holdersOf(channel, now, (p) => owesReview(channel, p))), 'off');
   }
   deadlocks.set(channel, { prs: queue, taken: terminal.workersOf(channel) });
 }
@@ -536,6 +558,11 @@ function tick() {
   for (const channel of Object.keys(store)) makeRoom(channel, Date.now());
 }
 
+function queueSame(channel, rec, { from, dev, session }) {
+  rec.pending = { from, dev, session, at: Date.now(), tries: 0, watch: true, same: true };
+  rec.queued = rec.head; rec.why = null;
+  save();
+}
 function oweReply(channel, t) {
   const pr = prOf(channel, t), rec = pr && recOf(channel, pr);
   if (!rec || !rec.replied || !terminal.ENABLED || !ctx) return;
@@ -545,9 +572,7 @@ function oweReply(channel, t) {
   delete rec.replied;
   if (reviewing(channel, pr) || !switchesOf(channel).auto || rec.first || rec.pending || rec.waits || rec.failed) { save(); return; }
   if ((rec.count || 0) >= MAX_AUTO_REVIEWS()) { waitOnPerson(channel, pr); return; }
-  rec.pending = { from: t.cwd || rec.from, dev: t.id, session: t.sessionId, at: Date.now(), tries: 0, watch: true, same: true };
-  rec.queued = rec.head; rec.why = null;
-  save();
+  queueSame(channel, rec, { from: t.cwd || rec.from, dev: t.id, session: t.sessionId });
   say(channel, 'The Dev of PR ' + number(pr) + ' answered the review with a reply and no push. A follow-up review of the same commit is owed.', 'wait');
 }
 
@@ -753,6 +778,23 @@ function owe(channel, pr, { from, dev, head }) {
   return 'a follow-up review';
 }
 
+function oweAnswer(channel, pr, { from, dev, head }) {
+  const rec = recOf(channel, pr), v = hooks.autopilotView.fn.verdictOf(channel, pr);
+  if (!terminal.ENABLED || !ctx || !PR_URL.test(pr) || !from) return 'no review: nothing to make its checkout from';
+  if (!rec || !rec.head || rec.head !== head || !v || v.kind !== 'fix' || v.commit !== head) return 'no review of this commit asked for fixes';
+  if (reviewing(channel, pr)) return 'a review runs';
+  if (!switchesOf(channel).auto) return 'Review PRs automatically is off';
+  if (rec.first || rec.pending) return 'a review waits to start';
+  if (rec.waits || rec.failed) return 'its next review is the person\'s';
+  if ((rec.count || 0) >= MAX_AUTO_REVIEWS()) { waitOnPerson(channel, pr); return 'its automatic reviews are used up'; }
+  queueSame(channel, rec, { from, dev: dev ? dev.id : null, session: dev ? dev.sessionId : null });
+  return 'a follow-up review of the same commit';
+}
+function answerOf(channel, pr) {
+  const rec = recOf(channel, pr);
+  return rec ? { head: rec.head || null, reviewedAt: rec.reviewedAt || 0, limit: (rec.count || 0) >= MAX_AUTO_REVIEWS() } : null;
+}
+
 hooks.taskEvents.on('found', (channel, task) => {
   if (recOf(channel, task.pr)) { if (ctx) ctx.log('PR ' + task.pr + ' found by its branch already has a review record.'); return; }
   const dev = terminal.find(channel, task.owner && task.owner.terminal);
@@ -768,16 +810,18 @@ function deskOf(channel, pr) {
 
 function reviewCounted(channel, pr) {
   const rec = recOf(channel, pr);
-  if (rec && rec.empties) { delete rec.empties; save(); }
+  if (rec && (rec.empties || rec.emptyWhy)) { delete rec.empties; delete rec.emptyWhy; save(); }
 }
-function reviewEmpty(channel, pr) {
+function reviewEmpty(channel, pr, fault = null) {
   const rec = recOf(channel, pr);
   if (!rec) return false;
   rec.empties = (rec.empties || 0) + 1;
-  if (rec.empties >= 2) { gaveUp(channel, pr, rec, 'empty', { message: 'the review came back empty.' }); return false; }
+  if (fault) rec.emptyWhy = oneLine(fault, 300);
+  const message = 'the review came back empty' + (rec.emptyWhy ? ': ' + rec.emptyWhy : '.');
+  if (rec.empties >= 2) { gaveUp(channel, pr, rec, 'empty', { message }); return false; }
   if (rec.first || rec.pending) { save(); say(channel, 'The review of PR ' + number(pr) + ' came back empty. A review already waits to start.', 'wait'); return true; }
   const dev = devOf(channel, pr), from = (dev && dev.cwd) || rec.from;
-  if (!from) { gaveUp(channel, pr, rec, 'empty', { message: 'the review came back empty.' }); return false; }
+  if (!from) { gaveUp(channel, pr, rec, 'empty', { message }); return false; }
   rec.pending = { from, dev: dev ? dev.id : null, session: dev ? dev.sessionId : null, at: Date.now(), tries: 0, watch: true, again: true };
   rec.why = null;
   save();
@@ -794,6 +838,15 @@ function setSwitch(channel, k, on) {
   save();
 }
 
+function coverUpdate(channel, pr, from, to) {
+  const rec = recOf(channel, pr);
+  if (!rec || !from || !to || from === to) return false;
+  (rec.covers || (rec.covers = {}))[from] = to;
+  mainMerge.noteMerge(rec, to);
+  rec.queued = to; rec.reviewedAt = Date.now();
+  save();
+  return true;
+}
 const coveredHeadExport = (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit);
 const ownChangedAtExport = (pr) => ownChanged.get(pr);
-export { devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt };
+export { replyBrief, oweAnswer, answerOf, noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, coverUpdate, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };

@@ -7,10 +7,15 @@
 // Lead and for a restored one (relay/terminal.ts start). The COO still starts in the relay's folder. With a session
 // user (relay/session-user.ts), the seats folder and each seat's folder belong to that user, so the
 // session can start there while the rest of the state folder stays closed to it.
+// Claude Code asks "Do you trust this folder?" the first time it opens one, and nothing answers that in a
+// session, so a seat in a new folder would sit there and send no hook. dirOf() marks the seat's folder trusted
+// (projects, hasTrustDialogAccepted, in CLAUDE_CONFIG_DIR/.claude.json, the file container-setup.ts also writes, or
+// ~/.claude.json of the session user when that is not set) under the folder and its real path, before the seat starts. A file that is not
+// JSON is left as it is and logged. trust() marks only a folder inside the seats folder, and leaves the rest of the file as it is.
 // A reviewer's settings deny the Edit and Write tools everywhere. A Dev's settings deny Edit and Write in the
 // main checkout of its repo and in every other checkout git lists for it (git worktree list), and deny Read of
 // the main checkout's .env, so its own checkout is the one place it can write. The paths are read when the
-// session starts, so a checkout made later is not covered until that Dev starts again. A deny rule beats an
+// session starts, so a checkout made later is not covered until that Dev starts again. When git cannot list them, a line is logged naming the folder, and the Dev starts with no walls. A deny rule beats an
 // allow rule, so when a Dev's own checkout is inside the main one (a legacy .worktrees folder), the main
 // checkout is not denied as a whole and only the other checkouts and the .env are.
 // Both also deny Read, Edit and Write of the acceptance folder in the state folder (relay/acceptance.ts), where the
@@ -18,21 +23,51 @@
 // Bash gets past all of these rules (cat > file, sed -i, git checkout), so they stop a mistake, not a session
 // that means to get round them.
 import fs from 'fs';
+import os from 'os';
 import { execFileSync } from 'child_process';
 import path from 'path';
 import * as state from './state.ts';
 import * as sessionUser from './session-user.ts';
 import * as acceptance from './acceptance.ts';
+import * as files from './store.ts';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const ROLES = ['manager', 'security', 'lead'];
 const real = (p) => { try { return fs.realpathSync(p); } catch (e) { return path.resolve(p); } };
 
+const seatsDir = () => path.join(state.dir(), 'seats');
+
+function configFile() {
+  const e = process.env;
+  if (e.CLAUDE_CONFIG_DIR) return path.join(e.CLAUDE_CONFIG_DIR, '.claude.json');
+  return path.join(sessionUser.on() ? e.ROOM_SESSION_HOME || '/home/' + e.ROOM_SESSION_USER : e.HOME || os.homedir(), '.claude.json');
+}
+
+function trust(folder) {
+  const rel = path.relative(real(seatsDir()), real(folder));
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return false;
+  const file = configFile();
+  let config: any = {};
+  if (fs.existsSync(file)) {
+    try { config = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { config = null; }
+    if (!files.isRecord(config)) throw new Error(file + ' is not readable JSON, so it is left as it is');
+  }
+  const projects = files.isRecord(config.projects) ? config.projects : {};
+  const keys = variants(folder);
+  if (keys.every((k) => projects[k] && projects[k].hasTrustDialogAccepted === true)) return true;
+  config.projects = Object.assign({}, projects);
+  for (const k of keys) config.projects[k] = Object.assign({}, projects[k], { hasTrustDialogAccepted: true });
+  files.save(file, config);
+  sessionUser.own(file);
+  return true;
+}
+
 function dirOf(role) {
-  const dir = path.join(state.dir(), 'seats', role);
+  const dir = path.join(seatsDir(), role);
   fs.mkdirSync(dir, { recursive: true });
   sessionUser.own(path.dirname(dir));
   sessionUser.own(dir);
+  try { trust(dir); } catch (e) { console.error('Could not mark ' + dir + ' trusted, so its session may wait on the trust prompt: ' + (e.message || e)); }
   return dir;
 }
 const rule = (tool, p) => tool + '(/' + p.replace(/\\/g, '/') + ')';
@@ -42,7 +77,10 @@ function checkoutsOf(cwd) {
   try {
     const out = execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 });
     return out.split('\n\n').filter((b) => !/^prunable\b/m.test(b)).map((b) => /^worktree (.+)$/m.exec(b)).filter((m) => m && fs.existsSync(m[1])).map((m) => m[1]);
-  } catch (e) { return []; }
+  } catch (e) {
+    console.error('Could not list the checkouts of ' + cwd + ' (git worktree list), so the Dev that starts there has no walls around the other checkouts: ' + (e.message || e).toString().split('\n')[0]);
+    return [];
+  }
 }
 function devDeny(cwd) {
   const all = checkoutsOf(cwd);
@@ -71,4 +109,4 @@ function outside(role, cwd) {
   return here === root || here.startsWith(root + path.sep) ? dirOf(role) : cwd;
 }
 
-export { dirOf, deny, outside, ROOT, ROLES };
+export { dirOf, trust, deny, outside, ROOT, ROLES };
