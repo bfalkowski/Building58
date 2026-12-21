@@ -14,6 +14,13 @@
 //   (kind jam is for stuck work: a jam, a stall, a flaky test, a red main, anything that holds other PRs. The relay files it at
 //   high priority, first in High, whoever files it, and refuses a lower priority for it)
 //   --label flaky,follow-up adds labels that tickets have already; ticket.ts labels lists them
+// A session's create is a proposal to the PM, not a ticket: it waits on a list the relay keeps (relay/proposals.ts) and answers
+// "Proposed to the PM as P3". The PM files it, adds it as a note on a ticket, or drops it, with a reason, and the relay tells the session.
+// Only the PM reads the list and decides (the PM files to Ready only a kind the person lists in The PM may approve):
+//   bun relay/ticket.ts proposals
+//   bun relay/ticket.ts decide P3 file --why 'Needed, and not on main' --checked
+//   bun relay/ticket.ts decide P3 note --ticket T-5 --why 'Part of T-5'
+//   bun relay/ticket.ts decide P3 drop --why 'Done on main in PR 400'
 // A body with line breaks, quotes, backticks or $( ) is safe only outside the shell's double quotes, so
 // pass it on stdin with a quoted heredoc, which the shell leaves as written, or from a file (T-49):
 //   bun relay/ticket.ts create "Title" --body - <<'EOF'
@@ -288,6 +295,7 @@ async function main() {
     if (!(await readBody(f))) return 1;
     const r = await (await fetch(URL_, { method: 'POST', headers, body: JSON.stringify({ title: f.rest.join(' '), body: f.body, priority: f.priority, blockedBy: f.blockedBy, shapes: f.shapes, kind: f.kind, labels: f.labels }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
+    if (r.proposed) { console.log(r.message); return 0; }
     if (r.noted) console.log('Not filed: ' + (r.why === 'same-task' ? 'your task already has a ticket, so your text is a note on it.' : r.why === 'close-match' ? 'an open ticket is a close match, so your text is a note on it.' : 'that part already has a ticket, so your text is a note on it.'));
     console.log((r.duplicate ? 'Already filed: ' : 'Filed: ') + r.ticket.id + '  ' + r.ticket.title + (r.duplicate ? '  (' + r.ticket.status + ')' : '  (waiting in ' + r.ticket.status + ')'));
     if (r.warning) console.log('Warning: ' + r.warning);
@@ -296,6 +304,21 @@ async function main() {
       console.log('Likely duplicate' + (likely.length > 1 ? 's' : '') + ' of open tickets:\n' + likely.map((x) => '  ' + x.id + '  ' + x.title + '  (' + x.status + ')').join('\n'));
       console.log('If ' + r.ticket.id + ' is the same work as one of them, one should be rejected: the Lead runs ticket.ts move ' + r.ticket.id + ' rejected, and any other session on a started ticket tells @Lead on its own ticket channel with ticket.ts post <its ticket id> and a text that starts with @Lead, naming both. A session with no ticket channel tells the person, or says so in its PR.');
     }
+    return 0;
+  }
+  if (cmd === 'proposals') {
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/proposals'), { headers })).json();
+    if (!r.ok) { console.error(r.message); return 1; }
+    if (!r.proposals.length) console.log('No proposals wait.');
+    for (const p of r.proposals) console.log(p.id + '  ' + p.priority + (p.kind ? '  ' + p.kind : '') + '  ' + p.title + '  (' + p.source + ': ' + p.by + (p.fromPr ? ', ' + p.fromPr : '') + ', ' + p.at + ')' + (p.blockedBy.length ? '  blocked by ' + p.blockedBy.join(',') : '') + (p.body ? '\n    ' + p.body.replace(/\n+/g, '\n    ') : ''));
+    return 0;
+  }
+  if (cmd === 'decide' && args[0] && args[1]) {
+    const f = flags(args.slice(2));
+    if (f.rest.length || !f.why) { console.error('Use: ticket.ts decide P3 file --why \'why\' --checked, or: decide P3 note --ticket T-5 --why \'why\', or: decide P3 drop --why \'why\'.'); return 1; }
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/proposals/') + encodeURIComponent(args[0]), { method: 'POST', headers, body: JSON.stringify({ decision: args[1], why: f.why, checked: f.checked || undefined, ticket: f.ticket }) })).json();
+    if (!r.ok) { console.error(r.message); return 1; }
+    console.log(r.message);
     return 0;
   }
   if (cmd === 'edit' && args[0]) {
