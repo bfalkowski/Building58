@@ -29,7 +29,7 @@
 //   ~/.claude/settings.json, enabledPlugins     a plugin set to false there is turned off
 // A plugin's skills are the folders under its skills/ folder (up to three deep) that hold a SKILL.md.
 // A name with no plugin, such as verify, is a repo skill, read from the checkout's .claude/skills when a brief
-// is made for that checkout. A repo can also swap the skill at one step in .claude/skill-sets.json, in a named
+// is made for that checkout, and never for a reviewer, whose checkout is the PR's own files. A repo can also swap the skill at one step in .claude/skill-sets.json, in a named
 // skill set. A run is given one set, and the brief, then the task, name it, so runs can be compared.
 // CLAUDE_CONFIG_DIR moves ~/.claude, as it does for Claude Code. The list is kept until one of those two
 // files changes, so a brief costs two stats.
@@ -53,6 +53,7 @@ const startOf = (role) => (stepsOf(role).find((st) => st.start) || {}).skill || 
 const wanted = (role) => [...new Set([...stepsOf(role).filter((st) => !st.optional).map((st) => st.skill), ...(names(configModule.get(role + 'ExtraSkills')) || [])])];
 
 
+const repoFor = (role, repo) => (role === 'reviewer' ? undefined : repo);
 function repoSkills(repo) {
   const out = new Map();
   if (typeof repo !== 'string' || !repo) return out;
@@ -89,7 +90,8 @@ const IMPLEMENT = 'mattpocock-skills:implement', TO_TICKETS = 'mattpocock-skills
 const FIX_KINDS = ['bug', 'flaky', 'jam'];
 function slash(role, full, opts?) {
   const skill = full.split(':').pop();
-  const { repo, set, any, always } = opts || {};
+  const { set, any, always } = opts || {};
+  const repo = repoFor(role, (opts || {}).repo);
   const have = new Map([...installed().skills, ...repoSkills(repo)]);
   const name = always ? full : wanted(role).find((n) => n === full);
   const to = setFor(repo, set).steps[role + '.' + skill];
@@ -104,7 +106,8 @@ function start(role, opts?) {
 }
 
 function brief(role, opts?) {
-  const { repo, set, started, without } = opts || {};
+  const { set, started, without } = opts || {};
+  const repo = repoFor(role, (opts || {}).repo);
   const here = repoSkills(repo);
   const have = new Map([...installed().skills, ...here]);
   const swaps = setFor(repo, set).steps;
@@ -136,6 +139,13 @@ function brief(role, opts?) {
     (LINE[role] ? ' Put a line in ' + LINE[role] + ' that starts "Skills run: " and lists the skills you ran, or says "Skills run: none".' + (started && role === 'dev' ? ' The command typed for you counts as run: list it.' : '') : '') +
     (role === 'dev' && list.includes('mattpocock-skills:code-review') ? SELF_REVIEW : '') +
     ' If one is not installed or cannot be called or read, carry on without it. Where a skill and CLAUDE.md or the constitution differ, the repo\'s rules win. ';
+}
+
+function named(role, opts?) {
+  const { without } = opts || {};
+  const repo = repoFor(role, (opts || {}).repo);
+  const have = new Map([...installed().skills, ...repoSkills(repo)]);
+  return wanted(role).filter((n) => n !== without).map((n) => ({ name: n, file: have.has(n) ? have.get(n).file || null : null, installed: have.has(n) }));
 }
 
 function missingText() {
@@ -194,4 +204,4 @@ function modelArgs(role) {
 
 const setName = (repo, set?) => setFor(repo, set).name;
 
-export { REVIEW, TDD, FIX_KINDS, IMPLEMENT, TO_TICKETS, TRIAGE, RETRO_SKILL, slash, start, startOf, stepsOf, startWith, BUILT_IN, repoSkills, repoSets, setName, STEPS, coded, wanted, migrate, ROLES, MODEL, modelOk, skillsOk, names, installed, aboutOf, brief, missingText, lacking, notice, roleOf, modelArgs };
+export { named, REVIEW, TDD, FIX_KINDS, IMPLEMENT, TO_TICKETS, TRIAGE, RETRO_SKILL, slash, start, startOf, stepsOf, startWith, BUILT_IN, repoSkills, repoSets, setName, STEPS, coded, wanted, migrate, ROLES, MODEL, modelOk, skillsOk, names, installed, aboutOf, brief, missingText, lacking, notice, roleOf, modelArgs };

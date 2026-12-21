@@ -4,8 +4,10 @@
 // a ticket's title or body, a prompt and a key never reach this file's answer, because each field is picked
 // here by name. The Lead section's failure channels are the room's jams of the kinds relay/failures-plan.ts
 // signs for a shared failure (main-red, flake-blocks, check-blocks); other jams the room signs, such as a
-// stuck job, show only in the stall table.
+// stuck job, show only in the stall table. A `pm-check` spend row (1027) is the PM tokens one check used, put on
+// its ticket only: spendOf adds it to that ticket and takes it out of "no ticket", not to a role, day or total.
 import * as runsOf from './autopilot-runs.ts';
+import * as stopReason from './stop-reason.ts';
 import * as dora from './dora.ts';
 import * as findings from './findings-plan.ts';
 import * as traceModes from './trace-modes.ts';
@@ -13,6 +15,8 @@ import * as prices from './prices.ts';
 import * as skillSteps from './skill-steps.ts';
 import { STEPS } from './skill-names.ts';
 import * as failuresPlan from './failures-plan.ts';
+import * as workerAlive from './worker-alive-plan.ts';
+import * as undonePlan from './undone-plan.ts';
 
 const KEEP_DAYS = 90;
 const EVERY_MS = 5 * 60 * 1000;
@@ -31,8 +35,8 @@ const JAM_KINDS = {
   'main-red': 'Main red', 'signing-key': 'Signing key', 'workflows-push': 'Workflows push', 'dev-idle': 'Dev idle', 'tunnel-down': 'Tunnel down', 'push-refused': 'Push refused',
   'stuck-job': 'Job never ends', 'stale-cache': 'Stale GitHub read', 'out-of-rounds': 'Out of review rounds', 'permission-prompt': 'Permission prompt',
   'news-behind-menu': 'News behind a menu', 'dev-asks': 'Dev asks instead of acting', 'not-needed': 'Ticket not needed', 'handover-starts-new': 'Hand-over starts new work',
-  'menu-open': 'Menu left open', 'pm-idle': 'PM left idle',
-  'flake-blocks': 'Flaky test blocks', 'check-blocks': 'A check blocks PRs', 'push-hold-red-ci': 'Push hold on red CI', 'update-waits': 'Update waits',
+  'menu-open': 'Menu left open', 'pm-idle': 'PM left idle', 'filed-as-note': 'Ticket filed as a note', 'pm-check-held': 'Held by the relay check',
+  'flake-blocks': 'Flaky test blocks', 'network-rerun': 'GitHub network failure', 'check-blocks': 'A check blocks PRs', 'push-hold-red-ci': 'Push hold on red CI', 'update-waits': 'Update waits',
   rollback: 'Rollback', revert: 'Revert merged', 'main-red-long': 'Main red over an hour',
   other: 'Other'
 };
@@ -47,6 +51,7 @@ const LEAD = 'Lead';
 const ROOM = 'room';
 const RELAY = 'the relay';
 const byHand = (j) => counted(j) && j.by !== AUTOPILOT && j.by !== LEAD && j.by !== ROOM && j.by !== RELAY;
+const byRelay = (j) => counted(j) && j.by === RELAY;
 const SLOWEST = 3;
 const idOf = (x) => (typeof x === 'string' && /^[\w.:/#-]{1,200}$/.test(x) ? x : null);
 const ms = (iso) => Date.parse(iso);
@@ -61,12 +66,12 @@ function median(list) {
 }
 const rangeOf = (text) => (Object.hasOwn(RANGES, text) ? text : null);
 
-function blank(): Record<string, any> { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], refused: [], leftovers: [], traces: [], at: 0 }; }
+function blank(): Record<string, any> { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], refused: [], filed: [], leftovers: [], traces: [], at: 0 }; }
 function shape(store) {
   const s = store && typeof store === 'object' ? store : {};
   const out = blank();
   out.desks = s.desks && typeof s.desks === 'object' ? s.desks : {};
-  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes', 'refused', 'leftovers', 'traces']) if (Array.isArray(s[k])) out[k] = s[k];
+  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes', 'refused', 'filed', 'leftovers', 'traces']) if (Array.isArray(s[k])) out[k] = s[k];
   out.at = Number(s.at) || 0;
   return out;
 }
@@ -86,6 +91,7 @@ function prune(store, now) {
   store.spend = keep(store.spend, (x) => x.at);
   store.wakes = keep(store.wakes, (x) => x.at);
   store.refused = keep(store.refused, (x) => x.at);
+  store.filed = keep(store.filed, (x) => x.at);
   store.leftovers = keep(store.leftovers, (x) => x.at);
   store.traces = keep(store.traces, (x) => x.at);
   return changed;
@@ -99,6 +105,8 @@ function take(store, now, desks, room) {
   return true;
 }
 const SKILL_ROLES = ['lead', 'dev', 'reviewer', 'pm', 'manager', 'coo', 'security'];
+const SPEND_ROLES = SKILL_ROLES.concat('ask');
+const CHECK_ROLE = 'pm-check';
 const stepsOf = (x) => (x && Array.isArray(x.asked) && Array.isArray(x.ran) ? { asked: x.asked.filter((n) => typeof n === 'string').slice(0, 20), ran: x.ran.filter((n) => typeof n === 'string').slice(0, 20), pr: !!x.pr, review: !!x.review, owes: !!x.owes, verify: !!x.owes && !!x.verify } : null);
 const namesOf = (x) => { const out: Record<string, any> = {}; if (x && typeof x === 'object') for (const k of Object.keys(x).slice(0, 30)) { const v = Math.floor(Number(x[k])); if (v > 0 && /^[\w.:-]{1,100}$/.test(k)) skillSteps.put(out, k, v); } return out; };
 const typedName = (x) => (typeof x === 'string' && /^[\w.:-]{1,100}$/.test(x) ? x : undefined);
@@ -109,7 +117,7 @@ function noteSkills(store, session, role, at, calls, steps?, ticket?, names?, ty
   const got = role === 'dev' ? stepsOf(steps) : null;
   const by = namesOf(names), first = typedName(typed);
   const was = store.skills.find((x) => x.id === id);
-  const keep = ticket || (was && was.ticket) || undefined;
+  const keep = role === 'dev' ? ticket || (was && was.ticket) || undefined : undefined;
   if (was) {
     if (was.calls === n && was.role === role && JSON.stringify(was.steps || null) === JSON.stringify(got) && JSON.stringify(was.names || {}) === JSON.stringify(by) && was.ticket === keep && was.typed === first) return false;
     was.calls = n; was.names = by; was.typed = first; was.role = role; was.steps = got || undefined; was.ticket = keep;
@@ -196,7 +204,7 @@ function cleanModels(models) {
 }
 function noteSpend(store, session, role, ticket, at, tokens, turns, models?) {
   const id = idOf(session);
-  if (!id || !SKILL_ROLES.includes(role) || !Number.isFinite(at)) return false;
+  if (!id || !(SPEND_ROLES.includes(role) || role === CHECK_ROLE) || !Number.isFinite(at)) return false;
   const t: Record<string, any> = {};
   for (const k of TOKEN_KINDS) t[k] = Math.max(0, Math.floor(Number(tokens && tokens[k]) || 0));
   const n = Math.max(0, Math.floor(Number(turns) || 0));
@@ -210,6 +218,22 @@ function noteSpend(store, session, role, ticket, at, tokens, turns, models?) {
   }
   store.spend.push({ id, at, role, ticket: tk, tokens: t, turns: n, models: m });
   return true;
+}
+function spanOf(before, after) {
+  const tokens: Record<string, any> = {}, models: Record<string, any> = {};
+  const gap = (a, b) => Math.max(0, (Number(a) || 0) - (Number(b) || 0));
+  for (const k of TOKEN_KINDS) tokens[k] = gap(after && after.tokens && after.tokens[k], before && before.tokens && before.tokens[k]);
+  const was = (before && before.models) || {};
+  for (const [model, row] of Object.entries<any>((after && after.models) || {})) {
+    const out: Record<string, any> = {};
+    for (const tier of ['std', 'long']) { out[tier] = {}; for (const k of prices.KINDS) out[tier][k] = gap(row && row[tier] && row[tier][k], was[model] && was[model][tier] && was[model][tier][k]); }
+    models[model] = out;
+  }
+  return { tokens, models };
+}
+const asksOf = (store, ticket) => store.spend.filter((x) => x.role === 'ask' && x.ticket === idOf(ticket)).length;
+function noteAsk(store, ticket, session, at, tokens, models) {
+  return noteSpend(store, session, 'ask', ticket, at, tokens, 1, models);
 }
 function noteTrace(store, session, ticket, task, at, counts) {
   const id = idOf(session);
@@ -250,6 +274,19 @@ function refusedOf(list, from, now) {
   const counts: Record<string, any> = {};
   for (const k of Object.keys(REFUSED_LIMITS)) counts[k] = mine.filter((x) => x.limit === k).length;
   return { total: mine.length, limits: REFUSED_LIMITS, counts, days: perDay(from, now, (day) => { const row = { day }; for (const k of Object.keys(REFUSED_LIMITS)) row[k] = mine.filter((x) => x.limit === k && dayOf(x.at) === day).length; return row; }) };
+}
+function noteFiled(store, role, at) {
+  if (!/^[a-z-]{1,24}$/.test(String(role)) || !Number.isFinite(at)) return false;
+  store.filed.push({ at, role });
+  return true;
+}
+function newTicketsOf(list, from, now, mergedDays) {
+  const mine = (list || []).filter((x) => x.at >= from);
+  const merged = mergedDays.reduce((a, d) => a + d.autopilot + d.person, 0);
+  return {
+    total: mine.length, merged, perMergedPr: merged ? round1(mine.length / merged) : null,
+    days: mergedDays.map((m) => ({ day: m.day, filed: mine.filter((x) => dayOf(x.at) === m.day).length, merged: m.autopilot + m.person }))
+  };
 }
 function noteLeftovers(store, count, at) {
   if (!(count > 0) || !Number.isFinite(at)) return false;
@@ -306,9 +343,11 @@ const noCost = () => ({ usd: 0, guess: false, unpriced: 0 });
 function addCost(to, p) { to.usd += p.usd; if (p.guess) to.guess = true; if (p.unpriced) to.unpriced++; return to; }
 const SPEND_LABEL = 'estimated at API prices';
 function spendOf(list, from, now, mergedTickets, mergedCounts, table = prices.TABLE) {
-  const mine = (list || []).filter((x) => x.at >= from && SKILL_ROLES.includes(x.role));
+  const inRange = (list || []).filter((x) => x.at >= from);
+  const mine = inRange.filter((x) => SPEND_ROLES.includes(x.role));
+  const checks = inRange.filter((x) => x.role === CHECK_ROLE && x.ticket);
   const roles: Record<string, any> = {};
-  for (const r of SKILL_ROLES) roles[r] = Object.assign({ sessions: 0, turns: 0, cost: noCost() }, zeroKinds());
+  for (const r of SPEND_ROLES) roles[r] = Object.assign({ sessions: 0, turns: 0, cost: noCost() }, zeroKinds());
   const byTicket = new Map<any, any>(), byDay = new Map<any, any>(), none = zeroKinds(), all = noCost();
   for (const x of mine) {
     const n = tokenTotal(x.tokens), p = prices.priceModels(x.models, table);
@@ -325,22 +364,29 @@ function spendOf(list, from, now, mergedTickets, mergedCounts, table = prices.TA
     addCost(row.cost, p); addCost(row.roles[x.role] || (row.roles[x.role] = noCost()), p);
     byTicket.set(x.ticket, row);
   }
+  for (const x of checks) {
+    const p = prices.priceModels(x.models, table), row = byTicket.get(x.ticket) || { ticket: x.ticket, tokens: 0, cost: noCost(), roles: {} };
+    row.tokens += tokenTotal(x.tokens);
+    addCost(row.cost, p); addCost(row.roles.pm || (row.roles.pm = noCost()), p);
+    byTicket.set(x.ticket, row);
+    for (const k of TOKEN_KINDS) { const n = Math.min(none[k], Number(x.tokens && x.tokens[k]) || 0); none[k] -= n; none.tokens -= n; }
+  }
   const merged = [...byTicket.values()].filter((t) => mergedTickets.has(t.ticket));
   const mergedTokens = merged.reduce((a, t) => a + t.tokens, 0);
   const mergedCost = noCost();
-  for (const r of SKILL_ROLES) roles[r].costMerged = noCost();
+  for (const r of SPEND_ROLES) roles[r].costMerged = noCost();
   for (const t of merged) {
     mergedCost.usd += t.cost.usd; mergedCost.unpriced += t.cost.unpriced; mergedCost.guess = mergedCost.guess || t.cost.guess;
     for (const [r, c] of Object.entries<any>(t.roles)) { const to = roles[r].costMerged; to.usd += c.usd; to.unpriced += c.unpriced; to.guess = to.guess || c.guess; }
   }
   const per = (usd) => (merged.length ? usd / merged.length : null);
-  for (const r of SKILL_ROLES) roles[r].usdPerMerged = per(roles[r].costMerged.usd);
+  for (const r of SPEND_ROLES) roles[r].usdPerMerged = per(roles[r].costMerged.usd);
   const biggest = mine.map((x) => Object.assign({ role: x.role, ticket: x.ticket || null, turns: Number(x.turns) || 0 }, addKinds(zeroKinds(), x.tokens))).sort((a, b) => b.tokens - a.tokens).slice(0, SPEND_TOP);
   return {
     estimate: true,
     prices: { version: table.version, checked: table.checked, label: SPEND_LABEL },
     roles,
-    tokens: SKILL_ROLES.reduce((a, r) => a + roles[r].tokens, 0),
+    tokens: SPEND_ROLES.reduce((a, r) => a + roles[r].tokens, 0),
     cost: all,
     costMerged: mergedCost,
     usdPerMerged: per(mergedCost.usd),
@@ -361,15 +407,15 @@ function noteReview(store, pr, round, at) {
   return true;
 }
 
-function bucketed(rows, from, size, fields) {
+function bucketed(rows, from, size, fields, peak = false) {
   const groups = new Map<any, any>();
   for (const row of rows) {
     if (row[0] < from) continue;
     const at = Math.floor(row[0] / size) * size, g = groups.get(at) || { n: 0, sum: fields.map(() => 0) };
-    g.n++; fields.forEach((_, i) => { g.sum[i] += Number(row[i + 1]) || 0; });
+    g.n++; fields.forEach((_, i) => { const v = Number(row[i + 1]) || 0; g.sum[i] = peak ? Math.max(g.sum[i], v) : g.sum[i] + v; });
     groups.set(at, g);
   }
-  return [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([at, g]) => Object.assign({ at: iso(at) }, ...fields.map((f, i) => ({ [f]: round1(g.sum[i] / g.n) }))));
+  return [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([at, g]) => Object.assign({ at: iso(at) }, ...fields.map((f, i) => ({ [f]: round1(peak ? g.sum[i] : g.sum[i] / g.n) }))));
 }
 
 const MB = 1048576;
@@ -562,15 +608,17 @@ function leadOf(jams, from) {
 }
 
 function outcomesOf(runs, from) {
-  const counts = { success: 0, flawed: 0, blocked: 0, manual: 0, open: 0 }, reasons = { flawed: {}, blocked: {}, manual: {} };
+  const counts = { success: 0, flawed: 0, blocked: 0, manual: 0, open: 0 }, reasons = { flawed: {}, blocked: {}, manual: {} }, stops = {};
   for (const run of runs.filter((r) => ms(r.startedAt) >= from)) {
     const o = runsOf.outcomeOf(run) || 'open';
     counts[o]++;
     const why = o === 'blocked' ? run.blocked.reason : o === 'manual' ? (run.handed ? run.handed.reason : 'merged-by-person') : o === 'flawed' ? ((run.verdicts || []).some((v) => v.kind === 'fix') ? 'review-sent-back' : 'fix-after-merge') : null;
     if (why) reasons[o][why] = (reasons[o][why] || 0) + 1;
+    if (o === 'blocked' && run.blocked.stop) stops[run.blocked.stop] = (stops[run.blocked.stop] || 0) + 1;
   }
   const top = (o) => Object.entries<any>(reasons[o]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, TOP_REASONS).map(([reason, count]) => ({ reason, label: runsOf.REASONS[reason] || (reason === 'review-sent-back' ? 'a review asked for a fix' : reason === 'fix-after-merge' ? 'a bug ticket named it after it merged' : reason), count }));
-  return { counts, reasons: { flawed: top('flawed'), blocked: top('blocked'), manual: top('manual') } };
+  const stopped = Object.entries<any>(stops).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([kind, count]) => ({ kind, label: stopReason.labelOf(kind) || kind, retry: stopReason.retryable(kind), count }));
+  return { counts, reasons: { flawed: top('flawed'), blocked: top('blocked'), manual: top('manual') }, stops: stopped };
 }
 
 function perDay(from, now, make) {
@@ -600,6 +648,10 @@ function build(input) {
     const mine = (input.pm || []).filter((x) => dayOf(x.at) === day), sum = (k) => mine.reduce((a, x) => a + (Number(x[k]) || 0), 0);
     return { day, checked: sum('checked'), held: sum('held'), closed: sum('closed'), merged: sum('merged'), moved: sum('moved'), hoursSaved: round1(sum('hoursSaved')) };
   });
+  const checkDays = perDay(from, now, (day) => {
+    const mine = (input.pm || []).filter((x) => dayOf(x.at) === day), sum = (k) => mine.reduce((a, x) => a + (Number(x[k]) || 0), 0);
+    return { day, byCode: sum('byCode'), toPm: sum('toPm') };
+  });
   return {
     ok: true, at: iso(now), range: key, days: size.days, since: iso(from), keptDays: KEEP_DAYS, bucketMinutes: size.bucket / 60000,
     numbers: {
@@ -617,18 +669,21 @@ function build(input) {
     waits: { reasons: WAIT_REASONS, days: waitDays, items: waits.slice(-MAX_ITEMS).map((w) => ({ at: iso(w.at), minutes: round1(Math.max(0, w.millis) / 60000), reason: w.reason })) },
     rounds: { prs: [{ rounds: '1', count: rounds[1] }, { rounds: '2', count: rounds[2] }, { rounds: '3 or more', count: rounds[3] }] },
     desks: { points: bucketed(desks, from, size.bucket, ['working', 'idle', 'waiting', 'stuck', 'free']) },
-    load: { points: mergePoints(bucketed((input.room || []).map((r) => [r[0], r[1]]), from, size.bucket, ['cpu']), memoryPoints(input.room, from, size.bucket)), delay: { points: bucketed((input.room || []).filter((r) => Number.isFinite(r[4])).map((r) => [r[0], r[4]]), from, size.bucket, ['delayMs']) } },
+    load: { points: mergePoints(bucketed((input.room || []).map((r) => [r[0], r[1]]), from, size.bucket, ['cpu']), memoryPoints(input.room, from, size.bucket)), delay: { points: bucketed((input.room || []).filter((r) => Number.isFinite(r[4])).map((r) => [r[0], r[4]]), from, size.bucket, ['delayMs'], true) } },
     lead: leadOf(input.jams, from),
+    relayFixed: workerAlive.fixesOf((input.jams || []).filter(byRelay), now, JAM_KINDS),
+    undone: undonePlan.summary(input.undone, from),
     skills: skillsOf(input.skills, from, handedOf(input.runs)),
     findings: findings.summary(input.findings || [], from),
     wakes: wakesOf(input.wakes, from),
     refused: refusedOf(input.refused, from, now),
+    newTickets: newTicketsOf(input.filed, from, now, mergedDays),
     leftovers: leftoversOf(input.leftovers, from, now),
     traces: tracesOf(input.traces, from, now),
     spend: spendOf(input.spend, from, now, new Set(items.map((x) => x.ticket).filter(Boolean)), items.reduce((m, x) => m.set(dayOf(x.at), (m.get(dayOf(x.at)) || 0) + 1), new Map()), input.prices),
     dora: dora.build({ now, from, days: size.days, updates: input.updates, reds: input.reds, tickets }),
     briefEval: briefEvalOf(input.briefEval),
-    pm: { available: pmDays.some((d) => d.checked || d.held || d.closed || d.merged || d.moved), days: pmDays }
+    pm: { available: pmDays.some((d) => d.checked || d.held || d.closed || d.merged || d.moved) || checkDays.some((d) => d.byCode || d.toPm), days: pmDays, checks: { byCode: checkDays.reduce((a, d) => a + d.byCode, 0), toPm: checkDays.reduce((a, d) => a + d.toPm, 0), days: checkDays } }
   };
 }
 
@@ -649,6 +704,7 @@ function csv(data) {
   for (const p of Object.keys(data.where.parts)) add('where_the_time_went', '', '', p, data.where.minutes[p]);
   for (const [o, n] of Object.entries<any>(data.outcomes.counts)) add('outcomes', '', '', o, n);
   for (const [o, list] of Object.entries<any>(data.outcomes.reasons)) for (const r of list) add('outcome_reasons', '', r.reason, o, r.count);
+  for (const x of data.outcomes.stops) add('stop_kinds', '', x.kind, 'blocked', x.count);
   for (const s of data.stalls.kinds) for (const side of ['detected', 'hand']) { add('stalls', '', s.kind, side + '_count', s[side].count); add('stalls', '', s.kind, side + '_hours', s[side].hours); }
   for (const d of data.waits.days) for (const r of Object.keys(data.waits.reasons)) add('waits_on_you', d.day, '', r, d[r]);
   for (const w of data.waits.items) add('wait_minutes', w.at, w.reason, 'minutes', w.minutes);
@@ -659,11 +715,14 @@ function csv(data) {
   for (const m of data.improving ? data.improving.measures : []) for (const w of ['first', 'last', 'now']) add('improving', w, m.name, m.key, m[w]);
   for (const t of data.moves || []) add('improvement_tickets', t.ticket, t.measure, t.outcome, t.now);
   for (const d of data.leftovers.days) add('leftover_processes_stopped', d.day, '', 'count', d.count);
+  for (const d of data.newTickets.days) { add('new_tickets', d.day, '', 'filed', d.filed); add('new_tickets', d.day, '', 'merged_prs', d.merged); }
   for (const d of data.refused.days) for (const k of Object.keys(data.refused.limits)) add('refused_tickets', d.day, '', k, d[k]);
+  for (const r of data.relayFixed.rows) data.relayFixed.days.forEach((day, i) => add('relay_fixed', day, r.kind, r.worker, r.days[i]));
   const lead = data.lead;
   add('lead', '', '', 'minutes_to_act_median', lead.timeToAct.medianMinutes);
   for (const x of lead.timeToAct.slowest) add('lead_slowest', '', (x.pr || x.ticket || '') + ' ' + x.kind, 'minutes', x.minutes);
   for (const o of ['fixed', 'passed', 'neverActed']) for (const k of lead[o].kinds) add('lead_' + o, '', k.kind, 'jams', k.count);
+  for (const w of data.undone.workers) for (const k of Object.keys(w.kinds)) add('undone_by_person', '', w.worker + ' ' + k, 'actions', w.kinds[k]);
   add('lead', '', '', 'failure_channels', lead.failures.channels);
   add('lead', '', '', 'failure_prs_blocked', lead.failures.prsBlocked);
   const d4 = data.dora, na = d4.enough ? '' : 'not enough data';
@@ -682,6 +741,7 @@ function csv(data) {
   add('dora', '', 'time_to_restore', 'median_minutes', d4.enough ? d4.restore.medianMinutes : na);
   add('dora', '', 'time_to_restore', 'longest_minutes', d4.enough ? d4.restore.longestMinutes : na);
   for (const d of data.pm.days) for (const s of ['checked', 'held', 'closed', 'merged', 'moved', 'hoursSaved']) add('pm', d.day, '', s, d[s]);
+  for (const d of data.pm.checks.days) for (const s of ['byCode', 'toPm']) add('pm_checks', d.day, '', s, d[s]);
   if (data.briefEval.available) for (const k of ['passed', 'total', 'score']) add('pm_brief_eval', data.briefEval.on || '', '', k, data.briefEval[k]);
   for (const l of data.findings.labels) for (const s of ['count', 'fixNow', 'falseAlarms', 'fixed']) add('review_findings', '', l.label, s, l[s]);
   for (const f of data.findings.files) add('finding_files', '', f.file, 'count', f.count);
@@ -708,4 +768,4 @@ function csv(data) {
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
-export { oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, noteWakes, noteRefused, noteLeftovers, leftoversOf, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
+export { byRelay, asksOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, spanOf, CHECK_ROLE, noteWakes, noteRefused, noteFiled, newTicketsOf, noteLeftovers, leftoversOf, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };

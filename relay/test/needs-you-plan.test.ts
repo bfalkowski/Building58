@@ -1,7 +1,7 @@
 // What needs the person (relay/needs-you-plan.ts), one kind of item at a time, from plain state.
 import test from 'node:test';
 import assert from 'node:assert';
-import { listOf, KINDS, writeLine } from '../needs-you-plan.ts';
+import { listOf, KINDS, writeLine, severityOf, SEVERITY } from '../needs-you-plan.ts';
 import { mergesSince } from '../merged-at.ts';
 
 const PR = 'https://github.com/o/r/pull/12';
@@ -240,7 +240,7 @@ test('the most urgent kind comes first, and every kind has a rule', () => {
   const dev = seat({ task: 'k1' }), asker = seat({ terminal: 'bbbbbbbbbbbb', who: 'Bo', live: 'waiting', message: 'Claude needs your permission to use Bash' });
   const items = listOf({ seats: [dev, asker], tasks: [task({ owner: dev.terminal }), task({ id: 'k2', ticket: 'T-6', state: 'in_review', pr: PR, prOpen: true, onlyYouMerge: 'only you' })] });
   assert.deepStrictEqual(kinds(items), ['permission', 'merge', 'prompt']);
-  assert.deepStrictEqual(KINDS, ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone']);
+  assert.deepStrictEqual(KINDS, ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'incident', 'worker-broken', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone']);
 });
 
 // T-374: reviews waited for a desk, and every desk was held by a session the relay may not stop.
@@ -395,4 +395,14 @@ test('setup: a failed or timed out setup is one item that names the cause, and t
   assert.match(listOf({ seats: [], tasks: [task({ owner: null, setupFailed: { timedOut: true, output: '' } })] })[0].line, /it ran too long and was ended/);
   assert.deepStrictEqual(listOf({ seats: [dev], tasks: [task({ setupRunning: true })] }), [], 'while setup runs the idle Dev is by design');
   assert.strictEqual(listOf({ seats: [dev], tasks: [task({})] })[0].kind, 'prompt', 'without it the idle Dev gets the prompt item');
+});
+
+test('the kinds that are high are set in code (relay/needs-alert.ts pushes them), and each other kind is normal or low', () => {
+  assert.deepStrictEqual(SEVERITY.high, ['relay', 'main-fix', 'main', 'oom']);
+  for (const k of SEVERITY.high) assert.strictEqual(severityOf(k), 'high');
+  for (const k of SEVERITY.low) assert.strictEqual(severityOf(k), 'low');
+  for (const k of [...SEVERITY.high, ...SEVERITY.low]) assert.ok(KINDS.includes(k), k + ' is not a Needs you kind');
+  assert.strictEqual(severityOf('permission'), 'normal');
+  assert.strictEqual(severityOf('sign-in'), 'normal', 'the sign-in pause already pushes once (relay/pause.ts)');
+  assert.strictEqual(severityOf('nothing'), 'normal');
 });

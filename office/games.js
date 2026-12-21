@@ -241,6 +241,6 @@
   });
 
   loadGames(); loadPast(); refresh();
-  setInterval(refresh, 2000);
-  setInterval(() => { if (!round) loadGames(); }, 15000);
+  window.pollEvery(refresh, 2000);
+  window.pollEvery(() => { if (!round) loadGames(); }, 15000);
 })();

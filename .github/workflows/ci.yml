@@ -6,8 +6,13 @@ name: CI
 # run and a run on demand (Actions, CI, Run workflow) run every job, the browser tests too. GitHub emails
 # the repo's owner when a scheduled run fails. Every job that runs the room's code runs it on Bun, at the
 # version and checksum docker/install-bun.sh pins, as the container image does. No job sets up Node.
+# merge_group: with GitHub's merge queue on, each PR is tested merged with main and the PRs ahead of it
+# before it lands (relay/merge-queue.ts). A queue build runs what a pull request runs, against the queue's
+# base, so the browser tests run there only when the group touches the page; the push run on main after
+# the merge still runs every job.
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
   schedule:
@@ -54,10 +59,10 @@ jobs:
           fetch-depth: 0
       - id: look
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           EVENT: ${{ github.event_name }}
         run: |
-          if [ "$EVENT" != "pull_request" ]; then exit 0; fi
+          if [ "$EVENT" != "pull_request" ] && [ "$EVENT" != "merge_group" ]; then exit 0; fi
           files=$(git diff --name-only "$BASE" HEAD 2>/dev/null || echo unknown)
           echo "$files"
           if [ -z "$files" ] || [ "$files" = unknown ] || echo "$files" | grep -qE '^(office/|shared/|index\.html$|relay/test/browser/|relay/test/helpers\.ts$|package\.json$|bun\.lock$|\.github/workflows/ci\.yml$)'; then echo "Touches the page."; echo "page=true" >> "$GITHUB_OUTPUT"; fi
@@ -104,7 +109,7 @@ jobs:
   browser:
     name: the office page in a browser
     needs: changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.page == 'true'
+    if: (github.event_name != 'pull_request' && github.event_name != 'merge_group') || needs.changes.outputs.page == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 25
     steps:

@@ -17,7 +17,7 @@ const WAIT = path.join(import.meta.dirname, '..', 'wait.ts');
 const run = (args) => spawnSync(process.execPath, [WAIT, ...args], { encoding: 'utf8', timeout: 20000 });
 
 test('the Dev brief names wait.ts and the limit, and no loop on a log line', () => {
-  const text = tasks.briefing({ title: 'T', worktree: home, branch: 'task/t', base: 'main', ticket: '1' });
+  const text = tasks.briefing({ title: 'T', worktree: home, branch: 'task/t', base: 'main', ticket: '1' }).rules;
   assert.ok(text.includes('bun ' + WAIT + ' --limit'), 'the brief names wait.ts with --limit');
   assert.match(text, /Never loop on a log line/);
 });

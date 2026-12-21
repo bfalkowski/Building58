@@ -96,6 +96,10 @@
       "description": "Pausing and resuming all Claude work in the room."
     },
     {
+      "name": "Shadow",
+      "description": "Shadow mode: what a rung that is off would start or merge, recorded and compared with the person. It never acts."
+    },
+    {
       "name": "About",
       "description": "What the running room is: its code, image, runtime, limits and safety switches."
     },
@@ -251,7 +255,7 @@
           "Autopilot"
         ],
         "summary": "Set autopilot",
-        "description": "Turn Autopilot on or off with {\"on\": true} or false, and limit it with {\"only\": \"T-12, flaky\"}, ticket ids and labels. Only the person. A session's token gets 401.\n\nTokens: the relay key only.",
+        "description": "Turn Autopilot on or off with {\"on\": true} or false, and limit it with {\"only\": \"1044, T-12, B58-123, flaky\"}, ticket ids and labels. An id is the ticket store's own text, such as 1044, T-12 or B58-123, and must be a ticket the store has: else 400 bad_value and nothing changes. A label is lowercase. Only the person. A session's token gets 401.\n\nTokens: the relay key only.",
         "operationId": "setAutopilot",
         "x-tokens": [],
         "responses": {
@@ -1506,7 +1510,7 @@
           "Jams"
         ],
         "summary": "Log jam",
-        "description": "Only with the relay key, and only from the room page on this computer: a session's token gets 403 person_only, except the Lead's, which may write while Let the Lead unstick the board is on (403 forbidden while it is off), and then the jam is always by Lead, outcome fixed, and since is when the Lead first named the item with POST /stuck, if it did. Writes one jam you fixed by hand, {\"kind\", \"fix\", \"ticket\", \"pr\", \"since\", \"by\", \"outcome\", \"blocked\"}. outcome is fixed (the default), passed (passed to the person) or seen (seen and never acted on), and blocked is how many PRs a shared failure channel blocked. kind is one of no-first-review, desks-full, news-untold, handed-over, waits-on-state, person-merge, merged-not-done, no-new-commit, main-red, signing-key, workflows-push, dev-idle, tunnel-down, push-refused, stuck-job, stale-cache, out-of-rounds, permission-prompt, news-behind-menu, dev-asks, not-needed, handover-starts-new, flake-blocks, check-blocks, push-hold-red-ci, update-waits, rollback, revert, main-red-long or other, and fix is one line of up to 200 characters. ticket and pr are ids with no spaces, since is when it got stuck (an ISO time, not in the future and not over 90 days ago), and by is you unless given. Anything else is 400 bad_param. See The jam log.\n\nTokens: the relay key, and the token of the Lead. A route a token reaches can still refuse it, as the description says.",
+        "description": "Only with the relay key, and only from the room page on this computer: a session's token gets 403 person_only, except the Lead's, which may write while Let the Lead unstick the board is on (403 forbidden while it is off), and then the jam is always by Lead, outcome fixed, and since is when the Lead first named the item with POST /stuck, if it did. Writes one jam you fixed by hand, {\"kind\", \"fix\", \"ticket\", \"pr\", \"since\", \"by\", \"outcome\", \"blocked\"}. outcome is fixed (the default), passed (passed to the person) or seen (seen and never acted on), and blocked is how many PRs a shared failure channel blocked. kind is one of no-first-review, desks-full, news-untold, handed-over, waits-on-state, person-merge, merged-not-done, no-new-commit, main-red, signing-key, workflows-push, dev-idle, tunnel-down, push-refused, stuck-job, stale-cache, out-of-rounds, permission-prompt, news-behind-menu, dev-asks, not-needed, handover-starts-new, flake-blocks, network-rerun, check-blocks, push-hold-red-ci, update-waits, rollback, revert, main-red-long, filed-as-note, pm-check-held or other, and fix is one line of up to 200 characters. ticket and pr are ids with no spaces, since is when it got stuck (an ISO time, not in the future and not over 90 days ago), and by is you unless given. Anything else is 400 bad_param. See The jam log.\n\nTokens: the relay key, and the token of the Lead. A route a token reaches can still refuse it, as the description says.",
         "operationId": "logJam",
         "x-tokens": [
           "the Lead"
@@ -1554,7 +1558,7 @@
           "Jams"
         ],
         "summary": "List jams",
-        "description": "Only with the relay key, and only from the room page on this computer: a session's token gets 403 person_only. ?range=1d|7d|30d (7d by default, anything else is 400 bad_param) lists the jams logged in the range, oldest first, each with at (when it was logged), kind, ticket, pr, since, fix and by, and, when not the defaults, outcome and blocked, and kinds gives each kind's name. See The jam log.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
+        "description": "Only with the relay key, and only from the room page on this computer: a session's token gets 403 person_only. ?range=1d|7d|30d (7d by default, anything else is 400 bad_param) lists the jams logged in the range, oldest first, each with at (when it was logged), kind, ticket, pr, since, fix and by, and, when not the defaults, outcome, blocked and worker (which relay worker fixed it, for a jam by the relay: mechanic, autopilot, flake or prompt), and kinds gives each kind's name. See The jam log.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
         "operationId": "listJams",
         "x-tokens": [
           "the manager"
@@ -1838,7 +1842,7 @@
           "Lessons"
         ],
         "summary": "Add lesson",
-        "description": "Keeps a lesson: {\"text\", \"tier\", \"repo\", \"roles\", \"check\", \"ticket\", \"pr\", \"quote\"}. text is 1 to 300 characters. The person's tier rule is stored as a rule; a session's token always stores a finding, whatever tier it sends. The COO's and the security officer's tokens get 403, and the manager's too. The same text for the same repo as an open lesson adds a sighting to it and answers 200 with repeated true (201 for a new lesson). Text that looks like a key or a password is 400 holds_a_secret. 409 lessons_off while Use lessons is off, and nothing is written. See Lessons.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.",
+        "description": "Keeps a lesson: {\"text\", \"tier\", \"repo\", \"roles\", \"check\", \"ticket\", \"pr\", \"quote\", \"sameAs\"}. text is 1 to 300 characters. The person's tier rule is stored as a rule; a session's token always stores a finding, whatever tier it sends. The COO's and the security officer's tokens get 403, and the manager's too. The same text for the same repo as an open lesson adds a sighting to it and answers 200 with repeated true (201 for a new lesson). A session's quote the relay cannot find in the person's words or in the review of the PR it names is 422 quote_not_found and nothing is stored. sameAs names the lesson this repeats (404 no_lesson, 409 retired, and for a session 422 quote_needed without a found quote), and so does text that shares half of a lesson's real words. Text that looks like a key or a password is 400 holds_a_secret. 409 lessons_off while Use lessons is off, and nothing is written. See Lessons.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.",
         "operationId": "addLesson",
         "x-tokens": [
           "any session"
@@ -1946,7 +1950,7 @@
           "Manager watch"
         ],
         "summary": "Get manager",
-        "description": "With the relay key, or the manager session's token (the manager as a session). What the manager's watch found: on, how often it looks (every, seconds), how many times it has looked (looks) and when (lastLook), its limits, the checks it counts (pr, name and the commits that check failed on), the problems that open now (key, since and the ticket it filed), the weekly retro's retro (startedAt, runs), the room's trust level and its name (levelName), whether lowersTrust (Let the manager lower the trust level) is on, the trust levels he has lowered in the last notes (lowered: at, key, from, to (or null for no level), saw, said, say), and its last notes: seq, at, kind (brake for a lowering, cap for the one summary note when a look found more problems than it may file tickets for), ticket, task, terminal, reason, say and the ticket it filed.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
+        "description": "With the relay key, or the manager session's token (the manager as a session). What the manager's watch found: on, how often it looks (every, seconds), how many times it has looked (looks) and when (lastLook), its limits, the checks it counts (pr, name and the commits that check failed on), the problems that open now (key, since, ticket, and the tasks, tickets and prs each names; each is also an item on Needs you, and none is a ticket), the weekly retro's retro (startedAt, runs), the room's trust level and its name (levelName), whether lowersTrust (Let the manager lower the trust level) is on, the trust levels he has lowered in the last notes (lowered: at, key, from, to (or null for no level), saw, said, say), and its last notes: seq, at, kind (brake for a lowering), ticket, task, terminal, reason and say.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
         "operationId": "getManager",
         "x-tokens": [
           "the manager"
@@ -2189,7 +2193,7 @@
           "Metrics"
         ],
         "summary": "Get metrics",
-        "description": "Only with the relay key, and only from the room page on this computer. The numbers behind the Metrics page. ?range= is 1d, 7d (the default) or 30d, and anything else is 400 bad_param. ?format=csv answers the same numbers as CSV, with the columns chart, when, label, series and value, as a download. The JSON has numbers (merged, medianMinutes, waitingOnYouHours, stalledHours, noHelpShare, the share of runs that merged clean on the first try, and noPersonShare, the share merged by Autopilot with no hand-over and no jam fixed by hand), and one part for each chart: merged, perTicket, where, outcomes, stalls, waits, rounds, desks, load (points with cpu, memoryMb the total, limitMb, programMb and cacheMb, null for a sample kept without the split, and killed; with delay, the relay's event-loop delay in milliseconds, the 99th percentile of each sample), lead (time to act, what the Lead fixed, passed to the person and never acted on, by kind, and the shared failure channels), findings (total, fixNowShare, labels with the count, fix-now count, false alarms and fixed of each label, days and files), skills (with selfReview: prs, without, share) (calls and sessions in all, and for each role in roles, from the sessions' logs, where a skill counts once per session when it was called with the Skill tool, its SKILL.md was read, or a Skills run line names it; names, the same counts for each role by skill name; verifyOwed: sessions of Devs, owed that changed office/ or relay/, and ran of those that ran verify), spend (the tokens, no money: roles, each with sessions, turns, tokens and the kinds input, cacheWrite, cacheRead and output; days, each with the same kinds for the day and for each role under roles, merged and tokensPerMerged; noTicket, the same kinds for sessions with no ticket; biggest, the five biggest sessions with role, ticket or null, turns, tokens and the kinds; tokensPerMerged; see Cost per ticket and per role), refused (total, limits with the label of each limit, counts for each limit and days: tickets a session could not file; see Tickets the relay refused), wakes (for the Lead and the PM in roles: groups, each with turns, steps, input, cacheRead, cacheWrite and output, and sessions with medianContext, maxContext and compactions; see What wakes the Lead and the PM), traces (sessions, keys with the label of each failure mode, totals with each one's sessions, count and share of Dev sessions, and days with sessions and, for each key, the sessions with it and, under the key with Share added, the share in percent; see Dev failure modes), pm, health (the Health floor, from the container's samples every 30 seconds: memory with points of usedMb, the memory programs hold without the file cache, currentMb with it and limitMb, peakMb, and events, per hour, limitHits and oomKills; processes with points of claude, chrome, node and nodeDone, the node processes in a done task's checkout; groups, the top process groups by memory of the latest sample, with name, count and mb; high, null or since and percent when memory has stayed at 85% of the limit or more for 5 minutes; uptime, with containerSince, hostSince and relaySince as times, reloads, the relay starts since the container started less the first, versions of the relay's and the host's messages with differs, and warning, null or words when they differ; host, null when no session host runs, else its memoryMb and peakMb (VmRSS and VmHWM), cpuSeconds, held, the live sessions under it, relayHolds, the sessions the relay thinks it has, zombies, its dead children nobody collected, openFiles, socketAnswers, whether the relay's link to it is open, restore with done, saved, back and failed, the count of the last start's restore, and warnings in words, one when held and relayHolds differ; and restarts, newest first, each with at and a cause of oom (the system killed programs near the last reading, or memory was at 95% of the limit), restart (the relay was told to stop: a person's restart or a new image) or unknown), briefEval (the date, passed, total and score of the last PM-brief eval report, or only available: false when there is none), moves (null when the tickets cannot be read; else every ticket with a Moves line but a rejected one: ticket, title, status, measure, outcome (kept, no change, no number or not yet), was, now, unit and at) and dora (the four DORA measures: deployment, leadTime with ticketToMerge, changeFailure and restore, each with available, and enough for all four, which stay false until the Update record holds minUpdates Updates). The CSV has the same measures as dora rows, and improvement_tickets rows with the number of each ticket, the tile, the outcome and the last week's number. It holds only ids, times, counts, states and reason words: no ticket title or body, no prompt and no key.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
+        "description": "Only with the relay key, and only from the room page on this computer. The numbers behind the Metrics page. ?range= is 1d, 7d (the default) or 30d, and anything else is 400 bad_param. ?format=csv answers the same numbers as CSV, with the columns chart, when, label, series and value, as a download. The JSON has numbers (merged, medianMinutes, waitingOnYouHours, stalledHours, noHelpShare, the share of runs that merged clean on the first try, and noPersonShare, the share merged by Autopilot with no hand-over and no jam fixed by hand), and one part for each chart: merged, perTicket, where, outcomes, stalls, relayFixed (the jams the relay fixed by itself for each of the last 7 days: days, and rows by worker and kind with a count for each day; a kind a person fixed by hand while the relay fixed none shows on Needs you as worker-broken), waits, rounds, desks, load (points with cpu, memoryMb the total, limitMb, programMb and cacheMb, null for a sample kept without the split, and killed; with delay, the relay's event-loop delay in milliseconds, the 99th percentile of each sample), lead (time to act, what the Lead fixed, passed to the person and never acted on, by kind, and the shared failure channels), findings (total, fixNowShare, labels with the count, fix-now count, false alarms and fixed of each label, days and files), skills (with selfReview: prs, without, share) (calls and sessions in all, and for each role in roles, from the sessions' logs, where a skill counts once per session when it was called with the Skill tool, its SKILL.md was read, or a Skills run line names it; names, the same counts for each role by skill name; verifyOwed: sessions of Devs, owed that changed office/ or relay/, and ran of those that ran verify), spend (the tokens, no money: roles, each with sessions, turns, tokens and the kinds input, cacheWrite, cacheRead and output; days, each with the same kinds for the day and for each role under roles, merged and tokensPerMerged; noTicket, the same kinds for sessions with no ticket; biggest, the five biggest sessions with role, ticket or null, turns, tokens and the kinds; tokensPerMerged; see Cost per ticket and per role), refused (total, limits with the label of each limit, counts for each limit and days: tickets a session could not file; see Tickets the relay refused), wakes (for the Lead and the PM in roles: groups, each with turns, steps, input, cacheRead, cacheWrite and output, and sessions with medianContext, maxContext and compactions; see What wakes the Lead and the PM), traces (sessions, keys with the label of each failure mode, totals with each one's sessions, count and share of Dev sessions, and days with sessions and, for each key, the sessions with it and, under the key with Share added, the share in percent; see Dev failure modes), pm, health (the Health floor, from the container's samples every 30 seconds: memory with points of usedMb, the memory programs hold without the file cache, currentMb with it and limitMb, peakMb, and events, per hour, limitHits and oomKills; processes with points of claude, chrome, node and nodeDone, the node processes in a done task's checkout; groups, the top process groups by memory of the latest sample, with name, count and mb; high, null or since and percent when memory has stayed at 85% of the limit or more for 5 minutes; uptime, with containerSince, hostSince and relaySince as times, reloads, the relay starts since the container started less the first, versions of the relay's and the host's messages with differs, and warning, null or words when they differ; host, null when no session host runs, else its memoryMb and peakMb (VmRSS and VmHWM), cpuSeconds, held, the live sessions under it, relayHolds, the sessions the relay thinks it has, zombies, its dead children nobody collected, openFiles, socketAnswers, whether the relay's link to it is open, restore with done, saved, back and failed, the count of the last start's restore, and warnings in words, one when held and relayHolds differ; and restarts, newest first, each with at and a cause of oom (the system killed programs near the last reading, or memory was at 95% of the limit), restart (the relay was told to stop: a person's restart or a new image) or unknown), briefEval (the date, passed, total and score of the last PM-brief eval report, or only available: false when there is none), moves (null when the tickets cannot be read; else every ticket with a Moves line but a rejected one: ticket, title, status, measure, outcome (kept, no change, no number or not yet), was, now, unit and at) and dora (the four DORA measures: deployment, leadTime with ticketToMerge, changeFailure and restore, each with available, and enough for all four, which stay false until the Update record holds minUpdates Updates). The CSV has the same measures as dora rows, and improvement_tickets rows with the number of each ticket, the tile, the outcome and the last week's number. It holds only ids, times, counts, states and reason words: no ticket title or body, no prompt and no key.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
         "operationId": "getMetrics",
         "x-tokens": [
           "the manager"
@@ -2229,7 +2233,7 @@
           "Needs you"
         ],
         "summary": "Get needs you",
-        "description": "Only with the relay key. count, and items: one for each thing that needs you, most urgent first, each with kind, who, terminal, task, ticket, pr, line, id, cause (what POST /needs-you/dismiss takes) and link (terminal, url, ticket or stop, fix, a task id, on a hand-over whose Dev says a finding is a bug, and done, a task id, on a merged line, whose PR merged on GitHub). A task's prMerged says the same for its card. Calls neither gh nor git. See Needs you.\n\nTokens: the relay key only.",
+        "description": "Only with the relay key. count, and items: one for each thing that needs you, most urgent first, each with kind, severity (high, normal or low), who, terminal, task, ticket, pr, line, id, cause (what POST /needs-you/dismiss takes) and link (terminal, url, ticket or stop, fix, a task id, on a hand-over whose Dev says a finding is a bug, and done, a task id, on a merged line, whose PR merged on GitHub). A task's prMerged says the same for its card. Calls neither gh nor git. See Needs you.\n\nTokens: the relay key only.",
         "operationId": "getNeedsYou",
         "x-tokens": [],
         "responses": {
@@ -2269,6 +2273,55 @@
         "summary": "Post needs you dismiss",
         "description": "Only with the relay key. {\"id\", \"cause\"}, both as GET /needs-you gave them: hides that item. It stays hidden while its cause (its words without the counts of time, its task's state and its PR's head) is the same, and shows again when the cause changes or the item leaves the list and comes back. 404 when the item is not on the list, 409 when its cause changed since it was read.\n\nTokens: the relay key only.",
         "operationId": "postNeedsYouDismiss",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/channels/{channel}/needs-you/lease": {
+      "post": {
+        "tags": [
+          "Needs you"
+        ],
+        "summary": "Post needs you lease",
+        "description": "Only with the relay key, and only from the room page on this computer. The page posts it every 30 seconds while it is open and focused. Each post holds the lease for 75 seconds, and while it is held the relay sends no push for a high item on Needs you (setting needsAlertMinutes). Answers {ok, seconds}.\n\nTokens: the relay key only.",
+        "operationId": "postNeedsYouLease",
         "x-tokens": [],
         "responses": {
           "2XX": {
@@ -3818,6 +3871,90 @@
         }
       }
     },
+    "/channels/{channel}/shadow": {
+      "get": {
+        "tags": [
+          "Shadow"
+        ],
+        "summary": "Get shadow",
+        "description": "Shadow mode (article 5): for rungs 3, 4 and 5, whether the shadow is on (on), whether it records now (active: on while the rung is off), since when, whether a source decides for the rung (built), and the agreement so far: for each rung and ticket kind, matches, misses, wrongMoves and cases. window is the minutes Shadow window allows. Only the person. A session's token gets 403.\n\nTokens: the relay key only.",
+        "operationId": "getShadow",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shadow"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Shadow"
+        ],
+        "summary": "Set shadow",
+        "description": "Turn the shadow of one rung on or off: {\"rung\": 5, \"on\": true}. Shadow never acts: it records what the rung would start or merge and compares it with what the person does. 409 rung_on while the rung itself is on, 409 not_built for rungs 3 and 4 until the Lead's answers exist (ticket 1607). Only the person. A session's token gets 403.\n\nTokens: the relay key only.",
+        "operationId": "setShadow",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shadow"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShadowSwitch"
+              }
+            }
+          }
+        }
+      }
+    },
     "/channels/{channel}/stream": {
       "get": {
         "tags": [
@@ -4225,7 +4362,7 @@
           "Sessions"
         ],
         "summary": "List sessions",
-        "description": "List the sessions. The list has finished: the latest automatic reviewers that posted and left. Each session has its seat, the id of the person the relay gave it, and who, that person's name (see Which person gets it), its work label (see labels), and its starts, startsLeft, lastStart, refresh, refreshNote and tired (how full its context is, or null: see How tired the Lead is), and the list has the wipLimit.\n\nTokens: the relay key only.",
+        "description": "List the sessions. The list has finished: the latest automatic reviewers that posted and left. Each session has its seat, the id of the person the relay gave it, and who, that person's name (see Which person gets it), its work label (see labels), and its starts, startsLeft, lastStart, refresh, refreshNote and tired (how full its context is, or null: see How tired the Lead is), and the list has the wipLimit, desks (the number of desks, the setting ROOM_DESKS, default 9) and workerDesks (desks less the 3 seats).\n\nTokens: the relay key only.",
         "operationId": "listSessions",
         "x-tokens": [],
         "responses": {
@@ -4461,6 +4598,54 @@
             }
           }
         }
+      }
+    },
+    "/channels/{channel}/terminals/{id}/receipt": {
+      "get": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Get receipt",
+        "description": "The context receipt of a running session: what it was given, by size and hash, never by content. {\"receipt\": {sessionId, role, model (the model setting, or default), claudeVersion (or null), at, parts}}. Each part has kind (brief, skill, lesson, claude-md or settings), name, bytes, sha256, how (typed, settings or file), loaded and why (null, or the reason loaded is false). A typed part is loaded once its delivery says delivered, a file part when the relay could read the file, and settings when the session started: delivered and readable, not read by the model. Only the relay key, from this computer: a session's token gets 401. 404 no_terminal for an unknown session and no_receipt when it has none. The receipt is kept in receipts/ in the state folder.\n\nTokens: the relay key only.",
+        "operationId": "getReceipt",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The session's id on the relay.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{12}$"
+            }
+          }
+        ]
       }
     },
     "/channels/{channel}/terminals/{id}/resize": {
@@ -4827,7 +5012,7 @@
           "Tickets"
         ],
         "summary": "Create ticket",
-        "description": "File a ticket. The body needs a title, and can have body, priority, repo, kind, labels, blockedBy and shapes. The answer has the new ticket. The relay takes zero-width characters and bidi controls out of the title and body, here, in an edit and when it reads an issue from GitHub, so none reaches a brief. A ticket of kind jam is filed at high priority, first among the high ones, whatever priority says (Kind). When the same repo already has an open ticket with the same title, the answer is that ticket, with duplicate: true, and nothing new is filed. For a session's token, a rejected ticket counts too. A Dev's token must send priority and kind: without them the answer is 400 bad_priority or bad_kind, naming the allowed values. A title Follow-ups of PR 12 from a Dev must be priority low, and a second one for the same PR and repo gets 409 follow_ups_exist (for any session) with ticket, the id of the first (see Filing). A session's ticket gets 429 triage_full when Triage holds 100, and 429 pr_tickets_full, with ticket, the id of the first, when the PR of the session already has 3 tickets (see Filing). A session's ticket names the repo of the folder it works in. When that repo is not the room's own and the room has no ticket for it, the ticket is still filed, and the answer has a warning that names the repo, which ticket.ts create prints.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.",
+        "description": "File a ticket. The body needs a title, and can have body, priority, repo, kind, labels, blockedBy and shapes. The answer has the new ticket. The relay takes zero-width characters and bidi controls out of the title and body, here, in an edit and when it reads an issue from GitHub, so none reaches a brief. A ticket of kind jam is filed at high priority, first among the high ones, whatever priority says (Kind). When the same repo already has an open ticket with the same title, the answer is that ticket, with duplicate: true, and nothing new is filed. For a session's token, a rejected ticket counts too. A Dev's token must send priority and kind: without them the answer is 400 bad_priority or bad_kind, naming the allowed values. A title Follow-ups of PR 12 from a Dev must be priority low, and from a Dev, a title Follow-ups, Follow-ups of PR 12, Constitution catch-up or CLAUDE.md and constitution updates files the standing ticket Follow-ups or Constitution catch-up when none is open in that repo, and gets 409 standing_exists with ticket, the id of the open one, when it is (see Filing). A Dev's ticket whose title or body says part N of ID, while another ticket that is not done or rejected names the same part, is not filed: its text becomes a note on that ticket, and the answer is that ticket with duplicate: true and noted: true, or 409 notes_full when that ticket keeps 30 notes. A session with a task (a Dev's task, or the PR a reviewer reviews) files one ticket for it: a second becomes a note on the first, unless that was rejected. A session's ticket that names the same files as an open ticket (Triage, Ready or started) of its repo with a close title, or has a very close title, becomes a note on that ticket too. The answer for both is that ticket with duplicate: true, noted: true, notedOn, the id, and why, same-task or close-match, and the relay writes a filed-as-note jam by the relay. The person's tickets and the PM's, the relay's, the Lead's, the COO's and the security officer's are never turned into notes. A ticket a Dev, reviewer, PM or manager files gets the label dev, reviewer, pm or manager. A session's ticket gets 429 triage_full when Triage holds 100 (see Filing). A session's ticket names the repo of the folder it works in. When that repo is not the room's own and the room has no ticket for it, the ticket is still filed, and the answer has a warning that names the repo, which ticket.ts create prints.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.",
         "operationId": "createTicket",
         "x-tokens": [
           "any session"
@@ -4976,6 +5161,66 @@
             "application/json": {
               "schema": {
                 "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/channels/{channel}/tickets/{id}/ask": {
+      "post": {
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "Ask ticket session",
+        "description": "{\"question\"}: puts one question, up to 1000 characters, to the earlier session on a ticket. The relay forks the newest Dev session the ticket's history holds (claude --fork-session --resume, in the folder that Dev worked in), read only: the fork gets Read, Grep and Glob and nothing else, and the original session is not changed. Its answer goes on the ticket as a note, cut to 1500 characters and cleaned of control and hidden characters. The answer is the ticket, as for a note. A ticket takes 3 asks, counted when the fork starts whether or not it answers, and each is a row in spend (role ask, with the fork's tokens): 409 asks_full after that. 409 no_session when the ticket has no earlier session, or its folder or transcript is gone; 409 asking while an ask on the ticket still runs; 409 notes_full when the ticket has no room for a note, before anything is asked; 502 no_answer when the fork gave none. Any session's token can send it, except the COO's, the security officer's, a reviewer's and the manager's.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.",
+        "operationId": "askTicketSession",
+        "x-tokens": [
+          "any session"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The ticket's id, such as T-5.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketAsk"
               }
             }
           }
@@ -5174,6 +5419,67 @@
         "x-tokens": [
           "a PM",
           "the Lead"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The ticket's id, such as T-5.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/channels/{channel}/tickets/{id}/pm-approve": {
+      "post": {
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "PM approve ticket",
+        "description": "{\"why\", \"checked\"}: the PM moves a ticket from Triage to Ready with the approval the person gives (approvedBy you, signed, so Autopilot reads it as approved), and the ticket then has approvedVia PM, which the Board shows as approved by the PM. Only for a kind the person lists in The PM may approve, which is empty until they set it. why is one line of 1 to 500 characters, and checked must be true: the PM checked that the ticket is not already done on main, not a duplicate and not part of another ticket. The relay adds a note with both, and a history step. The answer has the ticket. The standing PM's token, or the newest running PM's when none stands, reaches it: any other token gets 403 or 401, and the person's key gets 403. Refused with 403 for a kind that is not listed, for kind feature, for a ticket made by the manager, for a ticket whose title or body names docs/constitution.md, CLAUDE.md, .github/workflows, settings, trust, permissions or keys, for one with a proposal, and for one that is not in Triage (starting, started, ready, parked, done or rejected). 400 with bad_why or not_checked. The person sends the ticket back to Triage as for any Ready ticket, which clears approvedVia.\n\nTokens: the relay key, and the token of a PM. A route a token reaches can still refuse it, as the description says.",
+        "operationId": "pmApproveTicket",
+        "x-tokens": [
+          "a PM"
         ],
         "responses": {
           "2XX": {
@@ -5470,7 +5776,7 @@
           "Tickets"
         ],
         "summary": "Approve ready tickets",
-        "description": "Marks the Ready tickets that no person approved as approved by you, as Approve all Ready does: those in ids, or every one with no ids. It skips a ticket that is starting. Answers with the ids in approved. No session's token reaches it. If the ticket store refuses a change, the answer is 409 and store_refused with the store's message.\n\nTokens: the relay key only.",
+        "description": "Marks the Ready tickets that no person approved, and the low-priority ones approved over 14 days ago (the Board says approval is old), as approved by you, as Approve all Ready does, with a fresh approval date: those in ids, or every one with no ids. It skips a ticket that is starting. Answers with the ids in approved. No session's token reaches it. If the ticket store refuses a change, the answer is 409 and store_refused with the store's message.\n\nTokens: the relay key only.",
         "operationId": "approveReadyTickets",
         "x-tokens": [],
         "responses": {
@@ -5847,7 +6153,7 @@
           },
           "alert": {
             "type": "object",
-            "description": "Only on a ticket the manager's watch filed: the problem it is about, as its key and kind, and the tasks, tickets and PRs it names. The watch closes the ticket when the cause is gone."
+            "description": "Only on an old ticket the manager's watch filed before alerts moved to Needs you: the problem it is about. The watch closes such a ticket once."
           },
           "blockedBy": {
             "type": "array",
@@ -5876,6 +6182,13 @@
               "null"
             ]
           },
+          "approvedVia": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "PM when the PM approved it, under The PM may approve. The Board says approved by the PM."
+          },
           "parkedReason": {
             "type": [
               "string",
@@ -5894,7 +6207,7 @@
               "string",
               "null"
             ],
-            "description": "Why nothing starts it by itself: a hold, a design ticket or a proposal."
+            "description": "Why nothing starts it by itself: a hold, a design ticket, a proposal or a low-priority approval over 14 days old."
           },
           "mark": {
             "type": [
@@ -6250,6 +6563,25 @@
           "ticket"
         ],
         "additionalProperties": true
+      },
+      "TicketAsk": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "additionalProperties": true,
+        "examples": [
+          {
+            "question": "Why did you leave the retry out of the relay?"
+          }
+        ]
       },
       "NewTicketNote": {
         "type": "object",
@@ -6653,6 +6985,96 @@
         ],
         "additionalProperties": true
       },
+      "ReceiptPart": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "number"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "how": {
+            "type": "string"
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "why": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "bytes",
+          "sha256",
+          "how",
+          "loaded"
+        ],
+        "additionalProperties": true
+      },
+      "Receipt": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "receipt": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              },
+              "role": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "model": {
+                "type": "string"
+              },
+              "claudeVersion": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "at": {
+                "type": "string"
+              },
+              "parts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ReceiptPart"
+                }
+              }
+            },
+            "required": [
+              "sessionId",
+              "model",
+              "at",
+              "parts"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "ok",
+          "receipt"
+        ],
+        "additionalProperties": true
+      },
       "SessionList": {
         "type": "object",
         "properties": {
@@ -6661,6 +7083,12 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "desks": {
+            "type": "number"
+          },
+          "workerDesks": {
+            "type": "number"
           },
           "home": {
             "type": "string"
@@ -6810,6 +7238,12 @@
           "ok": {
             "const": true
           },
+          "desks": {
+            "type": "number"
+          },
+          "workerDesks": {
+            "type": "number"
+          },
           "sessions": {
             "type": "array",
             "items": {
@@ -6938,7 +7372,10 @@
               "handover-starts-new",
               "menu-open",
               "pm-idle",
+              "filed-as-note",
+              "pm-check-held",
               "flake-blocks",
+              "network-rerun",
               "check-blocks",
               "push-hold-red-ci",
               "update-waits",
@@ -6986,6 +7423,17 @@
           "blocked": {
             "type": "number",
             "description": "Optional: how many PRs a shared failure channel blocked."
+          },
+          "worker": {
+            "type": "string",
+            "enum": [
+              "mechanic",
+              "autopilot",
+              "flake",
+              "network",
+              "prompt"
+            ],
+            "description": "Optional: the relay worker that fixed it, for a jam by the relay."
           }
         },
         "required": [
@@ -7046,6 +7494,16 @@
           },
           "blocked": {
             "type": "number"
+          },
+          "worker": {
+            "type": "string",
+            "enum": [
+              "mechanic",
+              "autopilot",
+              "flake",
+              "network",
+              "prompt"
+            ]
           }
         },
         "required": [
@@ -7162,7 +7620,12 @@
           "quote": {
             "type": "string",
             "maxLength": 300,
-            "description": "Optional: the words it came from."
+            "description": "Optional: the words it came from. A session's quote the relay cannot find is 422 quote_not_found."
+          },
+          "sameAs": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Optional: the id of the lesson this mistake repeats. It adds a sighting to that lesson."
           }
         },
         "required": [
@@ -7582,11 +8045,39 @@
               },
               "reasons": {
                 "type": "object"
+              },
+              "stops": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "boolean"
+                    },
+                    "count": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "label",
+                    "retry",
+                    "count"
+                  ],
+                  "additionalProperties": true
+                }
               }
             },
             "required": [
               "counts",
-              "reasons"
+              "reasons",
+              "stops"
             ],
             "additionalProperties": true
           },
@@ -7845,6 +8336,60 @@
             ],
             "additionalProperties": true
           },
+          "relayFixed": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "worker": {
+                      "type": "string"
+                    },
+                    "workerLabel": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "days": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "total": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "worker",
+                    "workerLabel",
+                    "kind",
+                    "label",
+                    "days",
+                    "total"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "days",
+              "rows"
+            ],
+            "additionalProperties": true
+          },
           "lead": {
             "type": "object",
             "properties": {
@@ -8039,6 +8584,106 @@
             ],
             "additionalProperties": true
           },
+          "undone": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "workers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "worker": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "number"
+                    },
+                    "kinds": {
+                      "type": "object",
+                      "properties": {
+                        "move": {
+                          "type": "number"
+                        },
+                        "ticket": {
+                          "type": "number"
+                        },
+                        "restart": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "move",
+                        "ticket",
+                        "restart"
+                      ],
+                      "additionalProperties": true
+                    }
+                  },
+                  "required": [
+                    "worker",
+                    "count",
+                    "kinds"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "worker": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "move",
+                        "ticket",
+                        "restart"
+                      ]
+                    },
+                    "ticket": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "what": {
+                      "type": "string"
+                    },
+                    "undid": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "minutes": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "worker",
+                    "kind",
+                    "what",
+                    "undid",
+                    "at",
+                    "minutes"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "total",
+              "workers",
+              "items"
+            ],
+            "additionalProperties": true
+          },
           "findings": {
             "type": "object",
             "properties": {
@@ -8157,11 +8802,734 @@
               "estimate": {
                 "type": "boolean"
               },
+              "prices": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "number"
+                  },
+                  "checked": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [],
+                "additionalProperties": true
+              },
               "roles": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "lead": {
+                    "type": "object",
+                    "properties": {
+                      "sessions": {
+                        "type": "number"
+                      },
+                      "turns": {
+                        "type": "number"
+                      },
+                      "cost": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "costMerged": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "usdPerMerged": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "tokens": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      },
+                      "output": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "sessions",
+                      "turns",
+                      "cost",
+                      "costMerged",
+                      "usdPerMerged",
+                      "tokens"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "dev": {
+                    "type": "object",
+                    "properties": {
+                      "sessions": {
+                        "type": "number"
+                      },
+                      "turns": {
+                        "type": "number"
+                      },
+                      "cost": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "costMerged": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "usdPerMerged": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "tokens": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      },
+                      "output": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "sessions",
+                      "turns",
+                      "cost",
+                      "costMerged",
+                      "usdPerMerged",
+                      "tokens"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "reviewer": {
+                    "type": "object",
+                    "properties": {
+                      "sessions": {
+                        "type": "number"
+                      },
+                      "turns": {
+                        "type": "number"
+                      },
+                      "cost": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "costMerged": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "usdPerMerged": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "tokens": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      },
+                      "output": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "sessions",
+                      "turns",
+                      "cost",
+                      "costMerged",
+                      "usdPerMerged",
+                      "tokens"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "pm": {
+                    "type": "object",
+                    "properties": {
+                      "sessions": {
+                        "type": "number"
+                      },
+                      "turns": {
+                        "type": "number"
+                      },
+                      "cost": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "costMerged": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "usdPerMerged": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "tokens": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      },
+                      "output": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "sessions",
+                      "turns",
+                      "cost",
+                      "costMerged",
+                      "usdPerMerged",
+                      "tokens"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "manager": {
+                    "type": "object",
+                    "properties": {
+                      "sessions": {
+                        "type": "number"
+                      },
+                      "turns": {
+                        "type": "number"
+                      },
+                      "cost": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "costMerged": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "usdPerMerged": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "tokens": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      },
+                      "output": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "sessions",
+                      "turns",
+                      "cost",
+                      "costMerged",
+                      "usdPerMerged",
+                      "tokens"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "coo": {
+                    "type": "object",
+                    "properties": {
+                      "sessions": {
+                        "type": "number"
+                      },
+                      "turns": {
+                        "type": "number"
+                      },
+                      "cost": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "costMerged": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "usdPerMerged": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "tokens": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      },
+                      "output": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "sessions",
+                      "turns",
+                      "cost",
+                      "costMerged",
+                      "usdPerMerged",
+                      "tokens"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "security": {
+                    "type": "object",
+                    "properties": {
+                      "sessions": {
+                        "type": "number"
+                      },
+                      "turns": {
+                        "type": "number"
+                      },
+                      "cost": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "costMerged": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "usdPerMerged": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "tokens": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      },
+                      "output": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "sessions",
+                      "turns",
+                      "cost",
+                      "costMerged",
+                      "usdPerMerged",
+                      "tokens"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "ask": {
+                    "type": "object",
+                    "properties": {
+                      "sessions": {
+                        "type": "number"
+                      },
+                      "turns": {
+                        "type": "number"
+                      },
+                      "cost": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "costMerged": {
+                        "type": "object",
+                        "properties": {
+                          "usd": {
+                            "type": "number"
+                          },
+                          "guess": {
+                            "type": "boolean"
+                          },
+                          "unpriced": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "usd",
+                          "guess",
+                          "unpriced"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "usdPerMerged": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "tokens": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      },
+                      "output": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "sessions",
+                      "turns",
+                      "cost",
+                      "costMerged",
+                      "usdPerMerged",
+                      "tokens"
+                    ],
+                    "additionalProperties": true
+                  }
+                },
+                "required": [
+                  "lead",
+                  "dev",
+                  "reviewer",
+                  "pm",
+                  "manager",
+                  "coo",
+                  "security",
+                  "ask"
+                ],
+                "additionalProperties": true
               },
               "tokens": {
                 "type": "number"
+              },
+              "cost": {
+                "type": "object",
+                "properties": {
+                  "usd": {
+                    "type": "number"
+                  },
+                  "guess": {
+                    "type": "boolean"
+                  },
+                  "unpriced": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "usd",
+                  "guess",
+                  "unpriced"
+                ],
+                "additionalProperties": true
+              },
+              "costMerged": {
+                "type": "object",
+                "properties": {
+                  "usd": {
+                    "type": "number"
+                  },
+                  "guess": {
+                    "type": "boolean"
+                  },
+                  "unpriced": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "usd",
+                  "guess",
+                  "unpriced"
+                ],
+                "additionalProperties": true
+              },
+              "usdPerMerged": {
+                "type": [
+                  "number",
+                  "null"
+                ]
               },
               "noTicket": {
                 "type": "object",
@@ -8194,7 +9562,421 @@
               "days": {
                 "type": "array",
                 "items": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "day": {
+                      "type": "string"
+                    },
+                    "roles": {
+                      "type": "object",
+                      "properties": {
+                        "lead": {
+                          "type": "object",
+                          "properties": {
+                            "tokens": {
+                              "type": "number"
+                            },
+                            "input": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": true
+                        },
+                        "dev": {
+                          "type": "object",
+                          "properties": {
+                            "tokens": {
+                              "type": "number"
+                            },
+                            "input": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": true
+                        },
+                        "reviewer": {
+                          "type": "object",
+                          "properties": {
+                            "tokens": {
+                              "type": "number"
+                            },
+                            "input": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": true
+                        },
+                        "pm": {
+                          "type": "object",
+                          "properties": {
+                            "tokens": {
+                              "type": "number"
+                            },
+                            "input": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": true
+                        },
+                        "manager": {
+                          "type": "object",
+                          "properties": {
+                            "tokens": {
+                              "type": "number"
+                            },
+                            "input": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": true
+                        },
+                        "coo": {
+                          "type": "object",
+                          "properties": {
+                            "tokens": {
+                              "type": "number"
+                            },
+                            "input": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": true
+                        },
+                        "security": {
+                          "type": "object",
+                          "properties": {
+                            "tokens": {
+                              "type": "number"
+                            },
+                            "input": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": true
+                        },
+                        "ask": {
+                          "type": "object",
+                          "properties": {
+                            "tokens": {
+                              "type": "number"
+                            },
+                            "input": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": true
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": true
+                    },
+                    "cost": {
+                      "type": "object",
+                      "properties": {
+                        "usd": {
+                          "type": "number"
+                        },
+                        "guess": {
+                          "type": "boolean"
+                        },
+                        "unpriced": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "usd",
+                        "guess",
+                        "unpriced"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "costByRole": {
+                      "type": "object",
+                      "properties": {
+                        "lead": {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "guess": {
+                              "type": "boolean"
+                            },
+                            "unpriced": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "guess",
+                            "unpriced"
+                          ],
+                          "additionalProperties": true
+                        },
+                        "dev": {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "guess": {
+                              "type": "boolean"
+                            },
+                            "unpriced": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "guess",
+                            "unpriced"
+                          ],
+                          "additionalProperties": true
+                        },
+                        "reviewer": {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "guess": {
+                              "type": "boolean"
+                            },
+                            "unpriced": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "guess",
+                            "unpriced"
+                          ],
+                          "additionalProperties": true
+                        },
+                        "pm": {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "guess": {
+                              "type": "boolean"
+                            },
+                            "unpriced": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "guess",
+                            "unpriced"
+                          ],
+                          "additionalProperties": true
+                        },
+                        "manager": {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "guess": {
+                              "type": "boolean"
+                            },
+                            "unpriced": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "guess",
+                            "unpriced"
+                          ],
+                          "additionalProperties": true
+                        },
+                        "coo": {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "guess": {
+                              "type": "boolean"
+                            },
+                            "unpriced": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "guess",
+                            "unpriced"
+                          ],
+                          "additionalProperties": true
+                        },
+                        "security": {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "guess": {
+                              "type": "boolean"
+                            },
+                            "unpriced": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "guess",
+                            "unpriced"
+                          ],
+                          "additionalProperties": true
+                        },
+                        "ask": {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "guess": {
+                              "type": "boolean"
+                            },
+                            "unpriced": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "guess",
+                            "unpriced"
+                          ],
+                          "additionalProperties": true
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": true
+                    },
+                    "usdPerMerged": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "merged": {
+                      "type": "number"
+                    },
+                    "tokensPerMerged": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "tokens": {
+                      "type": "number"
+                    },
+                    "input": {
+                      "type": "number"
+                    },
+                    "cacheWrite": {
+                      "type": "number"
+                    },
+                    "cacheRead": {
+                      "type": "number"
+                    },
+                    "output": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "day",
+                    "roles",
+                    "cost",
+                    "costByRole",
+                    "merged",
+                    "tokens"
+                  ],
+                  "additionalProperties": true
                 }
               },
               "biggest": {
@@ -8302,6 +10084,36 @@
               "total",
               "limits",
               "counts",
+              "days"
+            ],
+            "additionalProperties": true
+          },
+          "newTickets": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "merged": {
+                "type": "number"
+              },
+              "perMergedPr": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "total",
+              "merged",
+              "perMergedPr",
               "days"
             ],
             "additionalProperties": true
@@ -8672,7 +10484,11 @@
                     "now",
                     "arrow",
                     "verdict",
-                    "line"
+                    "line",
+                    "note",
+                    "firstDays",
+                    "lastDays",
+                    "nowDays"
                   ],
                   "additionalProperties": true
                 }
@@ -8762,11 +10578,16 @@
                 "items": {
                   "type": "object"
                 }
+              },
+              "checks": {
+                "type": "object",
+                "description": "Checks before a start in this range: byCode, answered by the relay with no PM turn; toPm, sent to the PM; days, the same by day."
               }
             },
             "required": [
               "available",
-              "days"
+              "days",
+              "checks"
             ],
             "additionalProperties": true
           },
@@ -9154,11 +10975,13 @@
           "desks",
           "load",
           "lead",
+          "undone",
           "skills",
           "findings",
           "spend",
           "wakes",
           "refused",
+          "newTickets",
           "leftovers",
           "traces",
           "pm",
@@ -9321,6 +11144,138 @@
             "pr": "https://github.com/acme/widgets/pull/42"
           }
         ]
+      },
+      "ShadowSwitch": {
+        "type": "object",
+        "properties": {
+          "rung": {
+            "type": "number",
+            "enum": [
+              3,
+              4,
+              5
+            ],
+            "description": "The rung: 3 the Lead starts tickets, 4 the Lead merges, 5 Autopilot."
+          },
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rung",
+          "on"
+        ],
+        "additionalProperties": true,
+        "examples": [
+          {
+            "rung": 5,
+            "on": true
+          }
+        ]
+      },
+      "Shadow": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "window": {
+            "type": "number",
+            "description": "Minutes the person has to do what a rung would, before it counts as a wrong move."
+          },
+          "rungs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rung": {
+                  "type": "number"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "start",
+                      "merge"
+                    ]
+                  }
+                },
+                "on": {
+                  "type": "boolean"
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "since": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "built": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "rung",
+                "name",
+                "moves",
+                "on",
+                "active",
+                "since",
+                "built"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "agreement": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rung": {
+                  "type": "number"
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "A ticket kind, unknown, or all."
+                },
+                "matches": {
+                  "type": "number"
+                },
+                "misses": {
+                  "type": "number"
+                },
+                "wrongMoves": {
+                  "type": "number"
+                },
+                "cases": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "rung",
+                "kind",
+                "matches",
+                "misses",
+                "wrongMoves",
+                "cases"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "window",
+          "rungs",
+          "agreement"
+        ],
+        "additionalProperties": true
       },
       "MergeRequest": {
         "type": "object",

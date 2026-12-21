@@ -16,7 +16,7 @@ pageTest('level 5 shows with the board and stop switches on, and not as custom',
   const R = o.R;
   await R.call('POST', '/reviews', { auto: true, again: true });
   await R.call('POST', '/settings', { values: { leadStops: true } });
-  assert.strictEqual((await R.call('POST', '/autopilot', { on: true, only: 'T-999999' })).body.on, true);  // it starts nothing here
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: true, only: 'nothing-here' })).body.on, true);  // it starts nothing here
   await p.open();
   const page = p.page;
   const note = page.locator('#set-levels > p.set-what').last();

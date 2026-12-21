@@ -16,6 +16,7 @@ const terminal = require('./fake-module.ts').swappable('terminal.ts');
 const { fake } = require('./fake-module.ts');
 const tickets = require('./fake-module.ts').swappable('tickets.ts');
 const pmCheck = require('../pm-check.ts');
+const code = require('../pm-check-code.ts');
 const pmSort = require('../pm-sort.ts');
 const retro = require('../manager-retro.ts');
 
@@ -24,6 +25,7 @@ const CH = 'room';
 const PM = { id: 'pm1', role: 'pm', startedAt: '2026-11-25T10:00:00Z', sessionId: 's1' };
 const MANAGER = { id: 'm1', role: 'manager', startedAt: '2026-11-25T10:00:00Z', sessionId: 's2' };
 const ticket = { id: '225', createdAt: '2026-11-25T09:00:00Z', title: 'Ticket 225', status: 'ready', body: 'Do it.' };
+code.seed(ticket, { merged: [], log: [] });
 
 function install(skills) {
   fs.rmSync(process.env.CLAUDE_CONFIG_DIR, { recursive: true, force: true });
