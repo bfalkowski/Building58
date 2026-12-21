@@ -554,5 +554,5 @@
     }
   });
   refresh().then(() => { const want = params.get('ticket'); if (full && want && TICKET_ID.test(want)) showTicket({ id: want }); });
-  setInterval(refresh, POLL_MS);
+  window.pollEvery(refresh, POLL_MS);
 })();

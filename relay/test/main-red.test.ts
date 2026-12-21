@@ -39,7 +39,7 @@ test('the ticket filed for a red names the run and the test, is high, and is a b
   assert.strictEqual(bug.title, 'Main is red on ' + TEST);
   assert.ok(bug.text.includes(RUN) && bug.text.includes('- ' + TEST), bug.text);
   assert.ok(plan.fixes({ status: 'ready', title: bug.title, body: bug.text }, red), 'the filed ticket is the fix');
-  assert.strictEqual(plan.filing(Object.assign({}, red, { tests: { names: [], files: [] } }), false).title, 'Main is red on CI');
+  assert.strictEqual(plan.filing(Object.assign({}, red, { tests: { names: [], files: [] } }), false).title, 'Main is red on CI: the relay could not read which test failed');
 });
 
 test('Needs you says the test, since when, the fix and the run', () => {
@@ -76,7 +76,7 @@ async function room(t, extra?) {
   const ticket = async (body) => (await R.call('POST', '/tickets', Object.assign({ body: 'Do it.', repo }, body))).body.ticket;
   const ap = async () => (await R.call('GET', '/autopilot')).body;
   const taskTickets = async () => (await R.call('GET', '/tasks')).body.tasks.map((x) => x.ticket);
-  return { R, answer, repo, reruns, ticket, ap, taskTickets };
+  return { R, answer, repo, reruns, ticket, ap, taskTickets, ghDir };
 }
 
 test('a known flake on main is rerun once, noted and logged, and its ticket starts before the next in order', async (t) => {
@@ -142,11 +142,41 @@ test('a second red with no test named in its log notes the open ticket of the fi
   answer({ runs: [FAILED, run()] });
   assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
   const first = await until(async () => (await R.call('GET', '/tickets')).body.tickets.find((x) => x.id !== next.id), 'the filed ticket');
-  assert.strictEqual(first.title, 'Main is red on CI');
+  assert.strictEqual(first.title, 'Main is red on CI: the relay could not read which test failed');
   await until(async () => (await taskTickets()).includes(first.id), 'the filed ticket to start');
   const again = 'https://github.com/acme/widgets/actions/runs/44';
   answer({ runs: [run({ databaseId: 44, conclusion: 'failure', url: again, createdAt: '2026-11-20T13:00:00Z' }), run()] });
   const note = await until(async () => ((await R.call('GET', '/tickets/' + first.id)).body.ticket.notes || [])[0], 'the note');
   assert.ok(note.text.includes(again), note.text);
   assert.strictEqual((await R.call('GET', '/tickets')).body.tickets.length, 2, 'no second ticket');
+});
+
+// Worker controls (1790): the same red run, with one fact changed, so the worker does nothing.
+const looks = (ghDir) => fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((l) => /^run list /.test(l)).length;
+
+test('worker controls: the flaky ticket that names the failing test is closed, so the same red run is not rerun and the fix is filed', async (t) => {
+  const { R, answer, reruns, ticket } = await room(t);
+  const next = await ticket({ title: 'Next work' });
+  const flaky = await ticket({ title: 'Coffee flake', body: 'The test "' + TEST + '" times out in coffee.test.js.', labels: ['flaky'] });
+  assert.strictEqual((await R.call('POST', '/tickets/' + flaky.id + '/move', { to: 'done', pr: 'https://github.com/acme/widgets/pull/9' })).status, 200);
+  answer({ runs: [FAILED, run()], logs: { 42: LOG } });
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
+  const filed = await until(async () => (await R.call('GET', '/tickets')).body.tickets.find((x) => x.id !== flaky.id && x.id !== next.id), 'the fix ticket to be filed');
+  assert.strictEqual(filed.title, 'Main is red on ' + TEST);
+  assert.deepStrictEqual(reruns(), [], 'a closed ticket is no known flake');
+  assert.strictEqual((await R.call('GET', '/tickets/' + flaky.id)).body.ticket.notes.length || 0, 0, 'and it is not noted');
+});
+
+test('worker controls: the newest run of main is green, so the same failed run earlier on main starts no rerun, no ticket and no Needs you line', async (t) => {
+  const { R, answer, reruns, ticket, ghDir } = await room(t);
+  await ticket({ title: 'Next work' });
+  await ticket({ title: 'Coffee flake', body: 'The test "' + TEST + '" times out in coffee.test.js.', labels: ['flaky'] });
+  answer({ runs: [run({ databaseId: 43, createdAt: '2026-11-20T12:00:00Z' }), FAILED], logs: { 42: LOG } });
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
+  await until(() => fs.existsSync(path.join(ghDir, 'calls.log')), 'the first look');
+  const before = looks(ghDir);
+  await until(() => looks(ghDir) >= before + 3, 'three looks at the runs of main');
+  assert.deepStrictEqual(reruns(), []);
+  assert.strictEqual((await R.call('GET', '/tickets')).body.tickets.length, 2, 'no ticket filed');
+  assert.deepStrictEqual((await R.call('GET', '/needs-you')).body.items.filter((i) => /^main/.test(i.kind)), []);
 });

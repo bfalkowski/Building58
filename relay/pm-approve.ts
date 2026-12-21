@@ -3,7 +3,8 @@
 // to Ready through POST /tickets/{id}/pm-approve, which is the approval the person gives (approvedBy you), marked
 // approvedVia PM so the Board says "approved by the PM". refusal() is the one place that says no. The never-list
 // stays the person's whatever the setting says: kind feature, a manager proposal, and a ticket whose title or body
-// names the constitution, CLAUDE.md, a workflow, settings, trust, permissions or keys.
+// names the constitution, CLAUDE.md, a workflow, settings, trust, permissions or keys, and a ticket whose title or body a
+// session edited after it was filed (textEditedByAgent, set by the edit route), so no edit can clear the never-list.
 import * as config from './config.ts';
 
 const NEVER_KIND = ['feature'];
@@ -17,6 +18,7 @@ function refusal(ticket, kinds = listed()) {
   if (NEVER_KIND.includes(ticket.kind)) return 'The person approves every ticket of kind ' + ticket.kind + '.';
   if (!ticket.kind || !kinds.includes(ticket.kind)) return 'The person has not let the PM approve ' + (ticket.kind ? 'kind ' + ticket.kind : 'a ticket with no kind') + '. The PM may approve: ' + kinds.join(', ') + '.';
   if (ticket.createdBy === 'Manager' || (Array.isArray(ticket.labels) && ticket.labels.includes('manager'))) return 'A manager proposal stays for the person to approve.';
+  if (ticket.textEditedByAgent) return 'A session edited the text of ' + ticket.id + ' after it was filed, so the person approves it.';
   const named = NEVER_NAMES.exec(String(ticket.title || '') + '\n' + String(ticket.body || ''));
   if (named) return 'The ticket names ' + named[0] + ', so the person approves it.';
   if (ticket.proposal) return 'A proposal waits on ' + ticket.id + ', so the person decides.';

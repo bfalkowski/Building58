@@ -298,4 +298,7 @@ test('the tail keeps the last lines a relay printed, and a rollback keeps them w
   const saved = rollback.read().rollback;
   assert.deepStrictEqual(saved.log, ['room link ?key=[removed]', 'plain']);
   assert.strictEqual(saved.why, 'it said ' + 'token=[removed]');
+  rollback.passed('good');
+  rollback.noteRollback('bad2', 'good', 'again', []);
+  assert.deepStrictEqual(rollback.history().map((r) => r.failed), ['bad', 'bad2'], 'a pass between two rollbacks keeps the count');
 });

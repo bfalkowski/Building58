@@ -50,3 +50,20 @@ test('Approve all Ready', async (t) => {
     assert.deepStrictEqual((await R.call('POST', '/tickets/approve-ready', {})).body.approved, [], 'nothing left to approve');
   });
 });
+
+test('a low Ready ticket with an old approval starts again after a fresh yes (T-1737)', async (t) => {
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-test-')));
+  const repo = makeRepo(home);
+  const ago = (d) => (d > 14 ? '2020-01-01T00:00:00.000Z' : '2999-01-01T00:00:00.000Z');
+  const low = (id, d) => ({ id, title: 'Low ' + id, body: '', priority: 'low', repo, status: 'ready', createdBy: 'you', approvedBy: 'you', approvedAt: ago(d), createdAt: '2020-01-01T00:00:00.000Z', updatedAt: '2020-01-01T00:00:00.000Z', blockedBy: [] });
+  fs.mkdirSync(path.join(home, '.office-world'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.office-world', 'tickets.json'), JSON.stringify({ t: { next: 4, tickets: [low('T-1', 15), low('T-2', 13)] } }));
+  const R = await relay(null, home);
+  t.after(R.stop);
+  const byId = async (id) => (await R.call('GET', '/tickets')).body.tickets.find((x) => x.id === id);
+  assert.match((await byId('T-1')).heldBack, /approval is old/, 'refuse: 15 days');
+  assert.strictEqual((await byId('T-2')).heldBack, null, 'allow: 13 days');
+  const r = await R.call('POST', '/tickets/approve-ready', {});
+  assert.deepStrictEqual(r.body.approved, ['T-1'], 'the fresh ticket is left alone');
+  assert.strictEqual((await byId('T-1')).heldBack, null, 'a fresh approval lets it start');
+});

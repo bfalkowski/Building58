@@ -111,6 +111,22 @@ test('the PM approves only listed kinds, only in Triage, and never the never-lis
     assert.deepStrictEqual([now.approved, now.approvedVia], [false, null]);
   });
 
+  await t.test('the PM gets 403 for a ticket an agent edited the text of, and approves one it did not edit', async () => {
+    const named = await file('A tests ticket that names a file to edit', 'tests', 'Change CLAUDE.md so it says more.');
+    assert.strictEqual((await approve(named)).status, 403);
+    assert.strictEqual((await R.call('POST', '/tickets/' + named + '/edit', { body: 'Change the notes so they say more.' }, pmT)).status, 200);
+    const r = await approve(named);
+    assert.strictEqual(r.status, 403, JSON.stringify(r.body));
+    assert.match(r.body.message, /edited/);
+    assert.strictEqual((await ticket(named)).status, 'triage');
+    const title = await file('A tests ticket with a plain title', 'tests');
+    assert.strictEqual((await R.call('POST', '/tickets/' + title + '/edit', { title: 'A tests ticket with another title' }, pmT)).status, 200);
+    assert.strictEqual((await approve(title)).status, 403, 'a title edit');
+    const mine = await file('A tests ticket the person edits', 'tests');
+    assert.strictEqual((await R.call('POST', '/tickets/' + mine + '/edit', { body: 'The person wrote this.' })).status, 200);
+    assert.strictEqual((await approve(mine)).status, 200, 'a ticket the person edited, control');
+  });
+
   await t.test('ticket.ts pm-approve works for the PM', async () => {
     const id = await file('A tests ticket for the command', 'tests');
     const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: pmT['X-Office-Token'] };
@@ -132,6 +148,7 @@ test('refusal keeps the never-list whatever the list says', () => {
   assert.match(refusal(t({ createdBy: 'Manager' }), all), /manager proposal/);
   assert.match(refusal(t({ labels: ['manager'] }), all), /manager proposal/);
   assert.match(refusal(t({ proposal: { action: 'close' } }), all), /proposal/);
+  assert.match(refusal(t({ textEditedByAgent: true }), all), /edited/);
   for (const [field, text] of [['body', 'Edit docs/constitution.md'], ['body', 'Edit CLAUDE.md'], ['title', 'Change .github/workflows/ci.yml'], ['body', 'The settings page'], ['body', 'trust ladder'], ['body', 'a permission'], ['body', 'a leaked key'], ['title', 'Edit CLAUDE.MD']]) {
     assert.match(refusal(t({ [field]: text }), all), /names/, text);
   }

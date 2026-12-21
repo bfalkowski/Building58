@@ -93,6 +93,7 @@
   function show() {
     const t = current, running = !!(t && t.running);
     stopBtn.hidden = !running; if (typeof reviewBtn !== 'undefined') reviewBtn.hidden = !running;
+    if (typeof receiptBtn !== 'undefined') { receiptBtn.hidden = !running; if (!running) receiptBox.hidden = true; }
     const w = t && workerOf(t.id);
     const named = window.OfficeSeats.titleBeside(w && w.session && w.session.customTitle);
     title.textContent = w ? 'Claude Code · ' + w.name + named.text : 'Claude Code';
@@ -131,7 +132,7 @@
       if (wasLead) {
         const how = 'The Lead\'s session ' + (e.stopped ? 'was stopped' : 'ended' + (e.code ? ' (exit ' + e.code + ')' : '')) + '. No session is the Lead now. ';
         tell(how, 'off');
-        sync().then((r) => tell(how + (!r || !r.ok ? 'The relay did not answer. Bring back as the Lead shows once it does.' : r.restore ? 'To return it as the Lead, press Bring back as the Lead.' : 'It had no saved conversation, so it cannot come back. Make another session the Lead with Make this the Lead.'), 'off'));
+        sync().then((r) => tell(how + (!r || !r.ok ? 'The relay did not answer. Bring back as the Lead shows once it does.' : !r.enabled ? 'Terminals are turned off, so it cannot come back now.' : r.restore ? 'To return it as the Lead, press Bring back as the Lead.' : 'It had no saved conversation, so it cannot come back. Make another session the Lead with Make this the Lead.'), 'off'));
       }
       else say((e.stopped ? 'Stopped' : 'Ended' + (e.code ? ' (exit ' + e.code + ')' : '')) + '. Click a worker, or add one.', 'off');
       term.write('\r\n\x1b[2m[Claude Code ' + (e.stopped ? 'stopped' : 'ended') + ']\x1b[0m\r\n');
@@ -177,6 +178,29 @@
     } finally { reviewBtn.disabled = false; }
   });
   stopBtn.before(reviewBtn);
+  const receiptBtn = document.createElement('button'), receiptBox = document.createElement('div');
+  receiptBtn.type = 'button'; receiptBtn.className = 'btn'; receiptBtn.id = 'cc-receipt-btn'; receiptBtn.hidden = true; receiptBtn.textContent = 'Receipt';
+  receiptBtn.title = 'What this session was given, by size and hash. No text is kept.';
+  receiptBox.id = 'cc-receipt'; receiptBox.className = 'cc-note'; receiptBox.hidden = true;
+  stopBtn.before(receiptBtn); note.after(receiptBox);
+  function receiptRows(r) {
+    const head = document.createElement('p');
+    head.textContent = 'Model ' + r.model + ', Claude Code ' + (r.claudeVersion || 'unknown') + ', ' + r.parts.length + ' parts. Loaded means delivered and readable, not read by the model.';
+    const table = document.createElement('table');
+    for (const p of r.parts) {
+      const row = table.insertRow();
+      for (const text of [p.kind, p.name, p.bytes + ' bytes', p.sha256.slice(0, 12), p.how, p.loaded ? 'loaded' : 'NOT loaded: ' + (p.why || '')]) row.insertCell().textContent = text;
+      if (!p.loaded) row.dataset.state = 'off';
+    }
+    return [head, table];
+  }
+  receiptBtn.addEventListener('click', async () => {
+    if (!receiptBox.hidden) { receiptBox.hidden = true; return; }
+    if (!current || !current.running) return;
+    const r = await api('/' + current.id + '/receipt');
+    receiptBox.replaceChildren(...(r.ok && r.receipt ? receiptRows(r.receipt) : [Object.assign(document.createElement('p'), { textContent: r.message || 'This session has no receipt.' })]));
+    receiptBox.hidden = false;
+  });
   const settingsDlg = $('settings'), settingsBtn = document.createElement('button');
   settingsBtn.type = 'button'; settingsBtn.className = 'btn'; settingsBtn.id = 'cc-settings'; settingsBtn.textContent = 'Settings';
   settingsBtn.setAttribute('aria-haspopup', 'dialog');
@@ -299,9 +323,10 @@
     else if (r.changed.length) tell('Saved. The relay uses the new value now. No restart is necessary.', '');
     drawSettings(r.ok ? r : await api('', undefined, '/settings'));
   }
+  const notFound = (s) => s.name + ' (repo skill, not found in this checkout)';
   function skillsText(x) {
     const list = x.skills || [], missing = list.filter((s) => !s.installed), have = list.filter((s) => s.installed), manual = list.filter((s) => s.manual);
-    return (have.length ? ' · installed: ' + have.map((s) => s.name).join(', ') : '') + (missing.length ? ' · missing: ' + missing.map((s) => s.name).join(', ') + ' (the brief leaves them out)' : '') +
+    return (have.length ? ' · installed: ' + have.map((s) => s.name).join(', ') : '') + (missing.length ? ' · missing: ' + missing.map((s) => s.repo ? notFound(s) : s.name).join(', ') + ' (the brief leaves them out)' : '') +
       (manual.length ? ' · read from its file: ' + manual.map((s) => s.name).join(', ') : '');
   }
   function fromText(x) { return x.from === 'page' ? 'set here' + (x.env ? ' (replaces ' + x.env + ')' : '') : x.from === 'env' ? 'from ' + x.env + ' at startup' : 'default'; }
@@ -363,7 +388,7 @@
       c.from.textContent = fromText(x) + (x.kind === 'skills' ? skillsText(x) : x.kind === 'bool' || x.kind === 'text' ? '' : ' · ' + x.min + ' to ' + x.max + (x.from === 'default' ? '' : ' · default ' + x.def))
         + (x.name === 'leadReviews' && !x.value && trust.autopilot && trust.autopilot.on ? ' · on while Autopilot runs' : '');
       c.reset.hidden = x.from !== 'page';
-      if (c.coded) c.coded.replaceChildren(...(x.coded || []).map((k) => { const li = document.createElement('li'); li.textContent = k.name + (k.installed ? k.manual ? ' (read from its file)' : '' : ' (missing, the brief leaves it out)'); return li; }));
+      if (c.coded) c.coded.replaceChildren(...(x.coded || []).map((k) => { const li = document.createElement('li'); li.textContent = k.installed ? k.name + (k.manual ? ' (read from its file)' : '') : k.repo ? notFound(k) : k.name + ' (missing, the brief leaves it out)'; return li; }));
       markRow(c.row, JSON.stringify(x.value) !== JSON.stringify(x.def));
     }
     drawLevels();
@@ -729,7 +754,7 @@
   }
   const refreshBtn = document.createElement('button');
   refreshBtn.type = 'button'; refreshBtn.className = 'btn'; refreshBtn.id = 'cc-lead-refresh'; refreshBtn.textContent = 'Refresh the Lead';
-  settingRow('set-lead', [refreshBtn], 'Use this when the Lead has run a long time and becomes slow or forgets things. The Lead writes notes about its work. Then the relay clears its conversation, and the Lead reads its notes again. It stays the Lead and keeps its permissions.');
+  settingRow('set-lead', [refreshBtn], 'Use this when the Lead has run a long time and becomes slow or forgets things. The Lead writes notes about its work. Then the relay clears its conversation, and the Lead reads its notes again. It stays the Lead and keeps its permissions. The relay does the same by itself, for the Lead and the PM, when one is idle with no question up and its context has passed Refresh the Lead and the PM when idle at (Settings, Roles, 40% unless you change it; 0 turns it off).');
   const REFRESH_SAYS = { notes: 'The Lead is writing its handoff notes.', clear: 'Notes written. The Lead\'s conversation is cleared, and it gets its brief again.' };
   let refreshSaid = null, refreshNoteSeen = null;
   function drawRefresh(lead) {
@@ -885,6 +910,6 @@
       say('Ready. Pick a folder and add a worker.', '');
       term.write('\x1b[2mPick a folder, then press Add worker. Each session gets its own person in the room above. Click a person to see their session here.\x1b[0m\r\n');
     }
-    setInterval(sync, 2000);
+    window.pollEvery(sync, 2000);
   });
 })();

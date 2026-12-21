@@ -1,6 +1,8 @@
 // A real relay with a fake `claude` and its own home folder, so your settings, tasks and sessions
 // are not touched. writeWhole swaps a file in whole, so a reader sees the old file or the new one, never half.
 // editFakeGitHub changes the fake GitHub's state.json while holding the fake's lock, so no edit is lost.
+// R.settled(what) waits for the relay's next finished step of that name (relay/settled.ts), so a test does not poll; see relay/test/settled.test.ts.
+// R.settled(what, { fresh: true }) ignores steps that finished before the call. R.settledUntil(what, check, label) checks, and after each finished step of that name checks again.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { spawn, execFileSync } from 'child_process';
@@ -35,6 +37,17 @@ const onPath = (name) => {
   }
   return '';
 };
+// Runs a command without blocking the test's event loop, and answers { status, stdout, stderr } as spawnSync does, for a nonzero exit too.
+const runAsync = (command: string, args: string[], options: { env?: Record<string, string | undefined>, cwd?: string, input?: string } = {}) => new Promise<{ status: number | null, stdout: string, stderr: string }>((resolve, reject) => {
+  const child = spawn(command, args, { env: options.env, cwd: options.cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+  let stdout = '', stderr = '';
+  child.stdout.setEncoding('utf8').on('data', (d) => { stdout += d; });
+  child.stderr.setEncoding('utf8').on('data', (d) => { stderr += d; });
+  child.on('error', reject);
+  child.on('close', (status) => resolve({ status, stdout, stderr }));
+  child.stdin.on('error', () => {});
+  child.stdin.end(options.input || '');
+});
 // The bun on PATH, which runs every test relay and test file, as it runs the room. With none, a test that starts a relay says so.
 const bun = () => onPath('bun') || (() => { throw new Error('No bun on PATH. The relay runs on Bun: install Bun 1.4 or later (https://bun.sh).'); })();
 // The node on PATH, for the few tests of what the room does for Node in other repos, such as the slot gate for node --test.
@@ -71,7 +84,9 @@ function makeRepo(home, name?) {
 // wants one sets it in extraEnv (T-222, relay/test/room-env.test.ts). CLAUDE_CONFIG_DIR goes too, so a test reads the
 // empty .claude under its own HOME, and one that wants plugins sets it itself. relay/test/run.js uses the same list,
 // and so does a test that runs the real hook, or the hook would send its event to the shell's own room.
-const ROOM_VARS = /^(RELAY_|OFFICE_|CLAUDE_CODE_|CLAUDE_CONFIG_DIR$)/;
+const ROOM_VARS = /^(RELAY_|OFFICE_|CLAUDE_CODE_|ROOM_SESSION_|CLAUDE_CONFIG_DIR$|ROOM_SHARED_DIR$)/;
+// The shell's NODE_OPTIONS and BUN_OPTIONS go too: in a room they hold the slot gate of the room's own checkout, ahead of the one a test relay adds (T-355).
+const shellOptions = (env) => Object.fromEntries(Object.entries(env).filter(([k]) => k !== 'NODE_OPTIONS' && k !== 'BUN_OPTIONS'));
 const withoutRoom = (env) => Object.fromEntries(Object.entries(env).filter(([k]) => !ROOM_VARS.test(k)));
 // Every test relay uses the same key, so a relay that lost its port to another run (a parallel
 // checkout, or another file here) would let the test talk to that run's relay instead. So the test
@@ -124,8 +139,36 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   // anything else fails the test.
   // HOST is set here, so a HOST of your own (0.0.0.0, say) cannot move it off the address the test checks.
   // Nor does the room of the shell that runs the test reach the relay: see withoutRoom.
-  const env = { ...withoutRoom(process.env), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key-for-the-relay-tests', RELAY_TERMINAL: '1', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', RELAY_REVIEW_POLL_SECONDS: '0', RELAY_CHAT_POLL_SECONDS: '0', RELAY_MAIN_POLL_SECONDS: '0', RELAY_MAIN_CI_POLL_SECONDS: '0', RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_GH_FRESH_MS: '0', RELAY_LEAD_CHECK_MS: '0', RELAY_TOLD_CHECK_MS: '3600000', RELAY_TOLD_HOLD_MS: '1', CLAUDE_CMD: path.join(import.meta.dirname, 'fake-claude.sh'), RELAY_NEEDS_SKILLS: '0', RELAY_EXIT_WITH_STDIN: '1', ...(extraEnv || {}) };
+  const env = { ...withoutRoom(shellOptions(process.env)), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key-for-the-relay-tests', RELAY_TERMINAL: '1', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', RELAY_REVIEW_POLL_SECONDS: '0', RELAY_CHAT_POLL_SECONDS: '0', RELAY_MAIN_POLL_SECONDS: '0', RELAY_MAIN_CI_POLL_SECONDS: '0', RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_GH_FRESH_MS: '0', RELAY_LEAD_CHECK_MS: '0', RELAY_TOLD_CHECK_MS: '3600000', RELAY_TOLD_HOLD_MS: '1', CLAUDE_CMD: path.join(import.meta.dirname, 'fake-claude.sh'), RELAY_NEEDS_SKILLS: '0', RELAY_TEST_SETTLED: '1', RELAY_EXIT_WITH_STDIN: '1', ...(extraEnv || {}) };
   let output = '', stopping = false;
+  let lineBuffer = '';
+  const happened = new Map<string, number>(), taken = new Map<string, number>(), waiting: { what: string, wake: () => void }[] = [];
+  const takeSettled = () => {
+    const lines = lineBuffer.split('\n'); lineBuffer = lines.pop() || '';
+    for (const l of lines) { const m = /^SETTLED (.+)$/.exec(l); if (m) happened.set(m[1], (happened.get(m[1]) || 0) + 1); }
+    for (const w of [...waiting]) w.wake();
+  };
+  const settled = (what: string, options: { limit?: number, fresh?: boolean } = {}) => new Promise<void>((resolve, reject) => {
+    if (options.fresh) taken.set(what, happened.get(what) || 0);
+    const wake = () => {
+      if ((happened.get(what) || 0) <= (taken.get(what) || 0)) return;
+      taken.set(what, (taken.get(what) || 0) + 1);
+      done(); resolve();
+    };
+    const entry = { what, wake };
+    const limit = AbortSignal.timeout(options.limit || 60000);
+    const late = () => { done(); reject(new Error('Timed out waiting for the settled event "' + what + '". The relay settled: ' + ([...happened.keys()].join(', ') || 'nothing') + '.')); };
+    const done = () => { limit.removeEventListener('abort', late); waiting.splice(waiting.indexOf(entry), 1); };
+    limit.addEventListener('abort', late);
+    waiting.push(entry); wake();
+  });
+  const settledUntil = async (what: string, check: () => any, label: string, options: { limit?: number } = {}) => {
+    for (;;) {
+      const v = await check();
+      if (v) return v;
+      await settled(what, options).catch((e) => { throw new Error('Timed out waiting for ' + label + '. ' + e.message); });
+    }
+  };
   // options.root runs a copy of the relay from another folder (relay/test/rollback.test.ts).
   if (options && options.root && !fs.existsSync(path.join(options.root, 'node_modules'))) fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(options.root, 'node_modules'), 'dir');
   // Bun does not read --require from NODE_OPTIONS, so a test that preloads a file into the relay (count-saves.js,
@@ -134,7 +177,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   if (preloads.length) env.BUN_OPTIONS = [env.BUN_OPTIONS, ...preloads].filter(Boolean).join(' ');
   const child = spawn(bun(), ['relay/server.ts'], { cwd: (options && options.root) || ROOT, env, stdio: ['pipe', 'pipe', 'pipe'] });
   child.stdin.on('error', () => {});
-  child.stdout.on('data', (d) => { output += d; }); child.stderr.on('data', (d) => { output += d; });
+  child.stdout.on('data', (d) => { output += d; lineBuffer += d; takeSettled(); }); child.stderr.on('data', (d) => { output += d; });
   // A relay that ends when no test stopped it is the first thing to know when a later request fails.
   child.on('exit', (code, signal) => { if (!stopping) process.stderr.write('The test relay on port ' + port + ' ended by itself (' + (signal || 'code ' + code) + '). It said:\n' + output + '\n'); });
   // No request waits forever: a relay that stopped answering fails the test, and does not hang it.
@@ -164,6 +207,8 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   // The relay starts a PR's first review by itself (relay/reviews.ts). Before T-54 only the page did, and
   // no test opens a page, so a test gets that only when it asks with autoReview (relay/test/auto-review.test.ts).
   if (env.RELAY_TERMINAL === '1' && !(options && options.autoReview)) await call('POST', '/reviews', { auto: false });
+  // The mechanic is on in a new room (ticket 1828). A test relay starts with it off, so it moves no task a test did not ask it to, unless the test asks with mechanic.
+  if (env.RELAY_TERMINAL === '1' && !(options && options.mechanic)) await call('POST', '/settings', { values: { mechanic: false } });
   const screen = async (id, ms?) => {  // what a page that opens this session now sees in ms (300) of reading
     const ctl = new AbortController();
     const r = await send(base + '/terminals/' + id + '/stream', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' }, signal: ctl.signal });
@@ -201,7 +246,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   if (!onHome.has(home)) onHome.set(home, new Set());
   onHome.get(home).add(kill);
   child.once('exit', () => onHome.get(home).delete(kill));
-  return { call, home, port, base, screen, hook, start, kill, stop, remove, health, child, output: () => output };
+  return { call, home, port, base, screen, hook, settled, settledUntil, start, kill, stop, remove, health, child, output: () => output };
 }
 // A session's token never appears in the API, so the fake writes it to a file in the relay's home
 // (relay/test/fake-claude.sh), one line per start: session id, pid, token. Only homes this test file
@@ -236,4 +281,4 @@ function writeAnswers(dir, json) {
   fs.writeFileSync(next, json);
   fs.renameSync(next, path.join(dir, 'answers.json'));
 }
-export { writeWhole, editFakeGitHub, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, bun, node, ROOT };
+export { writeWhole, editFakeGitHub, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, bun, node, runAsync, ROOT };

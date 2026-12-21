@@ -4,9 +4,10 @@
 // the session (relay/terminal.ts). The Floor shows the Lead's, and ticket.ts floor and ticket.ts tired
 // say it to the Lead. One set of levels for all of them, here. Plain functions, so the tests run them.
 //
-// Refresh the Lead (relay/lead-refresh.ts) starts only when the person presses it, so there is no
-// start point to match. Needs a refresh begins at 70%: well before Claude Code compacts the
-// conversation by itself, which is when a long-running Lead forgets decisions.
+// Refresh the Lead (relay/lead-refresh.ts) starts when the person presses it, and by itself for an idle Lead
+// or PM once this number passes the refreshAtPercent setting (default 40%, relay/terminal.ts maybeRefresh).
+// Needs a refresh begins at 70%: well before Claude Code compacts the conversation by itself, which is
+// when a long-running Lead forgets decisions.
 
 const TIRED_AT = 50;
 const REFRESH_AT = 70;

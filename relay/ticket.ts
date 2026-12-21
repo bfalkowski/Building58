@@ -7,8 +7,10 @@
 //   (a design ticket: while it is open, Autopilot and the Lead start none of the tickets it shapes, which must be in Triage)
 //   bun relay/ticket.ts create "Title" --kind docs --body - <<'EOF'
 //   (kind is docs, tests, bug, feature, or one the person added; ticket.ts kinds lists them. A PM gives one on every ticket it files; other callers may leave it out)
-//   (a Dev must give --priority and --kind. A real bug or jam risk is its own ticket, priority normal or high, kind bug or jam. All other follow-ups of one PR go in one
-//   ticket titled "Follow-ups of PR 12", priority low, as a checklist. A second one is refused with the first's id: add a note with bun relay/ticket.ts note "Follow-ups of PR 12" --body - <<'EOF')
+//   (a Dev must give --priority and --kind. A real bug or jam risk is its own ticket, priority normal or high, kind bug or jam. All other follow-ups of a PR are a note on the one
+//   standing ticket "Follow-ups", and wording for CLAUDE.md or the constitution is a note on "Constitution catch-up", and a hand check (a person runs the real check once) is a note on "Hand checks",
+//   never a ticket a Dev could start: bun relay/ticket.ts note "Follow-ups" --body - <<'EOF'
+//   A Dev's create of any of them, or of "Follow-ups of PR 12", is refused with the standing ticket's id when it is open, and files that ticket when none is)
 //   (kind jam is for stuck work: a jam, a stall, a flaky test, a red main, anything that holds other PRs. The relay files it at
 //   high priority, first in High, whoever files it, and refuses a lower priority for it)
 //   --label flaky,follow-up adds labels that tickets have already; ticket.ts labels lists them
@@ -36,7 +38,9 @@
 // the relay does not yet check. A session's lesson is always a finding, and only the person makes a rule or changes a
 // lesson. A second post of the same text adds a sighting. A line that looks like a key is refused:
 //   bun relay/ticket.ts lessons
-//   bun relay/ticket.ts lesson 'what went wrong, and what to do' --about T-1 [--pr <PR link>] [--quote 'the words it came from']
+//   bun relay/ticket.ts lesson 'what went wrong, and what to do' --about T-1 [--pr <PR link>] [--quote 'the words it came from'] [--same-as L-3]
+// A quote must be in the person's words or in the review of the PR you name with --pr; the relay drops a report whose quote it cannot find.
+// --same-as names the lesson it repeats, and adds a sighting to it.
 // The manager's session reads what its watch saw, lowers the trust level one step (never raises it), puts a short
 // note on Needs you, and reads the jam log and the day's numbers:
 //   bun relay/ticket.ts manager
@@ -180,6 +184,7 @@ function flags(args) {
     else if (args[i] === '--pr') out.pr = args[++i];
     else if (args[i] === '--about') out.about = args[++i];
     else if (args[i] === '--quote') out.quote = args[++i];
+    else if (args[i] === '--same-as') out.sameAs = args[++i];
     else out.rest.push(args[i]);
   }
   return out;
@@ -230,7 +235,7 @@ async function main() {
     const t = r.tickets.find((x) => key(x.id) === key(args[0]));
     if (!t) { console.error('No ticket ' + args[0] + ' on this board. ticket.ts list shows the ids.'); return 1; }
     const blocker = (id) => { const b = r.tickets.find((x) => key(x.id) === key(id)); return b ? id + ' (' + b.status + ', «' + b.title + '»)' : id; };
-    const by = t.createdBy === 'you' ? 'the person' : !t.createdBy ? 'not recorded' : t.createdBy === 'GitHub' || / on GitHub$/.test(t.createdBy) ? t.createdBy : t.createdBy + ' (a session)';
+    const by = t.createdBy === 'you' ? 'the person' : !t.createdBy ? 'not recorded' : t.createdBy === 'GitHub' || /^\S+ on GitHub$/.test(t.createdBy) ? t.createdBy : t.createdBy + ' (a session)';
     console.log(t.id + '  ' + t.title);
     console.log('Status: ' + t.status + '. Priority: ' + t.priority + '. Filed by: ' + by + '.');
     if (t.issueUrl) console.log('Issue: ' + t.issueUrl);
@@ -283,6 +288,7 @@ async function main() {
     if (!(await readBody(f))) return 1;
     const r = await (await fetch(URL_, { method: 'POST', headers, body: JSON.stringify({ title: f.rest.join(' '), body: f.body, priority: f.priority, blockedBy: f.blockedBy, shapes: f.shapes, kind: f.kind, labels: f.labels }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
+    if (r.noted) console.log('Not filed: ' + (r.why === 'same-task' ? 'your task already has a ticket, so your text is a note on it.' : r.why === 'close-match' ? 'an open ticket is a close match, so your text is a note on it.' : 'that part already has a ticket, so your text is a note on it.'));
     console.log((r.duplicate ? 'Already filed: ' : 'Filed: ') + r.ticket.id + '  ' + r.ticket.title + (r.duplicate ? '  (' + r.ticket.status + ')' : '  (waiting in ' + r.ticket.status + ')'));
     if (r.warning) console.log('Warning: ' + r.warning);
     const likely = r.likely || [];
@@ -307,11 +313,14 @@ async function main() {
     if (!f.bodyFrom) { console.error('Use: ticket.ts note T-1 --body - <<\'EOF\' then the note and a last line of only EOF.'); return 1; }
     if (!(await readBody(f))) return 1;
     let id = args[0];
-    const asked = /^follow-ups of PR #?(\d+)$/i.exec(id);
+    const asked = /^(follow-ups(?: of PR #?(\d+))?|constitution catch-up|hand checks)$/i.exec(id);
     if (asked) {
-      const same = ((await (await fetch(URL_, { headers })).json()).tickets || []).filter((t) => t.status !== 'rejected' && (/^follow-ups of PR #?(\d+)$/i.exec(t.title) || [])[1] === asked[1]);
-      if (!same.length) { console.error('No ticket is titled "Follow-ups of PR ' + asked[1] + '". File it with ticket.ts create "Follow-ups of PR ' + asked[1] + '" --priority low --kind tests --body -.'); return 1; }
-      if (same.length > 1) { console.error('More than one repo has "Follow-ups of PR ' + asked[1] + '": ' + same.map((t) => t.id + ' (' + t.repo + ')').join(', ') + '. Use the id of the right one.'); return 1; }
+      const tickets = ((await (await fetch(URL_, { headers })).json()).tickets || []).filter((t) => t.status !== 'rejected' && t.status !== 'done');
+      const standing = /^constitution/i.test(asked[1]) ? 'Constitution catch-up' : /^hand/i.test(asked[1]) ? 'Hand checks' : 'Follow-ups';
+      let same = tickets.filter((t) => t.title.toLowerCase() === standing.toLowerCase());
+      if (!same.length && asked[2]) same = tickets.filter((t) => (/^follow-ups of PR #?(\d+)$/i.exec(t.title) || [])[1] === asked[2]);
+      if (!same.length) { console.error('No ticket is titled "' + standing + '". File it with ticket.ts create "' + standing + '" --priority low --kind ' + (standing === 'Constitution catch-up' ? 'docs' : 'tests') + ' --body -.'); return 1; }
+      if (same.length > 1) { console.error('More than one repo has "' + standing + '": ' + same.map((t) => t.id + ' (' + t.repo + ')').join(', ') + '. Use the id of the right one.'); return 1; }
       id = same[0].id;
     }
     const r = await (await fetch(URL_ + '/' + encodeURIComponent(id) + '/note', { method: 'POST', headers, body: JSON.stringify({ text: f.body }) })).json();
@@ -432,8 +441,8 @@ async function main() {
   }
   if (cmd === 'lesson' && args[0]) {
     const f = flags(args.slice(1));
-    if (f.rest.length || !f.about) { console.error('Use: ticket.ts lesson \'what went wrong, and what to do\' --about T-1 [--pr <PR link>] [--quote \'the words it came from\']'); return 1; }
-    const r = await (await fetch(URL_.replace(/\/tickets$/, '/lessons'), { method: 'POST', headers, body: JSON.stringify({ text: args[0], ticket: f.about, pr: f.pr, quote: f.quote }) })).json();
+    if (f.rest.length || !f.about) { console.error('Use: ticket.ts lesson \'what went wrong, and what to do\' --about T-1 [--pr <PR link>] [--quote \'the words it came from\'] [--same-as L-3]'); return 1; }
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/lessons'), { method: 'POST', headers, body: JSON.stringify({ text: args[0], ticket: f.about, pr: f.pr, quote: f.quote, sameAs: f.sameAs }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     console.log((r.repeated ? 'Seen again, ' + r.lesson.seen.length + ' times: ' : 'Kept as a ' + r.lesson.tier + ': ') + r.lesson.id + ' ' + r.lesson.text);
     return 0;

@@ -76,3 +76,23 @@ pageTest('When the relay is silent as the Lead ends, the panel does not say ther
   assert.match(words, /Bring back as the Lead shows once it does/);
   assert.doesNotMatch(words, /no saved conversation/);
 });
+
+pageTest('When the terminal feature is off as the Lead ends, the panel says it is off and not that there is no saved conversation', () => o, async (p) => {
+  const { R } = o;
+  const repo = makeRepo(R.home, 'feature-off-repo');
+  const lead = (await R.call('POST', '/terminals', { cwd: repo })).body;
+  await R.hook({ session_id: lead.sessionId.slice(0, 12), hook_event_name: 'UserPromptSubmit', title: '' });
+  await R.hook({ session_id: lead.sessionId.slice(0, 12), hook_event_name: 'Stop' });
+  assert.strictEqual((await R.call('POST', '/terminals/lead', { terminal: lead.id })).status, 200);
+  await p.open();
+  const { page } = p;
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent('office:session', { detail: { terminal: id } })), lead.id);
+  await page.locator('#cc-stop:not([hidden])').waitFor();
+  await page.route((u) => u.pathname.endsWith('/terminals'), (route) => route.request().method() === 'GET'
+    ? route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, enabled: false, message: 'Terminals are off.' }) })
+    : route.continue());
+  await page.locator('#cc-stop').click();
+  await page.locator('#cc-stop-lead').getByRole('button', { name: 'Stop the Lead' }).click();
+  await until(p, () => /Terminals are turned off/.test(document.getElementById('cc-status').textContent));
+  assert.doesNotMatch(await page.locator('#cc-status').innerText(), /no saved conversation/);
+});
