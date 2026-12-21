@@ -5,7 +5,8 @@
 //                          entry of subtype turn_duration or stop_hook_summary comes after the last user prompt.
 //                          A tool result or a meta entry is not a prompt. False for a file it cannot read,
 //                          and for a turn still going (no end entry after the last prompt).
-//   screenIdle(screen)     the screen (relay/terminal.ts screenOf: no escapes, no spaces) shows Claude Code's
+//   screenIdle(screen)     the screen as the session's rows read it (t.shown with no spaces, relay/screen.ts; not
+//                          t.tail, whose latin1 text cannot match ❯) shows Claude Code's
 //                          idle prompt, a ❯ box, and neither its interrupt hint nor a menu.
 //   endedOf(file, screen)  either.
 import fs from 'node:fs';

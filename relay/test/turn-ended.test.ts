@@ -42,3 +42,15 @@ test('screenIdle: the prompt box is idle; the interrupt hint or a menu is not', 
   assert.strictEqual(endedOf(null, '│❯│'), true);
   assert.strictEqual(endedOf(file([prompt(), said]), 'working'), false);
 });
+
+test('screenIdle: the rows relay/screen.ts reads from real bytes show the idle prompt, and the latin1 tail does not', async () => {
+  const screens = await import('../screen.ts');
+  const read = (text) => new Promise<string>((done) => {
+    const s = screens.open(60, 6);
+    screens.feed(s, Buffer.from(text));
+    screens.rows(s, (rows) => { screens.close(s); done(rows.replace(/\s+/g, '')); });
+  });
+  assert.strictEqual(screenIdle(await read('╭────╮\r\n│ > ❯ │\r\n╰────╯\r\n  ? for shortcuts')), true);
+  assert.strictEqual(screenIdle(await read('✻ Thinking… (esc to interrupt)\r\n│ ❯ │')), false);
+  assert.strictEqual(screenIdle(Buffer.from('│ ❯ │').toString('latin1')), false, 'the tail is latin1: the mark is not in it');
+});

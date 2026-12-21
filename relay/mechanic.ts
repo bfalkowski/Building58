@@ -96,7 +96,7 @@ async function factsOf(channel, task, now) {
   const silent = task.state === 'waiting_on_you' && !!dev && lv.state === 'stuck' && lv.cause === 'silent';
   return {
     answer,
-    turnEnded: silent && turnEnded.endedOf(seatSteps.fileOf(dev.cwd, dev.sessionId, process.env.CLAUDE_CONFIG_DIR), terminal.screenOf(dev)),
+    turnEnded: silent && turnEnded.endedOf(seatSteps.fileOf(dev.cwd, dev.sessionId, process.env.CLAUDE_CONFIG_DIR), String(dev.shown || '').replace(/\s+/g, '')),
     task: { state: task.state, handedReason: autopilot.handedReasonFor(channel, task) },
     pr, ci, verdict,
     review: { owesFirst: reviews.owesFirst(channel, task.pr), running: !!(reviews.stateOf(channel, task.pr) || {}).running },
@@ -168,7 +168,7 @@ async function act(channel, task, move, f) {
   }
   if (move.act === 'mark-idle') {
     const dev = terminal.find(channel, task.owner && task.owner.terminal);
-    if (!dev) return false;
+    if (!dev || task.state !== 'waiting_on_you') return false;
     terminal.markIdle(dev);
     return autopilot.backFromSilent(channel, task, move.why);
   }
