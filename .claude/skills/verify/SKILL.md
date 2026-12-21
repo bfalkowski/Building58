@@ -15,14 +15,15 @@ ports), a state folder in a temporary place, and a throwaway `HOME`.
 set -a; . ./.env; set +a
 : "${PORT:?no PORT in .env}"; [ "$PORT" != 8787 ] || { echo 'PORT is 8787, the person'"'"'s room'; exit 1; }
 SCRATCH=/tmp/verify-$PORT; mkdir -p $SCRATCH
-HOME=$SCRATCH/home RELAY_STATE_DIR=$SCRATCH/state PORT=$PORT RELAY_KEY=stub \
+KEY=room-stub-key-$PORT-0123456789
+HOME=$SCRATCH/home RELAY_STATE_DIR=$SCRATCH/state PORT=$PORT RELAY_KEY=$KEY \
   RELAY_TERMINAL=1 RELAY_WORLD=office bun relay/server.ts > $SCRATCH/room.log 2>&1 &
 echo $! > $SCRATCH/pid
 for i in $(seq 60); do curl -sf http://127.0.0.1:$PORT/health >/dev/null && break; sleep 0.5; done
 curl -sf http://127.0.0.1:$PORT/health >/dev/null || { tail -20 $SCRATCH/room.log; echo 'the room did not start'; }
 ```
 
-This starts the same relay `bun run office` does, but you hold the supervisor's pid, so you can stop it in step 4. Each shell call starts fresh, so run the first three lines again in each later call.
+This starts the same relay `bun run office` does, but you hold the supervisor's pid, so you can stop it in step 4. Each shell call starts fresh, so run the first four lines again in each later call (step 4 needs only the first three).
 - `PORT` comes from `.env` (the first of this checkout's two ports). Never use 8787 or `~/.office-world`: those are the person's room.
 - `HOME` and `RELAY_STATE_DIR` keep the room away from the person's hooks, sessions and tickets.
 - The room starts a Lead session in this folder. With the throwaway `HOME` it has no sign-in, so it does nothing.
@@ -30,7 +31,7 @@ This starts the same relay `bun run office` does, but you hold the supervisor's 
 
 ## 2. See the page
 
-Open `http://127.0.0.1:$PORT/office/?channel=office&key=stub` in a browser. `playwright-core` is a
+Open `http://127.0.0.1:$PORT/office/?channel=office&key=$KEY` in a browser. `playwright-core` is a
 dev dependency, so with `node_modules` present:
 
 ```bash
@@ -49,7 +50,7 @@ With no browser to install, say so in the pull request, and check the page and t
 ## 3. Drive the change and read real values
 
 - Do what a person would do with the change: click the control, type in the box, open the panel.
-- Read what the page shows (`page.textContent`, `page.evaluate`) and what the relay answers (`curl -H "Authorization: Bearer stub" http://127.0.0.1:$PORT/channels/office/<route>`: routes sit under `/channels/<channel>`, and a wrong key answers 401). Do not only look that a step did not fail.
+- Read what the page shows (`page.textContent`, `page.evaluate`) and what the relay answers (`curl -H "Authorization: Bearer $KEY" http://127.0.0.1:$PORT/channels/office/<route>`: routes sit under `/channels/<channel>`, and a wrong key answers 401). Do not only look that a step did not fail.
 - Ticket routes ask GitHub for the issues, and with no `gh` login they answer `store`. Use a route that does not, such as `/settings` or `/rules`, or say you could not check the ticket routes.
 - For a route, call it with a good request and a bad one, and compare the answer with its entry in `docs/openapi.json`.
 - Take a screenshot (`page.screenshot`) when how it looks is the change.

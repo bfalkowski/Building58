@@ -46,6 +46,8 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'Rounds that act out a game or a simulation from another repo (GAMES_REPO), with a fresh session for each seat. They are not done yet, so this is off: the Games panel is hidden, and the relay starts no round and no seat session. Turn it on to try a round.' },
   { name: 'leadStops', group: 'The Lead', tab: 'trust', label: 'Let the Lead stop sessions', kind: 'bool', env: 'RELAY_LEAD_STOPS', def: false,
     what: 'The Lead can stop a session that is done or idle, with ticket.ts stop. The relay first checks that the session is safe to stop. The Lead must also have Let the Lead move the board. Like Let the Lead set priority, and unlike Let the Lead move the board, this one stays on when you make a different session the Lead.' },
+  { name: 'refreshAtPercent', group: 'The Lead', tab: 'roles', label: 'Refresh the Lead and the PM when idle at', unit: '% of context', env: 'RELAY_REFRESH_AT_PERCENT', def: 40, min: 0, max: 90, zero: true,
+    what: 'When the context of the Lead or the PM has used this much of its window (the number on its status line), and the session is idle, the relay refreshes it as Refresh the Lead does: the session writes its notes, /clear gives it a new conversation in the same session, and the relay types its brief again. It waits while the session is in a turn, has a question up, is owed a brief or a prompt, or, for the PM, while a check of a ticket waits on it. It tries once for each conversation. This keeps the context small, and Claude Code from compacting it at a moment it picks. Below 10 counts as 10. 0 stops it. Refresh the Lead in Settings still works.' },
   { name: 'leadStopLimit', group: 'The Lead', tab: 'roles', label: 'Lead stops an hour', unit: 'stops', env: 'RELAY_LEAD_STOP_LIMIT', def: 6, min: 1, max: 60,
     what: 'The most sessions that the Lead can stop in one hour, on each channel. After that, the Lead gives the other sessions to you to stop.' },
   { name: 'leadOrder', group: 'The Lead', tab: 'trust', label: 'Let the Lead set priority', kind: 'bool', def: false,
@@ -88,6 +90,8 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'How often the PR watch reads each open task PR.' },
   { name: 'prWatchWaitMinutes', group: 'PR watch', tab: 'reviews', label: 'Give you a PR that waits after', unit: 'minutes', env: 'RELAY_PR_WATCH_WAIT_MS', scale: 1 / 60000, def: 60, min: 5, max: 1440,
     what: 'A PR that has waited this long on its Dev, a reviewer, CI or the Lead shows as waiting on you, and the chat board says so once.' },
+  { name: 'mechanic', group: 'PR watch', tab: 'reviews', label: 'Let the mechanic clear known jams', kind: 'bool', def: true,
+    what: 'On each PR watch interval the relay does the fixes a person did by hand from a known rule: it asks for a first review nobody asked for, moves a task whose merge review is green back to In review, marks a merged PR\'s task Done, brings back a Dev for review news it never heard, lifts a push hold while CI is red, and tells an idle Dev again once. Each acts once for each PR, head and cause, and is logged as a jam by the relay. A PR that changes a protected file, or a Dev at a question, is only listed.' },
   { name: 'managerWatchSeconds', group: 'The manager', tab: 'roles', label: 'The manager looks for stuck work every', unit: 'seconds', env: 'RELAY_MANAGER_WATCH_SECONDS', def: 60, min: 10, max: 3600, zero: true,
     what: 'How often the relay looks for signs that work is stuck. The manager then says what it finds in Activity and at the desk it is about, and files one ticket for each new problem. The watch only reads. 0 stops it.' },
   { name: 'managerWakeMinutes', group: 'The manager', tab: 'roles', label: 'The manager hears of a change after at most', unit: 'minutes', env: 'RELAY_MANAGER_WAKE_MS', scale: 1 / 60000, def: 50, min: 1, max: 60,
@@ -168,6 +172,11 @@ if (Object.prototype.hasOwnProperty.call(saved, 'pmOrder')) {
   delete saved.pmOrder;
 }
 let migrated = false;
+if (Object.prototype.hasOwnProperty.call(saved, 'doctor')) {
+  if (!Object.prototype.hasOwnProperty.call(saved, 'mechanic') && typeof saved.doctor === 'boolean') saved.mechanic = saved.doctor;
+  delete saved.doctor;
+  migrated = true;
+}
 for (const role of skills.ROLES) {
   const old = role + 'Skills', field = role + 'ExtraSkills';
   if (!Object.prototype.hasOwnProperty.call(saved, old)) continue;

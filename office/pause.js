@@ -74,5 +74,5 @@
   btn.addEventListener('click', () => { if (btn.getAttribute('aria-pressed') === 'true') send('/resume', {}); else pause({}); });
   nowBtn.addEventListener('click', () => pause({ now: true }));
   look();
-  setInterval(look, LOOK_EVERY);
+  window.pollEvery(look, LOOK_EVERY);
 })();

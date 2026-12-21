@@ -38,7 +38,7 @@ const short = (url) => '#' + String(url).split('/').pop();
 async function failedTests(url) {
   const run = plan.runOf(url);
   if (!run) return { names: [], files: [] };
-  return flake.testsOf((await gh.run(['run', 'view', run.id, '--log-failed', '-R', run.repo], { timeout: 60000 })).slice(-MAX_LOG));
+  return flake.readable(flake.testsOf((await gh.run(['run', 'view', run.id, '--log-failed', '-R', run.repo], { timeout: 60000 })).slice(-MAX_LOG)));
 }
 
 async function rerun(channel, rec, known) {

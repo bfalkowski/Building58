@@ -175,8 +175,9 @@ test('a Dev that takes a turn after the nudge and stops again with no PR is park
   assert.strictEqual(await nudges(), 1, 'one nudge per stall');
 });
 
-test('a Dev whose session ended with no PR is brought back at once, not parked', async (t) => {
+test('a Dev whose session ended with a commit and no PR is brought back at once, not parked', async (t) => {
   const { dev, taskOf, notes, say, keys } = await autopilotRig(t);
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '--allow-empty', '-m', 'work'], { cwd: (await taskOf()).worktree });
   await say(dev.sessionId, 'Stop');
   await keys(dev.terminal, '/exit\r');
   const back = await until(async () => { const x = await taskOf(); return x.history.some((h) => ['resumed', 'restarted'].includes(h.type) && h.by === 'Autopilot') && x; }, 'the Dev to come back');

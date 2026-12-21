@@ -65,3 +65,48 @@ test('the PR body names the run, the failing checks and the reverted PR; the tic
   for (const s of ['the Lobby is the start', 'pull/1600', '#1571']) assert.ok(f.text.includes(s), s);
   assert.strictEqual(plan.branchOf(1571, '42'), 'revert-1571-42');
 });
+
+const HEAD = 'a'.repeat(40);
+const PASS = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
+const FAIL = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' }];
+const prOf = (o?) => Object.assign({ state: 'OPEN', headRefOid: HEAD, mergeStateStatus: 'CLEAN', statusCheckRollup: PASS, body: 'x'.repeat(200) }, o);
+const said = (kind, o?) => Object.assign({ kind, commit: HEAD, posted: 'https://github.com/acme/widgets/pull/9#issuecomment-1' }, o);
+const step = (o?) => plan.mergeStep(Object.assign({ pr: prOf(), files: ['relay/a.ts'], verdict: said('merge'), rounds: 1, maxRounds: 3 }, o));
+
+test('a revert PR with a green pipeline and a review that says merge is merged', () => {
+  assert.strictEqual(step().act, 'merge');
+});
+
+test('a revert PR with a red or pending pipeline is not merged', () => {
+  assert.notStrictEqual(step({ pr: prOf({ statusCheckRollup: FAIL }) }).act, 'merge');
+  assert.strictEqual(step({ pr: prOf({ statusCheckRollup: FAIL }) }).act, 'person');
+  assert.strictEqual(step({ pr: prOf({ statusCheckRollup: [] }) }).act, 'wait');
+});
+
+test('a revert PR with no review, a fix review, or a review of an older head is not merged and has no Dev to bring back', () => {
+  assert.strictEqual(step({ verdict: null }).act, 'wait');
+  const fix = step({ verdict: said('fix') });
+  assert.strictEqual(fix.act, 'person');
+  assert.strictEqual(fix.reason, 'review-says-fix');
+  assert.strictEqual(step({ verdict: said('merge', { commit: 'b'.repeat(40) }) }).act, 'person');
+  assert.strictEqual(step({ pr: prOf({ mergeStateStatus: 'DIRTY' }) }).act, 'person');
+});
+
+test('a revert PR that changes CLAUDE.md, the constitution or a workflow is never merged', () => {
+  for (const f of ['CLAUDE.md', 'docs/constitution.md', '.github/workflows/ci.yml', 'eslint.config.js']) {
+    const d = step({ files: ['relay/a.ts', f] });
+    assert.strictEqual(d.act, 'person', f);
+    assert.strictEqual(d.reason, 'protected-file', f);
+  }
+});
+
+test('a revert PR that is not open is done or left to the person, and its files unread wait', () => {
+  assert.strictEqual(step({ pr: prOf({ state: 'MERGED' }) }).act, 'done');
+  assert.strictEqual(step({ pr: prOf({ state: 'CLOSED' }) }).act, 'person');
+  assert.strictEqual(step({ files: null }).act, 'wait');
+});
+
+test('a revert PR pushed to after its review, or with an open round gate, goes to the person', () => {
+  assert.strictEqual(step({ verdict: said('merge', { commit: 'b'.repeat(40) }) }).act, 'person');
+  assert.strictEqual(step({ verdict: said('merge', { gateOpen: true }) }).act, 'person');
+});

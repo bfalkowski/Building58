@@ -16,7 +16,7 @@ const PR = 'https://github.com/acme/widgets/pull/7';
 const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
 const RED = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' }];
 
-async function office(t, extra = {}) {
+async function office(t, extra = {}, auto = false) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '3600', RELAY_WIP_LIMIT: '1', ...extra }, null, { autoReview: true });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
@@ -29,10 +29,10 @@ async function office(t, extra = {}) {
   const say = (s, event, more?) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, more));
   const tasks = async () => (await R.call('GET', '/tasks')).body.tasks;
   const first = (await R.call('POST', '/tickets', { title: 'Person started', repo })).body.ticket;
-  await R.call('POST', '/tickets/' + first.id + '/start', {});
-  await R.call('POST', '/autopilot', { on: true, only: 'none' });
+  if (auto) await R.call('POST', '/autopilot', { on: true, only: [first.id] });
+  else { await R.call('POST', '/tickets/' + first.id + '/start', {}); await R.call('POST', '/autopilot', { on: true, only: 'none' }); }
   const x = await until(async () => (await tasks())[0], 'the task'), wt = x.worktree;
-  const dev = (await terminals()).find((y) => y.id === x.worker.terminal);
+  const dev = (await terminals()).find((y) => y.id === (x.worker || x.owner).terminal);
   await until(async () => /GOT\[Your task is to build/.test(await R.screen(dev.id)), 'the brief');
   await say(dev, 'UserPromptSubmit');
   await until(async () => (await tasks())[0].history.some((h) => h.type === 'briefed'), 'the brief to land');
@@ -40,14 +40,14 @@ async function office(t, extra = {}) {
   sh(wt, 'commit', '-qam', 'change');
   pushHead(wt, origin); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
   const head = sh(wt, 'rev-parse', 'HEAD');
-  const o: any = { R, repo, ghDir, head, dev, say, tasks, terminals, wt, origin, comments: [] };
-  const answer = (pr, files = ['a.txt']) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: pr }, api: { 'repos/acme/widgets/pulls/7/files': files.map((f) => ({ filename: f })), 'repos/acme/widgets/issues/7/comments': o.comments } }));
+  const o: any = { files: auto ? ['a.txt', 'CLAUDE.md'] : ['a.txt'], R, repo, ghDir, head, dev, say, tasks, terminals, wt, origin, comments: [] };
+  const answer = (pr, files = o.files) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: pr }, api: { 'repos/acme/widgets/pulls/7/files': files.map((f) => ({ filename: f })), 'repos/acme/widgets/issues/7/comments': o.comments } }));
   o.answer = answer;
   answer({ state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN });
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
   await say(dev, 'Stop');
   const r = await until(async () => (await terminals()).find((y) => y.role === 'reviewer' && y.pr === PR), 'a reviewer');
-  await R.call('POST', '/autopilot', { on: false });
+  if (!auto) await R.call('POST', '/autopilot', { on: false });
   o.r = r;
   return o;
 }
@@ -173,6 +173,26 @@ test('a protected file is refused for the Lead, and the person may merge it thro
   assert.strictEqual(person.status, 200, JSON.stringify(person.body));
   assert.strictEqual(merged(o).length, 1);
   assert.deepStrictEqual(recorded(file), [], 'a merge by the person is never a rollback signal');
+  assert.ok((await o.tasks())[0].history.some((h) => h.type === 'note' && /at the request of the person/.test(h.note)));
+});
+
+test('a PR Autopilot handed to the person is merged by the person, and refused to the Lead by name', async (t) => {
+  const o = await office(t, {}, true);
+  await verdict(o, 'merge');
+  await until(async () => (await o.tasks())[0].state === 'waiting_on_you', 'Autopilot to hand the PR over');
+  await o.R.call('POST', '/autopilot', { on: false });
+  o.files = ['a.txt'];
+  o.answer({ state: 'OPEN', headRefOid: o.head, mergeStateStatus: 'CLEAN', statusCheckRollup: RED });
+  await ask(o);
+  await until(async () => /office:dev|review/i.test(await o.R.screen(o.dev.id).catch(() => '')) && !(await o.tasks())[0].reviews.pending, 'the Dev to be told of the review');
+  await o.say(o.dev, 'UserPromptSubmit');
+  await o.say(o.dev, 'Stop');
+  o.answer({ state: 'OPEN', headRefOid: o.head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN });
+  const on = await lead(o, true);
+  await refusal(o, on.headers, 'handed-over');
+  const person = await ask(o);
+  assert.strictEqual(person.status, 200, JSON.stringify(person.body));
+  assert.strictEqual(merged(o).length, 1);
   assert.ok((await o.tasks())[0].history.some((h) => h.type === 'note' && /at the request of the person/.test(h.note)));
 });
 
