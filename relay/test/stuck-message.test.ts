@@ -2,6 +2,7 @@
 // claude: Needs you names it, and the relay makes the session draw its screen again, so the message goes in.
 // FAKE_CLAUDE_NO_PROMPT stands in for a session the relay took back after a restart with only status-line
 // output kept: it draws its prompt only when its terminal is resized, as an idle Claude Code does.
+// The test waits for the relay's own line that it asks for a redraw, then for what the fake claude shows.
 import test from 'node:test';
 import assert from 'node:assert';
 import { relay, makeRepo, until } from './helpers.ts';
@@ -28,6 +29,7 @@ test('a saved message for a session with no prompt on its screen', async (t) => 
   });
 
   await t.test('the relay makes the session draw its screen again, and the message goes in', async () => {
+    await until(async () => /asks it to draw its screen again/.test(R.output()), 'the relay to say it asks the session to draw its screen again');
     await until(async () => POINTER.test(await R.screen(s.id)), 'the message typed in');
     await until(async () => ((await R.screen(s.id)).match(/REDRAWN/g) || []).length >= 2, 'the second resize to draw');
     assert.strictEqual(((await R.screen(s.id)).match(/REDRAWN/g) || []).length, 2, 'one column wider, then back: two resizes, once');
