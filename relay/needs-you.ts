@@ -124,6 +124,8 @@ function stateOf(channel, now, lastReport) {
     ...handedOf(channel, task),
     workflowPush: workflowPushModule.of(channel, task.id),
     copies: icloudCopiesModule.seen(task.worktree),
+    setupFailed: task.setup && task.setup.ok === false && task.briefed === false ? { timedOut: !!task.setup.timedOut, output: task.setup.output || '' } : null,
+    setupRunning: !!(task.setup && task.setup.state === 'running'),
     bringBackWhy: autopilot.bringBackLate(task),
     reviewOwed: !!task.pr && !!(reviews.deskOf(channel, task.pr) || {}).followUp,
     reviewFailed: task.pr ? reviews.failedOf(channel, task.pr) : null,

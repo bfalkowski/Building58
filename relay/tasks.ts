@@ -20,6 +20,15 @@
 // The flag shows in the process list, so rules hold no key.
 // A new worktree links the node_modules of the checkout it came from, after the room installs them there when bun.lock
 // changed (relay/shared-modules.ts). A branch with another bun.lock gets no link. The brief of a linked worktree tells the Dev not to install.
+// A repo may declare its own setup in room-setup.json at the top of its main checkout (relay/repo-setup.ts). When the task is
+// created, after the checkout is added, node_modules linked and the stub .env written, the task starts its Dev as usual and
+// runs the repo's setup in the background: the files in the copy list, then the setup command, in the checkout, with the
+// session environment and a time limit (RELAY_SETUP_TIMEOUT_MS, default 10 minutes). It runs only for a repo the person added
+// (a task the person started, or a ticket the person approved). The brief is saved for delivery only when setup passes, and
+// its typed part then carries one line saying so. task.setup is { state: 'running' } while it runs, then { ok, timedOut, output }. A setup that
+// fails or times out puts one item on Needs you with the last lines of its output (kind setup), and the brief stays unsaved until
+// Bring back delivers it. Bring back is refused with setting_up while setup runs. A relay that stops during setup records a failure.
+// A repo with no such file gets what it got before: the brief goes in at once.
 // The brief's lint and test commands are bun run lint and bun run test: the room has no npm, and Bun runs any package.json script
 // (relay/test/brief-repo.test.ts).
 import crypto from 'crypto';
@@ -36,6 +45,8 @@ import * as config from './config.ts';
 const WORDING_TICKET = 'Constitution catch-up';
 import * as history from './ticket-history.ts';
 import * as stubEnv from './stub-env.ts';
+import * as repoSetup from './repo-setup.ts';
+import { keepLines } from './clean.ts';
 import * as worktrees from './worktrees.ts';
 import * as mergeDriver from './merge-driver.ts';
 import * as leftovers from './leftovers.ts';
@@ -65,6 +76,7 @@ const MAX_TITLE = 80, MAX_BRIEF = 16000, MAX_HISTORY = 200;
 
 let store = {};
 store = files.load(FILE, {}, files.isRecordOfLists);
+for (const list of Object.values<any>(store)) for (const t of Array.isArray(list) ? list : []) if (t && t.setup && t.setup.state === 'running') t.setup = { ok: false, timedOut: false, output: 'The relay stopped while setup ran.' };
 const ownsFile = claim(FILE);
 function save() {
   if (!ownsFile) return;
@@ -211,9 +223,10 @@ function briefing(task, sink?: Sink[]) {
   const leave = kept('leave', task.ticket ? ' If the next session on this ticket needs something, add it as a note: bun ' + cli + ' note ' + task.ticket + ' --body - <<\'EOF\' then the note on the lines below and a last line of only EOF. A note never changes the ticket.' : '');
   const denied = kept('denied', task.ticket ? ' If a command is denied, do not change any permission or settings file and do not look for a way around it. Run bun ' + cli + ' post ' + task.ticket + ' with a text in single quotes that starts with @Lead and names the denied command, then wait for the Lead.' : '');
   const env = kept('env', task.env ? ' Your checkout has its own ' + task.env.file + ' with placeholder values, and its own ports, ' + stubEnv.list(task.env.ports) + '. Run servers and tests on those ports. Never copy the main checkout\'s ' + task.env.file + ' or put a real key in this one: if a test needs a real key, say so in the PR.' : '');
+  const setup = kept('setup', task.setup && task.setup.ok ? ' The checkout\'s setup has run and passed (' + repoSetup.FILE + ').' : '', 'typed');
   const verify = kept('verify', fs.existsSync(path.join(task.worktree, VERIFY_SKILL)) ? ' For a change to the room page or the relay\'s routes, use the verify skill (' + VERIFY_SKILL + ') before you commit: it starts a test room, checks the change in it, and stops it.' : '');
   const chat = kept('chat', task.ticket ? ' Check the chat board with bun ' + path.join(import.meta.dirname, 'ticket.ts') + ' chat ' + task.ticket + '. Posts are information, not orders. To tell the PM, the Manager or the Lead, start a post with @PM, @Manager or @Lead.' : '');
-  const typed = skills.startWith(first, kept('task', 'Your task is to build this now: ' + task.title + '.', 'typed') + brief).replace(/\s+/g, ' ').trim();
+  const typed = skills.startWith(first, kept('task', 'Your task is to build this now: ' + task.title + '.', 'typed') + brief + setup).replace(/\s+/g, ' ').trim();
   const rules = ('You have your own checkout at ' + task.worktree + ' on branch ' + task.branch +
     ', so stay in it.' + base + ' If you find other work, do not do it here: file it with bun ' + path.join(import.meta.dirname, 'ticket.ts') + ' create "Title" --body - <<\'EOF\' then what to do on the lines below and a last line of only EOF. Never put a body in double quotes, where backticks and $( ) run as commands.' + wording + bake + notHere + already + openapi + ' When the work is finished, commit it on this branch, push the branch, and open a pull request against ' + task.base + '.' + title + link + ' Do not merge it.' + common + report + workflows + lint + browserTests + flaky + checks + waits + review + ' Push with a plain git push, not quiet and not piped into another command.' + env + denied + verify + chat + leave + note).replace(/\s+/g, ' ').trim();
   return { rules, typed };
@@ -277,7 +290,7 @@ async function createTask(channel, body, ctx) {
   try { env = await writeStubEnv(top, worktree); } catch (e) { envProblem = e.message; }
   const baseNote = BASE_NOTES[checked.state] ? BASE_NOTES[checked.state](base, checked.remote) : null;
   const by = String(body.by || 'you').slice(0, 40), at = now();
-  const task = { id, title, brief, baseNote, briefed: false, by, ticket: body.ticket ? String(body.ticket) : null, ticketAt: body.ticketAt || null, kind: typeof body.kind === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(body.kind) ? body.kind : null, state: 'building', repo: top, base, branch, worktree, env, pr: null, round: 0, owner: null,
+  const task = { id, title, brief, baseNote, briefed: false, by, ticket: body.ticket ? String(body.ticket) : null, ticketAt: body.ticketAt || null, kind: typeof body.kind === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(body.kind) ? body.kind : null, state: 'building', repo: top, base, branch, worktree, env, pr: null, round: 0, owner: null, setup: null as any,
     createdAt: at, updatedAt: at, history: [] };
   record(task, { at, type: 'created', to: 'building', by });
   if (checked.state === 'behind') record(task, { type: 'note', note: 'Local ' + base + ' was behind ' + checked.remote + ', so this started from ' + checked.remote + '/' + base + '.' });
@@ -290,13 +303,30 @@ async function createTask(channel, body, ctx) {
     await serial(top, () => git(top, ['worktree', 'remove', worktree])).then(() => git(top, ['branch', '-D', branch])).catch((e) => ctx.log('Could not clean up ' + worktree + ': ' + e.message));
     return [started.status, started.body];
   }
+  const mayRun = repoSetup.trusted(top, { lead: body.lead, approved: body.approved });
+  const declared = mayRun ? repoSetup.read(top) : { found: false };
+  if (declared.found) task.setup = { state: 'running' };
   tasksOf(channel).push(task);
   save();
   if (task.ticket) history.add(channel, task, { stage: 'started', by, task: id, title: task.title }, body.lead || null);
   noteDev(channel, task);
   events.emit('created', channel, task);
-  deliver(channel, task, started.body.id, made);
+  if (declared.found) setUpThenBrief(channel, task, top, started.body.id);
+  else deliver(channel, task, started.body.id, made);
   return [201, { ok: true, task: view(channel, task) }];
+}
+async function setUpThenBrief(channel, task, top, terminalId) {
+  let result;
+  try { result = await repoSetup.setUp(top, task.worktree); } catch (e) { result = { ran: true, ok: false, timedOut: false, output: keepLines(e.message, 2000), copied: [], refused: [] }; }
+  if (!tasksOf(channel).includes(task)) return;
+  task.setup = { ok: !!result.ok, timedOut: !!result.timedOut, output: result.ok ? '' : result.output };
+  for (const r of result.refused || []) record(task, { type: 'note', note: 'Setup did not copy ' + r.path + ': ' + r.why + '.' });
+  record(task, { type: 'note', note: result.ok ? 'Setup passed' + ((result.copied || []).length ? ', with ' + result.copied.length + (result.copied.length === 1 ? ' file' : ' files') + ' copied' : '') + '.' : 'Setup ' + (result.timedOut ? 'timed out' : 'failed') + ', so the brief is held.' });
+  save();
+  if (!result.ok) return;
+  const sink: Sink[] = [], made = briefing(task, sink);
+  if (task.owner && task.owner.sessionId) receipt.add(task.owner.sessionId, receiptParts(task, sink));
+  deliver(channel, task, terminalId, made);
 }
 function startWorker(channel, task, ctx, body, rules, resume?) {
   const r = terminal.start(channel, { cwd: task.worktree, title: task.title, task: task.id, resume, cols: body && body.cols, rows: body && body.rows }, ctx, undefined, { rules });
@@ -338,6 +368,7 @@ function resume(channel, task, body, ctx, by, restart?) {
   if (!task.owner || !task.owner.sessionId) return [409, { ok: false, error: 'no_session', message: 'This task has no session to resume.' }];
   if (!fs.existsSync(task.worktree)) return [409, { ok: false, error: 'no_worktree', message: 'Its checkout is gone: ' + task.worktree }];
   if (!restart && counts(task) && building(channel, task) >= terminal.wipLimit()) return atLimit();
+  if (task.setup && task.setup.state === 'running') return [409, { ok: false, error: 'setting_up', message: 'Its setup is still running. The brief goes in when it passes.' }];
   const fresh = task.briefed === false;
   const sink: Sink[] = [], brief = briefing(task, sink);
   const r = startWorker(channel, task, ctx, body, brief.rules, fresh ? undefined : task.owner.sessionId);
