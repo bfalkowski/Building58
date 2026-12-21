@@ -1,0 +1,187 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "6719e6a95cc025d0232fe6bbc658d896b1de6e654d776f3b64039e8f1169640a"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1613,
+  "base": "a623bb4e899269e69730aaef3008adadc37d2f58",
+  "head": "7d0ac90d4a9e0679874e16b408c8977f5fd6348a",
+  "classification": {
+    "kinds": [
+      "code",
+      "needs-you",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 2628,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 2634,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 1
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 2121773
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/needs-you-plan.test.ts",
+          "relay/test/repo-setup.test.ts",
+          "relay/test/task-setup.test.ts"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/needs-you-plan.test.ts > setup: a failed or timed out setup is one item that names the cause, and the idle Dev gets no prompt",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/needs-you-plan.test.ts > the most urgent kind comes first, and every kind has a rule",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/task-setup.test.ts > setup for each new Dev checkout",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/needs-you-plan.test.ts > Ready with more than 100 tickets: one line with the days of work from 7 days of merges, gone at 100",
+          "relay/test/needs-you-plan.test.ts > Triage with 20 or more tickets: one line with the count in place of the triage line, gone at 19",
+          "relay/test/needs-you-plan.test.ts > a Dev that stopped with no PR: prompt it",
+          "relay/test/needs-you-plan.test.ts > a GitHub write that failed: one line for the issue, with GitHub's message and the next try, after the desks",
+          "relay/test/needs-you-plan.test.ts > a PR Autopilot handed over stays a decision after review news moves its task out of Waiting on you",
+          "relay/test/needs-you-plan.test.ts > a PR Autopilot handed over: decide on it, with its reason",
+          "relay/test/needs-you-plan.test.ts > a PR handed over because no review can start offers Get a review",
+          "relay/test/needs-you-plan.test.ts > a PR merged on GitHub gives a Done line, and one closed with no merge gives a line with no Done",
+          "relay/test/needs-you-plan.test.ts > a PR only the person may merge: merge it",
+          "relay/test/needs-you-plan.test.ts > a PR whose automatic review could not start: get a review, with the reason (T-350)",
+          "relay/test/needs-you-plan.test.ts > a change failure gives one incident line, with the id it keeps when dismissed",
+          "relay/test/needs-you-plan.test.ts > a hand-over whose Dev says a finding is a bug offers Fix it, and no other hand-over does",
+          "relay/test/needs-you-plan.test.ts > a handed-over PR that merged or closed on GitHub is no decision, with its card still in Changes requested",
+          "relay/test/needs-you-plan.test.ts > a handed-over verdict line is left out while a review of the newer commit runs",
+          "relay/test/needs-you-plan.test.ts > a held change to the relay's own code asks the person at once, with the files (relay/setup-files.ts)",
+          "relay/test/needs-you-plan.test.ts > a merge verdict does not say merge while the PR's latest commit is not known",
+          "relay/test/needs-you-plan.test.ts > a merge verdict does not say merge while the pipeline runs or fails",
+          "relay/test/needs-you-plan.test.ts > a posted fix verdict after the hand-over, with its Dev running: move the card, the Dev fixes it",
+          "relay/test/needs-you-plan.test.ts > a posted fix verdict after the hand-over, with its Dev stopped: bring the Dev back to fix it",
+          "relay/test/needs-you-plan.test.ts > a posted merge verdict after the hand-over: merge the PR, unless newer commits need a review",
+          "relay/test/needs-you-plan.test.ts > a push the push hold refused: look at the PR, with a Fix it that lifts the hold, ahead of the hand-over",
+          "relay/test/needs-you-plan.test.ts > a relay behind main says what it runs and how far behind, and a relay that is not behind says nothing",
+          "relay/test/needs-you-plan.test.ts > a saved message that has waited long for a running session: open that session, with why",
+          "relay/test/needs-you-plan.test.ts > a session that asks for permission: approve it, at its seat",
+          "relay/test/needs-you-plan.test.ts > a session that waits on an answer, or shows a question on its screen: answer it",
+          "relay/test/needs-you-plan.test.ts > a session the relay told something that did not start: open it",
+          "relay/test/needs-you-plan.test.ts > a task in Waiting on you: look at it, with the note that put it there",
+          "relay/test/needs-you-plan.test.ts > a task whose checkout holds iCloud copies: name them, with a Move them away button",
+          "relay/test/needs-you-plan.test.ts > a task whose session ended before a PR: bring it back",
+          "relay/test/needs-you-plan.test.ts > another relay on the room's state folder: stop it, with its Stop button, before anything else",
+          "relay/test/needs-you-plan.test.ts > no item twice for the same cause",
+          "relay/test/needs-you-plan.test.ts > notes signed with another key give one line that names the fix",
+          "relay/test/needs-you-plan.test.ts > nothing needs the person: the list is empty",
+          "relay/test/needs-you-plan.test.ts > reviews wait for a desk and the relay may stop no session: one line names the wait, after the questions",
+          "relay/test/needs-you-plan.test.ts > text from a session is cleaned to one line",
+          "relay/test/needs-you-plan.test.ts > the kinds that are high are set in code (relay/needs-alert.ts pushes them), and each other kind is normal or low",
+          "relay/test/needs-you-plan.test.ts > tickets in Triage: one line, naming the ticket when one waits, a count when several do, linked to the Board",
+          "relay/test/needs-you-plan.test.ts > with no review after the hand-over, the line keeps Autopilot's reason"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1425245
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]ts$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "failed",
+      "details": {
+        "exit_code": 1,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 10294
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "probe",
+      "name": "load",
+      "status": "failed",
+      "how_to_fix": "The probe load ran \"set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]ts$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code\" in the head worktree and exited with code 1. Read its output in .exhibit/probes/load/output.log. Fix the change, and run exhibit check again."
+    }
+  ],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 3,
+    "hidden": 0
+  },
+  "flaky_tests": [
+    "relay/test/repo-setup.test.ts > run"
+  ],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-21T12:04:04.915Z"
+}
