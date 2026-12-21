@@ -194,7 +194,6 @@ async function look(channel, now) {
     }
   }
   for (const f of found.filter((x) => x.kind === 'waiting-long' && !c.open[x.key].jammed)) {
-    c.open[f.key].jammed = true;
     await fileJam(channel, c, f, board);
   }
   await sweep(channel, now);
@@ -205,15 +204,18 @@ async function look(channel, now) {
   try { if (await retro.tick(channel, now, stallsOf(channel, now))) log('Started the weekly retro.'); } catch (e) { log('The weekly retro failed: ' + e.message); }
 }
 const MECHANIC_REASONS = ['news-untold'];
-async function fileJam(channel, c, f, board) {
+async function fileJam(channel, c, f, board, file = tickets.fileAsManager) {
   const t = board.tasks.find((x) => x.id === f.task), reason = (t && t.waiting && t.waiting.reason) || 'merge-verdict';
-  if (MECHANIC_REASONS.includes(reason) || c.jams[reason]) return;
-  c.jams[reason] = true;
+  const rec = c.open[f.key];
+  if (MECHANIC_REASONS.includes(reason) || c.jams[reason]) { rec.jammed = true; return false; }
   try {
-    await tickets.fileAsManager(channel, { title: 'Jam: a task waits on the person with reason ' + reason + ' and no mechanic row', repo: f.repo,
+    await file(channel, { title: 'Jam: a task waits on the person with reason ' + reason + ' and no mechanic row', repo: f.repo,
       body: f.reason + '\n\nThe relay\'s mechanic has no row for the hand-over reason "' + reason + '", so the task waits for the person. Add a row that moves it on its own, or say why only the person may.' });
-    log('Filed a jam ticket for the hand-over reason ' + reason + '.');
-  } catch (e) { delete c.jams[reason]; log('Could not file the jam ticket for ' + reason + ': ' + e.message); }
+  } catch (e) { log('Could not file the jam ticket for ' + reason + ': ' + e.message); return false; }
+  c.jams[reason] = true;
+  rec.jammed = true;
+  log('Filed a jam ticket for the hand-over reason ' + reason + '.');
+  return true;
 }
 function wakeManager(channel, now) {
   const manager = terminal.all(channel).find((t) => t.role === 'manager' && !t.exited && !t.stopped);
@@ -321,4 +323,4 @@ function begin(relayCtx) {
 }
 
 const lowerings = (channel) => chOf(channel).lowered;
-export { handle, begin, tick, seatView, needsItems, lowerings, save };
+export { handle, begin, tick, fileJam, chOf, seatView, needsItems, lowerings, save };
