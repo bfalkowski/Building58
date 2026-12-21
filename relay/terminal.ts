@@ -645,6 +645,12 @@ function lookAtMenuOn(t, shown) {
   if (!known) t.knownTries = 0;
 }
 
+const PROMPT_ROW = /^[│|]?[❯>][│|]?$/;
+function atIdlePrompt(t) {
+  if (!t || t.exited || t.stopped || !t.shown || t.drafting) return false;
+  if (/tointerrupt/i.test(rowsOf(t)) || questionOnScreen(t)) return false;
+  return t.shown.split('\n').some((row) => PROMPT_ROW.test(row.replace(/\s+/g, '')));
+}
 function notSafeToType(t, brief?) {
   if (!t || t.exited || t.stopped) return 'ended';
   if (pause.isPaused()) return 'paused';
@@ -1142,4 +1148,4 @@ const everyone = () => [...channels.values()].flatMap((terms) => [...terms.value
 
 const isClosing = () => closing;
 const isUpdating = () => updating();
-export { sameToken, newTicket, takeTicket, noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, isClosing, isUpdating, MAX_TERMINALS as DESKS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, readRows, noteTyping, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
+export { atIdlePrompt, sameToken, newTicket, takeTicket, noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, isClosing, isUpdating, MAX_TERMINALS as DESKS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, readRows, noteTyping, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };

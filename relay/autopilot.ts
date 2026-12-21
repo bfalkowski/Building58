@@ -1162,7 +1162,7 @@ function stuckOn(channel, task, dev) {
   const held = (t, role) => {
     const lv = livenessOf(t, now);
     if (lv.state === 'waiting') return { t, role, since: lv.since || now, why: asked(t) };
-    if (lv.state === 'stuck' && lv.cause === 'silent') return { t, role, since: lv.since, why: 'has sent no hook and printed nothing', silent: true };
+    if (lv.state === 'stuck' && lv.cause === 'silent' && !terminal.atIdlePrompt(t)) return { t, role, since: lv.since, why: 'has sent no hook and printed nothing', silent: true };
     return null;
   };
   const devHeld = dev && held(dev, 'Dev');
