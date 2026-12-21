@@ -134,6 +134,20 @@
  },
  {
   "section": "routes",
+  "name": "listProposals",
+  "method": "GET",
+  "path": "/channels/{channel}/proposals",
+  "about": "The proposals that wait for the PM, oldest first. A session that creates a ticket (ticket.ts create), a Dev, a reviewer or the Lead, adds a proposal, P1, P2 and so on, in place of a ticket: the relay keeps it in its state folder (proposals.json) until the PM decides, also across a restart. Each has id, title, body, priority, kind, labels, blockedBy, by (the proposer), source (dev, reviewer or lead), fromPr and at. The PM's token and the person's key reach it: any other token gets 403."
+ },
+ {
+  "section": "routes",
+  "name": "decideSessionProposal",
+  "method": "POST",
+  "path": "/channels/{channel}/proposals/{id}",
+  "about": "{\"decision\", \"why\", \"checked\", \"ticket\"}: the PM decides a proposal. decision is file (the relay files it as the PM, in Ready when the kind is one the person lists in The PM may approve and nothing on the never-list applies, and in Triage otherwise; checked must be true), note (adds it as a note on the ticket named in ticket) or drop. why is one line of 1 to 500 characters. The relay writes the decision with its reason on the proposal and tells the proposing session. The answer's proposal has decided with outcome (filed-ready, filed-triage, noted or dropped), why and ticket. Only the standing PM's token, or the newest running PM's when none stands, reaches it: any other token and the person's key get 403. 404 no_proposal, 409 decided for a proposal decided already, 409 duplicate when an open ticket has the title (note it there or drop it), 400 for bad_decision, bad_why, not_checked or bad_ticket."
+ },
+ {
+  "section": "routes",
   "name": "decideProposal",
   "method": "POST",
   "path": "/channels/{channel}/tickets/{id}/proposal",

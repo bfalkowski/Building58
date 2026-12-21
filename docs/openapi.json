@@ -128,6 +128,10 @@
       "description": "The Claude Code sessions the relay runs: start, list, watch, type into, resize and stop them, and which one is the Lead."
     },
     {
+      "name": "Proposals",
+      "description": "What sessions propose to file as tickets, and the PM's decision on each: file it, add it to a ticket, or drop it."
+    },
+    {
       "name": "Tickets",
       "description": "The Board: file, edit, move, order, approve and start tickets, and proposals and questions about them."
     },
@@ -2963,6 +2967,107 @@
             }
           }
         ]
+      }
+    },
+    "/channels/{channel}/proposals": {
+      "get": {
+        "tags": [
+          "Proposals"
+        ],
+        "summary": "List proposals",
+        "description": "The proposals that wait for the PM, oldest first. A session that creates a ticket (ticket.ts create), a Dev, a reviewer or the Lead, adds a proposal, P1, P2 and so on, in place of a ticket: the relay keeps it in its state folder (proposals.json) until the PM decides, also across a restart. Each has id, title, body, priority, kind, labels, blockedBy, by (the proposer), source (dev, reviewer or lead), fromPr and at. The PM's token and the person's key reach it: any other token gets 403.\n\nTokens: the relay key, and the token of a PM. A route a token reaches can still refuse it, as the description says.",
+        "operationId": "listProposals",
+        "x-tokens": [
+          "a PM"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ]
+      }
+    },
+    "/channels/{channel}/proposals/{id}": {
+      "post": {
+        "tags": [
+          "Proposals"
+        ],
+        "summary": "Decide session proposal",
+        "description": "{\"decision\", \"why\", \"checked\", \"ticket\"}: the PM decides a proposal. decision is file (the relay files it as the PM, in Ready when the kind is one the person lists in The PM may approve and nothing on the never-list applies, and in Triage otherwise; checked must be true), note (adds it as a note on the ticket named in ticket) or drop. why is one line of 1 to 500 characters. The relay writes the decision with its reason on the proposal and tells the proposing session. The answer's proposal has decided with outcome (filed-ready, filed-triage, noted or dropped), why and ticket. Only the standing PM's token, or the newest running PM's when none stands, reaches it: any other token and the person's key get 403. 404 no_proposal, 409 decided for a proposal decided already, 409 duplicate when an open ticket has the title (note it there or drop it), 400 for bad_decision, bad_why, not_checked or bad_ticket.\n\nTokens: the relay key, and the token of a PM. A route a token reaches can still refuse it, as the description says.",
+        "operationId": "decideSessionProposal",
+        "x-tokens": [
+          "a PM"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The proposal's id, such as P3.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
       }
     },
     "/channels/{channel}/ready": {

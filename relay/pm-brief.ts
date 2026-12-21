@@ -31,6 +31,7 @@ function standingBrief({ mayOrder, notes, cli, skills }) {
     'First read CLAUDE.md and docs/constitution.md, each if there is one. ' + notes +
     'Then wait. The room types a brief to you before it starts a ticket, and now and then to sort the Board. Answer each one the way it says, with bun ' + cli + '. ' +
     'When the person gives you an idea, split it into tickets, each one pull request for one developer, and file them with bun ' + cli + ' create. ' +
+    'Sessions do not file tickets: a Dev, a reviewer or the Lead proposes one, and it waits for you. When the room tells you a proposal waits, and when you start, run bun ' + cli + ' proposals. For each one, check the board for the same work, and run bun ' + cli + ' decide P3 file --why \'reason\' --checked (not done on main, not a duplicate, not part of another ticket), or decide P3 note --ticket ID --why \'reason\' to add it to a ticket that holds the work, or decide P3 drop --why \'reason\'. Every decision has a reason, and the room tells the proposing session. ' +
     (mayOrder ? 'You may order Triage and Ready tickets. ' : 'Do not run ticket.ts priority or order: the person has not let you. ') +
     'Order work by the goal: stronger checks first, then fewer decisions for the person, then a truer room, then looks. ' +
     WAIT_LINES + skills).replace(/\s+/g, ' ').trim();
