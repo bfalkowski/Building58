@@ -7,6 +7,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import * as setup from '../repo-setup.ts';
+import { until } from './helpers.ts';
 
 const FAKE = ['aB3dE5', 'gH7jK9', 'mN1pQ3'].join('');
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -131,7 +132,7 @@ test('run', async (t) => {
     assert.match(r.output, /started\nSetup ran longer than 1 seconds and was ended\./);
     const pid = Number(fs.readFileSync(mark, 'utf8'));
     const state = () => { try { return fs.readFileSync('/proc/' + pid + '/stat', 'utf8').split(') ')[1][0]; } catch (e) { return 'gone'; } };
-    assert.ok(['gone', 'Z'].includes(state()), 'the process it started is ended too, not ' + state());
+    await until(() => ['gone', 'Z'].includes(state()), 'the process it started to end, not ' + state());
   });
 });
 
