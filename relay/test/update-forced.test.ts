@@ -1,6 +1,7 @@
 // An update that waits for a quiet moment restarts the relay anyway after a limit, at most once in a
 // batch window, and still goes back to the last good commit when the new code fails (relay/update.ts).
-// Through a real relay, with a fake claude, so the session process is a real one.
+// Through a real relay, with a fake claude, so the session process is a real one. When it restarts, the batch gap and
+// the tool wait are decided in relay/update-plan.ts and tested as units in update-plan.test.ts, so this file checks the wiring.
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
@@ -170,22 +171,6 @@ test('a forced restart goes back to the last good commit when the new code fails
   assert.ok(back);
   assert.strictEqual(await pidOf(home, s.sessionId), pid, 'the same session process');
   assert.ok(forcedLog(home), 'the restart was forced');
-});
-
-test('a forced restart waits for an open tool call, up to the tool wait, then goes ahead', async (t) => {
-  const { R, session, busy, push, run, say } = await room(t, { RELAY_UPDATE_WAIT_MS: '1000', RELAY_UPDATE_FORCED_MS: '600000', RELAY_UPDATE_TOOL_WAIT_MS: '5000' });
-  const s = await session();
-  await busy(s);
-  await say(s.sessionId, 'PreToolUse');
-  const before = await run();
-  push('2\n');
-  assert.strictEqual((await R.call('POST', '/update', {})).status, 202);
-  const startedAt = Date.parse((await R.call('GET', '/update')).body.update.startedAt);
-  await waitFor(() => Date.now() > startedAt + 3500, 'the limit and some of the tool wait to pass');
-  assert.strictEqual(await run(), before, 'the limit has passed, but the tool call holds the restart');
-  assert.strictEqual((await R.call('GET', '/update')).body.update.state, 'waiting');
-  await waitFor(async () => (await run()) !== before, 'the restart after the tool wait');
-  assert.ok(Date.now() >= startedAt + 5500, 'not before the limit plus the tool wait');
 });
 
 // Whether the update waits for a tool call shows whether a session's toolAt is set (relay/terminal.ts).

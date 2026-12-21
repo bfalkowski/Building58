@@ -16,8 +16,8 @@ import * as tasksModule from './tasks.ts';
 
 const OWNERS = {
   'no-first-review': 'autopilot', 'desks-full': 'autopilot', 'news-untold': 'autopilot', 'merged-not-done': 'autopilot', 'no-new-commit': 'autopilot', 'stale-cache': 'autopilot',
-  'waits-on-state': 'lead', 'dev-idle': 'lead', 'main-red': 'lead', 'tunnel-down': 'lead', 'push-refused': 'lead', 'stuck-job': 'lead', 'news-behind-menu': 'lead', 'dev-asks': 'lead', 'not-needed': 'lead', 'handover-starts-new': 'lead', 'flake-blocks': 'lead', 'check-blocks': 'lead', 'push-hold-red-ci': 'lead', 'update-waits': 'lead', rollback: 'lead', revert: 'lead', 'main-red-long': 'lead', other: 'lead',
-  'handed-over': 'person', 'person-merge': 'person', 'signing-key': 'person', 'workflows-push': 'person', 'out-of-rounds': 'person', 'permission-prompt': 'person', 'menu-open': 'person', 'pm-idle': 'person',
+  'waits-on-state': 'lead', 'dev-idle': 'lead', 'main-red': 'lead', 'tunnel-down': 'lead', 'push-refused': 'lead', 'stuck-job': 'lead', 'news-behind-menu': 'lead', 'dev-asks': 'lead', 'not-needed': 'lead', 'handover-starts-new': 'lead', 'flake-blocks': 'lead', 'network-rerun': 'lead', 'check-blocks': 'lead', 'push-hold-red-ci': 'lead', 'update-waits': 'lead', rollback: 'lead', revert: 'lead', 'main-red-long': 'lead', other: 'lead',
+  'handed-over': 'person', 'person-merge': 'person', 'signing-key': 'person', 'workflows-push': 'person', 'out-of-rounds': 'person', 'permission-prompt': 'person', 'menu-open': 'person', 'pm-idle': 'person', 'filed-as-note': 'person', 'pm-check-held': 'person',
 };
 const events = new EventEmitter();
 const FILE = state.file('stuck.json', 'RELAY_STUCK_FILE');
@@ -36,7 +36,7 @@ function save() {
 }
 function load() {
   const saved = files.load(FILE, {}, files.isRecord);
-  for (const [channel, items] of Object.entries(saved && typeof saved === 'object' ? saved : {})) {
+  for (const [channel, items] of Object.entries(saved)) {
     for (const i of Array.isArray(items) ? items : []) {
       if (!i || typeof i.id !== 'string' || !Object.hasOwn(JAM_KINDS, i.kind) || !Number.isFinite(Date.parse(i.since))) continue;
       of(channel).set(i.id, { id: oneLine(i.id, 200), kind: i.kind, owner: OWNERS[i.kind] || 'lead', text: oneLine(i.text, 300), since: new Date(i.since).toISOString(), told: !!i.told });

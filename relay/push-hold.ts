@@ -92,6 +92,10 @@ function untoldLift(task) {
   const lift = dir && readLift(dir);
   return lift && !lift.told ? lift : null;
 }
+function held(task) {
+  const dir = task && task.worktree ? gitDirOf(task.worktree) : null;
+  return !!dir && fs.existsSync(path.join(dir, MARK));
+}
 function markLiftTold(task) {
   const dir = task && task.worktree ? gitDirOf(task.worktree) : null;
   const lift = dir && readLift(dir);
@@ -205,4 +209,4 @@ if (import.meta.main && process.argv[2] === '--pre-push') {
   });
 }
 
-export { untoldLift, markLiftTold, RED_CI_TEXT, LIFTED, markOf, sync, gitDirOf, check, prePush, refusal, refusalsOf, markSeen, MARK, REFUSED, SEEN };
+export { held, untoldLift, markLiftTold, RED_CI_TEXT, LIFTED, markOf, sync, gitDirOf, check, prePush, refusal, refusalsOf, markSeen, MARK, REFUSED, SEEN };

@@ -1,7 +1,8 @@
 // 1334: Autopilot's merge through a GitHub merge queue (relay/merge-queue.ts), through a real room with a fake
 // gh. gh pr merge adds the PR to the queue, so its task waits in "queued" and counts as merged only once GitHub says
 // MERGED. When the queue removes the PR, the task goes back to in_review with the reason, and its Dev is told which
-// check failed in the group.
+// check failed in the group. While a test pushes a new commit and its review, gh cannot read the PR, so
+// Autopilot never sees the review's commit next to the old head of the PR.
 import { pageScript } from '../page-script.ts';
 import { execFileSync } from 'child_process';
 import fs from 'fs';
@@ -96,12 +97,14 @@ function removals(rigged) {
   let n = 0;
   const push = async () => {
     const wt = (await taskOf()).worktree, origin = path.join(R.home, 'origin.git');
+    const open = answers().prs[PR];
+    answer({ prs: {} });
     sh(wt, 'commit', '-q', '--allow-empty', '-m', 'fix ' + (++n));
     const head = sh(wt, 'rev-parse', 'HEAD');
     pushHead(wt, origin, 7);
     sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
     await review(wt, 100 + n);
-    answer({ prs: { [PR]: Object.assign({}, answers().prs[PR], { headRefOid: head }) }, api: Object.assign({ graphql: queue(true) }, files) });
+    answer({ prs: { [PR]: Object.assign({}, open, { headRefOid: head }) }, api: Object.assign({ graphql: queue(true) }, files) });
     await until(() => merged().includes('--match-head-commit ' + head), 'the merge call at the new commit ' + n, 150).catch(async (e) => { throw new Error(e.message + ' ' + (await taskOf()).state + ' ' + (await ap()).prs.map((x) => x.why)); });
     await until(async () => (await taskOf()).state === 'queued', 'the task to be queued again');
   };

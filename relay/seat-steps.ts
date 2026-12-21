@@ -12,7 +12,7 @@
 // called it with the Skill tool, read its SKILL.md, or named it on a 'Skills run:' line of its own words or a command.
 // A session's subagents have their own transcripts in <session id>/subagents/agent-*.jsonl (Claude Code names that path as
 // agent_transcript_path on SubagentStop). Their requests count in tokens, usd and byModel under this session, each with its
-// own model, and not in steps or turns. byModel holds each model's tokens by kind (shared/prices.js), for pricing at read time.
+// own model, and not in steps or turns. subagentBytes is their total size, so a sampler can see one grow after the session's own transcript stopped. byModel holds each model's tokens by kind (shared/prices.js), for pricing at read time.
 // turns counts the seat's prompts, the brief included, and not a tool result.
 import fs from 'fs';
 import os from 'os';
@@ -53,6 +53,13 @@ function addSubagents(file, usageByMessage) {
     }
   }
   return names.length;
+}
+
+function subagentBytes(file) {
+  const dir = path.join(file.replace(/\.jsonl$/, ''), 'subagents');
+  let total = 0;
+  try { for (const name of fs.readdirSync(dir)) if (/^agent-[\w.-]+\.jsonl$/.test(name)) total += fs.statSync(path.join(dir, name)).size; } catch (e) { return total; }
+  return total;
 }
 
 function read(file, opts?) {
@@ -110,8 +117,7 @@ function read(file, opts?) {
           if (name) ranShort.add(skillSteps.short(name));
         } else if (p.name === 'Read') named(skillSteps.skillOfPath(p.input && p.input.file_path));
         else if (p.name === 'Bash' && p.input) named(...skillSteps.runLine(p.input.command));
-        const event = withCalls && skillSteps.classify(p.name, p.input, opts && opts.cwd);
-        if (event) out.events.push(event);
+        if (withCalls) out.events.push(...skillSteps.classify(p.name, p.input, opts && opts.cwd));
         const input = p.input || {};
         const s = typeof input.command === 'string' ? input.command : JSON.stringify(input);
         add('runs', s, { tool: String(p.name || 'tool') });
@@ -138,4 +144,4 @@ function read(file, opts?) {
   return out;
 }
 
-export { read, fileOf, costOf, priceOf, clean, PRICES };
+export { read, fileOf, subagentBytes, costOf, priceOf, clean, PRICES };

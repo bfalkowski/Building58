@@ -14,11 +14,13 @@ const terminal = require('./fake-module.ts').swappable('terminal.ts');
 const { fake } = require('./fake-module.ts');
 const history = require('../ticket-history.ts');
 const pmCheck = require('../pm-check.ts');
+const code = require('../pm-check-code.ts');
 const prsModule = require('../pm-check-prs.ts');
 
 const CH = 'room';
 const PM = { id: 'pm1', role: 'pm', startedAt: '2026-11-25T10:00:00Z', sessionId: 's1' };
-const ticket = (id) => ({ id, createdAt: '2026-11-25T09:00:00Z', title: 'Ticket ' + id, status: 'ready', body: 'Do it.' });
+const seeded = (t) => { code.seed(t, { merged: [], log: [] }); return t; };
+const ticket = (id) => seeded({ id, createdAt: '2026-11-25T09:00:00Z', title: 'Ticket ' + id, status: 'ready', body: 'Do it.' });
 const A = ticket('225'), B = ticket('472');
 const all = [A, B];
 

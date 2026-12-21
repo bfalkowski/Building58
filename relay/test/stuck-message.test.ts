@@ -9,7 +9,7 @@ import { relay, makeRepo, until } from './helpers.ts';
 const POINTER = /GOT\[[^\]a-z]{0,8}The room chat board has/;
 
 test('a saved message for a session with no prompt on its screen', async (t) => {
-  const R = await relay({ FAKE_CLAUDE_NO_PROMPT: '1', RELAY_UNDELIVERED_MS: '1000', RELAY_REDRAW_AFTER_MS: '6000' });
+  const R = await relay({ FAKE_CLAUDE_NO_PROMPT: '1', RELAY_UNDELIVERED_MS: '1000', RELAY_REDRAW_AFTER_MS: '12000' });
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const repo = makeRepo(R.home);
   const s = await R.start({ cwd: repo });
@@ -30,7 +30,8 @@ test('a saved message for a session with no prompt on its screen', async (t) => 
 
   await t.test('the relay makes the session draw its screen again, and the message goes in', async () => {
     await until(async () => POINTER.test(await R.screen(s.id)), 'the message typed in');
-    assert.strictEqual((await R.screen(s.id)).match(/REDRAWN/g).length, 2, 'one column wider, then back: two resizes, once');
+    await until(async () => ((await R.screen(s.id)).match(/REDRAWN/g) || []).length >= 2, 'the second resize to draw');
+    assert.strictEqual(((await R.screen(s.id)).match(/REDRAWN/g) || []).length, 2, 'one column wider, then back: two resizes, once');
     assert.deepStrictEqual(await undelivered(), [], 'the item goes once the message is in');
   });
 });

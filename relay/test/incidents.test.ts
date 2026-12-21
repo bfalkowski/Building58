@@ -13,9 +13,10 @@ const test = require('node:test');
 const assert = require('node:assert');
 const door = require('./fake-module.ts').swappable('gh.ts');
 const tasks = require('./fake-module.ts').swappable('tasks.ts');
+const incidentsSwap = require('./fake-module.ts').swappable('incidents.ts');
 const mainCi = require('../main-ci.ts');
 const updates = require('../updates.ts');
-const incidents = require('../incidents.ts');
+const incidents = incidentsSwap;
 const jams = require('../jams.ts');
 const plan = require('../incident-plan.ts');
 const { listOf } = require('../needs-you-plan.ts');
@@ -90,4 +91,72 @@ test('an incident survives a restart without being raised again', () => {
   assert.strictEqual(saved.c.length, 3, 'one for each kind');
   assert.strictEqual(incidents.report('c', { kind: 'rollback', id: SHA, commit: SHA }), null);
   assert.strictEqual(incidents.report('c', { kind: 'nonsense', id: 'x' }), null);
+});
+
+test('a revert with no PR number is one incident that says an earlier PR', async () => {
+  const repo = path.join(home, 'repo-title');
+  fs.mkdirSync(repo);
+  sh(repo, 'init', '-q', '-b', 'main');
+  const commit = (name, message = name) => { fs.writeFileSync(path.join(repo, name), name); sh(repo, 'add', name); sh(repo, 'commit', '-qm', message); };
+  commit('start');
+  const before = sh(repo, 'rev-parse', 'HEAD');
+  commit('undo', 'Revert "Add a thing" (#41)');
+  const back = sh(repo, 'rev-parse', 'HEAD');
+  const entry = await updates.note(repo, { startedAt: realNow() - 60000, from: before, to: back, result: 'done' });
+  assert.strictEqual(entry.prs[0].revert, true);
+  const found = incidents.listOf('c').find((i) => i.kind === 'revert' && i.revert === '41');
+  assert.strictEqual(found.pr, null);
+  assert.match(found.line, /^PR 41 reverts an earlier PR, so that change failed\./);
+  assert.doesNotMatch(found.line, /reverts PR /);
+});
+
+test('a rollback names a PR only when the failed commit is that PR\'s merge', async () => {
+  const repo = path.join(home, 'repo-step');
+  fs.mkdirSync(repo);
+  sh(repo, 'init', '-q', '-b', 'main');
+  const commit = (name) => { fs.writeFileSync(path.join(repo, name), name); sh(repo, 'add', name); sh(repo, 'commit', '-qm', name); return sh(repo, 'rev-parse', 'HEAD'); };
+  const merge = (n, branch) => { sh(repo, 'checkout', '-q', '-b', branch, 'main'); commit(branch.replace('/', '-')); sh(repo, 'checkout', '-q', 'main'); sh(repo, 'merge', '--no-ff', '-q', '-m', 'Merge pull request #' + n + ' from o/' + branch, branch); return sh(repo, 'rev-parse', 'HEAD'); };
+  commit('start');
+  const before = sh(repo, 'rev-parse', 'HEAD');
+  merge(30, 'task/one');
+  const second = merge(31, 'task/two');
+  const direct = commit('direct');
+  const entry = await updates.note(repo, { startedAt: realNow() - 60000, from: before, to: direct, result: 'rolled_back' });
+  assert.strictEqual(entry.prs[0].pr, 31, 'the first PR of the step is not the failed commit');
+  assert.strictEqual(updates.prOf(direct), null);
+  assert.strictEqual(incidents.listOf('c').find((i) => i.kind === 'rollback' && i.commit === direct).pr, null);
+  const merged = await updates.note(repo, { startedAt: realNow() - 60000, from: before, to: second, result: 'rolled_back' });
+  assert.strictEqual(merged.prs[0].pr, 31);
+  assert.strictEqual(updates.prOf(second), '31');
+  assert.strictEqual(incidents.listOf('c').find((i) => i.kind === 'rollback' && i.commit === second).pr, '31');
+});
+
+test('an incident write that throws does not lose the Update entry', async () => {
+  const realReport = incidentsSwap.reportAll;
+  const errors = [];
+  const realError = console.error;
+  incidentsSwap.reportAll = () => { throw new Error('disk full'); };
+  console.error = (m) => errors.push(String(m));
+  try {
+    const entry = await updates.note(home, { startedAt: realNow() - 60000, from: GOOD, to: 'c'.repeat(40), result: 'rolled_back' });
+    assert.ok(entry, 'the entry is still returned');
+    assert.ok(updates.updatesList().some((u) => u.to === 'c'.repeat(40)));
+  } finally { incidentsSwap.reportAll = realReport; console.error = realError; }
+  assert.ok(errors.some((m) => /Could not raise an incident/.test(m)));
+  assert.ok(!errors.some((m) => /Could not note the Update/.test(m)));
+});
+
+test('the same commit going red again after a restore is raised again', async () => {
+  const first = jamsOf('main-red-long').length;
+  const mark = (state, createdAt) => JSON.stringify([{ databaseId: 2, workflowName: 'CI', status: 'completed', conclusion: state, url: 'https://example.test/run/2', headSha: SHA, event: 'push', createdAt }]);
+  try {
+    Date.now = () => realNow() + 200 * 60000;
+    door.exec = async () => ({ stdout: mark('success', new Date(realNow() + 150 * 60000).toISOString()) });
+    await mainCi.poll();
+    Date.now = () => realNow() + 300 * 60000;
+    door.exec = async () => ({ stdout: mark('failure', new Date(realNow() + 210 * 60000).toISOString()) });
+    await mainCi.poll();
+    await mainCi.poll();
+  } finally { Date.now = realNow; }
+  assert.strictEqual(jamsOf('main-red-long').length, first + 1);
 });

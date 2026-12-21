@@ -35,6 +35,19 @@ async function office(t, env?, existingHome?) {
 const ended = (o) => until(async () => (await o.now()).report.finished && !(await o.now()).open, 'the huddle to finish');
 const settled = () => sleep(1700);  // what the terminal waits for after the last output
 
+test('sessions in one folder share one gh call', async (t) => {
+  const o = await office(t, { RELAY_GH_FRESH_MS: '600000' }), { answers, add, huddle, calls, repo } = o;
+  execFileSync('git', ['checkout', '-q', '-b', 'feature'], { cwd: repo });
+  answers({ prs: { feature: green } });
+  for (let i = 0; i < 4; i++) await add();
+  const s = await huddle();
+  assert.strictEqual(s.report.rows.length, 4);
+  assert.ok(s.report.rows.every((r) => r.pr && r.pr.number === 7), 'each row has the PR');
+  assert.deepStrictEqual(calls().length, 1, 'one gh call for four sessions: ' + JSON.stringify(calls()));
+  await huddle();
+  assert.strictEqual(calls().length, 1, 'a second report inside the kept time asks no more');
+});
+
 test('the free report', async (t) => {
   const o = await office(t), { R, answers, add, finished, talk, huddle, rowOf, sid, calls, repo } = o;
   execFileSync('git', ['checkout', '-q', '-b', 'feature'], { cwd: repo });
@@ -76,7 +89,6 @@ test('the free report', async (t) => {
   });
   await t.test('asks gh only when pressed, not on the page\'s polling', async () => {
     const n = calls().length;
-    assert.ok(n === 1, 'sessions in one folder share one gh call');
     await o.now(); await o.now();
     assert.strictEqual(calls().length, n);
   });
