@@ -1453,12 +1453,8 @@ function handedReasonFor(channel, task) {
 }
 
 function waitReasonOf(channel, task) {
-  const run = runOf(channel, task), at = (x) => (x && Date.parse(x.at)) || 0;
   const rec = task.pr && chOf(channel).prs[task.pr];
-  const kept = rec && rec.handedOver ? handedReasonFor(channel, task) : null;
-  if (kept) return { reason: kept, at: Date.parse(rec.handedOverAt) || 0 };
-  const e = run && (run.handed || run.blocked);
-  return e && e.reason ? { reason: e.reason, at: at(e) } : null;
+  return plan.waitFrom(rec, rec && rec.handedOver ? handedReasonFor(channel, task) : null, runOf(channel, task));
 }
 
 const LEAD_KEEPS = 'stop a session the Floor calls safe to stop, move a task to Done once its PR has merged, and ask the relay to review a task\'s PR';
