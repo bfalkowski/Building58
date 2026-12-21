@@ -17,7 +17,7 @@ const tokenOf = (s) => until(() => { try { return { 'X-Office-Token': sessionTok
 
 test('a failure on two PRs: one channel, both Devs told, the fix tells the other and closes the ticket, then it is archived', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_REVIEW_GRACE_MS: '600000', RELAY_CHAT_POLL_SECONDS: '1', RELAY_PIPELINE_POLL_SECONDS: '1', RELAY_LEAD_CHECK_MS: '3000', GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh });
+  const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_REVIEW_GRACE_MS: '600000', RELAY_CHAT_POLL_SECONDS: '1', RELAY_MAIN_CI_POLL_SECONDS: '1', RELAY_PIPELINE_POLL_SECONDS: '1', RELAY_LEAD_CHECK_MS: '3000', GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh });
   t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
@@ -26,7 +26,7 @@ test('a failure on two PRs: one channel, both Devs told, the fix tells the other
   git(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   git(repo, 'push', '-q', 'origin', 'main');
   await R.call('POST', '/reviews', { auto: false });
-  const answers = (prs) => writeAnswers(gh, JSON.stringify({ prs }));
+  const answers = (prs, runs?) => writeAnswers(gh, JSON.stringify({ prs, runs: runs || [] }));
   const rollup = (n, checks, state?, extra?) => ({ [url(n)]: Object.assign({ state: state || 'OPEN', headRefOid: String(n).repeat(40).slice(0, 40), statusCheckRollup: checks }, extra || {}) });
   const hook = async (s, event) => { await R.hook({ session_id: s.sessionId.slice(0, 12), ...event }); await sleep(150); };
   const taskOf = async (id) => (await R.call('GET', '/tasks/' + id)).body.task;
@@ -153,5 +153,17 @@ test('a failure on two PRs: one channel, both Devs told, the fix tells the other
     assert.match(jam.fix, /Every PR it blocked passed the check and no fix merged/);
     assert.strictEqual(jam.kind, 'flake-blocks');
     assert.doesNotMatch(jam.fix, /24 hours/);
+  });
+
+  await t.test('a flaky archive while main is red logs main-red, not flake-blocks', async () => {
+    const MAIN_RUN = { databaseId: 9, workflowName: 'CI', status: 'completed', conclusion: 'failure', url: 'https://github.com/acme/widgets/actions/runs/9', headSha: 'c'.repeat(40), event: 'push', createdAt: '2026-11-25T10:00:00Z' };
+    answers({ ...rollup(1, [PASSED]), ...rollup(3, [PASSED]) }, [MAIN_RUN]);
+    await until(async () => (await R.call('GET', '/needs-you')).body.items.some((i) => i.kind === 'main'), 'main to show red');
+    const opened = await R.call('POST', '/failures', { check: 'docs', prs: [url(1), url(3)] });
+    assert.strictEqual(opened.status, 201, JSON.stringify(opened.body));
+    await until(async () => (await chats()).find((r) => r.name === 'failure-docs').archived, 'the channel to be archived');
+    const jam = (await R.call('GET', '/jams')).body.jams.filter((j) => j.by === 'room').pop();
+    assert.match(jam.fix, /The check docs blocked 2 PRs\. Every PR it blocked passed the check and no fix merged/);
+    assert.strictEqual(jam.kind, 'main-red');
   });
 });

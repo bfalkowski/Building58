@@ -3,7 +3,6 @@
 // sign a fake board.
 //
 //   findings(board) -> [{ key, kind, ticket, task, terminal, repo, title, reason, say, about: { tasks, tickets, prs } }]
-//   clears(board, alerts) -> [{ ticket, why }]: the open alert tickets whose cause is gone
 //
 // board:
 //   now, limits { buildingMs, checkFails, briefMs, slotMs, handoffs, skipMs }
@@ -12,9 +11,6 @@
 //   seats   [{ terminal, role: 'Dev' | 'reviewer', task, ticket, repo, who, startedAt, briefed }]
 //   runs    [{ task, ticket, repo, outcome: 'handed' | 'merged' }], oldest first
 //   ready   [{ id, title, repo, rejected: [ids], since }]
-//   done    ids of the tasks that are done
-//   statuses  { ticket id: status } for the tickets a skip alert names
-// alerts: [{ id, status, alert: { key, kind, tasks, tickets, prs } }], the open tickets the watch filed.
 // key says which problem it is, so a problem that lasts is one problem: the same key on the next look is the
 // same finding. reason is the full words for Activity and the ticket, say is the short line in the manager's bubble.
 
@@ -84,24 +80,4 @@ function findings(board) {
 }
 
 const green = (rollup, failing, head) => !!head && failing === 0 && rollup.length > 0 && rollup.every((x) => ['pass', 'skipped'].includes(classify(x)));
-const DONE_WORDS = (ids) => (ids.length === 1 ? ids[0] + ' is done' : ids.join(', ') + ' are done');
-function whyCleared(board, a) {
-  const named = a.alert, done = new Set(board.done || []), tasksNamed = named.tasks || [];
-  if (tasksNamed.length && tasksNamed.every((id) => done.has(id))) return 'The task it names is done: ' + DONE_WORDS(tasksNamed) + '.';
-  const live = tasksNamed.map((id) => board.tasks.find((t) => t.id === id)).filter(Boolean);
-  if (named.kind === 'slot' && live.length && live.every((t) => t.dev === 'live' || t.dev === 'waiting')) return who(live[0]) + ' has a Dev again.';
-  if (named.kind === 'check' && live.length && live.every((t) => t.ciGreen)) return 'CI is green on the PR of ' + who(live[0]) + '.';
-  if (named.kind === 'skip' && (named.tickets || []).length && (named.tickets || []).every((id) => board.statuses && board.statuses[id] && board.statuses[id] !== 'ready')) return named.tickets.join(', ') + ' is not in Ready any more.';
-  return null;
-}
-function clears(board, alerts) {
-  const out = [];
-  for (const a of alerts) {
-    if (!a.alert || (a.status !== 'triage' && a.status !== 'ready')) continue;
-    const why = whyCleared(board, a);
-    if (why) out.push({ ticket: a.id, why });
-  }
-  return out;
-}
-
-export { findings, clears, green };
+export { findings, green };

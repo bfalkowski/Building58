@@ -10,7 +10,10 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
+import { spawn } from 'child_process';
 import { signIn } from '../github-app.ts';
+import net from 'net';
+import { until, ROOT } from './helpers.ts';
 import { PERMISSIONS, dirOf, ghEnv, repoNames } from '../gh-roles.ts';
 import * as sessionEnv from '../session-env.ts';
 
@@ -55,6 +58,7 @@ async function fakeGitHub(options: { refuseNarrow?: boolean } = {}) {
   return { url, asked, call, close: () => server.close() };
 }
 
+const freePort = () => new Promise<any>((res) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = (s.address() as net.AddressInfo).port; s.close(() => res(p)); }); });
 const tokenIn = (dir) => (fs.readFileSync(path.join(dir, 'hosts.yml'), 'utf8').match(/^ {4}oauth_token: (\S+)$/m) || [])[1];
 
 async function signedIn(options: { refuseNarrow?: boolean } = {}) {
@@ -151,4 +155,28 @@ test('the container setup still sets up git when a Dev or reviewer token cannot 
     assert.match(said, /signed in as the App room\[bot\]/);
     assert.match(said, /Dev and reviewer sessions have no GitHub login.*the dev token/);
   } finally { process.env.PATH = path0; s.done(); }
+});
+
+test('the renew loop retries a failed Dev or reviewer token on its own, without making the relay token again', async () => {
+  const options = { refuseNarrow: true };
+  const s = await signedIn(options);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gh-renew-'));
+  const env = Object.assign({}, process.env, s.env, { PORT: String(await freePort()), FORWARD_PORT: String(await freePort()), HOST: '127.0.0.1', HOME: dir, RELAY_KEY: 'test-key-for-the-relay-tests-for-renew', GITHUB_APP_RENEW_MS: '2000', TEST_SLOTS: '0' });
+  for (const name of Object.keys(env)) if (name.startsWith('ROOM_SESSION_')) delete env[name];
+  const child = spawn(process.execPath, [path.join(ROOT, 'relay', 'container-forward.ts')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let err = '';
+  child.stderr.on('data', (d) => { err += d; });
+  const relayTokens = () => s.gh.asked.filter((b) => !b.permissions).length;
+  try {
+    await until(() => /tries them again in a minute/.test(err), 'the first renewal to fail for the roles', 150);
+    assert.strictEqual(relayTokens(), 1);
+    options.refuseNarrow = false;
+    await until(() => fs.existsSync(path.join(dirOf('dev', s.env), 'hosts.yml')) && fs.existsSync(path.join(dirOf('reviewer', s.env), 'hosts.yml')), 'the retry to make the role tokens', 150);
+    assert.strictEqual(relayTokens(), 1, 'the retry made only the Dev and reviewer tokens');
+  } finally {
+    child.kill('SIGTERM');
+    await new Promise<any>((r) => child.once('exit', r));
+    fs.rmSync(dir, { recursive: true, force: true });
+    s.done();
+  }
 });

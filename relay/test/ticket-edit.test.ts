@@ -2,7 +2,6 @@
 // or Ready, with the limits of filing one. A worker's or reviewer's token gets 403, and nobody edits a
 // ticket once it has started. Priority still needs the PM's or the Lead's switch. Each edit is in the
 // ticket's history.
-import { execFileSync, spawnSync } from 'child_process';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
@@ -162,16 +161,18 @@ test('who can edit a ticket, and in which state', async (t) => {
   await t.test('ticket.ts edit: a title, a body from stdin, and a worker is refused', async () => {
     const env = (tok) => ({ ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: tok['X-Office-Token'] });
     const body = 'Line one with `backticks` and $(not run)\nLine two';
-    const out = execFileSync(process.execPath, [CLI, 'edit', ids.T, '--title', 'In triage, from the CLI', '--body', '-'], { env: env(pmT), input: body, encoding: 'utf8' });
-    assert.match(out, /^Edited: /);
+    const out = await H.runAsync(process.execPath, [CLI, 'edit', ids.T, '--title', 'In triage, from the CLI', '--body', '-'], { env: env(pmT), input: body });
+    assert.strictEqual(out.status, 0, out.stderr);
+    assert.match(out.stdout, /^Edited: /);
     const now = await ticket(ids.T);
     assert.deepStrictEqual([now.title, now.body], ['In triage, from the CLI', body]);
-    const again = execFileSync(process.execPath, [CLI, 'edit', ids.T, '--title', 'In triage, from the CLI'], { env: env(pmT), encoding: 'utf8' });
-    assert.match(again, /^Nothing new/);
-    const no = spawnSync(process.execPath, [CLI, 'edit', ids.T, '--title', 'No'], { env: env(workerT), encoding: 'utf8' });
+    const again = await H.runAsync(process.execPath, [CLI, 'edit', ids.T, '--title', 'In triage, from the CLI'], { env: env(pmT) });
+    assert.strictEqual(again.status, 0, again.stderr);
+    assert.match(again.stdout, /^Nothing new/);
+    const no = await H.runAsync(process.execPath, [CLI, 'edit', ids.T, '--title', 'No'], { env: env(workerT) });
     assert.strictEqual(no.status, 1);
     assert.match(no.stderr, /Only the person, the PM and the Lead edit a ticket/);
-    const stray = spawnSync(process.execPath, [CLI, 'edit', ids.T, 'A', 'title', 'without', 'the', 'flag'], { env: env(pmT), encoding: 'utf8' });
+    const stray = await H.runAsync(process.execPath, [CLI, 'edit', ids.T, 'A', 'title', 'without', 'the', 'flag'], { env: env(pmT) });
     assert.strictEqual(stray.status, 1);
     assert.match(stray.stderr, /--title/);
   });

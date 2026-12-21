@@ -54,7 +54,7 @@ test('the shared helper keeps a chosen askpass and adds batch mode on top', asyn
   assert.deepStrictEqual([env.GIT_TERMINAL_PROMPT, env.SSH_ASKPASS_REQUIRE, env.GIT_SSH_COMMAND, env.PATH], ['0', 'force', 'ssh -o BatchMode=yes', '/bin']);
 });
 
-test('the workflow push check, a review fetch and Update ask the remote in batch mode', async (t) => {
+test('the workflow push check asks the remote in batch mode', async (t) => {
   t.after(restore);
   clean();
   const dir = repo();

@@ -146,6 +146,7 @@ test('real answers fit their schemas: tickets, tasks, sessions, the Floor, event
   fit('POST /tasks/{id}/move', await R.call('POST', '/tasks/' + task.id + '/move', { to: 'in_review' }));
   fit('GET /terminals', await R.call('GET', '/terminals'));
   fit('POST /terminals/{id}/keys-ticket', await R.call('POST', '/terminals/' + task.owner.terminal + '/keys-ticket', {}));
+  fit('GET /terminals/{id}/receipt', await R.call('GET', '/terminals/' + task.owner.terminal + '/receipt'));
   fit('GET /floor', await R.call('GET', '/floor'));
   fit('GET /metrics', await R.call('GET', '/metrics'));
   fit('POST /jams', await R.call('POST', '/jams', { kind: 'other', fix: 'Fixed by hand.' }));
@@ -153,6 +154,8 @@ test('real answers fit their schemas: tickets, tasks, sessions, the Floor, event
   const lesson = fit('POST /lessons', await R.call('POST', '/lessons', { text: 'Run lint before the push.', roles: ['dev'], ticket: made.ticket.id, quote: 'lint failed' })).lesson;
   fit('PATCH /lessons/{id}', await R.call('PATCH', '/lessons/' + lesson.id, { tier: 'rule', check: made.ticket.id }));
   fit('GET /lessons', await R.call('GET', '/lessons'));
+  fit('GET /shadow', await R.call('GET', '/shadow'));
+  fit('POST /shadow', await R.call('POST', '/shadow', { rung: 5, on: true }));
   await R.call('POST', '/events', { events: [{ type: 'worker.doing', who: 'sam' }] });
   const events = fit('GET /events', await R.call('GET', '/events'));
   assert.strictEqual(events.events.length, 1, 'the event posted is in the list');
@@ -176,11 +179,12 @@ test('the relay refuses each request that breaks its schema: a wrong type with b
   const who = { 'POST /autopilot/verdict': reviewerT };
   const routes = { 'POST /tickets': ['/tickets', { title: 'Fine', repo }], 'POST /tickets/{id}/edit': ['/tickets/' + id + '/edit', { title: 'Fine' }],
     'POST /tickets/{id}/note': ['/tickets/' + id + '/note', { text: 'Fine' }],
+    'POST /tickets/{id}/ask': ['/tickets/' + id + '/ask', { question: 'Fine' }],
     'POST /tickets/{id}/move': ['/tickets/' + moving + '/move', { to: 'rejected' }],
     'POST /tickets/{id}/proposal': ['/tickets/' + deciding + '/proposal', { decision: 'decline' }],
     'POST /tasks': ['/tasks', { title: 'Fine', repo }], 'POST /tasks/{id}/move': ['/tasks/' + task.id + '/move', { to: 'building' }],
     'POST /commands': ['/commands', { action: 'state', wait: false }], 'POST /autopilot/verdict': ['/autopilot/verdict', { kind: 'merge' }], 'POST /jams': ['/jams', { kind: 'other', fix: 'Fine' }], 'POST /merge': ['/merge', { pr: '7', why: 'Fine' }],
-    'POST /reviews/start': ['/reviews/start', { pr: 'https://github.com/o/r/pull/7' }],
+    'POST /reviews/start': ['/reviews/start', { pr: 'https://github.com/o/r/pull/7' }], 'POST /shadow': ['/shadow', { rung: 5, on: false }],
     'POST /lessons': ['/lessons', { text: 'Fine' }], 'PATCH /lessons/{id}': ['/lessons/' + lessonId, { text: 'Fine' }] };
   assert.deepStrictEqual(Object.keys(routes).sort(), Object.keys(api.REQUESTS).sort(), 'each request schema is checked here');
   const refused = [];

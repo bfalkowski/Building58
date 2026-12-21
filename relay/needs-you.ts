@@ -14,7 +14,7 @@
 // each other relay on this room's state folder (relay/old-relays.ts); and each base branch whose latest CI run
 // failed, from the last answer relay/main-ci.ts kept; and the GitHub tickets whose notes are signed with another key (relay/tickets.ts); and each ticket whose last write to the
 // GitHub ticket store failed (relay/tickets.ts); and a Claude sign-in failure the relay kept (relay/pause.ts); and the Claude Code the sessions run, when the room was not
-// tested with it (relay/claude-version.ts); the tickets in Ready and the PRs merged in the last 7 days (relay/tickets.ts, relay/merged-at.ts); and the skills the briefs use that are not installed, or plugins installed at another version than plugins.json pins (relay/skills.ts). The
+// tested with it (relay/claude-version.ts); the model and Claude Code the last reviewer bench run used, against what reviewers run on now (relay/bench-versions.ts); the tickets in Ready and the PRs merged in the last 7 days (relay/tickets.ts, relay/merged-at.ts); and the skills the briefs use that are not installed, or plugins installed at another version than plugins.json pins (relay/skills.ts). The
 // huddle counts its headline from the same list, and boardOf gives the Board each task's item, so its Waiting
 // on you column holds the tickets the list names.
 //
@@ -29,13 +29,15 @@ import { livenessOf, stuckJobsOf } from './liveness.ts';
 import { samePr } from './desk.ts';
 import * as delivery from './delivery.ts';
 import { owesContinue } from './sessions.ts';
-import { listOf } from './needs-you-plan.ts';
+import { listOf, severityOf } from './needs-you-plan.ts';
 import * as oldRelays from './old-relays.ts';
 import * as claudeVersion from './claude-version.ts';
+import * as benchVersions from './bench-versions.ts';
 import * as mainCi from './main-ci.ts';
 import * as stuck from './stuck.ts';
 import * as dismissed from './needs-dismissed.ts';
 import { localOnly } from './local-only.ts';
+import * as lease from './needs-lease.ts';
 import * as autopilot from './autopilot.ts';
 import * as reviews from './reviews.ts';
 import * as workflowPushModule from './workflow-push.ts';
@@ -51,7 +53,12 @@ import * as skillsModule from './skills.ts';
 import * as leadStuckModule from './lead-stuck.ts';
 import * as flakeModule from './flake.ts';
 import * as managerWatchModule from './manager-watch.ts';
+import * as rollbackModule from './rollback-signals.ts';
 import * as incidentsModule from './incidents.ts';
+import * as jamsModule from './jams.ts';
+import * as metricsPlanModule from './metrics-plan.ts';
+import * as workerAlivePlan from './worker-alive-plan.ts';
+import * as undoneModule from './undone.ts';
 
 const FRESH_MS = 60 * 1000;
 const UNDELIVERED = Number(process.env.RELAY_UNDELIVERED_MS) > 0 ? Number(process.env.RELAY_UNDELIVERED_MS) : 15 * 60 * 1000;
@@ -97,6 +104,10 @@ function seatsOf(channel, now, all, taskOf) {
   });
 }
 
+function brokenWorkersOf(channel, now) {
+  const all = jamsModule.listOf(channel);
+  return workerAlivePlan.brokenOf(all.filter(metricsPlanModule.byHand), all.filter(metricsPlanModule.byRelay), now, metricsPlanModule.JAM_KINDS);
+}
 function stateOf(channel, now, lastReport) {
   const all = terminal.all(channel), everyTask = tasks.list(channel), list = everyTask.filter((t) => t.state !== 'done');
   const taskOf = (t) => (t.task && list.find((x) => x.id === t.task)) || list.find((x) => x.owner && x.owner.terminal === t.id) || null;
@@ -123,7 +134,7 @@ function stateOf(channel, now, lastReport) {
     .filter((d) => d.target && !d.typed && d.blocked && !NOT_STUCK.has(d.blocked) && d.savedAt && now - d.savedAt > UNDELIVERED)
     .sort((a, b) => a.savedAt - b.savedAt)
     .map((d) => ({ terminal: d.target, who: chat.nameOf(terminal.find(channel, d.target)), minutes: Math.floor((now - d.savedAt) / 60000), why: delivery.whyWaits(d.blocked) }));
-  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), mainFixes: mainRedModule.needsOf(channel), behind: relayBehindModule.behindOf(now), writes: ticketsModule.writeErrors(channel, now), unread: ticketsModule.unreadNotes(channel), changed: ticketsModule.changedOnGitHub(channel), triage: ticketsModule.triagedOf(channel), ready: { count: ticketsModule.readyCountOf(channel), merges: mergesSince(everyTask, now - WEEK) }, oomKills: metricsModule.oomKills(now), memory: roomHealthModule.needsOf(now), claude: claudeVersion.current(), signIn: pauseModule.signInOf(), skills: skillsModule.lacking(), leadStuck: leadStuckModule.passedOf(channel), flakes: flakeModule.waitingOf(channel), managerNotes: managerWatchModule.needsItems(channel), incidents: incidentsModule.needsOf(channel, now) };
+  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), mainFixes: mainRedModule.needsOf(channel), behind: relayBehindModule.behindOf(now), writes: ticketsModule.writeErrors(channel, now), unread: ticketsModule.unreadNotes(channel), changed: ticketsModule.changedOnGitHub(channel), triage: ticketsModule.triagedOf(channel), ready: { count: ticketsModule.readyCountOf(channel), merges: mergesSince(everyTask, now - WEEK) }, oomKills: metricsModule.oomKills(now), memory: roomHealthModule.needsOf(now), claude: claudeVersion.current(), bench: benchVersions.due(), signIn: pauseModule.signInOf(), skills: skillsModule.lacking(), leadStuck: leadStuckModule.passedOf(channel), flakes: flakeModule.waitingOf(channel), managerNotes: managerWatchModule.needsItems(channel), rollback: rollbackModule.needsOf(channel, now), incidents: incidentsModule.needsOf(channel, now), undone: undoneModule.needsOf(channel, now), brokenWorkers: brokenWorkersOf(channel, now) };
 }
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -132,7 +143,7 @@ function itemsOf(channel, now, lastReport?) {
   const state = stateOf(channel, now, lastReport);
   const all = listOf(state).map((i) => {
     const task = i.task && state.tasks.find((t) => t.id === i.task), pr = i.pr || (task && task.pr), head = pr ? (pipeline.of(pr) || {}).head : null;
-    return Object.assign({}, i, { id: dismissed.idOf(i), cause: dismissed.causeOf(i, [task && task.state, head].filter(Boolean).join(' ')) });
+    return Object.assign({}, i, { severity: severityOf(i.kind), id: dismissed.idOf(i), cause: dismissed.causeOf(i, [task && task.state, head].filter(Boolean).join(' ')) });
   });
   return { state, all, shown: dismissed.visible(channel, all) };
 }
@@ -154,6 +165,15 @@ async function handle(req, res, channel, rest, ctx) {
     if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person dismisses an item on Needs you.'); return true; }
     const out = dismissIt(channel, await ctx.readJson(req));
     ctx.send(res, out[0], out[1]);
+    return true;
+  }
+  if (rest === '/needs-you/lease') {
+    const deny = localOnly(req, ctx.port);
+    if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
+    if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'Lease answers POST only.'); return true; }
+    if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person holds the lease.'); return true; }
+    lease.renew();
+    ctx.send(res, 200, { ok: true, seconds: lease.LEASE_MS / 1000 });
     return true;
   }
   if (rest !== '/needs-you') return false;
