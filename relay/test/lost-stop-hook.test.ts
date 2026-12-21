@@ -1,15 +1,13 @@
 // Ticket 1850: two Devs finished a turn at 01:04 UTC and the relay kept them at working for 15 hours. A Stop
 // hook that timed out while the relay was busy waits in hook-queue.jsonl, and an idle session sends no
-// hook that would make the relay read it. The relay now watches the folder (hook-queue.ts watch). And a
-// silent session that sits at its empty prompt is idle, not a hand-over (terminal.atIdlePrompt).
-// The hook-free fallback that marks such a session idle is ticket 1852.
+// hook that would make the relay read it. The relay now watches the folder (hook-queue.ts watch). Marking a
+// silent session idle at its prompt, and not handing it over, is ticket 1852.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import * as queue from '../hook-queue.ts';
-import { atIdlePrompt } from '../terminal.ts';
 
 const stop = { to: 'http://127.0.0.1:1/channels/c/commands', auth: queue.hash('t'), event: { at: Number.MAX_SAFE_INTEGER, hook_event_name: 'Stop', session_id: 'abc' } };
 
@@ -39,12 +37,3 @@ test('a queue already there when the watch starts is taken', () => {
   assert.equal(n, 1);
 });
 
-const desk = (shown, extra = {}) => Object.assign({ shown, drafting: false, exited: false, stopped: false, hiddenAt: 0, shownAt: 1 }, extra);
-test('an empty prompt is idle; a turn running, a draft and a menu are not', () => {
-  assert.equal(atIdlePrompt(desk('✻ Worked for 4m\n\n╭────╮\n│ > │\n╰────╯\n? for shortcuts')), true);
-  assert.equal(atIdlePrompt(desk('✻ Thinking… (12s · esc to interrupt)\n│ > │')), false);
-  assert.equal(atIdlePrompt(desk('│ > │', { drafting: true })), false);
-  assert.equal(atIdlePrompt(desk('Do you want to proceed?\n❯ 1. Yes\n  2. No\nEnter to confirm · Esc to cancel')), false);
-  assert.equal(atIdlePrompt(desk('│ > │', { exited: true })), false);
-  assert.equal(atIdlePrompt(null), false);
-});
