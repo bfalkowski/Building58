@@ -1,7 +1,7 @@
 // What needs the person (relay/needs-you-plan.ts), one kind of item at a time, from plain state.
 import test from 'node:test';
 import assert from 'node:assert';
-import { listOf, KINDS, writeLine } from '../needs-you-plan.ts';
+import { listOf, KINDS, writeLine, severityOf, SEVERITY } from '../needs-you-plan.ts';
 import { mergesSince } from '../merged-at.ts';
 
 const PR = 'https://github.com/o/r/pull/12';
@@ -240,7 +240,7 @@ test('the most urgent kind comes first, and every kind has a rule', () => {
   const dev = seat({ task: 'k1' }), asker = seat({ terminal: 'bbbbbbbbbbbb', who: 'Bo', live: 'waiting', message: 'Claude needs your permission to use Bash' });
   const items = listOf({ seats: [dev, asker], tasks: [task({ owner: dev.terminal }), task({ id: 'k2', ticket: 'T-6', state: 'in_review', pr: PR, prOpen: true, onlyYouMerge: 'only you' })] });
   assert.deepStrictEqual(kinds(items), ['permission', 'merge', 'prompt']);
-  assert.deepStrictEqual(KINDS, ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone']);
+  assert.deepStrictEqual(KINDS, ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'incident', 'worker-broken', 'undone', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone']);
 });
 
 // T-374: reviews waited for a desk, and every desk was held by a session the relay may not stop.
@@ -381,4 +381,14 @@ test('Ready with more than 100 tickets: one line with the days of work from 7 da
   assert.strictEqual(listOf({ ready: { count: 150, merges: 1 } })[0].line, 'Ready has 150 approved tickets, about 1050 days of work at this week\'s pace.');
   assert.strictEqual(listOf({ ready: { count: 101, merges: 700 } })[0].line, 'Ready has 101 approved tickets, about 1 day of work at this week\'s pace.');
   assert.match(listOf({ ready: { count: 120, merges: 0 } })[0].line, /^Ready has 120 approved tickets, and nothing merged in the last 7 days\.$/);
+});
+
+test('the kinds that are high are set in code (relay/needs-alert.ts pushes them), and each other kind is normal or low', () => {
+  assert.deepStrictEqual(SEVERITY.high, ['relay', 'main-fix', 'main', 'oom']);
+  for (const k of SEVERITY.high) assert.strictEqual(severityOf(k), 'high');
+  for (const k of SEVERITY.low) assert.strictEqual(severityOf(k), 'low');
+  for (const k of [...SEVERITY.high, ...SEVERITY.low]) assert.ok(KINDS.includes(k), k + ' is not a Needs you kind');
+  assert.strictEqual(severityOf('permission'), 'normal');
+  assert.strictEqual(severityOf('sign-in'), 'normal', 'the sign-in pause already pushes once (relay/pause.ts)');
+  assert.strictEqual(severityOf('nothing'), 'normal');
 });

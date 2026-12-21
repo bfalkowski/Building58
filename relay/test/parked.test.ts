@@ -20,7 +20,7 @@ test('a parked ticket keeps what it had, nothing starts it, and only the person 
   assert.strictEqual((await R.call('POST', '/tickets/' + mid + '/edit', { priority: 'high' })).status, 200);
   const lead = await start(), dev = await start();
   await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: lead.sessionId.slice(0, 12), title: '' });
-  await H.sleep(200);
+  await H.until(async () => (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === lead.id && x.talked), 'the session to talk');
   assert.strictEqual((await R.call('POST', '/terminals/lead', { terminal: lead.id, board: true, starts: 1, total: 10 })).status, 200);
   const leadT = await tokenOf(lead), devT = await tokenOf(dev);
   const order = async () => (await R.call('GET', '/tickets')).body.tickets.map((x) => x.id);
@@ -82,6 +82,18 @@ test('a parked ticket keeps what it had, nothing starts it, and only the person 
     assert.strictEqual(now.approved, true);
     assert.strictEqual(now.parkedReason == null, true);
     assert.deepStrictEqual(await order(), before);
+  });
+
+  await t.test('taking a parked ticket back to Triage clears its approval and its reason', async () => {
+    const own = await file('Back to triage');
+    assert.strictEqual((await get(own)).approved, true);
+    assert.strictEqual((await move(own, { to: 'parked', reason: 'later' })).status, 200);
+    assert.strictEqual((await get(own)).approved, true, 'parking keeps the approval');
+    assert.strictEqual((await move(own, { to: 'triage' })).status, 200);
+    const now = await get(own);
+    assert.strictEqual(now.status, 'triage');
+    assert.strictEqual(now.approved, false, 'Triage is where the person decides again');
+    assert.strictEqual(now.parkedReason == null, true);
   });
 
   await t.test('from Triage it stays unapproved, and rejecting it clears the reason', async () => {

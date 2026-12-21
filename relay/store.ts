@@ -3,7 +3,9 @@
 // fails the optional isShape check, is set aside as <file>.unreadable-<time> and the caller starts
 // empty, with a line in the log that says why. isRecord, isRecordOfRecords (an object whose entries
 // are all objects) and isRecordOfLists (an object whose entries are lists of objects) are the checks
-// for a file of records. A file that is there is made 0600.
+// for a file of records. isRecordOf(check) is an object whose entries all pass check, for a store whose
+// entries need a part: each store checks the shape of its entries, not only the top level, so a file with a null
+// entry, or an entry without the list or object the store reads first, is set aside at start. A file that is there is made 0600.
 // save: the file is written to a temporary file (0600), fsynced, renamed over the old one, and the folder
 // is fsynced, so a power loss leaves the old file or the new one, never an empty one. A new folder is 0700.
 // It throws when the save fails: the caller says what could not be saved.
@@ -105,8 +107,9 @@ const read: Store['read'] = (file) => current.read(file);
 const append: Store['append'] = (file, line) => current.append(file, line);
 
 const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
-const isRecordOfRecords = (v) => isRecord(v) && Object.values(v).every(isRecord);
-
-const isRecordOfLists = (v) => isRecord(v) && Object.values(v).every((list) => Array.isArray(list) && list.every(isRecord));
+const isRecordOf = (isEntry) => (v) => isRecord(v) && Object.values(v).every(isEntry);
+const isRecordOfRecords = isRecordOf(isRecord);
+const isListOfRecords = (v) => Array.isArray(v) && v.every(isRecord);
+const isRecordOfLists = isRecordOf(isListOfRecords);
 export type { Store };
-export { isRecord, isRecordOfRecords, isRecordOfLists, load, save, write, secure, read, append, files, use, inUse };
+export { isRecord, isRecordOf, isListOfRecords, isRecordOfRecords, isRecordOfLists, load, save, write, secure, read, append, files, use, inUse };

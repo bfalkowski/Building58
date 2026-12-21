@@ -41,3 +41,26 @@ test('local/no-wall-clock passes a file that injects its clock', async () => {
   assert.deepStrictEqual(await ruleIds(TEST_FILE, "(t) => t.mock.timers.enable({ apis: ['setTimeout'] });\nsetTimeout(() => {}, 10);\n"), []);
   assert.deepStrictEqual(await ruleIds(TEST_FILE, "globalThis.Date = class {};\nconsole.log(Date.now());\n"), []);
 });
+
+async function waitIds(file, text) {
+  return (await ruleIds(file, text)).filter((id) => id === 'local/no-fixed-wait');
+}
+
+test('local/no-fixed-wait refuses a sleep, Bun.sleep, setInterval and an assert on elapsed ms', async () => {
+  const refused = ['local/no-fixed-wait'];
+  assert.deepStrictEqual(await waitIds(TEST_FILE, "await sleep(500);\n"), refused);
+  assert.deepStrictEqual(await waitIds(TEST_FILE, "await delay(50);\n"), refused);
+  assert.deepStrictEqual(await waitIds(TEST_FILE, "await Bun.sleep(10);\n"), refused);
+  assert.deepStrictEqual(await waitIds(TEST_FILE, "setInterval(() => {}, 10);\n"), refused);
+  assert.deepStrictEqual(await waitIds(TEST_FILE, "assert.ok(elapsed < 100);\n"), refused);
+  assert.deepStrictEqual(await waitIds(TEST_FILE, "assert.ok(Date.now() - start >= LIMIT);\n"), refused);
+  assert.deepStrictEqual(await waitIds(TEST_FILE, "expect(msElapsed).toBeLessThan(100);\n"), refused);
+  assert.deepStrictEqual(await waitIds(TEST_FILE, "t.assert.ok(elapsed < budget);\n"), refused);
+  assert.deepStrictEqual(await waitIds(TEST_FILE, "assert.ok(performance.now() - t0 < 5);\n"), refused);
+  assert.deepStrictEqual(await waitIds(TEST_FILE, "globalThis.setInterval(() => {}, 10);\nBun.sleepSync(5);\n"), [...refused, ...refused]);
+});
+
+test('local/no-fixed-wait allows waiting for an event, and files outside relay/test', async () => {
+  assert.deepStrictEqual(await waitIds(TEST_FILE, "await once(emitter, 'settled');\nassert.equal(count, 3);\nawait sleep(ms);\n"), []);
+  assert.deepStrictEqual(await waitIds('relay/example.ts', "await sleep(500);\n"), []);
+});

@@ -7,6 +7,8 @@
 //   listOf({ seats, tasks, waits, relays, desks, mains, mainFixes, writes, claude, skills }) -> [{ kind, who, terminal, task, ticket, pr, line, link }]
 //   A main fix is { url, line } for a red main that is still red after the relay reran it once (relay/main-red.ts). It shows as kind
 //   main-fix, in place of the plain main line for the same run.
+//   severityOf(kind) -> 'high', 'normal' or 'low'. SEVERITY names the kinds that are high (relay/needs-alert.ts pushes those when left
+//   alone) and low; every other kind is normal. relay/needs-you.ts puts it on each item as severity.
 //   writeLine(write) -> the line for one GitHub write that failed, which the ticket's card shows too
 //
 // A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing },
@@ -26,6 +28,7 @@
 // A relay is another relay on this room's state folder (relay/old-relays.ts): { pid, file, port, started, paused, worker }.
 // desks is reviews that wait for a desk while the relay may stop no session: { prs, taken }, the longest wait first.
 // signIn is { at, who } while a Claude sign-in failure is kept (relay/pause.ts signInOf), or null.
+// bench is { was, now } with each side { model, claude }, from relay/bench-versions.ts dueOf, or null.
 // claude is the Claude Code the sessions run, from relay/claude-version.ts: { version, oldest, newest, ok }.
 // skills is what relay/skills.ts lacking() gives, or null: { roles: [{ role, names }], commands, differs: [{ id, want, have }] }, where
 // roles are the roles whose skills are not installed, commands install them (with docker compose exec in a container), and differs
@@ -37,6 +40,7 @@
 // leadStuck is the items the Lead named on three passes in a row without acting: { item, why, passes }.
 // triage is the tickets in Triage: [{ id, title }] (relay/tickets.ts triagedOf).
 // ready is { count, merges }: the tickets in Ready (relay/tickets.ts readyCountOf) and the PRs merged in the last 7 days (relay/needs-you.ts).
+// undone is [{ id, ticket, task, worker, line }], the undos of relay/undone-plan.ts needsOf.
 // flakes is the PRs that failed a known flaky test again after the relay reran it once: { pr, checks, ticket } (relay/flake.ts).
 //
 // One rule for each kind. A session gives at most one item, and so does a task. A task whose Dev already has an
@@ -52,6 +56,8 @@
 //   oom          the system killed a program for lack of memory in the last day, from the room sample: one line with the last time
 //                or, when none was killed, memory held by programs at 85% of the limit or more for 5 minutes (relay/health-plan.ts).
 //                One item either way, with the top process groups by memory (input.memory, from relay/room-health.ts).
+//   bench        the reviewers run on another model or Claude Code than the last bench run did (relay/bench-versions.ts): one line with
+//                the old and new model and version, and the command that records the next bench run
 //   skills       a skill named in a role's settings is not installed, or a pinned plugin is installed at another version
 //                or commit: one line with the roles, the install commands and the versions, until it is put right
 //   ticket-write the last write to a ticket's GitHub issue failed, until a write goes through, GitHub shows what it
@@ -65,8 +71,16 @@
 //                (relay/lead-stuck.ts), while Let the Lead unstick the board is on
 //   workflow-push a task's Dev committed a workflow file that GitHub refuses the room's App to push: Push this as you, with the
 //                branch, the commits GitHub does not have, the diff of each workflow file and the command to run (relay/workflow-push.ts)
+//   rollback-signal a sign that a merge the Lead or Autopilot made was bad (reverted, main red on it, its ticket reopened, a bug names it),
+//                with the PR and the level the relay lowered it from, or why it did not lower it, while Lower the trust level when a
+//                room merge goes wrong is on, for 3 days or until dismissed (relay/rollback-signals.ts)
 //   incident     a change failure (a rollback, a merged revert PR, or main red over an hour): what happened, and that a
 //                review is under way, for 3 days or until dismissed (relay/incidents.ts)
+//   worker-broken a kind of jam that a person fixed by hand in the last 7 days while the relay worker that covers it fixed none:
+//                "this worker may be broken" (relay/worker-alive-plan.ts)
+//   undone       a person undid an action of the relay, Autopilot or the Lead within 24 hours of it (a task it moved and the person moved back, a ticket
+//                it rejected or closed as a duplicate and the person brought back, a Dev it restarted and the person stopped): the action and who
+//                undid it, for 3 days or until dismissed (relay/undone-plan.ts)
 //   flake        an open PR that failed a known flaky test again after the relay reran it once, with Let the Lead
 //                unstick the board off (relay/flake.ts)
 //   push-refused an open PR whose Dev's push the push hold refused after a merge verdict, with the reason and
@@ -97,8 +111,14 @@
 // { done }, its task's id, which the page's Done button sends to POST /tasks/<id>/move with { to: 'done' }.
 import { oneLine, keepLines } from './clean.ts';
 
+const SEVERITY = {
+  high: ['relay', 'main-fix', 'main', 'oom'],
+  low: ['claude', 'skills', 'ticket-key', 'merged', 'closed', 'triage-full', 'triage', 'ready-full', 'copies', 'prompt', 'gone']
+};
+const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
+
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'incident', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'incident', 'worker-broken', 'undone', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -256,10 +276,19 @@ function listOf(input) {
   }
   for (const n of (input && input.managerNotes) || []) {
     const text = n && oneLine(n.text, 600);
-    if (text) items.push({ kind: 'manager-note', who: 'Manager', terminal: null, task: null, ticket: n.ticket || null, pr: null, line: 'The manager saw a stall: ' + text.replace(/([^.!?])$/, '$1.'), link: {}, ...(n.id ? { id: 'manager-note|' + n.id } : {}) });
+    if (text) items.push({ kind: 'manager-note', who: 'Manager', terminal: null, task: null, ticket: n.ticket || null, pr: n.prs && PR_LINK.test(String(n.prs[0])) ? n.prs[0] : null, line: 'The manager saw a stall: ' + text.replace(/([^.!?])$/, '$1.'), link: {}, ...(n.id ? { id: 'manager-note|' + n.id } : {}) });
+  }
+  for (const n of (input && input.rollback) || []) {
+    if (n && n.id && n.line) items.push({ kind: 'rollback-signal', who: 'the relay', terminal: null, task: null, ticket: n.ticket || null, pr: PR_LINK.test(String(n.pr)) ? n.pr : null, line: oneLine(n.line, 600), link: PR_LINK.test(String(n.pr)) ? { url: n.pr } : {}, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.incidents) || []) {
     if (n && n.id && n.line) items.push({ kind: 'incident', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 300), link: {}, id: oneLine(n.id, 200) });
+  }
+  for (const n of (input && input.brokenWorkers) || []) {
+    if (n && n.id && n.line) items.push({ kind: 'worker-broken', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 400), link: {}, id: oneLine(n.id, 200) });
+  }
+  for (const n of (input && input.undone) || []) {
+    if (n && n.id && n.line) items.push({ kind: 'undone', who: oneLine(n.worker, 40) || 'the relay', terminal: null, task: n.task || null, ticket: n.ticket || null, pr: null, line: oneLine(n.line, 400), link: n.ticket ? { ticket: String(n.ticket) } : {}, id: oneLine(n.id, 200) });
   }
   for (const f of (input && input.flakes) || []) {
     if (!f || !PR_LINK.test(String(f.pr))) continue;
@@ -290,6 +319,8 @@ function listOf(input) {
   }
   const claude = claudeItem(input && input.claude);
   if (claude) items.push(claude);
+  const bench = benchItem(input && input.bench);
+  if (bench) items.push(bench);
   const skills = skillsItem(input && input.skills);
   if (skills) items.push(skills);
   for (const w of (input && input.writes) || []) {
@@ -332,6 +363,14 @@ function claudeItem(c) {
   return { kind: 'claude', who: 'Claude Code', terminal: null, task: null, ticket: null, pr: null, line: 'Check the sessions: they run Claude Code ' + v + ', and the room was tested with ' + which + '. Safe typing reads Claude Code\'s screens and hooks, which a new version can change, so watch the first turns.', link: {} };
 }
 
+function benchItem(b) {
+  const part = (x) => x && oneLine(x.model, 64) && oneLine(x.claude, 20) ? 'model ' + oneLine(x.model, 64) + ' on Claude Code ' + oneLine(x.claude, 20) : null;
+  const was = part(b && b.was), now = part(b && b.now);
+  if (!was || !now) return null;
+  const run = 'bun relay/bench-record.ts --model ' + oneLine(b.now.model, 64) + ' --claude ' + oneLine(b.now.claude, 20) + " --result '<the bench report>'";
+  return { kind: 'bench', who: 'Reviewers', terminal: null, task: null, ticket: null, pr: null, line: 'Run the reviewer bench: the last run used ' + was + ', and reviewers now run on ' + now + '. Run the bench on the locked set, then record it with ' + run + '.', link: {}, id: 'bench|due' };
+}
+
 const ROLE_NAME = { lead: 'Lead', dev: 'Devs', reviewer: 'Reviewers', pm: 'PM', manager: 'Manager', coo: 'COO', security: 'Security' };
 const versionOf = (v) => oneLine(v && v.version, 20) + (v && v.commit ? ' (' + oneLine(v.commit, 40).slice(0, 7) + ')' : '');
 
@@ -353,4 +392,4 @@ function skillsItem(s) {
   return { kind: 'skills', who: 'Skills', terminal: null, task: null, ticket: null, pr: null, line: parts.join(' '), link: {} };
 }
 
-export { TRIAGE_WARN, DIFF_LIMIT, listOf, redMain, writeLine, KINDS };
+export { TRIAGE_WARN, DIFF_LIMIT, SEVERITY, severityOf, listOf, redMain, writeLine, KINDS };

@@ -22,10 +22,11 @@ import * as state from '../state.ts';
 import * as files from '../store.ts';
 import { claim } from '../lockfile.ts';
 
+const approves = (by) => by === 'you' || by === 'Lead';
 function open(options) {
   const file = (options && options.file) || state.file('tickets.json', 'RELAY_TICKETS_FILE');
   const owns = claim(file);
-  const data = new Map<string, { next: number, tickets: any[] }>(Object.entries(files.load(file, {}, files.isRecord) as Record<string, any>));
+  const data = new Map<string, { next: number, tickets: any[] }>(Object.entries(files.load(file, {}, files.isRecordOf((p) => files.isRecord(p) && Number.isInteger(p.next) && files.isListOfRecords(p.tickets))) as Record<string, any>));
   const projectOf = (p) => { if (!data.has(p)) data.set(p, { next: 1, tickets: [] }); return data.get(p); };
   function save() {
     if (!owns) return;
@@ -41,7 +42,7 @@ function open(options) {
     async get(project, id) { return copy(projectOf(project).tickets.find((t) => t.id === id)); },
     async create(project, fields) {
       const p = projectOf(project), at = new Date().toISOString();
-      const ticket = Object.assign({}, fields, { id: 'T-' + p.next++, createdAt: at, updatedAt: at });
+      const ticket = Object.assign({}, fields, approves(fields.approvedBy) ? { approvedAt: at } : {}, { id: 'T-' + p.next++, createdAt: at, updatedAt: at });
       p.tickets.push(ticket); save();
       return copy(ticket);
     },
@@ -49,7 +50,7 @@ function open(options) {
       const t = projectOf(project).tickets.find((x) => x.id === id);
       if (!t) return null;
       const { id: _id, createdAt: _at, ...rest } = changes;
-      Object.assign(t, rest, { updatedAt: new Date().toISOString() }); save();
+      Object.assign(t, rest, 'approvedBy' in rest && rest.approvedBy !== t.approvedBy ? { approvedAt: approves(rest.approvedBy) ? new Date().toISOString() : null } : {}, { updatedAt: new Date().toISOString() }); save();
       return copy(t);
     }
   };

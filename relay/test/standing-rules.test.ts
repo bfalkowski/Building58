@@ -21,6 +21,7 @@ async function typed(R, id, start) {
   return screen.slice(from, screen.indexOf(']', from));
 }
 
+// A Dev's rules are in --append-system-prompt, the ticket is typed (ticket 1367), so the Dev's brief here is the ticket, then the flag.
 test('each new brief carries the rules in force, and none changes it', async (t) => {
   const R = await relay({ RELAY_WIP_LIMIT: '5' });
   t.after(R.stop);
@@ -30,7 +31,7 @@ test('each new brief carries the rules in force, and none changes it', async (t)
   sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   sh(repo, 'push', '-qf', origin, 'HEAD:refs/pull/9/head');
 
-  const dev = async (title) => { const task = (await R.call('POST', '/tasks', { title, repo })).body.task; return typed(R, task.owner.terminal, 'GOT[Your task is to build'); };
+  const dev = async (title) => { const task = (await R.call('POST', '/tasks', { title, repo })).body.task; const ticket = await typed(R, task.owner.terminal, 'GOT[Your task is to build'); return ticket + ' ' + (await R.screen(task.owner.terminal)).match(/--append-system-prompt ([^\r\n]*?) --settings /)[1]; };
   const reviewer = async () => { const c = await R.call('POST', '/checkouts', { from: repo, pr: 'https://github.com/acme/widgets/pull/9', prompt: 'Review PR 9.' }); assert.strictEqual(c.status, 201, JSON.stringify(c.body)); return typed(R, c.body.id, 'GOT[Review PR 9.'); };
   const pm = async () => { const p = await R.call('POST', '/tickets/ask', { idea: 'an idea', repo }); assert.strictEqual(p.status, 201, JSON.stringify(p.body)); return typed(R, p.body.terminal, 'GOT[You are the product manager'); };
   const lead = async () => { const l = (await R.call('POST', '/terminals', { cwd: repo })).body; assert.strictEqual((await R.call('POST', '/terminals/lead', { terminal: l.id })).status, 200); return typed(R, l.id, 'GOT[You are the Lead'); };

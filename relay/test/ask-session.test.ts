@@ -1,7 +1,6 @@
 // 1368: ticket.ts ask puts one question to the earlier session on a ticket (relay/ask-session.ts). The fork is read
 // only, its answer is capped and cleaned before it is a note, a ticket takes a few asks, and each ask is a row in spend.
 import path from 'path';
-import { spawnSync } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
 import * as ask from '../ask-session.ts';
@@ -166,10 +165,10 @@ test('the route: a ticket with no earlier session answers 409 no_session, and a 
   const worker = (await R.call('POST', '/terminals', { cwd: repo, title: 'Fix it' })).body;
   const workerT = await H.until(() => { try { return H.sessionToken(worker.sessionId); } catch (e) { return null; } }, 'the token');
   const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: workerT };
-  const run = (args) => spawnSync(H.bun(), [path.join(import.meta.dirname, '..', 'ticket.ts'), ...args], { env, encoding: 'utf8' });
-  const said = run(['ask', ticket.id, 'Why?']);
+  const run = (args) => H.runAsync(H.bun(), [path.join(import.meta.dirname, '..', 'ticket.ts'), ...args], { env });
+  const said = await run(['ask', ticket.id, 'Why?']);
   assert.strictEqual(said.status, 1);
   assert.match(said.stderr, new RegExp(ticket.id + ' has no earlier session to ask'));
-  assert.strictEqual(run(['ask', ticket.id]).status, 1);
-  assert.strictEqual(run(['ask', ticket.id, 'one', 'two']).status, 1);
+  assert.strictEqual((await run(['ask', ticket.id])).status, 1);
+  assert.strictEqual((await run(['ask', ticket.id, 'one', 'two'])).status, 1);
 });

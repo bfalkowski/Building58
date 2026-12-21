@@ -131,7 +131,7 @@ test('a relay that starts after another has imported takes the mark and imports 
   const second = fake.open(s.data);
   const saw = await quiet(() => pg.open({ db: second.db, dir }));
   assert.deepStrictEqual(saw, []);
-  assert.ok(second.state.statements.some((t) => t.startsWith('SELECT pg_advisory_xact_lock')), 'it took the lock before it looked at the mark');
+  assert.ok(second.state.statements.some((t) => t.startsWith('SELECT pg_advisory_xact_lock')), 'it held the lock before it looked at the mark');
   assert.ok(!second.state.statements.some((t) => t.startsWith('INSERT INTO')));
   removeDir(dir);
 });

@@ -3,6 +3,9 @@
 // geometry, material and texture, and the WebGL context), and builds the room again with no scene: the
 // people, sessions, tasks and board keep working, and no frame is drawn. Live again builds the scene from
 // that state, as on page load. This browser keeps the choice, so a page loaded frozen never builds the scene.
+// The page flag ?scene=off starts the page frozen for a test of a panel, a button or a list (the browser
+// keeps nothing of it). On that page each call that needs the scene (SCENE_CALLS) and Live throw "needs the 3D
+// scene", so a world test that moves there by mistake fails with a clear message.
 // It also owns window.run, which stays the same object while the room under it is rebuilt.
 // What a rebuilt room needs lives in shared, which survives each room.
 (function () {
@@ -52,11 +55,12 @@
 
   function freeze() {
     const picture = room.capture();
-    last = room.dispose();
-    room = null;
+    try { last = room.dispose(); } finally { room = null; settleFrozen(picture); }
+  }
+  function settleFrozen(picture) {
     const fresh = canvas.cloneNode(false);
-    if (!(fresh instanceof HTMLCanvasElement)) return;
-    canvas.replaceWith(fresh); canvas = fresh; canvas.hidden = true;
+    if (fresh instanceof HTMLCanvasElement) { canvas.replaceWith(fresh); canvas = fresh; }
+    canvas.hidden = true;
     $('fallback').hidden = true;
     showFrozen(picture);
     build(false);
@@ -69,13 +73,18 @@
     note.hidden = false;
   }
   function unfreeze() {
-    room.dispose();
-    room = null;
-    still.hidden = true; still.removeAttribute('src'); note.hidden = true; canvas.hidden = false;
-    build(true);
-    tell();
+    try { room.dispose(); } finally {
+      room = null;
+      still.hidden = true; still.removeAttribute('src'); note.hidden = true; canvas.hidden = false;
+      build(true);
+      tell();
+    }
   }
   function set(want) {
+    if (sceneOff) {
+      if (want === 'frozen') return mode();
+      throw new Error('officeView3d.set(' + JSON.stringify(want) + ') needs the 3D scene, and this page was opened with ?scene=off');
+    }
     const frozen = want === 'frozen';
     keep.set(frozen ? 'frozen' : 'live');
     if (frozen === !room.live) return mode();
@@ -83,9 +92,16 @@
     return mode();
   }
 
-  const startFrozen = keep.get() === 'frozen';
+  const SCENE_CALLS = ['view', 'level', 'offices', 'where', 'debug'];
+  const sceneOff = new URLSearchParams(location.search).get('scene') === 'off';
+  const startFrozen = sceneOff || keep.get() === 'frozen';
   build(!startFrozen);
   if (startFrozen) { canvas.hidden = true; showFrozen(null); }
+  if (sceneOff) {
+    const needs = (what) => { throw new Error(what + ' needs the 3D scene, and this page was opened with ?scene=off'); };
+    for (const k of SCENE_CALLS) facade[k] = () => needs('run.' + k);
+    note.hidden = true;
+  }
   window.run = facade;
   window.officeView3d = {
     mode, set,
