@@ -17,7 +17,7 @@
 // spoke says a turn of it has begun, fresh says it started under a minute ago with no turn yet, and continuing
 // says the relay still has a continue prompt for it after a restart cut its turn short (relay/sessions.ts).
 // A task is one started ticket: { id, copies, ticket, title, state, pr, prOpen, prMerged, prClosed, owner, note, reviewRuns, pipelineWaits,
-// handedOver, devSaysBug, workflowPush, pushRefused, reviewedSince, onlyYouMerge, reviewFailed }, where workflowPush is { branch, commits: [{ sha, subject }], files: [{ file, diff }], command } while a refused workflow push waits on the person, and pushRefused is { why } when the push hold refused its Dev's push, and owner is the terminal of its Dev while
+// handedOver, devSaysBug, setupFailed, setupRunning, workflowPush, pushRefused, reviewedSince, onlyYouMerge, reviewFailed }, where setupFailed is { timedOut, output } while the repo's setup failed and the brief is held, setupRunning says the setup still runs (the Dev is idle by design, so it gets no prompt item), and workflowPush is { branch, commits: [{ sha, subject }], files: [{ file, diff }], command } while a refused workflow push waits on the person, and pushRefused is { why } when the push hold refused its Dev's push, and owner is the terminal of its Dev while
 // that session runs, pipelineWaits says its open PR's pipeline is running or failing, devSaysBug says Autopilot handed
 // it over because its Dev says a finding the merge review marked non-blocking is a bug, reviewedSince is the last
 // review posted after Autopilot handed it over because nothing moved it: { kind, commit, url, current }, where current
@@ -83,6 +83,8 @@
 //                undid it, for 3 days or until dismissed (relay/undone-plan.ts)
 //   flake        an open PR that failed a known flaky test again after the relay reran it once, with Let the Lead
 //                unstick the board off (relay/flake.ts)
+//   setup        a task's checkout failed or timed out in the repo's own setup (relay/repo-setup.ts), so its Dev has no brief:
+//                the last lines of the setup's output, until the brief goes in (Bring back) or the task is removed
 //   push-refused an open PR whose Dev's push the push hold refused after a merge verdict, with the reason and
 //                a Fix it button that lifts the hold, unless the hand-over for a Dev's bug claim has that button
 //   handed-over  an open PR's task that Autopilot handed over, in any column until the person moves its
@@ -118,7 +120,7 @@ const SEVERITY = {
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'incident', 'worker-broken', 'undone', 'workflow-push', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'incident', 'worker-broken', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -146,7 +148,7 @@ function seatItem(s, t) {
   const job = (s.stuckJobs || [])[0];
   if (job) return item('stuck-job', 'End the stuck job of ' + who + ': ' + oneLine(job.command, 120) + ', quiet for ' + Math.max(0, Math.floor(Number(job.minutes) || 0)) + ' min, with no CPU and no new output. Press End it. The session runs on.', { endJob: job.pid });
   if (s.role === 'PM' && s.live === 'idle' && s.pmIdle) return item('prompt', 'Talk to ' + who + ' or stop it: the PM is idle and no ticket waits in Triage or Ready.');
-  if (s.role === 'Dev' && s.live === 'idle' && !s.fresh && !s.continuing && t && BUILDING.includes(t.state) && !t.pr) return item('prompt', 'Prompt ' + who + ': ' + (s.spoke === false ? 'it has not started on ' + nameOf(t) + '.' : 'it stopped on ' + nameOf(t) + ' with no PR.'));
+  if (s.role === 'Dev' && s.live === 'idle' && !s.fresh && !s.continuing && t && BUILDING.includes(t.state) && !t.pr && !t.setupFailed && !t.setupRunning) return item('prompt', 'Prompt ' + who + ': ' + (s.spoke === false ? 'it has not started on ' + nameOf(t) + '.' : 'it stopped on ' + nameOf(t) + ' with no PR.'));
   return null;
 }
 
@@ -168,6 +170,11 @@ function workflowItem(t, item, onPr) {
   return Object.assign(item('workflow-push', line, t.pr ? { url: t.pr } : { ticket: t.ticket || t.id }), { branch: oneLine(w.branch, 120), commits: w.commits.map((c) => ({ sha: oneLine(c.sha, 12), subject: oneLine(c.subject, 200) })), files: w.files.map((f) => ({ file: oneLine(f.file, 200), diff: keepLines(f.diff, DIFF_LIMIT) })), command: oneLine(w.command, 400) });
 }
 
+function setupItem(t, item) {
+  const out = keepLines(t.setupFailed.output, 1200);
+  return item('setup', 'Look at the setup of ' + nameOf(t) + ': ' + (t.setupFailed.timedOut ? 'it ran too long and was ended' : 'it failed') + ', so its Dev has no brief yet. Fix the cause, run the setup in its checkout by hand, stop its worker and press Bring back: that delivers the brief.' + (out ? '\n' + out : ''), { ticket: t.ticket || t.id });
+}
+
 function copiesItem(t, item) {
   const n = t.copies.length, shown = t.copies.slice(0, 5).map((f) => oneLine(f, 120)).join(', ') + (n > 5 ? ' and ' + (n - 5) + ' more' : '');
   return item('copies', 'Move away ' + n + (n === 1 ? ' iCloud copy' : ' iCloud copies') + ' in the checkout of ' + nameOf(t) + ': ' + shown + '. Each is a copy of a tracked file, named like it plus a number, and holds no work. The merge hold and lint ignore them. Press Move them away. They go to a folder inside the checkout\'s git folder, and nothing is deleted.', { ticket: t.ticket || t.id, moveCopies: t.id });
@@ -180,6 +187,7 @@ function taskItem(t, dev) {
   const onPr = pr ? ' (' + nameOf(t) + ')' : '';
   if (pr && t.prMerged) return item('merged', 'PR ' + numberOf(pr) + onPr + ' merged on GitHub. Move its task to Done.', { url: pr, done: t.id });
   if (pr && t.prClosed) return item('closed', 'PR ' + numberOf(pr) + onPr + ' was closed on GitHub without a merge. Look at it. This line stays until the PR is reopened, its task gets a new PR, or its task is Done.', { url: pr });
+  if (t.setupFailed) return setupItem(t, item);
   if (t.workflowPush) return workflowItem(t, item, onPr);
   if (pr && t.prOpen !== false && t.pushRefused && !(t.handedOver && t.devSaysBug)) return item('push-refused', 'Look at PR ' + numberOf(pr) + onPr + ': the push hold refused its Dev\'s push. ' + oneLine(t.pushRefused.why, 300) + ' Press Fix it to lift the hold, so its Dev can push and a follow-up review checks it.', { url: pr, fix: t.id });
   if (t.handedOver && pr && t.prOpen !== false && t.reviewedSince) return reviewedLine(t, dev, item);
