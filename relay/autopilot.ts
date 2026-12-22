@@ -1240,7 +1240,7 @@ async function startOver(channel, task, own) {
 function reviveDev(channel, task, dev) {
   const c = chOf(channel), revived = c.revived || (c.revived = {});
   if (task.pr) { if (revived[task.id]) { delete revived[task.id]; save(); } return false; }
-  if (dev || task.bringBack || task.devStopped || !BUILDING.includes(task.state)) return false;
+  if (dev || task.bringBack || task.devStopped || task.spendHold || !BUILDING.includes(task.state)) return false;
   const name = task.ticket || 'Task ' + task.id;
   const own = channel + ' ' + task.id;
   if (!worked.has(own)) { startOver(channel, task, own); return true; }
@@ -1276,6 +1276,17 @@ function park(channel, task, rec, on) {
   const stop = on.silent ? stopOf(on.t) : undefined;
   if (rec) handOver(channel, task, rec, why, reason, undefined, undefined, stop);
   else { handRun(channel, task, reason, stop); tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why); }
+}
+function backFromSilent(channel, task, why) {
+  const c = chOf(channel), s = c.stuck && c.stuck[task.id];
+  if (task.state !== 'waiting_on_you') return false;
+  if (s) delete c.stuck[task.id];
+  const rec = task.pr && c.prs[task.pr];
+  if (rec) dropHandOver(rec);
+  save();
+  tasks.setState(channel, task, (s && s.from) || 'in_review', BY, 'Autopilot: ' + why);
+  note(channel, (task.ticket || 'Task ' + task.id) + ' is back from Waiting on you: ' + why);
+  return true;
 }
 function movedAgain(channel) {
   const c = chOf(channel);
@@ -1527,4 +1538,4 @@ async function wouldMerge(channel) {
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { look, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };

@@ -112,3 +112,17 @@ test('no-new-commit: an answer after a fix review of the same head asks for a sa
   assert.strictEqual(row(at({ done: { ['no-new-commit answer 200 ' + H]: 'x' } })), null, 'once for each head and answer');
   assert.deepStrictEqual(row(at({ answer: ans({ answeredAt: 300 }), done: { ['no-new-commit answer 200 ' + H]: 'x' } })), ['no-new-commit', 'ask-same-review']);
 });
+
+test('silent-ended: a silent Dev whose turn ended is marked idle; a turn still going, another reason or a gone session is left', () => {
+  const at = (o?) => facts(Object.assign({ task: { state: 'waiting_on_you', handedReason: 'silent' }, dev: { state: 'stuck', cause: 'silent', toldAt: 0, turnAt: 0 }, turnEnded: true }, o));
+  const m = nextFix(at());
+  assert.deepStrictEqual([m.row, m.act], ['silent-ended', 'mark-idle']);
+  assert.strictEqual(jamOf('silent-ended'), 'silent-ended');
+  assert.ok(ROWS.includes('silent-ended'));
+  assert.strictEqual(row(at({ turnEnded: false })), null, 'still in a turn');
+  assert.strictEqual(row(at({ task: { state: 'waiting_on_you', handedReason: 'question' } })), null);
+  assert.strictEqual(row(at({ task: { state: 'in_review', handedReason: 'silent' } })), null);
+  assert.strictEqual(row(at({ dev: { state: 'gone' } })), null);
+  assert.strictEqual(row(at({ dev: { state: 'stuck', cause: 'told', toldAt: 0, turnAt: 0 } })), null);
+  assert.strictEqual(row(at({ done: { [m.key]: 'x' } })), null, 'once for each head');
+});

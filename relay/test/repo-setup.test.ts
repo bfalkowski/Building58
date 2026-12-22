@@ -132,7 +132,7 @@ test('run', async (t) => {
     assert.match(r.output, /started\nSetup ran longer than 1 seconds and was ended\./);
     const pid = Number(fs.readFileSync(mark, 'utf8'));
     const state = () => { try { return fs.readFileSync('/proc/' + pid + '/stat', 'utf8').split(') ')[1][0]; } catch (e) { return 'gone'; } };
-    await until(() => ['gone', 'Z'].includes(state()), 'the process it started to end, not ' + state());
+    await until(() => ['gone', 'Z'].includes(state()), 'the process it started to end, now ' + state());
   });
 });
 
