@@ -1,4 +1,4 @@
-// The manager's watch: every managerWatchSeconds (60) the relay reads what it already keeps, looks for the six signs
+// The manager's watch: every managerWatchSeconds (60) the relay reads what it already keeps, looks for the seven signs
 // that work is stuck (relay/manager-watch-plan.ts), and the manager says what it finds. See
 //
 // What it reads: each task (relay/tasks.ts), its Dev's session and the reviewers' sessions (relay/terminal.ts,
@@ -8,6 +8,8 @@
 //   - One item on Needs you for each problem (needsItems), with its key and the tasks, tickets and PRs it is about.
 //     It is no ticket and not on the Board. It leaves when the sign is gone: the task is done, the slot has a Dev
 //     again, the PR's CI is green, or the ticket is out of Ready.
+//   - Once for each hand-over reason with no mechanic row (relay/mechanic-plan.ts), a jam ticket, when a task has waited on
+//     the person past managerWaitingMinutes (the waiting-long sign).
 //   - Once, the close as not needed of each alert ticket an older watch filed and left open in Triage or Ready.
 //   - Only while Let the manager lower the trust level is on and a stall that work cannot get past lasts, one
 //     step down the trust level (relay/trust-brake.ts).
@@ -63,7 +65,7 @@ function save() {
 }
 const chOf = (channel) => {
   const c = store[channel] || (store[channel] = {});
-  return Object.assign(c, { open: c.open || {}, notes: c.notes || [], seq: c.seq || 0, checks: c.checks || {}, skipSince: c.skipSince || {}, lowered: c.lowered || [], explains: c.explains || [] });
+  return Object.assign(c, { open: c.open || {}, notes: c.notes || [], seq: c.seq || 0, checks: c.checks || {}, skipSince: c.skipSince || {}, lowered: c.lowered || [], jams: c.jams || {}, explains: c.explains || [] });
 };
 let ctx = null;
 const log = (text) => { if (ctx) ctx.log('Manager: ' + text); };
@@ -71,7 +73,7 @@ const ms = (v) => (typeof v === 'number' ? v : Date.parse(v) || 0);
 
 const limits = () => ({
   buildingMs: config.get('managerBuildingMinutes') * 60000, checkFails: config.get('managerCheckFails'), briefMs: config.get('managerBriefMinutes') * 60000,
-  slotMs: config.get('managerSlotMinutes') * 60000, handoffs: config.get('managerHandoffs'), skipMs: config.get('managerSkipMinutes') * 60000
+  slotMs: config.get('managerSlotMinutes') * 60000, handoffs: config.get('managerHandoffs'), skipMs: config.get('managerSkipMinutes') * 60000, waitingMs: config.get('managerWaitingMinutes') * 60000
 });
 const checkName = (c) => oneLine(c.name || c.context || '', 60);
 
@@ -97,6 +99,10 @@ async function failedChecks(channel, task) {
   return { failing: Object.entries<any>(mine).map(([name, heads]) => ({ name, heads: heads.length })), green: plan.green(rollup, Object.keys(mine).length, head) };
 }
 
+function waitingOf(channel, t) {
+  const w = autopilot.waitReasonOf(channel, t), v = t.pr ? autopilot.verdictOf(channel, t.pr) : null;
+  return { reason: w ? w.reason : null, since: (w && w.at) || ms(t.updatedAt) || ms(t.createdAt), verdict: v && v.posted ? v.kind : null };
+}
 async function boardOf(channel, now, every) {
   const c = chOf(channel), all = tasks.list(channel).filter((t) => t.state !== 'done');
   const terminals = terminal.all(channel);
@@ -109,7 +115,7 @@ async function boardOf(channel, now, every) {
       id: t.id, ticket: t.ticket || null, title: t.title || null, repo: t.repo || null, pr: t.pr || null, state: t.state, slot: BUILDING.includes(t.state) && !t.movedBackByRelay,
       terminal: dev && !dev.exited ? dev.id : null, dev: !lv ? null : lv.state === 'gone' ? 'gone' : lv.state === 'waiting' ? 'waiting' : 'live',
       movedAt: Math.max(ms(t.createdAt), ms(t.updatedAt), dev ? dev.lastActAt || 0 : 0, p ? p.since || 0 : 0), since: ms(t.updatedAt) || ms(t.createdAt),
-      checks: seen.failing, ciGreen: seen.green
+      checks: seen.failing, ciGreen: seen.green, waiting: t.state === 'waiting_on_you' ? waitingOf(channel, t) : null
     });
   }
   for (const pr of Object.keys(c.checks)) if (!all.some((t) => t.pr === pr)) delete c.checks[pr];
@@ -187,12 +193,29 @@ async function look(channel, now) {
       }
     }
   }
+  for (const f of found.filter((x) => x.kind === 'waiting-long' && !c.open[x.key].jammed)) {
+    await fileJam(channel, c, f, board);
+  }
   await sweep(channel, now);
   looked.set(channel, { at: now, count: ((looked.get(channel) || {}).count || 0) + 1 });
   save();
   wakeManager(channel, now);
   try { await jamReview.review(channel, now, log); } catch (e) { log('The jam review failed: ' + e.message); }
   try { if (await retro.tick(channel, now, stallsOf(channel, now))) log('Started the weekly retro.'); } catch (e) { log('The weekly retro failed: ' + e.message); }
+}
+const MECHANIC_REASONS = ['news-untold'];
+async function fileJam(channel, c, f, board, file = tickets.fileAsManager) {
+  const t = board.tasks.find((x) => x.id === f.task), reason = (t && t.waiting && t.waiting.reason) || 'merge-verdict';
+  const rec = c.open[f.key];
+  if (MECHANIC_REASONS.includes(reason) || c.jams[reason]) { rec.jammed = true; return false; }
+  try {
+    await file(channel, { title: 'Jam: a task waits on the person with reason ' + reason + ' and no mechanic row', repo: f.repo,
+      body: f.reason + '\n\nThe relay\'s mechanic has no row for the hand-over reason "' + reason + '", so the task waits for the person. Add a row that moves it on its own, or say why only the person may.' });
+  } catch (e) { log('Could not file the jam ticket for ' + reason + ': ' + e.message); return false; }
+  c.jams[reason] = true;
+  rec.jammed = true;
+  log('Filed a jam ticket for the hand-over reason ' + reason + '.');
+  return true;
 }
 function wakeManager(channel, now) {
   const manager = terminal.all(channel).find((t) => t.role === 'manager' && !t.exited && !t.stopped);
@@ -215,7 +238,7 @@ async function tick() {
 function viewOf(channel) {
   const c = chOf(channel);
   const l = looked.get(channel);
-  return { ok: true, on: ON(), every: config.get('managerWatchSeconds'), looks: l ? l.count : 0, lastLook: l ? new Date(l.at).toISOString() : null, limits: { buildingMinutes: config.get('managerBuildingMinutes'), checkFails: config.get('managerCheckFails'), briefMinutes: config.get('managerBriefMinutes'), slotMinutes: config.get('managerSlotMinutes'), handoffs: config.get('managerHandoffs'), skipMinutes: config.get('managerSkipMinutes') },
+  return { ok: true, on: ON(), every: config.get('managerWatchSeconds'), looks: l ? l.count : 0, lastLook: l ? new Date(l.at).toISOString() : null, limits: { buildingMinutes: config.get('managerBuildingMinutes'), checkFails: config.get('managerCheckFails'), briefMinutes: config.get('managerBriefMinutes'), slotMinutes: config.get('managerSlotMinutes'), handoffs: config.get('managerHandoffs'), skipMinutes: config.get('managerSkipMinutes'), waitingMinutes: config.get('managerWaitingMinutes') },
     checks: Object.entries<any>(c.checks).flatMap(([pr, mine]) => Object.entries<any>(mine).map(([name, heads]) => ({ pr, name, commits: heads.length }))),
     retro: retro.viewOf(channel), level: brake.levelNow(channel), levelName: levelWords(channel).name, lowersTrust: !!config.get('managerLowersTrust'), lowered: c.lowered.map((x) => Object.assign({}, x)), open: Object.entries<any>(c.open).map(([key, r]) => ({ key, since: new Date(r.at).toISOString(), ticket: r.ticket || null, tasks: r.tasks || [], tickets: r.tickets || [], prs: r.prs || [] })), notes: c.notes.map((n) => Object.assign({}, n)) };
 }
@@ -300,4 +323,4 @@ function begin(relayCtx) {
 }
 
 const lowerings = (channel) => chOf(channel).lowered;
-export { handle, begin, tick, seatView, needsItems, lowerings, save };
+export { handle, begin, tick, fileJam, chOf, seatView, needsItems, lowerings, save };
