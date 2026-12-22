@@ -6,6 +6,7 @@
 // With RELAY_TEST_SETTLED=1 each tick, on or off and even one that ends in an error, ends by printing SETTLED tick:autopilot (relay/settled.ts), so a test waits for a tick and does not poll.
 //
 // While it is on, every RELAY_AUTOPILOT_TICK_MS (20 seconds):
+//   0a. A task at changes_requested whose step is merge or update (a merge verdict at the head, green CI) goes to in_review at once (plan.movesToReview), so the mechanic's waits-on-state row has nothing to do.
 //   0. A task the person started gets only its Dev back, for a fix or a conflict (lookAtPersons), never a merge or a move.
 //   0b. The revert PR of a red main (relay/main-revert.ts, the PR in main-revert.json) has no task and no Dev. lookAtRevert asks
 //      for its review (reviews.startAny) and merges it while its base is red, when relay/main-revert-plan.ts mergeStep says
@@ -698,6 +699,10 @@ async function lookAt(channel, task) {
   }
   if (d.cond === 'ci-pending' && rec.updatedHead === pr.headRefOid) d = { ...d, why: 'Waiting for CI on the update with ' + plan.baseOf(task) + '.' };
   releaseUpdateTurn(channel, task, d);
+  if (plan.movesToReview(task, d)) {
+    tasks.setState(channel, task, 'in_review', BY, 'Autopilot: the review of ' + pr.headRefOid.slice(0, 7) + ' says merge, CI is green and GitHub can merge it, so the task is back in review.');
+    note(channel, (task.ticket || 'Task ' + task.id) + ' is back in review: the review of PR ' + number(task.pr) + ' says merge.');
+  }
   if (d.act === 'wait' && reviews.selfReviewOverdue(channel, task.pr, pr.headRefOid)) {
     handOver(channel, task, rec, 'Its Dev has not run the code-review on its own diff in ' + Math.round(selfReview.HAND_OVER_MS / 60000) + ' minutes since the PR\'s head ' + pr.headRefOid.slice(0, 7) + ', so no review of PR ' + number(task.pr) + ' starts. Ask it to run mattpocock-skills:code-review. The task comes back by itself once it does.', 'no-self-review', pr.headRefOid);
     return;
