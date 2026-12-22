@@ -10,6 +10,7 @@
 //      answered a fix review with a description edit or a marked reply and no push (reviews.oweAnswer; the PR's lastEditedAt, read with gh api graphql because gh pr view has no such field
 //      and the Dev's marked comments are read only for a PR whose last verdict is fix at its head and whose Dev is idle), or tells the Dev again once and then hands the PR to
 //      the person (Needs you, relay/stuck.ts).
+//      A silent Dev whose transcript or screen shows its turn ended is marked idle and its task goes back (silent-ended).
 //   3. An action logs a jam by 'the relay' (relay/jams.ts), so the Metrics page counts it as fixed by the relay. A row
 //      that is not safe, a protected file or a Dev at a question, is only listed on Needs you, as today, and the item
 //      goes when the cause does.
@@ -36,6 +37,8 @@ import * as stuck from './stuck.ts';
 import * as config from './config.ts';
 import * as gh from './gh.ts';
 import * as prComments from './pr-comments.ts';
+import * as turnEnded from './turn-ended.ts';
+import * as seatSteps from './seat-steps.ts';
 import { oneLine } from './clean.ts';
 
 const FILE = state.file('mechanic.json', 'RELAY_MECHANIC_FILE');
@@ -90,8 +93,10 @@ async function factsOf(channel, task, now) {
     review: reviews.stateOf(channel, task.pr), verdict, files: null, own: setupFiles.ownRepo(task.repo), leadMerges: false,
   }) : null;
   const answer = pr.state === 'OPEN' && dev && lv.state === 'idle' && verdict && verdict.kind === 'fix' && verdict.commit === head ? await answerOf(channel, task, pr) : null;
+  const silent = task.state === 'waiting_on_you' && !!dev && lv.state === 'stuck' && lv.cause === 'silent';
   return {
     answer,
+    turnEnded: silent && turnEnded.endedOf(seatSteps.fileOf(dev.cwd, dev.sessionId, process.env.CLAUDE_CONFIG_DIR), String(dev.shown || '').replace(/\s+/g, '')),
     task: { state: task.state, handedReason: autopilot.handedReasonFor(channel, task) },
     pr, ci, verdict,
     review: { owesFirst: reviews.owesFirst(channel, task.pr), running: !!(reviews.stateOf(channel, task.pr) || {}).running },
@@ -160,6 +165,12 @@ async function act(channel, task, move, f) {
   if (move.act === 'to-in-review') {
     tasks.setState(channel, task, 'in_review', BY, 'The relay: ' + move.why + ' Autopilot merges it from review.');
     return true;
+  }
+  if (move.act === 'mark-idle') {
+    const dev = terminal.find(channel, task.owner && task.owner.terminal);
+    if (!dev || task.state !== 'waiting_on_you') return false;
+    terminal.markIdle(dev);
+    return autopilot.backFromSilent(channel, task, move.why);
   }
   if (move.act === 'bring-back') return autopilot.bringBackHanded(channel, task)[0] < 400;
   if (move.act === 'lift-hold') return autopilot.decideFix(channel, task, BY)[0] === 200;
