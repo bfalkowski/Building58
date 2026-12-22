@@ -142,11 +142,39 @@ jobs:
       - run: docker build -t building58:local .
       - run: sh docker/smoke.sh building58:local
 
+  # Each unit test file a pull request adds, changes or renames passes on the pull request's code and fails on
+  # the merge base's code with the file laid over it (relay/test-controls.ts, tickets 1414 and 1745). On the head it
+  # runs each such file 5 times, and 10 times when the title starts with "Flaky"; one failed run fails the file.
+  # A file that passes on the old code too is reported by name, unless the body has a line "control: none,
+  # because <reason>". Browser test files are listed, not run. It checks out the pull request's own head, so the
+  # merge base is the one the Dev branched from. The title and body go in through the environment, never into the
+  # script text. Only a pull request runs it.
+  controls:
+    name: test controls
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: install bun
+        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+      - run: bun install --frozen-lockfile
+      - name: positive and negative controls, and repeats
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: bun relay/test-controls.ts --base "$BASE" --head "$HEAD"
+
   # The check branch protection requires. It passes when every job above passed or was skipped
   # because the change cannot reach it, and fails when any of them failed or was cancelled.
   pipeline:
     name: pipeline
-    needs: [changes, tests, browser, container]
+    needs: [changes, tests, browser, container, controls]
     if: always()
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
