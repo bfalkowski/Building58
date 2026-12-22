@@ -29,7 +29,7 @@
 //   trusted(top, { lead, approved }) -> whether the commands of the repo at top may run for this start
 //   read(top) -> { found: false } | { found: true, setup, cleanup, copy, problem }
 //   copyFiles(top, folder, list) -> { copied: [path], refused: [{ path, why }] }
-//   run(command, folder, { timeoutMs }) -> { ok, timedOut, output }, output is the last lines, cleaned, a line the secret check flags left out
+//   run(command, folder, { timeoutMs }) -> { ok, timedOut, output }, the command's stderr goes to its stdout, so the lines keep the order it wrote them (two pipes read apart lost it, T-1855), output is the last lines, cleaned, a line the secret check flags left out
 //   setUp(top, folder, { timeoutMs }) -> { ran: false } | { ran: true, ok, timedOut, output, copied, refused }
 import fs from 'fs';
 import path from 'path';
@@ -121,7 +121,7 @@ async function copyFiles(top, folder, list) {
 function run(command, folder, options?) {
   const limit = (options && options.timeoutMs) || timeoutMs();
   return new Promise<{ ok: boolean; timedOut: boolean; output: string }>((resolve) => {
-    const launch = sessionUser.launch(['sh', '-c', command], sessionEnv.build(process.env, {}));
+    const launch = sessionUser.launch(['sh', '-c', 'exec 2>&1\n' + command], sessionEnv.build(process.env, {}));
     let out = '', timedOut = false, done = false;
     const finish = (ok, extra) => {
       if (done) return;
