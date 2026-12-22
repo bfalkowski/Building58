@@ -7,6 +7,7 @@
 //   bun relay/office-hook.ts --settings    print the hook settings to add by hand
 //   bun relay/office-hook.ts --install     add them to ~/.claude/settings.json (keeps a backup)
 //   bun relay/office-hook.ts --uninstall   take them out again
+// The relay, on start, also takes out any global hook that runs an office-hook.js that is no longer on disk.
 //
 // The settings run the hook with the full path of the bun that wrote them (process.execPath), since
 // Claude Code may run hooks with a PATH that has no bun on it. Started on Node, --settings and --install
@@ -89,7 +90,7 @@ const MARK = 'office-hook.ts';
 const SETTINGS = path.join(os.homedir(), '.claude', 'settings.json');
 
 if (import.meta.main) main();
-export { onMainCommit, hookSettings, hooksInstalled, hookCheckout, projectOf, summarize, pushedIn, prMade, editedTo };
+export { dropStaleHooks, onMainCommit, hookSettings, hooksInstalled, hookCheckout, projectOf, summarize, pushedIn, prMade, editedTo };
 
 function main() {
   const arg = process.argv.slice(2).find((a) => ['--settings', '--install', '--uninstall', '--help', '-h'].includes(a)) || '';
@@ -429,6 +430,25 @@ function strip(s) {
     if (!s.hooks[e].length) delete s.hooks[e];
   }
   if (s.hooks && !Object.keys(s.hooks).length) delete s.hooks;
+  return removed;
+}
+function dropStaleHooks() {
+  let s;
+  try { s = JSON.parse(fs.readFileSync(SETTINGS, 'utf8')); } catch (e) { return 0; }
+  let removed = 0;
+  const gone = (h) => {
+    const m = String((h && h.command) || '').match(/(\/[^\s'"]*office-hook\.js)/);
+    return !!m && !fs.existsSync(m[1]);
+  };
+  for (const e of Object.keys((s && s.hooks) || {})) {
+    if (!Array.isArray(s.hooks[e])) continue;
+    s.hooks[e] = s.hooks[e].map((m) => Object.assign({}, m, { hooks: (Array.isArray(m && m.hooks) ? m.hooks : []).filter((h) => { const stale = gone(h); if (stale) removed++; return !stale; }) }))
+      .filter((m) => m.hooks.length);
+    if (!s.hooks[e].length) delete s.hooks[e];
+  }
+  if (!removed) return 0;
+  if (!Object.keys(s.hooks).length) delete s.hooks;
+  writeSettings(s, 'Took ' + removed + ' hooks for a missing office-hook.js out of');
   return removed;
 }
 function install() {
