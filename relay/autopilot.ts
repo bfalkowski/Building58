@@ -20,6 +20,8 @@
 //      checkout that is not pushed goes to the person. A PR handed over only because it changes a file
 //      only a person merges is still read at each look (follow): its reason follows its review, CI and
 //      GitHub, and says ready for your merge when the same merge test passes. It is never merged here.
+//      A task whose branch, or its branch plus -workflow, holds a workflow commit GitHub lacks is not marked done when
+//      its PR merges (markDone, relay/workflow-push.ts): its ticket stays open until GitHub has it or a person says not needed.
 //      Commits not pushed wait RELAY_LEFT_OUT_MS (5 minutes) from the first look that saw them before the
 //      hand-over, unless they change a workflow file (leftOutStep in relay/autopilot-plan.ts). A task handed over
 //      for them returns to in_review at the first look that finds the PR's head holding them (handBackWhenPushed),
@@ -544,6 +546,7 @@ async function look(channel) {
   const owedFirst = (t) => (t.bringBack ? t.bringBack.at : Infinity);
   for (const task of tasks.list(channel).filter((t) => t.pr && !mineTask(t) && t.state !== 'done' && t.state !== 'waiting_on_you' && !held(channel, t))) await lookAtPersons(channel, task);
   for (const r of mainRevert.opened(channel)) await lookAtRevert(channel, r);
+  await workflowPush.sweep(channel).catch((e) => console.error('Could not sweep for workflow commits GitHub lacks: ' + e.message));
   const withPr = tasks.list(channel).filter((t) => t.pr && mineTask(t) && t.state !== 'done');
   for (const task of plan.lookOrder(withPr, await tickets.listAll(channel).catch(() => []), owedFirst)) {
     if (task.state === 'waiting_on_you') await handBackWhenClear(channel, task);
@@ -1019,6 +1022,7 @@ async function whileQueued(channel, task, rec, pr) {
   return pr.state !== 'CLOSED';
 }
 function markDone(channel, task) {
+  if (workflowPush.waits(channel, task.id)) return;
   tasks.noteMerged(task);
   const run = track(channel, task), rec = task.pr && chOf(channel).prs[task.pr];
   if (run && runs.merged(run, Date.now(), rec && rec.mergedHead ? BY : 'you')) save();

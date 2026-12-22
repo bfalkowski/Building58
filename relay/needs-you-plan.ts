@@ -169,7 +169,7 @@ function reviewedLine(t, dev, item) {
 
 function workflowItem(t, item, onPr) {
   const w = t.workflowPush, n = w.commits.length;
-  const line = 'Push this as you: ' + nameOf(t) + onPr + ' has ' + n + (n === 1 ? ' commit' : ' commits') + ' on ' + oneLine(w.branch, 120) + ' that GitHub does not have, because GitHub refuses the room\'s App a push of a workflow file. On your own computer, run ' + oneLine(w.command, 400) + '. This line clears when GitHub has the commit.';
+  const line = 'Push this as you: ' + nameOf(t) + onPr + ' has ' + n + (n === 1 ? ' commit' : ' commits') + ' on ' + oneLine(w.branch, 120) + ' that GitHub does not have, because GitHub refuses the room\'s App a push of a workflow file. On your own computer, run ' + oneLine(w.command, 400) + '. This line clears when GitHub has the commit.' + (t.prMerged ? ' The PR is merged, but the task and its ticket stay open until then, or until you say it is not needed.' : '');
   return Object.assign(item('workflow-push', line, t.pr ? { url: t.pr } : { ticket: t.ticket || t.id }), { branch: oneLine(w.branch, 120), commits: w.commits.map((c) => ({ sha: oneLine(c.sha, 12), subject: oneLine(c.subject, 200) })), files: w.files.map((f) => ({ file: oneLine(f.file, 200), diff: keepLines(f.diff, DIFF_LIMIT) })), command: oneLine(w.command, 400) });
 }
 
@@ -188,10 +188,10 @@ function taskItem(t, dev) {
   const pr = t.pr || null;
   const item = (kind, line, link) => ({ kind, who, terminal: dev ? dev.terminal : null, task: t.id, ticket: t.ticket || null, pr, line, link });
   const onPr = pr ? ' (' + nameOf(t) + ')' : '';
-  if (pr && t.prMerged) return item('merged', 'PR ' + numberOf(pr) + onPr + ' merged on GitHub. Move its task to Done.', { url: pr, done: t.id });
   if (pr && t.prClosed) return item('closed', 'PR ' + numberOf(pr) + onPr + ' was closed on GitHub without a merge. Look at it. This line stays until the PR is reopened, its task gets a new PR, or its task is Done.', { url: pr });
   if (t.setupFailed) return setupItem(t, item);
   if (t.workflowPush) return workflowItem(t, item, onPr);
+  if (pr && t.prMerged) return item('merged', 'PR ' + numberOf(pr) + onPr + ' merged on GitHub. Move its task to Done.', { url: pr, done: t.id });
   if (pr && t.prOpen !== false && t.pushRefused && !(t.handedOver && t.devSaysBug)) return item('push-refused', 'Look at PR ' + numberOf(pr) + onPr + ': the push hold refused its Dev\'s push. ' + oneLine(t.pushRefused.why, 300) + ' Press Fix it to lift the hold, so its Dev can push and a follow-up review checks it.', { url: pr, fix: t.id });
   if (t.handedOver && pr && t.prOpen !== false && t.reviewedSince) return reviewedLine(t, dev, item);
   if (t.handedOver && pr && t.prOpen !== false && t.outOfReviews) return item('handed-over', 'Decide on PR ' + numberOf(pr) + onPr + ': ' + oneLine(t.handedOver, 300), t.repo ? { url: pr, review: { pr, from: t.repo } } : { url: pr });
