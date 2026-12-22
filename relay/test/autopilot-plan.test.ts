@@ -451,3 +451,14 @@ test('waitFrom reads the hand-over reason and time from the PR record, else from
   assert.strictEqual(plan.waitFrom(rec, null, { handed: { at: '2026-12-21T09:00:00.000Z' } }), null);
   assert.strictEqual(plan.waitFrom(undefined, null, null), null);
 });
+
+test('a merge verdict on a task at changes_requested moves it to in_review; a fix verdict and a protected file do not', () => {
+  const cr = { state: 'changes_requested' };
+  const step = (v, files?) => forPr(pr(), files === undefined ? FILES : files, v, 1, 2);
+  assert.strictEqual(plan.movesToReview(cr, step(merge)), true);
+  assert.strictEqual(plan.movesToReview(cr, forPr(pr({ mergeStateStatus: 'BEHIND' }), FILES, merge, 1, 2)), true);
+  assert.strictEqual(plan.movesToReview(cr, step({ ...merge, kind: 'fix' })), false);
+  assert.strictEqual(plan.movesToReview(cr, step(merge, ['CLAUDE.md'])), false);
+  assert.strictEqual(plan.movesToReview(cr, forPr(pr({ statusCheckRollup: [] }), FILES, merge, 1, 2)), false);
+  assert.strictEqual(plan.movesToReview({ state: 'in_review' }, step(merge)), false);
+});
