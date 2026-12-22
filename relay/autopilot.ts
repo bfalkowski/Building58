@@ -21,6 +21,8 @@
 //      checkout that is not pushed goes to the person. A PR handed over only because it changes a file
 //      only a person merges is still read at each look (follow): its reason follows its review, CI and
 //      GitHub, and says ready for your merge when the same merge test passes. It is never merged here.
+//      A task whose branch, or its branch plus -workflow, holds a workflow commit GitHub lacks is not marked done when
+//      its PR merges (markDone, relay/workflow-push.ts): its ticket stays open until GitHub has it or a person says not needed.
 //      Commits not pushed wait RELAY_LEFT_OUT_MS (5 minutes) from the first look that saw them before the
 //      hand-over, unless they change a workflow file (leftOutStep in relay/autopilot-plan.ts). A task handed over
 //      for them returns to in_review at the first look that finds the PR's head holding them (handBackWhenPushed),
@@ -40,7 +42,8 @@
 //      goes to that Dev first, and no new ticket starts on it.
 //   1a. While a review that was just posted is being read (judgePost), its verdict is not yet counted, so the look before it
 //      would take the last counted verdict, of an older commit, for the latest and hand a newer commit to the person. A look
-//      in that time waits instead (mergeTest).
+//      in that time waits instead (mergeTest). The PR it read can be older than that verdict, so before it hands a PR to the person for
+//      commits after a merge review it reads the PR again (headMoved), and waits for the next look when the head moved. A read that fails does not hold the hand-over back.
 //   1b. A verdict saved after its review was posted is linked at once (giveVerdict). A verdict still unposted after 5 minutes
 //      (RELAY_AUTOPILOT_LATE_MS), in a room where Autopilot is on and on a PR whose task is not done, is looked for on GitHub every 3 minutes and linked when its review is there (findPost).
 //   1c. While the newest push run on a PR's base failed (relay/main-ci.ts), it merges there only a PR whose ticket fixes the red (relay/main-red-plan.ts
@@ -544,6 +547,7 @@ async function look(channel) {
   const owedFirst = (t) => (t.bringBack ? t.bringBack.at : Infinity);
   for (const task of tasks.list(channel).filter((t) => t.pr && !mineTask(t) && t.state !== 'done' && t.state !== 'waiting_on_you' && !held(channel, t))) await lookAtPersons(channel, task);
   for (const r of mainRevert.opened(channel)) await lookAtRevert(channel, r);
+  await workflowPush.sweep(channel).catch((e) => console.error('Could not sweep for workflow commits GitHub lacks: ' + e.message));
   const withPr = tasks.list(channel).filter((t) => t.pr && mineTask(t) && t.state !== 'done');
   for (const task of plan.lookOrder(withPr, await tickets.listAll(channel).catch(() => []), owedFirst)) {
     if (task.state === 'waiting_on_you') await handBackWhenClear(channel, task);
@@ -562,6 +566,10 @@ async function readPr(task, rec) {
     try { files = await ghDoor.files(task.pr, pr.headRefOid, task.repo); } catch (e) { rec.why = 'Could not list the PR\'s files: ' + e.message; return null; }
   }
   return { pr, files };
+}
+async function headMoved(task, seen) {
+  const now = await ghDoor.pr(task.pr, task.repo, { fresh: true }).catch(() => null);
+  return !!now && now.headRefOid !== seen.headRefOid;
 }
 const JUDGING = 'Checking the review that was just posted.';
 const judging = (rec) => rec.verdicts.some((x) => !x.posted && checking.has(x.sessionId));
@@ -707,6 +715,7 @@ async function lookAt(channel, task) {
     handOver(channel, task, rec, 'Its Dev has not run the code-review on its own diff in ' + Math.round(selfReview.HAND_OVER_MS / 60000) + ' minutes since the PR\'s head ' + pr.headRefOid.slice(0, 7) + ', so no review of PR ' + number(task.pr) + ' starts. Ask it to run mattpocock-skills:code-review. The task comes back by itself once it does.', 'no-self-review', pr.headRefOid);
     return;
   }
+  if (d.act === 'person' && d.cond === 'review-not-on-head' && await headMoved(task, pr)) { rec.act = 'wait'; rec.why = 'The PR\'s head moved while Autopilot looked, so it looks again.'; save(); return; }
   d = plan.newsBack(d, { devGone: !dev || dev.exited, news: !!(task.reviews && task.reviews.pending) });
   rec.why = d.why; rec.act = d.act;
   if (task.needsDev && d.act !== 'bring-back') { delete task.needsDev; tasks.save(); }
@@ -1018,6 +1027,7 @@ async function whileQueued(channel, task, rec, pr) {
   return pr.state !== 'CLOSED';
 }
 function markDone(channel, task) {
+  if (workflowPush.waits(channel, task.id)) return;
   tasks.noteMerged(task);
   const run = track(channel, task), rec = task.pr && chOf(channel).prs[task.pr];
   if (run && runs.merged(run, Date.now(), rec && rec.mergedHead ? BY : 'you')) save();
