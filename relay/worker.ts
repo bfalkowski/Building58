@@ -505,6 +505,7 @@ server.listen(PORT, HOST, async () => {
     try { const n = hook.dropStaleHooks(); if (n) log('Took ' + n + ' stale office-hook.js hooks out of the global Claude settings.'); } catch (e) { log('Could not clean the global hook settings: ' + e.message); }
     replayHooks(hookQueue.take(stateDir()).concat(earlyHooks.splice(0)).sort((a, b) => a.event.at - b.event.at));
     setTimeout(() => replayHooks(hookQueue.take(stateDir())), 3000).unref();
+    hookQueue.watch(stateDir(), () => replayHooks(hookQueue.take(stateDir())));
     office.stuck.begin();
     office.stuckWatch.begin();
     office.githubPass.begin();
