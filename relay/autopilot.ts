@@ -422,6 +422,26 @@ hooks.prHolds((channel, task, url) => {
   const v = rec.verdicts.filter((x) => postOf(channel, x)).pop();
   handOver(channel, task, rec, 'Its Dev says a finding the review marked non-blocking is a bug: ' + url, 'dev-says-bug', v ? v.commit : null);
 });
+hooks.prNamed((channel, task, words) => {
+  if (!mineTask(task) || task.state === 'done' || !task.pr || !words.length) return;
+  const rec = recOf(channel, task.pr);
+  rec.named = [...new Set((rec.named || []).concat(words))].slice(-40);
+  save();
+  liftNamed(channel, task);
+});
+function liftNamed(channel, task) {
+  const rec = task.pr && store[channel] && store[channel].prs[task.pr];
+  if (!rec || !rec.named || !rec.named.length || task.state === 'done') return;
+  const v = postedOf(rec).slice(-1)[0];
+  if (!v || v.kind !== 'merge' || !v.commit || !pushHold.held(task)) return;
+  const got = pushHold.refusalsOf(task), last = got.list[got.list.length - 1];
+  if (!last || last.allowed || !last.tip) return;
+  const sha = pushHold.namedFix(task, rec.named, v.commit, last.tip);
+  if (!sha) return;
+  rec.named = [];
+  const [status] = decideFix(channel, task, RELAY);
+  if (status === 200) tasks.record(task, { type: 'note', note: 'Its Dev named ' + sha.slice(0, 7) + ' as a fix in a reply on the PR, so the push hold is lifted for it and a follow-up review reads it.' });
+}
 hooks.prUnlisted((channel, task, why) => {
   if (!mineTask(task) || task.state === 'done' || !task.pr) return;
   const rec = recOf(channel, task.pr);
@@ -1427,6 +1447,7 @@ function logRefusals() {
   for (const channel of tasks.channels()) {
     for (const task of tasks.list(channel)) {
       if (!task.pr || !task.worktree || task.state === 'done') continue;
+      try { liftNamed(channel, task); } catch (e) { if (ctx) ctx.log('Could not lift the push hold of ' + task.worktree + ': ' + e.message); }
       let got;
       try { got = pushHold.refusalsOf(task); } catch (e) { continue; }
       if (got.list.length <= got.seen) continue;
@@ -1460,7 +1481,9 @@ function refusedOf(task, v) {
   let got;
   try { got = pushHold.refusalsOf(task); } catch (e) { return null; }
   const last = got.list[got.list.length - 1];
-  return last && !last.allowed ? { at: last.at, why: last.why } : null;
+  if (!last || last.allowed) return null;
+  const since = last.tip ? pushHold.statOf(task, v.commit, last.tip) : null;
+  return { at: last.at, why: last.why, commits: since ? since.commits : [], stat: since ? since.stat : '' };
 }
 
 function handedReasonFor(channel, task) {

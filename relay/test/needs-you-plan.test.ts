@@ -314,6 +314,8 @@ test('a push the push hold refused: look at the PR, with a Fix it that lifts the
   assert.strictEqual(item.kind, 'push-refused');
   assert.deepStrictEqual(item.link, { url: PR, fix: 'k1' });
   assert.match(item.line, /^Look at PR #12 \(T-5\): the push hold refused its Dev's push\. commit 1234567 changes a\.txt, which the merge did not change\. Press Fix it to lift the hold/);
+  const shown = listOf({ seats: [], tasks: [Object.assign({}, refused, { pushRefused: { why: 'x.', commits: ['0e84d8c'], stat: '1 file changed, 2 insertions(+)' } })] })[0];
+  assert.match(shown.line, /Waiting to push: 0e84d8c \(1 file changed, 2 insertions\(\+\)\)\. Press Fix it/);
   assert.deepStrictEqual(listOf({ seats: [], tasks: [Object.assign({}, refused, { prOpen: false })] }).filter((i) => i.kind === 'push-refused'), [], 'a closed PR has no push to fix');
   assert.deepStrictEqual(listOf({ seats: [], tasks: [Object.assign({}, refused, { pushRefused: null, handedOver: null, state: 'in_review' })] }), []);
 });
