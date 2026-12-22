@@ -6,6 +6,7 @@
 // With RELAY_TEST_SETTLED=1 each tick, on or off and even one that ends in an error, ends by printing SETTLED tick:autopilot (relay/settled.ts), so a test waits for a tick and does not poll.
 //
 // While it is on, every RELAY_AUTOPILOT_TICK_MS (20 seconds):
+//   0a. A task at changes_requested whose step is merge or update (a merge verdict at the head, green CI) goes to in_review at once (plan.movesToReview), so the mechanic's waits-on-state row has nothing to do.
 //   0. A task the person started gets only its Dev back, for a fix or a conflict (lookAtPersons), never a merge or a move.
 //   0b. The revert PR of a red main (relay/main-revert.ts, the PR in main-revert.json) has no task and no Dev. lookAtRevert asks
 //      for its review (reviews.startAny) and merges it while its base is red, when relay/main-revert-plan.ts mergeStep says
@@ -20,6 +21,8 @@
 //      checkout that is not pushed goes to the person. A PR handed over only because it changes a file
 //      only a person merges is still read at each look (follow): its reason follows its review, CI and
 //      GitHub, and says ready for your merge when the same merge test passes. It is never merged here.
+//      A task whose branch, or its branch plus -workflow, holds a workflow commit GitHub lacks is not marked done when
+//      its PR merges (markDone, relay/workflow-push.ts): its ticket stays open until GitHub has it or a person says not needed.
 //      Commits not pushed wait RELAY_LEFT_OUT_MS (5 minutes) from the first look that saw them before the
 //      hand-over, unless they change a workflow file (leftOutStep in relay/autopilot-plan.ts). A task handed over
 //      for them returns to in_review at the first look that finds the PR's head holding them (handBackWhenPushed),
@@ -544,6 +547,7 @@ async function look(channel) {
   const owedFirst = (t) => (t.bringBack ? t.bringBack.at : Infinity);
   for (const task of tasks.list(channel).filter((t) => t.pr && !mineTask(t) && t.state !== 'done' && t.state !== 'waiting_on_you' && !held(channel, t))) await lookAtPersons(channel, task);
   for (const r of mainRevert.opened(channel)) await lookAtRevert(channel, r);
+  await workflowPush.sweep(channel).catch((e) => console.error('Could not sweep for workflow commits GitHub lacks: ' + e.message));
   const withPr = tasks.list(channel).filter((t) => t.pr && mineTask(t) && t.state !== 'done');
   for (const task of plan.lookOrder(withPr, await tickets.listAll(channel).catch(() => []), owedFirst)) {
     if (task.state === 'waiting_on_you') await handBackWhenClear(channel, task);
@@ -703,6 +707,10 @@ async function lookAt(channel, task) {
   }
   if (d.cond === 'ci-pending' && rec.updatedHead === pr.headRefOid) d = { ...d, why: 'Waiting for CI on the update with ' + plan.baseOf(task) + '.' };
   releaseUpdateTurn(channel, task, d);
+  if (plan.movesToReview(task, d)) {
+    tasks.setState(channel, task, 'in_review', BY, 'Autopilot: the review of ' + pr.headRefOid.slice(0, 7) + ' says merge, CI is green and GitHub can merge it, so the task is back in review.');
+    note(channel, (task.ticket || 'Task ' + task.id) + ' is back in review: the review of PR ' + number(task.pr) + ' says merge.');
+  }
   if (d.act === 'wait' && reviews.selfReviewOverdue(channel, task.pr, pr.headRefOid)) {
     handOver(channel, task, rec, 'Its Dev has not run the code-review on its own diff in ' + Math.round(selfReview.HAND_OVER_MS / 60000) + ' minutes since the PR\'s head ' + pr.headRefOid.slice(0, 7) + ', so no review of PR ' + number(task.pr) + ' starts. Ask it to run mattpocock-skills:code-review. The task comes back by itself once it does.', 'no-self-review', pr.headRefOid);
     return;
@@ -1019,6 +1027,7 @@ async function whileQueued(channel, task, rec, pr) {
   return pr.state !== 'CLOSED';
 }
 function markDone(channel, task) {
+  if (workflowPush.waits(channel, task.id)) return;
   tasks.noteMerged(task);
   const run = track(channel, task), rec = task.pr && chOf(channel).prs[task.pr];
   if (run && runs.merged(run, Date.now(), rec && rec.mergedHead ? BY : 'you')) save();
