@@ -1469,6 +1469,11 @@ function handedReasonFor(channel, task) {
   return handedReasonOf(rec) || 'unknown';
 }
 
+function waitReasonOf(channel, task) {
+  const rec = task.pr && chOf(channel).prs[task.pr];
+  return plan.waitFrom(rec, rec && rec.handedOver ? handedReasonFor(channel, task) : null, runOf(channel, task));
+}
+
 const LEAD_KEEPS = 'stop a session the Floor calls safe to stop, move a task to Done once its PR has merged, and ask the relay to review a task\'s PR';
 function leadRefusal(channel, to, merged, command?) {
   if (command) return config.get('leadUnstick') ? null : [403, { ok: false, error: 'forbidden', message: failuresModule.NOT_ON + ' Until then ' + command + ' is the person\'s.' }];
@@ -1538,4 +1543,4 @@ async function wouldMerge(channel) {
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
