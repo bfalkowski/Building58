@@ -273,7 +273,9 @@ async function setupHeld(bases, to, ctx) {
   const held = new Set<string>();
   for (const a of [...new Set<string>(bases.filter(Boolean))]) {
     if (a === to) continue;
-    const files = setupFiles.touches(await tasks.git(DIR, ['diff', '--name-only', a, to]).then((out) => out.split('\n').filter(Boolean), () => ['?'])) as string[];
+    const names = await tasks.git(DIR, ['diff', '--name-only', a, to]).then((out) => out.split('\n').filter(Boolean), () => null);
+    if (!names) { held.add('the files of ' + a.slice(0, 7) + '..' + to.slice(0, 7) + ', which git could not list'); continue; }
+    const files = setupFiles.touches(names) as string[];
     if (!files.length) continue;
     const verdict = await setupApproval.judge(DIR, a, to, files);
     for (const f of verdict.held) held.add(f);
