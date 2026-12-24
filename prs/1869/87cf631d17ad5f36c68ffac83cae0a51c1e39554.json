@@ -1,0 +1,138 @@
+{
+  "exhibit_version": "0.2.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "6719e6a95cc025d0232fe6bbc658d896b1de6e654d776f3b64039e8f1169640a"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 1869,
+  "base": "01faa721df1c111cb17b1fe5a3abb5f3167a3350",
+  "head": "87cf631d17ad5f36c68ffac83cae0a51c1e39554",
+  "classification": {
+    "kinds": [
+      "code",
+      "needs-you",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code",
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 2700,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 2701,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "failed_on_head": []
+      },
+      "author": "builder",
+      "duration_ms": 1247907
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "failing-before",
+      "params": {},
+      "kinds": [
+        "needs-you"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/workflow-push.test.ts"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/workflow-push.test.ts > a workflow commit on the task's -workflow branch that GitHub lacks keeps the task open after its PR merges, and a task with none does not",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/workflow-push.test.ts > a commit the Dev amends after the refusal refreshes the item, and the item clears once the new commit is on GitHub",
+          "relay/test/workflow-push.test.ts > a failed Dev command with the refusal text makes a Push this as you item, and the task waits on the person",
+          "relay/test/workflow-push.test.ts > a task with an open item gets no stall hand-over, and Autopilot says it waits on the person",
+          "relay/test/workflow-push.test.ts > an open item is kept across a relay restart",
+          "relay/test/workflow-push.test.ts > the Lead's look says the person pushes the workflow file, and what the task waits on",
+          "relay/test/workflow-push.test.ts > the hook and the relay match the same refusal text",
+          "relay/test/workflow-push.test.ts > the hook marks a refused push, in a failed command or a push that printed the refusal",
+          "relay/test/workflow-push.test.ts > the item clears and a workflows-push jam is logged when the branch on GitHub reaches the commit"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1239857
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]ts$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 101
+    }
+  ],
+  "verdict": "meets_policy",
+  "gaps": [],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 3,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-24T10:32:44.815Z"
+}
