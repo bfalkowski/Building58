@@ -11,9 +11,10 @@
 //   alone) and low; every other kind is normal. relay/needs-you.ts puts it on each item as severity.
 //   writeLine(write) -> the line for one GitHub write that failed, which the ticket's card shows too
 //
-// A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing },
+// A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing, noFirstHook },
 // where live and cause come from relay/liveness.ts, screen is 'menu' or 'trust' when a question is on its screen (a menu
 // only once it has been open 5 minutes, and then menu is { text, choices } as the screen shows them, relay/known-prompts.ts),
+// noFirstHook says it has sent no hook since it started, for 5 minutes (relay/first-hook.ts),
 // spoke says a turn of it has begun, fresh says it started under a minute ago with no turn yet, and continuing
 // says the relay still has a continue prompt for it after a restart cut its turn short (relay/sessions.ts).
 // A task is one started ticket: { id, copies, ticket, title, state, pr, prOpen, prMerged, prClosed, owner, note, reviewRuns, pipelineWaits,
@@ -149,6 +150,7 @@ function seatItem(s, t) {
     return item('question', 'Answer the question on the screen of ' + who + (text || choices.length ? ': ' + [text, choices.length ? 'Choices: ' + choices.join(' | ') : ''].filter(Boolean).join(' ') : '.'));
   }
   if (s.live === 'stuck' && s.cause === 'told') return item('stuck', 'Open the session of ' + who + ': the relay told it something and it did not start' + (s.stuckWhy ? ', ' + oneLine(s.stuckWhy, 160) : '') + '.');
+  if (s.noFirstHook) return item('stuck', 'Open the session of ' + who + ': a session is stuck before its first turn. It has sent no hook since it started. This line clears at its first hook.');
   const job = (s.stuckJobs || [])[0];
   if (job) return item('stuck-job', 'End the stuck job of ' + who + ': ' + oneLine(job.command, 120) + ', quiet for ' + Math.max(0, Math.floor(Number(job.minutes) || 0)) + ' min, with no CPU and no new output. Press End it. The session runs on.', { endJob: job.pid });
   if (s.role === 'PM' && s.live === 'idle' && s.pmIdle) return item('prompt', 'Talk to ' + who + ' or stop it: the PM is idle and no ticket waits in Triage or Ready.');

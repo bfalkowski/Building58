@@ -41,6 +41,7 @@
 // the last pull held so, for Needs you, until the relay runs that commit or the person presses Update.
 import { execFileSync } from 'child_process';
 import path from 'path';
+import { noFirstHook } from './first-hook.ts';
 import { batchSsh } from './ref-mend.ts';
 import * as checkouts from './checkouts.ts';
 import { RESTART } from './supervisor.ts';
@@ -115,7 +116,8 @@ function whoIsBusy() {
   const out = refreshing.concat(terminal.everyone().filter((t) => !t.refresh).map((t) => {
     const why = t.typingFirst ? 'the relay is typing its first prompt' : t.state === 'working' ? 'in a turn' : t.state === 'waiting' ? (answered(t) ? 'answered its question, so it is in a turn' : null)
       : Date.now() - (t.lastEnterAt || 0) < ENTER_COUNTS ? 'just sent a prompt' : t.drafting ? 'has text in its prompt'
-        : t.spoke && !t.hooked ? 'no hooks reach the relay from it, so it may be in a turn' : null;
+        : noFirstHook(t, Date.now()) ? 'stuck before its first turn: it has sent no hook since it started'
+          : t.spoke && !t.hooked ? 'no hooks reach the relay from it, so it may be in a turn' : null;
     return why && { terminal: t.id, title: t.title || path.basename(t.cwd), why };
   }).filter(Boolean));
   for (const t of terminal.everyone()) if (t.posted && !out.some((w) => w.terminal === t.id)) out.push({ terminal: t.id, title: t.title || 'A reviewer', why: 'has posted its review and is about to leave' });
