@@ -970,6 +970,16 @@ function restartStalled(channel, task, rec, reason) {
   task.bringBack = Object.assign(task.bringBack || { at: Date.now() }, { why: out.message, error: out.error }); tasks.save();
   return true;
 }
+const restartsLeft = (channel, task) => { const rec = task.pr && chOf(channel).prs[task.pr]; return !!rec && devGone.step({ pr: true, commits: null, dirty: null, restarts: rec.devRestarts || [] }).act === 'bring-back'; };
+function restartHanded(channel, task, why) {
+  const rec = task.pr && chOf(channel).prs[task.pr];
+  if (!rec || task.state !== 'waiting_on_you' || handedReasonFor(channel, task) !== 'stalled' || !restartsLeft(channel, task)) return [409, { ok: false, error: 'not_handed', message: 'This task was not handed over as stalled with its Dev gone and restarts left.' }];
+  const out = tasks.resume(channel, task, {}, ctx, RELAY);
+  if (out[0] >= 400) return out;
+  restarted(channel, task, rec, why);
+  giveBack(channel, task, rec, 'its Dev was gone and nothing moved, so its Dev was brought back');
+  return [200, { ok: true }];
+}
 const NEWS_BACKS = 3;
 function bringBackHanded(channel, task) {
   const rec = task.pr && chOf(channel).prs[task.pr];
@@ -1584,4 +1594,4 @@ async function wouldMerge(channel) {
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
