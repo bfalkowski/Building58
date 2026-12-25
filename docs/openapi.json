@@ -1611,7 +1611,7 @@
           "Jams"
         ],
         "summary": "List jams",
-        "description": "Only with the relay key, and only from the room page on this computer: a session's token gets 403 person_only. ?range=1d|7d|30d (7d by default, anything else is 400 bad_param) lists the jams logged in the range, oldest first, each with at (when it was logged), kind, ticket, pr, since, fix and by, and, when not the defaults, outcome, blocked and worker (which relay worker fixed it, for a jam by the relay: mechanic, autopilot, flake or prompt), and kinds gives each kind's name. See The jam log.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
+        "description": "Only with the relay key, and only from the room page on this computer: a session's token gets 403 person_only. ?range=1d|7d|30d (7d by default, anything else is 400 bad_param) lists the jams logged in the range, oldest first, each with at (when it was logged), kind, ticket, pr, since, fix and by, and, when not the defaults, outcome, blocked and worker (which relay worker fixed it, for a jam by the relay: mechanic, autopilot, flake or prompt), and kinds gives each kind's name. See The jam log. A jam of a kind marked fixed (see setJamKind) also has cameBack: true.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
         "operationId": "listJams",
         "x-tokens": [
           "the manager"
@@ -1623,6 +1623,92 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/JamList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ]
+      }
+    },
+    "/channels/{channel}/jams/kinds": {
+      "post": {
+        "tags": [
+          "Jams"
+        ],
+        "summary": "Set jam kind",
+        "description": "Only with the relay key, and only from the room page on this computer: a session's token gets 403 person_only. {\"kind\", \"status\", \"ticket\", \"pr\", \"commit\"}: marks a kind of jam (one of those under logJam) as fixed, fixed-not-live, handled, by-design or open, with the ticket or PR that fixed it and the commit it needs to be live. fixed-not-live needs a commit and turns fixed by itself when the relay runs that commit (checked on each look at origin). 400 bad_param for an unknown kind or status, a bad id or a commit that is not 7 to 64 hex characters. A kind nobody marked is open. A jam of a kind marked fixed is kept with cameBack: true and puts one came-back item on Needs you for 3 days. Answers 201 with the kind and its entry.\n\nTokens: the relay key only.",
+        "operationId": "setJamKind",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JamKindOne"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewJamKind"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Jams"
+        ],
+        "summary": "List jam kinds",
+        "description": "Only with the relay key (the manager's token may read), from the room page on this computer. statuses lists the five statuses, and kinds gives every jam kind with its label, status, ticket, pr, commit and at (null for a kind nobody marked, which is open).\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
+        "operationId": "listJamKinds",
+        "x-tokens": [
+          "the manager"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JamKindList"
                 }
               }
             }
@@ -7677,6 +7763,9 @@
               "network",
               "prompt"
             ]
+          },
+          "cameBack": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -7684,6 +7773,220 @@
           "kind",
           "fix",
           "by"
+        ],
+        "additionalProperties": true
+      },
+      "NewJamKind": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "no-first-review",
+              "desks-full",
+              "news-untold",
+              "handed-over",
+              "waits-on-state",
+              "person-merge",
+              "merged-not-done",
+              "no-new-commit",
+              "silent-ended",
+              "main-red",
+              "signing-key",
+              "workflows-push",
+              "dev-idle",
+              "tunnel-down",
+              "push-refused",
+              "stuck-job",
+              "stale-cache",
+              "out-of-rounds",
+              "permission-prompt",
+              "news-behind-menu",
+              "dev-asks",
+              "not-needed",
+              "handover-starts-new",
+              "menu-open",
+              "pm-idle",
+              "filed-as-note",
+              "pm-check-held",
+              "flake-blocks",
+              "network-rerun",
+              "check-blocks",
+              "push-hold-red-ci",
+              "update-waits",
+              "rollback",
+              "revert",
+              "main-red-long",
+              "other"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "fixed",
+              "fixed-not-live",
+              "handled",
+              "by-design",
+              "open"
+            ]
+          },
+          "ticket": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Optional: the ticket that fixed it."
+          },
+          "pr": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Optional: the PR that fixed it."
+          },
+          "commit": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "The commit the fix needs to be live. Required for fixed-not-live."
+          }
+        },
+        "required": [
+          "kind",
+          "status"
+        ],
+        "additionalProperties": true,
+        "examples": [
+          {
+            "kind": "no-first-review",
+            "status": "fixed-not-live",
+            "pr": "https://github.com/o/r/pull/5",
+            "commit": "abc1234"
+          }
+        ]
+      },
+      "JamKind": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "fixed",
+              "fixed-not-live",
+              "handled",
+              "by-design",
+              "open"
+            ]
+          },
+          "ticket": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pr": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "status"
+        ],
+        "additionalProperties": true
+      },
+      "JamKindOne": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "kind": {
+            "$ref": "#/components/schemas/JamKind"
+          }
+        },
+        "required": [
+          "ok",
+          "kind"
+        ],
+        "additionalProperties": true
+      },
+      "JamKindList": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "statuses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "ticket": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "pr": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "commit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "label",
+                "status"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "statuses",
+          "kinds"
         ],
         "additionalProperties": true
       },
