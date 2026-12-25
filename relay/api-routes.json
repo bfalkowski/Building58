@@ -704,7 +704,21 @@
   "name": "listJams",
   "method": "GET",
   "path": "/channels/{channel}/jams",
-  "about": "Only with the relay key, and only from the room page on this computer: a session's token gets 403 person_only. ?range=1d|7d|30d (7d by default, anything else is 400 bad_param) lists the jams logged in the range, oldest first, each with at (when it was logged), kind, ticket, pr, since, fix and by, and, when not the defaults, outcome, blocked and worker (which relay worker fixed it, for a jam by the relay: mechanic, autopilot, flake or prompt), and kinds gives each kind's name. See The jam log."
+  "about": "Only with the relay key, and only from the room page on this computer: a session's token gets 403 person_only. ?range=1d|7d|30d (7d by default, anything else is 400 bad_param) lists the jams logged in the range, oldest first, each with at (when it was logged), kind, ticket, pr, since, fix and by, and, when not the defaults, outcome, blocked and worker (which relay worker fixed it, for a jam by the relay: mechanic, autopilot, flake or prompt), and kinds gives each kind's name. See The jam log. A jam of a kind marked fixed (see setJamKind) also has cameBack: true."
+ },
+ {
+  "section": "routes",
+  "name": "setJamKind",
+  "method": "POST",
+  "path": "/channels/{channel}/jams/kinds",
+  "about": "Only with the relay key, and only from the room page on this computer: a session's token gets 403 person_only. {\"kind\", \"status\", \"ticket\", \"pr\", \"commit\"}: marks a kind of jam (one of those under logJam) as fixed, fixed-not-live, handled, by-design or open, with the ticket or PR that fixed it and the commit it needs to be live. fixed-not-live needs a commit and turns fixed by itself when the relay runs that commit (checked on each look at origin). 400 bad_param for an unknown kind or status, a bad id or a commit that is not 7 to 64 hex characters. A kind nobody marked is open. A jam of a kind marked fixed is kept with cameBack: true and puts one came-back item on Needs you for 3 days. Answers 201 with the kind and its entry."
+ },
+ {
+  "section": "routes",
+  "name": "listJamKinds",
+  "method": "GET",
+  "path": "/channels/{channel}/jams/kinds",
+  "about": "Only with the relay key (the manager's token may read), from the room page on this computer. statuses lists the five statuses, and kinds gives every jam kind with its label, status, ticket, pr, commit and at (null for a kind nobody marked, which is open)."
  },
  {
   "section": "routes",
