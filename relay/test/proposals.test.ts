@@ -129,3 +129,19 @@ test('a proposal waits across a restart of the relay, and the next PM decides it
   t.after(third.R.kill);
   assert.deepStrictEqual((await third.R.call('GET', '/proposals')).body.proposals.map((p) => p.id), ['P2'], 'a decided proposal stays decided');
 });
+
+test('each proposal that names a PR wakes the PM, and a second proposal with no PR does not', async (t) => {
+  const { R, repo, start, tokenOf } = await room(t);
+  const dev = await start(), reviewer = await start({ role: 'reviewer', pr: 'https://github.com/o/r/pull/7', title: 'Review' });
+  const devT = await tokenOf(dev), reviewT = await tokenOf(reviewer);
+  const wakes = async () => ((await R.call('GET', '/chat/office')).body.posts || []).filter((p) => /^@PM A session proposed/.test(p.text)).map((p) => p.text);
+  const propose = (title, who) => R.call('POST', '/tickets', { title, body: 'Body.', repo, priority: 'low', kind: 'tests' }, who);
+  await propose('No PR one', devT);
+  await propose('No PR two', devT);
+  assert.strictEqual((await wakes()).length, 1, 'with no PR, only the first proposal wakes the PM');
+  await propose('Left out of the PR', reviewT);
+  await propose('Left out too', reviewT);
+  const all = await wakes();
+  assert.strictEqual(all.length, 3, 'each proposal of a PR wakes the PM');
+  assert.match(all[2], /P4, and the review of https:\/\/github\.com\/o\/r\/pull\/7 waits on it/);
+});
