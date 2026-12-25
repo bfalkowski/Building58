@@ -4,12 +4,13 @@
 // (relay/metrics-plan.ts). The relay writes one itself for each push the push hold refuses (relay/autopilot.ts),
 // each with the worker that did it (relay/worker-alive-plan.ts), which the Metrics page counts in Jams the relay fixed,
 // and one for each conflict hand-over of Autopilot, by 'autopilot': those are listed but not counted.
-// Only the person's key writes or reads over HTTP: a session's token gets 403, except the manager's, which may read, and the Lead's, which may write
+// Only the person's key writes or reads over HTTP (and sets a kind's status with POST /jams/kinds, which relay/token-routes.ts keeps from every token but the manager's read): a session's token gets 403, except the manager's, which may read, and the Lead's, which may write
 // a jam while Let the Lead unstick the board is on, always by: Lead, and the shared failure channels write one
 // each by: room (relay/failures.ts). A Lead jam says whether the Lead fixed it, passed it to the person or saw it
 // and never acted (outcome), which the Metrics page's Lead section counts (relay/metrics-plan.ts). They are kept
 // 90 days in RELAY_JAMS_FILE (jams.json in the state folder). Text goes through oneLine, and a jam holds only
-// a kind from KINDS, ids, times and one line about the fix.
+// a kind from KINDS, ids, times and one line about the fix. A jam of a kind marked fixed (relay/jam-kinds.ts) is
+// kept with cameBack: true, whoever writes it: the fix did not hold.
 import * as state from './state.ts';
 import * as files from './store.ts';
 import { oneLine } from './clean.ts';
@@ -20,6 +21,7 @@ import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 import * as leadStuckModule from './lead-stuck.ts';
 import { WORKERS } from './worker-alive-plan.ts';
+import * as jamKinds from './jam-kinds.ts';
 
 const KEEP_DAYS = 90;
 const DAY = 24 * 60 * 60 * 1000;
@@ -61,14 +63,16 @@ function prune(list, now) {
   const from = now - KEEP_DAYS * DAY;
   return list.filter((j) => Date.parse(j.at) >= from).slice(-MAX_JAMS);
 }
+const flagged = (channel, jam) => (jamKinds.statusOf(channel, jam.kind) === 'fixed' ? Object.assign({}, jam, { cameBack: true }) : jam);
 function record(channel, body) {
   const now = Date.now();
   let made = make(body, now);
   if (made.error) made = make({ kind: body.kind, fix: body.fix, by: body.by }, now);
   if (made.error) return null;
-  store[channel] = prune((store[channel] || []).concat(made.jam), now);
+  const jam = flagged(channel, made.jam);
+  store[channel] = prune((store[channel] || []).concat(jam), now);
   save();
-  return made.jam;
+  return jam;
 }
 hooks.promptAnswered((channel, t, known) => {
   record(channel, { kind: 'news-behind-menu', fix: oneLine('Closed Claude Code\'s own prompt "' + known.label + '" with "' + known.answer + '", so the news held behind its menu can go in.', 200), by: 'the relay', worker: 'prompt' });
@@ -76,7 +80,22 @@ hooks.promptAnswered((channel, t, known) => {
 const listOf = (channel) => prune(store[channel] || [], Date.now());
 const sinceRange = (range, now) => now - RANGES[range].days * DAY;
 
+async function handleKinds(req, res, channel, ctx) {
+  const deny = localOnly(req, ctx.port);
+  if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
+  if (req.method === 'POST') {
+    const made = jamKinds.set(channel, await ctx.readJson(req));
+    if (made.error) { ctx.problem(res, 400, 'bad_param', made.error); return true; }
+    ctx.send(res, 201, { ok: true, kind: made });
+    return true;
+  }
+  if (req.method !== 'GET') { ctx.problem(res, 404, 'not_found', 'Jam kinds answers GET and POST only.'); return true; }
+  ctx.send(res, 200, { ok: true, statuses: jamKinds.STATUSES, kinds: jamKinds.list(channel) });
+  return true;
+}
+
 async function handle(req, res, channel, rest, ctx) {
+  if (rest === '/jams/kinds') return handleKinds(req, res, channel, ctx);
   if (rest !== '/jams') return false;
   const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
@@ -94,10 +113,11 @@ async function handle(req, res, channel, rest, ctx) {
     }
     const made = make(body, now);
     if (made.error) { ctx.problem(res, 400, 'bad_param', made.error); return true; }
-    store[channel] = prune((store[channel] || []).concat(made.jam), now);
+    const jam = flagged(channel, made.jam);
+    store[channel] = prune((store[channel] || []).concat(jam), now);
     save();
-    if (leadWrites) leadStuckModule.acted(channel, made.jam);
-    ctx.send(res, 201, { ok: true, jam: made.jam });
+    if (leadWrites) leadStuckModule.acted(channel, jam);
+    ctx.send(res, 201, { ok: true, jam });
     return true;
   }
   if (req.method !== 'GET') { ctx.problem(res, 404, 'not_found', 'Jams answers GET and POST only.'); return true; }
