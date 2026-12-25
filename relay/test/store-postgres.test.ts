@@ -340,3 +340,20 @@ test('flushWithin gives up on a flush that hangs, and passes on one that ends or
   assert.strictEqual(await flushWithin({} as any, 1000), true, 'a store with no flush has nothing to wait for');
   assert.strictEqual(await flushWithin({ flush: async () => { throw new Error('x'); } } as any, 1000), false);
 });
+
+test('a first add that fails does not leave the table without its unique index: the next add is stored', async () => {
+  const dir = dirOf();
+  const s = server();
+  const store = await pg.open({ db: s.db, dir });
+  const log = path.join(dir, 'fresh.jsonl');
+  s.failNext(1);
+  await quiet(async () => { store.append(log, '{"a":1}'); await store.flush(); });
+  await store.flush();
+  store.append(log, '{"a":2}');
+  await store.flush();
+  assert.strictEqual((await restart(s, dir)).read(log), '{"a":1}\n{"a":2}\n');
+  const other = path.join(dir, 'other.jsonl');
+  await quiet(async () => { store.append(other, '{"b":"x\u0000"}'); store.append(other, '{"b":2}'); await store.flush(); });
+  assert.strictEqual((await restart(s, dir)).read(other), '{"b":2}\n', 'a refused first add does not block the next');
+  removeDir(dir);
+});

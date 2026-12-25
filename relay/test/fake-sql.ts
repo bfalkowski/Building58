@@ -1,13 +1,13 @@
 // A small stand-in for a Postgres server, for relay/test/store-postgres.test.ts: it understands only the statements
 // relay/store-postgres.ts sends, keeps its tables in memory, and gives a transaction its own copy that is dropped when it throws.
 // failNext(n) makes the next n transactions fail at their end, as a lost connection would, after their statements ran.
-// lostReply(n) makes the next n transactions commit and then fail, as a lost reply would. A jsonb value with a \u0000 is refused as Postgres refuses it (SQLSTATE 22P05).
+// DDL is part of the transaction: a rolled back transaction takes its unique index with it. lostReply(n) makes the next n transactions commit and then fail, as a lost reply would. A jsonb value with a \u0000 is refused as Postgres refuses it (SQLSTATE 22P05).
 // Part 3 (ticket 1527) runs them against a real server.
 import type { Db, Run } from '../store-postgres.ts';
 
-type Tables = { tables: Map<string, { kind: 'state' | 'log'; rows: any[] }>; meta: Map<string, string>; files: Map<string, { tbl: string; kind: string }> };
+type Tables = { tables: Map<string, { kind: 'state' | 'log'; rows: any[]; indexed?: boolean }>; meta: Map<string, string>; files: Map<string, { tbl: string; kind: string }> };
 const copy = (t: Tables): Tables => ({
-  tables: new Map([...t.tables].map(([k, v]) => [k, { kind: v.kind, rows: v.rows.map((r) => ({ ...r })) }])),
+  tables: new Map([...t.tables].map(([k, v]) => [k, { kind: v.kind, indexed: v.indexed, rows: v.rows.map((r) => ({ ...r })) }])),
   meta: new Map(t.meta), files: new Map([...t.files].map(([k, v]) => [k, { ...v }]))
 });
 
@@ -29,9 +29,11 @@ function statement(t: Tables, text: string, p: any[]): any[] {
   }
   if ((m = text.match(/^SELECT line FROM (\w+) ORDER BY n/))) return t.tables.get(m[1]).rows.map((r) => ({ line: r.line }));
   if ((m = text.match(/^DELETE FROM (\w+)$/))) { t.tables.get(m[1]).rows = []; return []; }
-  if (/^(ALTER TABLE|CREATE UNIQUE INDEX IF NOT EXISTS) /.test(text)) return [];
+  if (text.startsWith('ALTER TABLE ')) return [];
+  if ((m = text.match(/^CREATE UNIQUE INDEX IF NOT EXISTS \w+ ON (\w+) \(op\)/))) { t.tables.get(m[1]).indexed = true; return []; }
   if ((m = text.match(/^INSERT INTO (\w+) \(line, op\) VALUES \(\$1, \$2\) ON CONFLICT \(op\) DO NOTHING/))) {
     if (p[0].includes('\u0000')) throw Object.assign(new Error('invalid byte sequence for encoding UTF8: 0x00'), { code: 'ERR_POSTGRES_SERVER_ERROR', errno: '22021' });
+    if (!t.tables.get(m[1]).indexed) throw new Error('there is no unique or exclusion constraint matching the ON CONFLICT specification');
     const rows = t.tables.get(m[1]).rows;
     if (!rows.some((r) => r.op === p[1])) rows.push({ n: rows.length + 1, line: p[0], op: p[1] });
     return [];
