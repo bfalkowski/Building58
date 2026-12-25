@@ -4,6 +4,7 @@
 // A change to the rest of the relay's code is still pulled by itself, and SETUP_GATE=off pulls the setup by itself too.
 import { execFileSync } from 'child_process';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
@@ -61,4 +62,21 @@ test('with SETUP_GATE=off the main poll pulls a change to package.json by itself
   const { src, dir } = await room(t, { SETUP_GATE: 'off' });
   const next = push(src, 'package.json', 'trusted');
   await until(() => sh(dir, 'rev-parse', 'HEAD') === next, 'the relay\'s folder to take it');
+});
+
+const fakeGh = (dir, merger) => {
+  const file = path.join(dir, 'gh-fake.ts');
+  fs.writeFileSync(file, '#!/usr/bin/env bun\nconst { execFileSync } = require("child_process");\nconst sha = execFileSync("git", ["rev-parse", "origin/main"], { encoding: "utf8" }).trim();\nconst route = process.argv[3];\nprocess.stdout.write(JSON.stringify(/reviews/.test(route) ? [] : { merged: true, merge_commit_sha: sha, merged_by: { login: ' + JSON.stringify(merger.login) + ', type: ' + JSON.stringify(merger.type) + ' } }));\n', { mode: 0o755 });
+  return file;
+};
+
+test('the main poll pulls a setup change in a PR a person merged and logs the PR, and holds the same change when the App merged it', async (t) => {
+  const person = await room(t, { GH_CMD: fakeGh(fs.mkdtempSync(path.join(os.tmpdir(), 'fakegh-')), { login: 'boss', type: 'User' }) });
+  const next = push(person.src, 'package.json', 'Merge pull request #1613 from x/y');
+  await until(() => sh(person.dir, 'rev-parse', 'HEAD') === next, 'the relay\'s folder to take the person\'s setup change');
+  assert.ok(person.R.output().includes('package.json changed in PR #1613, which boss merged, so the update pulls it.'));
+  const app = await room(t, { GH_CMD: fakeGh(fs.mkdtempSync(path.join(os.tmpdir(), 'fakegh-')), { login: 'room[bot]', type: 'Bot' }) });
+  push(app.src, 'package.json', 'Merge pull request #1613 from x/y');
+  await until(() => app.R.output().includes('changes the room\'s setup (package.json), so the relay does not pull it by itself'), 'the App\'s setup change to be held');
+  assert.strictEqual(sh(app.dir, 'rev-parse', 'HEAD'), app.start);
 });
