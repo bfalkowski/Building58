@@ -47,3 +47,10 @@ test('as a command it reads the log files and prints the note', () => {
   assert.strictEqual(JSON.parse(out.stdout).entries[0].name, 'command test name');
   fs.rmSync(dir, { recursive: true });
 });
+
+test('a note that marks a known test reads back, so totals keep growing night after night', () => {
+  const night1 = plan({ logs: [fail('growing test name')], standing: '' });
+  const night2 = plan({ logs: [fail('growing test name')], standing: night1.note || '' });
+  const night3 = plan({ logs: [fail('growing test name')], standing: night2.note || '' });
+  assert.deepStrictEqual([night2.entries[0].total, night3.entries[0].total, night3.entries[0].known], [2, 3, true]);
+});

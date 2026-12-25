@@ -17,7 +17,7 @@ import fs from 'fs';
 import path from 'path';
 import { testsOf } from './flake-plan';
 
-const LINE = /^- (.+?): (?:\d+ of \d+ runs tonight, (\d+) in all|(\d+))\s*$/;
+const LINE = /^- (.+?): (?:\d+ of \d+ runs tonight, (\d+) in all(?: \(already on the list\))?|(\d+))\s*$/;
 
 function parseList(text) {
   const list = new Map();
