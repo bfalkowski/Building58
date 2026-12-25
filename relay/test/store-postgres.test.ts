@@ -284,3 +284,59 @@ test('start removes the connection string from the environment, uses the store o
     assert.strictEqual(plain.RELAY_DATABASE_URL, undefined);
   } finally { use(before); }
 });
+
+test('a value jsonb refuses is set aside and logged, and the saves behind it are written; a failure that may pass is still tried again', async () => {
+  const dir = dirOf();
+  const s = server();
+  const store = await pg.open({ db: s.db, dir, url: FAKE_URL });
+  const bad = path.join(dir, 'bad.json'), good = path.join(dir, 'good.json'), log = path.join(dir, 'x.jsonl');
+  const saw = await quiet(async () => {
+    store.save(bad, { text: 'a\u0000b' });
+    store.save(good, { ok: 1 });
+    store.append(log, '{"a":"x\u0000"}');
+    store.append(log, '{"a":2}');
+    await store.flush();
+  });
+  assert.match(saw.join('\n'), /bad\.json.*set aside/);
+  assert.ok(!saw.join('\n').includes('hunter2'));
+  const later = await restart(s, dir);
+  assert.deepStrictEqual(later.load(good, {}), { ok: 1 }, 'the save behind the refused one was written');
+  assert.strictEqual(later.load(bad, 'none'), 'none', 'the refused value is not in the database');
+  assert.strictEqual(later.read(log), '{"a":2}\n', 'the refused line is not in the log, the next one is');
+  assert.strictEqual(store.read(log), '{"a":2}\n', 'the refused line is not kept in memory either, so a later rewrite does not send it again');
+  const kept = fs.readdirSync(path.join(dir, 'quarantine')).map((n) => fs.readFileSync(path.join(dir, 'quarantine', n), 'utf8'));
+  assert.ok(kept.some((t) => t.includes('a\\u0000b')), 'the value is kept aside in a file');
+  assert.ok(kept.some((t) => t.includes('{"a":"x\u0000"}')), 'the line is kept aside in a file');
+  s.failNext(1);
+  const again = await quiet(async () => { store.save(good, { ok: 2 }); await store.flush(); });
+  assert.match(again.join('\n'), /tried again/);
+  assert.strictEqual(fs.readdirSync(path.join(dir, 'quarantine')).length, kept.length, 'a lost connection is not set aside');
+  await store.flush();
+  assert.deepStrictEqual((await restart(s, dir)).load(good, {}), { ok: 2 });
+  removeDir(dir);
+});
+
+test('an add whose commit worked but whose reply was lost is stored once, and a different add with the same text is stored too', async () => {
+  const dir = dirOf();
+  const s = server();
+  const store = await pg.open({ db: s.db, dir });
+  const log = path.join(dir, 'x.jsonl');
+  store.append(log, '{"a":1}');
+  await store.flush();
+  s.lostReply(1);
+  await quiet(async () => { store.append(log, '{"a":2}'); await store.flush(); });
+  await store.flush();
+  store.append(log, '{"a":2}');
+  await store.flush();
+  assert.strictEqual((await restart(s, dir)).read(log), '{"a":1}\n{"a":2}\n{"a":2}\n');
+  removeDir(dir);
+});
+
+test('flushWithin gives up on a flush that hangs, and passes on one that ends or fails', async () => {
+  const { flushWithin } = await import('../store.ts');
+  const hung = { flush: () => new Promise<void>(() => {}) } as any;
+  assert.strictEqual(await flushWithin(hung, 20), false);
+  assert.strictEqual(await flushWithin({ flush: async () => {} } as any, 1000), true);
+  assert.strictEqual(await flushWithin({} as any, 1000), true, 'a store with no flush has nothing to wait for');
+  assert.strictEqual(await flushWithin({ flush: async () => { throw new Error('x'); } } as any, 1000), false);
+});
