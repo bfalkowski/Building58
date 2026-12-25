@@ -393,6 +393,7 @@ async function handle(req, res) {
 }
 
 import * as hookQueue from './hook-queue.ts';
+import * as hook from './office-hook.ts';
 import { localOnly } from './local-only.ts';
 const stateDir = () => state.dir();
 let hooksOpen = false;
@@ -478,6 +479,7 @@ server.listen(PORT, HOST, async () => {
     office.pmSeat.begin(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.managerSeat.begin(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.metrics.start(LEAD_CHANNEL);
+    office.spendCap.start(LEAD_CHANNEL);
     reviews.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.workflowPush.begin();
     autopilot.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
@@ -500,8 +502,10 @@ server.listen(PORT, HOST, async () => {
     office.needsAlert.begin();
     office.awake.begin({ log });
     hooksOpen = true;
+    try { const n = hook.dropStaleHooks(); if (n) log('Took ' + n + ' stale office-hook.js hooks out of the global Claude settings.'); } catch (e) { log('Could not clean the global hook settings: ' + e.message); }
     replayHooks(hookQueue.take(stateDir()).concat(earlyHooks.splice(0)).sort((a, b) => a.event.at - b.event.at));
     setTimeout(() => replayHooks(hookQueue.take(stateDir())), 3000).unref();
+    hookQueue.watch(stateDir(), () => replayHooks(hookQueue.take(stateDir())));
     office.stuck.begin();
     office.stuckWatch.begin();
     office.githubPass.begin();

@@ -442,3 +442,23 @@ test('news for a Dev that is not running brings it back from any wait, and never
   const body = { act: 'wait', cond: 'body-empty', why: 'x' };
   assert.strictEqual(plan.newsBack(body, { devGone: true, news: true }), body, 'the empty description is told to a Dev by tellEmptyBody');
 });
+
+test('waitFrom reads the hand-over reason and time from the PR record, else from the run entry, else nothing', () => {
+  const rec = { handedOverAt: '2026-12-21T10:00:00.000Z' };
+  assert.deepStrictEqual(plan.waitFrom(rec, 'rounds', { handed: { reason: 'stalled', at: '2026-12-21T09:00:00.000Z' } }), { reason: 'rounds', at: Date.parse(rec.handedOverAt) });
+  assert.deepStrictEqual(plan.waitFrom(undefined, null, { handed: { reason: 'stalled', at: '2026-12-21T09:00:00.000Z' } }), { reason: 'stalled', at: Date.parse('2026-12-21T09:00:00.000Z') });
+  assert.deepStrictEqual(plan.waitFrom(undefined, null, { blocked: { reason: 'silent', at: '2026-12-21T08:00:00.000Z' } }), { reason: 'silent', at: Date.parse('2026-12-21T08:00:00.000Z') });
+  assert.strictEqual(plan.waitFrom(rec, null, { handed: { at: '2026-12-21T09:00:00.000Z' } }), null);
+  assert.strictEqual(plan.waitFrom(undefined, null, null), null);
+});
+
+test('a merge verdict on a task at changes_requested moves it to in_review; a fix verdict and a protected file do not', () => {
+  const cr = { state: 'changes_requested' };
+  const step = (v, files?) => forPr(pr(), files === undefined ? FILES : files, v, 1, 2);
+  assert.strictEqual(plan.movesToReview(cr, step(merge)), true);
+  assert.strictEqual(plan.movesToReview(cr, forPr(pr({ mergeStateStatus: 'BEHIND' }), FILES, merge, 1, 2)), true);
+  assert.strictEqual(plan.movesToReview(cr, step({ ...merge, kind: 'fix' })), false);
+  assert.strictEqual(plan.movesToReview(cr, step(merge, ['CLAUDE.md'])), false);
+  assert.strictEqual(plan.movesToReview(cr, forPr(pr({ statusCheckRollup: [] }), FILES, merge, 1, 2)), false);
+  assert.strictEqual(plan.movesToReview({ state: 'in_review' }, step(merge)), false);
+});
