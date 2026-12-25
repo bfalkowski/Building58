@@ -1,0 +1,55 @@
+# The whole suite 5 times on main, once a night, and one standing list of the tests that failed (ticket 1744).
+# relay/flaky-nightly.ts counts each test once for each run it failed in, adds the count to the standing
+# list, and gives the note text. A night with no failure posts nothing. The note goes as a comment on the
+# standing Flaky issue (repo variable FLAKY_ISSUE, the issue number), and the job summary shows it. A session in the
+# room adds the same text to the standing Flaky ticket with ticket.ts note "Flaky" --body -, since a GitHub job cannot
+# reach the relay. It is not a required check, and a red night never fails a pull request.
+name: Flaky nightly
+
+on:
+  schedule:
+    - cron: '47 2 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: flaky-nightly
+  cancel-in-progress: false
+
+jobs:
+  suite:
+    name: Suite 5 times
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - name: install bun
+        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+      - run: bun install --frozen-lockfile
+      - name: run the suite 5 times
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          for n in 1 2 3 4 5; do
+            bun run test > "$RUNNER_TEMP/logs/run-$n.log" 2>&1 || true
+          done
+      - name: list the failures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FLAKY_ISSUE: ${{ vars.FLAKY_ISSUE }}
+        run: |
+          : > "$RUNNER_TEMP/standing.md"
+          if [ -n "$FLAKY_ISSUE" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$FLAKY_ISSUE/comments" --jq '[.[] | select(.body | startswith("Flaky tests on main"))] | last | .body // ""' > "$RUNNER_TEMP/standing.md"
+          fi
+          bun relay/flaky-nightly.ts "$RUNNER_TEMP/logs" --standing "$RUNNER_TEMP/standing.md" > "$RUNNER_TEMP/flaky.json"
+          note=$(bun -e 'const n = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).note; if (n) process.stdout.write(n)' "$RUNNER_TEMP/flaky.json")
+          if [ -z "$note" ]; then echo "No test failed in 5 runs. No note." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          printf '%s\n' "$note" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$FLAKY_ISSUE" ]; then printf '%s\n' "$note" | gh issue comment "$FLAKY_ISSUE" --body-file -; fi
