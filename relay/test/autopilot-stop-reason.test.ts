@@ -64,8 +64,8 @@ test('a stalled Dev with an open PR carries the stop kind too', async (t) => {
   assert.deepStrictEqual([run.blocked && run.blocked.reason, run.blocked && run.blocked.stop], ['stalled', 'overloaded']);
 });
 
-async function idleDev(t, typed) {
-  const R = await relay({ RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: '1500' });
+async function idleDev(t, typed, stall = '1500') {
+  const R = await relay({ RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: stall });
   t.after(() => R.stop());
   const repo = makeRepo(R.home);
   const ticket = (await R.call('POST', '/tickets', { title: 'Make a.txt say hello', repo })).body.ticket;
@@ -103,4 +103,15 @@ test('a Dev whose transcript the API refused is ended and started again with the
   const screen = await R.screen(again.owner.terminal);
   assert.ok(!screen.includes('--resume'), 'a fresh session, not a resume');
   assert.ok(!screen.includes('GOT[continue]'));
+});
+
+test('a Dev that went on after a continue and stalled later with no error on its screen is handed over with no stop kind', async (t) => {
+  const { R, task, taskOf, continues } = await idleDev(t, 'API Error: Connection error. (ECONNRESET)', '6000');
+  await until(async () => (await continues()) === 1, 'the continue', 300);
+  await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: task.owner.sessionId.slice(0, 12) });
+  for (let i = 0; i < 4; i++) await R.call('POST', '/terminals/' + task.owner.terminal + '/input', { data: 'all quiet ' + i + '\r' });
+  await R.hook({ hook_event_name: 'Stop', session_id: task.owner.sessionId.slice(0, 12) });
+  await until(async () => (await taskOf()).state === 'waiting_on_you', 'the task to wait on you', 400);
+  const run = (await R.call('GET', '/autopilot')).body.runs.recent.find((x) => x.task === task.id);
+  assert.deepStrictEqual([run.blocked.reason, run.blocked.stop], ['stalled', undefined]);
 });

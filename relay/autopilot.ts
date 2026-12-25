@@ -1270,7 +1270,7 @@ function stalled(channel) {
     const stop = stopOf(dev), todo = stopReason.act(stop, triesOf(chOf(channel), task));
     if (todo === 'continue' && dev && !dev.exited && livenessOf(dev, Date.now()).state === 'idle' && (dev.turnAt || 0) >= ((chOf(channel).continuedAt || {})[task.id] || 0)) { continueDev(channel, task, dev, stop); stuckSince.set(key, Date.now()); continue; }
     if (todo === 'fresh' && dev && !dev.exited && !dev.stopped) { (chOf(channel).freshFor || (chOf(channel).freshFor = {}))[task.id] = true; save(); terminal.stop(dev); note(channel, (task.ticket || 'Task ' + task.id) + ': its Dev stopped because ' + stopReason.labelOf(stop) + ', so Autopilot ended the session and starts a new one with the brief.'); stuckSince.set(key, Date.now()); continue; }
-    const stopNow = stop || (chOf(channel).stoppedBy || {})[task.id];
+    const stopNow = stop || (dev && (dev.turnAt || 0) < ((chOf(channel).continuedAt || {})[task.id] || 0) ? (chOf(channel).stoppedBy || {})[task.id] : undefined);
     const onMain = nudge.claimsMain(task, dev);
     if (!onMain && nudge.first(channel, chOf(channel), task, dev, STALL_MS(), save)) { stuckSince.set(key, Date.now()); note(channel, (task.ticket || 'Task ' + task.id) + ': Autopilot nudged its Dev, which stopped without a PR.'); continue; }
     stuckSince.delete(key);
