@@ -21,6 +21,8 @@ const RULES = [
   ['a Slack token', /\bxox[abeprs]-[A-Za-z0-9-]{10,}/],
   ['a Google API key', /\bAIza[0-9A-Za-z_-]{35}\b/],
   ['a Stripe key', /\b[sr]k_live_[0-9A-Za-z]{16,}/],
+  ['a database connection string with a password', /\bRELAY_DATABASE_URL["']?\s*[=:]\s*["'`]?[a-z][a-z0-9+.-]*:\/\/[^\s/:@'"]+:[^\s/@'"$<{]+@/i],
+  ['the database password', /\bPOSTGRES_PASSWORD["']?\s*[=:]\s*["'`]?(?![\s"'`$<{?]|(?:pick-a-|your[-_]|my[-_]|test|fake|dummy|example|changeme|placeholder)|\*)[^\s"'`]/i],
   ['a password in a URL', /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@'"]+:[^\s/@'"$<{]{3,}@[^\s/]/i]
 ];
 // NAME = "value" or NAME=value. The value is judged by looksReal, since most of these in code are not secrets.
