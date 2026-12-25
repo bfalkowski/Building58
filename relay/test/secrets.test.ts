@@ -57,6 +57,7 @@ const stopped = {
   'a database connection string with a short password': ['a.env.md', PGURL + '=postgres://building58:pw@postgres:5432/building58\n'],
   'the database password in .env style': ['a.md', PGPW + '=' + DBWORD + '\n'],
   'the database password in YAML': ['a.yml', '    ' + PGPW + ': "' + DBWORD + '"\n'],
+  'a database password that starts like a placeholder word': ['a.md', PGPW + '=testing-' + DBWORD + '\n'],
   'a .env file': ['.env', 'A=1\n'],
   'a nested key file': ['deploy/server.pem', 'x\n'],
   'an .envrc': ['.envrc', 'export A=1\n']
@@ -77,6 +78,7 @@ const allowed = {
   'YAML placeholders': ['a.yml', 'RELAY_KEY: <your relay key>\nRELAY_KEY: ${RELAY_KEY}\nrelay_key: pick-a-key\nRELAY_KEY:\n'],
   'capital and spaced placeholders': ['a.md', 'http://x/?KEY=<your key>\nkey = "test-key-for-the-relay-tests"\nconst o = { key: `review-limit` };\n'],
   'database placeholders': ['a.yml', [PGPW + ': ${' + PGPW + ':?Set it in .env}', PGPW + '=', PGPW + '=<your password>', PGURL + '=postgres://USER@HOST:5432/building58', PGURL + '=postgres://USER:${PW}@HOST/db'].join('\n') + '\n'],
+  'a database test password': ['a.md', PGPW + '=test-password\n'],
   'a .env.example': ['.env.example', 'A=\n'],
   'an .envrc.example': ['.envrc.example', 'export A=\n']
 };
