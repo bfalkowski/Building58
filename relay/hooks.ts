@@ -51,6 +51,7 @@ const prVerdicts = slot<Fn>(() => null);
 const prGates = slot<Fn>(() => false);
 const prHolds = slot<Fn>(() => {});
 const prUnlisted = slot<Fn>(() => {});
+const prNamed = slot<Fn>(() => {});
 const prHandOvers = slot<Fn>(() => false);
 const autopilotView = slot<Record<string, Fn>>({ gateNote: () => '', owed: () => false, follows: () => false, ask: () => '', since: () => null, freed: () => {}, verdictOf: () => null });
 
@@ -64,4 +65,4 @@ function deliveryDropper(run: Dropper) {
   for (const test of drops.tests) run(test);
 }
 
-export { list, slot, sessionEnd, sessionMoved, refreshHolds, sessionNamed, promptAnswered, reviewPosted, reviewDone, reviewBack, reviewTurnEnd, workOf, workAdds, updateHold, deliveryStuck, paused, resumed, taskEvents, taskRemoved, taskClean, taskUndo, ticketFiled, ticketDone, roomMerged, findTicket, reviewSeen, prVerdicts, prGates, prHolds, prUnlisted, prHandOvers, autopilotView, deliveryDrop, deliveryDropper };
+export { list, slot, sessionEnd, sessionMoved, refreshHolds, sessionNamed, promptAnswered, reviewPosted, reviewDone, reviewBack, reviewTurnEnd, workOf, workAdds, updateHold, deliveryStuck, paused, resumed, taskEvents, taskRemoved, taskClean, taskUndo, ticketFiled, ticketDone, roomMerged, findTicket, reviewSeen, prVerdicts, prGates, prHolds, prNamed, prUnlisted, prHandOvers, autopilotView, deliveryDrop, deliveryDropper };
