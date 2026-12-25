@@ -35,7 +35,9 @@
 // An Update the relay starts by itself (run: after Autopilot merges, or the main poll in relay/relay-behind.ts), and
 // a newer main that would join an Update under way, never pulls a change to the room's setup (relay/setup-files.ts):
 // it refuses with needs_person and the files, and the update that waits keeps what it had. Only the person's
-// Update (POST /update, which no session token reaches) pulls it. SETUP_GATE=off turns that off. heldOf() is
+// Update (POST /update, which no session token reaches) pulls it, unless a person already chose it: a setup change that
+// reached main in a PR a person merged or approved is pulled, and the log says which PR (relay/setup-approval.ts).
+// SETUP_GATE=off turns that off. heldOf() is
 // the last pull held so, for Needs you, until the relay runs that commit or the person presses Update.
 import { execFileSync } from 'child_process';
 import path from 'path';
@@ -52,6 +54,7 @@ import * as plan from './update-plan.ts';
 import { installIfLockChanged } from './install-deps.ts';
 import * as typecheck from './typecheck.ts';
 import * as setupFiles from './setup-files.ts';
+import * as setupApproval from './setup-approval.ts';
 import * as config from './config.ts';
 import * as updates from './updates.ts';
 import * as state from './state.ts';
@@ -267,6 +270,21 @@ async function update(body, ctx, channel?, auto?): Promise<Reply> {
 let lastHeld = null;
 const heldOf = () => (lastHeld && LOADED !== lastHeld.to ? lastHeld : null);
 const hold = (held, from, to) => { lastHeld = { from, to, files: held, at: new Date().toISOString() }; };
+async function setupHeld(bases, to, ctx) {
+  if (!setupFiles.gated()) return [];
+  const held = new Set<string>();
+  for (const a of [...new Set<string>(bases.filter(Boolean))]) {
+    if (a === to) continue;
+    const names = await tasks.git(DIR, ['diff', '--name-only', a, to]).then((out) => out.split('\n').filter(Boolean), () => null);
+    if (!names) { held.add('the files of ' + a.slice(0, 7) + '..' + to.slice(0, 7) + ', which git could not list'); continue; }
+    const files = setupFiles.touches(names) as string[];
+    if (!files.length) continue;
+    const verdict = await setupApproval.judge(DIR, a, to, files);
+    for (const f of verdict.held) held.add(f);
+    for (const x of verdict.approved) ctx.log('Update: ' + x.file + ' changed in PR #' + x.pr + ', which ' + x.by + ' ' + x.how + ', so the update pulls it.');
+  }
+  return [...held];
+}
 const heldWords = (held, to) => 'Main at ' + to.slice(0, 7) + ' changes the room\'s setup (' + setupFiles.listed(held) + '), so the relay does not pull it by itself. Read the merges, then press Update.';
 async function pullAndPlan(ctx, channel, auto?) {
   lastNote = null; noteAt = null;
@@ -281,7 +299,7 @@ async function pullAndPlan(ctx, channel, auto?) {
   const sinceRun = LOADED ? await diff(LOADED).catch(() => files) : files;
   const relayFiles = sinceRun.filter(isRelayFile);
   if (from === to && !relayFiles.length) return [200, { ok: true, changed: false, message: 'Already up to date.' }];
-  const held = auto && setupFiles.gated() ? setupFiles.touches(files.concat(sinceRun)) : [];
+  const held = auto ? await setupHeld([from, LOADED], to, ctx) : [];
   if (!auto) lastHeld = null;
   if (held.length) {
     await refusedAt(startedAt, from, to);
@@ -346,7 +364,7 @@ async function pullMore(ctx): Promise<Reply> {
     if (from === to) return [200, { ok: true, changed: false, restart: true, message: 'Already up to date.' }];
     const words = 'Fetched ' + from.slice(0, 7) + '..' + to.slice(0, 7) + '.';
     const files = job.files;
-    const held = setupFiles.gated() ? setupFiles.touches(await tasks.git(DIR, ['diff', '--name-only', from, to]).then((out) => out.split('\n').filter(Boolean), () => [])) : [];
+    const held = await setupHeld([from], to, ctx);
     if (!job) return calledOffAsFetched();
     if (held.length) {
       hold(held, from, to);
@@ -531,7 +549,7 @@ async function pullMoreSteps(ctx): Promise<Reply> {
     const more = await steps.list(DIR, job.to, fetched.to);
     if (!job || !job.steps) return calledOffAsFetched();
     if (!more.length) return [200, { ok: true, changed: false, restart: true, message: 'Already up to date.' }];
-    const held = setupFiles.gated() ? setupFiles.touches(await tasks.git(DIR, ['diff', '--name-only', job.to, fetched.to]).then((out) => out.split('\n').filter(Boolean), () => [])) : [];
+    const held = await setupHeld([job.to], fetched.to, ctx);
     if (!job || !job.steps) return calledOffAsFetched();
     if (held.length) {
       hold(held, job.to, fetched.to);
