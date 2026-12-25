@@ -60,6 +60,7 @@ import * as jamKindsModule from './jam-kinds.ts';
 import * as jamsModule from './jams.ts';
 import * as metricsPlanModule from './metrics-plan.ts';
 import * as workerAlivePlan from './worker-alive-plan.ts';
+import * as proposalWaitModule from './proposal-wait.ts';
 import * as undoneModule from './undone.ts';
 
 const FRESH_MS = 60 * 1000;
@@ -138,7 +139,7 @@ function stateOf(channel, now, lastReport) {
     .filter((d) => d.target && !d.typed && d.blocked && !NOT_STUCK.has(d.blocked) && d.savedAt && now - d.savedAt > UNDELIVERED)
     .sort((a, b) => a.savedAt - b.savedAt)
     .map((d) => ({ terminal: d.target, who: chat.nameOf(terminal.find(channel, d.target)), minutes: Math.floor((now - d.savedAt) / 60000), why: delivery.whyWaits(d.blocked) }));
-  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), mainFixes: mainRedModule.needsOf(channel), behind: relayBehindModule.behindOf(now), writes: ticketsModule.writeErrors(channel, now), unread: ticketsModule.unreadNotes(channel), changed: ticketsModule.changedOnGitHub(channel), triage: ticketsModule.triagedOf(channel), ready: { count: ticketsModule.readyCountOf(channel), merges: mergesSince(everyTask, now - WEEK) }, oomKills: metricsModule.oomKills(now), memory: roomHealthModule.needsOf(now), claude: claudeVersion.current(), bench: benchVersions.due(), signIn: pauseModule.signInOf(), skills: skillsModule.lacking(), leadStuck: leadStuckModule.passedOf(channel), flakes: flakeModule.waitingOf(channel), managerNotes: managerWatchModule.needsItems(channel), rollback: rollbackModule.needsOf(channel, now), incidents: incidentsModule.needsOf(channel, now), undone: undoneModule.needsOf(channel, now), brokenWorkers: brokenWorkersOf(channel, now), cameBack: jamKindsModule.itemsOf(jamsModule.listOf(channel), now) };
+  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), mainFixes: mainRedModule.needsOf(channel), behind: relayBehindModule.behindOf(now), writes: ticketsModule.writeErrors(channel, now), unread: ticketsModule.unreadNotes(channel), changed: ticketsModule.changedOnGitHub(channel), triage: ticketsModule.triagedOf(channel), ready: { count: ticketsModule.readyCountOf(channel), merges: mergesSince(everyTask, now - WEEK) }, oomKills: metricsModule.oomKills(now), memory: roomHealthModule.needsOf(now), claude: claudeVersion.current(), bench: benchVersions.due(), signIn: pauseModule.signInOf(), skills: skillsModule.lacking(), leadStuck: leadStuckModule.passedOf(channel), flakes: flakeModule.waitingOf(channel), managerNotes: managerWatchModule.needsItems(channel), rollback: rollbackModule.needsOf(channel, now), incidents: incidentsModule.needsOf(channel, now), undone: undoneModule.needsOf(channel, now), lateProposals: proposalWaitModule.needsOf(channel, now), brokenWorkers: brokenWorkersOf(channel, now), cameBack: jamKindsModule.itemsOf(jamsModule.listOf(channel), now) };
 }
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;

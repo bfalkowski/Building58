@@ -10,6 +10,7 @@
 //      answered a fix review with a description edit or a marked reply and no push (reviews.oweAnswer; the PR's lastEditedAt, read with gh api graphql because gh pr view has no such field
 //      and the Dev's marked comments are read only for a PR whose last verdict is fix at its head and whose Dev is idle), or tells the Dev again once and then hands the PR to
 //      the person (Needs you, relay/stuck.ts).
+//      A task handed over as stalled whose Dev's session ended, with restarts left, brings its Dev back (stalled-gone, autopilot.restartHanded, which logs the dev-idle jam by the relay itself).
 //      A silent Dev whose transcript or screen shows its turn ended is marked idle and its task goes back (silent-ended).
 //   3. An action logs a jam by 'the relay' (relay/jams.ts), so the Metrics page counts it as fixed by the relay. A row
 //      that is not safe, a protected file or a Dev at a question, is only listed on Needs you, as today, and the item
@@ -97,6 +98,7 @@ async function factsOf(channel, task, now) {
   return {
     answer,
     turnEnded: silent && turnEnded.endedOf(seatSteps.fileOf(dev.cwd, dev.sessionId, process.env.CLAUDE_CONFIG_DIR), String(dev.shown || '').replace(/\s+/g, '')),
+    restartsLeft: autopilot.restartsLeft(channel, task),
     task: { state: task.state, handedReason: autopilot.handedReasonFor(channel, task) },
     pr, ci, verdict,
     review: { owesFirst: reviews.owesFirst(channel, task.pr), running: !!(reviews.stateOf(channel, task.pr) || {}).running },
@@ -141,7 +143,7 @@ async function lookAt(channel, task, now) {
   if (!move) { save(); return; }
   if (await act(channel, task, move, f)) {
     rec.done[move.key] = new Date(now).toISOString();
-    jams.record(channel, { kind: plan.jamOf(move.row), ticket: task.ticket || undefined, pr: task.pr, fix: oneLine('The relay did it: ' + move.why, 200), by: BY, worker: 'mechanic' });
+    if (move.act !== 'restart-dev') jams.record(channel, { kind: plan.jamOf(move.row), ticket: task.ticket || undefined, pr: task.pr, fix: oneLine('The relay did it: ' + move.why, 200), by: BY, worker: 'mechanic' });
     log('PR ' + number(task.pr) + ' (' + move.row + '): ' + move.why);
   }
   save();
@@ -172,6 +174,7 @@ async function act(channel, task, move, f) {
     terminal.markIdle(dev);
     return autopilot.backFromSilent(channel, task, move.why);
   }
+  if (move.act === 'restart-dev') return autopilot.restartHanded(channel, task, move.why)[0] < 400;
   if (move.act === 'bring-back') return autopilot.bringBackHanded(channel, task)[0] < 400;
   if (move.act === 'lift-hold') return autopilot.decideFix(channel, task, BY)[0] === 200;
   if (move.act === 'tell-again') {
