@@ -1,4 +1,4 @@
-// The nightly flaky list (.github/workflows/flaky-nightly.yml). The workflow runs bun run test 5 times on main
+// The nightly flaky list (its workflow, flaky-nightly.yml, is pushed by the person). The workflow runs bun run test 5 times on main
 // and keeps each run's log in one folder. A plain function with no side effects, so the tests run it without
 // GitHub.
 //
