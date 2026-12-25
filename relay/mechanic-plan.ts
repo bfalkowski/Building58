@@ -9,6 +9,12 @@
 //                    sits at changes_requested: move it to in_review, so Autopilot merges it.
 //   news-untold      the task was handed over for review news its Dev never heard, and the Dev's session
 //                    has ended: bring the Dev back and move the task to in_review.
+//   stalled-gone     the task waits on the person with reason stalled (nothing moved for the stall time), its Dev's session
+//                    has ended, and its Dev has restarts left (facts.restartsLeft, relay/dev-gone-plan.ts): bring the Dev
+//                    back and move the task back, the same restart as Autopilot's own (1777). A Dev that still runs
+//                    stays with the person: the stall has no known fix a rule can do, and Autopilot already brings the
+//                    task back by itself when the Dev pushes or a review posts (autopilot-plan.ts handedStillHolds).
+//                    A Dev with no restarts left stays with the person too: the restart limit is a hand-over rule.
 //   silent-ended     the task waits on the person with reason silent, its Dev's session still runs (stuck, silent),
 //                    and the transcript or the screen shows its turn ended (facts.turnEnded, relay/turn-ended.ts):
 //                    mark the session idle and move the task back to where it was.
@@ -27,8 +33,8 @@
 // key is what the row did, by PR, head commit and cause. A row whose key is in facts.done is skipped, so each
 // row acts at most once for each PR, head and cause (the loop keeps the keys in RELAY_MECHANIC_FILE).
 // jamOf(row) is the jam kind the loop logs, by 'the relay', when it acts.
-const ROWS = ['merged-not-done', 'no-first-review', 'waits-on-state', 'news-untold', 'silent-ended', 'red-hold', 'no-new-commit', 'told-again'];
-const JAM_OF = { 'merged-not-done': 'merged-not-done', 'no-first-review': 'no-first-review', 'waits-on-state': 'waits-on-state', 'news-untold': 'news-untold', 'silent-ended': 'silent-ended', 'red-hold': 'push-hold-red-ci', 'no-new-commit': 'no-new-commit', 'told-again': 'dev-idle' };
+const ROWS = ['merged-not-done', 'no-first-review', 'waits-on-state', 'news-untold', 'stalled-gone', 'silent-ended', 'red-hold', 'no-new-commit', 'told-again'];
+const JAM_OF = { 'merged-not-done': 'merged-not-done', 'no-first-review': 'no-first-review', 'waits-on-state': 'waits-on-state', 'news-untold': 'news-untold', 'stalled-gone': 'dev-idle', 'silent-ended': 'silent-ended', 'red-hold': 'push-hold-red-ci', 'no-new-commit': 'no-new-commit', 'told-again': 'dev-idle' };
 const TELLS = ['conflict', 'red', 'fix'];
 const jamOf = (row) => JAM_OF[row] || 'other';
 const short = (sha) => String(sha || '').slice(0, 7);
@@ -55,6 +61,7 @@ function nextFix(f) {
     return move('waits-on-state', 'to-in-review', 'merge', 'The review of ' + short(head) + ' says merge, CI is green and GitHub can merge it, but its task sits at changes requested.');
   }
   if (task.state === 'waiting_on_you' && task.handedReason === 'news-untold' && noDev) return move('news-untold', 'bring-back', 'news', 'Its task was handed over for review news its Dev never heard, and the Dev\'s session has ended.');
+  if (task.state === 'waiting_on_you' && task.handedReason === 'stalled' && noDev && f.restartsLeft) return move('stalled-gone', 'restart-dev', 'stalled', 'Its task was handed over because nothing moved, its Dev\'s session has ended, and it has restarts left, so the Dev is brought back.');
   if (task.state === 'waiting_on_you' && task.handedReason === 'silent' && dev && dev.state === 'stuck' && dev.cause === 'silent' && f.turnEnded) return move('silent-ended', 'mark-idle', 'silent', 'Its Dev\'s session sent no hook, but its transcript shows its turn ended, so it is idle and the task goes back.');
   if (!dev) return null;
   if (dev.state === 'idle' && f.hold && ci === 'red' && merges) return move('red-hold', 'lift-hold', 'red', 'CI is red on ' + short(head) + ' while the push hold stops its Dev\'s fix.');
