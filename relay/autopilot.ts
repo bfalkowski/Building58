@@ -1220,9 +1220,20 @@ function stuckOn(channel, task, dev) {
 }
 function reviewersOf(channel, task) {
   const now = Date.now();
-  return task.pr ? terminal.all(channel).filter((t) => t.reviewOf === task.pr).map((t) => ({ posted: !!t.posted, ...livenessOf(t, now) })).filter((r) => r.state !== 'gone') : [];
+  return task.pr ? terminal.all(channel).filter((t) => t.reviewOf === task.pr).map((t) => ({ id: t.id, sessionId: t.sessionId, posted: !!t.posted, ...livenessOf(t, now) })).filter((r) => r.state !== 'gone') : [];
 }
 const idleOnly = (reviewers) => reviewers.length > 0 && reviewers.every((r) => plan.reviewerIdle(r, Date.now(), STALL_MS()));
+function tellIdleReviewers(channel, task, reviewers) {
+  const c = chOf(channel), told = c.reviewTold || (c.reviewTold = {});
+  for (const r of reviewers) {
+    const key = r.id + ' ' + task.pr;
+    if (r.posted) { if (told[key]) { delete told[key]; save(); } continue; }
+    if (!plan.idleTell(r, Date.now(), !!told[key])) continue;
+    told[key] = Date.now(); save();
+    delivery.save(channel, { key: 'autopilot-review-tell ' + key, terminal: r.id, sessionId: r.sessionId, text: plan.IDLE_TELL, expiresAt: Date.now() + STALL_MS() });
+    jams.record(channel, { kind: 'no-first-review', ticket: task.ticket || undefined, pr: task.pr, since: new Date(r.since).toISOString(), fix: 'Told its idle reviewer, once, to post the review or say why it cannot.', by: 'the relay', worker: 'autopilot' });
+  }
+}
 function stalled(channel) {
   nudge.watch(channel, chOf(channel), save);
   for (const task of tasks.list(channel).filter((t) => open(channel, t))) {
@@ -1233,6 +1244,7 @@ function stalled(channel) {
     if (reviveDev(channel, task, dev)) { stuckSince.delete(channel + ' ' + task.id); continue; }
     const devBusy = dev && ['working', 'quiet', 'waiting', 'job'].includes(livenessOf(dev, Date.now()).state);
     const reviewers = reviewersOf(channel, task), idleReviewer = idleOnly(reviewers);
+    tellIdleReviewers(channel, task, reviewers);
     const reviewing = reviewers.length > 0 && !idleReviewer;
     const waitsOnCi = rec && (/CI|GitHub says|PRs today/.test(rec.why || '') || plan.waitsForExhibit(rec.why) || (!!task.pr && reviews.selfReviewWaits(channel, task.pr)));
     const waitsForDesk = !!task.pr && !idleReviewer && reviews.owes(channel, task.pr);
