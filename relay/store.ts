@@ -22,6 +22,7 @@
 // secure: the state folder is made (0700 if new) and set to 0700, and each file in it loses its group and other bits (a 0644 file becomes 0600, a script keeps its owner's execute bit), once at start.
 // With a session user (relay/session-user.ts) the folder is 0711 instead: a session can pass through it to its
 // own folders in it (docker/start.sh), but cannot list it, and its files stay 0600.
+// flushWithin(store, ms): waits for a store's flush for at most ms (the worker uses it at shutdown, 5 seconds).
 // A later move to another kind of store changes only this file.
 import fs from 'fs';
 import path from 'path';
@@ -97,6 +98,12 @@ type Store = { load: typeof loadFile; save: typeof saveFile; write: typeof write
 const files = (): Store => ({ load: loadFile, save: saveFile, write: writeFile, secure: secureDir, read: readFile, append: appendFile });
 let current: Store = files();
 const inUse = (): Store => current;
+async function flushWithin(kept: Store & { flush?: () => Promise<void> }, ms: number): Promise<boolean> {
+  if (!kept.flush) return true;
+  let timer;
+  const limit = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), ms); });
+  try { return await Promise.race([kept.flush().then(() => true), limit]); } catch (e) { return false; } finally { clearTimeout(timer); }
+}
 function use(store: Store): Store { const before = current; current = store; return before; }
 
 const load: Store['load'] = (file, empty, isShape?) => current.load(file, empty, isShape);
@@ -112,4 +119,4 @@ const isRecordOfRecords = isRecordOf(isRecord);
 const isListOfRecords = (v) => Array.isArray(v) && v.every(isRecord);
 const isRecordOfLists = isRecordOf(isListOfRecords);
 export type { Store };
-export { isRecord, isRecordOf, isListOfRecords, isRecordOfRecords, isRecordOfLists, load, save, write, secure, read, append, files, use, inUse };
+export { flushWithin, isRecord, isRecordOf, isListOfRecords, isRecordOfRecords, isRecordOfLists, load, save, write, secure, read, append, files, use, inUse };
