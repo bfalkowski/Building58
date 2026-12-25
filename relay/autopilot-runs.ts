@@ -25,6 +25,7 @@ const MANUAL = {
   'merge-failed': 'gh pr merge failed',
   'update-workflow': 'main\'s new commits change a workflow file, which the App may not push, so a person updates the PR',
   'update-failed': 'gh could not update the PR with main',
+  'update-stuck': 'the update of the PR with main never changed its head',
   'work-left-out': 'its Dev left work out of the PR',
   'no-self-review': 'its Dev ran no code-review on its own diff within 30 minutes',
   'news-untold': 'its Dev never heard the latest review',
