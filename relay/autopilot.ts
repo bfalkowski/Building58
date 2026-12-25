@@ -726,6 +726,7 @@ async function lookAt(channel, task) {
     if (ex !== undefined) d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, ex, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)), pr.headRefOid, dev);
   }
   if (d.cond === 'ci-pending' && rec.updatedHead === pr.headRefOid) d = { ...d, why: 'Waiting for CI on the update with ' + plan.baseOf(task) + '.' };
+  if (plan.updateSettled({ from: rec.updateFrom, head: pr.headRefOid, act: d.act })) { rec.updateFrom = null; rec.updateWaits = 0; save(); }
   releaseUpdateTurn(channel, task, d);
   if (plan.movesToReview(task, d)) {
     tasks.setState(channel, task, 'in_review', BY, 'Autopilot: the review of ' + pr.headRefOid.slice(0, 7) + ' says merge, CI is green and GitHub can merge it, so the task is back in review.');
@@ -810,7 +811,13 @@ async function updateWithMain(channel, task, rec, pr, dev) {
   const c = chOf(channel), turn = updateTurn(channel, task), base = plan.baseOf(task);
   rec.act = 'wait';
   if (turn) { rec.why = 'Updating with ' + base + ': PR ' + number(turn) + ' is updating first, so ' + base + ' holds still for each of them.'; return; }
-  if (rec.updateFrom === pr.headRefOid) { rec.why = 'Updating with ' + base + ': waiting for GitHub to push the merge of ' + base + '.'; return; }
+  if (rec.updateFrom === pr.headRefOid) {
+    const s = plan.updateStall({ waits: rec.updateWaits || 0 });
+    rec.updateWaits = s.waits;
+    if (s.act === 'person') { rec.updateFrom = null; rec.updateWaits = 0; if (c.updating === task.pr) c.updating = null; handOver(channel, task, rec, 'GitHub answered the update of PR ' + number(task.pr) + ' with ' + base + ' but the PR head ' + pr.headRefOid.slice(0, 7) + ' did not change in ' + s.waits + ' looks, and GitHub still says it is behind. Update it yourself, then move the card back to Autopilot.', 'update-stuck', pr.headRefOid); return; }
+    rec.why = 'Updating with ' + base + ': waiting for GitHub to push the merge of ' + base + '.'; save(); return;
+  }
+  rec.updateWaits = 0;
   const m = task.pr.match(/github\.com\/([\w.-]+\/[\w.-]+)\/pull\//);
   c.updating = task.pr; rec.updateFrom = pr.headRefOid; rec.why = 'Updating with ' + base + '.'; save();
   try { await gh(['api', 'repos/' + m[1] + '/pulls/' + number(task.pr).slice(1) + '/update-branch', '-X', 'PUT', '-f', 'expected_head_sha=' + pr.headRefOid], task.repo); } catch (e) {
