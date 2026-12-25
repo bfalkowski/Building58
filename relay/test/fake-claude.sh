@@ -63,9 +63,10 @@ fi
 # relay reads the prompt sign from the rows in view (relay/screen.ts), so a prompt drawn once at start would scroll away.
 # With FAKE_CLAUDE_NO_PROMPT set, it draws no prompt at start, as a relay that took a real one back after a
 # restart can keep only its status line. Like a real one, it draws its prompt when the terminal is resized,
-# and says REDRAWN so a test can count the redraws.
+# and says REDRAWN so a test can count the redraws. It waits for its sleep with wait, so a resize runs the trap at
+# once: a sleep in the foreground holds the trap until it ends, and two resizes in that time ran it once.
 if [ -n "$FAKE_CLAUDE_NO_PROMPT" ]; then
-  ( trap 'printf "REDRAWN\n\xe2\x9d\xaf \n"' WINCH; while kill -0 $$ 2>/dev/null; do sleep 0.2; done ) &
+  ( trap 'printf "REDRAWN\n\xe2\x9d\xaf \n"' WINCH; while kill -0 $$ 2>/dev/null; do sleep 0.2 & wait $!; done ) &
 else
   printf '\xe2\x9d\xaf \n'
 fi
