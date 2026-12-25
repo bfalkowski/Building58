@@ -32,6 +32,7 @@ test('it reads the verdict of an exhibit stored for this PR, head and repo', () 
   assert.strictEqual(verdictOf(stored({ verdict: 'needs_person' }), want).verdict, 'needs_person');
   assert.strictEqual(verdictOf(stored({ verdict: 'error' }), want).verdict, 'error');
   assert.strictEqual(verdictOf(stored({ verdict: 'inconclusive' }), want).verdict, 'inconclusive');
+  assert.strictEqual(verdictOf(stored({ ranAt: '2026-12-25T03:00:00Z' }), want).ranAt, '2026-12-25T03:00:00Z');
   assert.strictEqual(verdictOf(stored({ verdict: 'maybe' }), want), null, 'an unknown word is no verdict');
 });
 test('it says nothing for an exhibit of another PR, head or repo, or with an unknown verdict', () => {

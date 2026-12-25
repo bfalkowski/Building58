@@ -277,6 +277,9 @@ test('level 6: inconclusive waits for the next night, then goes to the person; n
   assert.deepStrictEqual([day1.exhibit.nights, day1.fresh], [1, true]);
   assert.strictEqual(inconclusiveNights(rec, { verdict: 'inconclusive', commit: short }, '2026-12-25').exhibit.nights, 1, 'the same day counts once');
   assert.strictEqual(inconclusiveNights(rec, { verdict: 'inconclusive', commit: short }, '2026-12-26').exhibit.nights, 2);
+  const timed: any = {};
+  const run = (ranAt, day) => inconclusiveNights(timed, { verdict: 'inconclusive', commit: short, ranAt }, day).exhibit.nights;
+  assert.deepStrictEqual([run('t1', 'd1'), run('t1', 'd2'), run('t2', 'd3')], [1, 1, 2], 'the same stored run read on two days is one night');
   assert.strictEqual(inconclusiveNights(rec, { verdict: 'inconclusive', commit: 'bbbbbbb' }, '2026-12-27').exhibit.nights, 1, 'a new head starts over');
   assert.strictEqual(inconclusiveNights(rec, { verdict: 'needs_person', commit: short }, '2026-12-28').exhibit.nights, undefined);
 });

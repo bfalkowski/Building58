@@ -19,7 +19,7 @@
 // the relay's own repo (own) that changes the room's setup (relay/setup-files.ts), unless SETUP_GATE=off.
 // Autopilot does not merge a PR whose description (pr.body, when gh gave it) is shorter than MIN_BODY characters: it waits with cond body-empty,
 // and the stall check hands the task over with that reason if the Dev does not fix it. A person's merge is not held.
-// At level 6 an Exhibit verdict of inconclusive (a run that could not tell) is a wait for the next nightly run, not a hand-over: inconclusiveNights counts the days it was seen for the same head (rec.exhibitNights), and at INCONCLUSIVE_NIGHTS (2) the PR goes to the person. A count that is not known (a revert PR) goes to the person too.
+// At level 6 an Exhibit verdict of inconclusive (a run that could not tell) is a wait for the next nightly run, not a hand-over: inconclusiveNights counts the distinct run times the stored exhibit carries (ranAt), or the days it was seen when the file has none, for the same head (rec.exhibitNights), and at INCONCLUSIVE_NIGHTS (2) the PR goes to the person. A count that is not known (a revert PR) goes to the person too.
 // At level 6 a PR that waits only for the nightly Exhibit verdict (waitsForExhibit) is not stalled: the Dev is idle and
 // no reviewer runs by design, so the stall check leaves it, and the verdict, when it comes, lets the merge go on.
 
@@ -80,8 +80,9 @@ const INCONCLUSIVE_NIGHTS = 2;
 function inconclusiveNights(rec, exhibit, day) {
   if (!rec || !exhibit || exhibit.verdict !== 'inconclusive') return { exhibit, fresh: false };
   const seen = rec.exhibitNights && rec.exhibitNights.commit === exhibit.commit ? rec.exhibitNights.days : [];
-  const fresh = !seen.includes(day);
-  const days = fresh ? [...seen, day] : seen;
+  const key = exhibit.ranAt || day;
+  const fresh = !seen.includes(key);
+  const days = fresh ? [...seen, key] : seen;
   if (fresh) rec.exhibitNights = { commit: exhibit.commit, days };
   return { exhibit: { ...exhibit, nights: days.length }, fresh: fresh && days.length < INCONCLUSIVE_NIGHTS };
 }
