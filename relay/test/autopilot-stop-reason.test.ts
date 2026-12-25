@@ -64,7 +64,7 @@ test('a stalled Dev with an open PR carries the stop kind too', async (t) => {
   assert.deepStrictEqual([run.blocked && run.blocked.reason, run.blocked && run.blocked.stop], ['stalled', 'overloaded']);
 });
 
-async function idleDev(t, typed, stall = '1500') {
+async function idleDev(t, typed, stall = '6000') {
   const R = await relay({ RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: stall });
   t.after(() => R.stop());
   const repo = makeRepo(R.home);
@@ -106,7 +106,7 @@ test('a Dev whose transcript the API refused is ended and started again with the
 });
 
 test('a Dev that went on after a continue and stalled later with no error on its screen is handed over with no stop kind', async (t) => {
-  const { R, task, taskOf, continues } = await idleDev(t, 'API Error: Connection error. (ECONNRESET)', '6000');
+  const { R, task, taskOf, continues } = await idleDev(t, 'API Error: Connection error. (ECONNRESET)');
   await until(async () => (await continues()) === 1, 'the continue', 300);
   await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: task.owner.sessionId.slice(0, 12) });
   for (let i = 0; i < 4; i++) await R.call('POST', '/terminals/' + task.owner.terminal + '/input', { data: 'all quiet ' + i + '\r' });
