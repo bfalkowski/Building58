@@ -186,7 +186,7 @@ function updateStall({ waits, cap = UPDATE_WAITS }) {
   if (waits + 1 >= cap) return { act: 'person', reason: 'update-stuck', waits: waits + 1 };
   return { act: 'wait', waits: waits + 1 };
 }
-function updateSettled({ from, head, act }) { return !!from && from === head && act !== 'update'; }
+function updateSettled({ from, head, status }) { return !!from && from === head && status !== 'BEHIND'; }
 function conflictStep({ known, sameHead, dropped, mergedMain, mainMerges, asks, cap }) {
   if (!known) return { act: 'ask', merges: 0, asks: 1, first: true };
   if (sameHead) {

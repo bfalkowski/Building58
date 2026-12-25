@@ -61,6 +61,8 @@
 //      a reviewed, green PR that is BEHIND is updated, not merged: updateWithMain calls the update-branch API on the reviewed head (a merge of main, never a rebase, and GitHub refuses if the head moved).
 //      Its line says "Updating with main", then "Waiting for CI on the update with main". When the head changes and the new commit is a merge whose first parent is the old head, the old verdict
 //      covers it (reviews.coverUpdate, settleUpdate), so no review starts and the merge goes on --match-head-commit of the new head. One PR is updated at a time in a channel (c.updating), so main does not move under two of them.
+//      The wait for GitHub to push is counted in looks at the same head (plan.updateStall, rec.updateWaits): after plan.UPDATE_WAITS looks with GitHub still saying BEHIND the PR goes to the person (update-stuck) and c.updating is freed.
+//      If the head is unchanged and GitHub no longer says BEHIND, lookAt clears rec.updateFrom and the count (plan.updateSettled) and releaseUpdateTurn frees the turn.
 //      A conflict goes to the Dev as any conflict. A refusal about workflows (the App may not push them) goes to the person (update-workflow), and any other refusal too (update-failed).
 // Reviews: relay/reviews.ts starts the first review and, while Autopilot is on, a follow-up after each
 // push. A review that waits for a desk goes before a start, and is not a stall: it frees a desk by itself,
@@ -726,7 +728,7 @@ async function lookAt(channel, task) {
     if (ex !== undefined) d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, ex, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)), pr.headRefOid, dev);
   }
   if (d.cond === 'ci-pending' && rec.updatedHead === pr.headRefOid) d = { ...d, why: 'Waiting for CI on the update with ' + plan.baseOf(task) + '.' };
-  if (plan.updateSettled({ from: rec.updateFrom, head: pr.headRefOid, act: d.act })) { rec.updateFrom = null; rec.updateWaits = 0; save(); }
+  if (plan.updateSettled({ from: rec.updateFrom, head: pr.headRefOid, status: pr.mergeStateStatus })) { rec.updateFrom = null; rec.updateWaits = 0; save(); }
   releaseUpdateTurn(channel, task, d);
   if (plan.movesToReview(task, d)) {
     tasks.setState(channel, task, 'in_review', BY, 'Autopilot: the review of ' + pr.headRefOid.slice(0, 7) + ' says merge, CI is green and GitHub can merge it, so the task is back in review.');
