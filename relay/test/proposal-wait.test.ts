@@ -13,7 +13,7 @@ test('a proposal of a PR past the limit is late and names the proposal and the P
   assert.strictEqual(late.proposal, 'P2');
   assert.match(late.line, /P2 "Add the rest".*30 minutes.*https:\/\/github\.com\/o\/r\/pull\/7/);
   assert.deepStrictEqual(lateOf([p()], 1000 + LIMIT - 1, LIMIT), []);
-  assert.deepStrictEqual(lateOf([p({ fromPr: null })], 1000 + LIMIT, LIMIT), []);
+  assert.strictEqual(lateOf([p({ fromPr: null })], 1000 + LIMIT, LIMIT)[0].pr, null, 'with no PR it is still late, and names no PR');
   assert.deepStrictEqual(lateOf([p()], 1000 + LIMIT, LIMIT, () => false), [], 'a PR that is merged or closed no longer waits');
 });
 

@@ -130,18 +130,22 @@ test('a proposal waits across a restart of the relay, and the next PM decides it
   assert.deepStrictEqual((await third.R.call('GET', '/proposals')).body.proposals.map((p) => p.id), ['P2'], 'a decided proposal stays decided');
 });
 
-test('each proposal that names a PR wakes the PM, and a second proposal with no PR does not', async (t) => {
-  const { R, repo, start, tokenOf } = await room(t);
-  const dev = await start(), reviewer = await start({ role: 'reviewer', pr: 'https://github.com/o/r/pull/7', title: 'Review' });
-  const devT = await tokenOf(dev), reviewT = await tokenOf(reviewer);
+test('each proposal wakes the PM, and one past the limit is on Needs you until decided or its PR is merged', async (t) => {
+  const { R, repo, start, tokenOf } = await room(t, { RELAY_PROPOSAL_LIMIT_MS: '1' });
+  const dev = await start(), reviewer = await start({ role: 'reviewer', pr: 'https://github.com/o/r/pull/7', title: 'Review' }), pm = await start({ role: 'pm', title: 'PM: proposals' });
+  const devT = await tokenOf(dev), reviewT = await tokenOf(reviewer), pmT = await tokenOf(pm);
   const wakes = async () => ((await R.call('GET', '/chat/office')).body.posts || []).filter((p) => /^@PM A session proposed/.test(p.text)).map((p) => p.text);
   const propose = (title, who) => R.call('POST', '/tickets', { title, body: 'Body.', repo, priority: 'low', kind: 'tests' }, who);
   await propose('No PR one', devT);
   await propose('No PR two', devT);
-  assert.strictEqual((await wakes()).length, 1, 'with no PR, only the first proposal wakes the PM');
   await propose('Left out of the PR', reviewT);
-  await propose('Left out too', reviewT);
   const all = await wakes();
-  assert.strictEqual(all.length, 3, 'each proposal of a PR wakes the PM');
-  assert.match(all[2], /P4, and the review of https:\/\/github\.com\/o\/r\/pull\/7 waits on it/);
+  assert.strictEqual(all.length, 3, 'each proposal wakes the PM');
+  assert.match(all[2], /P3, and the review of https:\/\/github\.com\/o\/r\/pull\/7 waits on it/);
+  const late = async () => (await R.call('GET', '/needs-you')).body.items.filter((i) => i.kind === 'proposal-late');
+  const items = await H.until(async () => { const l = await late(); return l.length === 3 ? l : null; }, 'three late items');
+  assert.ok(items.some((i) => i.pr === 'https://github.com/o/r/pull/7' && /P3 /.test(i.line)), 'one names the proposal and the PR');
+  assert.strictEqual((await R.call('POST', '/proposals/P3', { decision: 'drop', why: WHY }, pmT)).status, 200);
+  const left = await late();
+  assert.deepStrictEqual(left.map((i) => /P\d/.exec(i.line)[0]).sort(), ['P1', 'P2'], 'a decided proposal leaves Needs you');
 });

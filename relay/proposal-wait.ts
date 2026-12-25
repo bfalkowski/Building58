@@ -1,8 +1,8 @@
 // A proposal that waits too long (ticket 1880). A Dev that leaves part of its ticket out of a PR proposes it to the PM
 // (relay/proposals.ts), and a reviewer blocks the PR until the proposal has a ticket number. If the PM does not decide it
 // within the limit (RELAY_PROPOSAL_LIMIT_MS, 30 minutes by default), Needs you shows one item for it that names the
-// proposal and its PR, until the PM decides it. lateOf is the rule, from plain lists; needsOf reads relay/proposals.ts.
-// The wake for the PM is in relay/tickets.ts addProposal: each proposal that names a PR is announced to the PM, not only
+// proposal and its PR, when it has one, until the PM decides it. lateOf is the rule, from plain lists; needsOf reads relay/proposals.ts.
+// The wake for the PM is in relay/tickets.ts addProposal: each proposal is announced to the PM, not only
 // the first one that waits. A restart loses nothing: the proposals file keeps each proposal and its time.
 // See relay/test/proposal-wait.test.ts.
 import * as proposals from './proposals.ts';
@@ -14,10 +14,10 @@ const PR_LINK = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
 
 function lateOf(waiting, now, ms, openPr: Function = () => true) {
   return waiting
-    .filter((p) => PR_LINK.test(String(p.fromPr)) && now - p.at >= ms && openPr(p.fromPr))
+    .filter((p) => now - p.at >= ms && (!PR_LINK.test(String(p.fromPr)) || openPr(p.fromPr)))
     .map((p) => {
       const minutes = Math.floor((now - p.at) / 60000);
-      return { id: 'proposal-late|' + p.id + '|' + p.at, proposal: p.id, pr: p.fromPr, line: oneLine('The PM has not decided ' + p.id + ' "' + oneLine(p.title, 80) + '" for ' + minutes + ' minutes, and the review of ' + p.fromPr + ' waits on it. Ask the PM to run ticket.ts proposals and decide it, or file it yourself.', 400) };
+      return { id: 'proposal-late|' + p.id + '|' + p.at, proposal: p.id, pr: PR_LINK.test(String(p.fromPr)) ? p.fromPr : null, line: oneLine('The PM has not decided ' + p.id + ' "' + oneLine(p.title, 80) + '" for ' + minutes + ' minutes' + (PR_LINK.test(String(p.fromPr)) ? ', and the review of ' + p.fromPr + ' may wait on it' : '') + '. Ask the PM to run ticket.ts proposals and decide it.', 400) };
     });
 }
 
