@@ -162,10 +162,10 @@ test('an upstream that cannot be reached gives 502, not a hang', async () => {
 
 test('the list file holds the hosts the ticket names, and RELAY_ACCESS_TEAM is added to them', () => {
   const hosts = proxy.loadHosts({ RELAY_ACCESS_TEAM: 'https://MyTeam.cloudflareaccess.com/' });
-  for (const h of ['api.anthropic.com', 'github.com', 'api.github.com', 'codeload.github.com', 'objects.githubusercontent.com', 'registry.npmjs.org', 'myteam.cloudflareaccess.com']) assert.ok(hosts.has(h), h);
-  assert.strictEqual(hosts.size, 7);
-  assert.strictEqual(proxy.loadHosts({}).size, 6);
-  assert.strictEqual(proxy.loadHosts({ RELAY_ACCESS_TEAM: 'bad host/x' }).size, 6, 'a team that is no host name adds nothing');
+  for (const h of ['api.anthropic.com', 'github.com', 'api.github.com', 'codeload.github.com', 'objects.githubusercontent.com', 'registry.npmjs.org', 'ntfy.sh', 'myteam.cloudflareaccess.com']) assert.ok(hosts.has(h), h);
+  assert.strictEqual(hosts.size, 8);
+  assert.strictEqual(proxy.loadHosts({}).size, 7);
+  assert.strictEqual(proxy.loadHosts({ RELAY_ACCESS_TEAM: 'bad host/x' }).size, 7, 'a team that is no host name adds nothing');
 });
 
 test('a list that is not host names is refused', () => {
