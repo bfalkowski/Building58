@@ -123,9 +123,9 @@ function limits(io: Io): { memoryGb: number | null; cpus: number | null } {
   };
 }
 
-function plugins(io: Io, configDir: string, relayDir: string): Plugin[] {
+function plugins(io: Io, pluginsDir: string, relayDir: string): Plugin[] {
   let installed: Record<string, unknown> = {}, pins: { name: string; version: string }[] = [];
-  try { installed = JSON.parse(io.read(path.join(configDir, 'plugins', 'installed_plugins.json')) || '{}').plugins || {}; } catch (e) { installed = {}; }
+  try { installed = JSON.parse(io.read(path.join(pluginsDir, 'installed_plugins.json')) || '{}').plugins || {}; } catch (e) { installed = {}; }
   try { pins = JSON.parse(io.read(path.join(relayDir, 'plugins.json')) || '{}').plugins || []; } catch (e) { pins = []; }
   return Object.entries(installed).map(([id, list]) => {
     const name = id.split('@')[0], pin = pins.find((p) => p.name === name);
@@ -152,7 +152,7 @@ function collect(io: Io, live: Live) {
   const login = ghLogin(io, home);
   const pid = hostPid(io);
   const starts = Number(env.RELAY_STARTS) || 1;
-  const installed = plugins(io, env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), dir);
+  const installed = plugins(io, env.CLAUDE_CODE_PLUGIN_CACHE_DIR || path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'plugins'), dir);
   const warnings: string[] = [];
   if (pkg && tagVersion && pkg !== tagVersion) warnings.push('package.json says ' + pkg + ', but the code is at ' + relayCode?.tag + '.');
   if (claude && !claude.ok) warnings.push('The sessions run Claude Code ' + claude.version + ', outside the tested range ' + claude.oldest + ' to ' + claude.newest + '.');
