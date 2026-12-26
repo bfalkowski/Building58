@@ -41,12 +41,23 @@ test('a guard left by a dead relay does not stop a takeover of a stale lock', ()
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 
-test('an empty guard is not a live one, so the takeover goes on', () => {
+test('an empty guard left long ago is not a live one, so the takeover goes on', () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'lockguard-')), file = path.join(d, 'tasks.json');
   try {
     fs.writeFileSync(file + '.lock', '999999');
     fs.writeFileSync(file + '.lock.takeover', '');
+    fs.utimesSync(file + '.lock.takeover', new Date(0), new Date(0));
     assert.strictEqual(require('../lockfile.ts').claim(file), true);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('an empty guard just made is held by the relay still writing it, so the takeover does not go on', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'lockguard-')), file = path.join(d, 'tasks.json');
+  try {
+    fs.writeFileSync(file + '.lock', '999999');
+    fs.writeFileSync(file + '.lock.takeover', '');
+    assert.strictEqual(require('../lockfile.ts').claim(file), false);
+    assert.strictEqual(fs.readFileSync(file + '.lock', 'utf8'), '999999');
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 
