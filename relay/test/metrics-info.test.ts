@@ -24,7 +24,7 @@ test('every entry has all four parts, each a real sentence in plain words', () =
   const keys = Object.keys(I.INFO);
   assert.ok(keys.length >= 8);
   for (const key of keys) {
-    assert.match(key, /^(dial|card|tile):.+/, key + ' is a dial, card or tile key');
+    assert.match(key, /^(dial|card|tile|notice):.+/, key + ' is a dial, card, tile or notice key');
     assert.ok(I.filled(I.INFO[key]), key + ' is filled');
     assert.deepStrictEqual(Object.keys(I.INFO[key]).sort(), I.FIELDS.map((f) => f[0]).sort(), key + ' has the four parts and no other');
     for (const [field] of I.FIELDS) {
@@ -38,11 +38,12 @@ test('every entry has all four parts, each a real sentence in plain words', () =
 });
 
 test('a dial key names a dial and a card key names a card of a floor or of Plain', () => {
-  const cards = new Set(Object.values(D.LAYOUT).flat().concat(['merged', 'per-ticket', 'where', 'outcomes', 'rounds', 'stalls', 'waits', 'this-room']));
+  const cards = new Set(Object.values(D.LAYOUT).flat().concat(['merged', 'per-ticket', 'where', 'outcomes', 'rounds', 'stalls', 'waits', 'this-room', 'dial-guide']));
   for (const key of Object.keys(I.INFO)) {
     const [kind, name] = [key.split(':')[0], key.slice(key.indexOf(':') + 1)];
     if (kind === 'dial') assert.ok(D.ZONES[name], key + ' is a dial');
     if (kind === 'card') assert.ok(cards.has(name), key + ' is a card');
+    if (kind === 'notice') assert.ok(['stall', 'waits'].includes(name), key + ' is a notice');
   }
 });
 
