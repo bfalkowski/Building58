@@ -305,7 +305,14 @@
   "name": "testNotification",
   "method": "POST",
   "path": "/channels/{channel}/pause/test-notification",
-  "about": "Send one test notification to NTFY_TOPIC (relay/ntfy.ts), the Send a test notification button in Settings. Answers 200 { ok, message }: ok false with a message when NTFY_TOPIC is not set or the send failed twice. Only the person. Every session's token gets 403."
+  "about": "Send one test notification through the room's one push channel (relay/alert.ts: NTFY_TOPIC, else RELAY_ALERT_URL), the Send a test notification button in Settings. Answers 200 { ok, message }: ok false with a message when no channel is set or the send failed twice. A taken test clears the Needs you item for the channel. Only the person. Every session's token gets 403."
+ },
+ {
+  "section": "routes",
+  "name": "getPushChannel",
+  "method": "GET",
+  "path": "/channels/{channel}/pause/test-notification",
+  "about": "Which push channel the room uses, for Settings. Answers 200 { ok, set, name, host, onEgress, ignored, tested }: name is NTFY_TOPIC or RELAY_ALERT_URL, host is its host name, onEgress says the host is in relay/egress-hosts.json, ignored names the other setting when both are set. Never the topic, token or address. Only the person. Every session's token gets 403."
  },
  {
   "section": "routes",
