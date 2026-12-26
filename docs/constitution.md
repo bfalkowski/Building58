@@ -191,8 +191,11 @@ A ticket says:
 - **Out of scope:** what it leaves alone.
 
 Describe interfaces and behavior. File paths, line numbers and code go stale while a ticket
-waits. If a worker finds other work worth doing, it files a ticket for it with `relay/ticket.ts`
-and leaves it out of this pull request.
+waits. If a worker finds other work worth doing, it proposes a ticket for it with `relay/ticket.ts
+create` and leaves it out of this pull request. The proposal waits on a list the relay keeps
+(`relay/proposals.ts`). The PM files it (Ready for a kind in **The PM may approve**, else Triage),
+adds it as a note on a named ticket, or drops it, each with a reason, and the proposing session is
+told. A jam and a red-main ticket still file at once.
 
 The PM files tickets into Triage. Tickets are worked in Board order: high priority first, then
 normal, then low, and in work order within a priority. The person sets that order. A PM that the
@@ -257,7 +260,7 @@ plain session, a reviewer that has not posted, the PM and the COO. The person de
 *Today (2026-11-28):* the relay also lets the Lead, the review desk and Autopilot stop an idle Dev
 whose task is in Waiting on you, even with uncommitted or unpushed work, since its checkout stays
 (ticket 570). On 2026-11-27 and 28, twice, every Dev's task waited on the person, each idle Dev was
-"not safe to stop", all 9 desks were held, and no review or start could begin.
+"not safe to stop", all 9 desks (the default; `ROOM_DESKS` sets 4 to 20) were held, and no review or start could begin.
 
 *Enforced by:* the relay's stop route for the Lead (`relay/floor.ts`). It asks the same verdict as
 the Floor (`relay/stop-verdict.ts`), and refuses a session that is working, waiting on the person at
@@ -875,6 +878,11 @@ Lead. Through this switch the Lead never merges, never fixes code, and never tou
 is started, done or rejected. An item it names on three passes in a row with no action goes on
 Needs you with its reason (`PASSES` in `relay/lead-stuck.ts`).
 
+A Dev that stopped with no PR, and a task in Waiting on you with an idle Dev, go to the Lead first as
+a stuck item it owns. They reach Needs you only after the setting **Give the Lead first**
+(`leadWaitMinutes`, 30 minutes by default), and the line then says what the Lead tried. With the
+switch off, they reach Needs you at once. Each Needs you line also says why only the person can do it.
+
 It is off by default and the person can take it back. It is apart from the Lead's other switches and
 gives none of them: starting a ticket still needs the Lead's start rung.
 
@@ -894,21 +902,57 @@ The five questions, for this permission:
 5. What stops two sessions from doing the same work? One Lead at a time, one channel per failure,
    one rerun for each commit, and a separate fix starts only when no blocked Dev runs.
 
+**The relay mechanic, as it is today.** The failure behind it: stalls that a person cleared by hand,
+each time the same way (a first review not asked for, a merged PR whose task stayed open, a green
+PR left at changes requested, a Dev that never heard its review news, a push hold left on after CI
+went red, an idle Dev told once and not again). While the switch **Let the mechanic clear known
+jams** is on (on by default, and the person can turn it off), the relay does each of these by itself,
+on each PR watch interval, one move for one task at a time (`relay/mechanic.ts`, rows in
+`relay/mechanic-plan.ts`): it asks for a first review; marks a merged PR's task Done; moves a green
+task whose last review says merge from changes requested to in review; brings back a Dev for review
+news it never heard; lifts a push hold on red CI and tells the Dev; tells an idle Dev again once; asks
+for a follow-up review of the same commit when the Dev answered a fix review with no push; and brings
+back a Dev or takes a task back to building when the Dev's session ended while the task waited on
+the person. It logs each as a jam, fixed by the relay, with its own kind, so Metrics counts it. It
+never merges, never changes a priority or a setting, and only lists a protected file or a Dev at a
+question on Needs you. Each action is kept by PR, head commit and cause, so a second look does not
+repeat it.
+
+*Enforced by:* `relay/test/mechanic-plan.test.ts`, `relay/test/mechanic.test.ts` and
+`relay/test/mechanic-setting.test.ts`.
+
+**What Needs you shows, as it is today.** Besides the stalls above, it shows these kinds, among
+others:
+
+- `stuck` also covers a running session with no hook since its start for 5 minutes
+  (`relay/first-hook.ts`), and Update names it in `waitingOn`.
+- `undone`: a person undid a relay action within 24 hours (`relay/undone-plan.ts`), for 3 days or
+  until dismissed.
+- `worker-broken`: "this worker may be broken", a kind of jam a person fixed by hand in the last 7
+  days while the relay worker that covers it fixed none (`relay/worker-alive-plan.ts`).
+
+The jam log has an optional `worker` field (mechanic, autopilot, flake, prompt, and so on) that
+names the relay worker behind a fix, which Metrics counts by kind and worker (`relay/jams.ts`).
+
 **The manager, as it is today.** The room keeps one manager session running, in a third front-office
 seat beside the Lead and the PM, and starts it again when it ends. It watches the room and reads the
-jam log. It may do four things: lower the trust level by one step, never raise it; put a note on
-Needs you that explains a stall; file tickets, and add notes to them; and post on the chat board. It
+jam log. It may do five things: lower the trust level by one step, never raise it; put a note on
+Needs you that explains a stall; file tickets, and add notes to them; post on the chat board; and pause the room. It
 cannot start, move, merge or close work, change a setting, set a priority, or touch a session.
 Lowering is off until the person turns on **Let the manager lower the trust level**, and it is at
-most 2 a day, shared with the watch's own brake. Work under way stays where it is. Raising the level
+most 2 a day, shared with the watch's own brake. It may pause the room only while the person
+allows it with **Let the manager pause the room** (off by default), at most 3 a day, never with
+Pause now, and each pause is a jam "pause: manager: <reason>". It never resumes: only the person
+does. Work under way stays where it is. Raising the level
 again is the person's. The reason: on a stall the room cannot fix, less trust is the safe move, and
 a session that can only lower it, say why, and file a ticket cannot make the stall worse. It gets 3
-desks for itself, the Lead and the PM, so workers have 6 of 9. It starts in the room's own folder,
+desks for itself, the Lead and the PM, so workers have 6 of the room's 9 desks by default (`ROOM_DESKS` sets 4 to 20, `relay/desks.ts`). It starts in the room's own folder,
 and "do not change code" is its brief only. The COO is a separate role that runs only when the
 person presses **Ask the COO**.
 
 *Enforced by:* its own token, which reaches only the routes in `relay/token-routes.ts`
-(`MANAGER_READS`, `MANAGER_WRITES`) and gets 403 for every other route (`relay/server.ts`). It also
+(`MANAGER_READS`, `MANAGER_WRITES`) and gets 403 for every other route (`relay/server.ts`;
+`relay/test/manager-token.test.ts`, `relay/test/manager-pause.test.ts`). It also
 sends the hooks of its own session. That it files tickets only for a cause of jams is the brief only.
 The tests: `relay/test/manager-token.test.ts` (the 403 for the rest, no raise, the limit of 2 a day, and
 the switch off by default), `relay/test/manager-jams.test.ts` (one ticket for each cause) and
