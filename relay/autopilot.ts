@@ -53,6 +53,7 @@
 //      fixes), or a PR whose checks all started after the red run started and all passed. Any other PR with a merge verdict waits, and its line says
 //      "Waiting: main is red (<test>), only its fix merges". PRs are looked at in Board order of their tickets, so when main is green the waiting ones merge in that
 //      order, each on its own checks as always. A person's own merge is not held.
+//   1e. Two tasks in a row that end with no PR and no new commit (a stall hand-over, a Dev gone for good, a start over) hold new starts (relay/no-pr-hold-plan.ts, docs/manual/no-pr-hold.md): the idle line says Held, and Needs you shows one item with the last message of each Dev. A task that makes a PR, or the person dismissing the item, lifts it. Each such hand-over note quotes the Dev's last message.
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open (at the limit its idle line says "Tickets at once is full", names the tickets that hold the slots, and is replaced by the next gate's line or cleared when a ticket starts), it starts the next Ready ticket a
 //      person approved, in Board order. With "only" set, just those tickets: ids the ticket store knows, kept as its text (1044, T-12, B58-123), and lowercase labels. POST /autopilot answers 400 bad_value for an id the store does not know, and changes nothing. While the latest CI run on the
 //      ticket's base branch failed (relay/main-ci.ts), it starts none, and its idle line says main is red. The one exception is the open
@@ -149,6 +150,8 @@ import * as pipeline from './pipeline.ts';
 import * as noCheckRun from './no-check.ts';
 import { oneLine, keepLines } from './clean.ts';
 import { lastSaid } from './last-said.ts';
+import * as noPrHold from './no-pr-hold-plan.ts';
+import * as dismissedItems from './needs-dismissed.ts';
 import { scrub } from './scrub.ts';
 import * as conflictText from './conflict-text.ts';
 import * as pmCheckModule from './pm-check.ts';
@@ -609,8 +612,11 @@ async function look(channel) {
     else if (handedReasonOf(recOf(channel, task.pr)) === 'protected-file') await follow(channel, task);
     else await mergedYet(channel, task);
   }
+  for (const task of withPr) streak(channel, { kind: 'pr', task: task.id });
+  liftHold(channel);
   if (!isOn(channel)) return;
   stalled(channel);
+  await Promise.all(ends);
   await maybeStart(channel);
 }
 async function readPr(task, rec) {
@@ -1167,6 +1173,8 @@ async function maybeStart(channel) {
   if (/^Autopilot merged \d+ PRs? today, its limit\./.test(c.idle || '')) { c.idle = null; save(); }
   const owed = owedFirst.oldest(tasks.list(channel).filter((t) => open(channel, t)));
   if (owed) { c.idle = 'Waiting to bring back the Dev of ' + (owed.ticket || 'task ' + owed.id) + ' for fixes first: ' + owed.bringBack.why; return; }
+  if (/^Held: /.test(c.idle || '')) { c.idle = null; save(); }
+  if (noPrHold.holdsStarts(c.noPrHold)) { c.idle = noPrHold.idleOf(c.noPrHold.hold); return; }
   const openTasks = tasks.list(channel).filter((t) => open(channel, t));
   if (openTasks.length >= AT_ONCE()) {
     const name = (t) => (t.ticket || 'task ' + t.id) + (workflowPush.waits(channel, t.id) ? ' (waits for the person to push)' : '');
@@ -1322,15 +1330,44 @@ function stalled(channel) {
     if (rec && task.pr && !dev && restartStalled(channel, task, rec, 'Its Dev was gone and ' + why.charAt(0).toLowerCase() + why.slice(1))) continue;
     if (rec) handOver(channel, task, rec, rec.devRestarts && rec.devRestarts.length && task.pr && !dev ? devGone.handOverWhy(rec.devRestarts, why) : why, 'stalled', undefined, undefined, stopNow);
     else {
-      const last = !task.pr && dev ? lastSaid(seatSteps.fileOf(dev.cwd, dev.sessionId, process.env.CLAUDE_CONFIG_DIR), LAST_SAID_CUT) : '';
-      const told = why + (last ? ' Its Dev\'s last message: "' + last + '"' : '');
+      const last = !task.pr ? lastOf(task, dev) : '';
+      const told = withLast(why, last);
       handRun(channel, task, 'stalled', stopNow);
       if (!task.pr) (c.noPr || (c.noPr = {}))[task.id] = { reason: 'stalled', at: new Date().toISOString(), last };
       tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + told); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + told);
+      if (!task.pr) countEnd(channel, task, last);
     }
   }
 }
 const LAST_SAID_CUT = 300;
+const lastOf = (task, dev) => {
+  const file = dev ? seatSteps.fileOf(dev.cwd, dev.sessionId, process.env.CLAUDE_CONFIG_DIR) : task.worktree && task.owner && task.owner.sessionId ? seatSteps.fileOf(task.worktree, task.owner.sessionId, process.env.CLAUDE_CONFIG_DIR) : '';
+  return lastSaid(file, LAST_SAID_CUT);
+};
+const withLast = (why, last) => why + (last ? ' Its Dev\'s last message: "' + last + '"' : '');
+function streak(channel, event) {
+  const c = chOf(channel), r = noPrHold.stepOf(c.noPrHold, event);
+  if (!r.changed) return;
+  const was = noPrHold.holdsStarts(c.noPrHold);
+  c.noPrHold = r.state; save();
+  if (!was && noPrHold.holdsStarts(r.state)) note(channel, noPrHold.idleOf(r.state.hold));
+}
+const ends = new Set<Promise<void>>();
+function countEnd(channel, task, last) {
+  const p: Promise<void> = endedNoPr(channel, task, last).catch((e) => console.error('Could not count a task that ended with no PR: ' + e.message)).finally(() => ends.delete(p));
+  ends.add(p);
+}
+async function endedNoPr(channel, task, last, facts?) {
+  const done = facts || (task.ticket ? await tasks.workDone(task) : { commits: null });
+  streak(channel, { kind: 'ended', task: task.id, ticket: task.ticket || null, at: Date.now(), last, commits: done.commits });
+}
+function liftHold(channel) {
+  const c = chOf(channel), hold = c.noPrHold && c.noPrHold.hold;
+  if (!hold) return;
+  const item = noPrHold.itemOf(hold);
+  if (dismissedItems.has(channel, item.id, dismissedItems.causeOf(item))) streak(channel, { kind: 'answered' });
+}
+const noPrHoldItems = (channel) => { const h = store[channel] && store[channel].noPrHold; return h && h.hold ? [noPrHold.itemOf(h.hold)] : []; };
 const noPrHanded = (channel, task) => {
   const c = chOf(channel), h = c.noPr && c.noPr[task.id];
   if (!h) return null;
@@ -1372,10 +1409,12 @@ async function startOver(channel, task, own) {
     const c = chOf(channel), fresh = (c.freshStarts || (c.freshStarts = {}))[task.ticket] || 0;
     const facts = task.ticket ? await tasks.workDone(task) : { commits: null, dirty: null };
     if (devGone.step({ pr: false, ...facts, restarts: [], fresh }).act !== 'ready') { worked.set(own, 'work'); return; }
+    const last = lastOf(task, null);
     worked.set(own, 'ready');
     const [status, out]: any = await tasks.discard(channel, task);
     if (status >= 400) { worked.set(own, 'work'); note(channel, (task.ticket || 'Task ' + task.id) + ': could not start over: ' + out.message); return; }
     c.freshStarts[task.ticket] = fresh + 1; worked.delete(own);
+    streak(channel, { kind: 'ended', task: task.id, ticket: task.ticket, at: Date.now(), last, commits: 0 });
     jams.record(channel, { kind: 'dev-idle', ticket: task.ticket, fix: 'Its Dev ended with no commit and no PR, so the ticket went back to Ready, first of its priority, and the task ended.', by: 'the relay', worker: 'autopilot' });
     note(channel, task.ticket + ': its Dev ended with no work, so Autopilot put the ticket back in Ready to start again.');
   } catch (e) { worked.set(own, 'work'); } finally { lookedAt.delete(own); }
@@ -1388,7 +1427,9 @@ function reviveDev(channel, task, dev) {
   const own = channel + ' ' + task.id;
   if (!worked.has(own)) { startOver(channel, task, own); return true; }
   if (worked.get(own) === 'ready') return true;
-  const give = (why) => {
+  const give = (said) => {
+    const last = lastOf(task, null), why = withLast(said, last);
+    countEnd(channel, task, last);
     delete revived[task.id];
     handRun(channel, task, 'dev-gone');
     tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save();
@@ -1689,4 +1730,4 @@ async function wouldMerge(channel) {
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { view, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { view, noPrHoldItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
