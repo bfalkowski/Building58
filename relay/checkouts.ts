@@ -7,6 +7,8 @@
 // adds readBlock of office/reviews.js: the commit the checkout holds, and the title and cleaned body of the PR's ticket (a
 // line that there is none when the ticket store has none), so a push during the review changes what the reviewer reads.
 //
+// At start the sweep also prunes the checkouts of each known repo whose folder is gone (relay/prune-checkouts.ts).
+//
 // A checkout nobody can miss goes when its session ends. The rest wait in the panel for Clean up.
 //
 // A copy of a ref, such as refs/stash 2, that iCloud or Finder made in a synced folder, makes git fetch fail with
@@ -29,6 +31,7 @@ import { pageScript } from './page-script.ts';
 import * as terminal from './terminal.ts';
 import * as tasks from './tasks.ts';
 import { serial } from './repo-lock.ts';
+import { pruneGone } from './prune-checkouts.ts';
 import * as gh from './gh.ts';
 import * as ticketsModule from './tickets.ts';
 import * as skillsModule from './skills.ts';
@@ -46,7 +49,7 @@ const OLD_NAME_FOLLOWS = /^[RC]/;
 
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) store = files.load(FILE, {}, files.isRecord);
+if (ownsFile) store = files.load(FILE, {}, files.isRecordOfLists);
 function save() {
   if (!ownsFile) return;
   try {
@@ -112,6 +115,7 @@ const settle = (channel, c, spoke, log) => inTurn(c, async () => {
 });
 async function sweep() {
   if (!ownsFile) return;
+  await pruneGone(Object.values<any>(store).flat().map((c) => c.repo).concat(tasks.channels().flatMap((ch) => tasks.list(ch).map((t) => t.repo))), console.error);
   for (const channel of Object.keys(store)) {
     for (const c of listOf(channel).filter((x) => x.kind === 'reviewer' || x.kind === 'pm')) await settle(channel, c, false, console.error);
   }
@@ -175,10 +179,11 @@ async function roomCloneOf(channel, owner, name) {
   }
   return null;
 }
-async function roomKnows(channel, pr) {
+async function roomCloneFor(channel, pr) {
   const m = String(pr).match(PR_URL);
-  return !!(m && await roomCloneOf(channel, m[1], m[2]).catch(() => null));
+  return m ? roomCloneOf(channel, m[1], m[2]).catch(() => null) : null;
 }
+const roomKnows = async (channel, pr) => !!(await roomCloneFor(channel, pr));
 async function reviewTop(channel, top, from, pr, log) {
   const [, owner, name] = pr.match(PR_URL);
   if (await isCloneOf(top, owner, name)) return top;
@@ -295,7 +300,7 @@ async function make(channel, body, ctx, ask?) {
   if (pr && hooks.reviewSeen.fn) hooks.reviewSeen.fn(channel, pr, c.commit, started.body.id);
   if (pr) noteReviewer(channel, pr, started.body.id, body.by === 'Lead' ? 'Lead' : body.auto ? 'automatic review' : 'you');
   const skills = skillsModule;
-  const first = pr ? skills.slash('reviewer', skills.REVIEW, { repo: top, any: true }) : null;
+  const first = pr ? skills.start('reviewer', { repo: top, any: true }) : null;
   const read = prompt && pr ? await readBlockOf(channel, pr, c.commit) : '';
   const typed = prompt && pr ? skills.startWith(first, prompt + read + skills.brief('reviewer', { repo: top, started: first }).trimEnd() + rulesModule.brief().trimEnd() + (ask ? askOf(channel) : '')) : prompt;
   if (typed) delivery.promptOnce(channel, started.body.id, typed, (problem) => { if (problem) ctx.log('The review of ' + pr + ' did not get its prompt: ' + problem); });
@@ -407,4 +412,4 @@ async function handle(req, res, channel, rest, ctx) {
 }
 
 const busy = () => making;
-export { cleanTicket, forPm, pmBaseOf, parseRemote, roomKnows, githubRemotes, unsecret, quietEnv, handle, create, sweep, onExitFor, onReview, useAsk, busy };
+export { ticketOf, readBlockOf, cleanTicket, forPm, pmBaseOf, parseRemote, roomKnows, roomCloneFor, githubRemotes, unsecret, quietEnv, handle, create, sweep, onExitFor, onReview, useAsk, busy };

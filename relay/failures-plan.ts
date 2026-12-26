@@ -61,4 +61,9 @@ function plan({ rooms, prs, now }) {
 
 const JAM_KINDS = ['main-red', 'flake-blocks', 'check-blocks'];
 
-export { JAM_KINDS, plan, failing, keyOf, roomNameOf, cleared, QUIET_MS, MIN_PRS };
+function jamKind(red, flaky) {
+  const [redKind, flakyKind, checkKind] = JAM_KINDS;
+  return red ? redKind : flaky ? flakyKind : checkKind;
+}
+
+export { JAM_KINDS, jamKind, plan, failing, keyOf, roomNameOf, cleared, QUIET_MS, MIN_PRS };

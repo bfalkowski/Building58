@@ -782,6 +782,15 @@ for (const [name, store] of [['local', ''], ['github', path.join(import.meta.dir
     assert.strictEqual((await R.call('GET', '/tickets/' + docs.id)).body.ticket.kind, 'bug');
   });
 }
+test('ticket.ts show keeps (a session) for a session whose title ends in on GitHub', async (t) => {
+  const R = await relay(''); t.after(R.stop);
+  const s = (await R.call('POST', '/terminals', { cwd: R.repo, title: 'Fix the sync on GitHub' })).body;
+  const agent = agentHeaders(await until(() => { try { return sessionToken(s.sessionId); } catch (e) { return null; } }, 'the session'));
+  const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: agent['X-Office-Token'] };
+  const filed = execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.ts'), 'create', 'Sync fix', '--priority', 'low', '--kind', 'tests', '--body', 'Do it.'], { env, encoding: 'utf8' }).match(/Filed: (\S+)/)[1];
+  const shown = execFileSync(process.execPath, [path.join(ROOT, 'relay', 'ticket.ts'), 'show', filed], { env, encoding: 'utf8' });
+  assert.match(shown, /^Status: triage\. Priority: low\. Filed by: Worker on Fix the sync on GitHub \(a session\)\.$/m);
+});
 // ticket.ts list shows titles only, so a PM or Lead could not read a ticket before it recommended a close
 // or a merge (T-206). ticket.ts show reads one from the same list, so any session that can list can show.
 for (const [name, store] of [['local', ''], ['github', path.join(import.meta.dirname, '..', 'ticket-stores', 'github.js')]]) {
@@ -840,9 +849,9 @@ for (const [name, store] of [['local', ''], ['github', path.join(import.meta.dir
     // A session files with labels there are, and cannot add one.
     assert.match(cli('create', 'Another flaky test', '--label', 'flaky', '--priority', 'normal', '--kind', 'feature', '--body', 'Fix it'), /Filed:/);
     const fromCli = (await R.call('GET', '/tickets')).body.tickets.find((x) => x.title === 'Another flaky test');
-    assert.deepStrictEqual(fromCli.labels, ['flaky']);
-    assert.match(cli('list'), /Another flaky test {2}\(kind feature\) {2}\(labels flaky\)/);
-    assert.match(cli('labels'), /^flaky\ntests\n$/);
+    assert.deepStrictEqual(fromCli.labels, ['flaky', 'dev']);
+    assert.match(cli('list'), /Another flaky test {2}\(kind feature\) {2}\(labels flaky, dev\)/);
+    assert.match(cli('labels'), /^dev\nflaky\ntests\n$/);
     assert.throws(() => cli('create', 'A chore', '--label', 'chore', '--priority', 'normal', '--kind', 'feature', '--body', 'Tidy'), /Only the person adds a new label/);
     assert.throws(() => cli('create', 'A manager note', '--label', 'manager', '--priority', 'normal', '--kind', 'feature', '--body', 'Look'), /Only the person adds a new label/, 'the manager\'s own label is not open to a session');
 
@@ -852,7 +861,7 @@ for (const [name, store] of [['local', ''], ['github', path.join(import.meta.dir
     assert.strictEqual(changed.status, 200, JSON.stringify(changed.body));
     assert.deepStrictEqual(changed.body.ticket.labels, ['ci', 'flaky'], 'the list given replaces the one there');
     assert.deepStrictEqual((await R.call('GET', '/tickets/' + flaky.id)).body.ticket.labels, ['ci', 'flaky'], 'the store kept them');
-    assert.deepStrictEqual((await R.call('GET', '/tickets')).body.labels, ['ci', 'flaky'], 'a label no ticket has goes from the list');
+    assert.deepStrictEqual((await R.call('GET', '/tickets')).body.labels, ['ci', 'dev', 'flaky'], 'a label no ticket has goes from the list');
     assert.strictEqual((await R.call('POST', '/tickets/' + flaky.id + '/edit', {})).body.error, 'bad_param');
     const cleared = await R.call('POST', '/tickets/' + fromCli.id + '/edit', { labels: [] });
     assert.deepStrictEqual(cleared.body.ticket.labels, [], '[] takes them away');

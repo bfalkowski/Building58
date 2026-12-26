@@ -72,8 +72,8 @@ test('Autopilot runs a ticket from Ready to merged', async (t) => {
   });
 
   await t.test('turning it off clears the ticket list, so a list from before does not come back', async () => {
-    const on = await R.call('POST', '/autopilot', { on: true, only: 'T-999999' });
-    assert.deepStrictEqual(on.body.only, ['T-999999']);
+    const on = await R.call('POST', '/autopilot', { on: true, only: 'nothing-here' });
+    assert.deepStrictEqual(on.body.only, ['nothing-here']);
     await until(async () => (await ap()).idle === 'No ticket on the Board has an id or label you allowed.', 'the idle note names why (T-291)');
     const off = await R.call('POST', '/autopilot', { on: false });
     assert.strictEqual(off.body.only, null);
@@ -821,24 +821,26 @@ test('a PR only a person merges follows its review, CI and GitHub, and says once
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
   const answer = (head, extra?) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: Object.assign({ state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN }, extra) },
     api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }, { filename: 'CLAUDE.md' }] } }));
+  const till = (fn, what) => R.settledUntil('tick:autopilot', fn, what);
+  const afterTicks = async () => { await R.settled('tick:autopilot', { fresh: true }); await R.settled('tick:autopilot', { fresh: true }); };
   const calls = () => { try { return fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8'); } catch (e) { return ''; } };
   const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
   const say = (s, event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
   const task = async () => (await R.call('GET', '/tasks')).body.tasks[0];
   const ap = async () => (await R.call('GET', '/autopilot')).body;
   const seen = new Set();
-  const reviewer = () => until(async () => (await terminals()).find((x) => x.role === 'reviewer' && x.pr === PR && !seen.has(x.id) && seen.add(x.id)), 'a reviewer');
+  const reviewer = () => till(async () => (await terminals()).find((x) => x.role === 'reviewer' && x.pr === PR && !seen.has(x.id) && seen.add(x.id)), 'a reviewer');
   const review = async (r, kind) => {
-    const token = { 'X-Office-Token': await until(() => { try { return sessionToken(r.sessionId); } catch (e) { return null; } }, 'its token') };
+    const token = { 'X-Office-Token': await till(() => { try { return sessionToken(r.sessionId); } catch (e) { return null; } }, 'its token') };
     assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind }, token)).status, 200);
     await say(r, 'UserPromptSubmit');
     await say(r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-' + (100 + seen.size) } });
     await say(r, 'Stop');
-    await until(async () => !(await terminals()).some((x) => x.id === r.id), 'the reviewer to leave');
+    await till(async () => !(await terminals()).some((x) => x.id === r.id), 'the reviewer to leave');
   };
   // The reason, as the Autopilot view and the task's history both show it.
   const reason = async (text, inHistory = true) => {
-    await until(async () => { const p = (await ap()).prs[0]; return p && p.why === text && p; }, 'the reason: ' + text).catch(async (e) => { console.log('VIEW:', JSON.stringify((await ap()).prs)); throw e; });
+    await till(async () => { const p = (await ap()).prs[0]; return p && p.why === text && p; }, 'the reason: ' + text).catch(async (e) => { console.log('VIEW:', JSON.stringify((await ap()).prs)); throw e; });
     assert.strictEqual((await task()).history.some((h) => (h.note || '').endsWith(text)), inHistory, 'the task history ' + (inHistory ? 'says' : 'does not say') + ': ' + text);
     assert.strictEqual((await task()).state, 'waiting_on_you');
     return (await ap()).prs[0];
@@ -846,7 +848,7 @@ test('a PR only a person merges follows its review, CI and GitHub, and says once
   const only = 'It changes CLAUDE.md, which only a person merges. ';
   const ticket = (await R.call('POST', '/tickets', { title: 'Change the rules', repo })).body.ticket;
   await R.call('POST', '/autopilot', { on: true, only: ticket.id });
-  const x = await until(task, 'the task'), wt = x.worktree;
+  const x = await till(task, 'the task'), wt = x.worktree;
   const dev = (await terminals()).find((y) => y.id === x.worker.terminal);
   let n = 0;
   const push = async (first) => {
@@ -882,7 +884,7 @@ test('a PR only a person merges follows its review, CI and GitHub, and says once
   answer(h2);
   await reason(ready);
   assert.strictEqual((await task()).history.filter((h) => (h.note || '').endsWith(ready)).length, 1, 'a flip back to ready adds no second note');
-  await sleep(1000);
+  await afterTicks();
   const told = (await ap()).notes.filter((note) => note.text.includes('Ready for your merge'));
   assert.deepStrictEqual(told.map((note) => note.text), [ticket.id + ', PR #7: ' + ready], 'said once for this head');
   assert.ok(!calls().includes('pr merge'), 'Autopilot never merges it');
@@ -893,12 +895,12 @@ test('a PR only a person merges follows its review, CI and GitHub, and says once
   await review(await reviewer(), 'merge');
   await reason('Ready for your merge: the review of ' + h3.slice(0, 7) + ' says merge, CI is green, and GitHub can merge it.');
   assert.strictEqual((await ap()).notes.filter((note) => note.text.includes('Ready for your merge')).length, 2, 'said again for the new head');
-  await sleep(1000);
+  await afterTicks();
   assert.ok(!calls().includes('pr merge'), 'Autopilot never merges it');
 
   // A conflict on a handed-over PR asks its Dev to merge main, as for any other PR.
   answer(h3, { mergeStateStatus: 'DIRTY' });
-  await until(async () => (await ap()).notes.some((n) => /^PR #7 conflicts with main, so its Dev was asked to merge main/.test(n.text)), 'the ask to merge main');
+  await till(async () => (await ap()).notes.some((n) => /^PR #7 conflicts with main, so its Dev was asked to merge main/.test(n.text)), 'the ask to merge main');
   answer(h3);
   await reason('Ready for your merge: the review of ' + h3.slice(0, 7) + ' says merge, CI is green, and GitHub can merge it.');
 
@@ -921,7 +923,7 @@ test('a PR only a person merges follows its review, CI and GitHub, and says once
   await reason('Ready for your merge: the review of ' + h5.slice(0, 7) + ' says merge, CI is green, and GitHub can merge it.');
   const h6 = await push(false);
   writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: h6, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
-  await until(async () => (await task()).state !== 'waiting_on_you', 'the task back with Autopilot');
+  await till(async () => (await task()).state !== 'waiting_on_you', 'the task back with Autopilot');
   const back = (await ap()).prs[0];
   assert.strictEqual(back.ready, null, 'ready is cleared');
   assert.ok(!back.why.includes('Ready for your merge'), back.why);
@@ -1037,13 +1039,17 @@ for (const how of ['comment', 'review']) {
   });
 }
 
-// The person can limit Autopilot to ticket ids, labels, or both. Ids come out as T-12 and labels in lowercase.
+// The person can limit Autopilot to ticket ids the store knows, labels, or both. Ids stay the store's text and labels are lowercase.
 test('Autopilot\'s list takes ticket ids and labels', async (t) => {
   const R = await relay({ RELAY_AUTOPILOT_TICK_MS: '60000' }); t.after(R.stop);
-  const on = await R.call('POST', '/autopilot', { on: true, only: 't-3, Flaky ci, T-3' });
+  const repo = makeRepo(R.home);
+  const a = (await R.call('POST', '/tickets', { title: 'First', body: 'x', repo })).body.ticket.id;
+  const on = await R.call('POST', '/autopilot', { on: true, only: a.toLowerCase() + ', flaky ci, ' + a });
   assert.strictEqual(on.status, 200, JSON.stringify(on.body));
-  assert.deepStrictEqual(on.body.only, ['T-3', 'flaky', 'ci']);
+  assert.deepStrictEqual(on.body.only, [a, 'flaky', 'ci']);
   assert.strictEqual((await R.call('POST', '/autopilot', { only: 'flaky!' })).status, 400, 'not a label');
+  assert.strictEqual((await R.call('POST', '/autopilot', { only: 'T-999999' })).body.error, 'bad_value', 'no such ticket');
+  assert.deepStrictEqual((await R.call('GET', '/autopilot')).body.only, [a, 'flaky', 'ci'], 'a refusal changes nothing');
   assert.strictEqual((await R.call('POST', '/autopilot', { on: false })).body.only, null, 'off clears it');
 });
 
@@ -1276,6 +1282,49 @@ test('a merge verdict on its head merges although the Dev is running a job', asy
   await say(r, 'Stop');
   await until(() => merged() !== '', 'the merge with the job still running');
   assert.ok((await R.call('GET', '/floor')).body.sessions.find((s) => s.terminal === dev.id), 'the Dev is still there');
+});
+
+async function verdictAtChangesRequested(t, kind) {
+  const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_AUTOPILOT_STALL_MS: '600000' });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
+  const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
+  sh(R.home, 'init', '-q', '--bare', origin);
+  fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
+  sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
+  sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
+  const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
+  const say = (s, event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  const task = async () => (await R.call('GET', '/tasks')).body.tasks[0];
+  const ticket = (await R.call('POST', '/tickets', { title: 'Make a.txt say hello', repo })).body.ticket;
+  await R.call('POST', '/autopilot', { on: true, only: ticket.id });
+  const x = await until(task, 'the task'), wt = x.worktree;
+  const dev = (await terminals()).find((y) => y.id === x.worker.terminal);
+  fs.writeFileSync(path.join(wt, 'a.txt'), 'hello\n');
+  sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
+  pushPr(wt, origin);
+  const head = sh(wt, 'rev-parse', 'HEAD');
+  writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
+  await until(async () => (await R.screen(dev.id)).includes('❯'), 'the Dev\'s prompt');
+  await say(dev, 'UserPromptSubmit');
+  await say(dev, 'Stop');
+  const r = (await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: prBrief(PR) })).body;
+  const token = { 'X-Office-Token': await until(() => { try { return sessionToken(r.sessionId); } catch (e) { return null; } }, 'its token') };
+  await R.call('POST', '/tasks/' + x.id + '/move', { to: 'changes_requested' });
+  assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind }, token)).status, 200);
+  await say(r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-101' } });
+  await say(r, 'Stop');
+  return { task, x };
+}
+test('a merge verdict on a task at changes_requested moves it to in_review at once, and a fix verdict leaves it', async (t) => {
+  const merge = await verdictAtChangesRequested(t, 'merge');
+  const moved = (y) => y.history.some((h) => h.type === 'moved' && h.from === 'changes_requested' && h.to === 'in_review' && h.by === 'Autopilot');
+  await until(async () => moved(await merge.task()), 'the move back to in_review');
+  const fix = await verdictAtChangesRequested(t, 'fix');
+  const y = await until(async () => { const z = await fix.task(); return z.state === 'waiting_on_you' && z; }, 'the fix verdict to be acted on');
+  assert.notStrictEqual(y.state, 'in_review');
+  assert.ok(!moved(y), 'a fix verdict does not move it');
 });
 
 const RED = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' }];

@@ -14,8 +14,10 @@ const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8'
 
 function raised(before, after) {
   const out = [];
+  const known = new Set(Object.values(before).flatMap((rules) => Object.keys(rules)));
   for (const [file, rules] of Object.entries(after)) {
     for (const [rule, { count }] of Object.entries(rules)) {
+      if (!known.has(rule)) continue;
       const old = before[file] || (/\.ts$/.test(file) && !after[file.replace(/\.ts$/, '.js')] ? before[file.replace(/\.ts$/, '.js')] : null);
       const was = (old && old[rule] && old[rule].count) || 0;
       if (count > was) out.push(file + ' ' + rule + ': ' + was + ' to ' + count);
@@ -30,7 +32,8 @@ test('a count that went up or a new file is found, and a count that went down is
   assert.deepStrictEqual(raised(before, before), []);
   assert.deepStrictEqual(raised(before, { 'a.js': { 'local/no-comments': { count: 4 } } }), ['a.js local/no-comments: 3 to 4']);
   assert.deepStrictEqual(raised(before, { 'c.js': { 'local/no-comments': { count: 1 } } }), ['c.js local/no-comments: 0 to 1']);
-  assert.deepStrictEqual(raised(before, { 'a.js': { 'no-undef': { count: 1 } } }), ['a.js no-undef: 0 to 1']);
+  assert.deepStrictEqual(raised(before, { 'a.js': { 'no-undef': { count: 1 } } }), [], 'a rule the base does not count yet comes in with its offenders');
+  assert.deepStrictEqual(raised({ ...before, 'a.js': { 'local/no-comments': { count: 3 }, 'no-undef': { count: 1 } } }, { 'a.js': { 'no-undef': { count: 2 } } }), ['a.js no-undef: 1 to 2'], 'and then may not raise it');
   assert.deepStrictEqual(raised(before, { 'a.ts': { 'local/no-comments': { count: 3 } } }), [], 'a file moved to .ts keeps its count');
   assert.deepStrictEqual(raised(before, { 'a.ts': { 'local/no-comments': { count: 4 } } }), ['a.ts local/no-comments: 3 to 4'], 'and may not raise it');
 });

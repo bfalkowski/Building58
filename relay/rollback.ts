@@ -5,7 +5,7 @@
 // good-commit.json in the state folder. A fail after an Update's restart checks that commit out in the
 // relay's folder and starts the relay again on it, at most once in a row, and never over changes to
 // tracked files. It keeps the last lines the failed relay printed (tail), with keys and tokens taken out
-// (relay/scrub.ts), in the record of the rollback. The relay that comes back tells the page (relay/update.ts). The install step loads relay/install-deps.ts only when it runs, and
+// (relay/scrub.ts), in the record of the rollback. The file also keeps a short list of each rollback (failed commit, commit it went back to, time; the newest 200), which history() returns and the COO counts. The relay that comes back tells the page (relay/update.ts). The install step loads relay/install-deps.ts only when it runs, and
 // before the checkout, since the commit it goes back to may not have that file. The supervisor does not load relay/tasks.ts with it.
 import { execFileSync } from 'child_process';
 import path from 'path';
@@ -17,6 +17,7 @@ import * as installDepsModule from './install-deps.ts';
 const TAIL_LINES = 40;
 const TAIL_WIDTH = 300;
 const TAIL_KEEP = 4000;
+const KEEP_ROLLBACKS = 200;
 const ON = () => process.env.RELAY_ROLLBACK === '1';
 const WITHIN = () => Math.max(5, Number(process.env.RELAY_ROLLBACK_SECONDS) || 60) * 1000;
 const FILE = () => state.file('good-commit.json', 'RELAY_GOOD_FILE');
@@ -34,7 +35,7 @@ function write(state) {
 }
 function passed(commit) {
   const was = read();
-  write(Object.assign({ dir: DIR(), commit, at: new Date().toISOString() }, was.rollback && was.rollback.running === commit ? { rollback: was.rollback } : {}));
+  write(Object.assign({ dir: DIR(), commit, at: new Date().toISOString(), rollbacks: was.rollbacks || [] }, was.rollback && was.rollback.running === commit ? { rollback: was.rollback } : {}));
 }
 
 function plan({ newCode, again, good, head: now, dirty }) {
@@ -93,8 +94,11 @@ async function checkoutAndInstall(commit, from, why, run?, log?) {
 }
 function noteRollback(failed, running, why, log) {
   const lines = Array.isArray(log) ? log.map((l) => scrub(l).slice(0, TAIL_WIDTH)).slice(-TAIL_LINES) : [];
-  write({ dir: DIR(), commit: running, at: read().at || null, rollback: { failed, running, why: scrub(why), log: lines, at: new Date().toISOString() } });
+  const was = read(), at = new Date().toISOString();
+  const rollbacks = (was.rollbacks || []).concat({ failed, running, at }).slice(-KEEP_ROLLBACKS);
+  write({ dir: DIR(), commit: running, at: was.at || null, rollbacks, rollback: { failed, running, why: scrub(why), log: lines, at } });
 }
+function history() { const r = read().rollbacks; return Array.isArray(r) ? r : []; }
 function tail() {
   const lines = [];
   let part = '';
@@ -109,4 +113,4 @@ function tail() {
   };
 }
 
-export { ON, WITHIN, FILE, DIR, host, head, changed, onBranch, read, passed, plan, check, checkout, checkoutAndInstall, noteRollback, tail };
+export { ON, WITHIN, FILE, DIR, host, head, changed, onBranch, read, history, passed, plan, check, checkout, checkoutAndInstall, noteRollback, tail };

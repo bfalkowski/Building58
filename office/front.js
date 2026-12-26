@@ -112,7 +112,7 @@
     const seat = {
       kind, role: row.role, row, name: row.name, terminal: row.terminal, reason, state: reason ? reason.kind : '',
       dot: reason && reason.kind === 'stuck' ? 'err' : doing === 'working' ? 'work' : doing === 'waiting' || (reason && reason.kind === 'wait') ? 'wait' : 'idle',
-      doing: cut((d.doing && d.doing.words ? sentence(d.doing.words) : 'Idle') + (row.title && row.title !== row.role ? '. ' + row.title : ''), 140),
+      doing: cut((row.spendCap && row.spendCap.words ? 'Spend warning: ' + row.spendCap.words + '. ' : '') + (d.doing && d.doing.words ? sentence(d.doing.words) : 'Idle') + (row.title && row.title !== row.role ? '. ' + row.title : ''), 140),
       next: d.next ? d.next.text : '', proposal: proposals.length ? 'Proposal: ' + proposals[0] + (proposals.length > 1 ? ' (+' + (proposals.length - 1) + ' more)' : '') : ''
     };
     if (kind === 'manager') {
@@ -143,10 +143,11 @@
     const shown = startable.slice(0, limit || 5).map((t, i) => ({ n: i + 1, id: t.id, title: cut(t.title, 90), priority: PRIORITY[t.priority] || 'normal', verdict: verdictOf(t) }));
     return { items: shown, more: Math.max(0, ready.length - shown.length) };
   }
-  function todayOf(metrics, needsCount, rows) {
+  function todayOf(metrics, needsCount, rows, workerDesks) {
+    const desks = workerDesks > 0 ? workerDesks : WORKER_DESKS;
     const n = metrics && metrics.numbers ? metrics.numbers : null;
     const workers = (rows || []).filter((r) => !r.seat && r.role !== 'PM' && r.role !== 'Manager').length;
-    return { merged: n ? n.merged : null, median: n && n.medianMinutes ? minutesWords(n.medianMinutes) : null, waiting: needsCount, free: Math.max(0, WORKER_DESKS - workers), desks: WORKER_DESKS };
+    return { merged: n ? n.merged : null, median: n && n.medianMinutes ? minutesWords(n.medianMinutes) : null, waiting: needsCount, free: Math.max(0, desks - workers), desks };
   }
   const SLUG = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/\d+/;
   function repoSlug(urls) {

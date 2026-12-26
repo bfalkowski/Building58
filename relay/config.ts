@@ -46,6 +46,8 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'Rounds that act out a game or a simulation from another repo (GAMES_REPO), with a fresh session for each seat. They are not done yet, so this is off: the Games panel is hidden, and the relay starts no round and no seat session. Turn it on to try a round.' },
   { name: 'leadStops', group: 'The Lead', tab: 'trust', label: 'Let the Lead stop sessions', kind: 'bool', env: 'RELAY_LEAD_STOPS', def: false,
     what: 'The Lead can stop a session that is done or idle, with ticket.ts stop. The relay first checks that the session is safe to stop. The Lead must also have Let the Lead move the board. Like Let the Lead set priority, and unlike Let the Lead move the board, this one stays on when you make a different session the Lead.' },
+  { name: 'refreshAtPercent', group: 'The Lead', tab: 'roles', label: 'Refresh the Lead and the PM when idle at', unit: '% of context', env: 'RELAY_REFRESH_AT_PERCENT', def: 40, min: 0, max: 90, zero: true,
+    what: 'When the context of the Lead or the PM has used this much of its window (the number on its status line), and the session is idle, the relay refreshes it as Refresh the Lead does: the session writes its notes, /clear gives it a new conversation in the same session, and the relay types its brief again. It waits while the session is in a turn, has a question up, is owed a brief or a prompt, or, for the PM, while a check of a ticket waits on it. It tries once for each conversation. This keeps the context small, and Claude Code from compacting it at a moment it picks. Below 10 counts as 10. 0 stops it. Refresh the Lead in Settings still works.' },
   { name: 'leadStopLimit', group: 'The Lead', tab: 'roles', label: 'Lead stops an hour', unit: 'stops', env: 'RELAY_LEAD_STOP_LIMIT', def: 6, min: 1, max: 60,
     what: 'The most sessions that the Lead can stop in one hour, on each channel. After that, the Lead gives the other sessions to you to stop.' },
   { name: 'leadOrder', group: 'The Lead', tab: 'trust', label: 'Let the Lead set priority', kind: 'bool', def: false,
@@ -82,16 +84,38 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'If an Autopilot task is stuck this long, Autopilot puts it in Waiting on you and can start the next ticket. Stuck means its Dev or a reviewer is at a question, a reviewer never started, or nothing running could move it.' },
   { name: 'autopilotTickSeconds', group: 'Autopilot', tab: 'advanced', label: 'Check every', unit: 'seconds', env: 'RELAY_AUTOPILOT_TICK_MS', scale: 1 / 1000, def: 20, min: 5, max: 600,
     what: 'How often Autopilot checks its PRs and the Ready column.' },
+  { name: 'shadowMinutes', group: 'Shadow', tab: 'trust', label: 'Shadow window', unit: 'minutes', env: 'RELAY_SHADOW_MINUTES', def: 60, min: 1, max: 1440,
+    what: 'While the shadow of a rung is on (it never acts), the rung records what it would start or merge. If you do the same within this time, it counts as a match. If you do not, it counts as a wrong move. If you act and the rung would not have, it counts as a miss.' },
   { name: 'prWatch', group: 'PR watch', tab: 'reviews', label: 'Watch each open PR', kind: 'bool', def: false,
     what: 'Every few minutes the relay reads each open task PR from GitHub and its Dev\'s session and checkout, and moves it to its next step: it asks for a review of a head no review read, tells the Dev once about blocking findings, a conflict with main, a failed check or commits it has not pushed, and tells the Lead when a PR is reviewed, green and clean. It merges nothing.' },
   { name: 'prWatchSeconds', group: 'PR watch', tab: 'advanced', label: 'Watch PRs every', unit: 'seconds', env: 'RELAY_PR_WATCH_SECONDS', def: 120, min: 30, max: 3600,
     what: 'How often the PR watch reads each open task PR.' },
   { name: 'prWatchWaitMinutes', group: 'PR watch', tab: 'reviews', label: 'Give you a PR that waits after', unit: 'minutes', env: 'RELAY_PR_WATCH_WAIT_MS', scale: 1 / 60000, def: 60, min: 5, max: 1440,
     what: 'A PR that has waited this long on its Dev, a reviewer, CI or the Lead shows as waiting on you, and the chat board says so once.' },
+  { name: 'mechanic', group: 'PR watch', tab: 'reviews', label: 'Let the mechanic clear known jams', kind: 'bool', def: true,
+    what: 'On each PR watch interval the relay does the fixes a person did by hand from a known rule: it asks for a first review nobody asked for, moves a task whose merge review is green back to In review, marks a merged PR\'s task Done, brings back a Dev for review news it never heard, lifts a push hold while CI is red, and tells an idle Dev again once. Each acts once for each PR, head and cause, and is logged as a jam by the relay. A PR that changes a protected file, or a Dev at a question, is only listed.' },
   { name: 'managerWatchSeconds', group: 'The manager', tab: 'roles', label: 'The manager looks for stuck work every', unit: 'seconds', env: 'RELAY_MANAGER_WATCH_SECONDS', def: 60, min: 10, max: 3600, zero: true,
     what: 'How often the relay looks for signs that work is stuck. The manager then says what it finds in Activity and at the desk it is about, and files one ticket for each new problem. The watch only reads. 0 stops it.' },
+  { name: 'managerWakeMinutes', group: 'The manager', tab: 'roles', label: 'The manager hears of a change after at most', unit: 'minutes', env: 'RELAY_MANAGER_WAKE_MS', scale: 1 / 60000, def: 50, min: 1, max: 60,
+    what: 'The manager has no timer. The relay types it a turn only when something changed (a stall noted, opened or cleared, or a new trust level), and none when nothing did. A change waits until this long after the manager\'s last turn, so changes come in one turn while the 1 hour prompt cache still holds. Keep it under 60.' },
+  { name: 'revertRedMain', group: 'Main CI', tab: 'trust', label: 'Revert the merge that turned main red', kind: 'bool', def: false,
+    what: 'While this is on and main stays red for the wait below with no PR that fixes it open and green, the relay opens a revert PR of the merge that turned it red (git revert -m 1, as the App) and files a high ticket "Re-land <title>". The revert PR takes the normal path: its own CI and a review. It never reverts a merge that changes CLAUDE.md, the constitution or a workflow file, and it opens at most one revert for each break. It merges nothing. It is off until you turn it on, since it opens a change by itself (article 5).' },
+  { name: 'revertRedMainMinutes', group: 'Main CI', tab: 'trust', label: 'Wait before reverting a red main', unit: 'minutes', env: 'RELAY_REVERT_RED_MAIN_MINUTES', def: 30, min: 5, max: 1440,
+    what: 'How long main stays red, counted from the run that failed first, before the relay opens a revert PR. A fix PR that is open with a green pipeline, found at any time in the wait, stops the revert. It does nothing while Revert the merge that turned main red is off.' },
+  { name: 'spendCap', group: 'Spend', tab: 'trust', label: 'Spend cap per ticket', kind: 'bool', def: false,
+    what: 'While this is on, each ticket has a cap on what its Dev sessions spend, in dollars at API prices. At the warning share of the cap, the ticket gets a note and the Floor shows a warning. At the cap, the relay stops the ticket\'s Dev and puts one item on Needs you with the spend so far: Raise the cap and resume goes on with the Dev, Keep it stopped leaves it stopped. A share of the cap is reserved when a ticket starts (see Total spend cap). It is off until you turn it on, since it stops a Dev.' },
+  { name: 'spendCapUsd', group: 'Spend', tab: 'trust', label: 'Default spend cap per ticket', unit: 'dollars', def: 20, min: 1, max: 10000,
+    what: 'The cap a ticket gets while Spend cap per ticket is on. Raise and resume gives one ticket a higher cap and leaves this one alone.' },
+  { name: 'spendCapWarnPercent', group: 'Spend', tab: 'trust', label: 'Warn at this share of the cap', unit: 'percent', def: 80, min: 10, max: 99,
+    what: 'The share of a ticket\'s cap at which the ticket gets a note and the Floor shows a warning. It does nothing while Spend cap per ticket is off.' },
+  { name: 'spendCapReservePercent', group: 'Spend', tab: 'trust', label: 'Reserve this share of the cap at a start', unit: 'percent', def: 25, min: 0, max: 100, zero: true,
+    what: 'When a ticket starts, this share of its cap is held for it, or what it has spent if that is more. The tickets being built hold their shares together, and a start that would pass Total spend cap is refused with 409 spend_reserve. It does nothing while Total spend cap is 0.' },
+  { name: 'spendCapTotalUsd', group: 'Spend', tab: 'trust', label: 'Total spend cap for tickets being built', unit: 'dollars', def: 0, min: 0, max: 100000, zero: true,
+    what: 'The most that the tickets being built may hold together, counting each one\'s reserve or spend. 0 sets no total. It does nothing while Spend cap per ticket is off.' },
   { name: 'managerLowersTrust', group: 'The manager', tab: 'trust', label: 'Let the manager lower the trust level', kind: 'bool', def: false,
     what: 'While this is on and the manager\'s watch finds a stall that work cannot get past (the same check failing on commit after commit, or Autopilot handing task after task to you; one already there when you turn this on does not count), the relay lowers the trust level by one, for example from Autopilot (5) to the Lead merges (4). It only lowers, never raises. It lowers at most twice in 24 hours, and then leaves the rest to you. Activity, Settings and the manager\'s bubble say what he saw and which level he moved to. Work under way stays where it is and nothing new starts. It reverts no PR, reopens or rejects no ticket and stops no session.' },
+  { name: 'rollbackSignals', group: 'Main CI', tab: 'trust', label: 'Lower the trust level when a room merge goes wrong', kind: 'bool', def: false,
+    what: 'While this is on, the relay lowers the trust level by one when a PR that the Lead or Autopilot merged is reverted on main, when main goes red on its merge commit, when its ticket is reopened, or when a new bug ticket names it (one already there when you turn this on does not count; a PR you merged never counts). It only lowers, never raises. It lowers at most twice in 24 hours, together with Let the manager lower the trust level, and each signal after that only goes on Needs you. Each lowering puts one item on Needs you with the signal, the PR and the level it left. It reverts no PR, reopens or rejects no ticket and stops no session. It is separate from the manager\'s switch, and no session can change it.' },
   { name: 'managerBuildingMinutes', group: 'The manager', tab: 'roles', label: 'A task in Building is stuck after', unit: 'minutes', env: 'RELAY_MANAGER_BUILDING_MS', scale: 1 / 60000, def: 60, min: 5, max: 1440,
     what: 'A task in Building that has had no hook, push or PR change for this long. A Dev that waits at a question is not counted: the question is yours.' },
   { name: 'managerCheckFails', group: 'The manager', tab: 'roles', label: 'The same check is failing after', unit: 'commits', env: 'RELAY_MANAGER_CHECK_FAILS', def: 3, min: 2, max: 20,
@@ -104,6 +128,10 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'Autopilot has put this many tasks in a row into Waiting on you, with no merge between them.' },
   { name: 'managerSkipMinutes', group: 'The manager', tab: 'roles', label: 'A Ready ticket is skipped for a rejected blocker after', unit: 'minutes', env: 'RELAY_MANAGER_SKIP_MS', scale: 1 / 60000, def: 30, min: 1, max: 1440,
     what: 'Autopilot is on, and a ticket in Ready has had a rejected ticket among its blockers for this long, so Autopilot will never start it.' },
+  { name: 'managerWaitingMinutes', group: 'The manager', tab: 'roles', label: 'A task waits on you too long after', unit: 'minutes', env: 'RELAY_MANAGER_WAITING_MS', scale: 1 / 60000, def: 60, min: 5, max: 10080,
+    what: 'A task has been in Waiting on you this long, and either its hand-over reason is one the relay can check again (silent, stalled, review news untold, review rounds), or its last review says merge and CI is green. A task that waits on you by design (a protected file, or a PR you merged yourself) is not counted.' },
+  { name: 'needsAlertMinutes', group: 'Needs you', tab: 'room', label: 'Push a high item left alone after', unit: 'minutes', env: 'RELAY_NEEDS_ALERT_MS', scale: 1 / 60000, def: 15, min: 0, max: 1440, zero: true,
+    what: 'A high item on Needs you (another relay on this room\'s state folder, a red main, a memory kill) that stays there undismissed for this long is sent to the webhook in RELAY_ALERT_URL, and once more after the same wait, and then never again. Dismissing it stops the pushes. Nothing is sent while the room page is open and focused. A webhook that fails is tried again twice. 0 sends nothing.' },
   { name: 'chatKeep', group: 'Chat and huddles', tab: 'chat', label: 'Posts kept in each chat channel', unit: 'posts', env: 'RELAY_CHAT_KEEP', def: 200, min: 10, max: 5000,
     what: 'How many posts each chat channel keeps. The relay deletes older posts.' },
   { name: 'chatPollSeconds', group: 'Chat and huddles', tab: 'advanced', label: 'Check GitHub for the chat every', unit: 'seconds', env: 'RELAY_CHAT_POLL_SECONDS', def: 60, min: 0, max: 3600, zero: true,
@@ -120,6 +148,8 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'After the security officer saves its report and its turn ends, the relay waits this long, then ends its session.' },
   { name: 'pmTrust', group: 'COO and PM', tab: 'trust', label: 'PM trust', unit: 'rung', env: 'RELAY_PM_TRUST', def: 1, min: 0, max: 4, zero: true,
     what: 'How much the PM may do about the ticket Autopilot is about to start. Each rung does everything the rungs below it do. 0 Off: no check. 1 Advise: the PM checks each ticket and writes its view on the ticket, and Autopilot starts it anyway. 2 Hold and propose: when the PM says not needed, duplicate or part of another ticket, the ticket does not start and the PM files a proposal for you to approve; when it says another first, Autopilot checks that ticket next. 3 Order: the PM may also set the priority and place of tickets in Triage or Ready, with ticket.ts priority and ticket.ts order. 4 Close and merge: the PM carries out its own close, replace and merge, and writes on the ticket what it did and why. Only you change the rung, and your change to a ticket wins. If more than one PM is running, only the newest counts.' },
+  { name: 'pmMayApprove', group: 'COO and PM', tab: 'trust', label: 'The PM may approve', kind: 'text', def: '', check: (v) => kindsOk(v), rule: 'is empty, or up to 8 ticket kinds such as tests, bug or jam, split by commas or spaces.',
+    what: 'The kinds of ticket the PM may move from Triage to Ready, with the approval you give: Autopilot reads it as approved, and the Board says approved by the PM. The PM says in a note why the ticket is needed and that it is not done on main, not a duplicate and not part of another ticket. Empty: the PM approves nothing. Never, whatever is listed: kind feature, a manager proposal, a ticket that is started, done or rejected, and a ticket whose title or body names docs/constitution.md, CLAUDE.md, .github/workflows, settings, trust, permissions or keys. You can send any such ticket back to Triage.' },
   { name: 'pmCheckMinutes', group: 'COO and PM', tab: 'roles', label: 'Wait for the PM\'s check for', unit: 'minutes', env: 'RELAY_PM_CHECK_MS', scale: 1 / 60000, def: 10, min: 1, max: 120,
     what: 'How long Autopilot waits for the PM to answer its check of a ticket. If the PM does not answer in time, or no PM is running, Autopilot starts the ticket and says so in its notes.' },
   { name: 'pmSortHours', group: 'COO and PM', tab: 'trust', label: 'PM sorts the Board every', unit: 'hours', env: 'RELAY_PM_SORT_HOURS', def: 0, defFor: () => (get('pmTrust') >= 3 ? 6 : 0), min: 0, max: 168, zero: true,
@@ -136,8 +166,15 @@ const SETTINGS: Array<Record<string, any>> = [
     { name: role + 'Model', group: 'Models and skills', tab: 'roles', label: who + ': model', kind: 'text', def: '', check: skills.modelOk, rule: 'is empty, or a model name such as opus, sonnet, haiku or a full model id: letters, digits, dots, dashes and brackets, up to 64.',
       what: 'The model a new session runs on, as with claude --model. Empty: your own default. A session brought back with its conversation keeps the model it had.' },
     { name: role + 'ExtraSkills', group: 'Models and skills', tab: 'roles', label: who + ': extra skills', kind: 'skills', def, check: skills.skillsOk, about: skills.aboutOf(role), rule: 'is empty, or up to 12 skill names such as mattpocock-skills:tdd, split by commas or spaces.',
-      what: 'Skills its brief names besides the coded ones above, where they fit. Only the ones installed here go in. Empty: the brief names only the coded ones.' }])
+      what: 'Skills its brief names besides its steps, where they fit. Only the ones installed here go in. Empty: the brief names only the steps.' },
+    { name: role + 'ExtraWhy', group: 'Models and skills', tab: 'roles', label: who + ': why for each extra skill', kind: 'whys', def: {}, check: skills.whysOk,
+      rule: 'is an object of skill names, each with a why of one line, up to ' + skills.MAX_WHY + ' characters.',
+      what: 'An optional why for an extra skill, in one line. The brief gives it after the skill\'s name. Empty: the brief says only where it fits.' },
+    { name: role + 'Steps', group: 'Models and skills', tab: 'roles', label: who + ': skill steps', kind: 'steps', def: skills.stepsDefault(role), check: skills.stepsOk, about: skills.aboutSteps,
+      rule: 'is a list of up to 12 steps. Each has a skill name such as mattpocock-skills:tdd, a when of one line, a why of one line, and optionally a note, start (at most one: the skill typed in as the session\'s first command) and optional (the step shows only when the skill is also in the extra skills).',
+      what: 'The steps a role\'s brief tells it to run, each with when to run it and why it is worth running. The first command of a session is the step marked start. A step whose skill is not installed here is left out of the brief. Reset puts back the defaults.' }])
 ];
+const kindsOk = (v) => typeof v === 'string' && v.length <= 200 && v.split(/[\s,]+/).filter(Boolean).length <= 8 && v.split(/[\s,]+/).filter(Boolean).every((k) => /^[A-Za-z][A-Za-z0-9-]{0,23}$/.test(k));
 const defOf = (s) => (s.defFor ? s.defFor() : s.def);
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));
 
@@ -149,6 +186,11 @@ if (Object.prototype.hasOwnProperty.call(saved, 'pmOrder')) {
   delete saved.pmOrder;
 }
 let migrated = false;
+if (Object.prototype.hasOwnProperty.call(saved, 'doctor')) {
+  if (!Object.prototype.hasOwnProperty.call(saved, 'mechanic') && typeof saved.doctor === 'boolean') saved.mechanic = saved.doctor;
+  delete saved.doctor;
+  migrated = true;
+}
 for (const role of skills.ROLES) {
   const old = role + 'Skills', field = role + 'ExtraSkills';
   if (!Object.prototype.hasOwnProperty.call(saved, old)) continue;
@@ -204,10 +246,10 @@ function set(body) {
   const changed = [];
   const derived = SETTINGS.filter((s) => s.defFor).map((s) => [s.name, get(s.name)]);
   for (const k of reset) if (Object.prototype.hasOwnProperty.call(saved, k)) { delete saved[k]; changed.push(k); }
-  for (const [k, v] of Object.entries(values)) if (saved[k] !== v) { saved[k] = v; changed.push(k); }
+  for (const [k, v] of Object.entries(values)) if (JSON.stringify(saved[k]) !== JSON.stringify(v)) { saved[k] = v; changed.push(k); }
   if (changed.length) {
     save();
-    console.log('Settings changed on the page: ' + changed.map((k) => k + ' = ' + get(k)).join(', '));
+    console.log('Settings changed on the page: ' + changed.map((k) => k + ' = ' + (typeof get(k) === 'object' ? JSON.stringify(get(k)) : get(k))).join(', '));
     const told = [...changed, ...derived.filter(([k, v]) => !changed.includes(k) && get(k) !== v).map(([k]) => k)];
     for (const fn of listeners) { try { fn(told); } catch (e) { console.error('A settings listener failed: ' + e.message); } }
   }

@@ -7,7 +7,8 @@
 // room, so only a person brings it in. Autopilot hands a PR in the relay's own repo that changes one to the person
 // to merge (relay/autopilot-plan.ts), and an Update that the relay starts by itself, after a merge or when main
 // moves (relay/relay-behind.ts), does not pull one: it waits in Needs you until the person presses Update
-// (relay/update.ts). The person's own Update pulls it.
+// (relay/update.ts). The person's own Update pulls it, and so does the relay's, for a change that reached main in a
+// PR a person merged or approved (relay/setup-approval.ts).
 //
 // The rest of the relay's code merges and is pulled by itself, as Autopilot's top rung says. That code runs with
 // every secret the room holds too, so this lock does not stop a change written to get around it: it makes sure a
