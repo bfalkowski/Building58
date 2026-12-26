@@ -703,7 +703,7 @@ test('a Notification that is not a question leaves a session in its turn working
   await until(async () => { try { return (await R.call('GET', '/update')).body.run !== r.body.run; } catch (e) { return false; } }, 'the relay to restart');
 });
 
-test('only the question kinds of Notification, or a question message with no kind, put a session at a question', async (t) => {
+test('only the question kinds of Notification, or a question message with no kind, put a session at a question, and idle_prompt makes it idle', async (t) => {
   const { R, repo } = await updatable({});
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const s = (await R.call('POST', '/terminals', { cwd: repo })).body;
@@ -714,7 +714,7 @@ test('only the question kinds of Notification, or a question message with no kin
     [{ message: 'Claude has a question for you', notification_type: 'elicitation_dialog' }, 'waiting'],
     [{ message: 'Claude needs your permission to use Bash' }, 'waiting'],
     [{ message: 'Signed in to Claude', notification_type: 'auth_success' }, 'working'],
-    [{ message: 'Claude is waiting for your input', notification_type: 'idle_prompt' }, 'working'],
+    [{ message: 'Claude is waiting for your input', notification_type: 'idle_prompt' }, 'idle'],
     [{ message: 'Claude is waiting for your input' }, 'working'],
   ];
   for (const [ev, want] of cases) {
