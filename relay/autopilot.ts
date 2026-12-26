@@ -146,6 +146,7 @@ import * as baseRefOf from './base-ref.ts';
 import * as pipeline from './pipeline.ts';
 import * as noCheckRun from './no-check.ts';
 import { oneLine, keepLines } from './clean.ts';
+import { lastSaid } from './last-said.ts';
 import { scrub } from './scrub.ts';
 import * as conflictText from './conflict-text.ts';
 import * as pmCheckModule from './pm-check.ts';
@@ -1316,7 +1317,7 @@ function stalled(channel) {
     if (rec && task.pr && !dev && restartStalled(channel, task, rec, 'Its Dev was gone and ' + why.charAt(0).toLowerCase() + why.slice(1))) continue;
     if (rec) handOver(channel, task, rec, rec.devRestarts && rec.devRestarts.length && task.pr && !dev ? devGone.handOverWhy(rec.devRestarts, why) : why, 'stalled', undefined, undefined, stopNow);
     else {
-      const last = !task.pr && dev && dev.lastSaid ? oneLine(dev.lastSaid, LAST_SAID_CUT) : '';
+      const last = !task.pr && dev ? lastSaid(seatSteps.fileOf(dev.cwd, dev.sessionId, process.env.CLAUDE_CONFIG_DIR), LAST_SAID_CUT) : '';
       const told = why + (last ? ' Its Dev\'s last message: "' + last + '"' : '');
       handRun(channel, task, 'stalled', stopNow);
       if (!task.pr) (c.noPr || (c.noPr = {}))[task.id] = { reason: 'stalled', at: new Date().toISOString(), last };

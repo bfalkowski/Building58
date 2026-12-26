@@ -184,7 +184,6 @@ function summarize(p) {
     if (answer) { out.huddle_id = answer[1]; out.huddle_answer = cut(answer[2], 300); }
     const commit = onMainCommit(p.last_assistant_message);
     if (commit) out.on_main = commit;
-    if (p.last_assistant_message.trim()) out.last_said = cut(p.last_assistant_message, 400);
   }
   if (p.hook_event_name === 'PermissionDenied') {
     const command = p.tool_input && typeof p.tool_input === 'object' && p.tool_input.command;

@@ -6,7 +6,7 @@ import * as stateModule from './state.ts';
 
 const dir = () => path.join(stateModule.dir(), 'seats');
 
-const WORDS = ['prompt', 'title', 'customTitle', 'message', 'tool_input', 'huddle_id', 'huddle_answer', 'pr_url', 'on_main', 'last_said', 'cwd'];
+const WORDS = ['prompt', 'title', 'customTitle', 'message', 'tool_input', 'huddle_id', 'huddle_answer', 'pr_url', 'on_main', 'cwd'];
 const IDLE = /waiting for your input|idle/i;
 
 function quiet(event) {
