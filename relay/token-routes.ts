@@ -5,7 +5,7 @@
 // for a session that is a seat in a game round.
 
 const MANAGER_READS = /^\/(manager|jams|metrics|tickets|rules|chat(\/[\w-]{1,64})?)$/;
-const MANAGER_WRITES = /^\/(manager\/(lower|note|retro)|tickets|chat(\/[\w-]{1,64})?|tickets\/[\w-]{1,64}\/note|commands|terminals\/context)$/;
+const MANAGER_WRITES = /^\/(manager\/(lower|note|retro)|pause|tickets|chat(\/[\w-]{1,64})?|tickets\/[\w-]{1,64}\/note|commands|terminals\/context)$/;
 function managerReaches(method, rest) {
   return method === 'GET' ? MANAGER_READS.test(rest) || /^\/tickets\/[\w-]{1,64}$/.test(rest) : method === 'POST' && MANAGER_WRITES.test(rest);
 }

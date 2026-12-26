@@ -249,21 +249,21 @@
   "name": "getPause",
   "method": "GET",
   "path": "/channels/{channel}/pause",
-  "about": "Whether the room is paused (see Pause): paused, since, until (null until the person resumes), why (person, usage-limit or sign-in), now and the reason in words. Only the person. A session's token gets 401."
+  "about": "Whether the room is paused (see Pause): paused, since, until (null until the person resumes), why (person, usage-limit or sign-in), now and the reason in words. Only the person. A session's token gets 403."
  },
  {
   "section": "routes",
   "name": "pauseRoom",
   "method": "POST",
   "path": "/channels/{channel}/pause",
-  "about": "Pause the room: no session starts and nothing is typed into a session. {\"until\": \"18:00\"} resumes it by itself then (a clock time, or a full ISO time within 8 days), and {\"now\": true} also sends Esc to each session in a turn. Answers 400 bad_until for a time that is not one. Only the person."
+  "about": "Pause the room: no session starts and nothing is typed into a session. {\"until\": \"18:00\"} resumes it by itself then (a clock time, or a full ISO time within 8 days), and {\"now\": true} also sends Esc to each session in a turn. Answers 400 bad_until for a time that is not one. The person, and the manager session's token with only {\"why\": \"one line\"} while Let the manager pause the room is on: why manager, never now or until (400 bad_param), 403 with the switch off, 409 already_paused, 429 limit after 3 pauses in 24 hours, and a jam \"pause: manager: why\". Any other session's token gets 403."
  },
  {
   "section": "routes",
   "name": "resumeRoom",
   "method": "POST",
   "path": "/channels/{channel}/resume",
-  "about": "Resume the room. The messages that waited go in, once each, in the order they were saved. Answers 409 not_paused when it is not paused. Only the person."
+  "about": "Resume the room. The messages that waited go in, once each, in the order they were saved. Answers 409 not_paused when it is not paused. Only the person: every session's token, the manager's too, gets 403."
  },
  {
   "section": "routes",
