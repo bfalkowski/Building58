@@ -50,6 +50,10 @@ The proxy starts in enforce mode (`EGRESS_MODE=enforce`): a host off the list ge
 
 To add a host, add its name to `relay/egress-hosts.json`, the one list, and rebuild with `docker compose up -d --build`. The proxy reads the list at start. If you set `RELAY_ALERT_URL` in `.env` (an ntfy topic or a Slack webhook), the room sends its alerts, one about a Claude sign-in failure and one for each commit that made an Update go back, to that host, so add the host to the same list, such as `ntfy.sh` or `hooks.slack.com`, and rebuild. In enforce mode an alert to a host not on the list is refused and logged as a failed send; the pause still happens.
 
+### ntfy notifications
+
+Set `NTFY_TOPIC` in `.env` (and `NTFY_URL`, default `https://ntfy.sh`, and `NTFY_TOKEN` if the topic needs one) and the room sends one notification when it pauses (priority high, tag `stop_sign`) and one when it resumes. The message says who and why in one line and holds no key, link or code. With no topic nothing is sent. A failed send is tried once more, logged by host name only, and never blocks the pause. Settings, Room, has a Send a test notification button, for the person only. `ntfy.sh` is on the egress list; a self-hosted server must be added as above. `RELAY_ALERT_URL` is the older webhook for the sign-in pause and the Needs you push: with both set, a sign-in pause goes only to `RELAY_ALERT_URL`, and every other pause and each resume goes to the ntfy settings. They may name the same topic.
+
 The room page is published by a third container, the front, on `127.0.0.1` only.
 
 ### A new version

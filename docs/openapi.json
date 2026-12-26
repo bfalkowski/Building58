@@ -2965,6 +2965,55 @@
         }
       }
     },
+    "/channels/{channel}/pause/test-notification": {
+      "post": {
+        "tags": [
+          "Pause"
+        ],
+        "summary": "Test notification",
+        "description": "Send one test notification to NTFY_TOPIC (relay/ntfy.ts), the Send a test notification button in Settings. Answers 200 { ok, message }: ok false with a message when NTFY_TOPIC is not set or the send failed twice. Only the person. Every session's token gets 403.\n\nTokens: the relay key only.",
+        "operationId": "testNotification",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
     "/channels/{channel}/play": {
       "post": {
         "tags": [
