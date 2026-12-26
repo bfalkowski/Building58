@@ -70,6 +70,7 @@ import * as checkoutsModule from './checkouts.ts';
 import * as lessonsModule from './lessons.ts';
 import { githubOf } from './github-repo.ts';
 import * as sharedModules from './shared-modules.ts';
+import * as startCheck from './start-check.ts';
 
 const FILE = state.file('tasks.json', 'RELAY_TASKS_FILE');
 const STATES = ['building', 'in_review', 'queued', 'changes_requested', 'waiting_on_you', 'done'];
@@ -285,6 +286,8 @@ async function createTask(channel, body, ctx) {
   } catch (e) {
     return [400, { ok: false, error: 'bad_repo', message: e.code === 'ENOENT' ? 'There is no folder ' + from + '.' : 'Need a git repo on a branch: ' + e.message }];
   }
+  const ready = await startCheck.gate(channel, top);
+  if (!ready.ok) return [409, { ok: false, error: 'start_check', message: ready.idle }];
   const unusable = baseProblem(base);
   if (unusable) return [400, { ok: false, error: 'bad_base', message: unusable }];
   const wantSet = body.skillSet === undefined ? null : String(body.skillSet);
