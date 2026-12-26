@@ -6,10 +6,11 @@
 // branch, the commits GitHub does not have, the diff of each workflow file and the one command to run. While
 // the item is open the task waits on the person, and Autopilot's stall clock does not run for it. A look every
 // tick asks GitHub for the branch. When it reaches the commit, the item clears, the Dev is told, and the relay
-// logs a workflows-push jam.
+// logs a workflows-push jam. The commits shown are those past origin/<branch>, or past origin/<the task's base>
+// (main when the task records none) while the branch is not on GitHub.
 //
 //   noteHook(channel, ev)       a hook event with workflow_refused opens the item for that session's task
-//   open(channel, { task, terminal }) -> item   keeps one item for the task: { task, ticket, pr, title, terminal, sessionId, cwd, branch, commit, since, commits, files, command }
+//   open(channel, { task, terminal }) -> item   keeps one item for the task: { task, ticket, pr, title, terminal, sessionId, cwd, base, branch, commit, since, commits, files, command }
 //   check(channel)              clears each item whose branch on GitHub has the commit
 //   of(channel, id), waits(channel, id), reasonFor(channel, id, fallback), list(channel)
 import { execFile } from 'child_process';
@@ -58,13 +59,13 @@ async function remoteSha(cwd, branch) {
   return out ? out.split(/\s/)[0] : '';
 }
 
-async function inspect(cwd) {
+async function inspect(cwd, base) {
   const branch = await git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']);
   const commit = await git(cwd, ['rev-parse', 'HEAD']);
   if (!branch || !commit || branch === 'HEAD') return null;
   const remote = await remoteSha(cwd, branch);
   const known = remote && (await git(cwd, ['cat-file', '-t', remote])) === 'commit';
-  const from = known ? remote : (await git(cwd, ['rev-parse', '--verify', '-q', 'origin/' + branch])) || (await git(cwd, ['merge-base', 'HEAD', 'origin/main'])) || null;
+  const from = known ? remote : (await git(cwd, ['rev-parse', '--verify', '-q', 'origin/' + branch])) || (await git(cwd, ['merge-base', 'HEAD', 'origin/' + (base || 'main')])) || null;
   const range = from ? from + '..HEAD' : '-' + COMMITS_LIMIT;
   const log = (await git(cwd, ['log', '--format=%h%x09%s', '-n', String(COMMITS_LIMIT), range])) || '';
   const commits = log.split('\n').filter(Boolean).map((l) => ({ sha: oneLine(l.split('\t')[0], 12), subject: oneLine(l.split('\t').slice(1).join(' '), 200) }));
@@ -80,7 +81,7 @@ async function inspect(cwd) {
 const commandOf = (cwd, branch) => 'git -C ' + cwd + ' push origin ' + branch;
 
 async function refresh(item) {
-  const seen = await inspect(item.cwd);
+  const seen = await inspect(item.cwd, item.base);
   if (!seen) return false;
   Object.assign(item, seen, { command: commandOf(item.cwd, seen.branch) });
   save();
@@ -90,11 +91,12 @@ async function refresh(item) {
 async function open(channel, { task, terminal }) {
   const c = chOf(channel), have = c[task.id];
   if (have && have.cwd === terminal.cwd) { await refresh(have); return have; }
-  const seen = await inspect(terminal.cwd);
+  const base = oneLine(task.base, 200) || 'main';
+  const seen = await inspect(terminal.cwd, base);
   if (!seen) return null;
   const item = Object.assign({
     task: task.id, ticket: oneLine(task.ticket, 20) || null, pr: task.pr || null, title: oneLine(task.title, 120) || null,
-    terminal: terminal.id, sessionId: terminal.sessionId || null, cwd: terminal.cwd, since: new Date().toISOString(),
+    terminal: terminal.id, sessionId: terminal.sessionId || null, cwd: terminal.cwd, base, since: new Date().toISOString(),
   }, seen, { command: commandOf(terminal.cwd, seen.branch) });
   c[task.id] = item;
   save();
