@@ -8,6 +8,8 @@
 // While it is on, every RELAY_AUTOPILOT_TICK_MS (20 seconds):
 //   0a. A task at changes_requested whose step is merge or update (a merge verdict at the head, green CI) goes to in_review at once (plan.movesToReview), so the mechanic's waits-on-state row has nothing to do.
 //   0. A task the person started gets only its Dev back, for a fix or a conflict (lookAtPersons), never a merge or a move.
+//      A side of a head-to-head (task.headToHead, relay/head-to-head.ts) is the person's start, and decideFor hands its merge to
+//      the person even if one asks the relay to merge it as the Lead.
 //   0b. The revert PR of a red main (relay/main-revert.ts, the PR in main-revert.json) has no task and no Dev. lookAtRevert asks
 //      for its review (reviews.startAny) and merges it while its base is red, when relay/main-revert-plan.ts mergeStep says
 //      so: a review that says merge on the head, a green pipeline, GitHub able to merge, and no CLAUDE.md, constitution,
@@ -95,6 +97,7 @@
 //
 // What it keeps (the switch, the verdicts, the day's merges, and one run record for each ticket it starts,
 // relay/autopilot-runs.ts) is in RELAY_AUTOPILOT_FILE, so a restart keeps it.
+import * as headToHead from './head-to-head.ts';
 import fs from 'fs';
 import { execFile } from 'child_process';
 import { mergedMain, holdsAll, withHead, headsSince } from './merged-main.ts';
@@ -651,7 +654,17 @@ function readyNow(channel, task, rec, f) {
   rec.readyTold = f.ready; save();
   note(channel, (task.ticket || 'Task ' + task.id) + ', PR ' + number(task.pr) + ': ' + f.why);
 }
-const exhibitOf = (task, pr) => (config.get('autopilotExhibit') && pr.state === 'OPEN' ? exhibit.read(task.pr, task.repo, pr.headRefOid) : Promise.resolve(undefined));
+async function exhibitOf(task, pr, channel?, rec?) {
+  if (!config.get('autopilotExhibit') || pr.state !== 'OPEN') return undefined;
+  const got = await exhibit.read(task.pr, task.repo, pr.headRefOid);
+  if (!channel || !rec) return got;
+  const { exhibit: counted, fresh } = plan.inconclusiveNights(rec, got, today());
+  if (!fresh) return counted;
+  const run = runOf(channel, task);
+  if (run) runs.exhibitWait(run);
+  save();
+  return counted;
+}
 function noCheck(channel, task, rec, pr) {
   const who = (task.ticket || 'Task ' + task.id) + ', PR ' + number(task.pr);
   return noCheckRun.run(plan.noCheckStep({ pr, rec, now: Date.now() }), rec, noCheckRun.deps({
@@ -724,7 +737,7 @@ async function lookAt(channel, task) {
   const v = latest(rec);
   let d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)), pr.headRefOid, dev);
   if (d.act === 'merge' || d.act === 'update') {
-    const ex = await exhibitOf(task, pr);
+    const ex = await exhibitOf(task, pr, channel, rec);
     if (ex !== undefined) d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, ex, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)), pr.headRefOid, dev);
   }
   if (d.cond === 'ci-pending' && rec.updatedHead === pr.headRefOid) d = { ...d, why: 'Waiting for CI on the update with ' + plan.baseOf(task) + '.' };
@@ -785,14 +798,14 @@ async function lastChecks(channel, task, rec, pr, files, byPerson): Promise<{ co
   if (task.reviews && task.reviews.pending) return no('review-news', 'New review news came in as it was about to merge, so its Dev hears it first.', { act: 'wait' });
   const again = await ghDoor.pr(task.pr, task.repo, { fresh: true, reserve: true }).catch((e) => ({ failed: e.message }));
   if (again.failed) return no('gh-unreadable', 'Ready to merge, but gh could not read the PR again just before: ' + again.failed, { act: 'wait' });
-  const lastEx = await exhibitOf(task, again);
+  const lastEx = await exhibitOf(task, again, channel, rec);
   const updating = updateTurn(channel, task);
   if (updating) return no('update-turn', 'PR ' + number(updating) + ' is updating with ' + plan.baseOf(task) + ' first, so ' + plan.baseOf(task) + ' holds still for each of them and this PR merges after it.', { act: 'wait' });
   const last = mergeTest(channel, task, rec, (x, gone) => decideFor(byPerson, again, files, x, gone, lastEx, channel, task, rec), again.headRefOid);
   if (last.act !== 'merge') return no(last.cond || 'not-ready', last.why, { act: last.act === 'update' ? 'wait' : last.act });
   return null;
 }
-const decideFor = (byPerson, pr, files, v, gone, exhibit, channel, task, rec) => (byPerson
+const decideFor = (byPerson, pr, files, v, gone, exhibit, channel, task, rec) => (!byPerson && headToHead.step(task)) || (byPerson
   ? plan.forReviewed(pr, v, roundsOf(rec), MAX_ROUNDS(), gone, exhibit, reviews.noReview(channel, task.pr), plan.baseOf(task))
   : plan.forPr(pr, files, v, roundsOf(rec), MAX_ROUNDS(), gone, exhibit, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)));
 const updateTurn = (channel, task) => plan.updateTurnOf({ updating: chOf(channel).updating, me: task.pr, open: tasks.list(channel).filter((x) => open(channel, x)).map((x) => x.pr) });
@@ -863,7 +876,7 @@ async function mergeFor(channel, agent, body): Promise<[number, any]> {
   if (c.day !== today()) { c.day = today(); c.merged = 0; save(); }
   trackApi(channel, rec, files);
   if (!(await prComments.checkNow(channel, task))) return refuse('comments-unread', 'its comments could not be read, so try again in a moment.');
-  const ex = await exhibitOf(task, pr);
+  const ex = await exhibitOf(task, pr, channel, rec);
   const first = mergeTest(channel, task, rec, (x, gone) => decideFor(byPerson, pr, files, x, gone, ex, channel, task, rec), pr.headRefOid);
   if (first.act !== 'merge') return refuse(first.cond || 'not-ready', first.act === 'bring-back' && first.cond === 'merge-hold' ? 'There is review news its Dev was never told, and its session has ended. Bring the Dev back to tell it, then ask again.' : first.why);
   const checked = await lastChecks(channel, task, rec, pr, files, byPerson);
@@ -1594,4 +1607,4 @@ async function wouldMerge(channel) {
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };

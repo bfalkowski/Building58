@@ -102,7 +102,7 @@
   "name": "startTicket",
   "method": "POST",
   "path": "/channels/{channel}/tickets/{id}/start",
-  "about": "Start a Ready ticket: a task, a checkout and a worker. A Lead's token is held to its limits."
+  "about": "Start a Ready ticket: a task, a checkout and a worker. A Lead's token is held to its limits. With {\"headToHead\": {\"sets\": [first, second]}} the person starts a head-to-head: two tasks on the one ticket, each in its own checkout and branch, each given one skill set (a set in the base's .claude/skill-sets.json, or plugins), so the person can see which skills make the better Dev. The answer has both in tasks. Each Dev opens its own PR, and a fresh reviewer reviews each with the same brief, which does not name the set. The cost is two Devs and two reviews for one ticket, and it needs room for two in the WIP limit (409 wip_limit otherwise). Neither PR merges by itself: Autopilot and the Lead leave both to the person, who picks the winner, merges it or neither, and closes the other. Only the person starts one (403 for a session's token). The sets must be two different names (400 bad_head_to_head), a set that is not in the repo is 400 bad_skill_set, and if the second Dev cannot start the first is taken back and the ticket stays Ready. role is dev, the default; reviewer is 400 not_built. The side-by-side result is not built yet (ticket 1516)."
  },
  {
   "section": "routes",
@@ -284,21 +284,21 @@
   "name": "getPause",
   "method": "GET",
   "path": "/channels/{channel}/pause",
-  "about": "Whether the room is paused (see Pause): paused, since, until (null until the person resumes), why (person, usage-limit or sign-in), now and the reason in words. Only the person. A session's token gets 401."
+  "about": "Whether the room is paused (see Pause): paused, since, until (null until the person resumes), why (person, usage-limit or sign-in), now and the reason in words. Only the person. A session's token gets 403."
  },
  {
   "section": "routes",
   "name": "pauseRoom",
   "method": "POST",
   "path": "/channels/{channel}/pause",
-  "about": "Pause the room: no session starts and nothing is typed into a session. {\"until\": \"18:00\"} resumes it by itself then (a full ISO time with an offset within 8 days, which the room page sends in the person's own time zone, or a plain clock time such as 18:00, which a script sends and the relay reads today on its own clock, the next one if it has passed), and {\"now\": true} also sends Esc to each session in a turn. Answers 400 bad_until for a time that is not one. Only the person."
+  "about": "Pause the room: no session starts and nothing is typed into a session. {\"until\": \"18:00\"} resumes it by itself then (a full ISO time with an offset within 8 days, which the room page sends in the person's own time zone, or a plain clock time such as 18:00, which a script sends and the relay reads today on its own clock, the next one if it has passed), and {\"now\": true} also sends Esc to each session in a turn. Answers 400 bad_until for a time that is not one. The person, and the manager session's token with only {\"why\": \"one line\"} while Let the manager pause the room is on: why manager, never now or until (400 bad_param), 403 with the switch off, 409 already_paused, 429 limit after 3 pauses in 24 hours, and a jam \"pause: manager: why\". Any other session's token gets 403."
  },
  {
   "section": "routes",
   "name": "resumeRoom",
   "method": "POST",
   "path": "/channels/{channel}/resume",
-  "about": "Resume the room. The messages that waited go in, once each, in the order they were saved. Answers 409 not_paused when it is not paused. Only the person."
+  "about": "Resume the room. The messages that waited go in, once each, in the order they were saved. Answers 409 not_paused when it is not paused. Only the person: every session's token, the manager's too, gets 403."
  },
  {
   "section": "routes",
@@ -319,7 +319,7 @@
   "name": "getAbout",
   "method": "GET",
   "path": "/channels/{channel}/about",
-  "about": "About this room: what the running room is, read now. build (the relay's commit, tag and branch, the image's own code, package.json's version and versionMismatch, update), runtime (Bun, Node, Claude Code against its tested range, plugins against their pins), where (container, processor, memory and CPU limits, repos), identity (the GitHub login and its kind, the Claude sign-in kind; never a key or token), uptime (container, relay, session host, relayStarts, relayReloads), safety (rollback, trust level, paused, Tickets at once, WIP limit, Merges a day) and warnings. Only the person. A session's token gets 401."
+  "about": "About this room: what the running room is, read now. build (the relay's commit, tag and branch, the image's own code, package.json's version and versionMismatch, update, behind: null, or merges, since and says (\"behind by N merges since T\") while the relay runs code behind main), runtime (Bun, Node, Claude Code against its tested range, plugins against their pins), where (container, processor, memory and CPU limits, repos), identity (the GitHub login and its kind, the Claude sign-in kind; never a key or token), uptime (container, relay, session host, relayStarts, relayReloads), safety (rollback, trust level, paused, Tickets at once, WIP limit, Merges a day) and warnings. Only the person. A session's token gets 401."
  },
  {
   "section": "routes",
@@ -536,7 +536,7 @@
   "name": "getFloor",
   "method": "GET",
   "path": "/channels/{channel}/floor",
-  "about": "What the Lead sees of the Floor, and each session's desk: ticket, title, column, pr, ciWords, review, doing, next (text and owner) and stop (safe and reason). The Lead's row also has tired, and every other row has null there. A Dev's row has waitsOn while the PR watch is on and its task has an open PR: owner, minutes, why, late and words. Every other row has null there. Each row has seat: lead for the Lead, pm for the PM the room keeps running (the PM's seat), and null for the rest. A Dev's desk has rounds, how many times its PR was reviewed. Each row has menu: null, or, while a menu is open on its screen, text, choices and since (an ISO time). The answer also has ended: one entry for each open task with a PR whose Dev is not running, with ticket, task, pr, title and mergeHold (a reason, or null). The answer also has pm: trust (the rung, 0 to 4), trustName, sortHours and nextSortAt, the time the PM next sorts the Board, or null when it does not. See What the Lead sees and What each desk says."
+  "about": "What the Lead sees of the Floor, and each session's desk: ticket, title, column, pr, ciWords, review, doing, next (text and owner) and stop (safe and reason). The Lead's row also has tired, and every other row has null there. A Dev's row has waitsOn while the PR watch is on and its task has an open PR: owner, minutes, why, late and words. Every other row has null there. Each row has seat: lead for the Lead, pm for the PM the room keeps running (the PM's seat), and null for the rest. A Dev's desk has rounds, how many times its PR was reviewed. Each row has menu: null, or, while a menu is open on its screen, text, choices and since (an ISO time). The answer also has ended: one entry for each open task with a PR whose Dev is not running, with ticket, task, pr, title and mergeHold (a reason, or null). The answer also has pm: trust (the rung, 0 to 4), trustName, sortHours and nextSortAt, the time the PM next sorts the Board, or null when it does not. The answer also has behind: null, or merges, since and says (\"behind by N merges since T\") while the relay runs code behind main. See What the Lead sees and What each desk says."
  },
  {
   "section": "routes",
@@ -620,7 +620,7 @@
   "name": "getNeedsYou",
   "method": "GET",
   "path": "/channels/{channel}/needs-you",
-  "about": "Only with the relay key. count, and items: one for each thing that needs you, most urgent first, each with kind, severity (high, normal or low), who, terminal, task, ticket, pr, line, id, cause (what POST /needs-you/dismiss takes) and link (terminal, url, ticket or stop, fix, a task id, on a hand-over whose Dev says a finding is a bug, and done, a task id, on a merged line, whose PR merged on GitHub). A task's prMerged says the same for its card. Calls neither gh nor git. See Needs you."
+  "about": "Only with the relay key. count, and items: one for each thing that needs you, most urgent first, each with kind, severity (high, normal or low), why (why only you can do it), who, terminal, task, ticket, pr, line, id, cause (what POST /needs-you/dismiss takes) and link (terminal, url, ticket or stop, fix, a task id, on a hand-over whose Dev says a finding is a bug, and done, a task id, on a merged line, whose PR merged on GitHub). A task's prMerged says the same for its card. Calls neither gh nor git. See Needs you."
  },
  {
   "section": "routes",

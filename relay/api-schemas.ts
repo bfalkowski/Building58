@@ -158,7 +158,7 @@ const SCHEMAS = {
     stuckJobs: list(obj({ pid: N(), command: S(), minutes: N() }, ['pid', 'command', 'minutes'])),
     desk: { type: 'object' }
   }, ['terminal', 'name', 'role', 'state', 'safe', 'canStop', 'why']),
-  Floor: okWith({ desks: N(), workerDesks: N(), sessions: list(ref('FloorRow')), ended: list(obj({ ticket: orNull(S()), task: S(), pr: S(), title: orNull(S()), mergeHold: orNull(S()) })), pm: obj({ trust: N(), trustName: S(), sortHours: N(), nextSortAt: orNull(S()) }), manager: { type: 'object', description: 'The manager seat: the trust level and its name, when the manager last lowered it, the cause it watches and whether the jam count fell after the fix, and the COO\'s last report.' }, leadEnded: { type: ['object', 'null'] }, mainRed: list(obj({ branch: S(), repo: S(), says: S() })) }, ['sessions']),
+  Floor: okWith({ desks: N(), workerDesks: N(), sessions: list(ref('FloorRow')), ended: list(obj({ ticket: orNull(S()), task: S(), pr: S(), title: orNull(S()), mergeHold: orNull(S()) })), pm: obj({ trust: N(), trustName: S(), sortHours: N(), nextSortAt: orNull(S()) }), behind: orNull(obj({ merges: N(), since: N(), says: S() })), manager: { type: 'object', description: 'The manager seat: the trust level and its name, when the manager last lowered it, the cause it watches and whether the jam count fell after the fix, and the COO\'s last report.' }, leadEnded: { type: ['object', 'null'] }, mainRed: list(obj({ branch: S(), repo: S(), says: S() })) }, ['sessions']),
   NewJam: obj({
     kind: S({ enum: Object.keys(metricsPlanModule.JAM_KINDS) }),
     ticket: S({ maxLength: 300, description: 'Optional: the ticket, such as T-5.' }),
